@@ -1,0 +1,49 @@
+{
+  "id": "dark_elixir_storage",
+  "name": "Dark Elixir Storage",
+  "category": "resource",
+  "footprint": [
+    3,
+    3
+  ],
+  "source": "https://clashofclans.fandom.com/wiki/Dark_Elixir_Storage",
+  "fetched_at": "2026-12-15",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 250000,
+      "resource": "elixir",
+      "build_time_seconds": 28800,
+      "hitpoints": 2000,
+      "town_hall_required": 7,
+      "dark_elixir_capacity": 10000
+    },
+    {
+      "level": 2,
+      "cost": 500000,
+      "resource": "elixir",
+      "build_time_seconds": 57600,
+      "hitpoints": 2200,
+      "town_hall_required": 7,
+      "dark_elixir_capacity": 17500
+    },
+    {
+      "level": 3,
+      "cost": 1000000,
+      "resource": "elixir",
+      "build_time_seconds": 86400,
+      "hitpoints": 2400,
+      "town_hall_required": 8,
+      "dark_elixir_capacity": 40000
+    },
+    {
+      "level": 4,
+      "cost": 1500000,
+      "resource": "elixir",
+      "build_time_seconds": 129600,
+      "hitpoints": 2600,
+      "town_hall_required": 8,
+      "dark_elixir_capacity": 75000
+    }
+  ]
+}

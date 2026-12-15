@@ -1,0 +1,75 @@
+{
+  "town_hall_level": 5,
+  "source": "https://clashofclans.fandom.com/wiki/Town_Hall",
+  "fetched_at": "2026-12-15",
+  "buildings": {
+    "town_hall": {
+      "max_count": 1,
+      "max_level": 5
+    },
+    "gold_mine": {
+      "max_count": 5,
+      "max_level": 10
+    },
+    "elixir_collector": {
+      "max_count": 5,
+      "max_level": 10
+    },
+    "dark_elixir_drill": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "gold_storage": {
+      "max_count": 2,
+      "max_level": 9
+    },
+    "elixir_storage": {
+      "max_count": 2,
+      "max_level": 9
+    },
+    "dark_elixir_storage": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "clan_castle": {
+      "max_count": 1,
+      "max_level": 2
+    },
+    "army_camp": {
+      "max_count": 3,
+      "max_level": 5
+    },
+    "barracks": {
+      "max_count": 1,
+      "max_level": 7
+    },
+    "laboratory": {
+      "max_count": 1,
+      "max_level": 3
+    },
+    "cannon": {
+      "max_count": 3,
+      "max_level": 6
+    },
+    "archer_tower": {
+      "max_count": 3,
+      "max_level": 6
+    },
+    "wall": {
+      "max_count": 100,
+      "max_level": 5
+    },
+    "mortar": {
+      "max_count": 1,
+      "max_level": 3
+    },
+    "air_defense": {
+      "max_count": 1,
+      "max_level": 3
+    },
+    "wizard_tower": {
+      "max_count": 1,
+      "max_level": 2
+    }
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "id": "clan_castle",
+  "name": "Clan Castle",
+  "category": "army",
+  "footprint": [
+    3,
+    3
+  ],
+  "source": "https://clashofclans.fandom.com/wiki/Clan_Castle",
+  "fetched_at": "2026-12-15",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 10000,
+      "resource": "elixir",
+      "build_time_seconds": 0,
+      "hitpoints": 600,
+      "town_hall_required": 3,
+      "housing_space": 10
+    },
+    {
+      "level": 2,
+      "cost": 50000,
+      "resource": "elixir",
+      "build_time_seconds": 7200,
+      "hitpoints": 1200,
+      "town_hall_required": 4,
+      "housing_space": 15
+    },
+    {
+      "level": 3,
+      "cost": 600000,
+      "resource": "elixir",
+      "build_time_seconds": 43200,
+      "hitpoints": 1800,
+      "town_hall_required": 6,
+      "housing_space": 20
+    },
+    {
+      "level": 4,
+      "cost": 1200000,
+      "resource": "elixir",
+      "build_time_seconds": 86400,
+      "hitpoints": 2600,
+      "town_hall_required": 8,
+      "housing_space": 25
+    }
+  ]
+}

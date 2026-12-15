@@ -1,0 +1,81 @@
+{
+  "id": "wall",
+  "name": "Wall",
+  "category": "wall",
+  "footprint": [
+    1,
+    1
+  ],
+  "source": "https://clashofclans.fandom.com/wiki/Wall/Home_Village",
+  "fetched_at": "2026-12-15",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 0,
+      "resource": "gold",
+      "build_time_seconds": 0,
+      "hitpoints": 100,
+      "town_hall_required": 2
+    },
+    {
+      "level": 2,
+      "cost": 1000,
+      "resource": "gold",
+      "build_time_seconds": 0,
+      "hitpoints": 200,
+      "town_hall_required": 2
+    },
+    {
+      "level": 3,
+      "cost": 5000,
+      "resource": "gold",
+      "build_time_seconds": 0,
+      "hitpoints": 400,
+      "town_hall_required": 3
+    },
+    {
+      "level": 4,
+      "cost": 10000,
+      "resource": "gold",
+      "build_time_seconds": 0,
+      "hitpoints": 800,
+      "town_hall_required": 4
+    },
+    {
+      "level": 5,
+      "cost": 20000,
+      "resource": "gold",
+      "build_time_seconds": 0,
+      "hitpoints": 1200,
+      "town_hall_required": 5,
+      "alt_resource": "elixir"
+    },
+    {
+      "level": 6,
+      "cost": 30000,
+      "resource": "gold",
+      "build_time_seconds": 0,
+      "hitpoints": 1800,
+      "town_hall_required": 6,
+      "alt_resource": "elixir"
+    },
+    {
+      "level": 7,
+      "cost": 50000,
+      "resource": "gold",
+      "build_time_seconds": 0,
+      "hitpoints": 2400,
+      "town_hall_required": 7,
+      "alt_resource": "elixir"
+    },
+    {
+      "level": 8,
+      "cost": 75000,
+      "resource": "gold",
+      "build_time_seconds": 0,
+      "hitpoints": 3000,
+      "town_hall_required": 8,
+      "alt_resource": "elixir"
+    }
+  ]
+}

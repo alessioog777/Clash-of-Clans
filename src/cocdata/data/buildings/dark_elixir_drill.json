@@ -1,0 +1,43 @@
+{
+  "id": "dark_elixir_drill",
+  "name": "Dark Elixir Drill",
+  "category": "resource",
+  "footprint": [
+    3,
+    3
+  ],
+  "source": "https://clashofclans.fandom.com/wiki/Dark_Elixir_Drill",
+  "fetched_at": "2026-12-15",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 180000,
+      "resource": "elixir",
+      "build_time_seconds": 14400,
+      "hitpoints": 800,
+      "town_hall_required": 7,
+      "production_per_hour": 20,
+      "dark_elixir_capacity": 160
+    },
+    {
+      "level": 2,
+      "cost": 270000,
+      "resource": "elixir",
+      "build_time_seconds": 21600,
+      "hitpoints": 860,
+      "town_hall_required": 7,
+      "production_per_hour": 30,
+      "dark_elixir_capacity": 300
+    },
+    {
+      "level": 3,
+      "cost": 540000,
+      "resource": "elixir",
+      "build_time_seconds": 43200,
+      "hitpoints": 920,
+      "town_hall_required": 7,
+      "production_per_hour": 45,
+      "dark_elixir_capacity": 540
+    }
+  ]
+}

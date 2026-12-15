@@ -1,0 +1,133 @@
+{
+  "id": "elixir_collector",
+  "name": "Elixir Collector",
+  "category": "resource",
+  "footprint": [
+    3,
+    3
+  ],
+  "source": "https://clashofclans.fandom.com/wiki/Elixir_Collector/Home_Village",
+  "fetched_at": "2026-12-15",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 150,
+      "resource": "gold",
+      "build_time_seconds": 5,
+      "hitpoints": 75,
+      "town_hall_required": 1,
+      "production_per_hour": 200,
+      "storage_capacity": 1000
+    },
+    {
+      "level": 2,
+      "cost": 300,
+      "resource": "gold",
+      "build_time_seconds": 15,
+      "hitpoints": 150,
+      "town_hall_required": 1,
+      "production_per_hour": 400,
+      "storage_capacity": 2000
+    },
+    {
+      "level": 3,
+      "cost": 700,
+      "resource": "gold",
+      "build_time_seconds": 60,
+      "hitpoints": 300,
+      "town_hall_required": 2,
+      "production_per_hour": 600,
+      "storage_capacity": 3000
+    },
+    {
+      "level": 4,
+      "cost": 1400,
+      "resource": "gold",
+      "build_time_seconds": 120,
+      "hitpoints": 400,
+      "town_hall_required": 2,
+      "production_per_hour": 800,
+      "storage_capacity": 5000
+    },
+    {
+      "level": 5,
+      "cost": 3000,
+      "resource": "gold",
+      "build_time_seconds": 300,
+      "hitpoints": 500,
+      "town_hall_required": 3,
+      "production_per_hour": 1000,
+      "storage_capacity": 10000
+    },
+    {
+      "level": 6,
+      "cost": 7000,
+      "resource": "gold",
+      "build_time_seconds": 900,
+      "hitpoints": 550,
+      "town_hall_required": 3,
+      "production_per_hour": 1300,
+      "storage_capacity": 20000
+    },
+    {
+      "level": 7,
+      "cost": 14000,
+      "resource": "gold",
+      "build_time_seconds": 1800,
+      "hitpoints": 600,
+      "town_hall_required": 4,
+      "production_per_hour": 1600,
+      "storage_capacity": 30000
+    },
+    {
+      "level": 8,
+      "cost": 28000,
+      "resource": "gold",
+      "build_time_seconds": 3600,
+      "hitpoints": 660,
+      "town_hall_required": 4,
+      "production_per_hour": 1900,
+      "storage_capacity": 50000
+    },
+    {
+      "level": 9,
+      "cost": 56000,
+      "resource": "gold",
+      "build_time_seconds": 5400,
+      "hitpoints": 720,
+      "town_hall_required": 5,
+      "production_per_hour": 2200,
+      "storage_capacity": 75000
+    },
+    {
+      "level": 10,
+      "cost": 75000,
+      "resource": "gold",
+      "build_time_seconds": 7200,
+      "hitpoints": 780,
+      "town_hall_required": 5,
+      "production_per_hour": 2800,
+      "storage_capacity": 100000
+    },
+    {
+      "level": 11,
+      "cost": 85000,
+      "resource": "gold",
+      "build_time_seconds": 10800,
+      "hitpoints": 860,
+      "town_hall_required": 7,
+      "production_per_hour": 3500,
+      "storage_capacity": 150000
+    },
+    {
+      "level": 12,
+      "cost": 170000,
+      "resource": "gold",
+      "build_time_seconds": 14400,
+      "hitpoints": 960,
+      "town_hall_required": 8,
+      "production_per_hour": 4200,
+      "storage_capacity": 200000
+    }
+  ]
+}
