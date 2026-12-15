@@ -133,15 +133,27 @@ def test_building_rejects_non_contiguous_levels() -> None:
         validate_building(wrong_start)
 
 
-def test_building_allows_equal_cost_and_rejects_decreasing_costs() -> None:
+def test_building_rejects_equal_or_decreasing_costs() -> None:
     cannon = _sample_cannon()
 
     equal_cost = replace(cannon, levels=(cannon.levels[0], replace(cannon.levels[1], cost=250)))
-    validate_building(equal_cost)
+    with pytest.raises(DataValidationError, match="must increase over previous level"):
+        validate_building(equal_cost)
 
     lower_cost = replace(cannon, levels=(cannon.levels[0], replace(cannon.levels[1], cost=100)))
-    with pytest.raises(DataValidationError, match="cannot decrease below"):
+    with pytest.raises(DataValidationError, match="must increase over previous level"):
         validate_building(lower_cost)
+
+
+def test_equal_cost_is_allowed_only_for_the_listed_clan_castle_level() -> None:
+    castle = load_buildings(DEFAULT_DATA_DIR)["clan_castle"]
+    assert castle.get_level(7).cost == castle.get_level(8).cost
+    validate_building(castle)
+
+    levels = list(castle.levels)
+    levels[6] = replace(levels[6], cost=levels[5].cost)
+    with pytest.raises(DataValidationError, match="clan_castle L7: cost"):
+        validate_building(replace(castle, levels=tuple(levels)))
 
 
 def test_building_rejects_invalid_defense_and_metadata() -> None:

@@ -9,6 +9,10 @@ VALID_CATEGORIES = frozenset({"town_hall", "resource", "defense", "army", "wall"
 VALID_TARGET_TYPES = frozenset({"ground", "air", "ground_and_air"})
 VALID_FAVORITE_TARGETS = frozenset({"any", "defenses", "resources", "walls"})
 
+# Upgrades that really cost the same as the level before (building id, level).
+# Every other equal cost is treated as a copy/paste error.
+EQUAL_COST_ALLOWED = frozenset({("clan_castle", 8)})
+
 
 class DataValidationError(ValueError):
     """Raised when loaded game data violates schema or domain invariants."""
@@ -100,10 +104,13 @@ def validate_building(building: BuildingType) -> None:
         elif lvl.town_hall_required < 1:
             raise DataValidationError(f"{bid} L{lvl.level}: town_hall_required must be >= 1")
 
-        if prev_cost is not None and lvl.cost < prev_cost:
-            raise DataValidationError(
-                f"{bid} L{lvl.level}: cost ({lvl.cost}) cannot decrease below {prev_cost}"
-            )
+        if prev_cost is not None:
+            equal_ok = (bid, lvl.level) in EQUAL_COST_ALLOWED
+            if lvl.cost < prev_cost or (lvl.cost == prev_cost and not equal_ok):
+                raise DataValidationError(
+                    f"{bid} L{lvl.level}: cost ({lvl.cost}) must increase over "
+                    f"previous level ({prev_cost})"
+                )
         if prev_hp is not None and lvl.hitpoints < prev_hp:
             raise DataValidationError(
                 f"{bid} L{lvl.level}: hitpoints ({lvl.hitpoints}) cannot decrease below {prev_hp}"
