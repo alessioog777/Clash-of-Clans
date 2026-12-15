@@ -3,7 +3,7 @@
 import pytest
 
 from cocdata import load_game_data
-from cocplan import ActiveUpgrade, BuildingInstance, VillageState, plan_upgrades
+from cocplan import ActiveUpgrade, BuildingInstance, PlannerConfig, VillageState, plan_upgrades
 
 _INVALID_STATE_CASES: list[tuple[str, VillageState, str]] = [
     (
@@ -40,6 +40,26 @@ _INVALID_STATE_CASES: list[tuple[str, VillageState, str]] = [
         "negative_gold_capacity",
         VillageState(1, (), 0, 0, -10, 100, 1),
         r"gold_capacity must be a non-negative integer or None",
+    ),
+    (
+        "negative_elixir_capacity",
+        VillageState(1, (), 0, 0, 100, -10, 1),
+        r"elixir_capacity must be a non-negative integer or None",
+    ),
+    (
+        "bool_elixir_capacity",
+        VillageState(1, (), 0, 0, 100, True, 1),  # type: ignore[arg-type]
+        r"elixir_capacity must be a non-negative integer or None",
+    ),
+    (
+        "negative_dark_elixir_capacity",
+        VillageState(7, (), 0, 0, 100, 100, 1, dark_elixir_capacity=-5),
+        r"dark_elixir_capacity must be a non-negative integer or None",
+    ),
+    (
+        "bool_dark_elixir_capacity",
+        VillageState(7, (), 0, 0, 100, 100, 1, dark_elixir_capacity=False),  # type: ignore[arg-type]
+        r"dark_elixir_capacity must be a non-negative integer or None",
     ),
     (
         "gold_exceeds_capacity",
@@ -79,8 +99,8 @@ _INVALID_STATE_CASES: list[tuple[str, VillageState, str]] = [
     ),
     (
         "unknown_building_type",
-        VillageState(3, (BuildingInstance("x_bow", 1),), 0, 0, 100, 100, 1),
-        r"Unknown building_type in village: 'x_bow'",
+        VillageState(3, (BuildingInstance("not_a_building", 1),), 0, 0, 100, 100, 1),
+        r"Unknown building_type in village: 'not_a_building'",
     ),
     (
         "building_level_not_int_bool",
@@ -169,9 +189,9 @@ _INVALID_STATE_CASES: list[tuple[str, VillageState, str]] = [
             100,
             100,
             1,
-            active_upgrades=(ActiveUpgrade("inferno", 1, 60),),
+            active_upgrades=(ActiveUpgrade("not_a_building", 1, 60),),
         ),
-        r"Unknown building_type in active_upgrades: 'inferno'",
+        r"Unknown building_type in active_upgrades: 'not_a_building'",
     ),
     (
         "active_upgrade_invalid_target_level",
@@ -321,3 +341,31 @@ def test_invalid_village_state_rejected(
     gd = load_game_data()
     with pytest.raises(ValueError, match=expected_pattern):
         plan_upgrades(invalid_state, gd)
+
+
+_INVALID_CONFIG_CASES: list[tuple[str, dict[str, object], str]] = [
+    (
+        "empty_priority_groups",
+        {"priority_groups": ()},
+        r"priority_groups must not be empty",
+    ),
+    (
+        "empty_group_name",
+        {"priority_groups": (("", ("cannon",)),)},
+        r"priority group name must be a non-empty string",
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("case_id", "kwargs", "expected_pattern"),
+    _INVALID_CONFIG_CASES,
+    ids=[case[0] for case in _INVALID_CONFIG_CASES],
+)
+def test_invalid_planner_config_rejected(
+    case_id: str,
+    kwargs: dict[str, object],
+    expected_pattern: str,
+) -> None:
+    with pytest.raises(ValueError, match=expected_pattern):
+        PlannerConfig(**kwargs)  # type: ignore[arg-type]

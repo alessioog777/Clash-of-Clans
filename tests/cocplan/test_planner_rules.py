@@ -467,8 +467,11 @@ def test_next_upgrades_default_loader_and_validation_errors() -> None:
     with pytest.raises(ValueError, match="gold must be a non-negative integer"):
         plan_upgrades(VillageState(1, (), -1, 0, 100, 100, 1), gd)
 
-    with pytest.raises(ValueError, match="Unknown building_type"):
-        plan_upgrades(VillageState(1, (BuildingInstance("x_bow", 1),), 0, 0, 100, 100, 1), gd)
+    with pytest.raises(ValueError, match=r"Unknown building_type in village: 'not_a_building'"):
+        plan_upgrades(
+            VillageState(1, (BuildingInstance("not_a_building", 1),), 0, 0, 100, 100, 1),
+            gd,
+        )
 
     with pytest.raises(ValueError, match="wall_overflow_threshold"):
         PlannerConfig(wall_overflow_threshold=1.5)
