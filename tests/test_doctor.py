@@ -2,10 +2,19 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from fakes import REAL_LIST2_LINE, list2_line, png_bytes, solid_frame, textured_patch
+from fakes import (
+    REAL_LIST2_LINE,
+    FakeRunner,
+    FakeWindow,
+    FakeWindowApi,
+    list2_line,
+    png_bytes,
+    solid_frame,
+    textured_patch,
+)
 
 from cocbot.doctor import CheckResult, format_results, run_checks
-from cocbot.errors import CommandTimeout, ToolNotFoundError
+from cocbot.errors import CommandTimeout, ScreenshotError, ToolNotFoundError
 from cocbot.geometry import Size
 
 SERIAL = "emulator-5556"
@@ -261,3 +270,164 @@ def test_format_results_shows_status_detail_and_hint():
     assert lines[2].strip() == "hint: fix it"
     assert lines[3].startswith("[SKIP] third")
     assert "never shown" not in text
+
+
+WINDOW_NAMES = [
+    "launcher executable",
+    "game running",
+    "game window",
+    "window size",
+    "screenshot",
+    "screen definitions",
+]
+WINDOW_SIZE = Size(1200, 750)
+
+
+def window_checks(window_config, *windows, **attributes):
+    api = FakeWindowApi(windows)
+    for name, value in attributes.items():
+        setattr(api, name, value)
+    return api, run_checks(window_config, FakeRunner(), window_api=api)
+
+
+def test_window_backend_all_ok_and_read_only(window_config):
+    api, results = window_checks(window_config, FakeWindow())
+    assert [result.name for result in results] == WINDOW_NAMES
+    assert statuses(results) == ["ok"] * 5 + ["warn"]
+    assert results[1].detail == "window found (class CROSVM*, title prefix 'Clash of Clans')"
+    assert results[2].detail == "normal"
+    assert results[3].detail == "1200x750"
+    assert results[4].detail == "1200x750 frame captured"
+    assert {call[0] for call in api.calls} == {"find_windows", "capture_client"}
+    assert all("Sample Player" not in line for line in format_results(results).splitlines())
+
+
+def test_window_backend_without_a_window(window_config):
+    api, results = window_checks(window_config)
+    assert statuses(results) == ["ok", "fail", "skip", "skip", "skip", "warn"]
+    assert results[1].detail == "not found"
+    assert results[1].hint == "cocbot start"
+    assert api.count("capture_client") == 0
+
+
+def test_window_backend_ignores_the_closed_hidden_window(window_config):
+    hidden = FakeWindow(visible=False, title="Google Play Games")
+    _, results = window_checks(window_config, hidden)
+    assert results[1].status == "fail"
+
+
+def test_window_backend_with_two_matching_windows(window_config):
+    _, results = window_checks(window_config, FakeWindow(hwnd=1), FakeWindow(hwnd=2))
+    assert statuses(results)[1:5] == ["fail", "skip", "skip", "skip"]
+    assert "2 windows match" in results[1].detail
+
+
+def test_window_backend_minimized_window_is_not_restored(window_config):
+    api, results = window_checks(window_config, FakeWindow(minimized=True))
+    assert statuses(results) == ["ok", "ok", "fail", "skip", "skip", "warn"]
+    assert "minimized" in results[2].detail
+    assert "without taking focus" in results[2].hint
+    assert api.count("show_no_activate") == 0
+    assert api.windows[0].minimized is True
+
+
+def test_window_backend_maximized_window_is_a_warning(window_config):
+    api, results = window_checks(window_config, FakeWindow(maximized=True))
+    assert statuses(results) == ["ok", "ok", "warn", "warn", "skip", "warn"]
+    assert "maximized" in results[2].detail
+    assert results[3].detail == (
+        "client area is 1715x1072; the bot resizes it to 1200x750 when it runs"
+    )
+    assert api.count("show_no_activate") == api.count("resize_client") == 0
+
+
+def test_window_backend_client_mismatch_skips_the_screenshot(window_config):
+    game = FakeWindow(client=Size(1000, 625), surface=Size(943, 589))
+    api, results = window_checks(window_config, game)
+    assert statuses(results) == ["ok", "ok", "ok", "warn", "skip", "warn"]
+    assert "1000x625" in results[3].detail
+    assert "verified only once the window has it" in results[3].hint
+    assert api.count("resize_client") == 0
+    assert api.count("capture_client") == 0
+
+
+@pytest.mark.parametrize(
+    "game",
+    [
+        FakeWindow(),
+        FakeWindow(maximized=True),
+        FakeWindow(client=Size(1000, 625), surface=Size(943, 589)),
+    ],
+    ids=["reference size", "maximized", "smaller step"],
+)
+def test_window_backend_rejects_a_configured_size_with_another_aspect(window_config, game):
+    cfg = replace(window_config.window, width=1280, height=720)
+    api, results = window_checks(replace(window_config, window=cfg), game)
+    assert results[3].status == "fail"
+    assert results[3].detail.startswith("configured size 1280x720 does not have the aspect")
+    assert "5 % steps" in results[3].hint
+    assert results[4].status == "skip"
+    assert api.count("resize_client") == api.count("capture_client") == 0
+
+
+def test_window_backend_same_aspect_without_a_surface_is_only_a_warning(window_config):
+    cfg = replace(window_config.window, width=1280, height=720)
+    game = FakeWindow(client=Size(1000, 625), surface=None)
+    _, results = window_checks(replace(window_config, window=cfg), game)
+    assert results[3].status == "warn"
+
+
+def test_window_backend_surface_mismatch_fails(window_config):
+    cfg = replace(window_config.window, width=1280, height=720)
+    game = FakeWindow(client=Size(1280, 720), surface=Size(1200, 750))
+    _, results = window_checks(replace(window_config, window=cfg), game)
+    assert statuses(results) == ["ok", "ok", "ok", "fail", "skip", "warn"]
+    assert results[3].detail == "game surface is 1200x750 inside a 1280x720 client area"
+    assert "5 % steps" in results[3].hint
+
+
+def test_window_backend_accepts_a_missing_surface_child(window_config):
+    _, results = window_checks(window_config, FakeWindow(surface=None))
+    assert statuses(results)[:5] == ["ok"] * 5
+
+
+def test_window_backend_black_frame_fails(window_config):
+    black = solid_frame(WINDOW_SIZE, (0, 0, 0))
+    _, results = window_checks(window_config, FakeWindow(), frames=[black])
+    assert results[4].status == "fail"
+    assert results[4].detail == "blank frame (all pixels are black)"
+
+
+def test_window_backend_wrong_frame_shape_fails(window_config):
+    small = solid_frame(Size(1000, 625), (1, 2, 3))
+    _, results = window_checks(window_config, FakeWindow(), frames=[small])
+    assert results[4].status == "fail"
+    assert "expected 1200x750, got 1000x625" in results[4].detail
+
+
+def test_window_backend_capture_error_is_a_fail_row(window_config):
+    error = ScreenshotError("PrintWindow failed for the game window")
+    _, results = window_checks(window_config, FakeWindow(), frames=[error])
+    assert results[4].status == "fail"
+    assert "PrintWindow failed" in results[4].detail
+
+
+def test_window_backend_missing_launcher(window_config):
+    window_config.window.launcher_path.unlink()
+    _, results = window_checks(window_config, FakeWindow())
+    assert statuses(results) == ["fail", "ok", "ok", "ok", "ok", "warn"]
+    assert results[0].hint == "set the path in config/local.toml"
+
+
+def test_window_backend_runs_no_command(window_config, runner):
+    run_checks(window_config, runner, window_api=FakeWindowApi([FakeWindow()]))
+    assert runner.calls == []
+
+
+def test_emulator_backend_never_touches_the_window_api(config, runner, ld, adb):
+    runner.script([adb, "version"], stdout=VERSION)
+    runner.script([ld, "list2"], stdout=REAL_LIST2_LINE)
+    api = FakeWindowApi([FakeWindow()])
+    results = run_checks(config, runner, window_api=api)
+    assert [result.name for result in results] == NAMES
+    assert api.calls == []

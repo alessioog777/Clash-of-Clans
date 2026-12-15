@@ -27,6 +27,7 @@ def project(tmp_path, monkeypatch) -> Path:
     shutil.copyfile(DEFAULT_TOML, root / "config" / "default.toml")
     shutil.copyfile(SCREENS_TOML, root / "config" / "screens.toml")
     (root / "config" / "local.toml").write_text(
+        '[bot]\nbackend = "emulator"\n\n'
         "[emulator]\n"
         f'ldconsole_path = "{(root / "tools" / "ldconsole.exe").as_posix()}"\n'
         f'adb_path = "{(root / "tools" / "adb.exe").as_posix()}"\n',
@@ -470,6 +471,7 @@ def test_run_stops_cleanly_on_ctrl_c(project, runner, ld, adb, capsys):
 
 def test_run_gives_up_with_exit_code_five(project, runner, ld, adb, capsys):
     (project / "watchdog.toml").write_text(
+        '[bot]\nbackend = "emulator"\n'
         "[emulator]\n"
         f'ldconsole_path = "{Path(ld).as_posix()}"\n'
         f'adb_path = "{Path(adb).as_posix()}"\n'

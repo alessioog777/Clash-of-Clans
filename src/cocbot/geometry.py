@@ -1,4 +1,4 @@
-"""Basic geometry types. All coordinates are device pixels of the 1280x720 frame."""
+"""Basic geometry types. All coordinates are device pixels of the configured frame."""
 
 from dataclasses import dataclass
 

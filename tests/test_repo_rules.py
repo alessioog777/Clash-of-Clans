@@ -6,7 +6,19 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MAX_LINES = 500
-FORBIDDEN_IN_SRC = ("kill-server", "quitall", "--imei", "--androidid", "--mac")
+FORBIDDEN_IN_SRC = (
+    "kill-server",
+    "quitall",
+    "--imei",
+    "--androidid",
+    "--mac",
+    # The window backend never synthesizes hardware input and never takes the focus.
+    "SendInput",
+    "mouse_event",
+    "keybd_event",
+    "SetCursorPos",
+    "SetForegroundWindow",
+)
 ALLOWED_TRACKED = {
     "src",
     "tests",
@@ -60,6 +72,15 @@ def test_subprocess_is_imported_only_by_proc():
         path.name
         for path in sorted((REPO_ROOT / "src" / "cocbot").rglob("*.py"))
         if "subprocess" in path.read_text(encoding="utf-8") and path.name != "proc.py"
+    ]
+    assert offenders == []
+
+
+def test_ctypes_is_imported_only_by_win32():
+    offenders = [
+        path.name
+        for path in sorted((REPO_ROOT / "src" / "cocbot").rglob("*.py"))
+        if "ctypes" in path.read_text(encoding="utf-8") and path.name != "win32.py"
     ]
     assert offenders == []
 

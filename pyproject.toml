@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "cocbot"
 version = "0.1.0"
-description = "Clash of Clans bot for the LDPlayer Android emulator on Windows"
+description = "Clash of Clans bot for Google Play Games on PC or the LDPlayer emulator on Windows"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = ["numpy>=1.26", "opencv-python>=4.10"]

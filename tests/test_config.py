@@ -22,7 +22,9 @@ def test_committed_default_config_is_valid(default_data):
     config = parse_config(default_data, REPO_ROOT)
     assert config.emulator.instance_name == "CocBot"
     assert config.emulator.protected_instances == ("LDPlayer",)
-    assert config.size == Size(1280, 720)
+    assert config.bot.backend == "window"
+    assert config.size == Size(1200, 750)
+    assert (config.emulator.width, config.emulator.height) == (1280, 720)
     assert config.emulator.dpi == 240
     assert config.emulator.adb_serial == ""
     assert config.emulator.adb_path == Path("C:/LDPlayer/adb.exe")
@@ -241,3 +243,85 @@ def test_default_file_has_one_comment_line_per_key():
     for number, line in enumerate(lines):
         if line.split(" = ")[0] in keys and " = " in line:
             assert lines[number - 1].startswith("# "), line
+
+
+def test_window_defaults(default_data):
+    config = parse_config(default_data, REPO_ROOT)
+    window = config.window
+    assert window.title_prefix == "Clash of Clans"
+    assert (window.width, window.height) == (1200, 750)
+    assert window.launcher_path == Path("C:/Program Files/Google/Play Games/Bootstrapper.exe")
+    assert window.settle_s == 0.5
+
+
+@pytest.mark.parametrize(
+    ("backend", "size"), [("window", Size(1200, 750)), ("emulator", Size(1280, 720))]
+)
+def test_frame_size_follows_the_backend(default_data, tmp_path, backend, size):
+    default_data["bot"]["backend"] = backend
+    assert parse_config(default_data, tmp_path).size == size
+
+
+@pytest.mark.parametrize(
+    ("section", "key", "value"),
+    [
+        ("bot", "backend", "android"),
+        ("bot", "backend", "Window"),
+        ("bot", "backend", ""),
+        ("bot", "backend", 1),
+        ("bot", "bogus", 1),
+        ("window", "bogus", 1),
+        ("window", "title_prefix", ""),
+        ("window", "title_prefix", "x" * 65),
+        ("window", "title_prefix", "Clash\nof Clans"),
+        ("window", "title_prefix", "Clash\x00"),
+        ("window", "title_prefix", 5),
+        ("window", "width", 639),
+        ("window", "width", 3841),
+        ("window", "width", "1200"),
+        ("window", "width", 1200.0),
+        ("window", "width", True),
+        ("window", "height", 359),
+        ("window", "height", 2161),
+        ("window", "height", True),
+        ("window", "launcher_path", 3),
+        ("window", "launcher_path", ""),
+        ("window", "settle_s", -0.1),
+        ("window", "settle_s", 10.5),
+        ("window", "settle_s", "0.5"),
+        ("window", "settle_s", True),
+        ("window", "settle_s", float("nan")),
+    ],
+)
+def test_invalid_backend_or_window_value_names_the_key(default_data, tmp_path, section, key, value):
+    default_data[section][key] = value
+    with pytest.raises(ConfigError) as info:
+        parse_config(default_data, tmp_path)
+    assert f"{section}.{key}" in str(info.value)
+
+
+@pytest.mark.parametrize(("width", "height"), [(750, 1200), (800, 800)])
+def test_portrait_or_square_window_is_rejected(default_data, tmp_path, width, height):
+    default_data["window"]["width"] = width
+    default_data["window"]["height"] = height
+    with pytest.raises(ConfigError, match=r"window\.width"):
+        parse_config(default_data, tmp_path)
+
+
+@pytest.mark.parametrize("name", ["bot", "window"])
+def test_missing_backend_sections(default_data, tmp_path, name):
+    del default_data[name]
+    with pytest.raises(ConfigError, match=f"{name}: missing section"):
+        parse_config(default_data, tmp_path)
+
+
+def test_window_edge_values_are_allowed(default_data, tmp_path):
+    default_data["window"].update(title_prefix="x" * 64, width=640, height=360, settle_s=0)
+    window = parse_config(default_data, tmp_path).window
+    assert (window.width, window.height, window.settle_s) == (640, 360, 0)
+
+
+def test_relative_launcher_path_is_resolved_against_the_root(default_data, tmp_path):
+    default_data["window"]["launcher_path"] = "tools/Bootstrapper.exe"
+    config = parse_config(default_data, tmp_path)
+    assert config.window.launcher_path == tmp_path / "tools" / "Bootstrapper.exe"

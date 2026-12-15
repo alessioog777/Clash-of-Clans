@@ -1,7 +1,11 @@
 """Read-only health checks for the whole chain from config to screenshot.
 
-Commands issued here: ``ldconsole list2``, ``adb version``, ``adb devices`` and, for the
-dedicated instance only, ``wm size``, ``pm list packages`` and ``screencap``.
+Emulator backend, commands issued: ``ldconsole list2``, ``adb version``, ``adb devices``
+and, for the dedicated instance only, ``wm size``, ``pm list packages`` and ``screencap``.
+
+Window backend, Win32 calls issued: enumerating windows, reading the state and the sizes
+of the game window and capturing its client area with ``PrintWindow``. The window is
+never restored, resized, sent input or launched here.
 """
 
 from dataclasses import dataclass
@@ -24,6 +28,8 @@ from cocbot.ldconsole import (
 )
 from cocbot.proc import Runner, run_command
 from cocbot.vision import TEMPLATES_DIR, load_screens
+from cocbot.win32 import Win32Api, WindowApi
+from cocbot.window import CLASS_PREFIX, GameWindow
 
 Status = Literal["ok", "warn", "fail", "skip"]
 START_HINT = "cocbot start"
@@ -118,10 +124,136 @@ def _check_screens(config: Config, templates_dir: Path) -> CheckResult:
     return CheckResult(name, "ok", f"{len(definitions)} screens defined")
 
 
+WINDOW_RESTORE_HINT = f"{START_HINT} restores it without taking focus"
+SURFACE_HINT = (
+    "set window.width/height to the surface size; Google Play Games renders in 5 % steps "
+    "of the maximized window"
+)
+
+
+# Whether Google Play Games renders exactly the configured size shows only once the window
+# has it, and doctor never resizes the window.
+SIZE_UNVERIFIED_HINT = (
+    f"the size is verified only once the window has it: {START_HINT}, then run doctor again"
+)
+
+
+def _same_aspect(expected: Size, surface: Size) -> bool:
+    """Whether ``expected`` has the aspect ratio of ``surface``, give or take one pixel."""
+    difference = abs(expected.width * surface.height - expected.height * surface.width)
+    return difference <= expected.width + expected.height
+
+
+def _check_window_state(api: WindowApi, hwnd: int) -> CheckResult:
+    name = "game window"
+    try:
+        if api.is_minimized(hwnd):
+            detail = "minimized: nothing can be captured"
+            return CheckResult(name, "fail", detail, WINDOW_RESTORE_HINT)
+        if api.is_maximized(hwnd):
+            return CheckResult(name, "warn", "maximized: the bot un-maximizes it when it runs")
+    except BotError as exc:
+        return _fail(name, exc)
+    return CheckResult(name, "ok", "normal")
+
+
+def _check_window_size(api: WindowApi, hwnd: int, expected: Size) -> CheckResult:
+    name = "window size"
+    try:
+        client = api.client_size(hwnd)
+        surface = api.surface_size(hwnd)
+    except BotError as exc:
+        return _fail(name, exc)
+    if client != expected:
+        if surface is not None and not _same_aspect(expected, surface):
+            detail = (
+                f"configured size {expected} does not have the aspect ratio of the game "
+                f"surface ({surface})"
+            )
+            return CheckResult(name, "fail", detail, SURFACE_HINT)
+        detail = f"client area is {client}; the bot resizes it to {expected} when it runs"
+        return CheckResult(name, "warn", detail, SIZE_UNVERIFIED_HINT)
+    if surface is not None and surface != expected:
+        detail = f"game surface is {surface} inside a {client} client area"
+        return CheckResult(name, "fail", detail, SURFACE_HINT)
+    return CheckResult(name, "ok", str(expected))
+
+
+def _check_window_screenshot(api: WindowApi, hwnd: int, expected: Size) -> CheckResult:
+    name = "screenshot"
+    try:
+        frame = api.capture_client(hwnd)
+    except BotError as exc:
+        return _fail(name, exc)
+    if frame.shape != (expected.height, expected.width, 3):
+        actual = "x".join(str(n) for n in frame.shape[1::-1])
+        return _fail(name, WrongResolutionError(expected, actual, "frame size"))
+    if int(frame.max()) == 0:
+        return CheckResult(name, "fail", "blank frame (all pixels are black)")
+    return CheckResult(name, "ok", f"{expected} frame captured")
+
+
+def _run_window_checks(
+    config: Config, templates_dir: Path, window_api: WindowApi | None
+) -> list[CheckResult]:
+    """Checks of the window backend. Read-only: the window is left exactly as it is."""
+    cfg = config.window
+    results = [_check_exe("launcher executable", cfg.launcher_path)]
+
+    # 2. game running: the window exists. The title beyond the prefix is never read.
+    api = window_api
+    hwnd: int | None = None
+    name = "game running"
+    try:
+        if api is None:
+            api = Win32Api()
+        hwnd = GameWindow(api, cfg).find()
+    except BotError as exc:
+        results.append(_fail(name, exc))
+    else:
+        if hwnd is None:
+            results.append(CheckResult(name, "fail", "not found", START_HINT))
+        else:
+            detail = f"window found (class {CLASS_PREFIX}*, title prefix {cfg.title_prefix!r})"
+            results.append(CheckResult(name, "ok", detail))
+
+    # 3. window state
+    state: CheckResult | None = None
+    if api is None or hwnd is None:
+        results.append(_skip("game window", "game not running"))
+    else:
+        state = _check_window_state(api, hwnd)
+        results.append(state)
+
+    # 4. client and surface size
+    size: CheckResult | None = None
+    if api is None or hwnd is None or state is None or state.status not in ("ok", "warn"):
+        results.append(_skip("window size", "no usable game window"))
+    else:
+        size = _check_window_size(api, hwnd, config.size)
+        results.append(size)
+
+    # 5. screenshot
+    if api is None or hwnd is None or size is None or size.status != "ok":
+        results.append(_skip("screenshot", "window is not in the configured size"))
+    else:
+        results.append(_check_window_screenshot(api, hwnd, config.size))
+
+    # 6. screen definitions
+    results.append(_check_screens(config, templates_dir))
+    return results
+
+
 def run_checks(
-    config: Config, runner: Runner = run_command, *, templates_dir: Path = TEMPLATES_DIR
+    config: Config,
+    runner: Runner = run_command,
+    *,
+    templates_dir: Path = TEMPLATES_DIR,
+    window_api: WindowApi | None = None,
 ) -> list[CheckResult]:
     """Run all checks in order. Errors become ``fail`` rows; dependents become ``skip``."""
+    if config.bot.backend == "window":
+        return _run_window_checks(config, templates_dir, window_api)
     emu = config.emulator
     timeout_s = config.timeouts.command_s
     results: list[CheckResult] = []
