@@ -26,7 +26,14 @@ class ActiveUpgrade:
 
 @dataclass(frozen=True, slots=True)
 class VillageState:
-    """Snapshot of the village used as input to the upgrade planner."""
+    """Snapshot of the village used as input to the upgrade planner.
+
+    ``buildings`` must be the COMPLETE inventory of placed buildings in the
+    village (excluding the Town Hall, which is given by ``town_hall_level``).
+    Any building missing relative to the current Town Hall's ``max_count`` is
+    treated as not yet built and will be proposed as a new construction
+    (``0 -> 1``).
+    """
 
     town_hall_level: int
     buildings: tuple[BuildingInstance, ...]

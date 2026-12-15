@@ -20,6 +20,7 @@ class Candidate:
     build_time_seconds: int
     instance_id: str | None
     is_new_build: bool
+    fallback_resource: ResourceType | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,30 +44,29 @@ def fill_ratio(state: VillageState, resource: ResourceType) -> float | None:
     return state.resource_amount(resource) / cap
 
 
-def choose_resource_for_level(
+def ordered_resources_for_level(
     lvl: BuildingLevel,
     state: VillageState,
     *,
     require_affordable: bool,
-) -> ResourceType | None:
-    """Pick the single best payment resource for ``lvl`` (fuller resource first)."""
+) -> list[ResourceType]:
+    """Return eligible payment resources for ``lvl`` ordered by highest fill ratio first."""
     options: list[ResourceType] = [lvl.resource]
     if lvl.alt_resource is not None and lvl.alt_resource != lvl.resource:
         options.append(lvl.alt_resource)
 
     if require_affordable:
         options = [res for res in options if state.resource_amount(res) >= lvl.cost]
-    if not options:
-        return None
-    if len(options) == 1:
-        return options[0]
+    if len(options) <= 1:
+        return options
 
     def _resource_score(res: ResourceType) -> tuple[float, int, int]:
         ratio = fill_ratio(state, res)
         ratio_val = -1.0 if ratio is None else ratio
         return (ratio_val, state.resource_amount(res), 1 if res == lvl.resource else 0)
 
-    return max(options, key=_resource_score)
+    options.sort(key=_resource_score, reverse=True)
+    return options
 
 
 def is_village_maxed_for_th(
@@ -124,8 +124,12 @@ def collect_candidates(
         if remaining_new > 0:
             lvl1 = bdef.get_level(1)
             if lvl1.town_hall_required <= state.town_hall_level:
-                res = choose_resource_for_level(lvl1, state, require_affordable=require_affordable)
-                if res is not None:
+                resources = ordered_resources_for_level(
+                    lvl1, state, require_affordable=require_affordable
+                )
+                if resources:
+                    primary = resources[0]
+                    fallback = resources[1] if len(resources) > 1 else None
                     count_to_emit = 1 if btype == "wall" else remaining_new
                     for _ in range(count_to_emit):
                         candidates.append(
@@ -135,10 +139,11 @@ def collect_candidates(
                                 current_level=0,
                                 target_level=1,
                                 cost=lvl1.cost,
-                                resource=res,
+                                resource=primary,
                                 build_time_seconds=lvl1.build_time_seconds,
                                 instance_id=None,
                                 is_new_build=True,
+                                fallback_resource=fallback,
                             )
                         )
 
@@ -156,8 +161,10 @@ def collect_candidates(
             next_def = bdef.get_level(next_level)
             if next_def.town_hall_required > state.town_hall_level:
                 continue
-            res = choose_resource_for_level(next_def, state, require_affordable=require_affordable)
-            if res is None:
+            resources = ordered_resources_for_level(
+                next_def, state, require_affordable=require_affordable
+            )
+            if not resources:
                 continue
             candidates.append(
                 Candidate(
@@ -166,10 +173,11 @@ def collect_candidates(
                     current_level=inst.level,
                     target_level=next_level,
                     cost=next_def.cost,
-                    resource=res,
+                    resource=resources[0],
                     build_time_seconds=next_def.build_time_seconds,
                     instance_id=inst.instance_id,
                     is_new_build=False,
+                    fallback_resource=resources[1] if len(resources) > 1 else None,
                 )
             )
             if btype == "wall":
@@ -185,10 +193,10 @@ def collect_candidates(
         if th_ready:
             th_next = th_def.get_level(next_th)
             if th_next.town_hall_required <= state.town_hall_level:
-                res = choose_resource_for_level(
+                resources = ordered_resources_for_level(
                     th_next, state, require_affordable=require_affordable
                 )
-                if res is not None:
+                if resources:
                     candidates.append(
                         Candidate(
                             building_type="town_hall",
@@ -196,10 +204,11 @@ def collect_candidates(
                             current_level=state.town_hall_level,
                             target_level=next_th,
                             cost=th_next.cost,
-                            resource=res,
+                            resource=resources[0],
                             build_time_seconds=th_next.build_time_seconds,
                             instance_id=None,
                             is_new_build=False,
+                            fallback_resource=resources[1] if len(resources) > 1 else None,
                         )
                     )
 

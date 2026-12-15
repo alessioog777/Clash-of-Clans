@@ -1,7 +1,7 @@
 """Strict validation of VillageState and PlannerConfig against cocdata."""
 
 from cocdata import GameData
-from cocplan.config import PlannerConfig
+from cocplan.config import VALID_RESOURCES, PlannerConfig
 from cocplan.models import ActiveUpgrade, BuildingInstance, VillageState
 
 
@@ -19,15 +19,33 @@ def _require_optional_non_negative_int(value: object, name: str) -> int | None:
     return value
 
 
+def _require_optional_str(value: object, name: str) -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError(f"{name} must be a str or None, got {type(value).__name__}")
+    return value
+
+
 def validate_config(config: PlannerConfig, game_data: GameData) -> None:
-    """Ensure all building types referenced by ``config`` exist in ``game_data``."""
+    """Ensure ``config`` rules and building references are valid for ``game_data``."""
+    seen_groups: set[str] = set()
     for group_name, building_types in config.priority_groups:
+        if not isinstance(group_name, str) or not group_name:
+            raise ValueError("priority group name must be a non-empty string")
+        if group_name in seen_groups:
+            raise ValueError(f"Duplicate group name in priority_groups: {group_name!r}")
+        seen_groups.add(group_name)
+        if not building_types:
+            raise ValueError(f"Priority group {group_name!r} must not be empty")
         for btype in building_types:
             if btype not in game_data.buildings:
                 raise ValueError(
                     f"Unknown building type {btype!r} in priority_groups[{group_name!r}]"
                 )
     for resource, btype in config.storage_by_resource:
+        if resource not in VALID_RESOURCES:
+            raise ValueError(f"Invalid resource key in storage_by_resource: {resource!r}")
         if btype not in game_data.buildings:
             raise ValueError(
                 f"Unknown building type {btype!r} in storage_by_resource[{resource!r}]"
@@ -37,15 +55,21 @@ def validate_config(config: PlannerConfig, game_data: GameData) -> None:
 def _match_active_upgrades(
     state: VillageState,
     game_data: GameData,
+    existing_instance_ids: set[str],
 ) -> tuple[set[int], dict[str, int]]:
-    """Validate active upgrades and match them to existing buildings or new builds."""
-    th_limits = game_data.town_hall_limits[state.town_hall_level].buildings
+    """Validate active upgrades and match them in two order-independent passes.
+
+    Pass 1 assigns all ``ActiveUpgrade`` entries with an explicit ``instance_id``;
+    Pass 2 assigns remaining ``ActiveUpgrade`` entries without ``instance_id``.
+    """
     busy_indices: set[int] = set()
     active_new_builds: dict[str, int] = {}
     th_active_count = 0
+    upgrades_with_id: list[ActiveUpgrade] = []
+    upgrades_without_id: list[ActiveUpgrade] = []
 
     for active in state.active_upgrades:
-        _validate_active_entry(active, state, game_data, th_limits)
+        _validate_active_entry(active, state, game_data, existing_instance_ids)
 
         if active.building_type == "town_hall":
             th_active_count += 1
@@ -59,6 +83,12 @@ def _match_active_upgrades(
             )
             continue
 
+        if active.instance_id is not None:
+            upgrades_with_id.append(active)
+        else:
+            upgrades_without_id.append(active)
+
+    for active in (*upgrades_with_id, *upgrades_without_id):
         matched_index = _find_matching_building(state.buildings, active, busy_indices)
         if matched_index is None:
             raise ValueError(
@@ -74,8 +104,9 @@ def _validate_active_entry(
     active: ActiveUpgrade,
     state: VillageState,
     game_data: GameData,
-    th_limits: dict[str, object],
+    existing_instance_ids: set[str],
 ) -> None:
+    _require_optional_str(active.instance_id, "ActiveUpgrade.instance_id")
     if active.building_type not in game_data.buildings:
         raise ValueError(f"Unknown building_type in active_upgrades: {active.building_type!r}")
     if type(active.target_level) is not int or active.target_level < 1:
@@ -99,6 +130,12 @@ def _validate_active_entry(
             )
         return
 
+    if active.target_level == 1 and active.instance_id in existing_instance_ids:
+        raise ValueError(
+            f"ActiveUpgrade new build (target_level=1) cannot reuse existing instance_id "
+            f"{active.instance_id!r}"
+        )
+
     limit = game_data.town_hall_limits[state.town_hall_level].buildings[active.building_type]
     if active.target_level > limit.max_level:
         raise ValueError(
@@ -112,6 +149,7 @@ def _find_matching_building(
     active: ActiveUpgrade,
     busy_indices: set[int],
 ) -> int | None:
+    """Find an unmatched building matching ``active`` (exact level first, then ``level=None``)."""
     expected_level = active.target_level - 1
     if active.instance_id is not None:
         for idx, inst in enumerate(buildings):
@@ -119,16 +157,26 @@ def _find_matching_building(
                 idx not in busy_indices
                 and inst.building_type == active.building_type
                 and inst.instance_id == active.instance_id
-                and inst.level == expected_level
+                and (inst.level == expected_level or inst.level is None)
             ):
                 return idx
         return None
 
+    # Pass 1: exact level match.
     for idx, inst in enumerate(buildings):
         if (
             idx not in busy_indices
             and inst.building_type == active.building_type
             and inst.level == expected_level
+        ):
+            return idx
+
+    # Pass 2: fallback to a building of the same type with unknown level (level=None).
+    for idx, inst in enumerate(buildings):
+        if (
+            idx not in busy_indices
+            and inst.building_type == active.building_type
+            and inst.level is None
         ):
             return idx
     return None
@@ -166,8 +214,15 @@ def validate_state(
 
     th_limits = game_data.town_hall_limits[state.town_hall_level].buildings
     counts_by_type: dict[str, int] = {}
+    existing_instance_ids: set[str] = set()
 
     for building in state.buildings:
+        instance_id = _require_optional_str(building.instance_id, "BuildingInstance.instance_id")
+        if instance_id is not None:
+            if instance_id in existing_instance_ids:
+                raise ValueError(f"Duplicate instance_id in village buildings: {instance_id!r}")
+            existing_instance_ids.add(instance_id)
+
         btype = building.building_type
         if btype not in game_data.buildings:
             raise ValueError(f"Unknown building_type in village: {btype!r}")
@@ -187,13 +242,20 @@ def validate_state(
                     f"Building level {building.level} for {btype!r} exceeds maximum defined "
                     f"level {len(bdef.levels)}"
                 )
+            if btype == "town_hall" and building.level != state.town_hall_level:
+                raise ValueError(
+                    f"town_hall building level ({building.level}) does not match "
+                    f"town_hall_level ({state.town_hall_level})"
+                )
             if building.level > limit.max_level:
                 raise ValueError(
                     f"Building level {building.level} for {btype!r} exceeds Town Hall "
                     f"{state.town_hall_level} max_level {limit.max_level}"
                 )
 
-    busy_indices, active_new_builds = _match_active_upgrades(state, game_data)
+    busy_indices, active_new_builds = _match_active_upgrades(
+        state, game_data, existing_instance_ids
+    )
 
     for btype, limit in th_limits.items():
         if btype == "town_hall":

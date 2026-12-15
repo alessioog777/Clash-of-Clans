@@ -33,22 +33,27 @@ def _maxed_buildings(
     return result
 
 
-def test_town_hall_level_cap_returns_empty_when_th8_fully_maxed() -> None:
-    """At TH8 (highest level in cocdata), a fully maxed village has no TH9 upgrade."""
+def test_town_hall_level_cap_returns_empty_at_highest_defined_th() -> None:
+    """At the highest Town Hall defined in GameData, a maxed village has no further upgrade."""
     gd = load_game_data()
-    th8_buildings = _maxed_buildings(gd, 8)
+    # Build a custom GameData capped at TH5 so this test stays independent of TH9-12 data additions.
+    th_def = gd.buildings["town_hall"]
+    capped_buildings = dict(gd.buildings)
+    capped_buildings["town_hall"] = replace(th_def, levels=th_def.levels[:5])
+    capped_limits = {k: v for k, v in gd.town_hall_limits.items() if k <= 5}
+    capped_gd = replace(gd, buildings=capped_buildings, town_hall_limits=capped_limits)
+
+    th5_buildings = _maxed_buildings(capped_gd, 5)
     state = VillageState(
-        town_hall_level=8,
-        buildings=tuple(th8_buildings),
-        gold=6_000_000,
-        elixir=6_000_000,
-        dark_elixir=80_000,
-        gold_capacity=6_000_000,
-        elixir_capacity=6_000_000,
-        dark_elixir_capacity=80_000,
+        town_hall_level=5,
+        buildings=tuple(th5_buildings),
+        gold=1_000_000,
+        elixir=1_000_000,
+        gold_capacity=1_000_000,
+        elixir_capacity=1_000_000,
         free_builders=5,
     )
-    assert plan_upgrades(state, gd) == []
+    assert plan_upgrades(state, capped_gd) == []
 
 
 def test_never_suggests_upgrades_disallowed_by_town_hall_level() -> None:
