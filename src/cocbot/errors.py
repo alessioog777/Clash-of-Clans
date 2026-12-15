@@ -137,6 +137,28 @@ class CorruptImageError(ScreenshotError):
     """The screenshot bytes are not a complete PNG image."""
 
 
+class GameError(BotError):
+    """A problem with the game app: it cannot be launched, stopped or found."""
+
+    exit_code = 3
+
+
+class GameNotInstalled(GameError):
+    """The game package is not installed in the instance."""
+
+
+class GameLaunchTimeout(GameError):
+    """The game did not reach the foreground before the deadline."""
+
+    transient = True
+
+
+class WatchdogGaveUp(BotError):
+    """Every recovery step of the watchdog was used up without success."""
+
+    exit_code = 5
+
+
 class InputError(BotError):
     """Invalid input values such as coordinates outside the screen."""
 

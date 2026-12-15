@@ -144,6 +144,14 @@ class Adb:
         """Run a shell command on the device and return its text output."""
         return _decode(self._run(self._device_args("shell", *args), timeout_s).stdout)
 
+    def shell_streams(self, *args: str, timeout_s: float | None = None) -> tuple[str, str]:
+        """Like ``shell`` but return ``(stdout, stderr)``.
+
+        Some Android tools (``am start``) report errors on stderr with exit code 0.
+        """
+        result = self._run(self._device_args("shell", *args), timeout_s)
+        return _decode(result.stdout), _decode(result.stderr)
+
     def exec_out(self, *args: str, timeout_s: float | None = None) -> bytes:
         """Run a command on the device and return its raw, untouched stdout bytes."""
         return self._run(self._device_args("exec-out", *args), timeout_s).stdout

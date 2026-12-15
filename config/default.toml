@@ -39,6 +39,31 @@ retry_backoff_s = 0.5
 [game]
 # Android package name of the game.
 package = "com.supercell.clashofclans"
+# Maximum time to wait for the game to reach the foreground after a launch, in seconds.
+launch_timeout_s = 90
+# Maximum time to wait for the game process to disappear after a force-stop, in seconds.
+stop_timeout_s = 10
+
+[supervisor]
+# Pause between two iterations of the main loop, in seconds.
+tick_interval_s = 2
+
+[watchdog]
+# Restart the game when the screen stays unrecognised this long, in seconds.
+unknown_screen_s = 300
+# Restart the game when the frame is identical (or unusable) this long, in seconds.
+frozen_s = 180
+# Restart the game when it is not in the foreground this long, in seconds.
+not_foreground_s = 20
+# Restart the emulator when the adb device is unreachable this long, in seconds.
+device_lost_s = 30
+# Consecutive game restarts before the emulator is restarted.
+max_game_restarts = 3
+# Consecutive emulator restarts before the bot gives up.
+max_emulator_restarts = 2
+# Healthy time after which the restart counters are reset, in seconds: no recovery action
+# and no symptom that lasted half of its threshold above.
+healthy_reset_s = 600
 
 [vision]
 # File with the screen definitions (relative to the project root).

@@ -1,0 +1,390 @@
+"""Main loop of the bot: screenshot -> classify -> dispatch, guarded by the watchdog."""
+
+import hashlib
+import json
+import logging
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Protocol
+
+from cocbot.config import Config
+from cocbot.device import Device
+from cocbot.errors import (
+    BotError,
+    ConfigError,
+    DeviceNotFound,
+    DeviceUnauthorized,
+    GameNotInstalled,
+    InputError,
+    InstanceNotFound,
+    ProtectedInstanceError,
+    ScreenshotError,
+    ToolNotFoundError,
+    VisionError,
+    WatchdogGaveUp,
+    WrongResolutionError,
+)
+from cocbot.game import GameApp
+from cocbot.geometry import Frame
+from cocbot.state import GameState, Screen
+from cocbot.vision import Classification, ScreenClassifier
+from cocbot.watchdog import Action, Decision, Symptom, Watchdog
+
+log = logging.getLogger("cocbot.supervisor")
+
+# Errors that no restart can cure: wrong setup, wrong input or a bug.
+_FATAL = (
+    ConfigError,
+    ToolNotFoundError,
+    ProtectedInstanceError,
+    InstanceNotFound,
+    WrongResolutionError,
+    DeviceUnauthorized,
+    GameNotInstalled,
+    VisionError,
+    InputError,
+    WatchdogGaveUp,
+)
+
+
+def format_event(event: str, **fields: object) -> str:
+    """Format one structured log line: ``event=<name> key=value ...`` in keyword order."""
+    parts = [f"event={event}"]
+    for key, value in fields.items():
+        text = f"{value:.1f}" if isinstance(value, float) else str(value)
+        if text == "" or any(char.isspace() or char in '"=' for char in text):
+            text = json.dumps(text)
+        parts.append(f"{key}={text}")
+    return " ".join(parts)
+
+
+def is_fatal(exc: BotError) -> bool:
+    """Whether ``exc`` ends the run at once instead of being handed to the watchdog."""
+    return isinstance(exc, _FATAL)
+
+
+def _error_text(exc: BaseException) -> str:
+    return " ".join(str(exc).split())[:300]
+
+
+class EmulatorControl(Protocol):
+    """What the supervisor needs from the emulator. ``EmulatorSession`` satisfies it."""
+
+    def start(self) -> object: ...
+
+    def stop(self) -> None: ...
+
+    def connect(self) -> Device: ...
+
+
+@dataclass(frozen=True)
+class TickContext:
+    """Everything a screen handler may use during one tick."""
+
+    device: Device
+    game: GameApp
+    state: GameState
+    frame: Frame
+    classification: Classification
+    now: float
+
+
+Handler = Callable[[TickContext], None]
+
+
+def handle_unknown(ctx: TickContext) -> None:
+    """Default behaviour for an unrecognised screen: wait.
+
+    Nothing is ever tapped blindly; the watchdog owns the timeout for this situation.
+    """
+    log.debug(
+        format_event(
+            "unknown_screen",
+            score=float(ctx.classification.score),
+            age_s=ctx.state.screen_age(ctx.now),
+        )
+    )
+
+
+class HandlerRegistry:
+    """Maps a screen to the handler that acts on it."""
+
+    def __init__(self, default: Handler = handle_unknown) -> None:
+        if not callable(default):
+            raise ValueError("the default handler must be callable")
+        self._default = default
+        self._handlers: dict[Screen, Handler] = {}
+
+    def register(self, screen: Screen, handler: Handler) -> None:
+        screen = Screen(screen)
+        if not callable(handler):
+            raise ValueError(f"handler for screen {screen.value!r} must be callable")
+        if screen in self._handlers:
+            raise ValueError(f"screen {screen.value!r} already has a handler")
+        self._handlers[screen] = handler
+
+    def get(self, screen: Screen) -> Handler:
+        """Return the handler registered for ``screen``, else the default handler."""
+        return self._handlers.get(Screen(screen), self._default)
+
+
+def default_registry() -> HandlerRegistry:
+    """The registry of this stage: handlers for real game screens are added later."""
+    registry = HandlerRegistry()
+    registry.register(Screen.UNKNOWN, handle_unknown)
+    return registry
+
+
+class Supervisor:
+    def __init__(
+        self,
+        config: Config,
+        session: EmulatorControl,
+        classifier: ScreenClassifier,
+        registry: HandlerRegistry,
+        *,
+        game_factory: Callable[[Device], GameApp],
+        sleep: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._config = config
+        self._session = session
+        self._classifier = classifier
+        self._registry = registry
+        self._game_factory = game_factory
+        self._sleep = sleep
+        self._clock = clock
+        self._device: Device | None = None
+        self._game: GameApp | None = None
+        self._last_digest: bytes | None = None
+        self._last_screen: Screen | None = None
+        self.state = GameState()
+        # Without screen definitions every frame is "unknown": that check would be noise.
+        self.watchdog = Watchdog(config.watchdog, check_unknown=classifier.has_definitions)
+        self.ticks = 0
+        # Recovery attempts (successful or not) since the counters were last reset.
+        self._attempted_game_restarts = 0
+        self._attempted_emulator_restarts = 0
+
+    def startup(self) -> None:
+        """Start the emulator, connect and bring the game to the foreground.
+
+        Errors propagate unchanged: nothing is escalated during start-up.
+        """
+        package = self._config.game.package
+        self._session.start()
+        self._connect()
+        assert self._game is not None
+        log.info(
+            format_event("start", package=package, serial=getattr(self._session, "serial", None))
+        )
+        if not self._classifier.has_definitions:
+            log.warning(
+                format_event(
+                    "unknown_check_disabled", reason="no screen definitions are configured"
+                )
+            )
+        if not self._game.is_installed():
+            raise GameNotInstalled(
+                f"{package} is not installed in the instance; install the game by hand"
+            )
+        if not self._game.is_foreground():
+            self._game.launch()
+
+    def _connect(self) -> None:
+        device = self._session.connect()
+        self._game = self._game_factory(device)
+        self._device = device
+
+    def _drop_device(self) -> None:
+        self._device = None
+        self._game = None
+        self._last_digest = None
+        self.state.foreground = None
+
+    def _observe_device(self, symptoms: set[Symptom]) -> Frame | None:
+        """Check the foreground app and take a frame; add the symptoms that were seen."""
+        assert self._device is not None and self._game is not None
+        foreground = self._game.is_foreground()
+        self.state.foreground = foreground
+        if not foreground:
+            symptoms.add(Symptom.NOT_FOREGROUND)
+            return None
+        try:
+            return self._device.screenshot()
+        except (ScreenshotError, WrongResolutionError) as exc:
+            # Blank, corrupt or rotated frame: the device answers but shows nothing usable.
+            log.debug(format_event("no_frame", error=_error_text(exc)))
+            symptoms.add(Symptom.NO_FRAME)
+            return None
+
+    def tick(self) -> Decision:
+        """Run one iteration of the loop and return what the watchdog decided."""
+        now = self._clock()
+        symptoms: set[Symptom] = set()
+        frame: Frame | None = None
+        classification: Classification | None = None
+        if self._device is None:
+            try:
+                self._connect()
+            except BotError as exc:
+                if is_fatal(exc):
+                    raise
+                log.debug(format_event("reconnect_failed", error=_error_text(exc)))
+                symptoms = {Symptom.DEVICE_LOST}
+            else:
+                log.info(format_event("device_reconnected"))
+        if self._device is not None:
+            try:
+                frame = self._observe_device(symptoms)
+            except BotError as exc:
+                if is_fatal(exc):
+                    raise
+                log.warning(format_event("device_error", error=_error_text(exc)))
+                self._drop_device()
+                symptoms = {Symptom.DEVICE_LOST}
+                frame = None
+        if frame is None:
+            self._last_digest = None
+        else:
+            digest = hashlib.blake2b(frame.tobytes(), digest_size=16).digest()
+            if digest == self._last_digest:
+                symptoms.add(Symptom.FROZEN)
+            self._last_digest = digest
+            classification = self._classifier.classify(frame)
+            self.state.update_screen(classification.screen, classification.score, now)
+            if classification.screen is not self._last_screen:
+                self._last_screen = classification.screen
+                log.info(
+                    format_event(
+                        "screen",
+                        screen=classification.screen.value,
+                        score=float(classification.score),
+                    )
+                )
+            if classification.screen is Screen.UNKNOWN:
+                symptoms.add(Symptom.UNKNOWN_SCREEN)
+
+        decision = self.watchdog.observe(symptoms, now)
+        self._mirror_counters()
+        if decision.counters_reset:
+            self._attempted_game_restarts = 0
+            self._attempted_emulator_restarts = 0
+            log.info(format_event("counters_reset"))
+        if decision.action is not Action.NONE:
+            self._recover(decision)
+        elif frame is not None and classification is not None:
+            self._dispatch(frame, classification, now)
+        return decision
+
+    def _dispatch(self, frame: Frame, classification: Classification, now: float) -> None:
+        assert self._device is not None and self._game is not None
+        handler = self._registry.get(classification.screen)
+        context = TickContext(self._device, self._game, self.state, frame, classification, now)
+        try:
+            handler(context)
+        except BotError as exc:
+            if is_fatal(exc):
+                raise
+            log.warning(
+                format_event(
+                    "handler_error", screen=classification.screen.value, error=_error_text(exc)
+                )
+            )
+
+    def _mirror_counters(self) -> None:
+        self.state.consecutive_game_restarts = self.watchdog.game_restarts
+        self.state.consecutive_emulator_restarts = self.watchdog.emulator_restarts
+
+    def _restart_game(self) -> None:
+        if self._game is None:
+            raise DeviceNotFound("the game cannot be restarted without an adb device")
+        self._game.restart()
+
+    def _restart_emulator(self) -> None:
+        self._drop_device()
+        self._session.stop()
+        self._session.start()
+        self._connect()
+        assert self._game is not None
+        self._game.launch()
+
+    def _recover(self, decision: Decision) -> None:
+        """Carry out ``decision``; a failed step escalates at once to the next one."""
+        limits = self._config.watchdog
+        while True:
+            assert decision.symptom is not None
+            symptom = decision.symptom
+            self._mirror_counters()
+            log.warning(
+                format_event(
+                    "escalation",
+                    symptom=symptom.value,
+                    duration_s=float(decision.duration_s),
+                    action=decision.action.value,
+                    game_restarts=f"{decision.game_restarts}/{limits.max_game_restarts}",
+                    emulator_restarts=(
+                        f"{decision.emulator_restarts}/{limits.max_emulator_restarts}"
+                    ),
+                )
+            )
+            if decision.action is Action.GIVE_UP:
+                # Nothing is stopped or changed here: game and emulator stay as they are.
+                message = (
+                    f"watchdog gave up: {symptom.value} persisted after "
+                    f"{self._attempted_game_restarts} game restart(s) and "
+                    f"{self._attempted_emulator_restarts} emulator restart(s)"
+                )
+                log.error(format_event("give_up", symptom=symptom.value, error=message))
+                raise WatchdogGaveUp(message)
+            started = self._clock()
+            try:
+                if decision.action is Action.RESTART_GAME:
+                    self._attempted_game_restarts += 1
+                    self._restart_game()
+                else:
+                    self._attempted_emulator_restarts += 1
+                    self._restart_emulator()
+            except BotError as exc:
+                if is_fatal(exc):
+                    raise
+                log.warning(
+                    format_event(
+                        "recovery_failed", action=decision.action.value, error=_error_text(exc)
+                    )
+                )
+                if self._device is None:
+                    # Without a device a game restart cannot work: go on with the emulator.
+                    symptom = Symptom.DEVICE_LOST
+                elif symptom is Symptom.DEVICE_LOST:
+                    # The device is back (the emulator restart got that far) and only the
+                    # game failed to come up: that is a matter for a game restart.
+                    symptom = Symptom.NOT_FOREGROUND
+                decision = self.watchdog.escalate(symptom, self._clock(), decision.duration_s)
+                continue
+            finished = self._clock()
+            if decision.action is Action.RESTART_GAME:
+                self.state.total_game_restarts += 1
+            else:
+                self.state.total_emulator_restarts += 1
+            self.state.last_recovery_at = finished
+            self._last_digest = None
+            self.watchdog.settle(finished)
+            log.info(
+                format_event("recovered", action=decision.action.value, took_s=finished - started)
+            )
+            return
+
+    def log_stop(self, reason: str) -> None:
+        log.info(format_event("stop", reason=reason, ticks=self.ticks))
+
+    def run(self, max_ticks: int | None = None) -> None:
+        """Start up and loop until ``max_ticks`` is reached. Ctrl+C is left to the caller."""
+        self.startup()
+        interval = self._config.supervisor.tick_interval_s
+        while max_ticks is None or self.ticks < max_ticks:
+            self.tick()
+            self.ticks += 1
+            self._sleep(interval)
+        self.log_stop("max_ticks")

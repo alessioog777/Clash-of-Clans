@@ -143,6 +143,27 @@ def test_shell_normalises_crlf_and_exec_out_does_not(bound, runner):
     assert bound.exec_out("echo") == b"a\r\nb\r\n"
 
 
+def test_shell_streams_returns_both_streams_decoded(bound, runner):
+    argv = [EXE, "-s", SERIAL, "shell", "am", "start", "pkg"]
+    runner.script(argv, stdout=b"Starting: Intent\r\n", stderr=b"Warning: delivered\r\n")
+    assert bound.shell_streams("am", "start", "pkg") == (
+        "Starting: Intent\n",
+        "Warning: delivered\n",
+    )
+    assert runner.calls == [tuple(argv)]
+
+
+def test_shell_streams_raises_on_a_non_zero_exit_code(bound, runner):
+    argv = [EXE, "-s", SERIAL, "shell", "monkey"]
+    runner.script(argv, stderr=b"/system/bin/sh: monkey: inaccessible or not found", returncode=127)
+    with pytest.raises(CommandFailed) as info:
+        bound.shell_streams("monkey")
+    assert info.value.returncode == 127
+    runner.script(argv, stderr=b"adb.exe: device 'emulator-5556' not found", returncode=1)
+    with pytest.raises(DeviceNotFound):
+        bound.shell_streams("monkey")
+
+
 def test_arguments_stay_separate_argv_items(bound, runner):
     argv = [EXE, "-s", SERIAL, "shell", "pm", "list", "packages", "a b;c"]
     runner.script(argv)

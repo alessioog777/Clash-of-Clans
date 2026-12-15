@@ -67,6 +67,11 @@ class AdbDevice:
         self._sleep = sleep
 
     @property
+    def adb(self) -> Adb:
+        """The adb client bound to this device."""
+        return self._adb
+
+    @property
     def serial(self) -> str:
         assert self._adb.serial is not None
         return self._adb.serial
