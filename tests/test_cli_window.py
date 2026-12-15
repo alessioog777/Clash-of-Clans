@@ -4,8 +4,9 @@ import logging
 import shutil
 from pathlib import Path
 
+import frames
 import pytest
-from conftest import DEFAULT_TOML, SCREENS_TOML
+from conftest import DEFAULT_TOML, SCREENS_TOML, VILLAGE_TOML
 from fakes import (
     CLOSED_TITLE,
     FakeClock,
@@ -33,6 +34,7 @@ def window_project(tmp_path, monkeypatch) -> Path:
     (root / "tools" / "Bootstrapper.exe").write_bytes(b"")
     shutil.copyfile(DEFAULT_TOML, root / "config" / "default.toml")
     shutil.copyfile(SCREENS_TOML, root / "config" / "screens.toml")
+    shutil.copyfile(VILLAGE_TOML, root / "config" / "village.toml")
     (root / "config" / "local.toml").write_text(
         '[bot]\nbackend = "window"\n\n'
         "[window]\n"
@@ -191,3 +193,179 @@ def test_screen_live_classifies_the_window_frame(window_project, runner, api, ca
     assert run(["screen"], runner, api) == 0
     assert "screen: unknown" in capsys.readouterr().out
     assert api.count("capture_client") == 1
+
+
+# --- stage 2b: screens, resources, bubbles, dry run -----------------------------------------
+
+GOLD_AT = Point(450, 260)
+ON_COUNTERS = Point(980, 150)
+
+
+def mouse_downs(api) -> list[Point]:
+    return [call[2] for call in api.posted() if call[0] == "mouse_down"]
+
+
+def write_image(window_project, frame) -> str:
+    path = window_project / "frame.png"
+    path.write_bytes(png_bytes(frame))
+    return str(path)
+
+
+def test_screen_recognises_the_inactivity_dialog(window_project, runner, api, capsys):
+    api.frames = [frames.dialog_frame(1)]
+    assert run(["screen"], runner, api) == 0
+    out = capsys.readouterr().out
+    assert "screen: disconnected" in out
+    assert "  village: 1.000 (matched)" in out
+    assert "    title: 1.000" in out
+    assert api.posted() == []
+
+
+def test_resources_from_an_image(window_project, runner, capsys):
+    image = write_image(window_project, frames.village_frame(1, counters={"gems": None}))
+    assert cli.main(["resources", "--image", image], runner=runner) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "gold: 5374895",
+        "elixir: 7967749",
+        "dark_elixir: 183900",
+        "gems: unknown",
+    ]
+    assert runner.calls == []
+
+
+def test_resources_live_takes_one_frame_and_taps_nothing(window_project, runner, api, capsys):
+    api.frames = [frames.village_frame(1)]
+    assert run(["resources"], runner, api) == 0
+    assert capsys.readouterr().out.splitlines()[0] == "gold: 5374895"
+    assert api.count("capture_client") == 1
+    assert api.posted() == []
+
+
+def test_bubbles_lists_candidates_and_never_taps(window_project, runner, api, capsys):
+    placed = [("pos_gold_a", GOLD_AT), ("pos_elixir_b", ON_COUNTERS)]
+    api.frames = [frames.village_frame(1, bubbles=placed)]
+    assert run(["bubbles"], runner, api) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "gold box=450,260,38,36 score=1.000 tap",
+        "elixir box=980,150,38,36 score=0.937 skip (inside an excluded area)",
+        "2 bubble(s) found, a pass would tap 1:",
+        "  1. gold at 469,277",
+    ]
+    assert api.posted() == []
+    assert not (window_project / "captures").exists()
+
+
+def test_bubbles_annotate_writes_into_the_capture_directory(window_project, runner, capsys):
+    frame = frames.village_frame(1, bubbles=[("pos_gold_a", GOLD_AT)])
+    image = write_image(window_project, frame)
+    assert cli.main(["bubbles", "--image", image, "--annotate"], runner=runner) == 0
+    lines = capsys.readouterr().out.splitlines()
+    (saved,) = (window_project / "captures").glob("*_bubbles.png")
+    assert lines[-1] == str(saved)
+    annotated = decode_frame(saved.read_bytes(), SIZE)
+    assert tuple(annotated[GOLD_AT.y - 1, GOLD_AT.x + 10]) == (0, 200, 0)
+    assert tuple(annotated[115, 600]) == (0, 0, 255)
+
+
+def test_bubbles_on_a_frame_without_bubbles(window_project, runner, capsys):
+    image = write_image(window_project, frames.village_frame(2))
+    assert cli.main(["bubbles", "--image", image], runner=runner) == 0
+    assert capsys.readouterr().out.splitlines() == ["0 bubble(s) found, a pass would tap 0:"]
+
+
+def test_run_taps_the_reload_button_of_the_inactivity_dialog(window_project, runner, api, capsys):
+    api.frames = [frames.dialog_frame(1), frames.loading_frame(1), frames.village_frame(1)]
+    clock = FakeClock()
+    assert run(["run", "--max-ticks", "3"], runner, api, sleep=clock.sleep, clock=clock) == 0
+    assert mouse_downs(api) == [frames.DIALOG_TAP]
+    err = capsys.readouterr().err
+    assert "event=screen screen=disconnected" in err
+    assert "event=dialog_tap screen=disconnected x=400 y=427" in err
+    assert "event=screen screen=loading" in err
+    assert "event=screen screen=village" in err
+    assert "unknown_check_disabled" not in err
+
+
+def test_run_dry_run_logs_the_taps_and_sends_none(window_project, runner, api, capsys):
+    bubble = frames.village_frame(1, bubbles=[("pos_gold_a", GOLD_AT)])
+    api.frames = [frames.dialog_frame(1), bubble, bubble, bubble]
+    clock = FakeClock()
+    argv = ["run", "--dry-run", "--max-ticks", "4"]
+    assert run(argv, runner, api, sleep=clock.sleep, clock=clock) == 0
+    assert api.posted() == []
+    err = capsys.readouterr().err
+    assert "event=dry_tap x=400 y=427" in err
+    assert "event=dry_tap x=469 y=277" in err
+    assert "event=collect_would_tap kind=gold x=469 y=277" in err
+    # Records of sent taps and conclusions drawn from them have no place in a dry run.
+    for sent in ("event=dialog_tap", "event=collect_tap", "event=collect_no_effect"):
+        assert sent not in err
+    assert "event=resources gold=5374895 elixir=7967749 dark_elixir=183900 gems=2524" in err
+
+
+def test_a_long_dry_run_on_the_inactivity_dialog_never_restarts_the_game(
+    window_project, runner, api, capsys
+):
+    # The dry tap cannot dismiss the dialog: after watchdog.stuck_screen_s (120 s) a real
+    # run restarts the game. A dry run must only say so.
+    api.frames = [frames.dialog_frame(seed) for seed in range(3)]
+    clock = FakeClock()
+    argv = ["run", "--dry-run", "--max-ticks", "70"]
+    assert run(argv, runner, api, sleep=clock.sleep, clock=clock) == 0
+    assert api.posted() == []
+    assert api.count("close") == 0
+    assert runner.calls == []  # the launcher was never run
+    err = capsys.readouterr().err
+    assert "event=escalation symptom=stuck_screen duration_s=120.0 action=restart_game" in err
+    assert "event=dry_recovery action=restart_game" in err
+    assert "event=recovered" not in err
+    assert err.count("event=dry_tap x=400 y=427") == 7  # t = 0, 20, .. 120
+
+
+def test_run_closes_a_news_popup(window_project, runner, api, capsys):
+    api.frames = [frames.popup_frame(1), frames.village_frame(1)]
+    clock = FakeClock()
+    assert run(["run", "--max-ticks", "2"], runner, api, sleep=clock.sleep, clock=clock) == 0
+    assert mouse_downs(api) == [frames.popup_tap_point()]
+    err = capsys.readouterr().err
+    assert "event=screen screen=popup" in err
+    assert "event=dialog_tap screen=popup x=1009 y=126" in err
+
+
+def test_bubbles_reports_a_covered_village(window_project, runner, capsys):
+    frame = frames.dialog_frame(1, bubbles=[("pos_gold_a", Point(900, 500))])
+    image = write_image(window_project, frame)
+    assert cli.main(["bubbles", "--image", image], runner=runner) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "gold box=900,500,38,36 score=1.000 tap",
+        "a dialog-like box covers the village: a pass taps nothing",
+        "1 bubble(s) found, a pass would tap 0:",
+    ]
+
+
+def test_parser_knows_the_village_commands():
+    parser = cli.build_parser()
+    for argv in (
+        ["run", "--dry-run"],
+        ["resources", "--image", "x.png"],
+        ["bubbles", "--image", "x.png", "--annotate"],
+    ):
+        assert parser.parse_args(argv).command == argv[0]
+    assert parser.parse_args(["run"]).dry_run is False
+    assert parser.parse_args(["bubbles"]).annotate is False
+    assert parser.parse_args(["resources"]).image is None
+
+
+@pytest.mark.parametrize("command", ["resources", "bubbles"])
+def test_village_commands_need_a_layout_for_the_frame_size(window_project, runner, capsys, command):
+    # Another window size than the one the shipped village layout was measured for.
+    with (window_project / "config" / "local.toml").open("a", encoding="utf-8") as handle:
+        handle.write("width = 1280\nheight = 800\n")
+    image = window_project / "frame.png"
+    image.write_bytes(png_bytes(make_frame(Size(1280, 800), seed=3)))
+    assert cli.main([command, "--image", str(image)], runner=runner) == 1
+    assert runner.calls == []
+    errors = [line for line in capsys.readouterr().err.splitlines() if line.startswith("error:")]
+    assert len(errors) == 1
+    assert "village layout" in errors[0]
+    assert "does not fit 1280x800 frames" in errors[0]

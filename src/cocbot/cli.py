@@ -10,17 +10,26 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from cocbot import __version__
+from cocbot.collect import annotate, detect_bubbles, is_covered, tap_order
 from cocbot.config import Config, LoggingConfig, load_config
 from cocbot.device import require_swipe
 from cocbot.doctor import format_results, run_checks
 from cocbot.emulator import build_session
-from cocbot.errors import BotError, InputError, ScreenshotError, WrongResolutionError
+from cocbot.errors import (
+    BotError,
+    InputError,
+    ScreenshotError,
+    VisionError,
+    WrongResolutionError,
+)
 from cocbot.game import AdbGame
-from cocbot.geometry import Point, require_point
+from cocbot.geometry import Frame, Point, require_point
+from cocbot.handlers import DryRunSession, build_registry
 from cocbot.proc import Runner, run_command
 from cocbot.screencap import decode_frame, require_label, save_png
 from cocbot.state import GameState
-from cocbot.supervisor import Supervisor, default_registry
+from cocbot.supervisor import Supervisor
+from cocbot.village import VillageLayout, format_resources, load_village_layout, read_resources
 from cocbot.vision import TEMPLATES_DIR, ScreenClassifier, load_screens
 from cocbot.win32 import WindowApi
 from cocbot.window_game import build_window_session
@@ -114,6 +123,22 @@ def build_parser() -> argparse.ArgumentParser:
 
     run = commands.add_parser("run", help="start the game and supervise it (either backend)")
     run.add_argument("--max-ticks", type=int, metavar="N", help="stop after N loop iterations")
+    run.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="log taps and watchdog restarts instead of carrying them out (start-up is real)",
+    )
+
+    resources = commands.add_parser("resources", help="read the resource counters of the village")
+    resources.add_argument("--image", type=Path, metavar="PATH", help="read a PNG file instead")
+
+    bubbles = commands.add_parser(
+        "bubbles", help="list the collect bubbles a pass would tap (never taps)"
+    )
+    bubbles.add_argument("--image", type=Path, metavar="PATH", help="inspect a PNG file instead")
+    bubbles.add_argument(
+        "--annotate", action="store_true", help="save the frame with the findings drawn in"
+    )
 
     capture = commands.add_parser("capture", help="save screenshots periodically")
     capture.add_argument(
@@ -203,7 +228,11 @@ def _cmd_run(
     if args.max_ticks is not None and args.max_ticks < 1:
         raise InputError(f"--max-ticks must be at least 1, got {args.max_ticks}")
     classifier = _build_classifier(config)
+    registry = build_registry(config, classifier, sleep=sleep)
     session = session_factory()
+    if args.dry_run:
+        session = DryRunSession(session)
+        log.info("dry run: taps, swipes and watchdog restarts are logged, not carried out")
 
     if config.bot.backend == "window":
         # The window backend has one game object for the whole run: it is not tied to a
@@ -225,10 +254,11 @@ def _cmd_run(
         config,
         session,
         classifier,
-        default_registry(),
+        registry,
         game_factory=game_factory,
         sleep=sleep,
         clock=clock,
+        dry_run=args.dry_run,
     )
     try:
         supervisor.run(args.max_ticks)
@@ -241,16 +271,68 @@ def _cmd_run(
     return 0
 
 
+def _frame_for(args: argparse.Namespace, config: Config, session_factory) -> Frame:
+    """The frame a read-only command works on: ``--image`` or one live screenshot."""
+    if args.image is None:
+        return session_factory().connect().screenshot()
+    try:
+        raw = args.image.read_bytes()
+    except OSError as exc:
+        raise InputError(f"cannot read image {args.image}: {exc}") from exc
+    return decode_frame(raw, config.size, reject_blank=False)
+
+
+def _village_layout(config: Config) -> VillageLayout:
+    layout = load_village_layout(config.village.layout_file, TEMPLATES_DIR, config.size)
+    if layout is None:
+        raise VisionError(
+            f"the village layout {config.village.layout_file} does not fit {config.size} frames"
+        )
+    return layout
+
+
+def _cmd_resources(args: argparse.Namespace, config: Config, session_factory) -> int:
+    layout = _village_layout(config)
+    frame = _frame_for(args, config, session_factory)
+    # A single read: a counter that is still counting up shows a number it passes through.
+    for line in format_resources(read_resources(frame, layout.counters)):
+        print(line)
+    return 0
+
+
+def _cmd_bubbles(args: argparse.Namespace, config: Config, session_factory) -> int:
+    layout = _village_layout(config).collect
+    frame = _frame_for(args, config, session_factory)
+    bubbles = detect_bubbles(frame, layout)
+    for bubble in bubbles:
+        box = bubble.box
+        verdict = "tap" if bubble.tappable else f"skip ({bubble.reason})"
+        print(
+            f"{bubble.kind} box={box.x},{box.y},{box.w},{box.h} score={bubble.score:.3f} {verdict}"
+        )
+    order = tap_order(bubbles, config.village.max_taps_per_pass)
+    if is_covered(frame, layout):
+        print("a dialog-like box covers the village: a pass taps nothing")
+        order = []
+    print(f"{len(bubbles)} bubble(s) found, a pass would tap {len(order)}:")
+    for number, bubble in enumerate(order, start=1):
+        point = bubble.center()
+        print(f"  {number}. {bubble.kind} at {point.x},{point.y}")
+    if args.annotate:
+        directory = config.capture.dir
+        try:
+            path = save_png(
+                annotate(frame, layout, bubbles), directory, "bubbles", datetime.now(UTC)
+            )
+        except OSError as exc:
+            raise InputError(f"cannot write the annotated frame to {directory}: {exc}") from exc
+        print(path)
+    return 0
+
+
 def _cmd_screen(args: argparse.Namespace, config: Config, session_factory) -> int:
     classifier = _build_classifier(config)
-    if args.image is not None:
-        try:
-            raw = args.image.read_bytes()
-        except OSError as exc:
-            raise InputError(f"cannot read image {args.image}: {exc}") from exc
-        frame = decode_frame(raw, config.size, reject_blank=False)
-    else:
-        frame = session_factory().connect().screenshot()
+    frame = _frame_for(args, config, session_factory)
     result = classifier.classify(frame)
     state = GameState()
     state.update_screen(result.screen, result.score, time.time())
@@ -315,6 +397,10 @@ def _dispatch(
         return _cmd_screen(args, config, session_factory)
     if command == "run":
         return _cmd_run(args, config, session_factory, sleep, clock)
+    if command == "resources":
+        return _cmd_resources(args, config, session_factory)
+    if command == "bubbles":
+        return _cmd_bubbles(args, config, session_factory)
     if command == "capture":
         return _cmd_capture(args, config, session_factory, sleep)
     raise InputError(f"unknown command: {command}")

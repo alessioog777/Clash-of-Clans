@@ -10,6 +10,7 @@ THRESHOLDS = {
     Symptom.NO_FRAME: 180,
     Symptom.FROZEN: 180,
     Symptom.UNKNOWN_SCREEN: 300,
+    Symptom.STUCK_SCREEN: 120,
 }
 
 
@@ -28,6 +29,7 @@ def test_default_thresholds_match_the_table(cfg):
     assert cfg.not_foreground_s == THRESHOLDS[Symptom.NOT_FOREGROUND]
     assert cfg.frozen_s == THRESHOLDS[Symptom.FROZEN]
     assert cfg.unknown_screen_s == THRESHOLDS[Symptom.UNKNOWN_SCREEN]
+    assert cfg.stuck_screen_s == THRESHOLDS[Symptom.STUCK_SCREEN]
 
 
 def test_no_symptoms_means_no_action(watchdog):
@@ -259,6 +261,7 @@ def test_enum_values():
         "no_frame",
         "frozen",
         "unknown_screen",
+        "stuck_screen",
     ]
     assert [action.value for action in Action] == [
         "none",

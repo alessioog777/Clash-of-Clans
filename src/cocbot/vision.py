@@ -1,5 +1,6 @@
 """Template matching and the data-driven screen classifier."""
 
+import logging
 import math
 import tomllib
 from collections.abc import Mapping, Sequence
@@ -14,7 +15,12 @@ from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Point, Region, Size
 from cocbot.state import Screen
 
+log = logging.getLogger(__name__)
+
 TEMPLATES_DIR = Path(__file__).parent / "assets" / "templates"
+DEFAULT_COLOR_TOLERANCE = 6
+MAX_COLOR_TOLERANCE = 64
+MAX_PRIORITY = 100
 # A flat template has no structure to correlate with (the normalised score is undefined).
 MIN_TEMPLATE_STDDEV = 2.0
 
@@ -33,16 +39,36 @@ class MatchResult:
 
 @dataclass(frozen=True)
 class Anchor:
+    """One piece of evidence for a screen: a template or a colour inside ``region``.
+
+    A template anchor scores the best normalised correlation of ``template`` and of every
+    entry of ``alternatives`` (the same element in another language). With ``max_diff`` a
+    template whose mean absolute difference to the frame at the best location is larger
+    scores 0.0: correlation alone also accepts a dimmed copy. A colour anchor
+    (``color`` set, ``template`` None) scores the share of region pixels whose every
+    channel lies within ``tolerance`` of ``color`` (BGR).
+    """
+
     name: str
-    template: Template
+    template: Template | None
     region: Region
     threshold: float
+    alternatives: tuple[Template, ...] = ()
+    max_diff: float | None = None
+    color: tuple[int, int, int] | None = None
+    tolerance: int = DEFAULT_COLOR_TOLERANCE
 
 
 @dataclass(frozen=True)
 class ScreenDefinition:
     screen: Screen
     anchors: tuple[Anchor, ...]
+    # Among the matched screens only those with the highest priority compete.
+    priority: int = 0
+    # Where to tap to leave this screen, if that is a single safe button.
+    tap: Point | None = None
+    # Instead of ``tap``: the name of a template anchor whose match is that button.
+    tap_anchor: str | None = None
 
 
 @dataclass(frozen=True)
@@ -58,6 +84,8 @@ class Classification:
     screen: Screen
     score: float
     details: tuple[ScreenScore, ...]
+    # Tap point of the winning screen's definition, if it has one.
+    tap: Point | None = None
 
 
 def _require_image(image: object, what: str) -> None:
@@ -121,6 +149,45 @@ def match_in_region(frame: Frame, template: Template, region: Region) -> MatchRe
     )
 
 
+def _mean_abs_diff(frame: Frame, template: Template, location: Point) -> float:
+    height, width = template.image.shape[:2]
+    patch = frame[location.y : location.y + height, location.x : location.x + width]
+    return float(cv2.absdiff(patch, template.image).mean())
+
+
+def color_fraction(
+    frame: Frame, region: Region, color: tuple[int, int, int], tolerance: int
+) -> float:
+    """Share of the pixels of ``region`` whose every channel is within ``tolerance``."""
+    _require_image(frame, "frame")
+    try:
+        region.require_inside(Size(frame.shape[1], frame.shape[0]))
+    except ValueError as exc:
+        raise VisionError(str(exc)) from exc
+    crop = region.crop(frame).astype(np.int16)
+    near = (np.abs(crop - np.array(color, dtype=np.int16)) <= tolerance).all(axis=2)
+    return float(near.mean())
+
+
+def anchor_score(frame: Frame, anchor: Anchor) -> float:
+    """Score of one anchor on ``frame``, in [-1, 1] (colour anchors: [0, 1])."""
+    if anchor.color is not None:
+        return color_fraction(frame, anchor.region, anchor.color, anchor.tolerance)
+    if anchor.template is None:
+        raise VisionError(f"anchor {anchor.name!r} has neither a template nor a colour")
+    best = -1.0
+    for template in (anchor.template, *anchor.alternatives):
+        result = match_in_region(frame, template, anchor.region)
+        score = result.score
+        if (
+            anchor.max_diff is not None
+            and _mean_abs_diff(frame, template, result.location) > anchor.max_diff
+        ):
+            score = 0.0
+        best = max(best, score)
+    return best
+
+
 class ScreenClassifier:
     """Decide which known screen a frame shows.
 
@@ -146,6 +213,14 @@ class ScreenClassifier:
                 raise VisionError(f"duplicate definition for screen {definition.screen.value!r}")
             if not definition.anchors:
                 raise VisionError(f"screen {definition.screen.value!r} has no anchors")
+            if definition.tap_anchor is not None and not any(
+                anchor.name == definition.tap_anchor and anchor.template is not None
+                for anchor in definition.anchors
+            ):
+                raise VisionError(
+                    f"screen {definition.screen.value!r}: tap_anchor "
+                    f"{definition.tap_anchor!r} is not one of its template anchors"
+                )
             seen.add(definition.screen)
         self._definitions = tuple(definitions)
         self.min_score = min_score
@@ -160,7 +235,7 @@ class ScreenClassifier:
         anchor_scores: list[tuple[str, float]] = []
         matched = True
         for anchor in definition.anchors:
-            score = match_in_region(frame, anchor.template, anchor.region).score
+            score = anchor_score(frame, anchor)
             threshold = anchor.threshold if anchor.threshold > 0 else self.min_score
             matched = matched and score >= threshold
             anchor_scores.append((anchor.name, score))
@@ -176,10 +251,29 @@ class ScreenClassifier:
         matched = sorted((d for d in details if d.matched), key=lambda d: d.score, reverse=True)
         if not matched:
             return Classification(Screen.UNKNOWN, best_seen, details)
+        # A modal dialog leaves the screen below it visible: the higher priority wins.
+        by_screen = {definition.screen: definition for definition in self._definitions}
+        top = max(by_screen[detail.screen].priority for detail in matched)
+        matched = [detail for detail in matched if by_screen[detail.screen].priority == top]
         best = matched[0]
         if len(matched) > 1 and best.score - matched[1].score <= self.ambiguity_margin:
             return Classification(Screen.UNKNOWN, best.score, details)
-        return Classification(best.screen, best.score, details)
+        tap = _tap_point(frame, by_screen[best.screen])
+        return Classification(best.screen, best.score, details, tap)
+
+
+def _tap_point(frame: Frame, definition: ScreenDefinition) -> Point | None:
+    """Where to tap to leave the screen: its fixed point or the middle of an anchor's match."""
+    if definition.tap_anchor is None:
+        return definition.tap
+    # The classifier checked that this anchor exists and has a template.
+    anchor = next(a for a in definition.anchors if a.name == definition.tap_anchor)
+    templates = (anchor.template, *anchor.alternatives)
+    matches = [match_in_region(frame, template, anchor.region) for template in templates]
+    index = max(range(len(matches)), key=lambda i: matches[i].score)
+    height, width = templates[index].image.shape[:2]
+    location = matches[index].location
+    return Point(location.x + width // 2, location.y + height // 2)
 
 
 def _require_keys(table: Mapping[str, object], allowed: set[str], where: str) -> None:
@@ -199,74 +293,186 @@ def _parse_region(value: object, size: Size, where: str) -> Region:
     return region
 
 
+def _parse_point(value: object, size: Size, where: str) -> Point:
+    if type(value) is not list or len(value) != 2 or any(type(v) is not int for v in value):
+        raise VisionError(f"{where}: tap must be two integers [x, y]")
+    point = Point(*value)
+    if not (0 <= point.x < size.width and 0 <= point.y < size.height):
+        raise VisionError(f"{where}: tap ({point.x}, {point.y}) is outside the {size} frame")
+    return point
+
+
+def parse_color(value: object, where: str) -> tuple[int, int, int]:
+    """Validate a ``[b, g, r]`` colour (OpenCV channel order)."""
+    if (
+        type(value) is not list
+        or len(value) != 3
+        or any(type(v) is not int or not 0 <= v <= 255 for v in value)
+    ):
+        raise VisionError(f"{where}: a colour must be three integers 0..255 [b, g, r]")
+    return (value[0], value[1], value[2])
+
+
+def resolve_template_path(templates_dir: Path, relative: object, where: str) -> Path:
+    """Return the path of a template file, which must lie inside ``templates_dir``."""
+    if type(relative) is not str or not relative:
+        raise VisionError(f"{where}: a template must be a non-empty relative path")
+    base = templates_dir.resolve()
+    path = (base / relative).resolve()
+    if not path.is_relative_to(base):
+        raise VisionError(f"{where}: template path {relative!r} leaves the templates directory")
+    return path
+
+
+def _parse_templates(
+    value: object, templates_dir: Path, region: Region, where: str
+) -> list[Template]:
+    names = [value] if type(value) is str else value
+    if type(names) is not list or not names:
+        raise VisionError(f"{where}: 'template' must be a path or a non-empty list of paths")
+    templates: list[Template] = []
+    for relative in names:
+        template = load_template(resolve_template_path(templates_dir, relative, where))
+        height, width = template.image.shape[:2]
+        if width > region.w or height > region.h:
+            raise VisionError(
+                f"{where}: template {relative!r} ({width}x{height}) is larger than its region "
+                f"({region.w}x{region.h})"
+            )
+        templates.append(template)
+    return templates
+
+
+_ANCHOR_KEYS = {"name", "template", "region", "threshold", "max_diff", "color", "tolerance"}
+
+
 def _parse_anchor(
     table: object, templates_dir: Path, vision: VisionConfig, size: Size, where: str
 ) -> Anchor:
     if not isinstance(table, Mapping):
         raise VisionError(f"{where}: anchor must be a table")
-    _require_keys(table, {"name", "template", "region", "threshold"}, where)
+    _require_keys(table, _ANCHOR_KEYS, where)
     name = table.get("name")
     if type(name) is not str or not name:
         raise VisionError(f"{where}: anchor needs a non-empty 'name'")
     where = f"{where} anchor {name!r}"
-    relative = table.get("template")
-    if type(relative) is not str or not relative:
-        raise VisionError(f"{where}: needs a 'template' path")
-    base = templates_dir.resolve()
-    path = (base / relative).resolve()
-    if not path.is_relative_to(base):
-        raise VisionError(f"{where}: template path {relative!r} leaves the templates directory")
+    if ("template" in table) == ("color" in table):
+        raise VisionError(f"{where}: needs exactly one of 'template' and 'color'")
     region = _parse_region(table.get("region"), size, where)
     threshold = table.get("threshold", vision.min_score)
     if type(threshold) not in (int, float) or not 0 < threshold <= 1:
         raise VisionError(f"{where}: threshold must be a number in (0, 1]")
-    template = load_template(path)
-    height, width = template.image.shape[:2]
-    if width > region.w or height > region.h:
-        raise VisionError(
-            f"{where}: template ({width}x{height}) is larger than its region "
-            f"({region.w}x{region.h})"
-        )
-    return Anchor(name=name, template=template, region=region, threshold=float(threshold))
+    if "color" in table:
+        if "max_diff" in table:
+            raise VisionError(f"{where}: 'max_diff' belongs to a template anchor")
+        tolerance = table.get("tolerance", DEFAULT_COLOR_TOLERANCE)
+        if type(tolerance) is not int or not 0 <= tolerance <= MAX_COLOR_TOLERANCE:
+            raise VisionError(
+                f"{where}: tolerance must be an integer between 0 and {MAX_COLOR_TOLERANCE}"
+            )
+        color = parse_color(table["color"], where)
+        return Anchor(name, None, region, float(threshold), color=color, tolerance=tolerance)
+    if "tolerance" in table:
+        raise VisionError(f"{where}: 'tolerance' belongs to a colour anchor")
+    max_diff = table.get("max_diff")
+    if max_diff is not None:
+        if type(max_diff) not in (int, float) or not 0 < max_diff <= 255:
+            raise VisionError(f"{where}: max_diff must be a number in (0, 255]")
+        max_diff = float(max_diff)
+    templates = _parse_templates(table["template"], templates_dir, region, where)
+    return Anchor(
+        name,
+        templates[0],
+        region,
+        float(threshold),
+        alternatives=tuple(templates[1:]),
+        max_diff=max_diff,
+    )
+
+
+def read_frame_size(data: Mapping[str, object], path: Path) -> Size:
+    """The ``frame_size = [w, h]`` key of a layout file: the frame its pixels refer to."""
+    value = data.get("frame_size")
+    if (
+        type(value) is not list
+        or len(value) != 2
+        or any(type(v) is not int or v < 1 for v in value)
+    ):
+        raise VisionError(f"{path}: frame_size must be two positive integers [width, height]")
+    return Size(*value)
+
+
+def read_layout_toml(path: Path, what: str) -> dict[str, object]:
+    try:
+        with path.open("rb") as handle:
+            return tomllib.load(handle)
+    except OSError as exc:
+        raise VisionError(f"cannot read {what} {path}: {exc}") from exc
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
+        raise VisionError(f"invalid TOML in {what} {path}: {exc}") from exc
+
+
+def _parse_screen(
+    table: object, templates_dir: Path, vision: VisionConfig, size: Size, path: Path
+) -> ScreenDefinition:
+    if not isinstance(table, Mapping):
+        raise VisionError(f"{path}: every screen must be a table")
+    valid_ids = [screen.value for screen in Screen if screen is not Screen.UNKNOWN]
+    screen_id = table.get("id")
+    where = f"{path}: screen {screen_id!r}"
+    _require_keys(table, {"id", "anchor", "priority", "tap", "tap_anchor"}, where)
+    if type(screen_id) is not str or screen_id not in valid_ids:
+        raise VisionError(f"{where}: id must be one of {', '.join(valid_ids)}")
+    priority = table.get("priority", 0)
+    if type(priority) is not int or not 0 <= priority <= MAX_PRIORITY:
+        raise VisionError(f"{where}: priority must be an integer between 0 and {MAX_PRIORITY}")
+    tap = _parse_point(table["tap"], size, where) if "tap" in table else None
+    anchor_tables = table.get("anchor", [])
+    if type(anchor_tables) is not list or not anchor_tables:
+        raise VisionError(f"{where}: needs at least one [[screen.anchor]]")
+    anchors: list[Anchor] = []
+    for anchor_table in anchor_tables:
+        anchor = _parse_anchor(anchor_table, templates_dir, vision, size, where)
+        if any(existing.name == anchor.name for existing in anchors):
+            raise VisionError(f"{where}: duplicate anchor name {anchor.name!r}")
+        anchors.append(anchor)
+    tap_anchor = table.get("tap_anchor")
+    if tap_anchor is not None:
+        if tap is not None:
+            raise VisionError(f"{where}: needs at most one of 'tap' and 'tap_anchor'")
+        if not any(a.name == tap_anchor and a.template is not None for a in anchors):
+            raise VisionError(f"{where}: tap_anchor must name a template anchor of the screen")
+    return ScreenDefinition(Screen(screen_id), tuple(anchors), priority, tap, tap_anchor)
 
 
 def load_screens(
     path: Path, templates_dir: Path, vision: VisionConfig, size: Size
 ) -> list[ScreenDefinition]:
-    """Read and fully validate the screen definitions file."""
-    try:
-        with path.open("rb") as handle:
-            data = tomllib.load(handle)
-    except OSError as exc:
-        raise VisionError(f"cannot read screens file {path}: {exc}") from exc
-    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
-        raise VisionError(f"invalid TOML in screens file {path}: {exc}") from exc
-    _require_keys(data, {"screen"}, str(path))
+    """Read and fully validate the screen definitions file.
+
+    The file is written for one frame size (``frame_size``). For a backend with another
+    frame size it yields no definitions (and one warning) instead of wrong ones.
+    """
+    data = read_layout_toml(path, "screens file")
+    _require_keys(data, {"frame_size", "screen"}, str(path))
     tables = data.get("screen", [])
     if type(tables) is not list:
         raise VisionError(f"{path}: 'screen' must be an array of tables ([[screen]])")
-    valid_ids = [screen.value for screen in Screen if screen is not Screen.UNKNOWN]
+    if not tables and "frame_size" not in data:
+        return []
+    frame_size = read_frame_size(data, path)
+    if frame_size != size:
+        log.warning(
+            "screen definitions in %s are for %s frames, not %s: none is used",
+            path,
+            frame_size,
+            size,
+        )
+        return []
     definitions: list[ScreenDefinition] = []
-    seen: set[str] = set()
     for table in tables:
-        if not isinstance(table, Mapping):
-            raise VisionError(f"{path}: every screen must be a table")
-        screen_id = table.get("id")
-        where = f"{path}: screen {screen_id!r}"
-        _require_keys(table, {"id", "anchor"}, where)
-        if type(screen_id) is not str or screen_id not in valid_ids:
-            raise VisionError(f"{where}: id must be one of {', '.join(valid_ids)}")
-        if screen_id in seen:
-            raise VisionError(f"{where}: duplicate screen id")
-        seen.add(screen_id)
-        anchor_tables = table.get("anchor", [])
-        if type(anchor_tables) is not list or not anchor_tables:
-            raise VisionError(f"{where}: needs at least one [[screen.anchor]]")
-        anchors: list[Anchor] = []
-        for anchor_table in anchor_tables:
-            anchor = _parse_anchor(anchor_table, templates_dir, vision, size, where)
-            if any(existing.name == anchor.name for existing in anchors):
-                raise VisionError(f"{where}: duplicate anchor name {anchor.name!r}")
-            anchors.append(anchor)
-        definitions.append(ScreenDefinition(Screen(screen_id), tuple(anchors)))
+        definition = _parse_screen(table, templates_dir, vision, size, path)
+        if any(existing.screen is definition.screen for existing in definitions):
+            raise VisionError(f"{path}: screen {definition.screen.value!r}: duplicate screen id")
+        definitions.append(definition)
     return definitions

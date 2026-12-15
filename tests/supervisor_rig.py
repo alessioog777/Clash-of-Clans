@@ -39,13 +39,25 @@ def events(caplog, name: str) -> list[logging.LogRecord]:
 class Rig:
     """A supervisor wired to fakes; ``tick`` advances the fake clock like the real loop."""
 
-    def __init__(self, config, clock, *, frames=None, game=None, connects=None, classifier=None):
+    def __init__(
+        self,
+        config,
+        clock,
+        *,
+        frames=None,
+        game=None,
+        connects=None,
+        classifier=None,
+        registry=None,
+        size=SIZE,
+        dry_run=False,
+    ):
         self.clock = clock
-        self.device = FakeDevice(frames if frames is not None else moving_frames(), SIZE)
+        self.device = FakeDevice(frames if frames is not None else moving_frames(), size)
         self.game = game if game is not None else FakeGame()
         self.session = FakeSession(connects if connects is not None else [self.device])
         self.games_built: list[object] = []
-        self.registry = default_registry()
+        self.registry = registry if registry is not None else default_registry()
 
         def game_factory(device):
             self.games_built.append(device)
@@ -59,6 +71,7 @@ class Rig:
             game_factory=game_factory,
             sleep=clock.sleep,
             clock=clock,
+            dry_run=dry_run,
         )
 
     def tick(self):

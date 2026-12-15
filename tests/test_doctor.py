@@ -33,8 +33,10 @@ NAMES = [
     "game installed",
     "screenshot",
     "screen definitions",
+    "village layout",
 ]
 ONE_SCREEN = """
+frame_size = [1280, 720]
 [[screen]]
 id = "village"
   [[screen.anchor]]
@@ -103,7 +105,8 @@ def test_all_green(config, runner, ld, adb, templates):
     results = run_checks(config, runner, templates_dir=templates)
 
     assert [result.name for result in results] == NAMES
-    assert statuses(results) == ["ok"] * 11
+    # The shipped village layout is for the window backend: a warning for the emulator.
+    assert statuses(results) == ["ok"] * 11 + ["warn"]
     assert "Android Debug Bridge version 1.0.41" in results[1].detail
     assert results[6].detail == SERIAL
     assert set(runner.calls) == allowed_commands(ld, adb)
@@ -115,15 +118,40 @@ def test_shipped_screens_file_without_definitions_is_a_warning(config, runner, l
     runner.script([ld, "list2"], stdout=BOOTED)
     script_device(runner, adb)
     results = run_checks(config, runner)
-    assert statuses(results) == ["ok"] * 10 + ["warn"]
+    assert statuses(results) == ["ok"] * 10 + ["warn", "warn"]
     assert "0 screens" in results[10].detail
+    # The file is not empty: adding 1280x720 definitions to it would not help.
+    assert results[10].detail.startswith("screens.toml is for 1200x750 frames, this backend has")
+    assert "1280x720" in results[10].detail
+    assert "vision.screens_file" in results[10].hint
+    assert "add definitions" not in results[10].hint
+    assert results[11].name == "village layout"
+    assert results[11].detail.startswith("village.toml is for 1200x750 frames")
+    assert "no village routine" in results[11].detail
+    assert "village.layout_file" in results[11].hint
+
+
+def test_an_empty_screens_file_gets_the_add_definitions_hint(config, runner, ld, adb):
+    config.vision.screens_file.write_text("", encoding="utf-8")
+    runner.script([adb, "version"], stdout=VERSION)
+    runner.script([ld, "list2"], stdout=REAL_LIST2_LINE)
+    row = run_checks(config, runner)[10]
+    assert (row.status, row.detail) == ("warn", "0 screens defined; every frame is 'unknown'")
+    assert row.hint == f"add definitions to {config.vision.screens_file}"
+
+
+def test_broken_village_layout_is_a_fail_row(window_config, runner):
+    window_config.village.layout_file.write_text("frame_size = [1200, 750]", encoding="utf-8")
+    results = run_checks(window_config, runner, window_api=FakeWindowApi([FakeWindow()]))
+    assert (results[6].name, results[6].status) == ("village layout", "fail")
+    assert "missing key" in results[6].detail
 
 
 def test_missing_instance_fails_check_four_and_skips_the_rest(config, runner, ld, adb):
     runner.script([adb, "version"], stdout=VERSION)
     runner.script([ld, "list2"], stdout=REAL_LIST2_LINE)
     results = run_checks(config, runner)
-    assert statuses(results) == ["ok", "ok", "ok", "fail"] + ["skip"] * 6 + ["warn"]
+    assert statuses(results) == ["ok", "ok", "ok", "fail"] + ["skip"] * 6 + ["warn", "warn"]
     assert results[3].hint == "python scripts/create_instance.py --yes"
     assert "CocBot" in results[3].detail
     assert runner.calls == [(adb, "version"), (ld, "list2")]
@@ -162,7 +190,7 @@ def test_stopped_instance_skips_the_adb_checks(config, runner, ld, adb):
     runner.script([adb, "version"], stdout=VERSION)
     runner.script([ld, "list2"], stdout=REAL_LIST2_LINE + list2_line(1, "CocBot"))
     results = run_checks(config, runner)
-    assert statuses(results) == ["ok"] * 5 + ["fail"] + ["skip"] * 4 + ["warn"]
+    assert statuses(results) == ["ok"] * 5 + ["fail"] + ["skip"] * 4 + ["warn", "warn"]
     assert results[5].hint == "cocbot start"
     assert "stopped" in results[5].detail
     assert runner.calls == [(adb, "version"), (ld, "list2")]
@@ -214,7 +242,7 @@ def test_missing_executables_are_reported_without_any_process(config, runner, tm
         adb_path=tmp_path / "missing" / "adb.exe",
     )
     results = run_checks(replace(config, emulator=emulator), runner)
-    assert statuses(results) == ["fail", "fail"] + ["skip"] * 8 + ["warn"]
+    assert statuses(results) == ["fail", "fail"] + ["skip"] * 8 + ["warn", "warn"]
     assert runner.calls == []
 
 
@@ -279,6 +307,7 @@ WINDOW_NAMES = [
     "window size",
     "screenshot",
     "screen definitions",
+    "village layout",
 ]
 WINDOW_SIZE = Size(1200, 750)
 
@@ -293,7 +322,9 @@ def window_checks(window_config, *windows, **attributes):
 def test_window_backend_all_ok_and_read_only(window_config):
     api, results = window_checks(window_config, FakeWindow())
     assert [result.name for result in results] == WINDOW_NAMES
-    assert statuses(results) == ["ok"] * 5 + ["warn"]
+    assert statuses(results) == ["ok"] * 7
+    assert results[5].detail == "5 screens defined"
+    assert results[6].detail == "3 bubble kinds, 4 counters"
     assert results[1].detail == "window found (class CROSVM*, title prefix 'Clash of Clans')"
     assert results[2].detail == "normal"
     assert results[3].detail == "1200x750"
@@ -304,7 +335,7 @@ def test_window_backend_all_ok_and_read_only(window_config):
 
 def test_window_backend_without_a_window(window_config):
     api, results = window_checks(window_config)
-    assert statuses(results) == ["ok", "fail", "skip", "skip", "skip", "warn"]
+    assert statuses(results) == ["ok", "fail", "skip", "skip", "skip", "ok", "ok"]
     assert results[1].detail == "not found"
     assert results[1].hint == "cocbot start"
     assert api.count("capture_client") == 0
@@ -324,7 +355,7 @@ def test_window_backend_with_two_matching_windows(window_config):
 
 def test_window_backend_minimized_window_is_not_restored(window_config):
     api, results = window_checks(window_config, FakeWindow(minimized=True))
-    assert statuses(results) == ["ok", "ok", "fail", "skip", "skip", "warn"]
+    assert statuses(results) == ["ok", "ok", "fail", "skip", "skip", "ok", "ok"]
     assert "minimized" in results[2].detail
     assert "without taking focus" in results[2].hint
     assert api.count("show_no_activate") == 0
@@ -333,7 +364,7 @@ def test_window_backend_minimized_window_is_not_restored(window_config):
 
 def test_window_backend_maximized_window_is_a_warning(window_config):
     api, results = window_checks(window_config, FakeWindow(maximized=True))
-    assert statuses(results) == ["ok", "ok", "warn", "warn", "skip", "warn"]
+    assert statuses(results) == ["ok", "ok", "warn", "warn", "skip", "ok", "ok"]
     assert "maximized" in results[2].detail
     assert results[3].detail == (
         "client area is 1715x1072; the bot resizes it to 1200x750 when it runs"
@@ -344,7 +375,7 @@ def test_window_backend_maximized_window_is_a_warning(window_config):
 def test_window_backend_client_mismatch_skips_the_screenshot(window_config):
     game = FakeWindow(client=Size(1000, 625), surface=Size(943, 589))
     api, results = window_checks(window_config, game)
-    assert statuses(results) == ["ok", "ok", "ok", "warn", "skip", "warn"]
+    assert statuses(results) == ["ok", "ok", "ok", "warn", "skip", "ok", "ok"]
     assert "1000x625" in results[3].detail
     assert "verified only once the window has it" in results[3].hint
     assert api.count("resize_client") == 0
@@ -381,7 +412,7 @@ def test_window_backend_surface_mismatch_fails(window_config):
     cfg = replace(window_config.window, width=1280, height=720)
     game = FakeWindow(client=Size(1280, 720), surface=Size(1200, 750))
     _, results = window_checks(replace(window_config, window=cfg), game)
-    assert statuses(results) == ["ok", "ok", "ok", "fail", "skip", "warn"]
+    assert statuses(results) == ["ok", "ok", "ok", "fail", "skip", "warn", "warn"]
     assert results[3].detail == "game surface is 1200x750 inside a 1280x720 client area"
     assert "5 % steps" in results[3].hint
 
@@ -415,7 +446,7 @@ def test_window_backend_capture_error_is_a_fail_row(window_config):
 def test_window_backend_missing_launcher(window_config):
     window_config.window.launcher_path.unlink()
     _, results = window_checks(window_config, FakeWindow())
-    assert statuses(results) == ["fail", "ok", "ok", "ok", "ok", "warn"]
+    assert statuses(results) == ["fail", "ok", "ok", "ok", "ok", "ok", "ok"]
     assert results[0].hint == "set the path in config/local.toml"
 
 

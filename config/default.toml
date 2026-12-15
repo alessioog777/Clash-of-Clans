@@ -65,6 +65,8 @@ stop_timeout_s = 10
 [supervisor]
 # Pause between two iterations of the main loop, in seconds.
 tick_interval_s = 2
+# Minimum time between two taps a dialog handler sends for the same screen, in seconds.
+tap_cooldown_s = 20
 
 [watchdog]
 # Restart the game when the screen stays unrecognised this long, in seconds.
@@ -82,6 +84,9 @@ max_emulator_restarts = 2
 # Healthy time after which the restart counters are reset, in seconds: no recovery action
 # and no symptom that lasted half of its threshold above.
 healthy_reset_s = 600
+# Restart the game when the loading screen, the "disconnected" dialog or a popup stays
+# this long, in seconds.
+stuck_screen_s = 120
 
 [vision]
 # File with the screen definitions (relative to the project root).
@@ -90,6 +95,24 @@ screens_file = "config/screens.toml"
 min_score = 0.85
 # Two matched screens closer than this are reported as unknown.
 ambiguity_margin = 0.05
+
+[village]
+# File with the geometry of the village routine: collect bubbles and resource counters
+# (relative to the project root).
+layout_file = "config/village.toml"
+# Whether the bot taps the collect bubbles above mines, collectors and drills.
+collect_enabled = true
+# Minimum time between two collect passes, in seconds.
+collect_interval_s = 30
+# How long the village must have been on screen before a collect pass, in seconds.
+settle_s = 3
+# Maximum number of taps in one collect pass (each resource kind is tapped at most once).
+max_taps_per_pass = 3
+# Pause after a collect tap before the result is checked, in seconds.
+after_tap_s = 1.5
+# How long a resource kind is left alone after a tap that changed nothing (storage full),
+# in seconds.
+no_effect_backoff_s = 600
 
 [logging]
 # Log level for the log file and the console: DEBUG, INFO, WARNING or ERROR.

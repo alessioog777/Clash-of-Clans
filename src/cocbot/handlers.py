@@ -1,0 +1,172 @@
+"""Screen handlers of the supervisor and what keeps them from tapping too much."""
+
+import logging
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+from cocbot.config import Config
+from cocbot.device import Device, require_swipe, sends_input
+from cocbot.geometry import Frame, Point, require_point
+from cocbot.state import Screen
+from cocbot.supervisor import (
+    Handler,
+    HandlerRegistry,
+    TickContext,
+    format_event,
+    handle_unknown,
+)
+from cocbot.village import VillageRoutine, load_village_layout
+from cocbot.vision import TEMPLATES_DIR, ScreenClassifier
+
+log = logging.getLogger("cocbot.supervisor")
+
+# An unknown system dialog is reported at most this often, in seconds.
+SYSTEM_DIALOG_LOG_INTERVAL_S = 60.0
+
+
+class TapLimiter:
+    """Allows one action per key every ``min_interval_s`` seconds.
+
+    A screen that is recognised by mistake can therefore not cause a storm of taps.
+    """
+
+    def __init__(self, min_interval_s: float) -> None:
+        if not min_interval_s > 0:
+            raise ValueError("min_interval_s must be positive")
+        self._min_interval_s = float(min_interval_s)
+        self._last: dict[str, float] = {}
+
+    def allow(self, key: str, now: float) -> bool:
+        """Whether ``key`` may act at time ``now``; a True answer is recorded."""
+        last = self._last.get(key)
+        if last is not None and now - last < self._min_interval_s:
+            return False
+        self._last[key] = float(now)
+        return True
+
+
+class DryRunDevice:
+    """``Device`` wrapper that sees everything and touches nothing.
+
+    Screenshots pass through; taps and swipes are validated and logged, never sent.
+    """
+
+    # What ``cocbot.device.sends_input`` looks at.
+    dry_run = True
+
+    def __init__(self, inner: Device) -> None:
+        self._inner = inner
+        self.size = inner.size
+
+    def __getattr__(self, name: str) -> object:
+        # Backend specific extras (for example the adb client) stay reachable.
+        return getattr(self._inner, name)
+
+    def screenshot(self) -> Frame:
+        return self._inner.screenshot()
+
+    def tap(self, point: Point) -> None:
+        require_point(point, self.size)
+        log.info(format_event("dry_tap", x=point.x, y=point.y))
+
+    def swipe(self, start: Point, end: Point, duration_ms: int = 300) -> None:
+        require_swipe(start, end, duration_ms, self.size)
+        log.info(
+            format_event(
+                "dry_swipe", x1=start.x, y1=start.y, x2=end.x, y2=end.y, duration_ms=duration_ms
+            )
+        )
+
+
+class DryRunSession:
+    """Session wrapper for ``cocbot run --dry-run``: every device it hands out is dry.
+
+    Starting passes through (a dry run needs a game to look at); stopping is only logged.
+    The supervisor of a dry run does not carry out recovery actions in the first place.
+    """
+
+    def __init__(self, inner: object) -> None:
+        self._inner = inner
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self._inner, name)
+
+    def start(self) -> object:
+        return self._inner.start()
+
+    def stop(self) -> None:
+        log.info(format_event("dry_stop"))
+
+    def connect(self) -> DryRunDevice:
+        return DryRunDevice(self._inner.connect())
+
+
+def handle_loading(ctx: TickContext) -> None:
+    """The loading screen passes by itself; the watchdog owns the timeout."""
+    log.debug(format_event("loading", age_s=ctx.state.screen_age(ctx.now)))
+
+
+def make_system_dialog_handler(
+    interval_s: float = SYSTEM_DIALOG_LOG_INTERVAL_S,
+) -> Handler:
+    """Handler for a dialog the bot does not know: never tap, report now and then."""
+    limiter = TapLimiter(interval_s)
+
+    def handle_system_dialog(ctx: TickContext) -> None:
+        if limiter.allow("system_dialog", ctx.now):
+            log.warning(format_event("system_dialog", age_s=ctx.state.screen_age(ctx.now)))
+
+    return handle_system_dialog
+
+
+def make_dialog_tap_handler(screen: Screen, limiter: TapLimiter) -> Handler:
+    """Handler that taps the one button of a known dialog, at most once per cooldown."""
+    screen = Screen(screen)
+
+    def handle_dialog(ctx: TickContext) -> None:
+        tap = ctx.classification.tap
+        if tap is None or ctx.classification.screen is not screen:
+            log.debug(format_event("dialog_without_tap", screen=screen.value))
+            return
+        if not limiter.allow(screen.value, ctx.now):
+            log.debug(
+                format_event(
+                    "dialog_tap_cooldown", screen=screen.value, age_s=ctx.state.screen_age(ctx.now)
+                )
+            )
+            return
+        ctx.device.tap(tap)
+        if sends_input(ctx.device):
+            log.info(format_event("dialog_tap", screen=screen.value, x=tap.x, y=tap.y))
+
+    return handle_dialog
+
+
+def handle_village_without_layout(ctx: TickContext) -> None:
+    """Village handler for a frame size without a village layout: wait."""
+    log.debug(format_event("village_idle", age_s=ctx.state.screen_age(ctx.now)))
+
+
+def build_registry(
+    config: Config,
+    classifier: ScreenClassifier,
+    *,
+    sleep: Callable[[float], None] = time.sleep,
+    templates_dir: Path = TEMPLATES_DIR,
+) -> HandlerRegistry:
+    """The handlers of ``cocbot run``: one per screen the bot acts on or waits at."""
+    registry = HandlerRegistry()
+    registry.register(Screen.UNKNOWN, handle_unknown)
+    registry.register(Screen.LOADING, handle_loading)
+    registry.register(Screen.SYSTEM_DIALOG, make_system_dialog_handler())
+    limiter = TapLimiter(config.supervisor.tap_cooldown_s)
+    for screen in (Screen.DISCONNECTED, Screen.POPUP):
+        registry.register(screen, make_dialog_tap_handler(screen, limiter))
+    layout = load_village_layout(config.village.layout_file, templates_dir, config.size)
+    if layout is None:
+        registry.register(Screen.VILLAGE, handle_village_without_layout)
+    else:
+        routine = VillageRoutine(config.village, layout, classifier, sleep=sleep)
+        registry.register(Screen.VILLAGE, routine.run)
+    return registry

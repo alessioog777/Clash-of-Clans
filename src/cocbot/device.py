@@ -31,6 +31,11 @@ class Device(Protocol):
     def swipe(self, start: Point, end: Point, duration_ms: int = 300) -> None: ...
 
 
+def sends_input(device: object) -> bool:
+    """False for a dry-run device, whose taps and swipes are logged instead of sent."""
+    return not getattr(device, "dry_run", False)
+
+
 def require_swipe(start: Point, end: Point, duration_ms: int, size: Size) -> None:
     """Raise ``InputError`` unless the swipe lies on the screen and has a sane duration."""
     require_point(start, size)

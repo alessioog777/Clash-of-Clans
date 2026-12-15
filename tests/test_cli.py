@@ -3,7 +3,7 @@ import shutil
 from pathlib import Path
 
 import pytest
-from conftest import DEFAULT_TOML, SCREENS_TOML
+from conftest import DEFAULT_TOML, SCREENS_TOML, VILLAGE_TOML
 from fakes import REAL_LIST2_LINE, FakeClock, list2_line, make_frame, png_bytes, solid_frame
 
 from cocbot import cli
@@ -26,6 +26,7 @@ def project(tmp_path, monkeypatch) -> Path:
         (root / "tools" / name).write_bytes(b"")
     shutil.copyfile(DEFAULT_TOML, root / "config" / "default.toml")
     shutil.copyfile(SCREENS_TOML, root / "config" / "screens.toml")
+    shutil.copyfile(VILLAGE_TOML, root / "config" / "village.toml")
     (root / "config" / "local.toml").write_text(
         '[bot]\nbackend = "emulator"\n\n'
         "[emulator]\n"
@@ -67,7 +68,9 @@ def script_connect(runner, ld: str, adb: str) -> None:
 
 
 def error_lines(capsys) -> list[str]:
-    return capsys.readouterr().err.strip().splitlines()
+    """Console lines without the note that the shipped layouts are for another frame size."""
+    lines = capsys.readouterr().err.strip().splitlines()
+    return [line for line in lines if "frames, not 1280x720" not in line]
 
 
 def test_screen_with_offline_image_runs_no_process(project, runner, capsys):
