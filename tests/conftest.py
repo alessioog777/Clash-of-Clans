@@ -1,4 +1,4 @@
-"""Shared fixtures. Every test runs offline: no emulator, no real adb or ldconsole."""
+"""Shared fixtures. Every test runs offline: no game window, emulator, adb or ldconsole."""
 
 import logging
 import shutil
@@ -19,6 +19,17 @@ DEFAULT_TOML = REPO_ROOT / "config" / "default.toml"
 SCREENS_TOML = REPO_ROOT / "config" / "screens.toml"
 
 
+@pytest.fixture(autouse=True)
+def no_real_window_api(monkeypatch):
+    """Safety net: a test that forgets to inject a fake must never reach a real window."""
+
+    def refuse():
+        raise AssertionError("tests must inject a fake window API")
+
+    monkeypatch.setattr("cocbot.window_game.Win32Api", refuse)
+    monkeypatch.setattr("cocbot.doctor.Win32Api", refuse)
+
+
 @pytest.fixture
 def default_data() -> dict:
     """The committed default configuration as plain data (a fresh copy per test)."""
@@ -35,8 +46,22 @@ def config(tmp_path: Path, default_data: dict) -> Config:
         (tools / name).write_bytes(b"")
     (tmp_path / "config").mkdir()
     shutil.copyfile(SCREENS_TOML, tmp_path / "config" / "screens.toml")
+    default_data["bot"]["backend"] = "emulator"
     default_data["emulator"]["ldconsole_path"] = str(tools / "ldconsole.exe")
     default_data["emulator"]["adb_path"] = str(tools / "adb.exe")
+    return parse_config(default_data, tmp_path)
+
+
+@pytest.fixture
+def window_config(tmp_path: Path, default_data: dict) -> Config:
+    """Configuration for the window backend with a fake (empty) launcher executable."""
+    tools = tmp_path / "tools"
+    tools.mkdir(exist_ok=True)
+    (tools / "Bootstrapper.exe").write_bytes(b"")
+    (tmp_path / "config").mkdir(exist_ok=True)
+    shutil.copyfile(SCREENS_TOML, tmp_path / "config" / "screens.toml")
+    default_data["bot"]["backend"] = "window"
+    default_data["window"]["launcher_path"] = str(tools / "Bootstrapper.exe")
     return parse_config(default_data, tmp_path)
 
 

@@ -1,0 +1,59 @@
+import importlib
+import sys
+
+import pytest
+
+from cocbot import win32
+from cocbot.errors import WindowError
+from cocbot.geometry import Point
+
+
+def test_importing_the_module_loads_no_library():
+    module = importlib.reload(win32)
+    # Libraries are loaded and the process is configured only when the API is created.
+    assert not any(name.startswith("_user32") for name in vars(module))
+    assert callable(module.Win32Api)
+
+
+def test_the_api_needs_windows(monkeypatch):
+    monkeypatch.setattr(sys, "platform", "linux")
+    with pytest.raises(WindowError, match="needs Windows") as info:
+        win32.Win32Api()
+    assert info.value.exit_code == 3
+
+
+@pytest.mark.parametrize(
+    ("point", "expected"),
+    [(Point(0, 0), 0), (Point(337, 708), (708 << 16) | 337), (Point(1199, 749), 0x02ED04AF)],
+)
+def test_mouse_coordinates_are_packed_as_client_pixels(point, expected):
+    assert win32._lparam(point) == expected
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="needs the Win32 API")
+def test_finding_a_class_that_does_not_exist_returns_nothing():
+    api = win32.Win32Api()
+    assert api.find_windows("cocbot-no-such-class", "x") == []
+    # Creating the API twice is fine: the DPI setting is refused the second time.
+    assert win32.Win32Api().find_windows("cocbot-no-such-class", "x") == []
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="needs the Win32 API")
+def test_the_api_is_per_monitor_dpi_aware():
+    assert win32.Win32Api()._dpi_awareness() == 2
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="needs the Win32 API")
+@pytest.mark.parametrize("awareness", [0, 1, -1])
+def test_the_api_refuses_a_process_that_is_not_per_monitor_dpi_aware(monkeypatch, awareness):
+    monkeypatch.setattr(win32.Win32Api, "_dpi_awareness", lambda _self: awareness)
+    with pytest.raises(WindowError, match="not per-monitor DPI aware") as info:
+        win32.Win32Api()
+    assert info.value.exit_code == 3
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="needs the Win32 API")
+@pytest.mark.parametrize(("class_prefix", "title_prefix"), [("", "x"), ("x", "")])
+def test_empty_prefixes_are_rejected(class_prefix, title_prefix):
+    with pytest.raises(ValueError, match="must not be empty"):
+        win32.Win32Api().find_windows(class_prefix, title_prefix)

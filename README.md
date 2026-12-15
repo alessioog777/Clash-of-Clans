@@ -1,7 +1,51 @@
 # Clash-of-Clans
 
-`cocbot` is a Python bot that plays Clash of Clans inside the LDPlayer 9 Android emulator
-on Windows.
+`cocbot` is a Python bot that plays Clash of Clans on Windows. It has two backends:
+
+- `window` (default): the game window of **Google Play Games on PC**,
+- `emulator`: a dedicated LDPlayer 9 instance over adb (`[bot] backend = "emulator"`).
+
+Supervisor, watchdog and screen recognition are the same for both.
+
+## Window backend (Google Play Games on PC)
+
+Requirements: Google Play Games on PC is installed, Clash of Clans is installed in it and
+you are signed in. The `[window]` section of the configuration holds the title prefix of
+the game window, the frame size and the path of the Google Play Games launcher.
+
+What the bot does:
+
+- it finds the visible game window by its class and the configured title prefix; nothing
+  that follows the prefix in the title is read, logged or stored,
+- frames are captured with `PrintWindow`, input is posted to the window as mouse messages.
+  The real mouse and keyboard are not used and the window is never activated, so it may be
+  covered by other windows while you keep working,
+- `cocbot start` launches the game through the Google Play Games launcher (the same launch
+  link as the game's Start-menu shortcut); `cocbot stop` closes the game window.
+
+Limits:
+
+- Every frame is 1200x750 (`window.width` x `window.height`) and the bot keeps the client
+  area of the window at that size. Google Play Games renders the game only at 16:10 and in
+  5 % steps of the maximised window, so the usable sizes depend on the monitor (1200x750 is
+  the 70 % step of a 1920x1200 screen at 150 % scaling). `cocbot doctor` fails for a
+  configured size with another aspect ratio; whether a 16:10 size is one of the steps shows
+  only once the window has that size, so run `cocbot start` and then `cocbot doctor` after
+  changing it. A size that does not fit is an error that names the size to configure.
+- Do not resize or maximise the game window while the bot runs: it sizes it back.
+- A minimised window cannot be captured; the bot restores it without giving it the focus.
+- Launching the game briefly takes the focus (Google Play Games shows its splash window).
+- Running on a locked desktop is untested.
+- The process must be per-monitor DPI aware; the bot refuses to use the window when a DPI
+  compatibility override of `python.exe` prevents that.
+- The "frozen frame" check of the watchdog does not help here: the village keeps animating
+  behind every dialog, so two frames are never identical. In particular the game's
+  "disconnected because of inactivity" dialog is not detected and not recovered while no
+  screen definitions exist (the unrecognised-screen check is off then): `cocbot run` keeps
+  reporting a running game until someone reloads it by hand.
+- The second escalation step of the watchdog ("restart emulator" in the log) restarts the
+  game session here: close the window, launch the game again, re-apply the size. The
+  Google Play Games service itself is never stopped.
 
 ## Stage 1
 
@@ -38,7 +82,8 @@ Timings and limits live in the `[game]`, `[supervisor]` and `[watchdog]` section
 
 ## Setup
 
-Requirements: Windows, Python 3.12+, LDPlayer 9 installed in `C:\LDPlayer`.
+Requirements: Windows, Python 3.12+ and either Google Play Games on PC (window backend) or
+LDPlayer 9 installed in `C:\LDPlayer` (emulator backend).
 
 ```
 py -3.12 -m venv .venv
@@ -49,7 +94,7 @@ pip install -e ".[dev]"
 Settings live in `config/default.toml`. Put machine-specific overrides in
 `config/local.toml` (not committed) or pass `--config PATH`.
 
-### One-time: create the bot's own emulator instance
+### Emulator backend only: create the bot's own emulator instance
 
 The bot only ever controls its own instance (default name `CocBot`, 1280x720, 240 dpi).
 Instances listed in `emulator.protected_instances` are never touched.
@@ -69,21 +114,23 @@ its LDPlayer settings; without it `cocbot start` times out although Android is v
 
 ```
 cocbot doctor                              # read-only health checks with hints
-cocbot start                               # launch the instance and wait for boot
-cocbot stop                                # quit the instance
+cocbot start                               # make the game window ready / boot the instance
+cocbot stop                                # close the game window / quit the instance
 cocbot screenshot [--label L] [--out DIR]  # save one frame as PNG (default: captures/)
-cocbot tap X Y                             # tap a pixel of the 1280x720 screen
+cocbot tap X Y                             # tap a pixel of the frame (1200x750 / 1280x720)
 cocbot swipe X1 Y1 X2 Y2 [--duration-ms N]
 cocbot screen [--image PATH]               # classify the live screen or a saved PNG
-cocbot run [--max-ticks N]                 # start emulator and game, supervise until Ctrl+C
+cocbot run [--max-ticks N]                 # start the game and supervise it until Ctrl+C
 cocbot capture --interval S --count N [--label L] [--out DIR]   # save N frames, S seconds apart
 ```
 
 `python -m cocbot ...` is equivalent. Global options: `--config PATH`, `-v/--verbose`.
-Only `cocbot start` and `cocbot run` launch the emulator; all other commands fail with a
-hint when it is not running. `cocbot run` stops cleanly on Ctrl+C (exit code 0) and leaves
-the game and the emulator running. Exit codes: 0 ok, 1 invalid input, 2 configuration error,
-3 tool/emulator/adb/screenshot/game error (also an incomplete `capture`),
+With the window backend `start` and `stop` act on the game window, with the emulator
+backend on the dedicated instance. Only `cocbot start` and `cocbot run` launch the game or
+the emulator; all other commands fail with a hint when it is not running. `cocbot run`
+stops cleanly on Ctrl+C (exit code 0) and leaves the game (and the emulator) running.
+Exit codes: 0 ok, 1 invalid input, 2 configuration error,
+3 tool/window/emulator/adb/screenshot/game error (also an incomplete `capture`),
 4 failed `doctor` check, 5 the watchdog gave up. Logs are written to `logs/`.
 
 ## Development
@@ -94,4 +141,4 @@ ruff check .
 ruff format --check .
 ```
 
-The tests run offline: no emulator, adb or ldconsole is needed.
+The tests run offline: no game window, emulator, adb or ldconsole is needed.

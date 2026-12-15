@@ -126,6 +126,18 @@ class AdbServerError(AdbError):
     transient = True
 
 
+class WindowError(BotError):
+    """A problem with the game window or a Win32 call."""
+
+    exit_code = 3
+
+
+class WindowNotFound(WindowError):
+    """No visible game window matches the configured class and title prefix."""
+
+    transient = True
+
+
 class ScreenshotError(BotError):
     """A screenshot could not be taken."""
 

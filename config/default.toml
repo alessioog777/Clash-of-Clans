@@ -1,5 +1,23 @@
 # Default settings. Do not edit for one machine: put overrides in config/local.toml.
 
+[bot]
+# What the bot drives: "window" (Google Play Games on PC) or "emulator" (LDPlayer over adb).
+backend = "window"
+
+[window]
+# The game window is the visible top-level window whose title starts with this text.
+title_prefix = "Clash of Clans"
+# Client width the bot enforces on the game window; every frame has this size.
+# Google Play Games renders only at 16:10 and in 5 % steps of the maximised window; a size
+# that does not fit is reported by 'cocbot start' together with the size to use.
+width = 1200
+# Client height the bot enforces on the game window.
+height = 750
+# Google Play Games launcher that receives the launch link of the game.
+launcher_path = "C:/Program Files/Google/Play Games/Bootstrapper.exe"
+# Pause after restoring or resizing the window before it is checked again, in seconds.
+settle_s = 0.5
+
 [emulator]
 # Path to LDPlayer's console tool (instance management).
 ldconsole_path = "C:/LDPlayer/ldconsole.exe"

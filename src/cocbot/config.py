@@ -13,6 +13,22 @@ _NAME_RE = re.compile(r"[A-Za-z0-9_-]{1,32}")
 _SERIAL_RE = re.compile(r"emulator-\d{4,5}|127\.0\.0\.1:\d{4,5}")
 _PACKAGE_RE = re.compile(r"[A-Za-z0-9_.]+")
 _LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
+BACKENDS = ("window", "emulator")
+_MAX_TITLE_PREFIX = 64
+
+
+@dataclass(frozen=True)
+class BotConfig:
+    backend: str
+
+
+@dataclass(frozen=True)
+class WindowConfig:
+    title_prefix: str
+    width: int
+    height: int
+    launcher_path: Path
+    settle_s: float
 
 
 @dataclass(frozen=True)
@@ -82,6 +98,8 @@ class LoggingConfig:
 
 @dataclass(frozen=True)
 class Config:
+    bot: BotConfig
+    window: WindowConfig
     emulator: EmulatorConfig
     timeouts: TimeoutConfig
     capture: CaptureConfig
@@ -94,10 +112,15 @@ class Config:
 
     @property
     def size(self) -> Size:
+        """Size of every frame and of the coordinate space, for the selected backend."""
+        if self.bot.backend == "window":
+            return Size(self.window.width, self.window.height)
         return Size(self.emulator.width, self.emulator.height)
 
 
 _SECTIONS: dict[str, type] = {
+    "bot": BotConfig,
+    "window": WindowConfig,
     "emulator": EmulatorConfig,
     "timeouts": TimeoutConfig,
     "capture": CaptureConfig,
@@ -169,6 +192,32 @@ class _Section:
             if type(item) is not str or not item:
                 raise self._fail(key, "must contain only non-empty strings")
         return tuple(value)
+
+
+def _parse_bot(section: _Section) -> BotConfig:
+    backend = section.string("backend")
+    if backend not in BACKENDS:
+        raise section._fail("backend", f"must be one of {', '.join(BACKENDS)}")
+    return BotConfig(backend=backend)
+
+
+def _parse_window(section: _Section) -> WindowConfig:
+    prefix = section.string("title_prefix")
+    if len(prefix) > _MAX_TITLE_PREFIX or not prefix.isprintable():
+        raise section._fail("title_prefix", f"must be 1-{_MAX_TITLE_PREFIX} printable characters")
+    width = section.integer("width", 640, 3840)
+    height = section.integer("height", 360, 2160)
+    if width <= height:
+        raise section._fail(
+            "width", f"must be greater than height (landscape), got {width}x{height}"
+        )
+    return WindowConfig(
+        title_prefix=prefix,
+        width=width,
+        height=height,
+        launcher_path=section.path("launcher_path"),
+        settle_s=section.number("settle_s", 0, 10),
+    )
 
 
 def _parse_emulator(section: _Section) -> EmulatorConfig:
@@ -277,6 +326,8 @@ def parse_config(data: Mapping[str, object], root: Path) -> Config:
         return _Section(name, data[name], _SECTIONS[name], root)
 
     return Config(
+        bot=_parse_bot(section("bot")),
+        window=_parse_window(section("window")),
         emulator=_parse_emulator(section("emulator")),
         timeouts=_parse_timeouts(section("timeouts")),
         capture=_parse_capture(section("capture")),

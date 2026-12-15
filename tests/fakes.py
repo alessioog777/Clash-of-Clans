@@ -1,7 +1,7 @@
 """Test doubles and synthetic image helpers. Nothing here starts a process."""
 
 from collections import deque
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -211,6 +211,152 @@ class FakeClock:
     def advance(self, seconds: float) -> None:
         """Let time pass without recording a sleep (work that takes time)."""
         self.now += seconds
+
+
+GAME_TITLE = "Clash of Clans - Sample Player"
+CLOSED_TITLE = "Google Play Games"
+MAXIMIZED_CLIENT = Size(1715, 1072)
+
+
+@dataclass
+class FakeWindow:
+    """One top-level window of ``FakeWindowApi``. ``client`` is the un-maximized size."""
+
+    hwnd: int = 0x5A0
+    class_name: str = "CROSVM_1"
+    title: str = GAME_TITLE
+    visible: bool = True
+    minimized: bool = False
+    maximized: bool = False
+    restore_to_maximized: bool = False
+    client: Size = Size(1200, 750)
+    surface: Size | None = Size(1200, 750)
+
+
+class FakeWindowApi:
+    """In-memory ``WindowApi``. Every call is recorded in ``calls`` as a tuple.
+
+    ``frames`` is a script like the one of ``FakeDevice`` (the last item repeats, an
+    exception is raised); without a script every capture is a new noise frame.
+    """
+
+    def __init__(self, windows: Sequence[FakeWindow] = ()) -> None:
+        self.windows = list(windows)
+        self.frames: list[Frame | BaseException] = []
+        self.calls: list[tuple] = []
+        # What Google Play Games makes of a requested client size (default: the same).
+        self.surface_for: Callable[[Size], Size] = lambda size: size
+        self.close_ignored = False
+        self.resize_ignored = False
+        self.restore_ignored = False
+        self._captures = 0
+        self._hidden_finds: int | None = None
+        self._appearing: FakeWindow | None = None
+
+    def appear_after(self, finds: int, window: FakeWindow | None = None) -> None:
+        """Hide ``window`` (default: the first) for the next ``finds`` ``find_windows`` calls.
+
+        Afterwards it is visible again under the game title, as after a launch.
+        """
+        self._appearing = window if window is not None else self.windows[0]
+        self._appearing.visible = False
+        self._hidden_finds = finds
+
+    def _get(self, hwnd: int) -> FakeWindow:
+        for window in self.windows:
+            if window.hwnd == hwnd:
+                return window
+        raise AssertionError(f"unknown window handle {hwnd}")
+
+    def count(self, name: str) -> int:
+        return sum(1 for call in self.calls if call[0] == name)
+
+    def posted(self) -> list[tuple]:
+        """The recorded input and close messages, in order."""
+        names = ("mouse_move", "mouse_down", "mouse_up", "close")
+        return [call for call in self.calls if call[0] in names]
+
+    def find_windows(self, class_prefix: str, title_prefix: str) -> list[int]:
+        self.calls.append(("find_windows", class_prefix, title_prefix))
+        if self._hidden_finds is not None and self._appearing is not None:
+            if self._hidden_finds == 0:
+                self._appearing.visible = True
+                self._appearing.title = GAME_TITLE
+                self._hidden_finds = None
+            else:
+                self._hidden_finds -= 1
+        return [
+            window.hwnd
+            for window in self.windows
+            if window.visible
+            and window.class_name.startswith(class_prefix)
+            and window.title.startswith(title_prefix)
+        ]
+
+    def is_minimized(self, hwnd: int) -> bool:
+        return self._get(hwnd).minimized
+
+    def is_maximized(self, hwnd: int) -> bool:
+        window = self._get(hwnd)
+        return window.maximized and not window.minimized
+
+    def client_size(self, hwnd: int) -> Size:
+        window = self._get(hwnd)
+        if window.minimized:
+            return Size(0, 0)
+        return MAXIMIZED_CLIENT if window.maximized else window.client
+
+    def surface_size(self, hwnd: int) -> Size | None:
+        window = self._get(hwnd)
+        if window.surface is None or window.minimized:
+            return None
+        return MAXIMIZED_CLIENT if window.maximized else window.surface
+
+    def show_no_activate(self, hwnd: int) -> None:
+        self.calls.append(("show_no_activate", hwnd))
+        window = self._get(hwnd)
+        if self.restore_ignored:
+            return
+        if window.minimized:
+            window.minimized = False
+            window.maximized = window.restore_to_maximized
+        elif window.maximized:
+            window.maximized = False
+
+    def resize_client(self, hwnd: int, size: Size) -> None:
+        self.calls.append(("resize_client", hwnd, size))
+        window = self._get(hwnd)
+        if self.resize_ignored:
+            return
+        window.client = size
+        if window.surface is not None:
+            window.surface = self.surface_for(size)
+
+    def capture_client(self, hwnd: int) -> Frame:
+        self.calls.append(("capture_client", hwnd))
+        position = self._captures
+        self._captures += 1
+        if self.frames:
+            frame = _scripted(self.frames, position)
+            return frame.copy()
+        return make_frame(self.client_size(hwnd), seed=5000 + position)
+
+    def mouse_move(self, hwnd: int, point: Point, *, pressed: bool) -> None:
+        self.calls.append(("mouse_move", hwnd, point, pressed))
+
+    def mouse_down(self, hwnd: int, point: Point) -> None:
+        self.calls.append(("mouse_down", hwnd, point))
+
+    def mouse_up(self, hwnd: int, point: Point) -> None:
+        self.calls.append(("mouse_up", hwnd, point))
+
+    def close(self, hwnd: int) -> None:
+        self.calls.append(("close", hwnd))
+        if self.close_ignored:
+            return
+        window = self._get(hwnd)
+        window.visible = False
+        window.title = CLOSED_TITLE
 
 
 def list2_line(

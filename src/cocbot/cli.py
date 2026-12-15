@@ -22,6 +22,8 @@ from cocbot.screencap import decode_frame, require_label, save_png
 from cocbot.state import GameState
 from cocbot.supervisor import Supervisor, default_registry
 from cocbot.vision import TEMPLATES_DIR, ScreenClassifier, load_screens
+from cocbot.win32 import WindowApi
+from cocbot.window_game import build_window_session
 
 log = logging.getLogger("cocbot.cli")
 
@@ -78,7 +80,8 @@ def setup_logging(cfg: LoggingConfig, *, verbose: bool = False) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="cocbot", description="Clash of Clans bot for the LDPlayer emulator."
+        prog="cocbot",
+        description="Clash of Clans bot (Google Play Games window or LDPlayer emulator).",
     )
     parser.add_argument("--version", action="version", version=f"cocbot {__version__}")
     parser.add_argument(
@@ -88,8 +91,10 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
 
     commands.add_parser("doctor", help="run read-only health checks")
-    commands.add_parser("start", help="launch the dedicated instance and wait for boot")
-    commands.add_parser("stop", help="quit the dedicated instance")
+    commands.add_parser(
+        "start", help="start the game window, or launch the emulator instance and wait for boot"
+    )
+    commands.add_parser("stop", help="close the game window, or quit the emulator instance")
 
     screenshot = commands.add_parser("screenshot", help="save one frame as PNG")
     screenshot.add_argument("--label", default="screenshot", help="file name label [a-z0-9_-]")
@@ -107,7 +112,7 @@ def build_parser() -> argparse.ArgumentParser:
     screen = commands.add_parser("screen", help="classify the current screen")
     screen.add_argument("--image", type=Path, metavar="PATH", help="classify a PNG file instead")
 
-    run = commands.add_parser("run", help="start the emulator and the game and supervise them")
+    run = commands.add_parser("run", help="start the game and supervise it (either backend)")
     run.add_argument("--max-ticks", type=int, metavar="N", help="stop after N loop iterations")
 
     capture = commands.add_parser("capture", help="save screenshots periodically")
@@ -122,8 +127,8 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _cmd_doctor(config: Config, runner: Runner) -> int:
-    results = run_checks(config, runner)
+def _cmd_doctor(config: Config, runner: Runner, window_api: WindowApi | None) -> int:
+    results = run_checks(config, runner, window_api=window_api)
     print(format_results(results))
     failed = sum(1 for result in results if result.status == "fail")
     print(f"\n{failed} check(s) failed" if failed else "\nno failed checks")
@@ -198,19 +203,27 @@ def _cmd_run(
     if args.max_ticks is not None and args.max_ticks < 1:
         raise InputError(f"--max-ticks must be at least 1, got {args.max_ticks}")
     classifier = _build_classifier(config)
+    session = session_factory()
 
-    def game_factory(device):
-        return AdbGame(
-            device.adb,
-            config.game,
-            poll_interval_s=config.timeouts.poll_interval_s,
-            sleep=sleep,
-            clock=clock,
-        )
+    if config.bot.backend == "window":
+        # The window backend has one game object for the whole run: it is not tied to a
+        # device connection.
+        def game_factory(_device):
+            return session.game
+    else:
+
+        def game_factory(device):
+            return AdbGame(
+                device.adb,
+                config.game,
+                poll_interval_s=config.timeouts.poll_interval_s,
+                sleep=sleep,
+                clock=clock,
+            )
 
     supervisor = Supervisor(
         config,
-        session_factory(),
+        session,
         classifier,
         default_registry(),
         game_factory=game_factory,
@@ -257,21 +270,33 @@ def _dispatch(
     runner: Runner,
     sleep: Callable[[float], None],
     clock: Callable[[], float],
+    window_api: WindowApi | None,
 ) -> int:
+    window_backend = config.bot.backend == "window"
+
     def session_factory():
+        if window_backend:
+            return build_window_session(config, runner, window_api, sleep=sleep, clock=clock)
         return build_session(config, runner, sleep=sleep, clock=clock)
 
     command = args.command
     if command == "doctor":
-        return _cmd_doctor(config, runner)
+        return _cmd_doctor(config, runner, window_api)
     if command == "start":
         session = session_factory()
         inst = session.start()
-        print(f"instance {inst.name!r} is running, adb serial: {session.serial}")
+        if window_backend:
+            session.connect()
+            print("game window is ready")
+        else:
+            print(f"instance {inst.name!r} is running, adb serial: {session.serial}")
         return 0
     if command == "stop":
         session_factory().stop()
-        print(f"instance {config.emulator.instance_name!r} is stopped")
+        if window_backend:
+            print("game window is closed")
+        else:
+            print(f"instance {config.emulator.instance_name!r} is stopped")
         return 0
     if command == "screenshot":
         return _cmd_screenshot(args, config, session_factory)
@@ -301,6 +326,7 @@ def main(
     runner: Runner | None = None,
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
+    window_api: WindowApi | None = None,
 ) -> int:
     args = build_parser().parse_args(argv)
     logging_ready = False
@@ -312,7 +338,14 @@ def main(
             raise InputError(f"cannot set up logging in {config.logging.dir}: {exc}") from exc
         logging_ready = True
         log.debug("command: %s", args.command)
-        return _dispatch(args, config, runner if runner is not None else run_command, sleep, clock)
+        return _dispatch(
+            args,
+            config,
+            runner if runner is not None else run_command,
+            sleep,
+            clock,
+            window_api,
+        )
     except BotError as exc:
         if logging_ready:
             # Traceback goes to the log file only; the console gets one line.
