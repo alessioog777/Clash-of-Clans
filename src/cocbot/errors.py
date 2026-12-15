@@ -181,3 +181,15 @@ class VisionError(BotError):
     """Invalid screen definitions, templates or frames."""
 
     exit_code = 1
+
+
+class ScoutError(BotError):
+    """The scout routine refused a tap: wrong screen, forbidden point or tap budget used up."""
+
+    exit_code = 3
+
+
+class InputBusyError(BotError):
+    """Another cocbot process holds the input lock of the game."""
+
+    exit_code = 3

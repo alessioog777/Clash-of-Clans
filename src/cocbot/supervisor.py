@@ -51,6 +51,15 @@ _FATAL = (
 # Screens that must not last: an endless loading screen, a reload that does not work or a
 # popup that does not close.
 _TRANSIENT_SCREENS = (Screen.LOADING, Screen.DISCONNECTED, Screen.POPUP)
+# Screens of the attack search. This loop has no routine for them yet (only `cocbot scout`
+# walks through them): a game that sits on one of them counts as an unknown screen.
+_UNATTENDED_SCREENS = (
+    Screen.ATTACK_MENU,
+    Screen.ARMY_WINDOW,
+    Screen.ATTACK_SEARCH,
+    Screen.SCOUT,
+    Screen.BATTLE,
+)
 
 
 def format_event(event: str, **fields: object) -> str:
@@ -271,7 +280,10 @@ class Supervisor:
                         score=float(classification.score),
                     )
                 )
-            if classification.screen is Screen.UNKNOWN:
+            if (
+                classification.screen is Screen.UNKNOWN
+                or classification.screen in _UNATTENDED_SCREENS
+            ):
                 symptoms.add(Symptom.UNKNOWN_SCREEN)
             elif classification.screen in _TRANSIENT_SCREENS:
                 symptoms.add(Symptom.STUCK_SCREEN)

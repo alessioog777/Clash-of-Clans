@@ -114,6 +114,38 @@ after_tap_s = 1.5
 # in seconds.
 no_effect_backoff_s = 600
 
+[scout]
+# File with the buttons, the forbidden regions and the loot rows of the scout routine
+# (relative to the project root).
+layout_file = "config/scout.toml"
+# How many times `cocbot scout` taps "next" unless --max-next says otherwise (0..20). Every
+# tap costs the search fee, also one the game ignored.
+max_next = 5
+# Pause between two looks at the screen while the routine waits, in seconds.
+poll_interval_s = 0.3
+# Minimum time between two taps on the same button, in seconds.
+tap_min_interval_s = 2
+# How often a tap that changed nothing is repeated (not for "next", see max_next).
+tap_retries = 1
+# Maximum time for the attack menu or the army window to open after its tap, in seconds.
+open_timeout_s = 6
+# Maximum time for the clouds to appear after a tap that starts a search, goes to the
+# next opponent or ends the battle, in seconds.
+react_timeout_s = 3
+# Maximum time in the clouds until an enemy village is shown, in seconds.
+search_timeout_s = 40
+# Maximum time to get every loot value twice in a row, in seconds.
+loot_timeout_s = 5
+# "next" is tapped no later than this many seconds after the clouds in front of the enemy
+# village were last seen (not: after the village was first recognised); the preparation
+# countdown is 30 s and the button disappears when it ends.
+next_deadline_s = 20
+# Maximum time to reach the home village when the routine ends or gives up, in seconds.
+# While the clouds or an enemy village are still on screen the routine does not give up
+# after this time but only after 10 minutes: a search that is still running ends on an
+# enemy village, whose battle must be ended.
+home_timeout_s = 45
+
 [logging]
 # Log level for the log file and the console: DEBUG, INFO, WARNING or ERROR.
 level = "INFO"

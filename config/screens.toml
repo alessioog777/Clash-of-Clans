@@ -8,8 +8,8 @@
 # size gets no definitions from this file (every frame is then "unknown").
 #
 # Screen keys:
-#   id        loading, village, attack_search, battle, battle_result, disconnected,
-#             popup, system_dialog
+#   id        loading, village, attack_menu, army_window, attack_search, scout, battle,
+#             battle_result, disconnected, popup, system_dialog
 #   priority  0..100, default 0
 #   tap       [x, y]: the one safe button that leaves the screen (optional)
 #   tap_anchor  instead of `tap`: name of a template anchor of this screen; the button is
@@ -155,3 +155,96 @@ tap = [400, 427]
   region = [366, 308, 124, 30]
   threshold = 0.9
   max_diff = 10
+
+# --- Attack search (stage 3a). Only `cocbot scout` acts on these screens. ---
+
+# Attack menu, multiplayer tab: a wooden panel over the left half of the frame. The
+# anchors are the crossed swords of the active tab and the gold coin on the button that
+# starts the normal search, each searched only a few pixels around its place: when both
+# match, the button is where the scout routine taps. A tutorial hint dims the panel; the
+# max_diff of the anchors then makes the screen "unknown" and nothing is tapped.
+[[screen]]
+id = "attack_menu"
+
+  [[screen.anchor]]
+  name = "tab_swords"
+  template = "attack/tab_swords.png"
+  region = [6, 26, 54, 54]
+  threshold = 0.9
+  max_diff = 10
+
+  [[screen.anchor]]
+  name = "find_coin"
+  template = "attack/find_coin.png"
+  region = [182, 521, 38, 38]
+  threshold = 0.9
+  max_diff = 10
+
+# Army window over the dimmed village: the crossed swords of the green button that starts
+# the search and the red close button of the window. It has no tap of its own and wins
+# over "popup", whose close button looks the same.
+[[screen]]
+id = "army_window"
+priority = 6
+
+  # The button has a moving shine: differences of up to 8 were seen.
+  [[screen.anchor]]
+  name = "start_swords"
+  template = "attack/army_swords.png"
+  region = [916, 592, 52, 48]
+  threshold = 0.9
+  max_diff = 16
+
+  [[screen.anchor]]
+  name = "close_x"
+  template = "attack/army_close_x.png"
+  region = [1082, 102, 48, 48]
+  threshold = 0.9
+  max_diff = 10
+
+# Clouds: nearly the whole frame is white (0.95 and more; every other screen 0.04 and
+# less, a frame that fades in or out lies in between and is "unknown"). A frame of one
+# flat colour (a window that is not drawn yet) is no screen at all: the classifier calls
+# it "unknown" before any anchor is looked at, so plain white does not pass for clouds.
+[[screen]]
+id = "attack_search"
+
+  [[screen.anchor]]
+  name = "clouds"
+  color = [235, 235, 235]
+  tolerance = 20
+  region = [0, 0, 1200, 750]
+  threshold = 0.9
+
+# Enemy village with the battle timer running and nothing deployed: the red button that
+# ends the battle is the only button. Its label is text: for another game language add
+# its crop to the `template` list.
+[[screen]]
+id = "battle"
+
+  [[screen.anchor]]
+  name = "end_battle"
+  template = ["attack/end_battle_de.png"]
+  region = [14, 568, 132, 46]
+  threshold = 0.9
+  max_diff = 12
+
+# Enemy village during the preparation countdown: the same red button and the magnifier
+# of the "next" button, which disappears when the battle starts. It wins over "battle".
+[[screen]]
+id = "scout"
+priority = 1
+
+  [[screen.anchor]]
+  name = "end_battle"
+  template = ["attack/end_battle_de.png"]
+  region = [14, 568, 132, 46]
+  threshold = 0.9
+  max_diff = 12
+
+  [[screen.anchor]]
+  name = "next_magnifier"
+  template = "attack/next_magnifier.png"
+  region = [1016, 532, 68, 74]
+  threshold = 0.9
+  max_diff = 12

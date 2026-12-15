@@ -52,6 +52,11 @@ def test_committed_screens_file_is_for_the_window_backend_only(default_data):
         "popup",
         "system_dialog",
         "disconnected",
+        "attack_menu",
+        "army_window",
+        "attack_search",
+        "battle",
+        "scout",
     ]
     default_data["bot"]["backend"] = "emulator"
     emulator = parse_config(default_data, REPO_ROOT)
@@ -394,3 +399,47 @@ def test_the_village_section_is_required(default_data, tmp_path):
     del default_data["village"]
     with pytest.raises(ConfigError, match="village"):
         parse_config(default_data, tmp_path)
+
+
+def test_stage_3a_defaults(default_data):
+    scout = parse_config(default_data, REPO_ROOT).scout
+    assert scout.layout_file == REPO_ROOT / "config" / "scout.toml"
+    assert scout.layout_file.is_file()
+    assert (scout.max_next, scout.tap_retries) == (5, 1)
+    assert (scout.poll_interval_s, scout.tap_min_interval_s) == (0.3, 2)
+    assert (scout.open_timeout_s, scout.react_timeout_s, scout.search_timeout_s) == (6, 3, 40)
+    assert (scout.loot_timeout_s, scout.next_deadline_s, scout.home_timeout_s) == (5, 20, 45)
+    # A tap that is repeated or followed by "next" comes after the limiter's interval.
+    assert scout.react_timeout_s > scout.tap_min_interval_s
+    assert scout.open_timeout_s > scout.tap_min_interval_s
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("bogus", 1),
+        ("layout_file", 5),
+        ("max_next", -1),
+        ("max_next", 21),
+        ("max_next", 5.0),
+        ("max_next", True),
+        ("poll_interval_s", 0),
+        ("poll_interval_s", 6),
+        ("tap_min_interval_s", 0),
+        ("tap_retries", 4),
+        ("tap_retries", -1),
+        ("open_timeout_s", 0),
+        ("react_timeout_s", 31),
+        ("search_timeout_s", 301),
+        ("loot_timeout_s", 0),
+        ("loot_timeout_s", float("nan")),
+        # The preparation countdown is 30 s: "next" must be tapped clearly before.
+        ("next_deadline_s", 26),
+        ("home_timeout_s", "45"),
+    ],
+)
+def test_invalid_scout_value_names_the_key(default_data, tmp_path, key, value):
+    default_data["scout"][key] = value
+    with pytest.raises(ConfigError) as info:
+        parse_config(default_data, tmp_path)
+    assert f"scout.{key}" in str(info.value)

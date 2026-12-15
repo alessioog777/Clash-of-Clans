@@ -18,6 +18,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_TOML = REPO_ROOT / "config" / "default.toml"
 SCREENS_TOML = REPO_ROOT / "config" / "screens.toml"
 VILLAGE_TOML = REPO_ROOT / "config" / "village.toml"
+SCOUT_TOML = REPO_ROOT / "config" / "scout.toml"
 
 
 @pytest.fixture(autouse=True)
@@ -48,6 +49,7 @@ def config(tmp_path: Path, default_data: dict) -> Config:
     (tmp_path / "config").mkdir()
     shutil.copyfile(SCREENS_TOML, tmp_path / "config" / "screens.toml")
     shutil.copyfile(VILLAGE_TOML, tmp_path / "config" / "village.toml")
+    shutil.copyfile(SCOUT_TOML, tmp_path / "config" / "scout.toml")
     default_data["bot"]["backend"] = "emulator"
     default_data["emulator"]["ldconsole_path"] = str(tools / "ldconsole.exe")
     default_data["emulator"]["adb_path"] = str(tools / "adb.exe")
@@ -63,6 +65,7 @@ def window_config(tmp_path: Path, default_data: dict) -> Config:
     (tmp_path / "config").mkdir(exist_ok=True)
     shutil.copyfile(SCREENS_TOML, tmp_path / "config" / "screens.toml")
     shutil.copyfile(VILLAGE_TOML, tmp_path / "config" / "village.toml")
+    shutil.copyfile(SCOUT_TOML, tmp_path / "config" / "scout.toml")
     default_data["bot"]["backend"] = "window"
     default_data["window"]["launcher_path"] = str(tools / "Bootstrapper.exe")
     return parse_config(default_data, tmp_path)
@@ -76,6 +79,15 @@ def runner() -> FakeRunner:
 @pytest.fixture
 def clock() -> FakeClock:
     return FakeClock()
+
+
+@pytest.fixture
+def home_wait(monkeypatch) -> float:
+    """A shorter hard cap of the scout routine's way home (still above home_timeout_s): a
+    test that sits out the cap does not look at the model two thousand times.
+    """
+    monkeypatch.setattr("cocbot.scout.MAX_HOME_WAIT_S", 120.0)
+    return 120.0
 
 
 @pytest.fixture

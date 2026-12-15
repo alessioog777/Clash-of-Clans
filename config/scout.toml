@@ -1,0 +1,100 @@
+# Geometry of the scout routine (`cocbot scout`) and of the loot reader (`cocbot loot`).
+#
+# All pixel values refer to frames of `frame_size`. A backend with another frame size gets
+# no scout routine from this file.
+frame_size = [1200, 750]
+
+# The buttons of the routine. These are the only points it can tap, each only while a
+# frame taken right before the tap shows the screen the button belongs to (fixed in the
+# code: attack - village, find_match - attack_menu, start_search - army_window,
+# next - scout, end_battle - scout or battle).
+#   name     attack, find_match, start_search, next, end_battle (all five, once each)
+#   tap      [x, y]: the point that is tapped; must lie inside `rect`
+#   rect     [x, y, w, h]: the button itself
+
+# Attack button of the home village (bottom left).
+[[button]]
+name = "attack"
+tap = [72, 678]
+rect = [18, 625, 112, 112]
+
+# Attack menu: the orange button that starts the normal multiplayer search. It opens the
+# army window. (The grey button of the panel beside it joins a ranked tournament.)
+[[button]]
+name = "find_match"
+tap = [170, 525]
+rect = [45, 487, 253, 79]
+
+# Army window: the green button with the crossed swords. This tap starts the search and
+# costs the search fee.
+[[button]]
+name = "start_search"
+tap = [1015, 613]
+rect = [915, 594, 204, 43]
+
+# Enemy village during the preparation countdown: next opponent (costs the search fee).
+[[button]]
+name = "next"
+tap = [1100, 570]
+rect = [1012, 528, 178, 85]
+
+# Enemy village: the red button that ends the battle and returns home. Without a deployed
+# troop it asks for no confirmation and costs nothing.
+[[button]]
+name = "end_battle"
+tap = [80, 590]
+rect = [16, 570, 129, 43]
+
+[enemy]
+# Regions [x, y, w, h] that are never tapped while an enemy village is (or may be) on
+# screen: the map, on which a tap deploys the selected troop, and the troop bar. Together
+# they cover the frame except the two buttons above. A button of the screens "scout" and
+# "battle" whose tap point lies in one of them is rejected when this file is loaded, and
+# the routine checks the point again before every tap. Independently of this list the code
+# knows the areas of those two buttons in a 1200x750 frame (ENEMY_BUTTON_AREAS in
+# src/cocbot/scout_layout.py) and rejects a tap point outside them: editing this file
+# cannot move such a tap onto the map.
+forbidden = [
+  [0, 0, 1200, 528],     # map and top HUD above the buttons
+  [0, 528, 150, 38],     # map above the end-battle button
+  [150, 528, 860, 92],   # map between the buttons, with the two boost pills
+  [0, 620, 1200, 130],   # troop bar
+]
+
+[loot]
+# Directory with the digit templates 0.png .. 9.png (below src/cocbot/assets/templates):
+# the loot is written in the font and size of the village counters.
+digits_dir = "digits"
+# Lowest similarity of a glyph to its best digit template.
+min_score = 0.80
+# Lowest lead of the best digit over the second best one.
+min_margin = 0.05
+# Allowed difference per channel between the icon probe and icon_color.
+icon_tolerance = 30
+# The first digit starts at most this many pixels right of the left edge of `region`.
+max_left_slack = 10
+
+# One entry per resource, exactly: gold, elixir, dark_elixir. `region` holds the
+# left-aligned digits (the map shows through behind them), `icon_probe` lies on the
+# resource icon left of them and must show `icon_color` ([b, g, r]); otherwise the row is
+# something else and is not read. `tint` is the colour of the digits ([b, g, r]).
+  [[loot.row]]
+  name = "gold"
+  region = [54, 76, 150, 24]
+  icon_probe = [34, 86, 10, 10]
+  icon_color = [27, 218, 255]
+  tint = [205, 252, 255]
+
+  [[loot.row]]
+  name = "elixir"
+  region = [54, 111, 150, 24]
+  icon_probe = [34, 122, 10, 10]
+  icon_color = [255, 26, 209]
+  tint = [253, 232, 255]
+
+  [[loot.row]]
+  name = "dark_elixir"
+  region = [54, 147, 150, 24]
+  icon_probe = [34, 158, 10, 10]
+  icon_color = [47, 35, 48]
+  tint = [243, 243, 243]

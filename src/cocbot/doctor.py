@@ -27,6 +27,7 @@ from cocbot.ldconsole import (
     serial_candidates,
 )
 from cocbot.proc import Runner, run_command
+from cocbot.scout_layout import load_scout_layout
 from cocbot.village import load_village_layout
 from cocbot.vision import TEMPLATES_DIR, load_screens, read_frame_size, read_layout_toml
 from cocbot.win32 import Win32Api, WindowApi
@@ -168,6 +169,24 @@ def _check_village(config: Config, templates_dir: Path) -> CheckResult:
     return CheckResult(name, "warn", detail, _other_file_hint("village.layout_file", other))
 
 
+def _check_scout(config: Config, templates_dir: Path) -> CheckResult:
+    name = "scout layout"
+    path = config.scout.layout_file
+    try:
+        layout = load_scout_layout(path, templates_dir, config.size)
+        if layout is not None:
+            detail = f"{len(layout.buttons)} buttons, {len(layout.loot.rows)} loot rows"
+            return CheckResult(name, "ok", detail)
+        other = _other_frame_size(path, "scout layout", config.size)
+    except BotError as exc:
+        return _fail(name, exc)
+    detail = (
+        f"{path.name} is for {other} frames, this backend has {config.size}: "
+        "no scout routine (cocbot scout and cocbot loot do not work)"
+    )
+    return CheckResult(name, "warn", detail, _other_file_hint("scout.layout_file", other))
+
+
 WINDOW_RESTORE_HINT = f"{START_HINT} restores it without taking focus"
 SURFACE_HINT = (
     "set window.width/height to the surface size; Google Play Games renders in 5 % steps "
@@ -286,6 +305,7 @@ def _run_window_checks(
     # 6. screen definitions and 7. village layout
     results.append(_check_screens(config, templates_dir))
     results.append(_check_village(config, templates_dir))
+    results.append(_check_scout(config, templates_dir))
     return results
 
 
@@ -393,6 +413,7 @@ def run_checks(
     # 11. screen definitions and 12. village layout
     results.append(_check_screens(config, templates_dir))
     results.append(_check_village(config, templates_dir))
+    results.append(_check_scout(config, templates_dir))
     return results
 
 

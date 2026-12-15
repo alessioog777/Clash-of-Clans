@@ -25,7 +25,10 @@ from cocbot.errors import (
 from cocbot.game import AdbGame
 from cocbot.geometry import Frame, Point, require_point
 from cocbot.handlers import DryRunSession, build_registry
+from cocbot.lock import InputLock
 from cocbot.proc import Runner, run_command
+from cocbot.scout_cli import add_parsers as add_scout_parsers
+from cocbot.scout_cli import cmd_loot, cmd_scout
 from cocbot.screencap import decode_frame, require_label, save_png
 from cocbot.state import GameState
 from cocbot.supervisor import Supervisor
@@ -149,6 +152,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     capture.add_argument("--label", default="capture", help="file name label [a-z0-9_-]")
     capture.add_argument("--out", type=Path, metavar="DIR", help="output directory")
+    add_scout_parsers(commands)
     return parser
 
 
@@ -361,6 +365,10 @@ def _dispatch(
             return build_window_session(config, runner, window_api, sleep=sleep, clock=clock)
         return build_session(config, runner, sleep=sleep, clock=clock)
 
+    def locked(what: str) -> InputLock:
+        """Held by every command that sends input: two of them never run at once."""
+        return InputLock(config.logging.dir, what)
+
     command = args.command
     if command == "doctor":
         return _cmd_doctor(config, runner, window_api)
@@ -384,25 +392,37 @@ def _dispatch(
         return _cmd_screenshot(args, config, session_factory)
     if command == "tap":
         point = require_point(Point(args.x, args.y), config.size)
-        session_factory().connect().tap(point)
+        with locked("tapping"):
+            session_factory().connect().tap(point)
         print(f"tapped {point.x},{point.y}")
         return 0
     if command == "swipe":
         start, end = Point(args.x1, args.y1), Point(args.x2, args.y2)
         require_swipe(start, end, args.duration_ms, config.size)
-        session_factory().connect().swipe(start, end, args.duration_ms)
+        with locked("swiping"):
+            session_factory().connect().swipe(start, end, args.duration_ms)
         print(f"swiped {start.x},{start.y} -> {end.x},{end.y} in {args.duration_ms} ms")
         return 0
     if command == "screen":
         return _cmd_screen(args, config, session_factory)
     if command == "run":
-        return _cmd_run(args, config, session_factory, sleep, clock)
+        with locked("starting another run"):
+            return _cmd_run(args, config, session_factory, sleep, clock)
     if command == "resources":
         return _cmd_resources(args, config, session_factory)
     if command == "bubbles":
         return _cmd_bubbles(args, config, session_factory)
     if command == "capture":
         return _cmd_capture(args, config, session_factory, sleep)
+    if command == "loot":
+        return cmd_loot(config, _frame_for(args, config, session_factory))
+    if command == "scout":
+        # Like every command but start and run: the game must already be open.
+        classifier = _build_classifier(config)
+        with locked("scouting"):
+            return cmd_scout(
+                args, config, classifier, lambda: session_factory().connect(), sleep, clock
+            )
     raise InputError(f"unknown command: {command}")
 
 
