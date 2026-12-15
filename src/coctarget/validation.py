@@ -39,6 +39,18 @@ def _require_non_negative_float(value: object, name: str) -> float:
     return float(value)
 
 
+def _require_optional_non_negative_float(value: object, name: str) -> float | None:
+    if value is None:
+        return None
+    return _require_non_negative_float(value, name)
+
+
+def _require_unit_fraction(value: object, name: str) -> float:
+    if type(value) not in (int, float) or not math.isfinite(value) or not (0.0 <= value <= 1.0):
+        raise ValueError(f"{name} must be a finite fraction between 0 and 1, got {value!r}")
+    return float(value)
+
+
 def _require_percent(value: object, name: str) -> float:
     if type(value) not in (int, float) or not math.isfinite(value) or not (0.0 <= value <= 100.0):
         raise ValueError(f"{name} must be a finite percentage between 0 and 100, got {value!r}")
@@ -83,6 +95,7 @@ def validate_own_state(own: OwnState) -> None:
     _require_optional_non_negative_int(own.elixir_capacity, "OwnState.elixir_capacity")
     _require_optional_non_negative_int(own.dark_elixir_capacity, "OwnState.dark_elixir_capacity")
     _require_non_negative_int(own.skips_so_far, "OwnState.skips_so_far")
+    _require_optional_non_negative_float(own.best_score_so_far, "OwnState.best_score_so_far")
 
 
 def validate_config(config: TargetConfig) -> None:
@@ -131,3 +144,5 @@ def validate_config(config: TargetConfig) -> None:
     _require_optional_percent(
         config.ignore_storage_fill_percent, "TargetConfig.ignore_storage_fill_percent"
     )
+    _require_non_negative_float(config.fallback_min_score, "TargetConfig.fallback_min_score")
+    _require_unit_fraction(config.fallback_best_fraction, "TargetConfig.fallback_best_fraction")

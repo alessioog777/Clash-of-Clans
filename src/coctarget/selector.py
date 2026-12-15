@@ -1,18 +1,34 @@
-"""Pure, deterministic farming target evaluation and best-so-far selection."""
+"""Pure, deterministic farming target evaluation and offline target ranking."""
 
 from collections.abc import Sequence
+from fractions import Fraction
 
 from coctarget.models import DEFAULT_TARGET_CONFIG, Decision, OwnState, TargetConfig, TargetInfo
 from coctarget.validation import validate_config, validate_own_state, validate_target
 
-_RESOURCES = ("gold", "elixir", "dark_elixir")
+
+def _decayed_percent_exact(skips_so_far: int, config: TargetConfig) -> Fraction:
+    steps = skips_so_far // config.decay_step_skips
+    reduced = Fraction(100) - steps * Fraction(str(config.decay_percent_per_step))
+    return max(Fraction(str(config.min_threshold_percent)), reduced)
 
 
 def decayed_percent(skips_so_far: int, config: TargetConfig) -> float:
     """Return the active threshold percentage (0..100) after ``skips_so_far`` skips."""
-    steps = skips_so_far // config.decay_step_skips
-    reduced = 100.0 - steps * config.decay_percent_per_step
-    return max(config.min_threshold_percent, reduced)
+    return float(_decayed_percent_exact(skips_so_far, config))
+
+
+def _decayed_threshold_exact(
+    start: int,
+    explicit_floor: int | None,
+    skips_so_far: int,
+    config: TargetConfig,
+) -> Fraction:
+    pct = _decayed_percent_exact(skips_so_far, config)
+    scaled = Fraction(start) * pct / Fraction(100)
+    if explicit_floor is not None:
+        return max(scaled, Fraction(explicit_floor))
+    return scaled
 
 
 def decayed_threshold(
@@ -22,11 +38,7 @@ def decayed_threshold(
     config: TargetConfig,
 ) -> float:
     """Compute a single decayed threshold clamped to percentage and explicit floors."""
-    pct = decayed_percent(skips_so_far, config)
-    scaled = start * (pct / 100.0)
-    if explicit_floor is not None:
-        return max(scaled, float(explicit_floor))
-    return scaled
+    return float(_decayed_threshold_exact(start, explicit_floor, skips_so_far, config))
 
 
 def _is_resource_ignored(
@@ -34,12 +46,13 @@ def _is_resource_ignored(
     capacity: int | None,
     config: TargetConfig,
 ) -> bool:
+    if capacity is None:
+        return False
+    if capacity == 0:
+        return True
     if config.ignore_storage_fill_percent is None:
         return False
-    if capacity is None or capacity <= 0:
-        return False
-    fill_percent = (amount / capacity) * 100.0
-    return fill_percent >= config.ignore_storage_fill_percent
+    return Fraction(amount * 100, capacity) >= Fraction(str(config.ignore_storage_fill_percent))
 
 
 def _counted_resources(own: OwnState, config: TargetConfig) -> tuple[str, ...]:
@@ -79,13 +92,16 @@ def _resource_min_spec(config: TargetConfig) -> dict[str, tuple[int | None, int 
     }
 
 
-def _compute_score(
+def _compute_score_exact(
     loot: dict[str, int],
     counted: tuple[str, ...],
     config: TargetConfig,
-) -> float:
+) -> Fraction:
     weights = _weights_map(config)
-    return float(sum(loot[res] * weights[res] for res in counted))
+    return sum(
+        (Fraction(loot[res]) * Fraction(str(weights[res])) for res in counted),
+        start=Fraction(0),
+    )
 
 
 def evaluate_target(
@@ -96,6 +112,8 @@ def evaluate_target(
     """Decide whether to attack or skip ``target`` given ``own`` state and ``config``.
 
     Pure and deterministic: performs no I/O, randomness, or clock access.
+    A ``reason`` of ``"all own storages full"`` signals the caller to abort the
+    search.
     """
     validate_target(target)
     validate_own_state(own)
@@ -105,10 +123,11 @@ def evaluate_target(
     if target.gold is None and target.elixir is None and target.dark_elixir is None:
         return Decision(attack=False, score=0.0, reason="loot unreadable")
 
-    # Rule 3: exclude resources whose own storage is at or above the ignore threshold.
+    # Rule 3: exclude resources that cannot be stored or are at/above the ignore threshold.
     counted = _counted_resources(own, config)
     loot = _target_loot_map(target)
-    score = _compute_score(loot, counted, config)
+    exact_score = _compute_score_exact(loot, counted, config)
+    score = float(exact_score)
 
     # Rule 2: skip if opponent Town Hall exceeds own + allowed difference.
     if config.max_th_above is not None and target.town_hall_level is not None:
@@ -130,8 +149,8 @@ def evaluate_target(
         start_min, floor_min = min_specs[res]
         if start_min is None:
             continue
-        threshold = decayed_threshold(start_min, floor_min, own.skips_so_far, config)
-        per_resource_results.append(loot[res] >= threshold)
+        threshold = _decayed_threshold_exact(start_min, floor_min, own.skips_so_far, config)
+        per_resource_results.append(Fraction(loot[res]) >= threshold)
 
     if per_resource_results:
         resource_min_met = (
@@ -144,13 +163,13 @@ def evaluate_target(
 
     total_min_met = False
     if config.min_total_loot is not None:
-        total_threshold = decayed_threshold(
+        total_threshold = _decayed_threshold_exact(
             config.min_total_loot,
             config.min_total_loot_floor,
             own.skips_so_far,
             config,
         )
-        total_min_met = score >= total_threshold
+        total_min_met = exact_score >= total_threshold
 
     if resource_min_met and total_min_met:
         return Decision(
@@ -163,22 +182,36 @@ def evaluate_target(
     if total_min_met:
         return Decision(attack=True, score=score, reason="total loot threshold met")
 
-    # Max-skips fallback: accept any eligible village with positive counted loot.
+    # Max-skips fallback: require positive score meeting both hard floor and best-seen fraction.
     if config.max_skips is not None and own.skips_so_far >= config.max_skips:
-        if score > 0.0:
+        if exact_score <= 0:
+            return Decision(
+                attack=False,
+                score=0.0,
+                reason=(
+                    f"max skips reached ({own.skips_so_far} >= {config.max_skips}) "
+                    "but no counted loot"
+                ),
+            )
+        min_ok = exact_score >= Fraction(str(config.fallback_min_score))
+        best_ok = own.best_score_so_far is None or exact_score >= (
+            Fraction(str(config.fallback_best_fraction)) * Fraction(str(own.best_score_so_far))
+        )
+        if min_ok and best_ok:
             return Decision(
                 attack=True,
                 score=score,
                 reason=(
                     f"max skips reached ({own.skips_so_far} >= {config.max_skips}); "
-                    f"taking best available"
+                    "fallback threshold met"
                 ),
             )
         return Decision(
             attack=False,
-            score=0.0,
+            score=score,
             reason=(
-                f"max skips reached ({own.skips_so_far} >= {config.max_skips}) but no counted loot"
+                f"max skips reached ({own.skips_so_far} >= {config.max_skips}); "
+                "score below fallback threshold"
             ),
         )
 
@@ -190,17 +223,19 @@ def select_best_target(
     own: OwnState,
     config: TargetConfig = DEFAULT_TARGET_CONFIG,
 ) -> tuple[int, Decision] | None:
-    """Return ``(index, Decision)`` for the highest-scoring eligible target seen so far.
+    """Return ``(index, Decision)`` for the highest-scoring eligible target in ``targets``.
 
-    Intended for the ``max_skips`` "take best seen so far" fallback. Villages
-    with unreadable loot, disallowed Town Hall levels, or zero counted score are
-    excluded. Ties are broken deterministically by earliest index.
+    For offline evaluation and analysis only—not for live in-game search, where
+    only one village is visible at a time and earlier villages cannot be
+    revisited. Villages with unreadable loot, disallowed Town Hall levels, or
+    zero counted score are excluded. Ties are broken deterministically by
+    earliest index.
     """
     validate_own_state(own)
     validate_config(config)
 
     best_index: int | None = None
-    best_score = -1.0
+    best_score_exact = Fraction(-1)
 
     for idx, target in enumerate(targets):
         validate_target(target)
@@ -215,15 +250,16 @@ def select_best_target(
         counted = _counted_resources(own, config)
         if not counted:
             continue
-        score = _compute_score(_target_loot_map(target), counted, config)
-        if score <= 0.0:
+        score_exact = _compute_score_exact(_target_loot_map(target), counted, config)
+        if score_exact <= 0:
             continue
-        if score > best_score:
-            best_score = score
+        if score_exact > best_score_exact:
+            best_score_exact = score_exact
             best_index = idx
 
     if best_index is None:
         return None
+    best_score = float(best_score_exact)
     return (
         best_index,
         Decision(

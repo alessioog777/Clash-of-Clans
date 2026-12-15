@@ -20,7 +20,13 @@ class TargetInfo:
 
 @dataclass(frozen=True, slots=True)
 class OwnState:
-    """Current resource balances, capacities, Town Hall, and search skip count."""
+    """Current resource balances, capacities, Town Hall, and search state.
+
+    A storage capacity of ``0`` means the resource cannot be stored and is
+    ignored; ``None`` means the capacity is unknown. ``best_score_so_far``
+    tracks the highest score among non-Town-Hall-blocked villages seen so far
+    in this search and is maintained by the caller.
+    """
 
     town_hall_level: int
     gold: int
@@ -30,6 +36,7 @@ class OwnState:
     elixir_capacity: int | None = None
     dark_elixir_capacity: int | None = None
     skips_so_far: int = 0
+    best_score_so_far: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,11 +45,15 @@ class TargetConfig:
 
     Attack condition (Rule 4):
         A readable, Town-Hall-allowed village is attacked when either the
-        per-resource loot minimum(s) are met **or** the weighted total score
-        reaches ``min_total_loot``. When ``require_all_resource_mins`` is
-        ``True`` (default), every counted resource with a non-``None`` minimum
-        must meet its decayed minimum; when ``False``, any single counted
-        resource meeting its decayed minimum triggers an attack.
+        per-resource loot minimum(s) are met **or** ``min_total_loot`` is met.
+        A minimum of ``0`` is an active zero threshold, not disabled; only
+        ``None`` disables a minimum. ``min_total_loot`` is compared against the
+        weighted ``score``, not the raw sum of resources. Resource weights apply
+        only to ``score`` and ``min_total_loot``, not to per-resource minimums.
+        When ``require_all_resource_mins`` is ``True`` (default), every counted
+        resource with a non-``None`` minimum must meet its decayed minimum; when
+        ``False``, any single counted resource meeting its decayed minimum
+        triggers an attack.
 
     Threshold decay (Rule 5):
         Every ``decay_step_skips`` skips, all active minimums are reduced
@@ -50,9 +61,17 @@ class TargetConfig:
         clamped at ``min_threshold_percent`` (and any explicit ``*_floor``).
 
     Full-storage ignore (Rule 3):
-        When ``ignore_storage_fill_percent`` is set and own storage capacity is
-        known and ``> 0``, any resource whose fill percentage is ``>=`` the
-        threshold is excluded from both minimum checks and ``score``.
+        Rule 3 excludes a resource when storage fill is greater than or equal to
+        (``>=``) ``ignore_storage_fill_percent`` (and capacity ``> 0``); a
+        capacity of ``0`` always excludes the resource because it cannot be
+        stored. Excluded resources are omitted from both minimum checks and
+        ``score``.
+
+    Max-skips fallback:
+        Once ``skips_so_far >= max_skips``, an eligible village is attacked if
+        and only if ``score > 0``, ``score >= fallback_min_score``, and
+        ``best_score_so_far`` is ``None`` or
+        ``score >= fallback_best_fraction * best_score_so_far``.
     """
 
     min_gold: int | None = 100_000
@@ -73,6 +92,8 @@ class TargetConfig:
     min_threshold_percent: float = 50.0
     max_skips: int | None = 50
     ignore_storage_fill_percent: float | None = 95.0
+    fallback_min_score: float = 0.0
+    fallback_best_fraction: float = 0.8
 
     def __post_init__(self) -> None:
         validate_config(self)
@@ -80,7 +101,11 @@ class TargetConfig:
 
 @dataclass(frozen=True, slots=True)
 class Decision:
-    """Evaluation outcome for a single candidate opponent village."""
+    """Evaluation outcome for a single candidate opponent village.
+
+    A ``reason`` of ``"all own storages full"`` signals the caller to abort the
+    search.
+    """
 
     attack: bool
     score: float

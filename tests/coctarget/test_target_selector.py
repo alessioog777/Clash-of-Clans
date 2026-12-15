@@ -106,19 +106,20 @@ def test_rule3_full_storage_ignored_for_score_and_minimums_exact_boundary() -> N
         reason="loot below thresholds",
     )
 
-    # If Elixir reaches its per-resource min (100,000), ignoring full Gold lets Elixir alone win.
-    target_elixir_ok = TargetInfo(gold=300_000, elixir=100_000, dark_elixir=0, town_hall_level=7)
-    assert evaluate_target(target_elixir_ok, own_exact, cfg) == Decision(
+    # If own Gold is full and target Gold is 0, Elixir at exact min_elixir alone triggers attack.
+    target_elixir_only = TargetInfo(gold=0, elixir=100_000, dark_elixir=0, town_hall_level=7)
+    assert evaluate_target(target_elixir_only, own_exact, cfg) == Decision(
         attack=True,
         score=100_000.0,
         reason="per-resource loot threshold met",
     )
 
 
-def test_rule3_unknown_or_zero_capacity_disables_ignore_rule() -> None:
+def test_rule3_unknown_capacity_counts_but_zero_capacity_ignores_resource() -> None:
     cfg = TargetConfig(min_gold=100_000, min_elixir=None, min_total_loot=None)
     target = TargetInfo(gold=100_000, elixir=0, dark_elixir=0, town_hall_level=7)
 
+    # None means unknown capacity -> resource is counted.
     own_none_cap = _own(gold=4_000_000, gold_capacity=None)
     assert evaluate_target(target, own_none_cap, cfg) == Decision(
         attack=True,
@@ -126,11 +127,43 @@ def test_rule3_unknown_or_zero_capacity_disables_ignore_rule() -> None:
         reason="per-resource loot threshold met",
     )
 
+    # capacity == 0 means cannot store -> resource is ignored.
     own_zero_cap = _own(gold=0, gold_capacity=0)
     assert evaluate_target(target, own_zero_cap, cfg) == Decision(
-        attack=True,
-        score=100_000.0,
-        reason="per-resource loot threshold met",
+        attack=False,
+        score=0.0,
+        reason="loot below thresholds",
+    )
+
+    # TH6 with dark_elixir_capacity=0 ignores opponent Dark Elixir even for min_total_loot.
+    th6_own = OwnState(
+        6, 0, 0, 0, gold_capacity=1_000, elixir_capacity=1_000, dark_elixir_capacity=0
+    )
+    assert evaluate_target(TargetInfo(0, 0, 2_500), th6_own) == Decision(
+        attack=False,
+        score=0.0,
+        reason="loot below thresholds",
+    )
+
+    # Zero capacity still ignores the resource even when Rule 3 fill threshold is disabled.
+    assert evaluate_target(
+        TargetInfo(0, 0, 2_500),
+        th6_own,
+        TargetConfig(ignore_storage_fill_percent=None),
+    ) == Decision(
+        attack=False,
+        score=0.0,
+        reason="loot below thresholds",
+    )
+
+    # All three capacities == 0 means nothing can be stored -> abort search.
+    own_no_storage = OwnState(
+        6, 0, 0, 0, gold_capacity=0, elixir_capacity=0, dark_elixir_capacity=0
+    )
+    assert evaluate_target(TargetInfo(500_000, 500_000, 5_000), own_no_storage) == Decision(
+        attack=False,
+        score=0.0,
+        reason="all own storages full",
     )
 
 
@@ -268,11 +301,11 @@ def test_max_skips_triggers_fallback_only_for_eligible_positive_loot() -> None:
         score=20_000.0,
         reason="loot below thresholds",
     )
-    # At exact 50 skips (>= 50): attack via max_skips fallback.
+    # At exact 50 skips (>= 50), best_score_so_far=None, default fallback_min_score=0: attack.
     assert evaluate_target(tiny_base, _own(skips_so_far=50), cfg) == Decision(
         attack=True,
         score=20_000.0,
-        reason="max skips reached (50 >= 50); taking best available",
+        reason="max skips reached (50 >= 50); fallback threshold met",
     )
     # Zero counted loot still skips even at max_skips.
     zero_base = TargetInfo(gold=0, elixir=0, dark_elixir=0, town_hall_level=7)
