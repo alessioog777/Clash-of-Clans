@@ -71,6 +71,21 @@ def test_happy_path_runs_exactly_five_commands(config, runner, exe, modify, slee
         assert "LDPlayer" not in call
 
 
+def test_add_exiting_1_after_creating_the_instance_is_not_an_error(
+    config, runner, exe, modify, sleeps
+):
+    # Observed on LDPlayer 9: `ldconsole add` creates the instance and still exits 1.
+    runner.script([exe, "list2"], stdout=REAL_LIST2_LINE)
+    runner.script([exe, "add", "--name", "CocBot"], returncode=1)
+    runner.script([exe, "list2"], stdout=REAL_LIST2_LINE + FRESH)
+    runner.script(modify, returncode=1)
+    runner.script([exe, "list2"], stdout=REAL_LIST2_LINE + list2_line(1, "CocBot"))
+
+    inst = create_instance(config.emulator, runner, sleep=sleeps.append)
+
+    assert (inst.width, inst.height, inst.dpi) == (1280, 720, 240)
+
+
 def test_waits_for_the_new_instance_to_appear(config, runner, exe, modify, sleeps):
     runner.script([exe, "list2"], stdout=REAL_LIST2_LINE)
     runner.script([exe, "add", "--name", "CocBot"])

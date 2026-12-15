@@ -61,10 +61,11 @@ def create_instance(
             raise CommandFailed(result.argv, result.returncode, result.stderr)
         return parse_list2(result.stdout)
 
-    def run_checked(argv: list[str]) -> None:
+    def run_unchecked(argv: list[str]) -> None:
+        # ldconsole exit codes carry no meaning: `add` exits 1 after creating the instance
+        # and `modify` exits 0 for an unknown one. Success is verified with `list2` below.
         result = runner(argv, timeout_s)
-        if result.returncode != 0:
-            raise CommandFailed(result.argv, result.returncode, result.stderr)
+        log.debug("ldconsole %s -> exit %d", argv[1], result.returncode)
 
     before = list_instances()
     if any(inst.name == name for inst in before):
@@ -72,7 +73,7 @@ def create_instance(
     known_indexes = {inst.index for inst in before}
 
     log.info("creating LDPlayer instance %r", name)
-    run_checked(add_argv)
+    run_unchecked(add_argv)
 
     created: Instance | None = None
     for attempt in range(_POLL_TRIES):
@@ -85,7 +86,7 @@ def create_instance(
     if created is None:
         raise EmulatorError(f"instance {name!r} did not appear in ldconsole list2 after 'add'")
 
-    run_checked(modify_argv)
+    run_unchecked(modify_argv)
 
     matches = [inst for inst in list_instances() if inst.name == name]
     if len(matches) != 1 or matches[0].index != created.index:
