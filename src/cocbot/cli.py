@@ -14,16 +14,22 @@ from cocbot.config import Config, LoggingConfig, load_config
 from cocbot.device import require_swipe
 from cocbot.doctor import format_results, run_checks
 from cocbot.emulator import build_session
-from cocbot.errors import BotError, InputError
+from cocbot.errors import BotError, InputError, ScreenshotError, WrongResolutionError
+from cocbot.game import AdbGame
 from cocbot.geometry import Point, require_point
 from cocbot.proc import Runner, run_command
 from cocbot.screencap import decode_frame, require_label, save_png
 from cocbot.state import GameState
+from cocbot.supervisor import Supervisor, default_registry
 from cocbot.vision import TEMPLATES_DIR, ScreenClassifier, load_screens
 
 log = logging.getLogger("cocbot.cli")
 
 EXIT_DOCTOR_FAILED = 4
+EXIT_CAPTURE_INCOMPLETE = 3
+MIN_CAPTURE_INTERVAL_S = 0.2
+MAX_CAPTURE_INTERVAL_S = 3600.0
+MAX_CAPTURE_COUNT = 10000
 _LOGGER_NAME = "cocbot"
 _HANDLER_MARK = "_cocbot_handler"
 _FILE_ONLY = "file_only"
@@ -72,7 +78,7 @@ def setup_logging(cfg: LoggingConfig, *, verbose: bool = False) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="cocbot", description="Clash of Clans bot for the LDPlayer emulator (stage 1)."
+        prog="cocbot", description="Clash of Clans bot for the LDPlayer emulator."
     )
     parser.add_argument("--version", action="version", version=f"cocbot {__version__}")
     parser.add_argument(
@@ -100,6 +106,19 @@ def build_parser() -> argparse.ArgumentParser:
 
     screen = commands.add_parser("screen", help="classify the current screen")
     screen.add_argument("--image", type=Path, metavar="PATH", help="classify a PNG file instead")
+
+    run = commands.add_parser("run", help="start the emulator and the game and supervise them")
+    run.add_argument("--max-ticks", type=int, metavar="N", help="stop after N loop iterations")
+
+    capture = commands.add_parser("capture", help="save screenshots periodically")
+    capture.add_argument(
+        "--interval", type=float, required=True, metavar="S", help="seconds between two shots"
+    )
+    capture.add_argument(
+        "--count", type=int, required=True, metavar="N", help="number of screenshots"
+    )
+    capture.add_argument("--label", default="capture", help="file name label [a-z0-9_-]")
+    capture.add_argument("--out", type=Path, metavar="DIR", help="output directory")
     return parser
 
 
@@ -126,13 +145,91 @@ def _cmd_screenshot(args: argparse.Namespace, config: Config, session_factory) -
     return 0
 
 
-def _cmd_screen(args: argparse.Namespace, config: Config, session_factory) -> int:
+def _build_classifier(config: Config) -> ScreenClassifier:
     definitions = load_screens(
         config.vision.screens_file, TEMPLATES_DIR, config.vision, config.size
     )
-    classifier = ScreenClassifier(
-        definitions, config.vision.min_score, config.vision.ambiguity_margin
+    return ScreenClassifier(definitions, config.vision.min_score, config.vision.ambiguity_margin)
+
+
+def _cmd_capture(
+    args: argparse.Namespace, config: Config, session_factory, sleep: Callable[[float], None]
+) -> int:
+    try:
+        require_label(args.label)
+    except ValueError as exc:
+        raise InputError(str(exc)) from exc
+    if not MIN_CAPTURE_INTERVAL_S <= args.interval <= MAX_CAPTURE_INTERVAL_S:  # rejects NaN
+        raise InputError(
+            f"--interval must be between {MIN_CAPTURE_INTERVAL_S:g} and "
+            f"{MAX_CAPTURE_INTERVAL_S:g} seconds, got {args.interval}"
+        )
+    if not 1 <= args.count <= MAX_CAPTURE_COUNT:
+        raise InputError(f"--count must be between 1 and {MAX_CAPTURE_COUNT}, got {args.count}")
+    device = session_factory().connect()
+    directory = args.out if args.out is not None else config.capture.dir
+    saved = 0
+    for number in range(1, args.count + 1):
+        try:
+            frame = device.screenshot()
+        except (ScreenshotError, WrongResolutionError) as exc:
+            # Blank, corrupt or rotated frame: skip it, as the supervisor does.
+            log.warning("screenshot %d/%d skipped: %s", number, args.count, exc)
+        else:
+            try:
+                path = save_png(frame, directory, args.label, datetime.now(UTC))
+            except OSError as exc:
+                raise InputError(f"cannot write screenshot to {directory}: {exc}") from exc
+            saved += 1
+            print(path, flush=True)
+        if number < args.count:
+            sleep(args.interval)
+    print(f"saved {saved} of {args.count} screenshot(s)")
+    return 0 if saved == args.count else EXIT_CAPTURE_INCOMPLETE
+
+
+def _cmd_run(
+    args: argparse.Namespace,
+    config: Config,
+    session_factory,
+    sleep: Callable[[float], None],
+    clock: Callable[[], float],
+) -> int:
+    if args.max_ticks is not None and args.max_ticks < 1:
+        raise InputError(f"--max-ticks must be at least 1, got {args.max_ticks}")
+    classifier = _build_classifier(config)
+
+    def game_factory(device):
+        return AdbGame(
+            device.adb,
+            config.game,
+            poll_interval_s=config.timeouts.poll_interval_s,
+            sleep=sleep,
+            clock=clock,
+        )
+
+    supervisor = Supervisor(
+        config,
+        session_factory(),
+        classifier,
+        default_registry(),
+        game_factory=game_factory,
+        sleep=sleep,
+        clock=clock,
     )
+    try:
+        supervisor.run(args.max_ticks)
+    except KeyboardInterrupt:
+        # Ctrl+C is the intended way to stop: game and emulator are left running.
+        supervisor.log_stop("interrupt")
+        print("stopped")
+        return 0
+    print(f"stopped after {supervisor.ticks} tick(s)")
+    return 0
+
+
+def _cmd_screen(args: argparse.Namespace, config: Config, session_factory) -> int:
+    classifier = _build_classifier(config)
     if args.image is not None:
         try:
             raw = args.image.read_bytes()
@@ -191,6 +288,10 @@ def _dispatch(
         return 0
     if command == "screen":
         return _cmd_screen(args, config, session_factory)
+    if command == "run":
+        return _cmd_run(args, config, session_factory, sleep, clock)
+    if command == "capture":
+        return _cmd_capture(args, config, session_factory, sleep)
     raise InputError(f"unknown command: {command}")
 
 

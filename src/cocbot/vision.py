@@ -151,6 +151,11 @@ class ScreenClassifier:
         self.min_score = min_score
         self.ambiguity_margin = ambiguity_margin
 
+    @property
+    def has_definitions(self) -> bool:
+        """False when no screen is defined, i.e. every frame is classified as unknown."""
+        return bool(self._definitions)
+
     def _score(self, frame: Frame, definition: ScreenDefinition) -> ScreenScore:
         anchor_scores: list[tuple[str, float]] = []
         matched = True

@@ -45,6 +45,24 @@ class CaptureConfig:
 @dataclass(frozen=True)
 class GameConfig:
     package: str
+    launch_timeout_s: float
+    stop_timeout_s: float
+
+
+@dataclass(frozen=True)
+class SupervisorConfig:
+    tick_interval_s: float
+
+
+@dataclass(frozen=True)
+class WatchdogConfig:
+    unknown_screen_s: float
+    frozen_s: float
+    not_foreground_s: float
+    device_lost_s: float
+    max_game_restarts: int
+    max_emulator_restarts: int
+    healthy_reset_s: float
 
 
 @dataclass(frozen=True)
@@ -68,6 +86,8 @@ class Config:
     timeouts: TimeoutConfig
     capture: CaptureConfig
     game: GameConfig
+    supervisor: SupervisorConfig
+    watchdog: WatchdogConfig
     vision: VisionConfig
     logging: LoggingConfig
     root: Path
@@ -82,6 +102,8 @@ _SECTIONS: dict[str, type] = {
     "timeouts": TimeoutConfig,
     "capture": CaptureConfig,
     "game": GameConfig,
+    "supervisor": SupervisorConfig,
+    "watchdog": WatchdogConfig,
     "vision": VisionConfig,
     "logging": LoggingConfig,
 }
@@ -194,7 +216,30 @@ def _parse_game(section: _Section) -> GameConfig:
     package = section.string("package")
     if not _PACKAGE_RE.fullmatch(package):
         raise section._fail("package", "must contain only letters, digits, _ and .")
-    return GameConfig(package=package)
+    return GameConfig(
+        package=package,
+        launch_timeout_s=section.number("launch_timeout_s", 0, 600, low_open=True),
+        stop_timeout_s=section.number("stop_timeout_s", 0, 600, low_open=True),
+    )
+
+
+def _parse_supervisor(section: _Section) -> SupervisorConfig:
+    return SupervisorConfig(tick_interval_s=section.number("tick_interval_s", 0, 60, low_open=True))
+
+
+def _parse_watchdog(section: _Section) -> WatchdogConfig:
+    def seconds(key: str) -> float:
+        return section.number(key, 0, 86400, low_open=True)
+
+    return WatchdogConfig(
+        unknown_screen_s=seconds("unknown_screen_s"),
+        frozen_s=seconds("frozen_s"),
+        not_foreground_s=seconds("not_foreground_s"),
+        device_lost_s=seconds("device_lost_s"),
+        max_game_restarts=section.integer("max_game_restarts", 0, 20),
+        max_emulator_restarts=section.integer("max_emulator_restarts", 0, 10),
+        healthy_reset_s=seconds("healthy_reset_s"),
+    )
 
 
 def _parse_vision(section: _Section) -> VisionConfig:
@@ -236,6 +281,8 @@ def parse_config(data: Mapping[str, object], root: Path) -> Config:
         timeouts=_parse_timeouts(section("timeouts")),
         capture=_parse_capture(section("capture")),
         game=_parse_game(section("game")),
+        supervisor=_parse_supervisor(section("supervisor")),
+        watchdog=_parse_watchdog(section("watchdog")),
         vision=_parse_vision(section("vision")),
         logging=_parse_logging(section("logging")),
         root=root,

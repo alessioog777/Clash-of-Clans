@@ -31,6 +31,13 @@ def test_committed_default_config_is_valid(default_data):
     assert config.vision.screens_file == SCREENS_TOML
     assert config.logging.dir == REPO_ROOT / "logs"
     assert config.root == REPO_ROOT
+    assert (config.game.launch_timeout_s, config.game.stop_timeout_s) == (90, 10)
+    assert config.supervisor.tick_interval_s == 2
+    watchdog = config.watchdog
+    assert (watchdog.unknown_screen_s, watchdog.frozen_s) == (300, 180)
+    assert (watchdog.not_foreground_s, watchdog.device_lost_s) == (20, 30)
+    assert (watchdog.max_game_restarts, watchdog.max_emulator_restarts) == (3, 2)
+    assert watchdog.healthy_reset_s == 600
 
 
 def test_committed_screens_file_loads_with_zero_definitions(default_data):
@@ -131,6 +138,26 @@ def test_find_root_uses_cwd(tmp_path, monkeypatch):
         ("game", "package", "com.example; rm -rf /"),
         ("game", "package", "com.example$(id)"),
         ("game", "package", ""),
+        ("game", "launch_timeout_s", 0),
+        ("game", "launch_timeout_s", 601),
+        ("game", "launch_timeout_s", "90"),
+        ("game", "stop_timeout_s", -1),
+        ("game", "stop_timeout_s", True),
+        ("supervisor", "tick_interval_s", 0),
+        ("supervisor", "tick_interval_s", 61),
+        ("supervisor", "tick_interval_s", float("nan")),
+        ("supervisor", "bogus", 1),
+        ("watchdog", "unknown_screen_s", 0),
+        ("watchdog", "frozen_s", -5),
+        ("watchdog", "not_foreground_s", 86401),
+        ("watchdog", "device_lost_s", "30"),
+        ("watchdog", "healthy_reset_s", 0),
+        ("watchdog", "healthy_reset_s", True),
+        ("watchdog", "max_game_restarts", -1),
+        ("watchdog", "max_game_restarts", 21),
+        ("watchdog", "max_game_restarts", 1.5),
+        ("watchdog", "max_emulator_restarts", 11),
+        ("watchdog", "max_emulator_restarts", True),
         ("vision", "min_score", 0),
         ("vision", "min_score", 1.5),
         ("vision", "min_score", float("nan")),
@@ -177,6 +204,21 @@ def test_missing_section_and_missing_key(default_data, tmp_path):
     del default_data["vision"]
     with pytest.raises(ConfigError, match="vision"):
         parse_config(default_data, tmp_path)
+
+
+@pytest.mark.parametrize("name", ["watchdog", "supervisor"])
+def test_missing_stage_two_section(default_data, tmp_path, name):
+    del default_data[name]
+    with pytest.raises(ConfigError, match=f"{name}: missing section"):
+        parse_config(default_data, tmp_path)
+
+
+def test_zero_restart_limits_are_allowed(default_data, tmp_path):
+    default_data["watchdog"]["max_game_restarts"] = 0
+    default_data["watchdog"]["max_emulator_restarts"] = 0
+    config = parse_config(default_data, tmp_path)
+    assert config.watchdog.max_game_restarts == 0
+    assert config.watchdog.max_emulator_restarts == 0
 
 
 def test_section_must_be_a_table(default_data, tmp_path):

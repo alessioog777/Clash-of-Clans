@@ -194,6 +194,11 @@ def test_anchor_without_threshold_uses_min_score(background, patch_a):
     assert ScreenClassifier([definition], min_score=0.85).classify(frame).screen is Screen.VILLAGE
 
 
+def test_has_definitions(definitions):
+    assert ScreenClassifier(definitions).has_definitions is True
+    assert ScreenClassifier([]).has_definitions is False
+
+
 def test_empty_definitions_are_unknown_with_score_zero(background):
     result = ScreenClassifier([]).classify(background)
     assert result.screen is Screen.UNKNOWN

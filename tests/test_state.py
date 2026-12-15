@@ -23,6 +23,14 @@ def test_defaults():
     assert state.screen_score == 0.0
     assert state.town_hall_level is None
     assert state.observed_at is None
+    assert state.screen_since is None
+    assert state.foreground is None
+    assert state.total_game_restarts == 0
+    assert state.total_emulator_restarts == 0
+    assert state.consecutive_game_restarts == 0
+    assert state.consecutive_emulator_restarts == 0
+    assert state.last_recovery_at is None
+    assert state.screen_age(now=50.0) == 0.0
 
 
 def test_update_screen():
@@ -33,6 +41,25 @@ def test_update_screen():
     assert state.observed_at == 1234.5
     # Stage 1 never fills the town hall level.
     assert state.town_hall_level is None
+
+
+def test_screen_since_only_moves_when_the_screen_changes():
+    state = GameState()
+    state.update_screen(Screen.UNKNOWN, 0.0, now=10.0)
+    # The very first classification sets it, even though the default screen is unknown too.
+    assert state.screen_since == 10.0
+    state.update_screen(Screen.UNKNOWN, 0.2, now=14.0)
+    assert state.screen_since == 10.0
+    assert state.observed_at == 14.0
+    assert state.screen_age(now=17.5) == 7.5
+    state.update_screen(Screen.VILLAGE, 0.9, now=20.0)
+    assert state.screen_since == 20.0
+    assert state.screen_age(now=20.0) == 0.0
+    state.update_screen("village", 0.95, now=26.0)
+    assert state.screen_since == 20.0
+    assert state.screen_age(now=26.0) == 6.0
+    # A clock that went backwards never yields a negative age.
+    assert state.screen_age(now=1.0) == 0.0
 
 
 def test_update_screen_accepts_the_string_value_and_rejects_unknown_names():

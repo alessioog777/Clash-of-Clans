@@ -69,9 +69,12 @@ class FakeRunner:
 
 
 class FakeDevice:
-    """In-memory ``Device``: serves frames in order (the last one repeats)."""
+    """In-memory ``Device``: serves frames in order (the last one repeats).
 
-    def __init__(self, frames: Sequence[Frame], size: Size) -> None:
+    An item of ``frames`` may be an exception, which ``screenshot`` raises instead.
+    """
+
+    def __init__(self, frames: Sequence[Frame | BaseException], size: Size) -> None:
         if not frames:
             raise ValueError("FakeDevice needs at least one frame")
         self._frames = list(frames)
@@ -83,6 +86,8 @@ class FakeDevice:
         frame = self._frames[min(self._next, len(self._frames) - 1)]
         self._next += 1
         self.actions.append(("screenshot",))
+        if isinstance(frame, BaseException):
+            raise frame
         return frame.copy()
 
     def tap(self, point: Point) -> None:
@@ -90,6 +95,103 @@ class FakeDevice:
 
     def swipe(self, start: Point, end: Point, duration_ms: int = 300) -> None:
         self.actions.append(("swipe", start, end, duration_ms))
+
+
+def _scripted(items: list, position: int):
+    """Item ``position`` of a script whose last item repeats; exceptions are raised."""
+    item = items[min(position, len(items) - 1)]
+    if isinstance(item, BaseException):
+        raise item
+    return item
+
+
+class FakeGame:
+    """In-memory ``GameApp``. ``foreground`` is one answer or a script (the last repeats)."""
+
+    def __init__(
+        self,
+        package: str = "com.example.game",
+        *,
+        installed: bool = True,
+        foreground: bool | BaseException | Sequence[bool | BaseException] = True,
+    ) -> None:
+        self.package = package
+        self.installed = installed
+        self._foreground = (
+            list(foreground) if isinstance(foreground, list | tuple) else [foreground]
+        )
+        self._next = 0
+        self.calls: list[str] = []
+        self.launch_error: BaseException | None = None
+        # One entry per restart() call: an exception to raise or None for success.
+        self.restart_errors: deque[BaseException | None] = deque()
+        # With a clock, restart() takes this long (also when it fails).
+        self.clock: FakeClock | None = None
+        self.restart_s = 0.0
+
+    def is_installed(self) -> bool:
+        self.calls.append("is_installed")
+        return self.installed
+
+    def is_running(self) -> bool:
+        self.calls.append("is_running")
+        return True
+
+    def is_foreground(self) -> bool:
+        self.calls.append("is_foreground")
+        position = self._next
+        self._next += 1
+        return _scripted(self._foreground, position)
+
+    def launch(self) -> None:
+        self.calls.append("launch")
+        if self.launch_error is not None:
+            raise self.launch_error
+
+    def force_stop(self) -> None:
+        self.calls.append("force_stop")
+
+    def restart(self) -> None:
+        self.calls.append("restart")
+        if self.clock is not None:
+            self.clock.advance(self.restart_s)
+        error = self.restart_errors.popleft() if self.restart_errors else None
+        if error is not None:
+            raise error
+
+    def count(self, name: str) -> int:
+        return self.calls.count(name)
+
+
+class FakeSession:
+    """In-memory emulator control. ``connect`` serves devices or raises (the last repeats)."""
+
+    def __init__(self, connects: Sequence[object]) -> None:
+        if not connects:
+            raise ValueError("FakeSession needs at least one connect result")
+        self._connects = list(connects)
+        self._next = 0
+        self.calls: list[str] = []
+        self.serial = "emulator-5556"
+        self.start_error: BaseException | None = None
+        self.stop_error: BaseException | None = None
+
+    def start(self) -> object:
+        self.calls.append("start")
+        if self.start_error is not None:
+            raise self.start_error
+        return None
+
+    def stop(self) -> None:
+        self.calls.append("stop")
+        if self.stop_error is not None:
+            raise self.stop_error
+
+    def connect(self):
+        self.calls.append("connect")
+        position = self._next
+        self._next += 1
+        return _scripted(self._connects, position)
 
 
 class FakeClock:
@@ -104,6 +206,10 @@ class FakeClock:
 
     def sleep(self, seconds: float) -> None:
         self.sleeps.append(seconds)
+        self.now += seconds
+
+    def advance(self, seconds: float) -> None:
+        """Let time pass without recording a sleep (work that takes time)."""
         self.now += seconds
 
 
