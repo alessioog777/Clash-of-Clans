@@ -1,6 +1,7 @@
 """Strict loaders for validated Clash of Clans Home Village JSON game data."""
 
 import json
+import math
 import re
 from pathlib import Path
 from typing import Any
@@ -90,6 +91,12 @@ def _read_json(path: Path) -> dict[str, Any]:
     def _reject_constant(value: str) -> Any:
         raise DataValidationError(f"{path.name}: invalid JSON constant '{value}'")
 
+    def _parse_finite_float(raw_value: str) -> float:
+        value = float(raw_value)
+        if not math.isfinite(value):
+            raise DataValidationError(f"{path.name}: non-finite JSON number '{raw_value}'")
+        return value
+
     def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
         result: dict[str, Any] = {}
         for key, value in pairs:
@@ -103,10 +110,13 @@ def _read_json(path: Path) -> dict[str, Any]:
             raw = json.load(
                 handle,
                 parse_constant=_reject_constant,
+                parse_float=_parse_finite_float,
                 object_pairs_hook=_reject_duplicate_keys,
             )
     except UnicodeDecodeError as exc:
         raise DataValidationError(f"{path.name}: file is not valid UTF-8: {exc.reason}") from exc
+    except RecursionError as exc:
+        raise DataValidationError(f"{path.name}: JSON nesting depth exceeded") from exc
     except json.JSONDecodeError as exc:
         raise DataValidationError(f"{path.name}: invalid JSON: {exc.msg}") from exc
     if not isinstance(raw, dict):
@@ -377,6 +387,14 @@ def load_town_hall_limits(
         raw = _read_json(path)
         _reject_unknown_keys(raw, _TH_LIMITS_KEYS, path.name)
         th_level = _require_int(raw, "town_hall_level", path.name)
+        name_match = re.fullmatch(r"th(\d+)\.json", path.name)
+        if name_match is not None:
+            expected_from_name = int(name_match.group(1))
+            if th_level != expected_from_name:
+                raise DataValidationError(
+                    f"{path.name}: town_hall_level {th_level} does not match filename "
+                    f"(expected {expected_from_name})"
+                )
         source = _require_str(raw, "source", path.name)
         fetched_at = _require_str(raw, "fetched_at", path.name)
         buildings_raw = _require_dict(raw, "buildings", path.name)

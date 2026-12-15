@@ -395,3 +395,51 @@ def test_town_hall_limits_validation_error_includes_filename(tmp_path: Path) -> 
 
     with pytest.raises(DataValidationError, match=r"th03\.json"):
         load_town_hall_limits(tmp_path)
+
+
+def test_loader_rejects_overflowing_floats_with_filename(tmp_path: Path) -> None:
+    buildings_dir = tmp_path / "buildings"
+    buildings_dir.mkdir()
+    cannon_text = (DEFAULT_DATA_DIR / "buildings/cannon.json").read_text(encoding="utf-8")
+
+    for literal in ("1e999", "-1e999"):
+        (buildings_dir / "cannon.json").write_text(
+            cannon_text.replace('"range_tiles": 9.0', f'"range_tiles": {literal}'),
+            encoding="utf-8",
+        )
+        with pytest.raises(
+            DataValidationError,
+            match=rf"cannon\.json: non-finite JSON number '{literal}'",
+        ):
+            load_buildings(tmp_path)
+
+
+def test_loader_rejects_excessive_json_nesting_with_filename(tmp_path: Path) -> None:
+    buildings_dir = tmp_path / "buildings"
+    buildings_dir.mkdir()
+    depth = 3_000
+    (buildings_dir / "deep.json").write_text(
+        '{"a":' * depth + "1" + "}" * depth,
+        encoding="utf-8",
+    )
+
+    with pytest.raises(DataValidationError, match=r"deep\.json: JSON nesting depth exceeded"):
+        load_buildings(tmp_path)
+
+
+def test_town_hall_limits_rejects_filename_level_mismatch_blaming_bad_file(tmp_path: Path) -> None:
+    limits_dir = tmp_path / "town_hall_limits"
+    limits_dir.mkdir()
+    for name in ("th01.json", "th02.json"):
+        payload = json.loads(
+            (DEFAULT_DATA_DIR / "town_hall_limits" / name).read_text(encoding="utf-8")
+        )
+        if name == "th02.json":
+            payload["town_hall_level"] = 3
+        (limits_dir / name).write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(
+        DataValidationError,
+        match=r"th02\.json: town_hall_level 3 does not match filename \(expected 2\)",
+    ):
+        load_town_hall_limits(tmp_path)
