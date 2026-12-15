@@ -1,0 +1,15 @@
+# Screen definitions for the screen classifier.
+#
+# A screen is recognised when every one of its anchors is found. An anchor is a small
+# PNG template that is searched inside a fixed region of the 1280x720 frame.
+# Valid ids: loading, village, attack_search, battle, battle_result, disconnected.
+# This file ships without definitions, so every frame is classified as "unknown"
+# until templates cut from real screenshots are added.
+#
+# [[screen]]
+# id = "village"
+#   [[screen.anchor]]
+#   name = "attack_button"
+#   template = "village/attack_button.png"   # relative to src/cocbot/assets/templates
+#   region = [20, 590, 150, 120]              # x, y, w, h in 1280x720 pixels
+#   threshold = 0.9                           # optional, default vision.min_score

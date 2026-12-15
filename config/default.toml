@@ -1,0 +1,59 @@
+# Default settings. Do not edit for one machine: put overrides in config/local.toml.
+
+[emulator]
+# Path to LDPlayer's console tool (instance management).
+ldconsole_path = "C:/LDPlayer/ldconsole.exe"
+# Path to the one adb binary the bot uses (the one shipped with LDPlayer).
+adb_path = "C:/LDPlayer/adb.exe"
+# Name of the dedicated LDPlayer instance the bot controls.
+instance_name = "CocBot"
+# Instance names the bot must never launch, quit or create.
+protected_instances = ["LDPlayer"]
+# Screen width of the dedicated instance in pixels (landscape).
+width = 1280
+# Screen height of the dedicated instance in pixels.
+height = 720
+# Screen density of the dedicated instance.
+dpi = 240
+# adb serial of the instance; empty = derive it from the instance index.
+adb_serial = ""
+
+[timeouts]
+# Timeout for ordinary ldconsole and adb commands, in seconds.
+command_s = 15
+# Timeout for one screenshot, in seconds.
+screenshot_s = 20
+# Maximum time to wait for the instance to boot, in seconds.
+boot_s = 180
+# Pause between two state polls while waiting, in seconds.
+poll_interval_s = 2
+
+[capture]
+# Directory for saved screenshots (relative to the project root).
+dir = "captures"
+# Extra screenshot attempts after a transient failure.
+screenshot_retries = 2
+# Pause before a screenshot retry, in seconds.
+retry_backoff_s = 0.5
+
+[game]
+# Android package name of the game.
+package = "com.supercell.clashofclans"
+
+[vision]
+# File with the screen definitions (relative to the project root).
+screens_file = "config/screens.toml"
+# Default match score an anchor needs when it sets no threshold of its own.
+min_score = 0.85
+# Two matched screens closer than this are reported as unknown.
+ambiguity_margin = 0.05
+
+[logging]
+# Log level for the log file and the console: DEBUG, INFO, WARNING or ERROR.
+level = "INFO"
+# Directory for log files (relative to the project root).
+dir = "logs"
+# Size at which the log file is rotated, in bytes.
+max_bytes = 2000000
+# Number of rotated log files to keep.
+backup_count = 3
