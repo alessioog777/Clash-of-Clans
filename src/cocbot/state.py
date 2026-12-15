@@ -1,6 +1,6 @@
 """What the bot currently knows about the game."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 
 
@@ -12,6 +12,20 @@ class Screen(StrEnum):
     BATTLE = "battle"
     BATTLE_RESULT = "battle_result"
     DISCONNECTED = "disconnected"
+    # A news or offer window over the dimmed village, with a red close button.
+    POPUP = "popup"
+    # A modal dialog of the game's standard style that is not one of the known dialogs.
+    SYSTEM_DIALOG = "system_dialog"
+
+
+@dataclass(frozen=True)
+class Resources:
+    """The resource counters of the village; None = not read yet."""
+
+    gold: int | None = None
+    elixir: int | None = None
+    dark_elixir: int | None = None
+    gems: int | None = None
 
 
 @dataclass
@@ -31,6 +45,11 @@ class GameState:
     consecutive_game_restarts: int = 0
     consecutive_emulator_restarts: int = 0
     last_recovery_at: float | None = None
+    resources: Resources = field(default_factory=Resources)
+    # Time at which ``resources`` last changed; None = never read.
+    resources_at: float | None = None
+    last_collect_at: float | None = None
+    total_collect_taps: int = 0
 
     def update_screen(self, screen: Screen, score: float, now: float) -> None:
         """Record the result of a screen classification made at time ``now``."""

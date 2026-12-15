@@ -1,15 +1,157 @@
 # Screen definitions for the screen classifier.
 #
-# A screen is recognised when every one of its anchors is found. An anchor is a small
-# PNG template that is searched inside a fixed region of the 1280x720 frame.
-# Valid ids: loading, village, attack_search, battle, battle_result, disconnected.
-# This file ships without definitions, so every frame is classified as "unknown"
-# until templates cut from real screenshots are added.
+# A screen is recognised when every one of its anchors reaches its threshold. Among the
+# recognised screens the one with the highest `priority` wins: a dialog is drawn over the
+# village, whose buttons stay visible behind it.
 #
-# [[screen]]
-# id = "village"
-#   [[screen.anchor]]
-#   name = "attack_button"
-#   template = "village/attack_button.png"   # relative to src/cocbot/assets/templates
-#   region = [20, 590, 150, 120]              # x, y, w, h in 1280x720 pixels
-#   threshold = 0.9                           # optional, default vision.min_score
+# The pixel values below refer to frames of `frame_size`. A backend with another frame
+# size gets no definitions from this file (every frame is then "unknown").
+#
+# Screen keys:
+#   id        loading, village, attack_search, battle, battle_result, disconnected,
+#             popup, system_dialog
+#   priority  0..100, default 0
+#   tap       [x, y]: the one safe button that leaves the screen (optional)
+#   tap_anchor  instead of `tap`: name of a template anchor of this screen; the button is
+#             tapped in the middle of that anchor's match, wherever it was found
+# Anchor keys (exactly one of `template` and `color`):
+#   name      unique inside the screen
+#   region    [x, y, w, h]: where the anchor is searched
+#   threshold score the anchor needs, default vision.min_score
+#   template  PNG below src/cocbot/assets/templates, or a list of PNGs that show the same
+#             element in different languages (the best one counts)
+#   max_diff  template only: largest mean absolute pixel difference at the best match;
+#             rejects a dimmed copy that normalised correlation would still accept
+#   color     [b, g, r]: the score is the share of region pixels of that colour
+#   tolerance colour only: allowed difference per channel, default 6
+frame_size = [1200, 750]
+
+# Home village. The anchors are icons of the HUD, so they do not depend on the language.
+[[screen]]
+id = "village"
+
+  [[screen.anchor]]
+  name = "attack_sword"
+  template = "village/attack_sword.png"
+  region = [24, 628, 100, 90]
+  threshold = 0.9
+  max_diff = 10
+
+  [[screen.anchor]]
+  name = "build_hammer"
+  template = "village/build_hammer.png"
+  region = [1078, 626, 102, 92]
+  threshold = 0.9
+  max_diff = 10
+
+  [[screen.anchor]]
+  name = "gem"
+  template = "village/gem.png"
+  region = [1150, 142, 42, 44]
+  threshold = 0.9
+  max_diff = 10
+
+# Loading splash: the shield of the game logo. The splash art changes and with it the
+# place of the logo (seen: upper left and upper right corner), so only the inside of the
+# shield is matched, which has no artwork behind it, anywhere in the upper third.
+[[screen]]
+id = "loading"
+
+  [[screen.anchor]]
+  name = "logo_shield"
+  template = "loading/shield.png"
+  region = [0, 0, 1200, 260]
+  threshold = 0.9
+  max_diff = 20
+
+# News or offer popup: a window over the village, which is dimmed to half its brightness
+# (so the village itself does not match), with a red close button in its upper right
+# corner. The anchors are icons: the dimmed attack and build buttons left and right of
+# the window and the X. Popups differ in size, so the X is searched in a wide area and
+# tapped where it was found. A system dialog over a popup wins (it is never tapped).
+[[screen]]
+id = "popup"
+priority = 5
+tap_anchor = "close_x"
+
+  [[screen.anchor]]
+  name = "attack_sword_dimmed"
+  template = "popup/attack_sword_dim.png"
+  region = [24, 628, 100, 90]
+  threshold = 0.9
+  max_diff = 6
+
+  [[screen.anchor]]
+  name = "build_hammer_dimmed"
+  template = "popup/build_hammer_dim.png"
+  region = [1078, 626, 102, 92]
+  threshold = 0.9
+  max_diff = 6
+
+  [[screen.anchor]]
+  name = "close_x"
+  template = "popup/close_x.png"
+  region = [640, 40, 500, 320]
+  threshold = 0.9
+  max_diff = 12
+
+# Any dialog of the game's standard style: a dark box in the middle of the frame. Only its
+# left and right padding are checked, so the text and the buttons do not matter. The bot
+# never taps such a dialog unless a more specific screen below recognises it.
+[[screen]]
+id = "system_dialog"
+priority = 10
+
+  [[screen.anchor]]
+  name = "pad_left"
+  color = [30, 28, 25]
+  region = [352, 312, 16, 128]
+  threshold = 0.98
+
+  [[screen.anchor]]
+  name = "pad_right"
+  color = [30, 28, 25]
+  region = [834, 312, 14, 128]
+  threshold = 0.98
+
+# "Disconnected because of inactivity": the same box with one line of body text and a
+# single button on the left. Only the title text tells it from other dialogs of that
+# shape (for example "another device is connecting", which must not be answered with a
+# reload), so the title is matched as an image. For another game language add its title
+# crop to the `template` list of the "title" anchor.
+[[screen]]
+id = "disconnected"
+priority = 20
+tap = [400, 427]
+
+  [[screen.anchor]]
+  name = "pad_left"
+  color = [30, 28, 25]
+  region = [352, 312, 16, 128]
+  threshold = 0.98
+
+  [[screen.anchor]]
+  name = "pad_right"
+  color = [30, 28, 25]
+  region = [834, 312, 14, 128]
+  threshold = 0.98
+
+  [[screen.anchor]]
+  name = "body_gap"
+  color = [30, 28, 25]
+  region = [372, 372, 460, 40]
+  threshold = 0.98
+
+  # Empty space right of the button: there is exactly one button and it is on the left.
+  [[screen.anchor]]
+  name = "button_row_right"
+  color = [30, 28, 25]
+  region = [520, 415, 320, 30]
+  threshold = 0.98
+
+  [[screen.anchor]]
+  name = "title"
+  template = ["disconnected/title_de.png"]
+  region = [366, 308, 124, 30]
+  threshold = 0.9
+  max_diff = 10

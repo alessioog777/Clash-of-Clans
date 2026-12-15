@@ -276,6 +276,8 @@ def templates(tmp_path, patch_a, patch_b) -> Path:
 
 def load(tmp_path, templates, config, text):
     path = tmp_path / "screens.toml"
+    if "frame_size" not in text:
+        text = "frame_size = [1280, 720]\n" + text
     path.write_text(text, encoding="utf-8")
     return load_screens(path, templates, config.vision, config.size)
 

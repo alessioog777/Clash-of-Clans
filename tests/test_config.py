@@ -42,9 +42,20 @@ def test_committed_default_config_is_valid(default_data):
     assert watchdog.healthy_reset_s == 600
 
 
-def test_committed_screens_file_loads_with_zero_definitions(default_data):
+def test_committed_screens_file_is_for_the_window_backend_only(default_data):
     config = parse_config(default_data, REPO_ROOT)
-    assert load_screens(SCREENS_TOML, TEMPLATES_DIR, config.vision, config.size) == []
+    assert config.bot.backend == "window"
+    definitions = load_screens(SCREENS_TOML, TEMPLATES_DIR, config.vision, config.size)
+    assert [definition.screen.value for definition in definitions] == [
+        "village",
+        "loading",
+        "popup",
+        "system_dialog",
+        "disconnected",
+    ]
+    default_data["bot"]["backend"] = "emulator"
+    emulator = parse_config(default_data, REPO_ROOT)
+    assert load_screens(SCREENS_TOML, TEMPLATES_DIR, emulator.vision, emulator.size) == []
 
 
 def test_load_config_reads_default_file(tmp_path):
@@ -160,6 +171,29 @@ def test_find_root_uses_cwd(tmp_path, monkeypatch):
         ("watchdog", "max_game_restarts", 1.5),
         ("watchdog", "max_emulator_restarts", 11),
         ("watchdog", "max_emulator_restarts", True),
+        ("supervisor", "tap_cooldown_s", 0),
+        ("supervisor", "tap_cooldown_s", 601),
+        ("supervisor", "tap_cooldown_s", "20"),
+        ("watchdog", "stuck_screen_s", 0),
+        ("watchdog", "stuck_screen_s", 86401),
+        ("watchdog", "stuck_screen_s", True),
+        ("village", "bogus", 1),
+        ("village", "layout_file", 5),
+        ("village", "collect_enabled", 1),
+        ("village", "collect_enabled", "true"),
+        ("village", "collect_interval_s", 0),
+        ("village", "collect_interval_s", 3601),
+        ("village", "settle_s", -1),
+        ("village", "settle_s", 61),
+        ("village", "max_taps_per_pass", 0),
+        ("village", "max_taps_per_pass", 6),
+        ("village", "max_taps_per_pass", 2.0),
+        ("village", "max_taps_per_pass", True),
+        ("village", "after_tap_s", 0),
+        ("village", "after_tap_s", 11),
+        ("village", "no_effect_backoff_s", 0),
+        ("village", "no_effect_backoff_s", 86401),
+        ("village", "no_effect_backoff_s", float("nan")),
         ("vision", "min_score", 0),
         ("vision", "min_score", 1.5),
         ("vision", "min_score", float("nan")),
@@ -325,3 +359,38 @@ def test_relative_launcher_path_is_resolved_against_the_root(default_data, tmp_p
     default_data["window"]["launcher_path"] = "tools/Bootstrapper.exe"
     config = parse_config(default_data, tmp_path)
     assert config.window.launcher_path == tmp_path / "tools" / "Bootstrapper.exe"
+
+
+def test_stage_2b_defaults(default_data):
+    config = parse_config(default_data, REPO_ROOT)
+    village = config.village
+    assert village.layout_file == REPO_ROOT / "config" / "village.toml"
+    assert village.layout_file.is_file()
+    assert village.collect_enabled is True
+    assert (village.collect_interval_s, village.settle_s) == (30, 3)
+    assert (village.max_taps_per_pass, village.after_tap_s) == (3, 1.5)
+    assert village.no_effect_backoff_s == 600
+    assert config.supervisor.tap_cooldown_s == 20
+    assert config.watchdog.stuck_screen_s == 120
+
+
+@pytest.mark.parametrize(
+    ("section", "key"),
+    [
+        ("village", "collect_enabled"),
+        ("village", "layout_file"),
+        ("village", "max_taps_per_pass"),
+        ("supervisor", "tap_cooldown_s"),
+        ("watchdog", "stuck_screen_s"),
+    ],
+)
+def test_stage_2b_keys_are_required(default_data, tmp_path, section, key):
+    del default_data[section][key]
+    with pytest.raises(ConfigError, match=rf"{section}\.{key}"):
+        parse_config(default_data, tmp_path)
+
+
+def test_the_village_section_is_required(default_data, tmp_path):
+    del default_data["village"]
+    with pytest.raises(ConfigError, match="village"):
+        parse_config(default_data, tmp_path)

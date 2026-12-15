@@ -1,0 +1,267 @@
+"""Reading the resource counters of the village without OCR. Pure: no I/O besides templates.
+
+The counters are white digits of the game font with a black outline. Each digit is cut out
+as a connected component of near-white pixels and compared with one template per digit.
+The reader prefers no answer to a wrong one: every doubt (an unknown shape, two digits
+that fit almost equally well, an irregular gap, a glyph without the black shadow of the
+font below it) makes the whole number ``None``.
+"""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from cocbot.errors import VisionError
+from cocbot.geometry import Frame, Region, Size
+
+DIGITS = "0123456789"
+# Size of a digit patch (and of a digit template) in frame pixels.
+PATCH_W, PATCH_H = 16, 18
+# Offset of the glyph's bounding box inside its patch.
+_GLYPH_OFFSET = 2
+# The min channel of a digit's core is at least this; fill bars and icons stay below.
+_WHITE = 200
+# Soft glyph value: min channel scaled from _SOFT_LOW..255 to 0..1.
+_SOFT_LOW = 100
+_PAD = 4
+# Upscaling and blur before comparing make the similarity tolerant to sub-pixel phases.
+_UPSCALE = 2
+_BLUR_SIGMA = 1.4
+_MAX_SHIFT = 2
+# Components smaller than this in both respects are specks (snow, sparkles), not glyphs.
+_SPECK_MAX_HEIGHT, _SPECK_MAX_AREA = 8, 20
+_GLYPH_HEIGHT = (10, 15)
+_GLYPH_WIDTH = (3, 13)
+_MAX_BOTTOM_SPREAD = 2
+# Gap in pixels between neighbouring digits: inside a group of three and between groups.
+_GAP_INSIDE = (-2, 3)
+_GAP_BETWEEN = (5, 10)
+# The number is right-aligned: its last digit ends this close to the strip's right edge.
+_MAX_RIGHT_SLACK = 12
+_KERNEL = np.ones((3, 3), np.uint8)
+# The font's outline is black below every stroke: within _SHADOW_DEPTH pixels under the
+# lowest pixel of a glyph column the max channel drops to _SHADOW_MAX or less. Something
+# bright behind the counter bar has the bar below it instead. A glyph needs that shadow
+# under at least _SHADOW_MIN_COLUMNS columns and under 3 of every 5 (the digit 1 has it
+# under 3 of its 4 or 5 columns, every other digit under more).
+_SHADOW_DEPTH = 3
+_SHADOW_MAX = 30
+_SHADOW_MIN_COLUMNS = 3
+
+
+@dataclass(frozen=True)
+class CounterSpec:
+    """Where one counter is: its digit strip and a probe on its resource icon."""
+
+    name: str
+    region: Region
+    icon_probe: Region
+    icon_color: tuple[int, int, int]  # BGR
+
+
+@dataclass(frozen=True)
+class _Glyph:
+    x: int
+    y: int
+    w: int
+    h: int
+    area: int
+    patch: np.ndarray
+    # Number of columns with the black shadow of the font below them.
+    shadow: int
+
+
+def _prepare(patch: np.ndarray) -> np.ndarray:
+    scaled = cv2.resize(patch, None, fx=_UPSCALE, fy=_UPSCALE, interpolation=cv2.INTER_CUBIC)
+    return cv2.GaussianBlur(scaled.clip(0, 1), (0, 0), _BLUR_SIGMA)
+
+
+def _similarities(patch: np.ndarray, templates: np.ndarray) -> np.ndarray:
+    """Soft intersection-over-union of ``patch`` with each template, best over small shifts.
+
+    ``templates`` has shape (n, height, width); the result has shape (n,).
+    """
+    shifted = np.stack(
+        [
+            np.roll(np.roll(patch, dy, 0), dx, 1)
+            for dy in range(-_MAX_SHIFT, _MAX_SHIFT + 1)
+            for dx in range(-_MAX_SHIFT, _MAX_SHIFT + 1)
+        ]
+    )
+    a = shifted.reshape(1, len(shifted), -1)
+    b = templates.reshape(len(templates), 1, -1)
+    overlap = np.minimum(a, b).sum(axis=2, dtype=np.float64)
+    union = np.maximum(a, b).sum(axis=2, dtype=np.float64)
+    ratio = np.divide(overlap, union, out=np.zeros_like(overlap), where=union > 0)
+    return ratio.max(axis=1)
+
+
+def load_digit_templates(directory: Path) -> dict[str, np.ndarray]:
+    """Load ``0.png`` .. ``9.png`` (16x18, grayscale) ready for ``read_number``."""
+    templates: dict[str, np.ndarray] = {}
+    for digit in DIGITS:
+        path = directory / f"{digit}.png"
+        try:
+            data = path.read_bytes()
+        except OSError as exc:
+            raise VisionError(f"cannot read digit template {path}: {exc}") from exc
+        try:
+            image = (
+                cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_UNCHANGED) if data else None
+            )
+        except cv2.error:
+            image = None
+        if image is None:
+            raise VisionError(f"digit template {path} is not a readable image")
+        if image.dtype != np.uint8 or image.shape != (PATCH_H, PATCH_W):
+            raise VisionError(
+                f"digit template {path} must be an 8-bit grayscale image of {PATCH_W}x{PATCH_H}"
+            )
+        if int(image.max()) == 0:
+            raise VisionError(f"digit template {path} is empty (all black)")
+        templates[digit] = _prepare(image.astype(np.float32) / 255)
+    return templates
+
+
+def _require_digits(digits: Mapping[str, np.ndarray]) -> None:
+    if sorted(digits) != list(DIGITS):
+        raise VisionError("digit templates must be exactly the ten digits 0..9")
+
+
+def _glyphs(strip: Frame) -> list[_Glyph]:
+    """Connected near-white components of ``strip``, left to right."""
+    lowest = np.pad(strip.min(axis=2), _PAD)
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(
+        (lowest >= _WHITE).astype(np.uint8), connectivity=8
+    )
+    soft_all = np.clip((lowest.astype(np.float32) - _SOFT_LOW) / (255 - _SOFT_LOW), 0, 1)
+    # Outside the strip nothing counts as shadow.
+    highest = np.pad(strip.max(axis=2), _PAD, constant_values=255)
+    below = np.arange(1, _SHADOW_DEPTH + 1)[:, None]
+    glyphs: list[_Glyph] = []
+    for label in range(1, count):
+        x, y, w, h, area = (int(value) for value in stats[label])
+        own = cv2.dilate((labels == label).astype(np.uint8), _KERNEL) > 0
+        soft = np.where(own, soft_all, 0).astype(np.float32)
+        patch = np.zeros((PATCH_H, PATCH_W), np.float32)
+        top, left = y - _GLYPH_OFFSET, x - _GLYPH_OFFSET
+        source = soft[top : top + PATCH_H, left : left + PATCH_W]
+        patch[: source.shape[0], : source.shape[1]] = source
+        columns = labels[:, x : x + w] == label
+        lowest_row = columns.shape[0] - 1 - np.argmax(columns[::-1], axis=0)
+        darkest = highest[lowest_row[None, :] + below, x + np.arange(w)[None, :]].min(axis=0)
+        shadow = int((darkest <= _SHADOW_MAX).sum())
+        glyphs.append(_Glyph(x - _PAD, y - _PAD, w, h, area, patch, shadow))
+    return sorted(glyphs, key=lambda glyph: glyph.x)
+
+
+def _classify(
+    glyph: _Glyph, digits: Mapping[str, np.ndarray], min_score: float, min_margin: float
+) -> str | None:
+    names = sorted(digits)
+    similarities = _similarities(_prepare(glyph.patch), np.stack([digits[name] for name in names]))
+    scores = sorted(zip(similarities.tolist(), names, strict=True), reverse=True)
+    (best, digit), (second, _) = scores[0], scores[1]
+    if best < min_score or best - second < min_margin:
+        return None
+    return digit
+
+
+def _well_formed(glyphs: Sequence[_Glyph], text: str, strip_width: int) -> bool:
+    bottoms = [glyph.y + glyph.h for glyph in glyphs]
+    if max(bottoms) - min(bottoms) > _MAX_BOTTOM_SPREAD:
+        return False
+    count = len(glyphs)
+    for index in range(1, count):
+        gap = glyphs[index].x - (glyphs[index - 1].x + glyphs[index - 1].w)
+        low, high = _GAP_BETWEEN if (count - index) % 3 == 0 else _GAP_INSIDE
+        if not low <= gap <= high:
+            return False
+    if count > 1 and text[0] == "0":
+        return False
+    right = glyphs[-1].x + glyphs[-1].w
+    return strip_width - right <= _MAX_RIGHT_SLACK
+
+
+def read_number(
+    strip: Frame,
+    digits: Mapping[str, np.ndarray],
+    *,
+    min_score: float = 0.80,
+    min_margin: float = 0.05,
+) -> int | None:
+    """Read the right-aligned number in ``strip`` (BGR); ``None`` when unsure."""
+    if (
+        not isinstance(strip, np.ndarray)
+        or strip.dtype != np.uint8
+        or strip.ndim != 3
+        or strip.shape[2] != 3
+        or strip.shape[0] < 1
+        or strip.shape[1] < 1
+    ):
+        raise VisionError("a counter strip must be a uint8 BGR image")
+    _require_digits(digits)
+    glyphs = [
+        glyph
+        for glyph in _glyphs(strip)
+        if not (glyph.h < _SPECK_MAX_HEIGHT and glyph.area < _SPECK_MAX_AREA)
+    ]
+    if not glyphs:
+        return None
+    text = ""
+    for glyph in glyphs:
+        if not (
+            _GLYPH_HEIGHT[0] <= glyph.h <= _GLYPH_HEIGHT[1]
+            and _GLYPH_WIDTH[0] <= glyph.w <= _GLYPH_WIDTH[1]
+        ):
+            return None
+        if glyph.shadow < _SHADOW_MIN_COLUMNS or glyph.shadow * 5 < glyph.w * 3:
+            return None
+        digit = _classify(glyph, digits, min_score, min_margin)
+        if digit is None:
+            return None
+        text += digit
+    if not _well_formed(glyphs, text, strip.shape[1]):
+        return None
+    return int(text)
+
+
+def _icon_matches(frame: Frame, spec: CounterSpec, tolerance: int) -> bool:
+    probe = spec.icon_probe.crop(frame).reshape(-1, 3)
+    median = np.median(probe, axis=0)
+    return all(abs(float(median[c]) - spec.icon_color[c]) <= tolerance for c in range(3))
+
+
+def read_counters(
+    frame: Frame,
+    specs: Sequence[CounterSpec],
+    digits: Mapping[str, np.ndarray],
+    *,
+    icon_tolerance: int = 30,
+    min_score: float = 0.80,
+    min_margin: float = 0.05,
+) -> dict[str, int | None]:
+    """Read every counter of ``specs`` from one frame. A single read may still be a number
+    the counter only passes through while it counts up; callers confirm it with a second.
+    """
+    if not isinstance(frame, np.ndarray) or frame.dtype != np.uint8 or frame.ndim != 3:
+        raise VisionError("frame must be a uint8 BGR image of shape (height, width, 3)")
+    size = Size(frame.shape[1], frame.shape[0])
+    values: dict[str, int | None] = {}
+    for spec in specs:
+        try:
+            spec.region.require_inside(size)
+            spec.icon_probe.require_inside(size)
+        except ValueError as exc:
+            raise VisionError(f"counter {spec.name!r}: {exc}") from exc
+        if not _icon_matches(frame, spec, icon_tolerance):
+            # Another row layout than the measured one: do not read a foreign number.
+            values[spec.name] = None
+            continue
+        values[spec.name] = read_number(
+            spec.region.crop(frame), digits, min_score=min_score, min_margin=min_margin
+        )
+    return values

@@ -68,6 +68,7 @@ class GameConfig:
 @dataclass(frozen=True)
 class SupervisorConfig:
     tick_interval_s: float
+    tap_cooldown_s: float
 
 
 @dataclass(frozen=True)
@@ -79,6 +80,7 @@ class WatchdogConfig:
     max_game_restarts: int
     max_emulator_restarts: int
     healthy_reset_s: float
+    stuck_screen_s: float
 
 
 @dataclass(frozen=True)
@@ -86,6 +88,17 @@ class VisionConfig:
     screens_file: Path
     min_score: float
     ambiguity_margin: float
+
+
+@dataclass(frozen=True)
+class VillageConfig:
+    layout_file: Path
+    collect_enabled: bool
+    collect_interval_s: float
+    settle_s: float
+    max_taps_per_pass: int
+    after_tap_s: float
+    no_effect_backoff_s: float
 
 
 @dataclass(frozen=True)
@@ -107,6 +120,7 @@ class Config:
     supervisor: SupervisorConfig
     watchdog: WatchdogConfig
     vision: VisionConfig
+    village: VillageConfig
     logging: LoggingConfig
     root: Path
 
@@ -128,6 +142,7 @@ _SECTIONS: dict[str, type] = {
     "supervisor": SupervisorConfig,
     "watchdog": WatchdogConfig,
     "vision": VisionConfig,
+    "village": VillageConfig,
     "logging": LoggingConfig,
 }
 
@@ -163,6 +178,12 @@ class _Section:
     def path(self, key: str) -> Path:
         value = Path(self.string(key))
         return value if value.is_absolute() else self._root / value
+
+    def boolean(self, key: str) -> bool:
+        value = self._table[key]
+        if type(value) is not bool:
+            raise self._fail(key, f"must be true or false, got {type(value).__name__}")
+        return value
 
     def integer(self, key: str, low: int, high: int | None = None) -> int:
         value = self._table[key]
@@ -273,7 +294,10 @@ def _parse_game(section: _Section) -> GameConfig:
 
 
 def _parse_supervisor(section: _Section) -> SupervisorConfig:
-    return SupervisorConfig(tick_interval_s=section.number("tick_interval_s", 0, 60, low_open=True))
+    return SupervisorConfig(
+        tick_interval_s=section.number("tick_interval_s", 0, 60, low_open=True),
+        tap_cooldown_s=section.number("tap_cooldown_s", 0, 600, low_open=True),
+    )
 
 
 def _parse_watchdog(section: _Section) -> WatchdogConfig:
@@ -288,6 +312,7 @@ def _parse_watchdog(section: _Section) -> WatchdogConfig:
         max_game_restarts=section.integer("max_game_restarts", 0, 20),
         max_emulator_restarts=section.integer("max_emulator_restarts", 0, 10),
         healthy_reset_s=seconds("healthy_reset_s"),
+        stuck_screen_s=seconds("stuck_screen_s"),
     )
 
 
@@ -296,6 +321,18 @@ def _parse_vision(section: _Section) -> VisionConfig:
         screens_file=section.path("screens_file"),
         min_score=section.number("min_score", 0, 1, low_open=True),
         ambiguity_margin=section.number("ambiguity_margin", 0, 0.5),
+    )
+
+
+def _parse_village(section: _Section) -> VillageConfig:
+    return VillageConfig(
+        layout_file=section.path("layout_file"),
+        collect_enabled=section.boolean("collect_enabled"),
+        collect_interval_s=section.number("collect_interval_s", 0, 3600, low_open=True),
+        settle_s=section.number("settle_s", 0, 60),
+        max_taps_per_pass=section.integer("max_taps_per_pass", 1, 5),
+        after_tap_s=section.number("after_tap_s", 0, 10, low_open=True),
+        no_effect_backoff_s=section.number("no_effect_backoff_s", 0, 86400, low_open=True),
     )
 
 
@@ -335,6 +372,7 @@ def parse_config(data: Mapping[str, object], root: Path) -> Config:
         supervisor=_parse_supervisor(section("supervisor")),
         watchdog=_parse_watchdog(section("watchdog")),
         vision=_parse_vision(section("vision")),
+        village=_parse_village(section("village")),
         logging=_parse_logging(section("logging")),
         root=root,
     )

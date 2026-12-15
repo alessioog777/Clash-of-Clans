@@ -27,7 +27,8 @@ from cocbot.ldconsole import (
     serial_candidates,
 )
 from cocbot.proc import Runner, run_command
-from cocbot.vision import TEMPLATES_DIR, load_screens
+from cocbot.village import load_village_layout
+from cocbot.vision import TEMPLATES_DIR, load_screens, read_frame_size, read_layout_toml
 from cocbot.win32 import Win32Api, WindowApi
 from cocbot.window import CLASS_PREFIX, GameWindow
 
@@ -118,10 +119,53 @@ def _check_screens(config: Config, templates_dir: Path) -> CheckResult:
         definitions = load_screens(path, templates_dir, config.vision, config.size)
     except BotError as exc:
         return _fail(name, exc)
-    if not definitions:
-        hint = f"add definitions to {path}"
-        return CheckResult(name, "warn", "0 screens defined; every frame is 'unknown'", hint)
-    return CheckResult(name, "ok", f"{len(definitions)} screens defined")
+    if definitions:
+        return CheckResult(name, "ok", f"{len(definitions)} screens defined")
+    other = _other_frame_size(path, "screens file", config.size)
+    if other is not None:
+        detail = (
+            f"{path.name} is for {other} frames, this backend has {config.size}: "
+            "0 screens defined; every frame is 'unknown'"
+        )
+        return CheckResult(name, "warn", detail, _other_file_hint("vision.screens_file", other))
+    hint = f"add definitions to {path}"
+    return CheckResult(name, "warn", "0 screens defined; every frame is 'unknown'", hint)
+
+
+def _other_frame_size(path: Path, what: str, size: Size) -> Size | None:
+    """The frame size a layout file is written for, if it is not ``size``."""
+    data = read_layout_toml(path, what)
+    if "frame_size" not in data:
+        return None
+    frame_size = read_frame_size(data, path)
+    return None if frame_size == size else frame_size
+
+
+def _other_file_hint(key: str, other: Size) -> str:
+    return (
+        f"a layout file holds one frame size: write a file for this backend and set {key} "
+        f"to it in config/local.toml; do not add to the {other} file"
+    )
+
+
+def _check_village(config: Config, templates_dir: Path) -> CheckResult:
+    name = "village layout"
+    path = config.village.layout_file
+    try:
+        layout = load_village_layout(path, templates_dir, config.size)
+        if layout is not None:
+            detail = (
+                f"{len(layout.collect.kinds)} bubble kinds, {len(layout.counters.specs)} counters"
+            )
+            return CheckResult(name, "ok", detail)
+        other = _other_frame_size(path, "village layout", config.size)
+    except BotError as exc:
+        return _fail(name, exc)
+    detail = (
+        f"{path.name} is for {other} frames, this backend has {config.size}: "
+        "no village routine (nothing is collected, no counter is read)"
+    )
+    return CheckResult(name, "warn", detail, _other_file_hint("village.layout_file", other))
 
 
 WINDOW_RESTORE_HINT = f"{START_HINT} restores it without taking focus"
@@ -239,8 +283,9 @@ def _run_window_checks(
     else:
         results.append(_check_window_screenshot(api, hwnd, config.size))
 
-    # 6. screen definitions
+    # 6. screen definitions and 7. village layout
     results.append(_check_screens(config, templates_dir))
+    results.append(_check_village(config, templates_dir))
     return results
 
 
@@ -345,8 +390,9 @@ def run_checks(
         results.append(_check_package(device, config.game.package))
         results.append(_check_screenshot(device))
 
-    # 11. screen definitions
+    # 11. screen definitions and 12. village layout
     results.append(_check_screens(config, templates_dir))
+    results.append(_check_village(config, templates_dir))
     return results
 
 

@@ -17,6 +17,7 @@ from cocbot.vision import Anchor, ScreenClassifier, ScreenDefinition, template_f
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_TOML = REPO_ROOT / "config" / "default.toml"
 SCREENS_TOML = REPO_ROOT / "config" / "screens.toml"
+VILLAGE_TOML = REPO_ROOT / "config" / "village.toml"
 
 
 @pytest.fixture(autouse=True)
@@ -46,6 +47,7 @@ def config(tmp_path: Path, default_data: dict) -> Config:
         (tools / name).write_bytes(b"")
     (tmp_path / "config").mkdir()
     shutil.copyfile(SCREENS_TOML, tmp_path / "config" / "screens.toml")
+    shutil.copyfile(VILLAGE_TOML, tmp_path / "config" / "village.toml")
     default_data["bot"]["backend"] = "emulator"
     default_data["emulator"]["ldconsole_path"] = str(tools / "ldconsole.exe")
     default_data["emulator"]["adb_path"] = str(tools / "adb.exe")
@@ -60,6 +62,7 @@ def window_config(tmp_path: Path, default_data: dict) -> Config:
     (tools / "Bootstrapper.exe").write_bytes(b"")
     (tmp_path / "config").mkdir(exist_ok=True)
     shutil.copyfile(SCREENS_TOML, tmp_path / "config" / "screens.toml")
+    shutil.copyfile(VILLAGE_TOML, tmp_path / "config" / "village.toml")
     default_data["bot"]["backend"] = "window"
     default_data["window"]["launcher_path"] = str(tools / "Bootstrapper.exe")
     return parse_config(default_data, tmp_path)

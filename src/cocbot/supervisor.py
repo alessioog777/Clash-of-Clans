@@ -48,6 +48,11 @@ _FATAL = (
 )
 
 
+# Screens that must not last: an endless loading screen, a reload that does not work or a
+# popup that does not close.
+_TRANSIENT_SCREENS = (Screen.LOADING, Screen.DISCONNECTED, Screen.POPUP)
+
+
 def format_event(event: str, **fields: object) -> str:
     """Format one structured log line: ``event=<name> key=value ...`` in keyword order."""
     parts = [f"event={event}"]
@@ -147,8 +152,11 @@ class Supervisor:
         game_factory: Callable[[Device], GameApp],
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
+        dry_run: bool = False,
     ) -> None:
         self._config = config
+        # A dry run only logs what the watchdog would do: nothing is restarted or stopped.
+        self._dry_run = dry_run
         self._session = session
         self._classifier = classifier
         self._registry = registry
@@ -265,6 +273,8 @@ class Supervisor:
                 )
             if classification.screen is Screen.UNKNOWN:
                 symptoms.add(Symptom.UNKNOWN_SCREEN)
+            elif classification.screen in _TRANSIENT_SCREENS:
+                symptoms.add(Symptom.STUCK_SCREEN)
 
         decision = self.watchdog.observe(symptoms, now)
         self._mirror_counters()
@@ -329,6 +339,14 @@ class Supervisor:
                     ),
                 )
             )
+            if self._dry_run and decision.action is not Action.GIVE_UP:
+                if decision.action is Action.RESTART_GAME:
+                    self._attempted_game_restarts += 1
+                else:
+                    self._attempted_emulator_restarts += 1
+                self.watchdog.settle(self._clock())
+                log.info(format_event("dry_recovery", action=decision.action.value))
+                return
             if decision.action is Action.GIVE_UP:
                 # Nothing is stopped or changed here: game and emulator stay as they are.
                 message = (
@@ -336,6 +354,8 @@ class Supervisor:
                     f"{self._attempted_game_restarts} game restart(s) and "
                     f"{self._attempted_emulator_restarts} emulator restart(s)"
                 )
+                if self._dry_run:
+                    message += " (dry run: none of them was carried out)"
                 log.error(format_event("give_up", symptom=symptom.value, error=message))
                 raise WatchdogGaveUp(message)
             started = self._clock()

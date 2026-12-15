@@ -1,0 +1,89 @@
+# Geometry of the village routine: collect bubbles and resource counters.
+#
+# All pixel values refer to frames of `frame_size`, measured at the default view of the
+# village (the zoom the game shows after loading). A backend with another frame size gets
+# no village routine from this file.
+frame_size = [1200, 750]
+
+[collect]
+# Bubbles are searched and tapped only inside this region [x, y, w, h]. It leaves out the
+# button columns on the left and right, the panel at the top and the bar at the bottom.
+safe_region = [120, 115, 960, 540]
+# Parts of the safe region that are never tapped: the resource counters, the event arrow
+# beside the attack button and the builder boxes.
+exclusions = [[940, 115, 140, 120], [120, 555, 125, 100], [1055, 560, 25, 95]]
+# A bubble is tapped only if its box grown by this many pixels stays inside the safe
+# region and outside every exclusion.
+margin = 4
+# Lowest masked correlation score of a bubble (real ones: 0.85..1.0, anything else: 0.62).
+min_score = 0.78
+# Where the resource icon sits inside the bubble box [x, y, w, h].
+icon_probe = [13, 11, 12, 12]
+# Nothing is tapped while something covers the village. The HUD icons that identify the
+# village stay visible beside a dialog, so the pass also looks for the box itself: a
+# connected patch of the dialogs' fill colour ([b, g, r], each channel within
+# overlay_tolerance) of more than overlay_max_area pixels inside the safe region. The
+# village has that colour in patches of at most 90 pixels, a dialog box in one of 79000.
+overlay_color = [30, 28, 25]
+overlay_tolerance = 6
+overlay_max_area = 1500
+
+# One entry per resource. `template` is a BGRA image of the bubble body whose alpha
+# channel is the match mask. The median colour of the icon probe must lie between
+# icon_min and icon_max (both [b, g, r]).
+  [[collect.bubble]]
+  kind = "gold"
+  template = "collect/gold.png"
+  icon_min = [0, 170, 200]
+  icon_max = [90, 255, 255]
+
+  [[collect.bubble]]
+  kind = "elixir"
+  template = "collect/elixir.png"
+  icon_min = [130, 0, 150]
+  icon_max = [255, 110, 255]
+
+  [[collect.bubble]]
+  kind = "dark_elixir"
+  template = "collect/dark_elixir.png"
+  icon_min = [40, 30, 40]
+  icon_max = [130, 100, 120]
+
+[counters]
+# Directory with the digit templates 0.png .. 9.png (below src/cocbot/assets/templates).
+digits_dir = "digits"
+# Lowest similarity of a glyph to its best digit template.
+min_score = 0.80
+# Lowest lead of the best digit over the second best one.
+min_margin = 0.05
+# Allowed difference per channel between the icon probe and icon_color.
+icon_tolerance = 30
+
+# One entry per counter, exactly: gold, elixir, dark_elixir, gems. `region` holds the
+# right-aligned digits, `icon_probe` lies on the resource icon right of them and must show
+# `icon_color` ([b, g, r]); otherwise the row is something else and is not read.
+  [[counters.counter]]
+  name = "gold"
+  region = [1030, 20, 120, 24]
+  icon_probe = [1161, 27, 12, 12]
+  icon_color = [83, 231, 255]
+
+  [[counters.counter]]
+  name = "elixir"
+  region = [1030, 63, 120, 24]
+  icon_probe = [1161, 70, 12, 12]
+  icon_color = [255, 51, 223]
+
+  [[counters.counter]]
+  name = "dark_elixir"
+  region = [1030, 106, 120, 24]
+  icon_probe = [1161, 113, 12, 12]
+  icon_color = [69, 50, 65]
+
+  # The region starts right of the green plus button, whose white cross has the size of
+  # a digit.
+  [[counters.counter]]
+  name = "gems"
+  region = [1045, 149, 105, 24]
+  icon_probe = [1163, 157, 12, 12]
+  icon_color = [123, 238, 212]

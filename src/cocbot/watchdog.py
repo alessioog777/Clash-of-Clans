@@ -22,6 +22,9 @@ class Symptom(StrEnum):
     NO_FRAME = "no_frame"
     FROZEN = "frozen"
     UNKNOWN_SCREEN = "unknown_screen"
+    # A screen that should pass by itself or after one tap (loading, disconnected, popup)
+    # stays.
+    STUCK_SCREEN = "stuck_screen"
 
 
 class Action(StrEnum):
@@ -49,6 +52,7 @@ _PRIORITY = (
     Symptom.NO_FRAME,
     Symptom.FROZEN,
     Symptom.UNKNOWN_SCREEN,
+    Symptom.STUCK_SCREEN,
 )
 
 # A symptom that lasted this share of its threshold ends the healthy period.
@@ -65,6 +69,7 @@ class Watchdog:
             Symptom.NO_FRAME: cfg.frozen_s,
             Symptom.FROZEN: cfg.frozen_s,
             Symptom.UNKNOWN_SCREEN: cfg.unknown_screen_s,
+            Symptom.STUCK_SCREEN: cfg.stuck_screen_s,
         }
         self._since: dict[Symptom, float] = {}
         self._game_restarts = 0

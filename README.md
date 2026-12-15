@@ -39,10 +39,9 @@ Limits:
 - The process must be per-monitor DPI aware; the bot refuses to use the window when a DPI
   compatibility override of `python.exe` prevents that.
 - The "frozen frame" check of the watchdog does not help here: the village keeps animating
-  behind every dialog, so two frames are never identical. In particular the game's
-  "disconnected because of inactivity" dialog is not detected and not recovered while no
-  screen definitions exist (the unrecognised-screen check is off then): `cocbot run` keeps
-  reporting a running game until someone reloads it by hand.
+  behind every dialog, so two frames are never identical. Dialogs are therefore recognised
+  as screens (see Stage 2b): the "disconnected because of inactivity" dialog is answered
+  with its reload button, any other dialog of that style is reported and left alone.
 - The second escalation step of the watchdog ("restart emulator" in the log) restarts the
   game session here: close the window, launch the game again, re-apply the size. The
   Google Play Games service itself is never stopped.
@@ -56,8 +55,8 @@ This stage contains the foundation only:
 - a data-driven framework that recognises which game screen is open
   (`config/screens.toml` plus PNG templates in `src/cocbot/assets/templates`).
 
-No screen definitions are shipped yet, so every frame is classified as `unknown`.
-Village routine, attacks, upgrade planning and town hall detection come in later stages.
+Stage 1 itself shipped no screen definitions; the first ones came with stage 2b.
+Attacks, upgrade planning and town hall detection come in later stages.
 
 ## Stage 2a
 
@@ -68,7 +67,7 @@ This stage adds what the bot needs to run unattended, still without any game log
   so no activity name is configured. "Foreground" means that the game's task is focused:
   a sign-in or permission dialog of another package on top of it does not count as lost,
 - the supervisor loop of `cocbot run`: screenshot, classify, dispatch to the handler
-  registered for that screen (only the do-nothing handler for `unknown` exists so far),
+  registered for that screen (in this stage only the do-nothing handler for `unknown`),
 - a watchdog that escalates when something stays wrong for too long: restart the game,
   then restart the emulator, then give up with exit code 5. It watches for a lost adb
   device, the game not being in the foreground, unusable frames, a frozen frame and an
@@ -79,6 +78,73 @@ This stage adds what the bot needs to run unattended, still without any game log
 Every escalation is logged as one `event=escalation symptom=... action=...` line.
 Timings and limits live in the `[game]`, `[supervisor]` and `[watchdog]` sections of
 `config/default.toml`.
+
+## Stage 2b
+
+First real screens and the first game logic, for the window backend (1200x750 frames).
+`config/screens.toml` and `config/village.toml` name the frame size they were measured
+for; a backend with another frame size (the emulator) gets no definitions from them.
+`cocbot doctor` loads both files and says so; a file holds one frame size, so definitions
+for another backend go into files of their own (`vision.screens_file`,
+`village.layout_file`).
+
+Recognised screens and what `cocbot run` does on each:
+
+| Screen | Recognised by | Action |
+|---|---|---|
+| `village` | three HUD icons (attack, build, gem) | village routine, see below |
+| `loading` | the shield of the game logo, anywhere in the upper third (the splash art and the place of the logo change) | wait |
+| `disconnected` | the inactivity dialog: dialog box, one button, title text | tap the reload button, at most once per `supervisor.tap_cooldown_s` (20 s) |
+| `popup` | a news or offer window: the village HUD at half brightness behind it and a red close button | tap the X where it was found, at most once per `supervisor.tap_cooldown_s` |
+| `system_dialog` | any other dialog of the same style | never tapped; a warning once a minute |
+| `unknown` | everything else | wait |
+
+A dialog is drawn over the village, so both match; the screen with the higher `priority`
+wins. A loading screen, inactivity dialog or popup that stays for `watchdog.stuck_screen_s`
+(120 s) goes up the normal ladder (restart the game, ...). An unknown system dialog does
+not: it may be "another device is connecting", and the bot must not fight the phone.
+
+Village routine:
+
+- **Resource counters.** Gold, elixir, dark elixir and gems are read from the top right
+  corner with digit templates of the game font (no OCR). The reader returns nothing rather
+  than a wrong number: an unknown glyph shape, two digits that fit almost equally well, an
+  irregular gap or a glyph without the black shadow the font has below every stroke
+  (something bright behind the counter bar) make the counter `unknown`. The counters count
+  up for a second or two after loading and after collecting, so a value is stored (and
+  logged as `event=resources ...`) only when two consecutive ticks read the same number.
+- **Collecting.** The white collect bubbles above mines, collectors and drills are found
+  by masked template matching and verified by the colour of their icon. A bubble is tapped
+  only inside the safe region of `config/village.toml` (no button column, top panel or
+  bottom bar), clear of its border and of the excluded HUD areas. One tap collects every
+  building of a kind, so a pass taps each kind at most once and at most
+  `village.max_taps_per_pass` times in total; passes are `village.collect_interval_s`
+  apart. After every tap a fresh frame must still show the village, otherwise the pass
+  stops. The HUD icons that identify the village stay visible beside a dialog, so before
+  every tap the pass also looks for the box itself (a large connected patch of the
+  dialogs' fill colour inside the safe region) and taps nothing while there is one
+  (`event=collect_blocked`). A kind whose bubble stays after the tap (storage full) is
+  left alone for `village.no_effect_backoff_s`. The map is neither panned nor zoomed: only
+  the default view (the one the game shows after loading) is matched, at another zoom
+  nothing is found and nothing is tapped. `village.collect_enabled = false` turns
+  collecting off.
+
+Language: the village, loading and popup anchors are icons, the counters are digits and
+the dialog shape is geometry, so they do not depend on the game language. Only the title text
+tells the inactivity dialog from other dialogs. The shipped title template is German
+(`disconnected/title_de.png`). For English, cut the title line of the dialog out of a
+screenshot (the region `[370, 312, 116, 22]` of a 1200x750 frame, text left-aligned at
+x = 372), save it as `src/cocbot/assets/templates/disconnected/title_en.png` and add it
+to the `template` list of the `title` anchor in `config/screens.toml`. Until then an
+English inactivity dialog is a `system_dialog`: the bot waits and logs.
+
+Popups: the definition comes from the one news popup seen so far. It needs the attack and
+build buttons visible (dimmed) left and right of the window and the red X somewhere in the
+upper right part of the frame; a popup that hides them or has no X is `unknown`: the bot
+waits and taps nothing. Other game windows that dim the village and have the same X
+(opened by hand while the bot runs) are closed the same way. An overlay that neither dims
+the village nor is a dialog box of the game's style would still be `village`; none has
+been seen, and collecting would go on beside it.
 
 ## Setup
 
@@ -120,9 +186,25 @@ cocbot screenshot [--label L] [--out DIR]  # save one frame as PNG (default: cap
 cocbot tap X Y                             # tap a pixel of the frame (1200x750 / 1280x720)
 cocbot swipe X1 Y1 X2 Y2 [--duration-ms N]
 cocbot screen [--image PATH]               # classify the live screen or a saved PNG
-cocbot run [--max-ticks N]                 # start the game and supervise it until Ctrl+C
+cocbot run [--max-ticks N] [--dry-run]     # start the game and supervise it until Ctrl+C
+cocbot resources [--image PATH]            # read the four resource counters once
+cocbot bubbles [--image PATH] [--annotate] # list the collect bubbles; never taps
 cocbot capture --interval S --count N [--label L] [--out DIR]   # save N frames, S seconds apart
 ```
+
+`cocbot run --dry-run` logs every tap a handler would send (`event=dry_tap x=... y=...`)
+and every recovery the watchdog would start (`event=escalation ...` followed by
+`event=dry_recovery action=...`) instead of carrying it out: no input is sent and the game
+is neither restarted nor closed. Start-up is the same as in a normal run, so the game is
+launched if it is not running. A dry tap changes nothing, so a dialog stays and the dry
+run walks up the whole ladder and ends with exit code 5 where a real run would have left
+the dialog with one tap; a collect pass is previewed again every
+`village.collect_interval_s` (`event=collect_would_tap ...`). `cocbot bubbles` shows each
+verified bubble with its score, whether a pass would tap it (and why not), the tap order
+and whether a dialog box covers the village; `--annotate` also saves the frame with the
+findings drawn in to `captures/` (green: would be tapped, yellow: verified but not
+tappable, red: safe region and exclusions). That image is a full frame of your game: keep
+it out of the repository. `cocbot resources` is a single read without the two-tick rule.
 
 `python -m cocbot ...` is equivalent. Global options: `--config PATH`, `-v/--verbose`.
 With the window backend `start` and `stop` act on the game window, with the emulator
