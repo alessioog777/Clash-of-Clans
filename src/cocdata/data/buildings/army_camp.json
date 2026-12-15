@@ -62,6 +62,42 @@
       "hitpoints": 330,
       "town_hall_required": 6,
       "housing_space": 50
+    },
+    {
+      "level": 7,
+      "cost": 1500000,
+      "resource": "elixir",
+      "build_time_seconds": 172800,
+      "hitpoints": 400,
+      "town_hall_required": 9,
+      "housing_space": 55
+    },
+    {
+      "level": 8,
+      "cost": 2500000,
+      "resource": "elixir",
+      "build_time_seconds": 259200,
+      "hitpoints": 500,
+      "town_hall_required": 10,
+      "housing_space": 60
+    },
+    {
+      "level": 9,
+      "cost": 4200000,
+      "resource": "elixir",
+      "build_time_seconds": 302400,
+      "hitpoints": 600,
+      "town_hall_required": 11,
+      "housing_space": 65
+    },
+    {
+      "level": 10,
+      "cost": 4500000,
+      "resource": "elixir",
+      "build_time_seconds": 345600,
+      "hitpoints": 700,
+      "town_hall_required": 12,
+      "housing_space": 70
     }
   ]
 }

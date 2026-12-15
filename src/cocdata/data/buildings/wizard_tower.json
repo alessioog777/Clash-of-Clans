@@ -70,6 +70,51 @@
       "hitpoints": 960,
       "town_hall_required": 8,
       "dps": 32.0
+    },
+    {
+      "level": 7,
+      "cost": 1000000,
+      "resource": "gold",
+      "build_time_seconds": 64800,
+      "hitpoints": 1200,
+      "town_hall_required": 9,
+      "dps": 40.0
+    },
+    {
+      "level": 8,
+      "cost": 1100000,
+      "resource": "gold",
+      "build_time_seconds": 72000,
+      "hitpoints": 1440,
+      "town_hall_required": 10,
+      "dps": 45.0
+    },
+    {
+      "level": 9,
+      "cost": 1300000,
+      "resource": "gold",
+      "build_time_seconds": 86400,
+      "hitpoints": 1600,
+      "town_hall_required": 10,
+      "dps": 50.0
+    },
+    {
+      "level": 10,
+      "cost": 2000000,
+      "resource": "gold",
+      "build_time_seconds": 108000,
+      "hitpoints": 1900,
+      "town_hall_required": 11,
+      "dps": 62.0
+    },
+    {
+      "level": 11,
+      "cost": 2100000,
+      "resource": "gold",
+      "build_time_seconds": 129600,
+      "hitpoints": 2120,
+      "town_hall_required": 12,
+      "dps": 70.0
     }
   ]
 }

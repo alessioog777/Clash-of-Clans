@@ -38,6 +38,66 @@
       "town_hall_required": 7,
       "production_per_hour": 45,
       "dark_elixir_capacity": 540
+    },
+    {
+      "level": 4,
+      "cost": 900000,
+      "resource": "elixir",
+      "build_time_seconds": 64800,
+      "hitpoints": 980,
+      "town_hall_required": 9,
+      "production_per_hour": 60,
+      "dark_elixir_capacity": 840
+    },
+    {
+      "level": 5,
+      "cost": 1200000,
+      "resource": "elixir",
+      "build_time_seconds": 86400,
+      "hitpoints": 1060,
+      "town_hall_required": 9,
+      "production_per_hour": 80,
+      "dark_elixir_capacity": 1280
+    },
+    {
+      "level": 6,
+      "cost": 1800000,
+      "resource": "elixir",
+      "build_time_seconds": 129600,
+      "hitpoints": 1160,
+      "town_hall_required": 9,
+      "production_per_hour": 100,
+      "dark_elixir_capacity": 1800
+    },
+    {
+      "level": 7,
+      "cost": 2100000,
+      "resource": "elixir",
+      "build_time_seconds": 151200,
+      "hitpoints": 1280,
+      "town_hall_required": 10,
+      "production_per_hour": 120,
+      "dark_elixir_capacity": 2400
+    },
+    {
+      "level": 8,
+      "cost": 2400000,
+      "resource": "elixir",
+      "build_time_seconds": 172800,
+      "hitpoints": 1380,
+      "town_hall_required": 11,
+      "production_per_hour": 140,
+      "dark_elixir_capacity": 3000
+    },
+    {
+      "level": 9,
+      "cost": 3000000,
+      "resource": "elixir",
+      "build_time_seconds": 194400,
+      "hitpoints": 1480,
+      "town_hall_required": 12,
+      "production_per_hour": 160,
+      "dark_elixir_capacity": 3600
     }
   ]
 }

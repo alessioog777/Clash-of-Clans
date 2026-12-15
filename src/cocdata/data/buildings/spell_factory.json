@@ -1,0 +1,61 @@
+{
+  "id": "spell_factory",
+  "name": "Spell Factory",
+  "category": "army",
+  "footprint": [
+    3,
+    3
+  ],
+  "source": "https://clashofclans.fandom.com/wiki/Spell_Factory",
+  "fetched_at": "2026-12-15",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 150000,
+      "resource": "elixir",
+      "build_time_seconds": 21600,
+      "hitpoints": 425,
+      "town_hall_required": 5
+    },
+    {
+      "level": 2,
+      "cost": 300000,
+      "resource": "elixir",
+      "build_time_seconds": 43200,
+      "hitpoints": 470,
+      "town_hall_required": 6
+    },
+    {
+      "level": 3,
+      "cost": 600000,
+      "resource": "elixir",
+      "build_time_seconds": 86400,
+      "hitpoints": 520,
+      "town_hall_required": 7
+    },
+    {
+      "level": 4,
+      "cost": 1200000,
+      "resource": "elixir",
+      "build_time_seconds": 172800,
+      "hitpoints": 600,
+      "town_hall_required": 9
+    },
+    {
+      "level": 5,
+      "cost": 2000000,
+      "resource": "elixir",
+      "build_time_seconds": 259200,
+      "hitpoints": 720,
+      "town_hall_required": 10
+    },
+    {
+      "level": 6,
+      "cost": 3500000,
+      "resource": "elixir",
+      "build_time_seconds": 432000,
+      "hitpoints": 840,
+      "town_hall_required": 11
+    }
+  ]
+}
