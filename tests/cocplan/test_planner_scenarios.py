@@ -36,7 +36,7 @@ def _maxed_village(
     return buildings
 
 
-def test_fresh_th3_prioritizes_offense_then_collectors_then_defenses() -> None:
+def test_fresh_th3_exact_top_choices_with_two_builders() -> None:
     gd = load_game_data()
     # A freshly upgraded TH3 starts with maxed TH2 buildings (no new TH3 buildings yet).
     th2_buildings = _maxed_village(gd, th_level=2)
@@ -52,34 +52,76 @@ def test_fresh_th3_prioritizes_offense_then_collectors_then_defenses() -> None:
 
     choices = plan_upgrades(state, gd)
 
-    assert choices
+    # With 2 free builders: 2 timed offense upgrades (new Army Camp + Army Camp 2->3),
+    # plus instant 0s upgrades that do not tie up a builder (Clan Castle rebuild & walls).
+    assert [
+        (c.building_type, c.current_level, c.target_level, c.cost, c.resource, c.priority_group)
+        for c in choices
+    ] == [
+        ("army_camp", 0, 1, 200, "elixir", "offense"),
+        ("army_camp", 2, 3, 10_000, "elixir", "offense"),
+        ("clan_castle", 0, 1, 10_000, "elixir", "offense"),
+        ("wall", 0, 1, 0, "gold", "wall"),
+        ("wall", 2, 3, 5_000, "gold", "wall"),
+    ]
     assert all(c.reason.strip() for c in choices)
-    # Town Hall 4 must not be suggested while TH3 is fresh.
-    assert all(c.building_type != "town_hall" for c in choices)
 
-    # Offense (new Army Camp, Barracks L5, new Laboratory, new Clan Castle) comes first.
-    offense_types = {"army_camp", "barracks", "laboratory", "clan_castle"}
-    assert choices[0].priority_group == "offense"
-    assert choices[0].building_type in offense_types
 
-    # Verify coarse group ordering: offense -> resource -> defense -> storage -> wall.
-    group_order = []
-    for choice in choices:
-        if not group_order or group_order[-1] != choice.priority_group:
-            group_order.append(choice.priority_group)
-    assert group_order.index("offense") < group_order.index("resource")
-    assert group_order.index("resource") < group_order.index("defense")
-    assert group_order.index("defense") < group_order.index("storage")
-    assert group_order.index("storage") < group_order.index("wall")
+def test_fresh_th3_coarse_group_order_with_ample_builders() -> None:
+    gd = load_game_data()
+    # One pending upgrade per coarse group at TH3 so exact priority ordering is verified.
+    buildings = _maxed_village(
+        gd,
+        th_level=3,
+        skip_types={"army_camp", "gold_mine", "cannon", "gold_storage", "wall"},
+    )
+    buildings.extend(
+        [
+            BuildingInstance("army_camp", 2, "camp_1"),
+            BuildingInstance("army_camp", 3, "camp_2"),
+            BuildingInstance("gold_mine", 5, "gm_1"),
+            BuildingInstance("gold_mine", 6, "gm_2"),
+            BuildingInstance("gold_mine", 6, "gm_3"),
+            BuildingInstance("cannon", 3, "cannon_1"),
+            BuildingInstance("cannon", 4, "cannon_2"),
+            BuildingInstance("gold_storage", 5, "gs_1"),
+            BuildingInstance("gold_storage", 6, "gs_2"),
+        ]
+    )
+    buildings.extend(BuildingInstance("wall", 2, f"wall_{i}") for i in range(1, 51))
+
+    state = VillageState(
+        town_hall_level=3,
+        buildings=tuple(buildings),
+        gold=50_000,
+        elixir=50_000,
+        gold_capacity=100_000,
+        elixir_capacity=100_000,
+        free_builders=5,
+    )
+
+    choices = plan_upgrades(state, gd)
+    assert [
+        (c.building_type, c.current_level, c.target_level, c.cost, c.resource, c.priority_group)
+        for c in choices
+    ] == [
+        ("army_camp", 2, 3, 10_000, "elixir", "offense"),
+        ("gold_mine", 5, 6, 7_000, "elixir", "resource"),
+        ("cannon", 3, 4, 16_000, "gold", "defense"),
+        ("gold_storage", 5, 6, 12_000, "elixir", "storage"),
+        ("wall", 2, 3, 5_000, "gold", "wall"),
+    ]
 
 
 def test_fresh_th3_promotes_storage_when_capacity_blocks_next_target() -> None:
     gd = load_game_data()
-    th2_buildings = _maxed_village(gd, th_level=2)
-    # Only 8,500 Elixir capacity (TH2 max), while Barracks L5 needs 20,000 Elixir.
+    # TH3 with both Army Camps at L2 (highest-priority Elixir target is Army Camp 2->3 = 10,000),
+    # while Elixir capacity is only 8,500 -> Elixir Storage must be promoted to #1.
+    buildings = _maxed_village(gd, th_level=2)
+    buildings.append(BuildingInstance("army_camp", 2, "army_camp_2"))
     state = VillageState(
         town_hall_level=3,
-        buildings=tuple(th2_buildings),
+        buildings=tuple(buildings),
         gold=8_000,
         elixir=8_000,
         gold_capacity=8_500,
@@ -89,8 +131,11 @@ def test_fresh_th3_promotes_storage_when_capacity_blocks_next_target() -> None:
 
     choices = plan_upgrades(state, gd)
 
-    assert choices
     assert choices[0].building_type == "elixir_storage"
+    assert choices[0].current_level == 0
+    assert choices[0].target_level == 1
+    assert choices[0].cost == 300
+    assert choices[0].resource == "gold"
     assert choices[0].priority_group == "storage_bottleneck"
     assert "too small" in choices[0].reason.lower()
 
@@ -104,13 +149,7 @@ def test_nearly_maxed_th5_holds_town_hall_until_last_building_done() -> None:
     downgraded = False
     for inst in th5_buildings:
         if inst.building_type == "cannon" and not downgraded:
-            nearly_maxed.append(
-                BuildingInstance(
-                    building_type="cannon",
-                    level=inst.level - 1,
-                    instance_id=inst.instance_id,
-                )
-            )
+            nearly_maxed.append(BuildingInstance("cannon", 5, inst.instance_id))
             downgraded = True
         else:
             nearly_maxed.append(inst)
@@ -126,10 +165,10 @@ def test_nearly_maxed_th5_holds_town_hall_until_last_building_done() -> None:
     )
 
     choices_almost = next_upgrades(state_almost, game_data=gd)
-    assert len(choices_almost) == 1
-    assert choices_almost[0].building_type == "cannon"
-    assert choices_almost[0].target_level == 6
-    assert all(c.building_type != "town_hall" for c in choices_almost)
+    assert [
+        (c.building_type, c.current_level, c.target_level, c.cost, c.resource)
+        for c in choices_almost
+    ] == [("cannon", 5, 6, 60_000, "gold")]
 
     # Once every TH5 building is maxed, Town Hall 6 is recommended.
     state_maxed = VillageState(
@@ -142,23 +181,25 @@ def test_nearly_maxed_th5_holds_town_hall_until_last_building_done() -> None:
         free_builders=2,
     )
     choices_maxed = next_upgrades(state_maxed, game_data=gd)
-    assert len(choices_maxed) == 1
-    assert choices_maxed[0].building_type == "town_hall"
-    assert choices_maxed[0].current_level == 5
-    assert choices_maxed[0].target_level == 6
-    assert choices_maxed[0].cost == gd.buildings["town_hall"].get_level(6).cost
+    assert [
+        (c.building_type, c.current_level, c.target_level, c.cost, c.resource, c.priority_group)
+        for c in choices_maxed
+    ] == [("town_hall", 5, 6, 500_000, "gold", "town_hall")]
     assert "maxed" in choices_maxed[0].reason.lower()
 
-    # Disabling max_before_town_hall allows Town Hall 6 even while Cannon is still L5.
+    # Disabling max_before_town_hall allows Town Hall 6 alongside the last Cannon.
     rush_cfg = PlannerConfig(max_before_town_hall=False)
     choices_rush = next_upgrades(state_almost, game_data=gd, config=rush_cfg)
-    assert any(c.building_type == "town_hall" and c.target_level == 6 for c in choices_rush)
+    assert [
+        (c.building_type, c.current_level, c.target_level, c.cost, c.resource) for c in choices_rush
+    ] == [
+        ("cannon", 5, 6, 60_000, "gold"),
+        ("town_hall", 5, 6, 500_000, "gold"),
+    ]
 
 
 def test_full_storage_with_one_free_builder_dumps_overflow_to_wall_first() -> None:
     gd = load_game_data()
-    # TH5 village with 100% full gold storage, 1 free builder, 1 busy builder,
-    # upgradeable Cannons and Walls.
     buildings = _maxed_village(gd, th_level=5, skip_types={"cannon", "wall"})
     buildings.extend(
         [
@@ -189,23 +230,26 @@ def test_full_storage_with_one_free_builder_dumps_overflow_to_wall_first() -> No
 
     choices = plan_upgrades(state, gd)
 
-    assert len(choices) >= 2
-    # Instant wall spend comes first to drain capped gold without locking the last builder.
-    assert choices[0].building_type == "wall"
-    assert choices[0].build_time_seconds == 0
-    assert choices[0].priority_group == "wall_overflow"
+    assert [
+        (
+            c.building_type,
+            c.instance_id,
+            c.current_level,
+            c.target_level,
+            c.cost,
+            c.resource,
+            c.priority_group,
+        )
+        for c in choices
+    ] == [
+        ("wall", "wall_1", 4, 5, 20_000, "gold", "wall_overflow"),
+        ("cannon", "cannon_2", 5, 6, 60_000, "gold", "defense"),
+    ]
     assert "without occupying" in choices[0].reason.lower()
-
-    # The remaining idle Cannon (cannon_2, NOT busy cannon_1) is right after.
-    assert choices[1].building_type == "cannon"
-    assert choices[1].instance_id == "cannon_2"
-    assert choices[1].target_level == 6
 
 
 def test_nothing_affordable_or_no_free_builder_returns_empty() -> None:
     gd = load_game_data()
-    # All buildings placed at level 1 (so no free 0-cost Wall level 1 build remains),
-    # and resources are 0.
     th3_limits = gd.town_hall_limits[3].buildings
     buildings = tuple(
         BuildingInstance(btype, 1, f"{btype}_{idx + 1}")

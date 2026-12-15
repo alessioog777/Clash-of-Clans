@@ -7,10 +7,10 @@ from cocdata import ResourceType
 
 @dataclass(frozen=True, slots=True)
 class BuildingInstance:
-    """A single placed building in the village."""
+    """A single placed building in the village (``level=None`` means unknown)."""
 
     building_type: str
-    level: int
+    level: int | None
     instance_id: str | None = None
 
 
@@ -32,11 +32,11 @@ class VillageState:
     buildings: tuple[BuildingInstance, ...]
     gold: int
     elixir: int
-    gold_capacity: int
-    elixir_capacity: int
+    gold_capacity: int | None
+    elixir_capacity: int | None
     free_builders: int
     dark_elixir: int = 0
-    dark_elixir_capacity: int = 0
+    dark_elixir_capacity: int | None = None
     active_upgrades: tuple[ActiveUpgrade, ...] = ()
 
     def resource_amount(self, resource: ResourceType) -> int:
@@ -49,8 +49,8 @@ class VillageState:
             return self.dark_elixir
         raise ValueError(f"Unknown resource type: {resource!r}")
 
-    def resource_capacity(self, resource: ResourceType) -> int:
-        """Return storage capacity of the requested resource."""
+    def resource_capacity(self, resource: ResourceType) -> int | None:
+        """Return storage capacity of the requested resource, or ``None`` if unknown."""
         if resource == "gold":
             return self.gold_capacity
         if resource == "elixir":
