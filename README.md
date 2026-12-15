@@ -39,9 +39,10 @@ python scripts/create_instance.py --yes    # creates the instance
 ```
 
 Then start the instance once, install Clash of Clans in it by hand (LDPlayer store or APK)
-and finish the game's first-run setup. In the instance's LDPlayer settings, set
-*Other settings > ADB debugging* to *Open local connection*; `ldconsole` cannot set this,
-and without it `cocbot start` times out although Android is visibly running.
+and finish the game's first-run setup. The script also turns on *ADB debugging* for the new
+instance (it is off by default and `ldconsole` has no flag for it). If you created the
+instance some other way, set *Other settings > ADB debugging* to *Open local connection* in
+its LDPlayer settings; without it `cocbot start` times out although Android is visibly running.
 
 ## Usage
 

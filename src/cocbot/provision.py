@@ -4,9 +4,11 @@ Only used by ``scripts/create_instance.py``, which the user runs by hand. The on
 settings touched are the resolution and two window options of the new instance.
 """
 
+import json
 import logging
 import time
 from collections.abc import Callable
+from pathlib import Path
 
 from cocbot.config import EmulatorConfig
 from cocbot.errors import CommandFailed, EmulatorError, ProtectedInstanceError
@@ -17,6 +19,37 @@ log = logging.getLogger(__name__)
 
 _POLL_TRIES = 10
 _POLL_PAUSE_S = 1.0
+_ADB_DEBUG_KEY = "basicSettings.adbDebug"
+
+
+def instance_config_path(cfg: EmulatorConfig, index: int) -> Path:
+    """LDPlayer's settings file of the instance with this index."""
+    return cfg.ldconsole_path.parent / "vms" / "config" / f"leidian{index}.config"
+
+
+def enable_adb_debugging(cfg: EmulatorConfig, index: int) -> bool:
+    """Turn on "ADB debugging: local connection" for a stopped instance.
+
+    A new LDPlayer 9 instance has it off and then never shows up in ``adb devices``.
+    ldconsole has no flag for it, so the instance's settings file is edited.
+    Returns True when the file was changed.
+    """
+    path = instance_config_path(cfg, index)
+    try:
+        settings = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as exc:
+        raise EmulatorError(f"cannot read instance settings {path}: {exc}") from exc
+    if not isinstance(settings, dict):
+        raise EmulatorError(f"instance settings {path} are not a JSON object")
+    if settings.get(_ADB_DEBUG_KEY) == 1:
+        return False
+    settings[_ADB_DEBUG_KEY] = 1
+    try:
+        path.write_text(json.dumps(settings, indent=4, ensure_ascii=False), encoding="utf-8")
+    except OSError as exc:
+        raise EmulatorError(f"cannot write instance settings {path}: {exc}") from exc
+    log.info("enabled ADB debugging in %s", path)
+    return True
 
 
 def planned_commands(cfg: EmulatorConfig) -> list[list[str]]:
@@ -92,4 +125,5 @@ def create_instance(
     if len(matches) != 1 or matches[0].index != created.index:
         raise EmulatorError(f"instance {name!r} is missing or not unique after 'modify'")
     require_resolution(matches[0], cfg)
+    enable_adb_debugging(cfg, matches[0].index)
     return matches[0]
