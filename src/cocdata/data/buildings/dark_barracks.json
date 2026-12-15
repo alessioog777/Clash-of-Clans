@@ -1,0 +1,85 @@
+{
+  "id": "dark_barracks",
+  "name": "Dark Barracks",
+  "category": "army",
+  "footprint": [
+    3,
+    3
+  ],
+  "source": "https://clashofclans.fandom.com/wiki/Dark_Barracks",
+  "fetched_at": "2026-12-15",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 200000,
+      "resource": "elixir",
+      "build_time_seconds": 28800,
+      "hitpoints": 500,
+      "town_hall_required": 7
+    },
+    {
+      "level": 2,
+      "cost": 600000,
+      "resource": "elixir",
+      "build_time_seconds": 86400,
+      "hitpoints": 550,
+      "town_hall_required": 7
+    },
+    {
+      "level": 3,
+      "cost": 1000000,
+      "resource": "elixir",
+      "build_time_seconds": 129600,
+      "hitpoints": 600,
+      "town_hall_required": 8
+    },
+    {
+      "level": 4,
+      "cost": 1600000,
+      "resource": "elixir",
+      "build_time_seconds": 172800,
+      "hitpoints": 650,
+      "town_hall_required": 8
+    },
+    {
+      "level": 5,
+      "cost": 2200000,
+      "resource": "elixir",
+      "build_time_seconds": 216000,
+      "hitpoints": 700,
+      "town_hall_required": 9
+    },
+    {
+      "level": 6,
+      "cost": 2900000,
+      "resource": "elixir",
+      "build_time_seconds": 259200,
+      "hitpoints": 750,
+      "town_hall_required": 9
+    },
+    {
+      "level": 7,
+      "cost": 4000000,
+      "resource": "elixir",
+      "build_time_seconds": 432000,
+      "hitpoints": 800,
+      "town_hall_required": 10
+    },
+    {
+      "level": 8,
+      "cost": 6000000,
+      "resource": "elixir",
+      "build_time_seconds": 518400,
+      "hitpoints": 850,
+      "town_hall_required": 11
+    },
+    {
+      "level": 9,
+      "cost": 7200000,
+      "resource": "elixir",
+      "build_time_seconds": 604800,
+      "hitpoints": 900,
+      "town_hall_required": 12
+    }
+  ]
+}

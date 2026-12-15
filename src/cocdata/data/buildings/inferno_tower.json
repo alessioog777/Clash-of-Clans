@@ -1,0 +1,75 @@
+{
+  "id": "inferno_tower",
+  "name": "Inferno Tower",
+  "category": "defense",
+  "footprint": [
+    2,
+    2
+  ],
+  "defense": {
+    "range_tiles": 10.0,
+    "min_range_tiles": 0.0,
+    "target_type": "ground_and_air",
+    "splash_damage": false,
+    "splash_radius_tiles": null,
+    "attack_speed_seconds": 0.128
+  },
+  "source": "https://clashofclans.fandom.com/wiki/Inferno_Tower/Home_Village",
+  "fetched_at": "2026-12-15",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 1000000,
+      "resource": "gold",
+      "build_time_seconds": 43200,
+      "hitpoints": 1500,
+      "town_hall_required": 10,
+      "dps": 30.0
+    },
+    {
+      "level": 2,
+      "cost": 1200000,
+      "resource": "gold",
+      "build_time_seconds": 86400,
+      "hitpoints": 1800,
+      "town_hall_required": 10,
+      "dps": 35.0
+    },
+    {
+      "level": 3,
+      "cost": 2400000,
+      "resource": "gold",
+      "build_time_seconds": 172800,
+      "hitpoints": 2100,
+      "town_hall_required": 10,
+      "dps": 40.0
+    },
+    {
+      "level": 4,
+      "cost": 3400000,
+      "resource": "gold",
+      "build_time_seconds": 216000,
+      "hitpoints": 2400,
+      "town_hall_required": 11,
+      "dps": 45.0
+    },
+    {
+      "level": 5,
+      "cost": 4200000,
+      "resource": "gold",
+      "build_time_seconds": 259200,
+      "hitpoints": 2700,
+      "town_hall_required": 11,
+      "dps": 50.0
+    },
+    {
+      "level": 6,
+      "cost": 4500000,
+      "resource": "gold",
+      "build_time_seconds": 280800,
+      "hitpoints": 3000,
+      "town_hall_required": 12,
+      "dps": 55.0
+    }
+  ]
+}

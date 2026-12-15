@@ -70,6 +70,42 @@
     "wizard_tower": {
       "max_count": 1,
       "max_level": 2
+    },
+    "spell_factory": {
+      "max_count": 1,
+      "max_level": 1
+    },
+    "dark_barracks": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "dark_spell_factory": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "workshop": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "hidden_tesla": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "bomb_tower": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "x_bow": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "inferno_tower": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "eagle_artillery": {
+      "max_count": 0,
+      "max_level": 0
     }
   }
 }

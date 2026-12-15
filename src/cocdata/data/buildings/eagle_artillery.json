@@ -1,0 +1,48 @@
+{
+  "id": "eagle_artillery",
+  "name": "Eagle Artillery",
+  "category": "defense",
+  "footprint": [
+    4,
+    4
+  ],
+  "defense": {
+    "range_tiles": 50.0,
+    "min_range_tiles": 7.0,
+    "target_type": "ground_and_air",
+    "splash_damage": true,
+    "splash_radius_tiles": 0.75,
+    "attack_speed_seconds": 10.0
+  },
+  "source": "https://clashofclans.fandom.com/wiki/Eagle_Artillery",
+  "fetched_at": "2026-12-15",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 5000000,
+      "resource": "gold",
+      "build_time_seconds": 345600,
+      "hitpoints": 4000,
+      "town_hall_required": 11,
+      "dps": 67.5
+    },
+    {
+      "level": 2,
+      "cost": 6000000,
+      "resource": "gold",
+      "build_time_seconds": 432000,
+      "hitpoints": 4400,
+      "town_hall_required": 11,
+      "dps": 75.0
+    },
+    {
+      "level": 3,
+      "cost": 9000000,
+      "resource": "gold",
+      "build_time_seconds": 518400,
+      "hitpoints": 4800,
+      "town_hall_required": 12,
+      "dps": 82.5
+    }
+  ]
+}

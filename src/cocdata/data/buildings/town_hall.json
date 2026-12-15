@@ -82,6 +82,46 @@
       "town_hall_required": 7,
       "storage_capacity": 750000,
       "dark_elixir_capacity": 5000
+    },
+    {
+      "level": 9,
+      "cost": 2500000,
+      "resource": "gold",
+      "build_time_seconds": 172800,
+      "hitpoints": 4600,
+      "town_hall_required": 8,
+      "storage_capacity": 1000000,
+      "dark_elixir_capacity": 10000
+    },
+    {
+      "level": 10,
+      "cost": 3500000,
+      "resource": "gold",
+      "build_time_seconds": 259200,
+      "hitpoints": 5500,
+      "town_hall_required": 9,
+      "storage_capacity": 1500000,
+      "dark_elixir_capacity": 20000
+    },
+    {
+      "level": 11,
+      "cost": 4000000,
+      "resource": "gold",
+      "build_time_seconds": 432000,
+      "hitpoints": 6800,
+      "town_hall_required": 10,
+      "storage_capacity": 2000000,
+      "dark_elixir_capacity": 20000
+    },
+    {
+      "level": 12,
+      "cost": 6000000,
+      "resource": "gold",
+      "build_time_seconds": 518400,
+      "hitpoints": 7500,
+      "town_hall_required": 11,
+      "storage_capacity": 2000000,
+      "dark_elixir_capacity": 20000
     }
   ]
 }
