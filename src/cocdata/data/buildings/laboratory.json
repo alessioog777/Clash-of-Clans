@@ -1,0 +1,61 @@
+{
+  "id": "laboratory",
+  "name": "Laboratory",
+  "category": "army",
+  "footprint": [
+    3,
+    3
+  ],
+  "source": "https://clashofclans.fandom.com/wiki/Laboratory",
+  "fetched_at": "2026-12-15",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 5000,
+      "resource": "elixir",
+      "build_time_seconds": 60,
+      "hitpoints": 500,
+      "town_hall_required": 3
+    },
+    {
+      "level": 2,
+      "cost": 25000,
+      "resource": "elixir",
+      "build_time_seconds": 1800,
+      "hitpoints": 550,
+      "town_hall_required": 4
+    },
+    {
+      "level": 3,
+      "cost": 50000,
+      "resource": "elixir",
+      "build_time_seconds": 7200,
+      "hitpoints": 600,
+      "town_hall_required": 5
+    },
+    {
+      "level": 4,
+      "cost": 100000,
+      "resource": "elixir",
+      "build_time_seconds": 14400,
+      "hitpoints": 650,
+      "town_hall_required": 6
+    },
+    {
+      "level": 5,
+      "cost": 200000,
+      "resource": "elixir",
+      "build_time_seconds": 28800,
+      "hitpoints": 700,
+      "town_hall_required": 7
+    },
+    {
+      "level": 6,
+      "cost": 400000,
+      "resource": "elixir",
+      "build_time_seconds": 57600,
+      "hitpoints": 750,
+      "town_hall_required": 8
+    }
+  ]
+}

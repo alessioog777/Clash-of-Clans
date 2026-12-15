@@ -1,0 +1,112 @@
+{
+  "id": "elixir_storage",
+  "name": "Elixir Storage",
+  "category": "resource",
+  "footprint": [
+    3,
+    3
+  ],
+  "source": "https://clashofclans.fandom.com/wiki/Elixir_Storage/Home_Village",
+  "fetched_at": "2026-12-15",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 300,
+      "resource": "gold",
+      "build_time_seconds": 10,
+      "hitpoints": 150,
+      "town_hall_required": 1,
+      "storage_capacity": 1500
+    },
+    {
+      "level": 2,
+      "cost": 750,
+      "resource": "gold",
+      "build_time_seconds": 120,
+      "hitpoints": 300,
+      "town_hall_required": 2,
+      "storage_capacity": 3000
+    },
+    {
+      "level": 3,
+      "cost": 1500,
+      "resource": "gold",
+      "build_time_seconds": 300,
+      "hitpoints": 450,
+      "town_hall_required": 2,
+      "storage_capacity": 6000
+    },
+    {
+      "level": 4,
+      "cost": 3000,
+      "resource": "gold",
+      "build_time_seconds": 900,
+      "hitpoints": 600,
+      "town_hall_required": 3,
+      "storage_capacity": 12000
+    },
+    {
+      "level": 5,
+      "cost": 6000,
+      "resource": "gold",
+      "build_time_seconds": 1800,
+      "hitpoints": 800,
+      "town_hall_required": 3,
+      "storage_capacity": 25000
+    },
+    {
+      "level": 6,
+      "cost": 12000,
+      "resource": "gold",
+      "build_time_seconds": 3600,
+      "hitpoints": 1000,
+      "town_hall_required": 3,
+      "storage_capacity": 45000
+    },
+    {
+      "level": 7,
+      "cost": 25000,
+      "resource": "gold",
+      "build_time_seconds": 7200,
+      "hitpoints": 1250,
+      "town_hall_required": 4,
+      "storage_capacity": 100000
+    },
+    {
+      "level": 8,
+      "cost": 50000,
+      "resource": "gold",
+      "build_time_seconds": 10800,
+      "hitpoints": 1500,
+      "town_hall_required": 4,
+      "storage_capacity": 225000
+    },
+    {
+      "level": 9,
+      "cost": 100000,
+      "resource": "gold",
+      "build_time_seconds": 14400,
+      "hitpoints": 1700,
+      "town_hall_required": 5,
+      "storage_capacity": 450000
+    },
+    {
+      "level": 10,
+      "cost": 250000,
+      "resource": "gold",
+      "build_time_seconds": 18000,
+      "hitpoints": 1900,
+      "town_hall_required": 6,
+      "storage_capacity": 850000
+    },
+    {
+      "level": 11,
+      "cost": 500000,
+      "resource": "gold",
+      "build_time_seconds": 21600,
+      "hitpoints": 2100,
+      "town_hall_required": 7,
+      "storage_capacity": 1750000
+    }
+  ]
+}

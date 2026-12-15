@@ -1,0 +1,62 @@
+{
+  "id": "goblin",
+  "name": "Goblin",
+  "housing_space": 1,
+  "movement_speed": 32,
+  "favorite_target": "resources",
+  "damage_multiplier_vs_favorite": 2.0,
+  "range_tiles": 0.4,
+  "target_type": "ground",
+  "splash_damage": false,
+  "attack_speed_seconds": 1.0,
+  "barracks_required": 4,
+  "source": "https://clashofclans.fandom.com/wiki/Goblin",
+  "fetched_at": "2026-12-15",
+  "levels": [
+    {
+      "level": 1,
+      "hitpoints": 25,
+      "dps": 11.0,
+      "research_cost": 0,
+      "research_resource": "elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 2,
+      "hitpoints": 30,
+      "dps": 14.0,
+      "research_cost": 45000,
+      "research_resource": "elixir",
+      "research_time_seconds": 7200,
+      "laboratory_required": 1
+    },
+    {
+      "level": 3,
+      "hitpoints": 36,
+      "dps": 19.0,
+      "research_cost": 100000,
+      "research_resource": "elixir",
+      "research_time_seconds": 10800,
+      "laboratory_required": 3
+    },
+    {
+      "level": 4,
+      "hitpoints": 50,
+      "dps": 24.0,
+      "research_cost": 500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 21600,
+      "laboratory_required": 5
+    },
+    {
+      "level": 5,
+      "hitpoints": 65,
+      "dps": 32.0,
+      "research_cost": 700000,
+      "research_resource": "elixir",
+      "research_time_seconds": 43200,
+      "laboratory_required": 6
+    }
+  ]
+}

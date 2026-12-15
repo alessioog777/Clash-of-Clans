@@ -1,0 +1,93 @@
+{
+  "id": "barracks",
+  "name": "Barracks",
+  "category": "army",
+  "footprint": [
+    3,
+    3
+  ],
+  "source": "https://clashofclans.fandom.com/wiki/Barracks",
+  "fetched_at": "2026-12-15",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 100,
+      "resource": "elixir",
+      "build_time_seconds": 10,
+      "hitpoints": 100,
+      "town_hall_required": 1
+    },
+    {
+      "level": 2,
+      "cost": 500,
+      "resource": "elixir",
+      "build_time_seconds": 15,
+      "hitpoints": 200,
+      "town_hall_required": 1
+    },
+    {
+      "level": 3,
+      "cost": 2500,
+      "resource": "elixir",
+      "build_time_seconds": 120,
+      "hitpoints": 250,
+      "town_hall_required": 1
+    },
+    {
+      "level": 4,
+      "cost": 5000,
+      "resource": "elixir",
+      "build_time_seconds": 1800,
+      "hitpoints": 300,
+      "town_hall_required": 2
+    },
+    {
+      "level": 5,
+      "cost": 20000,
+      "resource": "elixir",
+      "build_time_seconds": 7200,
+      "hitpoints": 360,
+      "town_hall_required": 3
+    },
+    {
+      "level": 6,
+      "cost": 120000,
+      "resource": "elixir",
+      "build_time_seconds": 14400,
+      "hitpoints": 420,
+      "town_hall_required": 4
+    },
+    {
+      "level": 7,
+      "cost": 270000,
+      "resource": "elixir",
+      "build_time_seconds": 21600,
+      "hitpoints": 500,
+      "town_hall_required": 5
+    },
+    {
+      "level": 8,
+      "cost": 600000,
+      "resource": "elixir",
+      "build_time_seconds": 43200,
+      "hitpoints": 575,
+      "town_hall_required": 6
+    },
+    {
+      "level": 9,
+      "cost": 1000000,
+      "resource": "elixir",
+      "build_time_seconds": 86400,
+      "hitpoints": 650,
+      "town_hall_required": 7
+    },
+    {
+      "level": 10,
+      "cost": 1400000,
+      "resource": "elixir",
+      "build_time_seconds": 129600,
+      "hitpoints": 730,
+      "town_hall_required": 8
+    }
+  ]
+}

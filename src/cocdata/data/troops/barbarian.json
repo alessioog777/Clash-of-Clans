@@ -1,0 +1,62 @@
+{
+  "id": "barbarian",
+  "name": "Barbarian",
+  "housing_space": 1,
+  "movement_speed": 18,
+  "favorite_target": "any",
+  "damage_multiplier_vs_favorite": 1.0,
+  "range_tiles": 0.4,
+  "target_type": "ground",
+  "splash_damage": false,
+  "attack_speed_seconds": 1.0,
+  "barracks_required": 1,
+  "source": "https://clashofclans.fandom.com/wiki/Barbarian/Home_Village",
+  "fetched_at": "2026-12-15",
+  "levels": [
+    {
+      "level": 1,
+      "hitpoints": 45,
+      "dps": 9.0,
+      "research_cost": 0,
+      "research_resource": "elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 2,
+      "hitpoints": 54,
+      "dps": 12.0,
+      "research_cost": 10000,
+      "research_resource": "elixir",
+      "research_time_seconds": 1800,
+      "laboratory_required": 1
+    },
+    {
+      "level": 3,
+      "hitpoints": 65,
+      "dps": 15.0,
+      "research_cost": 50000,
+      "research_resource": "elixir",
+      "research_time_seconds": 3600,
+      "laboratory_required": 3
+    },
+    {
+      "level": 4,
+      "hitpoints": 85,
+      "dps": 18.0,
+      "research_cost": 130000,
+      "research_resource": "elixir",
+      "research_time_seconds": 7200,
+      "laboratory_required": 5
+    },
+    {
+      "level": 5,
+      "hitpoints": 105,
+      "dps": 23.0,
+      "research_cost": 300000,
+      "research_resource": "elixir",
+      "research_time_seconds": 14400,
+      "laboratory_required": 6
+    }
+  ]
+}
