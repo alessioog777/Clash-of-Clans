@@ -1,0 +1,201 @@
+import copy
+import shutil
+import tomllib
+from pathlib import Path
+
+import pytest
+from conftest import DEFAULT_TOML, REPO_ROOT, SCREENS_TOML
+
+from cocbot.config import find_root, load_config, parse_config
+from cocbot.errors import ConfigError
+from cocbot.geometry import Size
+from cocbot.vision import TEMPLATES_DIR, load_screens
+
+
+def make_root(tmp_path: Path) -> Path:
+    (tmp_path / "config").mkdir()
+    shutil.copyfile(DEFAULT_TOML, tmp_path / "config" / "default.toml")
+    return tmp_path
+
+
+def test_committed_default_config_is_valid(default_data):
+    config = parse_config(default_data, REPO_ROOT)
+    assert config.emulator.instance_name == "CocBot"
+    assert config.emulator.protected_instances == ("LDPlayer",)
+    assert config.size == Size(1280, 720)
+    assert config.emulator.dpi == 240
+    assert config.emulator.adb_serial == ""
+    assert config.emulator.adb_path == Path("C:/LDPlayer/adb.exe")
+    assert config.game.package == "com.supercell.clashofclans"
+    assert config.capture.dir == REPO_ROOT / "captures"
+    assert config.vision.screens_file == SCREENS_TOML
+    assert config.logging.dir == REPO_ROOT / "logs"
+    assert config.root == REPO_ROOT
+
+
+def test_committed_screens_file_loads_with_zero_definitions(default_data):
+    config = parse_config(default_data, REPO_ROOT)
+    assert load_screens(SCREENS_TOML, TEMPLATES_DIR, config.vision, config.size) == []
+
+
+def test_load_config_reads_default_file(tmp_path):
+    root = make_root(tmp_path)
+    config = load_config(root=root)
+    assert config.root == root
+    assert config.timeouts.boot_s == 180
+    assert config.capture.dir == root / "captures"
+
+
+def test_local_override_is_deep_merged(tmp_path):
+    root = make_root(tmp_path)
+    (root / "config" / "local.toml").write_text(
+        '[emulator]\ninstance_name = "Farm-2"\n\n[timeouts]\nboot_s = 240\n', encoding="utf-8"
+    )
+    config = load_config(root=root)
+    assert config.emulator.instance_name == "Farm-2"
+    assert config.timeouts.boot_s == 240
+    # Keys that the override does not mention keep their default value.
+    assert config.emulator.width == 1280
+    assert config.timeouts.command_s == 15
+
+
+def test_explicit_config_path_wins_over_local(tmp_path):
+    root = make_root(tmp_path)
+    (root / "config" / "local.toml").write_text(
+        '[emulator]\ninstance_name = "FromLocal"\n', encoding="utf-8"
+    )
+    explicit = tmp_path / "other.toml"
+    explicit.write_text('[emulator]\nadb_serial = "emulator-5556"\n', encoding="utf-8")
+    config = load_config(explicit, root=root)
+    assert config.emulator.adb_serial == "emulator-5556"
+    assert config.emulator.instance_name == "CocBot"
+
+
+def test_missing_explicit_config_file(tmp_path):
+    root = make_root(tmp_path)
+    with pytest.raises(ConfigError, match="cannot read"):
+        load_config(tmp_path / "missing.toml", root=root)
+
+
+def test_invalid_toml_is_a_config_error(tmp_path):
+    root = make_root(tmp_path)
+    (root / "config" / "local.toml").write_text("[emulator\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="invalid TOML"):
+        load_config(root=root)
+
+
+def test_find_root_walks_up_from_a_subdirectory(tmp_path):
+    root = make_root(tmp_path)
+    nested = root / "a" / "b"
+    nested.mkdir(parents=True)
+    assert find_root(nested) == root.resolve()
+
+
+def test_find_root_uses_cwd(tmp_path, monkeypatch):
+    root = make_root(tmp_path)
+    monkeypatch.chdir(root)
+    assert find_root() == root.resolve()
+
+
+@pytest.mark.parametrize(
+    ("section", "key", "value"),
+    [
+        ("emulator", "bogus", 1),
+        ("emulator", "width", "1280"),
+        ("emulator", "width", 1280.0),
+        ("emulator", "width", True),
+        ("emulator", "dpi", True),
+        ("emulator", "dpi", 100),
+        ("emulator", "height", 100),
+        ("emulator", "instance_name", ""),
+        ("emulator", "instance_name", "Cöc"),
+        ("emulator", "instance_name", "Coc Bot"),
+        ("emulator", "instance_name", "x" * 33),
+        ("emulator", "instance_name", "LDPlayer"),
+        ("emulator", "instance_name", "ldplayer"),
+        ("emulator", "instance_name", 5),
+        ("emulator", "protected_instances", "LDPlayer"),
+        ("emulator", "protected_instances", [1]),
+        ("emulator", "adb_serial", "emulator-5554; reboot"),
+        ("emulator", "adb_serial", "192.168.1.5:5555"),
+        ("emulator", "adb_path", 3),
+        ("timeouts", "command_s", 0),
+        ("timeouts", "command_s", True),
+        ("timeouts", "boot_s", 601),
+        ("timeouts", "screenshot_s", -1),
+        ("timeouts", "poll_interval_s", "2"),
+        ("capture", "screenshot_retries", 11),
+        ("capture", "screenshot_retries", -1),
+        ("capture", "screenshot_retries", True),
+        ("capture", "retry_backoff_s", 31),
+        ("game", "package", "com.example; rm -rf /"),
+        ("game", "package", "com.example$(id)"),
+        ("game", "package", ""),
+        ("vision", "min_score", 0),
+        ("vision", "min_score", 1.5),
+        ("vision", "min_score", float("nan")),
+        ("vision", "ambiguity_margin", 0.6),
+        ("vision", "ambiguity_margin", -0.1),
+        ("logging", "level", "TRACE"),
+        ("logging", "max_bytes", 9999),
+        ("logging", "backup_count", 0),
+        ("logging", "backup_count", 51),
+    ],
+)
+def test_invalid_value_names_the_key(default_data, tmp_path, section, key, value):
+    default_data[section][key] = value
+    with pytest.raises(ConfigError) as info:
+        parse_config(default_data, tmp_path)
+    assert f"{section}.{key}" in str(info.value)
+
+
+def test_portrait_size_is_rejected(default_data, tmp_path):
+    default_data["emulator"]["width"] = 720
+    default_data["emulator"]["height"] = 1280
+    with pytest.raises(ConfigError, match=r"emulator\.width"):
+        parse_config(default_data, tmp_path)
+
+
+def test_square_size_is_rejected(default_data, tmp_path):
+    default_data["emulator"]["width"] = 720
+    default_data["emulator"]["height"] = 720
+    with pytest.raises(ConfigError, match=r"emulator\.width"):
+        parse_config(default_data, tmp_path)
+
+
+def test_unknown_section_is_rejected(default_data, tmp_path):
+    default_data["stealth"] = {}
+    with pytest.raises(ConfigError, match="stealth"):
+        parse_config(default_data, tmp_path)
+
+
+def test_missing_section_and_missing_key(default_data, tmp_path):
+    without_key = copy.deepcopy(default_data)
+    del without_key["game"]["package"]
+    with pytest.raises(ConfigError, match=r"game\.package"):
+        parse_config(without_key, tmp_path)
+    del default_data["vision"]
+    with pytest.raises(ConfigError, match="vision"):
+        parse_config(default_data, tmp_path)
+
+
+def test_section_must_be_a_table(default_data, tmp_path):
+    default_data["game"] = "com.supercell.clashofclans"
+    with pytest.raises(ConfigError, match="game"):
+        parse_config(default_data, tmp_path)
+
+
+def test_config_does_not_require_the_executables_to_exist(default_data, tmp_path):
+    default_data["emulator"]["adb_path"] = "tools/no-such-adb.exe"
+    config = parse_config(default_data, tmp_path)
+    assert config.emulator.adb_path == tmp_path / "tools" / "no-such-adb.exe"
+
+
+def test_default_file_has_one_comment_line_per_key():
+    lines = DEFAULT_TOML.read_text(encoding="utf-8").splitlines()
+    with DEFAULT_TOML.open("rb") as handle:
+        data = tomllib.load(handle)
+    keys = {key for table in data.values() for key in table}
+    for number, line in enumerate(lines):
+        if line.split(" = ")[0] in keys and " = " in line:
+            assert lines[number - 1].startswith("# "), line

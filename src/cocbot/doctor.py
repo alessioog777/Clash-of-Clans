@@ -1,0 +1,229 @@
+"""Read-only health checks for the whole chain from config to screenshot.
+
+Commands issued here: ``ldconsole list2``, ``adb version``, ``adb devices`` and, for the
+dedicated instance only, ``wm size``, ``pm list packages`` and ``screencap``.
+"""
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal
+
+from cocbot.adb import ADB_DEBUG_HINT, Adb
+from cocbot.config import Config
+from cocbot.device import AdbDevice
+from cocbot.errors import BotError, ToolNotFoundError, WrongResolutionError
+from cocbot.geometry import Size
+from cocbot.ldconsole import (
+    CREATE_HINT,
+    Instance,
+    LdConsole,
+    require_resolution,
+    resolution_hint,
+    select_own,
+    serial_candidates,
+)
+from cocbot.proc import Runner, run_command
+from cocbot.vision import TEMPLATES_DIR, load_screens
+
+Status = Literal["ok", "warn", "fail", "skip"]
+START_HINT = "cocbot start"
+LOCAL_CONFIG_HINT = "set the path in config/local.toml"
+# 'cocbot start' also runs 'adb connect', which doctor (read-only) never does.
+ADB_DEVICE_HINT = f"{START_HINT}; if that times out: {ADB_DEBUG_HINT}"
+
+
+@dataclass(frozen=True)
+class CheckResult:
+    name: str
+    status: Status
+    detail: str
+    hint: str = ""
+
+
+def _skip(name: str, reason: str) -> CheckResult:
+    return CheckResult(name, "skip", f"skipped: {reason}")
+
+
+def _fail(name: str, exc: BotError, hint: str = "") -> CheckResult:
+    if not hint and isinstance(exc, ToolNotFoundError):
+        hint = LOCAL_CONFIG_HINT
+    return CheckResult(name, "fail", " ".join(str(exc).split()), hint)
+
+
+def _check_exe(name: str, path: Path) -> CheckResult:
+    if path.is_file():
+        return CheckResult(name, "ok", str(path))
+    return CheckResult(name, "fail", f"not found: {path}", LOCAL_CONFIG_HINT)
+
+
+def _check_serial(config: Config, adb: Adb, inst: Instance) -> tuple[CheckResult, str | None]:
+    name = "adb device"
+    configured = config.emulator.adb_serial
+    candidates = (configured,) if configured else serial_candidates(inst.index)
+    try:
+        states = {entry.serial: entry.state for entry in adb.devices()}
+    except BotError as exc:
+        return _fail(name, exc), None
+    for serial in candidates:
+        if states.get(serial) == "device":
+            return CheckResult(name, "ok", serial), serial
+    seen = ", ".join(f"{s} ({states[s]})" for s in candidates if s in states) or "not listed"
+    detail = f"{' / '.join(candidates)}: {seen}"
+    return CheckResult(name, "fail", detail, ADB_DEVICE_HINT), None
+
+
+def _check_wm_size(adb: Adb, expected: Size) -> CheckResult:
+    name = "device screen size"
+    try:
+        actual = adb.wm_size()
+    except BotError as exc:
+        return _fail(name, exc)
+    if actual in (expected, Size(expected.height, expected.width)):
+        return CheckResult(name, "ok", f"wm size {actual}")
+    error = WrongResolutionError(expected, actual, "wm size")
+    return _fail(name, error, "check emulator.adb_serial: this may be a different instance")
+
+
+def _check_package(device: AdbDevice, package: str) -> CheckResult:
+    name = "game installed"
+    try:
+        installed = device.is_package_installed(package)
+    except BotError as exc:
+        return _fail(name, exc)
+    if installed:
+        return CheckResult(name, "ok", package)
+    hint = "install the game in the dedicated instance"
+    return CheckResult(name, "warn", f"{package} is not installed", hint)
+
+
+def _check_screenshot(device: AdbDevice) -> CheckResult:
+    name = "screenshot"
+    try:
+        frame = device.screenshot()
+    except BotError as exc:
+        return _fail(name, exc)
+    return CheckResult(name, "ok", f"{frame.shape[1]}x{frame.shape[0]} frame decoded")
+
+
+def _check_screens(config: Config, templates_dir: Path) -> CheckResult:
+    name = "screen definitions"
+    path = config.vision.screens_file
+    try:
+        definitions = load_screens(path, templates_dir, config.vision, config.size)
+    except BotError as exc:
+        return _fail(name, exc)
+    if not definitions:
+        hint = f"add definitions to {path}"
+        return CheckResult(name, "warn", "0 screens defined; every frame is 'unknown'", hint)
+    return CheckResult(name, "ok", f"{len(definitions)} screens defined")
+
+
+def run_checks(
+    config: Config, runner: Runner = run_command, *, templates_dir: Path = TEMPLATES_DIR
+) -> list[CheckResult]:
+    """Run all checks in order. Errors become ``fail`` rows; dependents become ``skip``."""
+    emu = config.emulator
+    timeout_s = config.timeouts.command_s
+    results: list[CheckResult] = []
+
+    # 1. ldconsole executable
+    ld_exe = _check_exe("ldconsole executable", emu.ldconsole_path)
+    results.append(ld_exe)
+
+    # 2. adb executable and version
+    adb = Adb(emu.adb_path, runner, timeout_s)
+    adb_exe = _check_exe("adb executable", emu.adb_path)
+    if adb_exe.status == "ok":
+        try:
+            adb_exe = CheckResult(adb_exe.name, "ok", f"{emu.adb_path} ({adb.version()})")
+        except BotError as exc:
+            adb_exe = _fail(adb_exe.name, exc)
+    results.append(adb_exe)
+
+    # 3. ldconsole list2 parses
+    instances: list[Instance] | None = None
+    name = "instance list"
+    if ld_exe.status != "ok":
+        results.append(_skip(name, "ldconsole not available"))
+    else:
+        try:
+            instances = LdConsole(emu, runner, timeout_s).list_instances()
+            results.append(CheckResult(name, "ok", f"{len(instances)} instance(s) found"))
+        except BotError as exc:
+            results.append(_fail(name, exc))
+
+    # 4. own instance exists, is unique and not protected
+    own: Instance | None = None
+    name = "dedicated instance"
+    if instances is None:
+        results.append(_skip(name, "instance list not available"))
+    else:
+        try:
+            own = select_own(instances, emu)
+            results.append(CheckResult(name, "ok", f"{own.name!r} (index {own.index})"))
+        except BotError as exc:
+            results.append(_fail(name, exc, CREATE_HINT))
+
+    # 5. resolution and 6. booted
+    booted = False
+    if own is None:
+        results.append(_skip("instance resolution", "no dedicated instance"))
+        results.append(_skip("instance booted", "no dedicated instance"))
+    else:
+        try:
+            require_resolution(own, emu)
+            detail = f"{own.width}x{own.height} @ {own.dpi} dpi"
+            results.append(CheckResult("instance resolution", "ok", detail))
+        except BotError as exc:
+            hint = f"{resolution_hint(emu)} (while the instance is stopped)"
+            results.append(_fail("instance resolution", exc, hint))
+        booted = own.is_booted
+        if booted:
+            results.append(CheckResult("instance booted", "ok", f"pid {own.pid}"))
+        else:
+            state = "starting" if own.is_running else "stopped"
+            results.append(
+                CheckResult("instance booted", "fail", f"instance is {state}", START_HINT)
+            )
+
+    # 7. adb serial (no 'adb connect' here: doctor changes nothing)
+    serial: str | None = None
+    if own is None or not booted:
+        results.append(_skip("adb device", "instance not booted"))
+    elif adb_exe.status != "ok":
+        results.append(_skip("adb device", "adb not available"))
+    else:
+        row, serial = _check_serial(config, adb, own)
+        results.append(row)
+
+    # 8. wm size, 9. game package, 10. screenshot
+    if serial is None:
+        for name in ("device screen size", "game installed", "screenshot"):
+            results.append(_skip(name, "no adb device"))
+    else:
+        bound = adb.with_serial(serial)
+        device = AdbDevice(
+            bound,
+            config.size,
+            screenshot_timeout_s=config.timeouts.screenshot_s,
+            screenshot_retries=0,
+            retry_backoff_s=0,
+        )
+        results.append(_check_wm_size(bound, config.size))
+        results.append(_check_package(device, config.game.package))
+        results.append(_check_screenshot(device))
+
+    # 11. screen definitions
+    results.append(_check_screens(config, templates_dir))
+    return results
+
+
+def format_results(results: list[CheckResult]) -> str:
+    """Render the check table as plain text, one row per check plus optional hint lines."""
+    width = max((len(result.name) for result in results), default=0)
+    lines: list[str] = []
+    for result in results:
+        lines.append(f"[{result.status.upper():<4}] {result.name:<{width}}  {result.detail}")
+        if result.hint and result.status in ("fail", "warn"):
+            lines.append(f"{'':<7}{'':<{width}}  hint: {result.hint}")
+    return "\n".join(lines)
