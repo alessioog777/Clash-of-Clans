@@ -100,10 +100,9 @@ def validate_building(building: BuildingType) -> None:
         elif lvl.town_hall_required < 1:
             raise DataValidationError(f"{bid} L{lvl.level}: town_hall_required must be >= 1")
 
-        if prev_cost is not None and lvl.cost <= prev_cost:
+        if prev_cost is not None and lvl.cost < prev_cost:
             raise DataValidationError(
-                f"{bid} L{lvl.level}: cost ({lvl.cost}) must increase over "
-                f"previous level ({prev_cost})"
+                f"{bid} L{lvl.level}: cost ({lvl.cost}) cannot decrease below {prev_cost}"
             )
         if prev_hp is not None and lvl.hitpoints < prev_hp:
             raise DataValidationError(

@@ -1,4 +1,4 @@
-"""Regression tests locking curated TH1-8 baseline values in cocdata."""
+"""Regression tests locking curated TH1-12 baseline values in cocdata."""
 
 from cocdata import load_game_data
 
@@ -185,3 +185,81 @@ def test_troops_regression_values() -> None:
     assert wizard.splash_damage is True
     assert wizard.get_level(5).hitpoints == 165
     assert wizard.get_level(5).dps == 170.0
+
+
+def test_th9_to_th12_buildings_regression_values() -> None:
+    gd = load_game_data()
+
+    th = gd.buildings["town_hall"]
+    assert th.get_level(9).hitpoints == 4_600
+    assert th.get_level(9).cost == 2_500_000
+    assert th.get_level(12).hitpoints == 7_500
+    assert th.get_level(12).cost == 6_000_000
+    assert th.get_level(12).storage_capacity == 2_000_000
+    assert th.get_level(12).dark_elixir_capacity == 20_000
+
+    x_bow = gd.buildings["x_bow"]
+    assert x_bow.footprint == (3, 3)
+    assert x_bow.defense is not None
+    assert x_bow.defense.attack_speed_seconds == 0.128
+    assert x_bow.get_level(1).dps == 60.0
+    assert x_bow.get_level(1).town_hall_required == 9
+    assert x_bow.get_level(6).dps == 110.0
+    assert x_bow.get_level(6).town_hall_required == 12
+
+    inferno = gd.buildings["inferno_tower"]
+    assert inferno.footprint == (2, 2)
+    assert inferno.get_level(1).town_hall_required == 10
+    assert inferno.get_level(6).dps == 55.0
+    assert inferno.get_level(6).hitpoints == 3_000
+
+    eagle = gd.buildings["eagle_artillery"]
+    assert eagle.footprint == (4, 4)
+    assert eagle.defense is not None
+    assert eagle.defense.min_range_tiles == 7.0
+    assert eagle.defense.range_tiles == 50.0
+    assert eagle.get_level(1).dps == 67.5
+    assert eagle.get_level(1).town_hall_required == 11
+    assert eagle.get_level(3).cost == 9_000_000
+    assert eagle.get_level(3).town_hall_required == 12
+
+    cc = gd.buildings["clan_castle"]
+    assert cc.get_level(7).cost == 5_000_000
+    assert cc.get_level(8).cost == 5_000_000
+    assert cc.get_level(8).housing_space == 40
+
+    workshop = gd.buildings["workshop"]
+    assert workshop.footprint == (4, 4)
+    assert workshop.get_level(3).cost == 3_600_000
+    assert workshop.get_level(3).town_hall_required == 12
+
+
+def test_th9_to_th12_limits_regression_values() -> None:
+    gd = load_game_data()
+
+    th9 = gd.town_hall_limits[9].buildings
+    assert th9["x_bow"].max_count == 2
+    assert th9["x_bow"].max_level == 3
+    assert th9["inferno_tower"].max_count == 0
+    assert th9["wall"].max_count == 250
+    assert th9["wall"].max_level == 10
+
+    th10 = gd.town_hall_limits[10].buildings
+    assert th10["inferno_tower"].max_count == 2
+    assert th10["inferno_tower"].max_level == 3
+    assert th10["x_bow"].max_count == 3
+    assert th10["x_bow"].max_level == 4
+
+    th11 = gd.town_hall_limits[11].buildings
+    assert th11["eagle_artillery"].max_count == 1
+    assert th11["eagle_artillery"].max_level == 2
+    assert th11["workshop"].max_count == 0
+
+    th12 = gd.town_hall_limits[12].buildings
+    assert th12["town_hall"].max_level == 12
+    assert th12["workshop"].max_count == 1
+    assert th12["workshop"].max_level == 3
+    assert th12["inferno_tower"].max_count == 3
+    assert th12["inferno_tower"].max_level == 6
+    assert th12["hidden_tesla"].max_count == 5
+    assert th12["hidden_tesla"].max_level == 10

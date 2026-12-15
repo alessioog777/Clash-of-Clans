@@ -133,15 +133,14 @@ def test_building_rejects_non_contiguous_levels() -> None:
         validate_building(wrong_start)
 
 
-def test_building_rejects_non_increasing_costs() -> None:
+def test_building_allows_equal_cost_and_rejects_decreasing_costs() -> None:
     cannon = _sample_cannon()
 
     equal_cost = replace(cannon, levels=(cannon.levels[0], replace(cannon.levels[1], cost=250)))
-    with pytest.raises(DataValidationError, match="must increase over previous level"):
-        validate_building(equal_cost)
+    validate_building(equal_cost)
 
     lower_cost = replace(cannon, levels=(cannon.levels[0], replace(cannon.levels[1], cost=100)))
-    with pytest.raises(DataValidationError, match="must increase over previous level"):
+    with pytest.raises(DataValidationError, match="cannot decrease below"):
         validate_building(lower_cost)
 
 

@@ -128,6 +128,36 @@
       "town_hall_required": 8,
       "production_per_hour": 4200,
       "storage_capacity": 200000
+    },
+    {
+      "level": 13,
+      "cost": 400000,
+      "resource": "elixir",
+      "build_time_seconds": 18000,
+      "hitpoints": 1080,
+      "town_hall_required": 10,
+      "production_per_hour": 4900,
+      "storage_capacity": 250000
+    },
+    {
+      "level": 14,
+      "cost": 800000,
+      "resource": "elixir",
+      "build_time_seconds": 21600,
+      "hitpoints": 1180,
+      "town_hall_required": 11,
+      "production_per_hour": 5600,
+      "storage_capacity": 300000
+    },
+    {
+      "level": 15,
+      "cost": 1200000,
+      "resource": "elixir",
+      "build_time_seconds": 36000,
+      "hitpoints": 1280,
+      "town_hall_required": 12,
+      "production_per_hour": 6300,
+      "storage_capacity": 350000
     }
   ]
 }

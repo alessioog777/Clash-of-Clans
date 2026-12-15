@@ -44,6 +44,33 @@
       "hitpoints": 2600,
       "town_hall_required": 8,
       "dark_elixir_capacity": 75000
+    },
+    {
+      "level": 5,
+      "cost": 2000000,
+      "resource": "elixir",
+      "build_time_seconds": 144000,
+      "hitpoints": 2900,
+      "town_hall_required": 9,
+      "dark_elixir_capacity": 140000
+    },
+    {
+      "level": 6,
+      "cost": 2400000,
+      "resource": "elixir",
+      "build_time_seconds": 172800,
+      "hitpoints": 3200,
+      "town_hall_required": 9,
+      "dark_elixir_capacity": 180000
+    },
+    {
+      "level": 7,
+      "cost": 3200000,
+      "resource": "elixir",
+      "build_time_seconds": 216000,
+      "hitpoints": 3500,
+      "town_hall_required": 12,
+      "dark_elixir_capacity": 220000
     }
   ]
 }

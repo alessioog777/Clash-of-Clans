@@ -1,0 +1,111 @@
+{
+  "town_hall_level": 11,
+  "source": "https://clashofclans.fandom.com/wiki/Town_Hall",
+  "fetched_at": "2026-12-15",
+  "buildings": {
+    "town_hall": {
+      "max_count": 1,
+      "max_level": 11
+    },
+    "gold_mine": {
+      "max_count": 7,
+      "max_level": 14
+    },
+    "elixir_collector": {
+      "max_count": 7,
+      "max_level": 14
+    },
+    "dark_elixir_drill": {
+      "max_count": 3,
+      "max_level": 8
+    },
+    "gold_storage": {
+      "max_count": 4,
+      "max_level": 12
+    },
+    "elixir_storage": {
+      "max_count": 4,
+      "max_level": 12
+    },
+    "dark_elixir_storage": {
+      "max_count": 1,
+      "max_level": 6
+    },
+    "clan_castle": {
+      "max_count": 1,
+      "max_level": 7
+    },
+    "army_camp": {
+      "max_count": 4,
+      "max_level": 9
+    },
+    "barracks": {
+      "max_count": 1,
+      "max_level": 13
+    },
+    "dark_barracks": {
+      "max_count": 1,
+      "max_level": 8
+    },
+    "laboratory": {
+      "max_count": 1,
+      "max_level": 9
+    },
+    "spell_factory": {
+      "max_count": 1,
+      "max_level": 6
+    },
+    "dark_spell_factory": {
+      "max_count": 1,
+      "max_level": 5
+    },
+    "workshop": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "cannon": {
+      "max_count": 7,
+      "max_level": 15
+    },
+    "archer_tower": {
+      "max_count": 8,
+      "max_level": 15
+    },
+    "wall": {
+      "max_count": 300,
+      "max_level": 12
+    },
+    "mortar": {
+      "max_count": 4,
+      "max_level": 10
+    },
+    "air_defense": {
+      "max_count": 4,
+      "max_level": 9
+    },
+    "wizard_tower": {
+      "max_count": 5,
+      "max_level": 10
+    },
+    "hidden_tesla": {
+      "max_count": 4,
+      "max_level": 9
+    },
+    "bomb_tower": {
+      "max_count": 2,
+      "max_level": 6
+    },
+    "x_bow": {
+      "max_count": 4,
+      "max_level": 5
+    },
+    "inferno_tower": {
+      "max_count": 2,
+      "max_level": 5
+    },
+    "eagle_artillery": {
+      "max_count": 1,
+      "max_level": 2
+    }
+  }
+}
