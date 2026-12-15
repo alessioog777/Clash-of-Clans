@@ -1,26 +1,29 @@
-"""Spot checks verifying cocdata numbers against the official Clash of Clans Wiki."""
+"""Regression tests locking curated TH1-8 baseline values in cocdata."""
 
 from cocdata import load_game_data
 
 
-def test_town_hall_spot_checks() -> None:
+def test_town_hall_regression_values() -> None:
     gd = load_game_data()
     th = gd.buildings["town_hall"]
 
     assert th.footprint == (4, 4)
     assert th.get_level(1).hitpoints == 400
     assert th.get_level(1).cost == 0
+    assert th.get_level(1).town_hall_required == 0
     assert th.get_level(3).cost == 4_000
     assert th.get_level(3).build_time_seconds == 1_800
     assert th.get_level(3).hitpoints == 1_600
+    assert th.get_level(3).town_hall_required == 2
     assert th.get_level(8).cost == 2_000_000
     assert th.get_level(8).build_time_seconds == 86_400
     assert th.get_level(8).hitpoints == 3_900
+    assert th.get_level(8).town_hall_required == 7
     assert th.get_level(8).storage_capacity == 750_000
     assert th.get_level(8).dark_elixir_capacity == 5_000
 
 
-def test_defensive_buildings_spot_checks() -> None:
+def test_defensive_buildings_regression_values() -> None:
     gd = load_game_data()
 
     cannon = gd.buildings["cannon"]
@@ -68,7 +71,7 @@ def test_defensive_buildings_spot_checks() -> None:
     assert wizard_tower.get_level(6).hitpoints == 960
 
 
-def test_resource_army_and_wall_spot_checks() -> None:
+def test_resource_army_and_wall_regression_values() -> None:
     gd = load_game_data()
 
     wall = gd.buildings["wall"]
@@ -102,7 +105,7 @@ def test_resource_army_and_wall_spot_checks() -> None:
     assert clan_castle.get_level(4).cost == 1_200_000
 
 
-def test_town_hall_limits_spot_checks() -> None:
+def test_town_hall_limits_regression_values() -> None:
     gd = load_game_data()
 
     th1 = gd.town_hall_limits[1].buildings
@@ -133,7 +136,7 @@ def test_town_hall_limits_spot_checks() -> None:
     assert th8["dark_elixir_storage"].max_level == 4
 
 
-def test_troops_spot_checks() -> None:
+def test_troops_regression_values() -> None:
     gd = load_game_data()
 
     barb = gd.troops["barbarian"]

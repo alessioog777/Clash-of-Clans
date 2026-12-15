@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from cocdata import (
+    DEFAULT_DATA_DIR,
     BuildingLevel,
     BuildingLimit,
     BuildingType,
@@ -16,6 +17,8 @@ from cocdata import (
     TroopLevel,
     TroopType,
     load_buildings,
+    load_town_hall_limits,
+    load_troops,
     validate_building,
     validate_town_hall_limits,
     validate_troop,
@@ -214,23 +217,17 @@ def test_town_hall_limits_cross_validation() -> None:
         )
 
     # Mismatched count=0 with max_level>0.
-    bad_pair = {
-        1: replace(valid[1], buildings={"cannon": BuildingLimit(max_count=0, max_level=1)})
-    }
+    bad_pair = {1: replace(valid[1], buildings={"cannon": BuildingLimit(max_count=0, max_level=1)})}
     with pytest.raises(DataValidationError, match="either both be 0 or both be > 0"):
         validate_town_hall_limits(bad_pair, buildings=buildings)
 
     # Unknown building ID.
-    unknown = {
-        1: replace(valid[1], buildings={"x_bow": BuildingLimit(max_count=1, max_level=1)})
-    }
+    unknown = {1: replace(valid[1], buildings={"x_bow": BuildingLimit(max_count=1, max_level=1)})}
     with pytest.raises(DataValidationError, match="unknown building"):
         validate_town_hall_limits(unknown, buildings=buildings)
 
     # max_level exceeds defined levels.
-    too_high = {
-        1: replace(valid[1], buildings={"cannon": BuildingLimit(max_count=1, max_level=9)})
-    }
+    too_high = {1: replace(valid[1], buildings={"cannon": BuildingLimit(max_count=1, max_level=9)})}
     with pytest.raises(DataValidationError, match="exceeds defined levels"):
         validate_town_hall_limits(too_high, buildings=buildings)
 
@@ -240,5 +237,106 @@ def test_loader_rejects_corrupt_json_file(tmp_path: Path) -> None:
     buildings_dir.mkdir()
     (buildings_dir / "broken.json").write_text(json.dumps({"id": "broken"}), encoding="utf-8")
 
-    with pytest.raises(DataValidationError, match="missing required key"):
+    with pytest.raises(DataValidationError, match=r"broken\.json.*missing required key"):
         load_buildings(tmp_path)
+
+
+def test_loader_rejects_invalid_json_syntax_with_filename(tmp_path: Path) -> None:
+    buildings_dir = tmp_path / "buildings"
+    buildings_dir.mkdir()
+    (buildings_dir / "bad_syntax.json").write_text("{not valid json", encoding="utf-8")
+
+    with pytest.raises(DataValidationError, match=r"bad_syntax\.json: invalid JSON"):
+        load_buildings(tmp_path)
+
+
+def test_loader_rejects_unknown_keys_with_filename(tmp_path: Path) -> None:
+    buildings_dir = tmp_path / "buildings"
+    buildings_dir.mkdir()
+    cannon = json.loads((DEFAULT_DATA_DIR / "buildings/cannon.json").read_text(encoding="utf-8"))
+    cannon["unexpected_field"] = 123
+    (buildings_dir / "cannon.json").write_text(json.dumps(cannon), encoding="utf-8")
+
+    with pytest.raises(
+        DataValidationError, match=r"cannon\.json: unknown key\(s\): unexpected_field"
+    ):
+        load_buildings(tmp_path)
+
+    # Also reject unknown keys inside nested level objects and Town Hall limits.
+    cannon.pop("unexpected_field")
+    cannon["levels"][0]["typo_hp"] = 300
+    (buildings_dir / "cannon.json").write_text(json.dumps(cannon), encoding="utf-8")
+    with pytest.raises(DataValidationError, match=r"cannon\.json\.levels\[0\]: unknown key"):
+        load_buildings(tmp_path)
+
+    limits_dir = tmp_path / "town_hall_limits"
+    limits_dir.mkdir()
+    th1 = json.loads((DEFAULT_DATA_DIR / "town_hall_limits/th01.json").read_text(encoding="utf-8"))
+    th1["extra"] = True
+    (limits_dir / "th01.json").write_text(json.dumps(th1), encoding="utf-8")
+    with pytest.raises(DataValidationError, match=r"th01\.json: unknown key\(s\): extra"):
+        load_town_hall_limits(tmp_path)
+
+
+def test_loader_rejects_wrong_types_without_coercion(tmp_path: Path) -> None:
+    buildings_dir = tmp_path / "buildings"
+    buildings_dir.mkdir()
+    cannon = json.loads((DEFAULT_DATA_DIR / "buildings/cannon.json").read_text(encoding="utf-8"))
+    cannon["levels"][0]["cost"] = "250"
+    (buildings_dir / "cannon.json").write_text(json.dumps(cannon), encoding="utf-8")
+
+    with pytest.raises(
+        DataValidationError, match=r"cannon\.json\.levels\[0\]: 'cost' must be an integer, got str"
+    ):
+        load_buildings(tmp_path)
+
+    # Booleans must not be accepted as integers.
+    cannon["levels"][0]["cost"] = True
+    (buildings_dir / "cannon.json").write_text(json.dumps(cannon), encoding="utf-8")
+    with pytest.raises(
+        DataValidationError,
+        match=r"cannon\.json\.levels\[0\]: 'cost' must be an integer, got bool",
+    ):
+        load_buildings(tmp_path)
+
+    # String instead of number in troop definitions.
+    troops_dir = tmp_path / "troops"
+    troops_dir.mkdir()
+    barb = json.loads((DEFAULT_DATA_DIR / "troops/barbarian.json").read_text(encoding="utf-8"))
+    barb["range_tiles"] = "0.4"
+    (troops_dir / "barbarian.json").write_text(json.dumps(barb), encoding="utf-8")
+    with pytest.raises(
+        DataValidationError, match=r"barbarian\.json: 'range_tiles' must be a number, got str"
+    ):
+        load_troops(tmp_path)
+
+
+def test_town_hall_requires_previous_level() -> None:
+    th = BuildingType(
+        id="town_hall",
+        name="Town Hall",
+        category="town_hall",
+        footprint=(4, 4),
+        levels=(
+            BuildingLevel(
+                level=1,
+                cost=0,
+                resource="gold",
+                build_time_seconds=0,
+                hitpoints=400,
+                town_hall_required=0,
+            ),
+            BuildingLevel(
+                level=2,
+                cost=1_000,
+                resource="gold",
+                build_time_seconds=10,
+                hitpoints=800,
+                town_hall_required=2,
+            ),
+        ),
+        source="https://clashofclans.fandom.com/wiki/Town_Hall",
+        fetched_at="2026-12-15",
+    )
+    with pytest.raises(DataValidationError, match="town_hall_required must be 1, got 2"):
+        validate_building(th)

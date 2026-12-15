@@ -91,7 +91,13 @@ def validate_building(building: BuildingType) -> None:
             raise DataValidationError(f"{bid} L{lvl.level}: build_time_seconds cannot be negative")
         if lvl.hitpoints <= 0:
             raise DataValidationError(f"{bid} L{lvl.level}: hitpoints must be positive")
-        if lvl.town_hall_required < 1:
+        if building.category == "town_hall":
+            if lvl.town_hall_required != lvl.level - 1:
+                raise DataValidationError(
+                    f"{bid} L{lvl.level}: town_hall_required must be {lvl.level - 1}, "
+                    f"got {lvl.town_hall_required}"
+                )
+        elif lvl.town_hall_required < 1:
             raise DataValidationError(f"{bid} L{lvl.level}: town_hall_required must be >= 1")
 
         if prev_cost is not None and lvl.cost <= prev_cost:

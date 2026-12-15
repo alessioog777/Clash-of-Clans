@@ -118,7 +118,7 @@ def test_schema_accepts_higher_town_hall_without_code_changes(tmp_path: Path) ->
                     "resource": "gold",
                     "build_time_seconds": 172_800,
                     "hitpoints": 4_600,
-                    "town_hall_required": 9,
+                    "town_hall_required": 8,
                     "storage_capacity": 1_000_000,
                     "dark_elixir_capacity": 10_000,
                 }

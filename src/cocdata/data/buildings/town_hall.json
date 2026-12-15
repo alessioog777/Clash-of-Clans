@@ -15,7 +15,7 @@
       "resource": "gold",
       "build_time_seconds": 0,
       "hitpoints": 400,
-      "town_hall_required": 1,
+      "town_hall_required": 0,
       "storage_capacity": 1000
     },
     {
@@ -24,7 +24,7 @@
       "resource": "gold",
       "build_time_seconds": 10,
       "hitpoints": 800,
-      "town_hall_required": 2,
+      "town_hall_required": 1,
       "storage_capacity": 2500
     },
     {
@@ -33,7 +33,7 @@
       "resource": "gold",
       "build_time_seconds": 1800,
       "hitpoints": 1600,
-      "town_hall_required": 3,
+      "town_hall_required": 2,
       "storage_capacity": 10000
     },
     {
@@ -42,7 +42,7 @@
       "resource": "gold",
       "build_time_seconds": 10800,
       "hitpoints": 2000,
-      "town_hall_required": 4,
+      "town_hall_required": 3,
       "storage_capacity": 50000
     },
     {
@@ -51,7 +51,7 @@
       "resource": "gold",
       "build_time_seconds": 21600,
       "hitpoints": 2400,
-      "town_hall_required": 5,
+      "town_hall_required": 4,
       "storage_capacity": 100000
     },
     {
@@ -60,7 +60,7 @@
       "resource": "gold",
       "build_time_seconds": 43200,
       "hitpoints": 2800,
-      "town_hall_required": 6,
+      "town_hall_required": 5,
       "storage_capacity": 300000
     },
     {
@@ -69,7 +69,7 @@
       "resource": "gold",
       "build_time_seconds": 64800,
       "hitpoints": 3300,
-      "town_hall_required": 7,
+      "town_hall_required": 6,
       "storage_capacity": 500000,
       "dark_elixir_capacity": 2500
     },
@@ -79,7 +79,7 @@
       "resource": "gold",
       "build_time_seconds": 86400,
       "hitpoints": 3900,
-      "town_hall_required": 8,
+      "town_hall_required": 7,
       "storage_capacity": 750000,
       "dark_elixir_capacity": 5000
     }
