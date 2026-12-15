@@ -26,6 +26,8 @@ ALLOWED_TRACKED = {
     "scripts",
     "pyproject.toml",
     "README.md",
+    "AGENTS.md",
+    "GEMINI.md",
     ".gitignore",
     ".github",
 }
@@ -91,7 +93,7 @@ def test_only_the_allowed_files_sit_in_the_repo_root():
         for path in REPO_ROOT.iterdir()
         if path.is_file() and not path.name.startswith(".")
     }
-    assert tracked_candidates <= {"pyproject.toml", "README.md"}
+    assert tracked_candidates <= {"pyproject.toml", "README.md", "AGENTS.md", "GEMINI.md"}
 
 
 def test_git_tracks_nothing_outside_the_allowed_top_level_entries():
