@@ -340,3 +340,58 @@ def test_town_hall_requires_previous_level() -> None:
     )
     with pytest.raises(DataValidationError, match="town_hall_required must be 1, got 2"):
         validate_building(th)
+
+
+def test_loader_rejects_nan_and_infinity_with_filename(tmp_path: Path) -> None:
+    buildings_dir = tmp_path / "buildings"
+    buildings_dir.mkdir()
+    cannon_text = (DEFAULT_DATA_DIR / "buildings/cannon.json").read_text(encoding="utf-8")
+
+    (buildings_dir / "cannon.json").write_text(
+        cannon_text.replace('"range_tiles": 9.0', '"range_tiles": NaN'),
+        encoding="utf-8",
+    )
+    with pytest.raises(DataValidationError, match=r"cannon\.json: invalid JSON constant 'NaN'"):
+        load_buildings(tmp_path)
+
+    (buildings_dir / "cannon.json").write_text(
+        cannon_text.replace('"range_tiles": 9.0', '"range_tiles": Infinity'),
+        encoding="utf-8",
+    )
+    with pytest.raises(
+        DataValidationError, match=r"cannon\.json: invalid JSON constant 'Infinity'"
+    ):
+        load_buildings(tmp_path)
+
+
+def test_loader_rejects_non_utf8_file_with_filename(tmp_path: Path) -> None:
+    buildings_dir = tmp_path / "buildings"
+    buildings_dir.mkdir()
+    (buildings_dir / "latin1.json").write_bytes(b'{"name": "M\xf6rser"}')
+
+    with pytest.raises(DataValidationError, match=r"latin1\.json: file is not valid UTF-8"):
+        load_buildings(tmp_path)
+
+
+def test_loader_rejects_duplicate_json_keys_with_filename(tmp_path: Path) -> None:
+    buildings_dir = tmp_path / "buildings"
+    buildings_dir.mkdir()
+    (buildings_dir / "dup.json").write_text('{"id": "cannon", "id": "mortar"}', encoding="utf-8")
+
+    with pytest.raises(DataValidationError, match=r"dup\.json: duplicate JSON key 'id'"):
+        load_buildings(tmp_path)
+
+
+def test_town_hall_limits_validation_error_includes_filename(tmp_path: Path) -> None:
+    limits_dir = tmp_path / "town_hall_limits"
+    limits_dir.mkdir()
+    for name in ("th01.json", "th02.json", "th03.json"):
+        payload = json.loads(
+            (DEFAULT_DATA_DIR / "town_hall_limits" / name).read_text(encoding="utf-8")
+        )
+        if name == "th03.json":
+            payload["buildings"]["cannon"] = {"max_count": 0, "max_level": 4}
+        (limits_dir / name).write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(DataValidationError, match=r"th03\.json"):
+        load_town_hall_limits(tmp_path)

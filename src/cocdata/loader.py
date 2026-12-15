@@ -1,6 +1,7 @@
 """Strict loaders for validated Clash of Clans Home Village JSON game data."""
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -86,9 +87,26 @@ _BUILDING_LIMIT_KEYS = frozenset({"max_count", "max_level"})
 
 
 def _read_json(path: Path) -> dict[str, Any]:
+    def _reject_constant(value: str) -> Any:
+        raise DataValidationError(f"{path.name}: invalid JSON constant '{value}'")
+
+    def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for key, value in pairs:
+            if key in result:
+                raise DataValidationError(f"{path.name}: duplicate JSON key '{key}'")
+            result[key] = value
+        return result
+
     try:
         with path.open("r", encoding="utf-8") as handle:
-            raw = json.load(handle)
+            raw = json.load(
+                handle,
+                parse_constant=_reject_constant,
+                object_pairs_hook=_reject_duplicate_keys,
+            )
+    except UnicodeDecodeError as exc:
+        raise DataValidationError(f"{path.name}: file is not valid UTF-8: {exc.reason}") from exc
     except json.JSONDecodeError as exc:
         raise DataValidationError(f"{path.name}: invalid JSON: {exc.msg}") from exc
     if not isinstance(raw, dict):
@@ -354,6 +372,7 @@ def load_town_hall_limits(
         raise DataValidationError(f"Town Hall limits directory not found: {limits_dir}")
 
     limits: dict[int, TownHallLimits] = {}
+    filenames_by_th: dict[int, str] = {}
     for path in sorted(limits_dir.glob("*.json")):
         raw = _read_json(path)
         _reject_unknown_keys(raw, _TH_LIMITS_KEYS, path.name)
@@ -377,6 +396,7 @@ def load_town_hall_limits(
 
         if th_level in limits:
             raise DataValidationError(f"{path.name}: duplicate Town Hall level {th_level}")
+        filenames_by_th[th_level] = path.name
         limits[th_level] = TownHallLimits(
             town_hall_level=th_level,
             buildings=parsed_buildings,
@@ -384,7 +404,21 @@ def load_town_hall_limits(
             fetched_at=fetched_at,
         )
 
-    validate_town_hall_limits(limits, buildings=buildings)
+    try:
+        validate_town_hall_limits(limits, buildings=buildings)
+    except DataValidationError as exc:
+        message = str(exc)
+        match = re.match(r"^TH(\d+)\b(.*)$", message)
+        if match:
+            filename = filenames_by_th.get(int(match.group(1)))
+            if filename is not None:
+                raise DataValidationError(f"{filename}{match.group(2)}") from exc
+        gap_match = re.search(r"got (\d+)\)$", message)
+        if gap_match:
+            filename = filenames_by_th.get(int(gap_match.group(1)))
+            if filename is not None:
+                raise DataValidationError(f"{filename}: {message}") from exc
+        raise
     return limits
 
 
