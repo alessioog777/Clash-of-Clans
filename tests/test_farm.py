@@ -145,6 +145,39 @@ def test_without_the_flag_run_never_builds_a_farm(window_config, monkeypatch):
         cli._cmd_run(args, window_config, lambda: None, lambda s: None, lambda: 0.0)
 
 
+@pytest.mark.parametrize("extra", [[], ["--dry-run"]])
+def test_with_the_flag_run_hands_the_farm_to_the_registry(window_config, monkeypatch, extra):
+    import cocbot.cli as cli
+
+    classifier = ScreenSequence()
+    built: list[tuple] = []
+
+    def wrap(village):
+        raise AssertionError("not called here")
+
+    def make_farm(config, seen, *, sleep, clock):
+        built.append((config, seen, sleep, clock))
+        return wrap
+
+    def registry(config, seen, *, sleep, farm):
+        assert farm is wrap and seen is classifier
+        raise InputError("stop")
+
+    def sleep(_s):
+        return None
+
+    def clock():
+        return 0.0
+
+    monkeypatch.setattr(cli, "make_farm", make_farm)
+    monkeypatch.setattr(cli, "_build_classifier", lambda config: classifier)
+    monkeypatch.setattr(cli, "build_registry", registry)
+    args = build_parser().parse_args(["run", "--attack", *extra])
+    with pytest.raises(InputError, match="stop"):
+        cli._cmd_run(args, window_config, lambda: None, sleep, clock)
+    assert built == [(window_config, classifier, sleep, clock)]
+
+
 def test_the_farm_wraps_the_village_handler(window_config, clock):
     wrapped = []
 
@@ -244,6 +277,53 @@ def test_no_attack_while_the_storages_are_full_or_not_read(farm_logs, resources,
     h.state.resources = replace(resources, elixir=9_499_999)
     h.tick(104.0)
     assert h.attacked == 1
+
+
+def test_an_attack_forgets_the_storages_until_the_village_confirms_new_ones(farm_logs):
+    cfg = farm_cfg(min_interval_s=0, gold_capacity=10_000_000, elixir_capacity=10_000_000)
+    h = Harness(cfg)
+    before = Resources(gold=5_000_000, elixir=5_000_000, dark_elixir=100, gems=50)
+    h.state.resources = before
+    h.tick(100.0)
+    assert h.attacked == 1
+    # The values from before the attack are gone; gems are not a storage.
+    assert h.state.resources == Resources(gems=50)
+    assert h.state.resources_at == 100.0
+    # The village has read the full storages only once: nothing is confirmed yet.
+    h.tick(102.0)
+    assert h.attacked == 1
+    assert messages(farm_logs, "farm_wait") == ["event=farm_wait why=resources_unknown"]
+    # Confirmed: full, so no second attack with the storages full.
+    h.state.resources = Resources(gold=9_900_000, elixir=9_800_000, gems=50)
+    h.tick(104.0)
+    assert h.attacked == 1
+    assert messages(farm_logs, "farm_wait")[-1] == "event=farm_wait why=storages_full"
+
+
+def test_no_attack_on_the_first_unconfirmed_read_after_an_attack(window_config, monkeypatch):
+    """With the real village routine: the attack fills the storages, and the first read
+    of the new counters is not confirmed yet. The values from before the attack must not
+    let a second attack start."""
+    import cocbot.village as village
+
+    reads = iter([dict(gold=1000, elixir=1000)] * 2)
+    monkeypatch.setattr(
+        village, "read_resources", lambda frame, counters: next(reads, dict(gold=2000, elixir=2000))
+    )
+    quiet = replace(window_config.village, collect_enabled=False)
+    routine = village.VillageRoutine(quiet, frames.shipped_layout(), ScreenSequence())
+    cfg = farm_cfg(min_interval_s=0, gold_capacity=2000, elixir_capacity=2000)
+    h = Harness(cfg)
+    h.farm = Farm(cfg, SETTLE_S, routine.run, h.attacks, h.classifier)
+    h.tick(100.0)  # read once: nothing confirmed, the farm waits
+    assert h.attacked == 0
+    h.tick(102.0)  # 1000/1000 confirmed, not full: the attack starts
+    assert h.attacked == 1
+    h.tick(104.0)  # 2000/2000 read once after the attack: not confirmed
+    h.tick(106.0)  # confirmed: full
+    h.tick(108.0)
+    assert h.attacked == 1
+    assert h.state.resources.gold == 2000 and storages_full(h.state.resources, cfg) is True
 
 
 def test_storages_full():

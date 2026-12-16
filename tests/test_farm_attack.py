@@ -8,6 +8,7 @@ from attack_rig import AttackSim, quick_classifier, shipped_attack_layout
 from cocbot.attack import Attack, AttackStatus
 from cocbot.farm import Farm
 from cocbot.farm_config import FarmConfig
+from cocbot.handlers import DryRunDevice
 from cocbot.state import GameState, Screen
 from cocbot.supervisor import TickContext
 
@@ -61,8 +62,12 @@ def test_min_troops_is_validated(config, sim, clock):
 class Run:
     """One farm on the model, ticked like the supervisor would."""
 
-    def __init__(self, config, sim, clock, *, min_troops=TROOPS, zoom_needed=3) -> None:
+    def __init__(
+        self, config, sim, clock, *, min_troops=TROOPS, zoom_needed=3, device=None
+    ) -> None:
         self.sim, self.clock = sim, clock
+        # What the farm taps through: the model itself, or a dry-run wrapper of it.
+        self.device = sim if device is None else device
         sim.zoom_needed = zoom_needed
         self.state = GameState()
         self.chores: list[float] = []
@@ -92,7 +97,7 @@ class Run:
         seen = quick_classifier().classify(frame)
         now = self.clock()
         self.state.update_screen(seen.screen, seen.score, now)
-        self.farm.handle(TickContext(self.sim, None, self.state, frame, seen, now))
+        self.farm.handle(TickContext(self.device, None, self.state, frame, seen, now))
         self.clock.sleep(2.0)
 
 
@@ -130,3 +135,24 @@ def test_an_aborted_attack_stops_the_farm(config, sim, clock):
     for _ in range(3):
         run.tick()
     assert len(run.farm.results) == 1 and sim.deployed == []
+
+
+def test_a_dry_run_stops_the_farm_before_any_input(config, sim, clock, monkeypatch):
+    """``cocbot run --attack --dry-run``: the real attack on a dry-run device logs its first
+    tap instead of sending it, and the farm stops for the rest of the run."""
+
+    def refuse(*args):
+        raise AssertionError(f"input reached the game: {args}")
+
+    for name in ("tap", "swipe", "wheel"):
+        monkeypatch.setattr(sim, name, refuse)
+    run = Run(config, sim, clock, device=DryRunDevice(sim))
+    for _ in range(3):
+        run.tick()
+    assert [r.status for r in run.farm.results] == [AttackStatus.DRY_RUN]
+    assert run.farm.stopped.startswith("attack status dry_run: dry run: ")
+    clock.sleep(5000.0)
+    for _ in range(3):
+        run.tick()
+    assert len(run.farm.results) == 1 and len(run.chores) == 6
+    assert sim.state == "village" and sim.taps == [] and sim.bad == []

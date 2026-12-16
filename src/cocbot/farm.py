@@ -13,7 +13,8 @@ when one is due:
   shows fewer than ``min_troops`` troop units is ended for free before anything is
   deployed (status ``skipped``);
 - not every storage with a configured capacity is full; a configured storage whose
-  counter was not read yet means: wait.
+  counter was not read yet means: wait. Every attack forgets the storage values, so the
+  next one waits until the village has confirmed new ones (two equal reads).
 
 The attack keeps its own tapper, budgets and screen checks; this module never taps. Any
 outcome other than ``done`` or ``skipped`` stops farming for the rest of the run. After an
@@ -24,6 +25,7 @@ supervisor deals with the screen on its next tick as with any other.
 import logging
 import time
 from collections.abc import Callable
+from dataclasses import replace
 
 from cocbot.attack import Attack, AttackResult, AttackStatus
 from cocbot.config import Config
@@ -117,6 +119,7 @@ class Farm:
     def _attack(self, ctx: TickContext) -> None:
         self.started.append(ctx.now)
         log.info(format_event("farm_attack", number=len(self.started)))
+        self._forget_storages(ctx)
         try:
             result = self._start_attack(ctx.device)
         except BotError as exc:
@@ -138,6 +141,13 @@ class Farm:
             self._stop(f"attack status {result.status.value}: {result.reason or '-'}")
             return
         self._verify_home(ctx)
+
+    @staticmethod
+    def _forget_storages(ctx: TickContext) -> None:
+        """An attack changes the storages (search fees, loot): their values from before
+        are stale. Until the village has confirmed new ones, the storage check waits."""
+        ctx.state.resources = replace(ctx.state.resources, **dict.fromkeys(STORAGE_NAMES, None))
+        ctx.state.resources_at = ctx.now
 
     def _verify_home(self, ctx: TickContext) -> None:
         """A fresh frame must show the village before anything else happens."""

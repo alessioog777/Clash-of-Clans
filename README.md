@@ -322,7 +322,8 @@ taps on "next") when all of this holds (`[farm]` in `config/default.toml`):
 - not every storage with a configured capacity (`farm.gold_capacity`,
   `elixir_capacity`, `dark_elixir_capacity`; 0 = not known) holds at least
   `farm.full_fraction` of it. While one of those counters has not been read the farm
-  waits. With all three capacities at 0 (the default) the storages are not checked: the
+  waits; every attack forgets the storage counters, so the next one waits until the
+  village has confirmed new values (two equal reads). With all three capacities at 0 (the default) the storages are not checked: the
   HUD shows no capacity the bot can read.
 
 Whether the army is ready is not read in the village: nothing there shows it without a
