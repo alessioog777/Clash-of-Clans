@@ -32,6 +32,8 @@ from cocbot.scout_cli import cmd_loot, cmd_scout
 from cocbot.screencap import decode_frame, require_label, save_png
 from cocbot.state import GameState
 from cocbot.supervisor import Supervisor
+from cocbot.troops_cli import add_parsers as add_troops_parsers
+from cocbot.troops_cli import cmd_troops
 from cocbot.village import VillageLayout, format_resources, load_village_layout, read_resources
 from cocbot.vision import TEMPLATES_DIR, ScreenClassifier, load_screens
 from cocbot.win32 import WindowApi
@@ -153,6 +155,7 @@ def build_parser() -> argparse.ArgumentParser:
     capture.add_argument("--label", default="capture", help="file name label [a-z0-9_-]")
     capture.add_argument("--out", type=Path, metavar="DIR", help="output directory")
     add_scout_parsers(commands)
+    add_troops_parsers(commands)
     return parser
 
 
@@ -416,6 +419,8 @@ def _dispatch(
         return _cmd_capture(args, config, session_factory, sleep)
     if command == "loot":
         return cmd_loot(config, _frame_for(args, config, session_factory))
+    if command == "troops":
+        return cmd_troops(config, _frame_for(args, config, session_factory))
     if command == "scout":
         # Like every command but start and run: the game must already be open.
         classifier = _build_classifier(config)

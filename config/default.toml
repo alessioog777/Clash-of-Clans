@@ -146,6 +146,11 @@ next_deadline_s = 20
 # enemy village, whose battle must be ended.
 home_timeout_s = 45
 
+[attack]
+# File with the geometry of the troop bar reader, `cocbot troops` (relative to the project
+# root).
+layout_file = "config/attack.toml"
+
 [logging]
 # Log level for the log file and the console: DEBUG, INFO, WARNING or ERROR.
 level = "INFO"

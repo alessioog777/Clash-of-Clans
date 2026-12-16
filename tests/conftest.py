@@ -19,6 +19,7 @@ DEFAULT_TOML = REPO_ROOT / "config" / "default.toml"
 SCREENS_TOML = REPO_ROOT / "config" / "screens.toml"
 VILLAGE_TOML = REPO_ROOT / "config" / "village.toml"
 SCOUT_TOML = REPO_ROOT / "config" / "scout.toml"
+ATTACK_TOML = REPO_ROOT / "config" / "attack.toml"
 
 
 @pytest.fixture(autouse=True)

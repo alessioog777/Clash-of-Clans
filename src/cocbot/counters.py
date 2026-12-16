@@ -105,31 +105,28 @@ def _similarities(patch: np.ndarray, templates: np.ndarray) -> np.ndarray:
     return ratio.max(axis=1)
 
 
+def load_glyph_template(path: Path, what: str = "digit template") -> np.ndarray:
+    """Load one glyph template (16x18, grayscale) ready for comparing with a glyph."""
+    try:
+        data = path.read_bytes()
+    except OSError as exc:
+        raise VisionError(f"cannot read {what} {path}: {exc}") from exc
+    try:
+        image = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_UNCHANGED) if data else None
+    except cv2.error:
+        image = None
+    if image is None:
+        raise VisionError(f"{what} {path} is not a readable image")
+    if image.dtype != np.uint8 or image.shape != (PATCH_H, PATCH_W):
+        raise VisionError(f"{what} {path} must be an 8-bit grayscale image of {PATCH_W}x{PATCH_H}")
+    if int(image.max()) == 0:
+        raise VisionError(f"{what} {path} is empty (all black)")
+    return _prepare(image.astype(np.float32) / 255)
+
+
 def load_digit_templates(directory: Path) -> dict[str, np.ndarray]:
     """Load ``0.png`` .. ``9.png`` (16x18, grayscale) ready for ``read_number``."""
-    templates: dict[str, np.ndarray] = {}
-    for digit in DIGITS:
-        path = directory / f"{digit}.png"
-        try:
-            data = path.read_bytes()
-        except OSError as exc:
-            raise VisionError(f"cannot read digit template {path}: {exc}") from exc
-        try:
-            image = (
-                cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_UNCHANGED) if data else None
-            )
-        except cv2.error:
-            image = None
-        if image is None:
-            raise VisionError(f"digit template {path} is not a readable image")
-        if image.dtype != np.uint8 or image.shape != (PATCH_H, PATCH_W):
-            raise VisionError(
-                f"digit template {path} must be an 8-bit grayscale image of {PATCH_W}x{PATCH_H}"
-            )
-        if int(image.max()) == 0:
-            raise VisionError(f"digit template {path} is empty (all black)")
-        templates[digit] = _prepare(image.astype(np.float32) / 255)
-    return templates
+    return {digit: load_glyph_template(directory / f"{digit}.png") for digit in DIGITS}
 
 
 def _require_digits(digits: Mapping[str, np.ndarray]) -> None:
@@ -254,6 +251,55 @@ def read_number(
     if text is None or not _evenly_spaced(glyphs, text):
         return None
     if strip.shape[1] - (glyphs[-1].x + glyphs[-1].w) > _MAX_RIGHT_SLACK:
+        return None
+    return int(text)
+
+
+def read_count(
+    strip: Frame,
+    digits: Mapping[str, np.ndarray],
+    multiplier: np.ndarray,
+    *,
+    min_score: float = 0.80,
+    min_margin: float = 0.05,
+    max_right_slack: int = _MAX_RIGHT_SLACK,
+) -> int | None:
+    """Read the count ``xN`` in ``strip`` (BGR): the multiplication sign of the game font
+    and, right-aligned behind it, a number; ``None`` when unsure.
+
+    ``multiplier`` is the template of the sign (``load_glyph_template``). The sign is not
+    skipped but required: a count whose first glyph is something else may have lost a
+    digit with it. Nothing else may be in the strip, and no glyph may touch its border.
+
+    The last digit ends at most ``max_right_slack`` pixels before the right edge of the
+    strip. A caller that knows where the count ends passes less than the narrowest digit
+    with its gap (7 pixels): a count whose last digit is hidden is then None, not a
+    shorter number.
+    """
+    _require_strip(strip)
+    _require_digits(digits)
+    glyphs = _candidates(strip)
+    if len(glyphs) < 2 or any(glyph.edge for glyph in glyphs):
+        return None
+    sign, number = glyphs[0], glyphs[1:]
+    if not _digit_sized(sign) or sign.shadow < _SHADOW_MIN_COLUMNS:
+        return None
+    names = sorted(digits)
+    scores = _similarities(
+        _prepare(sign.patch), np.stack([multiplier, *(digits[name] for name in names)])
+    )
+    if scores[0] < min_score or scores[0] - scores[1:].max() < min_margin:
+        return None
+    text = _digits_of(number, digits, min_score, min_margin)
+    if text is None or not _evenly_spaced(number, text):
+        return None
+    gap = number[0].x - (sign.x + sign.w)
+    bottoms = (sign.y + sign.h, number[0].y + number[0].h)
+    if not _GAP_INSIDE[0] <= gap <= _GAP_INSIDE[1] or abs(bottoms[0] - bottoms[1]) > (
+        _MAX_BOTTOM_SPREAD
+    ):
+        return None
+    if strip.shape[1] - (number[-1].x + number[-1].w) > max_right_slack:
         return None
     return int(text)
 

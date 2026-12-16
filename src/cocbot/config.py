@@ -119,6 +119,11 @@ class ScoutConfig:
 
 
 @dataclass(frozen=True)
+class AttackConfig:
+    layout_file: Path
+
+
+@dataclass(frozen=True)
 class LoggingConfig:
     level: str
     dir: Path
@@ -139,6 +144,7 @@ class Config:
     vision: VisionConfig
     village: VillageConfig
     scout: ScoutConfig
+    attack: AttackConfig
     logging: LoggingConfig
     root: Path
 
@@ -162,6 +168,7 @@ _SECTIONS: dict[str, type] = {
     "vision": VisionConfig,
     "village": VillageConfig,
     "scout": ScoutConfig,
+    "attack": AttackConfig,
     "logging": LoggingConfig,
 }
 
@@ -374,6 +381,10 @@ def _parse_scout(section: _Section) -> ScoutConfig:
     )
 
 
+def _parse_attack(section: _Section) -> AttackConfig:
+    return AttackConfig(layout_file=section.path("layout_file"))
+
+
 def _parse_logging(section: _Section) -> LoggingConfig:
     level = section.string("level")
     if level not in _LEVELS:
@@ -412,6 +423,7 @@ def parse_config(data: Mapping[str, object], root: Path) -> Config:
         vision=_parse_vision(section("vision")),
         village=_parse_village(section("village")),
         scout=_parse_scout(section("scout")),
+        attack=_parse_attack(section("attack")),
         logging=_parse_logging(section("logging")),
         root=root,
     )

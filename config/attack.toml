@@ -1,0 +1,116 @@
+# Geometry of the troop bar reader (`cocbot troops`). Nothing in this file is a tap point.
+#
+# All pixel values refer to frames of `frame_size`. A backend with another frame size gets
+# no troop bar reader from this file.
+frame_size = [1200, 750]
+
+[troop_bar]
+# The row of cards at the bottom of an enemy village ([x, y, w, h]): cards are searched in
+# its x range, and every card has its y and its height. Where a card is in x depends on
+# the army.
+band = [100, 641, 1000, 103]
+# Width of one card.
+card_width = 77
+# A card is found by its bottom: three rows of a light rim over two rows of dark outline.
+# `rim_row` is the first of those five rows, counted from the top of the card.
+rim_row = 98
+# The rim starts this many pixels right of the left edge of its card (rounded corner).
+rim_inset = 6
+# Shortest and longest rim of a card. The keyboard hint of Google Play Games covers its
+# right end (56 to 58 pixels were measured with the hint). Anything else that looks like
+# a rim makes the read "unclear".
+rim_length = [48, 68]
+# Allowed difference per channel between a rim row of a card and its colour in the
+# `rim_colors` of a kind. All three rows must fit.
+kind_tolerance = 10
+# The strip with the count "xN" in the header of a troop or spell card, relative to the
+# card ([x, y, w, h]). Heroes and siege machines have no count.
+count_strip = [26, 2, 49, 20]
+# The last digit of the count ends at most this many pixels before the right edge of the
+# strip (3 to 5 were measured). A lost last digit leaves 10 or more: such a count is not
+# read as a shorter one.
+count_right_slack = 7
+# Directory with the digit templates 0.png .. 9.png (below src/cocbot/assets/templates):
+# the count is written in the font and size of the village counters.
+digits_dir = "digits"
+# Template of the "x" in front of the count. A count without it is not read.
+multiplier = "troop_bar/times.png"
+# Lowest similarity of a glyph to its best template, and lowest lead over the second best.
+min_score = 0.80
+min_margin = 0.05
+# A unit picture matches with at least this normalised correlation and at most this mean
+# absolute difference per channel, searched `icon_slack` pixels around its place.
+min_icon_score = 0.90
+max_icon_diff = 14
+icon_slack = 2
+
+# The kinds of cards: `rim_colors` ([b, g, r] each) are the colours of the three rim rows,
+# top to bottom. One row alone does not tell the kinds apart: the middle row of a hero
+# card is the middle row of a spell card at about 78 % of its brightness.
+  [[troop_bar.kind]]
+  name = "troop"
+  rim_colors = [[190, 141, 98], [141, 100, 74], [144, 98, 66]]
+
+  [[troop_bar.kind]]
+  name = "spell"
+  rim_colors = [[197, 110, 109], [170, 87, 92], [159, 74, 80]]
+
+  [[troop_bar.kind]]
+  name = "siege"
+  rim_colors = [[155, 133, 66], [144, 122, 60], [148, 125, 62]]
+
+  [[troop_bar.kind]]
+  name = "hero"
+  rim_colors = [[182, 81, 88], [136, 60, 64], [153, 62, 66]]
+
+# The units the reader can name: `template` is a crop of the card art that avoids the
+# count, the level badge, the keyboard hint and everything animated; `offset` ([x, y]) is
+# its top-left corner relative to the card. A card without a matching picture is still
+# reported, with the unit "unknown". Only units that were seen on screen are listed.
+  [[troop_bar.unit]]
+  name = "archer"
+  kind = "troop"
+  template = "troop_bar/archer.png"
+  offset = [8, 23]
+
+  [[troop_bar.unit]]
+  name = "pekka"
+  kind = "troop"
+  template = "troop_bar/pekka.png"
+  offset = [8, 23]
+
+  [[troop_bar.unit]]
+  name = "wall_wrecker"
+  kind = "siege"
+  template = "troop_bar/wall_wrecker.png"
+  offset = [48, 23]
+
+  [[troop_bar.unit]]
+  name = "barbarian_king"
+  kind = "hero"
+  template = "troop_bar/barbarian_king.png"
+  offset = [8, 23]
+
+  [[troop_bar.unit]]
+  name = "archer_queen"
+  kind = "hero"
+  template = "troop_bar/archer_queen.png"
+  offset = [8, 23]
+
+  [[troop_bar.unit]]
+  name = "grand_warden"
+  kind = "hero"
+  template = "troop_bar/grand_warden.png"
+  offset = [8, 23]
+
+  [[troop_bar.unit]]
+  name = "overgrowth_spell"
+  kind = "spell"
+  template = "troop_bar/overgrowth_spell.png"
+  offset = [8, 23]
+
+  [[troop_bar.unit]]
+  name = "rage_spell"
+  kind = "spell"
+  template = "troop_bar/rage_spell.png"
+  offset = [8, 23]
