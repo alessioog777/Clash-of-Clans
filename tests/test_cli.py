@@ -360,7 +360,7 @@ def test_capture_skips_a_blank_frame_and_returns_three(project, runner, ld, adb,
     captured = capsys.readouterr()
     assert captured.out.strip().splitlines()[-1] == "saved 1 of 2 screenshot(s)"
     assert "screenshot 1/2 skipped" in captured.err
-    assert len(list(out_dir.glob("*_capture.png"))) == 1
+    assert [p.name[-18:] for p in out_dir.iterdir()] == ["_capture_00002.png"]  # only shot 2
 
 
 def test_capture_skips_a_rotated_frame_and_goes_on(project, runner, ld, adb, capsys):

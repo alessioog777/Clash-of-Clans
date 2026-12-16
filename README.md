@@ -371,6 +371,13 @@ findings drawn in to `captures/` (green: would be tapped, yellow: verified but n
 tappable, red: safe region and exclusions). That image is a full frame of your game: keep
 it out of the repository. `cocbot resources` is a single read without the two-tick rule.
 
+Saved frames are named `<UTC time with milliseconds>_<label>.png`, e.g.
+`20261216-170000-330_village.png`; an existing file is never overwritten (`_2`, `_3`, ...
+is appended instead). `cocbot capture` adds the shot number (`..._capture_00007.png`, a
+skipped shot keeps its number free), takes the shots on a fixed cadence (the sleep is the
+interval minus the time the shot took; a late shot is taken at once without a burst after
+it) and writes the PNGs on a background thread.
+
 `python -m cocbot ...` is equivalent. Global options: `--config PATH`, `-v/--verbose`.
 With the window backend `start` and `stop` act on the game window, with the emulator
 backend on the dedicated instance. Only `cocbot start` and `cocbot run` launch the game or
