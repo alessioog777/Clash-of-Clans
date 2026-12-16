@@ -39,7 +39,14 @@ def allowed(kind: str, target: str, point: Point, bar: TroopBar) -> bool:
         if kind == "spell":
             return True
         south, east = point.y > RULE.map.center.y, point.x > RULE.map.center.x
-        return distance >= 0.75 and target[:2] == ("s" if south else "n") + ("e" if east else "w")
+        # 1.5 to 2.5 tiles outside the 44 x 44 tiles buildings stand on (corners 435
+        # pixels left and right of the middle, 326 above and below it).
+        tiles = (abs(point.x - 600) / 435 + abs(point.y - 355) / 326 - 1) * 22
+        return (
+            distance >= 0.75
+            and 1.5 <= tiles <= 2.5
+            and target[:2] == ("s" if south else "n") + ("e" if east else "w")
+        )
     if kind == "end_battle":
         return contains(ENEMY_BUTTON_AREAS[SIZE]["end_battle"], point)
     if kind == "popup_close":

@@ -66,7 +66,7 @@ FULL = {
     "archer": 5,
     "rage_spell": 1,
 }
-SW = [Point(290, 450), Point(215, 375), Point(250, 415), Point(335, 485), Point(380, 515)]
+SW = [Point(271, 464), Point(183, 398), Point(227, 431), Point(315, 497), Point(358, 529)]
 
 
 def assert_clean(sim: AttackSim) -> None:
@@ -99,7 +99,7 @@ def test_a_whole_attack(cfg, sim, clock, logs):
     assert sorted(result.report.abilities) == ["archer_queen", "barbarian_king", "grand_warden"]
     assert sorted(sim.abilities) == sorted(result.report.abilities)
     # The hero first, then the line: two P.E.K.K.A on each of the five points.
-    assert sim.deployed[0] == ("barbarian_king", Point(290, 450))
+    assert sim.deployed[0] == ("barbarian_king", SW[0])
     line = [point for unit, point in sim.deployed[1:11]]
     assert line == [p for p in (SW[1], SW[2], SW[0], SW[3], SW[4]) for _ in range(2)]
     assert sim.deployed[11] == ("overgrowth_spell", Point(600, 335))
@@ -214,14 +214,14 @@ def test_when_every_edge_is_red_nothing_is_deployed_and_the_battle_is_ended_for_
 
 
 def test_a_point_that_takes_no_troop_twice_is_blocked_and_its_neighbour_used(cfg, sim, clock):
-    sim.red_points = {Point(250, 415)}
+    sim.red_points = {SW[2]}
     result = make(cfg, sim, clock).run(0, accept)
     assert result.status is AttackStatus.DONE
     assert result.report.deployed == FULL
     assert result.report.wasted == ["deploy pekka sw3"] * 2
-    assert [p for _, p in sim.deployed].count(Point(250, 415)) == 0
+    assert [p for _, p in sim.deployed].count(SW[2]) == 0
     # Its two P.E.K.K.A went to the nearest free point instead.
-    assert [point for unit, point in sim.deployed if unit == "pekka"].count(Point(280, 455)) == 2
+    assert [point for unit, point in sim.deployed if unit == "pekka"].count(Point(250, 448)) == 2
 
 
 @pytest.mark.parametrize("what", ["map", "card", "go_home", "chest", "notification_close"])

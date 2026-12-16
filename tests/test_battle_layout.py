@@ -72,15 +72,15 @@ def test_the_shipped_file(layout):
     assert (layout.inner_left, layout.inner_right) == (Point(165, 355), Point(1035, 355))
     assert tuple(layout.deploy) == EDGES
     assert layout.deploy["sw"].points == (
-        Point(290, 450),
-        Point(215, 375),
-        Point(250, 415),
-        Point(335, 485),
-        Point(380, 515),
-        Point(280, 455),
-        Point(275, 460),
+        Point(271, 464),
+        Point(183, 398),
+        Point(227, 431),
+        Point(315, 497),
+        Point(358, 529),
+        Point(250, 448),
+        Point(293, 481),
     )
-    # Only the edge the game accepted points on counts as verified.
+    # The game has accepted no point of the file yet.
     assert [edge.verified for edge in layout.deploy.values()] == [True, False, False, False]
     assert layout.spells == (Point(600, 335), Point(520, 375))
     assert (layout.card_inset, layout.card_y) == (38, 668)
@@ -89,7 +89,7 @@ def test_the_shipped_file(layout):
     assert set(RULES[SIZE].hud) <= set(layout.hud)
 
 
-def test_the_other_edges_mirror_the_verified_one(layout):
+def test_the_other_edges_mirror_the_south_west(layout):
     sw = layout.deploy["sw"].points
     assert layout.deploy["se"].points == tuple(Point(1200 - p.x, p.y) for p in sw)
     assert layout.deploy["nw"].points == tuple(Point(p.x, 710 - p.y) for p in sw)
@@ -146,13 +146,13 @@ def test_a_deploy_point_belongs_to_the_outer_band_of_its_side(layout):
             check_deploy_point(point, edge.name, SIZE)
             assert DEPLOY_BAND_MIN <= layout.map.distance(point) <= 1
     with pytest.raises(InputError, match="not on the se side"):
-        check_deploy_point(Point(290, 450), "se", SIZE)
+        check_deploy_point(Point(271, 464), "se", SIZE)
     with pytest.raises(InputError, match="too far inside"):
         check_deploy_point(Point(520, 400), "sw", SIZE)
     with pytest.raises(InputError, match="outside the map"):
         check_deploy_point(Point(150, 450), "sw", SIZE)
     with pytest.raises(InputError, match="edge must be one of"):
-        check_deploy_point(Point(290, 450), "south", SIZE)
+        check_deploy_point(Point(271, 464), "south", SIZE)
 
 
 def test_a_smaller_map_in_the_file_does_not_move_the_edge_inwards(tmp_path):
@@ -165,7 +165,7 @@ def test_a_smaller_map_in_the_file_does_not_move_the_edge_inwards(tmp_path):
     # A map whose middle is elsewhere does not turn the south-west into the south-east.
     shifted = Diamond(Point(85, 355), Point(600, 355), Point(250, 100))
     with pytest.raises(InputError, match="not on the se side"):
-        check_deploy_point(Point(290, 450), "se", SIZE, shifted)
+        check_deploy_point(Point(271, 464), "se", SIZE, shifted)
     text = SHIPPED.read_text(encoding="utf-8")
     for old, new in [
         ("left = [85, 355]", "left = [330, 355]"),
@@ -174,8 +174,8 @@ def test_a_smaller_map_in_the_file_does_not_move_the_edge_inwards(tmp_path):
         ("inner_left = [165, 355]", "inner_left = [400, 355]"),
         ("inner_right = [1035, 355]", "inner_right = [800, 355]"),
         (
-            "points = [[290, 450], [215, 375], [250, 415], [335, 485], [380, 515], "
-            "[280, 455], [275, 460]]",
+            "points = [[271, 464], [183, 398], [227, 431], [315, 497], [358, 529], "
+            "[250, 448], [293, 481]]",
             "points = [[480, 440], [470, 430]]",
         ),
     ]:
@@ -235,11 +235,15 @@ def test_a_button_cannot_be_moved_out_of_its_area():
 @pytest.mark.parametrize(
     ("old", "new", "message"),
     [
-        ("[290, 450]", "[550, 400]", "too far inside"),
-        ("[290, 450]", "[80, 590]", "outside the map"),
-        ("[290, 450]", "[500, 600]", "HUD area"),
-        ("[290, 450]", "[910, 450]", "not on the sw side"),
-        ("[290, 450], [215, 375]", "[290, 450], [290, 450]", "listed twice"),
+        ("[271, 464]", "[550, 400]", "too far inside"),
+        ("[271, 464]", "[80, 590]", "outside the map"),
+        ("[271, 464]", "[500, 600]", "HUD area"),
+        ("[271, 464]", "[929, 464]", "not on the sw side"),
+        # The point of the earlier file that the game refused on a village built out to
+        # its edge, and one on the edge of the map.
+        ("[271, 464]", "[290, 450]", "too close to the buildings"),
+        ("[271, 464]", "[125, 370]", "too close to the edge of the map"),
+        ("[271, 464], [183, 398]", "[271, 464], [271, 464]", "listed twice"),
         ("points = [[600, 335], [520, 375]]", "points = [[1150, 430]]", "outside the map"),
         ("points = [[600, 335], [520, 375]]", "points = [[500, 600]]", "HUD area"),
         ("points = [[600, 335], [520, 375]]", "points = [[600, 680]]", "HUD area"),
@@ -258,7 +262,7 @@ def test_a_button_cannot_be_moved_out_of_its_area():
         ("left = [85, 355]", "left = [40, 355]", "larger than the map"),
         ("top = [600, 0]", "top = [600, 400]", "below the top corner"),
         ('edge = "ne"', 'edge = "sw"', "once"),
-        ("verified = true", 'verified = "yes"', "true or false"),
+        ("verified = false", 'verified = "yes"', "true or false"),
         ('name = "chest"', 'name = "shop"', "name must be one of"),
         ("[cards]", "[cards]\nextra = 1", "unknown key"),
     ],
@@ -289,7 +293,7 @@ def test_the_file_can_add_hud_areas_but_not_remove_one(tmp_path, layout):
     assert load_battle_layout(emptied, SIZE).hud == layout.hud
     with pytest.raises(VisionError, match="HUD area"):
         load_battle_layout(
-            edited(tmp_path, "forbidden = [", "forbidden = [\n  [200, 360, 40, 40],"), SIZE
+            edited(tmp_path, "forbidden = [", "forbidden = [\n  [170, 385, 30, 30],"), SIZE
         )
 
 

@@ -34,8 +34,19 @@ BUTTON_SCREENS: Mapping[str, Screen] = {
 BUTTON_NAMES = tuple(BUTTON_SCREENS)
 EDGES = ("sw", "se", "nw", "ne")
 # A deploy point lies at least this far out, 0 being the middle of the map and 1 its
-# edge (the accepted points lie between 0.80 and 0.93).
+# edge (the shipped points lie between 0.90 and 0.96).
 DEPLOY_BAND_MIN = 0.75
+# The area buildings can stand on is 44 by 44 tiles: its edge lies 22 tiles from the
+# middle. Around it runs a border of about three tiles on which only troops are put. The
+# game refuses a troop inside the red outline it draws about one tile around the
+# buildings, so on a village built out to its edge every point less than about one tile
+# outside that edge is refused (measured: points 0 to 0.9 tiles out were refused on such
+# a village, 1.5 tiles out were taken). A deploy point therefore lies this many tiles
+# outside the edge of the buildings: far enough from the red outline, not on the edge of
+# the map.
+BUILDABLE_TILES = 22
+DEPLOY_TILES_MIN = 1.5
+DEPLOY_TILES_MAX = 2.5
 MAX_POINTS = 40
 
 
@@ -65,6 +76,9 @@ class FrameRules:
     """What is fixed for one frame size."""
 
     map: Diamond  # the largest map the file may describe
+    # The area buildings can stand on, zoomed out as far as it goes (one tile is 19.8
+    # pixels wide and 14.8 high): its corners lie BUILDABLE_TILES tiles from the middle.
+    buildable: Diamond
     hud: tuple[Region, ...]
     troop_bar: Region
     buttons: Mapping[str, Region]
@@ -73,6 +87,7 @@ class FrameRules:
 RULES: Mapping[Size, FrameRules] = {
     Size(1200, 750): FrameRules(
         map=Diamond(Point(85, 355), Point(1135, 355), Point(600, 0)),
+        buildable=Diamond(Point(165, 355), Point(1035, 355), Point(600, 29)),
         hud=(
             Region(0, 0, 270, 170),
             Region(940, 0, 260, 140),
@@ -170,8 +185,10 @@ def check_deploy_point(
     hud: tuple[Region, ...] = (),
 ) -> None:
     """Raise ``InputError`` unless ``point`` is a map point in the outer band of the
-    quarter of the map that ``edge`` names. Band and quarter are those of the map the
-    code knows: a smaller map in the file (``diamond``) cannot move the edge inwards."""
+    quarter of the map that ``edge`` names, between ``DEPLOY_TILES_MIN`` and
+    ``DEPLOY_TILES_MAX`` tiles outside the area buildings can stand on. Band, quarter and
+    that area are those the code knows: a smaller map in the file (``diamond``) cannot
+    move the edge inwards."""
     if edge not in EDGES:
         raise InputError(f"deploy edge must be one of {', '.join(EDGES)}, got {edge!r}")
     check_map_point(point, size, diamond, hud)
@@ -179,12 +196,28 @@ def check_deploy_point(
     center = shape.center
     south, east = point.y > center.y, point.x > center.x
     west, north = point.x < center.x, point.y < center.y
+    where = f"deploy point ({point.x}, {point.y})"
     if not ((south if edge[0] == "s" else north) and (east if edge[1] == "e" else west)):
-        raise InputError(f"deploy point ({point.x}, {point.y}) is not on the {edge} side")
+        raise InputError(f"{where} is not on the {edge} side")
     if shape.distance(point) < DEPLOY_BAND_MIN:
+        raise InputError(f"{where} is too far inside the map for an edge point")
+    tiles = tiles_outside(point, size)
+    if tiles < DEPLOY_TILES_MIN:
         raise InputError(
-            f"deploy point ({point.x}, {point.y}) is too far inside the map for an edge point"
+            f"{where} lies {tiles:.1f} tiles outside the buildings, less than "
+            f"{DEPLOY_TILES_MIN:g}: too close to the buildings"
         )
+    if tiles > DEPLOY_TILES_MAX:
+        raise InputError(
+            f"{where} lies {tiles:.1f} tiles outside the buildings, more than "
+            f"{DEPLOY_TILES_MAX:g}: too close to the edge of the map"
+        )
+
+
+def tiles_outside(point: Point, size: Size) -> float:
+    """How many tiles ``point`` lies outside the area buildings can stand on (negative:
+    inside it), measured across the nearest side of that area."""
+    return (_rules(size).buildable.distance(point) - 1) * BUILDABLE_TILES
 
 
 def card_tap_point(layout: BattleLayout, card: Region) -> Point:

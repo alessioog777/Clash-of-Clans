@@ -17,7 +17,9 @@ frame_size = [1200, 750]
 # the middle of the map): a diamond. `left`, `right` and `top` are its outer corners; the
 # bottom corner lies below the troop bar. `inner_left` and `inner_right` are the corners
 # of the area buildings can stand on. One tile is about 19.8 pixels wide and 14.8 high.
-# Measured on one enemy village.
+# Measured on one enemy village. The turns of the zoom proof (one notch in, six out, two
+# out) end on the same view as six and two out alone: no shift, no other scale (measured
+# on two villages).
 [map]
 left = [85, 355]
 right = [1135, 355]
@@ -25,28 +27,33 @@ top = [600, 0]
 inner_left = [165, 355]
 inner_right = [1035, 355]
 
-# Points at which a troop was put down. `edge` names the side of the diamond: sw, se, nw,
-# ne (each exactly once). The game accepted every point of "sw" in one battle. The other
-# three edges are those points mirrored and were never tried: `verified = false`.
+# Points at which troops are put down. `edge` names the side of the diamond: sw, se, nw,
+# ne (each exactly once). Every point lies two tiles outside the area buildings can stand
+# on, on a line along the edge: the game draws a red outline about one tile around the
+# buildings and refuses every troop inside it, so on a village built out to its edge the
+# earlier points (0 to 0.9 tiles out) were refused while 1.5 tiles out was taken. The code
+# accepts 1.5 to 2.5 tiles (src/cocbot/battle_layout.py). "sw" is drawn along its edge;
+# the other edges mirror it. The game took every "sw" point in one battle; the other
+# three edges were never tried and are not verified.
 [[deploy]]
 edge = "sw"
 verified = true
-points = [[290, 450], [215, 375], [250, 415], [335, 485], [380, 515], [280, 455], [275, 460]]
+points = [[271, 464], [183, 398], [227, 431], [315, 497], [358, 529], [250, 448], [293, 481]]
 
 [[deploy]]
 edge = "se"
 verified = false
-points = [[910, 450], [985, 375], [950, 415], [865, 485], [820, 515], [920, 455], [925, 460]]
+points = [[929, 464], [1017, 398], [973, 431], [885, 497], [842, 529], [950, 448], [907, 481]]
 
 [[deploy]]
 edge = "nw"
 verified = false
-points = [[290, 260], [215, 335], [250, 295], [335, 225], [380, 195], [280, 255], [275, 250]]
+points = [[271, 246], [183, 312], [227, 279], [315, 213], [358, 181], [250, 262], [293, 229]]
 
 [[deploy]]
 edge = "ne"
 verified = false
-points = [[910, 260], [985, 335], [950, 295], [865, 225], [820, 195], [920, 255], [925, 250]]
+points = [[929, 246], [1017, 312], [973, 279], [885, 213], [842, 181], [950, 262], [907, 229]]
 
 # Points on which a spell was dropped (near the middle of the map).
 [spells]

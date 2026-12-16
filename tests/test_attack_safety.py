@@ -66,7 +66,7 @@ def test_a_troop_is_put_down_only_while_its_card_is_the_selected_one():
     assert not tapper.deploy("archer", "sw", 1).sent
     assert not tapper.spell("pekka", 1).sent  # a troop is no spell
     assert tapper.deploy("pekka", "sw", 1).sent
-    assert device.sent == [("tap", Point(290, 450))]
+    assert device.sent == [("tap", Point(271, 464))]
     assert tapper.committed
 
 

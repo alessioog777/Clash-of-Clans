@@ -266,7 +266,12 @@ One call makes one attack and is a command of its own; it is not part of `cocbot
   one notch in and six out must each move the picture (the game takes the wheel; a
   village can arrive zoomed out already), two more out must not (it is at its limit). If
   that or the troop bar cannot be established, the battle is ended while that is still
-  free.
+  free. Measured live on two villages: the notch in and the turn out end on the same view
+  as six and two notches out alone (shift below 0.05 pixels, same scale).
+- The deploy points of `config/battle.toml` lie two tiles outside the area buildings can
+  stand on; the code accepts 1.5 to 2.5 tiles. The game refuses troops inside a red
+  outline about one tile around the buildings, so on a village built out to its edge the
+  earlier points (1.2 tiles inside to 0.9 tiles outside that area) were all refused.
 - Every input goes through one tapper (`attack_tap.py`). It takes a fresh frame and a
   second look, sends nothing unless the frame is a battle screen at full brightness (the
   reward popup dims it: the routine waits and never taps it) with no dialog or window
@@ -295,8 +300,9 @@ One call makes one attack and is a command of its own; it is not part of `cocbot
   match of that one icon (score 0.8 instead of 0.9, difference 22 instead of 10).
 - Not verified yet: the edges `se`, `nw` and `ne` (mirrored from `sw`), armies other
   than the one of the recorded battles, the elixir value on light scenery, the claim
-  button of the star bonus window (recorded frames only) and the notch in of the zoom
-  proof (only turns out were sent to the game so far).
+  button of the star bonus window (recorded frames only), the two-tile deploy points on
+  a village built out to its edge (only a recorded frame; one battle took all `sw`
+  points on a village with an empty border) and the edge of the map (not measured).
 - Known gap: a reward popup that opens in the few tens of milliseconds between the last
   look and the input is not seen. Card taps lie below its three reward cards; most
   deploy points and both spell points lie on them.

@@ -62,7 +62,7 @@ def running_battle(sim: AttackSim, battle_clock: float) -> None:
     sim._arrive()
     sim.card("barbarian_king").state = CardState.DEPLOYED
     sim.card("pekka").count, sim.card("pekka").state = 0, CardState.EMPTY
-    sim.deployed = [("barbarian_king", Point(290, 450))] + [("pekka", Point(215, 375))] * 11
+    sim.deployed = [("barbarian_king", Point(271, 464))] + [("pekka", Point(183, 398))] * 11
     sim._battle_clock = battle_clock
     sim._changed()
 
@@ -236,7 +236,7 @@ def test_the_edge_is_not_changed_once_a_unit_is_out(cfg, sim, clock, logs):
     result = make(cfg, sim, clock).run(0, accept)
     assert sim.bad == [] and result.home
     troops = [(unit, point) for unit, point in sim.deployed if "spell" not in unit]
-    assert troops == [("barbarian_king", Point(290, 450))]
+    assert troops == [("barbarian_king", Point(271, 464))]
     assert events(logs, "attack_next_edge") == []
     # Every map tap for a troop stayed on the south-west side.
     assert all(sim.edge_of(p) == "sw" for p in sim.map_taps if p not in (Point(600, 335),))
