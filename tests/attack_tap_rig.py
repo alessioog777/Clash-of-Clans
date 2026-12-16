@@ -1,0 +1,145 @@
+"""Helpers of the tapper tests: a device that shows given frames, bars, forged layouts."""
+
+import random
+
+import attack_rig
+import battle_frames
+import frames
+from attack_rig import army, put_counters, quick_classifier, shipped_attack_layout
+from fakes import FakeClock
+
+from cocbot.attack_tap import AttackTapper
+from cocbot.geometry import Frame, Point, Region
+from cocbot.troop_bar import CardState, Slot, TroopBar, read_troop_bar
+
+SIZE = frames.SIZE
+SCENES = {
+    "go_home": battle_frames.result_frame(),
+    "notification_close": battle_frames.notification_frame(),
+    "star_bonus_claim": battle_frames.star_bonus_frame(),
+    "chest": battle_frames.chest_frame(),
+    "chest_continue": battle_frames.chest_reward_frame(),
+}
+
+
+class Recorder:
+    """``Device`` that shows ``shots`` in turn (the last one again and again)."""
+
+    def __init__(self, *shots: Frame) -> None:
+        self.size = SIZE
+        self.shots = list(shots)
+        self.sent: list[tuple[str, Point]] = []
+
+    def screenshot(self) -> Frame:
+        return (self.shots.pop(0) if len(self.shots) > 1 else self.shots[0]).copy()
+
+    def tap(self, point: Point) -> None:
+        self.sent.append(("tap", point))
+
+    def wheel(self, point: Point, notches: int) -> None:
+        self.sent.append((f"wheel{notches}", point))
+
+    def swipe(self, start: Point, end: Point, duration_ms: int = 300) -> None:
+        raise AssertionError("the attack routine never swipes")
+
+
+class Fooled:
+    """A classifier that does not notice the dark: it answers as for the lit ``frame``."""
+
+    has_definitions = True
+
+    def __init__(self, frame: Frame) -> None:
+        self._seen = quick_classifier().classify(frame)
+
+    def classify(self, frame: Frame):
+        return self._seen
+
+    def shows(self, frame: Frame, screens) -> bool:
+        return self._seen.screen in screens
+
+
+def every_input(tapper: AttackTapper, unit: str, rng: random.Random | None = None) -> list:
+    """Every input the tapper has, for ``unit`` (edge and point at random with ``rng``)."""
+    edge = "sw" if rng is None else rng.choice(["sw", "se", "nw", "ne"])
+    point = 1 if rng is None else rng.randrange(1, 8)
+    spell = 1 if rng is None else rng.randrange(1, 3)
+    notches = -6 if rng is None else rng.choice([-6, -2])
+    return [
+        lambda: tapper.card(unit),
+        lambda: tapper.ability(unit),
+        lambda: tapper.deploy(unit, edge, point),
+        lambda: tapper.spell(unit, spell),
+        lambda: tapper.zoom(notches),
+        tapper.end_battle,
+        tapper.popup_close,
+        *(lambda name=name: tapper.button(name) for name in SCENES),
+    ]
+
+
+def bar_of(cards=None) -> TroopBar:
+    slots = [
+        Slot(i, Region(c.x, 641, 77, 103), c.kind, c.unit, c.count, c.state)
+        for i, c in enumerate(cards or army(), start=1)
+    ]
+    return TroopBar(tuple(slots))
+
+
+def with_state(
+    unit: str, state: CardState = CardState.SELECTED, count: int | None = None
+) -> TroopBar:
+    cards = army()
+    for card in cards:
+        if card.unit == unit:
+            card.state = state
+            card.count = card.count if count is None else count
+    return bar_of(cards)
+
+
+def enemy(label: str = "scout") -> Frame:
+    return attack_rig._enemy("e1", label, 3)
+
+
+def tapper_for(device, bar: TroopBar | None, clock=None, layout=None, classifier=None):
+    tapper = AttackTapper(
+        device,
+        classifier or quick_classifier(),
+        layout or shipped_attack_layout(),
+        lambda frame: bar,
+        clock or FakeClock(),
+        0.3,
+    )
+    tapper.reference = bar_of()
+    return tapper
+
+
+def real_bar_frame(selected: str | None = None) -> Frame:
+    frame = put_counters(frames.bar_frame(1))
+    if selected is not None:
+        x = dict(frames.ARMY)[selected]
+        frames.put_state_card(frame, f"{selected}_selected", x)
+    return frame
+
+
+def real_tapper(device) -> AttackTapper:
+    layout = shipped_attack_layout()
+    tapper = AttackTapper(
+        device,
+        quick_classifier(),
+        layout,
+        lambda frame: read_troop_bar(frame, layout.bar),
+        FakeClock(),
+        0.3,
+    )
+    tapper.reference = read_troop_bar(real_bar_frame(), layout.bar)
+    return tapper
+
+
+FRAMES = [
+    enemy("scout"),
+    enemy("battle"),
+    enemy("surrender"),
+    attack_rig._popup("e1", "surrender", 3, False),
+    *SCENES.values(),
+    frames.popup_frame(),
+    frames.village_frame(),
+]

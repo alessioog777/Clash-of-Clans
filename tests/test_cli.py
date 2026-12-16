@@ -285,7 +285,7 @@ def test_parser_knows_all_commands():
     ):
         assert parser.parse_args(argv).command == argv[0]
     with pytest.raises(SystemExit):
-        parser.parse_args(["attack"])
+        parser.parse_args(["surrender"])
     assert parser.parse_args(["run"]).max_ticks is None
     assert parser.parse_args(["capture", "--interval", "1", "--count", "2"]).label == "capture"
     for incomplete in (["capture", "--interval", "1"], ["capture", "--count", "2"]):

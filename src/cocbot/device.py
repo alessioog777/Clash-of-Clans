@@ -15,6 +15,8 @@ log = logging.getLogger(__name__)
 
 MIN_SWIPE_MS = 50
 MAX_SWIPE_MS = 5000
+# More notches than this in one call are a mistake: six zoom an enemy village out fully.
+MAX_WHEEL_NOTCHES = 10
 _PACKAGE_RE = re.compile(r"[A-Za-z0-9_.]+")
 
 
@@ -30,9 +32,12 @@ class Device(Protocol):
 
     def swipe(self, start: Point, end: Point, duration_ms: int = 300) -> None: ...
 
+    def wheel(self, point: Point, notches: int) -> None: ...
+
 
 def sends_input(device: object) -> bool:
-    """False for a dry-run device, whose taps and swipes are logged instead of sent."""
+    """False for a dry-run device, whose taps, swipes and wheel turns are logged instead
+    of sent."""
     return not getattr(device, "dry_run", False)
 
 
@@ -44,6 +49,20 @@ def require_swipe(start: Point, end: Point, duration_ms: int, size: Size) -> Non
         raise InputError(
             f"swipe duration must be an integer between {MIN_SWIPE_MS} and {MAX_SWIPE_MS} ms, "
             f"got {duration_ms!r}"
+        )
+
+
+def require_wheel(point: Point, notches: int, size: Size) -> None:
+    """Raise ``InputError`` unless the wheel turn is over the screen and of a sane size.
+
+    ``notches`` counts wheel notches: negative turns the wheel towards the user (the game
+    zooms out), positive away from the user (it zooms in).
+    """
+    require_point(point, size)
+    if type(notches) is not int or notches == 0 or abs(notches) > MAX_WHEEL_NOTCHES:
+        raise InputError(
+            f"wheel notches must be a non-zero integer between -{MAX_WHEEL_NOTCHES} and "
+            f"{MAX_WHEEL_NOTCHES}, got {notches!r}"
         )
 
 
@@ -106,6 +125,11 @@ class AdbDevice:
         self._adb.shell(
             "input", "swipe", str(start.x), str(start.y), str(end.x), str(end.y), str(duration_ms)
         )
+
+    def wheel(self, point: Point, notches: int) -> None:
+        """Not available: adb has no mouse wheel. Refused after the usual validation."""
+        require_wheel(point, notches, self.size)
+        raise InputError("the adb backend cannot turn a mouse wheel; use the window backend")
 
     def is_package_installed(self, package: str) -> bool:
         if not isinstance(package, str) or not _PACKAGE_RE.fullmatch(package):

@@ -189,6 +189,13 @@ class ScoutError(BotError):
     exit_code = 3
 
 
+class AttackError(BotError):
+    """The attack routine refused an input: unknown target, point outside its area or a
+    budget of the run used up."""
+
+    exit_code = 3
+
+
 class InputBusyError(BotError):
     """Another cocbot process holds the input lock of the game."""
 

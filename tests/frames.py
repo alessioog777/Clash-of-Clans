@@ -351,6 +351,23 @@ def troop_card(unit: str) -> Frame:
     return data(f"troop_bar/{unit}.png")
 
 
+# Cards a battle has changed (tests/data/troop_bar/states/<unit>_<state>.png, 86x140): the
+# crop starts this far left of and above the place of the untouched card, because a
+# selected or deployed card is drawn larger.
+STATE_CARD_OFFSET = Point(4, 31)
+
+
+def state_card(name: str) -> Frame:
+    return data(f"troop_bar/states/{name}.png")
+
+
+def put_state_card(frame: Frame, name: str | Frame, x: int) -> Frame:
+    """Paste a changed card so that the place of its untouched card starts at ``x``."""
+    image = state_card(name) if isinstance(name, str) else name
+    put(frame, image, Point(x - STATE_CARD_OFFSET.x, CARD_TOP - STATE_CARD_OFFSET.y))
+    return frame
+
+
 def put_cards(frame: Frame, cards: Sequence[tuple[str | Frame, int]] = ARMY) -> Frame:
     """Paste cards (a unit name or an image, and the x of the left edge) into ``frame``."""
     for card, x in cards:

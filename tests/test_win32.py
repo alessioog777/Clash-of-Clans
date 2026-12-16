@@ -30,6 +30,28 @@ def test_mouse_coordinates_are_packed_as_client_pixels(point, expected):
     assert win32._lparam(point) == expected
 
 
+@pytest.mark.parametrize(
+    ("delta", "expected"),
+    [(120, 0x00780000), (-120, 0xFF880000), (240, 0x00F00000), (-32768, 0x80000000)],
+)
+def test_the_wheel_distance_is_the_signed_high_word(delta, expected):
+    assert win32._wheel_wparam(delta) == expected
+
+
+@pytest.mark.parametrize("delta", [0, 32768, -32769, 120.0, True, "120", None])
+def test_a_bad_wheel_distance_is_rejected(delta):
+    with pytest.raises(ValueError, match="wheel delta"):
+        win32._wheel_wparam(delta)
+
+
+@pytest.mark.parametrize(
+    ("x", "y", "expected"),
+    [(0, 0, 0), (700, 400, (400 << 16) | 700), (-1920, -8, 0xFFF8F880), (70000, 5, 0x00051170)],
+)
+def test_wheel_coordinates_are_packed_as_screen_pixels(x, y, expected):
+    assert win32._screen_lparam(x, y) == expected
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="needs the Win32 API")
 def test_finding_a_class_that_does_not_exist_returns_nothing():
     api = win32.Win32Api()

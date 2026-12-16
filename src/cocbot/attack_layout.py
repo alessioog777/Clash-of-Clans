@@ -1,0 +1,199 @@
+"""Everything the attack routine may touch, and the areas no configuration can move.
+
+``AttackLayout`` bundles the files of an attack: the battle geometry
+(``config/battle.toml``), the "end battle" button of the scout layout, the troop bar
+geometry and the plan. On top of the rules of ``battle_layout`` this module fixes, per
+frame size and in code:
+
+* the part of a card that is tapped: the upper middle, never the lower third with the
+  green swap and release buttons (``CARD_ZONE``);
+* the one point over which the mouse wheel is turned and the two turns that exist;
+* the area in which the close button of a news popup may be tapped.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+from cocbot.attack_plan import Action, AttackPlan, load_attack_plan
+from cocbot.battle_layout import (
+    BattleLayout,
+    card_tap_point,
+    check_map_point,
+    contains,
+    load_battle_layout,
+)
+from cocbot.battle_result import ResultTemplates, load_result_templates
+from cocbot.config import Config
+from cocbot.errors import AttackError, InputError, VisionError
+from cocbot.geometry import Frame, Point, Region, Size
+from cocbot.scout_layout import Button as ScoutButton
+from cocbot.scout_layout import ScoutLayout, check_button, load_scout_layout
+from cocbot.troop_bar import TroopBarLayout, load_troop_bar_layout
+
+
+@dataclass(frozen=True)
+class CardZone:
+    """Where a card is tapped: columns relative to its left edge, rows of the frame."""
+
+    left: int
+    right: int
+    top: int
+    bottom: int
+
+
+# The art of a card, above the level badge and the green buttons (which start at about
+# y 700 in a 1200x750 frame) and below the count in its header.
+CARD_ZONES: Mapping[Size, CardZone] = {Size(1200, 750): CardZone(20, 57, 655, 688)}
+CARD_WIDTH = 77
+# The wheel is turned over the middle of the map. One notch towards the map first: the
+# view has to move, which shows that the game takes the wheel at all (a village can
+# arrive zoomed out already, and then nothing else would move). Six notches zoom an
+# enemy village out as far as it goes, two more are the test that nothing moves any
+# further.
+ZOOM_POINTS: Mapping[Size, Point] = {Size(1200, 750): Point(600, 330)}
+ZOOM_IN_NOTCHES = 1
+ZOOM_OUT_NOTCHES = -6
+ZOOM_TEST_NOTCHES = -2
+ZOOM_NOTCHES = (ZOOM_IN_NOTCHES, ZOOM_OUT_NOTCHES, ZOOM_TEST_NOTCHES)
+# The part of the map that tells whether the view moved (no HUD, no troop bar), the
+# factor it is shrunk by, and the mean difference of two such pictures (0..255) above
+# which the view has changed. Measured: 2 and less between frames of a resting view
+# during the countdown, 9.5 for a zoom step of 1 %.
+ZOOM_PROBES: Mapping[Size, Region] = {Size(1200, 750): Region(280, 60, 720, 500)}
+ZOOM_SHRINK = 4
+ZOOM_MOVED = 5.0
+# The red X of a news or offer window over the village.
+POPUP_CLOSE_AREAS: Mapping[Size, Region] = {Size(1200, 750): Region(640, 40, 500, 320)}
+
+
+@dataclass(frozen=True)
+class AttackLayout:
+    battle: BattleLayout
+    end_battle: ScoutButton
+    scout_forbidden: tuple[Region, ...]
+    bar: TroopBarLayout
+    plan: AttackPlan
+    result: ResultTemplates
+    size: Size
+
+
+def check_card_tap(point: Point, card: Region, size: Size) -> None:
+    """Raise ``AttackError`` unless ``point`` lies in the upper middle of ``card``."""
+    zone = CARD_ZONES.get(size)
+    if zone is None:
+        raise AttackError(f"no card zone is known for {size} frames: no card is tapped")
+    if not (
+        card.x + zone.left <= point.x <= card.x + zone.right and zone.top <= point.y <= zone.bottom
+    ):
+        raise AttackError(
+            f"card tap ({point.x}, {point.y}) is outside the upper middle of the card at {card.x}"
+        )
+
+
+def card_point(layout: AttackLayout, card: Region) -> Point:
+    """The tap point of the card with the rect ``card``, checked against every rule."""
+    try:
+        point = card_tap_point(layout.battle, card)
+    except InputError as exc:
+        raise AttackError(str(exc)) from exc
+    check_card_tap(point, card, layout.size)
+    return point
+
+
+def zoom_point(layout: AttackLayout) -> Point:
+    """The point of the wheel turn: map, and nothing else."""
+    point = ZOOM_POINTS.get(layout.size)
+    if point is None:
+        raise AttackError(f"no zoom point is known for {layout.size} frames")
+    try:
+        check_map_point(point, layout.size, layout.battle.map, layout.battle.hud)
+    except InputError as exc:
+        raise AttackError(str(exc)) from exc
+    return point
+
+
+def check_popup_close(point: Point, size: Size) -> None:
+    area = POPUP_CLOSE_AREAS.get(size)
+    if area is None or not contains(area, point):
+        raise AttackError(
+            f"popup close ({point.x}, {point.y}) is outside the area of a close button"
+        )
+
+
+def view_signature(frame: Frame, size: Size) -> np.ndarray | None:
+    """A small grey picture of the map area of ``frame``; None for an unknown frame size."""
+    probe = ZOOM_PROBES.get(size)
+    if probe is None or frame.shape[:2] != (size.height, size.width):
+        return None
+    grey = probe.crop(frame).astype(np.float32).mean(axis=2)
+    rows, cols = grey.shape[0] // ZOOM_SHRINK, grey.shape[1] // ZOOM_SHRINK
+    blocks = grey[: rows * ZOOM_SHRINK, : cols * ZOOM_SHRINK]
+    return blocks.reshape(rows, ZOOM_SHRINK, cols, ZOOM_SHRINK).mean(axis=(1, 3))
+
+
+def view_moved(before: np.ndarray | None, after: np.ndarray | None) -> bool | None:
+    """Whether the view of the map changed between two signatures; None when unknown."""
+    if before is None or after is None or before.shape != after.shape:
+        return None
+    return float(np.abs(before - after).mean()) > ZOOM_MOVED
+
+
+def _check_plan(plan: AttackPlan, battle: BattleLayout, bar: TroopBarLayout, where: Path) -> None:
+    units = {icon.unit for icon in bar.icons}
+    edge_points = min(len(edge.points) for edge in battle.deploy.values())
+    for number, step in enumerate(plan.steps, start=1):
+        if step.unit not in units:
+            raise VisionError(f"{where}: step {number}: unknown unit {step.unit!r}")
+        limit = len(battle.spells) if step.action is Action.SPELL else edge_points
+        if any(point > limit for point in step.points):
+            raise VisionError(
+                f"{where}: step {number} {step.unit!r}: the battle layout has only "
+                f"{limit} such point(s)"
+            )
+
+
+def build_attack_layout(
+    battle: BattleLayout,
+    scout: ScoutLayout,
+    bar: TroopBarLayout,
+    plan: AttackPlan,
+    result: ResultTemplates,
+    where: Path = Path("attack plan"),
+) -> AttackLayout:
+    """Bundle the already loaded parts; raises ``VisionError`` when they do not fit."""
+    if not battle.size == scout.size == bar.size:
+        raise VisionError("the layouts of an attack are for different frame sizes")
+    size = battle.size
+    if size not in CARD_ZONES or size not in ZOOM_POINTS or size not in ZOOM_PROBES:
+        raise VisionError(f"no attack geometry is known for {size} frames")
+    end_battle = scout.buttons["end_battle"]
+    try:
+        check_button(end_battle, scout.forbidden, size)
+    except Exception as exc:
+        raise VisionError(str(exc)) from exc
+    _check_plan(plan, battle, bar, where)
+    layout = AttackLayout(battle, end_battle, scout.forbidden, bar, plan, result, size)
+    try:
+        zoom_point(layout)
+        # The card tap of the file, on a card at the left end of the bar: a file the
+        # tapper would refuse in the battle is refused before the search is paid for.
+        card_point(layout, Region(bar.band.x, bar.band.y, CARD_WIDTH, bar.band.h))
+    except AttackError as exc:
+        raise VisionError(f"battle layout: {exc}") from exc
+    return layout
+
+
+def load_attack_layout(config: Config, templates_dir: Path) -> AttackLayout:
+    """Load every file of an attack for the frame size of ``config``."""
+    size = config.size
+    battle = load_battle_layout(config.attack.battle_file, size)
+    scout = load_scout_layout(config.scout.layout_file, templates_dir, size)
+    bar = load_troop_bar_layout(config.attack.layout_file, templates_dir, size)
+    if battle is None or scout is None or bar is None:
+        raise VisionError(f"the layout files of an attack do not fit {size} frames")
+    plan = load_attack_plan(config.attack.plan_file)
+    result = load_result_templates(templates_dir)
+    return build_attack_layout(battle, scout, bar, plan, result, config.attack.plan_file)

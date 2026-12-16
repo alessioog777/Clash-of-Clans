@@ -51,14 +51,22 @@ _FATAL = (
 # Screens that must not last: an endless loading screen, a reload that does not work or a
 # popup that does not close.
 _TRANSIENT_SCREENS = (Screen.LOADING, Screen.DISCONNECTED, Screen.POPUP)
-# Screens of the attack search. This loop has no routine for them yet (only `cocbot scout`
-# walks through them): a game that sits on one of them counts as an unknown screen.
+# Screens of the attack search and of a battle. This loop has no routine for them (only
+# `cocbot scout` walks through the first five): a game that sits on one of them counts as
+# an unknown screen, and nothing on them is ever tapped from here.
 _UNATTENDED_SCREENS = (
     Screen.ATTACK_MENU,
     Screen.ARMY_WINDOW,
     Screen.ATTACK_SEARCH,
     Screen.SCOUT,
     Screen.BATTLE,
+    Screen.BATTLE_ACTIVE,
+    Screen.REWARD_POPUP,
+    Screen.BATTLE_RESULT,
+    Screen.NOTIFICATION_POPUP,
+    Screen.STAR_BONUS,
+    Screen.BONUS_CHEST,
+    Screen.CHEST_REWARD,
 )
 
 

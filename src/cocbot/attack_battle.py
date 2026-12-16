@@ -1,0 +1,384 @@
+"""A battle by the plan: read the troop bar, zoom out, deploy, spells, abilities.
+
+``Battle.fight`` starts on the enemy village the scout routine accepted:
+
+1. read the troop bar until two reads agree: the cards, by unit, of this battle;
+2. zoom out as far as it goes (the edge of the map is not on screen before) and prove it:
+   a notch in and the turn out must each move the view (the game takes the wheel), two
+   more notches out must not (it is at its limit). Without that proof nothing is deployed;
+3. carry out the plan (``config/attack_plan.toml``): select a card, put its units on named
+   points at the edge of the map, drop spells on named points, use hero abilities. Every
+   tap is checked: the count of the card must go down, the card must change. A point that
+   does not take two taps in a row is blocked (the red zone of the enemy) and the next
+   point, or before the first deployment the next edge, is used. A tap without effect is
+   repeated only after a fresh look.
+
+Every input goes through ``AttackTapper``; this module never sees a coordinate. While a
+reward popup covers the battle nothing is sent: the routine waits until it closes by
+itself. ``fight`` returns when the plan is done or the battle is over and raises
+``PlanStopped`` when it gives up; the way home (``attack_home``) follows either way.
+"""
+
+import logging
+import math
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from cocbot.attack_layout import (
+    ZOOM_IN_NOTCHES,
+    ZOOM_OUT_NOTCHES,
+    ZOOM_TEST_NOTCHES,
+    AttackLayout,
+    view_moved,
+    view_signature,
+)
+from cocbot.attack_plan import Action, Step
+from cocbot.attack_tap import AttackTapper, Outcome, Sight
+from cocbot.battle_layout import MAP_SCREENS
+from cocbot.state import Screen
+from cocbot.supervisor import format_event
+from cocbot.troop_bar import COUNTED_KINDS, CardState, Slot, TroopBar, confirm_bar
+
+log = logging.getLogger("cocbot.attack")
+
+# Taps without effect after which the plan is given up.
+MAX_WASTED = 20
+# Blocked points of one edge after which, before the first deployment, the next edge is used.
+EDGE_BLOCKED = 2
+# How long the routine waits for a troop bar that two reads agree on, and after how long
+# it stops waiting for a name for every card, in seconds.
+BAR_TIMEOUT_S = 6.0
+BAR_NAMES_S = 3.0
+_GONE = (CardState.EMPTY, CardState.DEPLOYED, CardState.SPENT)
+_BATTLE = MAP_SCREENS | {Screen.REWARD_POPUP, Screen.UNKNOWN}
+
+
+@dataclass
+class Report:
+    """What a battle did, as far as it was seen to take effect."""
+
+    # Units whose deployment was seen to take effect, and how many.
+    deployed: dict[str, int] = field(default_factory=dict)
+    abilities: list[str] = field(default_factory=list)
+    # Taps that showed no effect: "deploy pekka sw1".
+    wasted: list[str] = field(default_factory=list)
+
+
+class PlanStopped(Exception):
+    """The plan was given up; the message says why."""
+
+
+class _Over(Exception):
+    """The battle is over (or was never there): nothing is left to do but go home."""
+
+
+class Battle:
+    def __init__(
+        self,
+        tapper: AttackTapper,
+        layout: AttackLayout,
+        sleep: Callable[[float], None],
+        clock: Callable[[], float],
+    ) -> None:
+        self._tapper = tapper
+        self._layout = layout
+        self._timing = layout.plan.timing
+        self._sleep = sleep
+        self._clock = clock
+        self._edges = list(layout.plan.edges)
+        self._blocked: set[str] = set()
+        self._strikes: dict[str, int] = {}
+        # When the first deployment was seen, and for how long popups stopped the battle.
+        self._started: float | None = None
+        self._paused = 0.0
+        self.report = Report()
+
+    def fight(self) -> None:
+        try:
+            self._battle()
+        except _Over:
+            log.info(format_event("attack_battle_over"))
+
+    # -- looking ---------------------------------------------------------------------
+
+    def _sight(self) -> Sight:
+        """A lit enemy village. Waits while a reward popup or something unknown covers it
+        (bounded); raises ``_Over`` when another screen shows twice in a row.
+
+        A reward popup stops the battle: the time from the first look that showed it to
+        the first lit enemy village after it (the looks themselves and the frames in
+        which it fades included) does not count for the steps of the plan."""
+        deadline = self._clock() + self._timing.popup_timeout_s
+        other = 0
+        popup_at: float | None = None
+        while True:
+            sight = self._tapper.look()
+            if sight.clear:
+                if popup_at is not None:
+                    self._paused += sight.at - popup_at
+                return sight
+            if sight.screen is Screen.REWARD_POPUP and popup_at is None:
+                popup_at = sight.at
+            self._waited(sight, deadline)
+            other = other + 1 if sight.screen not in _BATTLE else 0
+            if other >= 2:
+                raise _Over
+            self._sleep(self._timing.poll_interval_s)
+
+    def _waited(self, sight: Sight, deadline: float) -> None:
+        if self._clock() >= deadline:
+            raise PlanStopped(
+                f"no lit enemy village within {self._timing.popup_timeout_s:g} s "
+                f"(screen: {sight.screen.value})"
+            )
+
+    def _try(self, action: Callable[[], Outcome]) -> Outcome:
+        """One input of the tapper. Refused on a frame that is no lit enemy village: wait
+        for one (see ``_sight``) and ask again; refused for another reason: give it the
+        time a tap takes to show, then return the refusal."""
+        deadline = self._clock() + self._timing.effect_timeout_s
+        while True:
+            outcome = action()
+            if outcome.sent:
+                return outcome
+            if not outcome.sight.clear:
+                self._sight()
+                deadline = self._clock() + self._timing.effect_timeout_s
+            elif self._clock() >= deadline:
+                return outcome
+            self._sleep(self._timing.poll_interval_s)
+
+    def _slot(self, unit: str) -> Slot | None:
+        """The card of ``unit`` on a fresh frame; None when the bar does not show it
+        within the time a tap takes to show."""
+        deadline = self._clock() + self._timing.effect_timeout_s
+        while True:
+            sight = self._sight()
+            slot = None if sight.bar is None else sight.bar.slot(unit)
+            if slot is not None and slot.state is not None:
+                return slot
+            if self._clock() >= deadline:
+                return None
+            self._sleep(self._timing.poll_interval_s)
+
+    def _until(self, unit: str, done: Callable[[Slot], bool]) -> bool:
+        """Whether the card of ``unit`` shows ``done`` within the effect time-out."""
+        deadline = self._clock() + self._timing.effect_timeout_s
+        while True:
+            self._sleep(self._timing.poll_interval_s)
+            sight = self._sight()
+            slot = None if sight.bar is None else sight.bar.slot(unit)
+            if slot is not None and slot.state is not None and done(slot):
+                return True
+            if self._clock() >= deadline:
+                return False
+
+    # -- the battle ------------------------------------------------------------------
+
+    def _battle(self) -> None:
+        self._tapper.reference = self._reference()
+        units = [slot.unit for slot in self._tapper.reference.slots if slot.unit is not None]
+        log.info(format_event("attack_bar", cards=len(self._tapper.reference.slots)))
+        self._zoom_out()
+        for step in self._layout.plan.steps:
+            if step.unit not in units:
+                log.info(format_event("attack_step_skipped", unit=step.unit, why="not_in_bar"))
+                continue
+            self._wait_for(step)
+            if step.action is Action.ABILITY:
+                self._ability(step.unit)
+            else:
+                self._deploy(step)
+
+    def _reference(self) -> TroopBar:
+        """The untouched troop bar, as two reads in a row show it."""
+        start = self._clock()
+        previous: TroopBar | None = None
+        while True:
+            sight = self._sight()
+            confirmed = confirm_bar(previous, sight.bar)
+            previous = sight.bar
+            if (
+                confirmed is not None
+                and confirmed.complete
+                and all(slot.state is CardState.READY for slot in confirmed.slots)
+                and len({slot.unit for slot in confirmed.slots if slot.unit}) > 0
+            ):
+                named = all(slot.unit is not None for slot in confirmed.slots)
+                if named or self._clock() - start >= BAR_NAMES_S:
+                    return confirmed
+            if self._clock() - start >= BAR_TIMEOUT_S:
+                raise PlanStopped("the troop bar could not be read")
+            self._sleep(self._timing.poll_interval_s)
+
+    def _rest(self) -> np.ndarray | None:
+        """The signature of the view once three looks in a row show the same."""
+        deadline = self._clock() + self._timing.zoom_settle_s
+        pause = max(self._timing.poll_interval_s, 0.4)
+        views: list[np.ndarray | None] = []
+        while True:
+            self._sleep(pause)
+            views.append(view_signature(self._sight().frame, self._layout.size))
+            if len(views) >= 3 and not any(
+                view_moved(a, b) is not False
+                for a, b in ((views[-3], views[-2]), (views[-2], views[-1]), (views[-3], views[-1]))
+            ):
+                return views[-1]
+            if self._clock() >= deadline:
+                raise PlanStopped("the view of the enemy village did not come to rest")
+
+    def _turned(self, notches: int, before: np.ndarray | None) -> np.ndarray | None:
+        """Turn the wheel and return the view at rest after it, which must differ from
+        ``before``: posted input has been swallowed by the game, and a wheel that does
+        nothing looks exactly like a view that cannot zoom out any further."""
+        tapper = self._tapper
+        if not self._try(lambda: tapper.zoom(notches)).sent:
+            raise PlanStopped("the mouse wheel could not be turned")
+        after = self._rest()
+        if view_moved(before, after) is not True:
+            raise PlanStopped(
+                f"a turn of the mouse wheel ({notches:+d}) did not move the view: "
+                "nothing is deployed"
+            )
+        return after
+
+    def _zoom_out(self) -> None:
+        tapper = self._tapper
+        closer = self._turned(ZOOM_IN_NOTCHES, self._rest())
+        before = self._turned(ZOOM_OUT_NOTCHES, closer)
+        for _ in range(2):
+            if not self._try(lambda: tapper.zoom(ZOOM_TEST_NOTCHES)).sent:
+                break
+            after = self._rest()
+            if view_moved(before, after) is False:
+                log.info(format_event("attack_zoomed_out"))
+                return
+            before = after
+        raise PlanStopped("the enemy village is not known to be zoomed out: nothing is deployed")
+
+    def _wait_for(self, step: Step) -> None:
+        """Wait until ``step.at_s`` after the first deployment, popups not counted."""
+        while (
+            self._started is not None and self._clock() - self._started - self._paused < step.at_s
+        ):
+            self._sight()
+            self._sleep(self._timing.poll_interval_s)
+
+    def _select(self, unit: str) -> bool:
+        tapper = self._tapper
+        for _ in range(2):
+            if not self._try(lambda: tapper.card(unit)).sent:
+                return False
+            if self._until(unit, lambda slot: slot.state is CardState.SELECTED):
+                return True
+            self._wasted(f"card {unit}")
+        return False
+
+    def _wasted(self, what: str) -> None:
+        self.report.wasted.append(what)
+        log.warning(format_event("attack_no_effect", tap=what.replace(" ", "_")))
+        if len(self.report.wasted) >= MAX_WASTED:
+            raise PlanStopped(f"{MAX_WASTED} taps showed no effect")
+
+    def _target(self, number: int, spell: bool) -> tuple[str, int] | None:
+        """The point to use for point ``number``: itself, or while it is blocked the
+        nearest free point of the edge. None: nothing is left to try."""
+        if spell:
+            return None if f"spell{number}" in self._blocked else ("spell", number)
+        while self._edges:
+            edge = self._edges[0]
+            points = self._layout.battle.deploy[edge].points
+            wanted = points[number - 1]
+            free = [n for n in range(1, len(points) + 1) if f"{edge}{n}" not in self._blocked]
+            blocked = len(points) - len(free)
+            if free and (self._started is not None or blocked < EDGE_BLOCKED):
+                return edge, min(
+                    free,
+                    key=lambda n: (
+                        math.hypot(points[n - 1].x - wanted.x, points[n - 1].y - wanted.y),
+                        n,
+                    ),
+                )
+            if self._started is not None:
+                return None
+            self._edges.pop(0)
+            if self._edges:
+                verified = self._layout.battle.deploy[self._edges[0]].verified
+                log.warning(
+                    format_event("attack_next_edge", edge=self._edges[0], verified=verified)
+                )
+        raise PlanStopped("the game took no deploy point of any edge: nothing is deployed")
+
+    def _deploy(self, step: Step) -> None:
+        for number in step.points:
+            for _ in range(step.each):
+                if not self._put_one(step.unit, number, step.action is Action.SPELL):
+                    return
+
+    def _put_one(self, unit: str, number: int, spell: bool) -> bool:
+        """Put one ``unit`` on point ``number``; False when the step cannot go on."""
+        refused = 0
+        while True:
+            slot = self._slot(unit)
+            counted = slot is not None and slot.kind in COUNTED_KINDS
+            if slot is None or slot.state in _GONE or (counted and not slot.count):
+                why = "not_readable" if slot is None else "nothing_left"
+                log.info(format_event("attack_step_ended", unit=unit, why=why))
+                return False
+            if slot.state is CardState.READY:
+                if not self._select(unit):
+                    log.warning(format_event("attack_step_ended", unit=unit, why="not_selected"))
+                    return False
+                continue
+            target = self._target(number, spell)
+            if target is None:
+                log.warning(format_event("attack_step_ended", unit=unit, why="points_blocked"))
+                return False
+            edge, point = target
+            name = f"{edge}{point}"
+            outcome = self._try(self._putter(unit, edge, point))
+            if not outcome.sent:
+                refused += 1
+                if refused >= 3:
+                    log.warning(format_event("attack_step_ended", unit=unit, why=outcome.why))
+                    return False
+                continue
+            if self._until(unit, _went_out(slot.count)):
+                self._strikes[name] = 0
+                self.report.deployed[unit] = self.report.deployed.get(unit, 0) + 1
+                if self._started is None:
+                    self._started = outcome.sight.at
+                    log.info(format_event("attack_commit", edge=edge))
+                return True
+            self._strikes[name] = self._strikes.get(name, 0) + 1
+            if self._strikes[name] >= 2:
+                self._blocked.add(name)
+                log.warning(format_event("attack_point_blocked", point=name))
+            self._wasted(f"{'spell' if spell else 'deploy'} {unit} {name}")
+
+    def _putter(self, unit: str, edge: str, point: int) -> Callable[[], Outcome]:
+        if edge == "spell":
+            return lambda: self._tapper.spell(unit, point)
+        return lambda: self._tapper.deploy(unit, edge, point)
+
+    def _ability(self, unit: str) -> None:
+        tapper = self._tapper
+        for _ in range(2):
+            slot = self._slot(unit)
+            if slot is None or slot.state is not CardState.DEPLOYED:
+                log.info(format_event("attack_step_skipped", unit=unit, why="no_ability"))
+                return
+            if not self._try(lambda: tapper.ability(unit)).sent:
+                return
+            if self._until(unit, lambda now: now.state is CardState.SPENT):
+                self.report.abilities.append(unit)
+                return
+            self._wasted(f"ability {unit}")
+
+
+def _went_out(before: int | None) -> Callable[[Slot], bool]:
+    """Whether a card shows that one of its units left it: the count ``before`` is one
+    lower, or the card has changed its form (used up, deployed)."""
+    return lambda now: now.state in _GONE or (before is not None and now.count == before - 1)

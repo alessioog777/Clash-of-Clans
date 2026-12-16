@@ -1,0 +1,150 @@
+"""The way home of the attack routine, from wherever a run stands.
+
+One loop that looks and, per screen, does the one thing that leads home:
+
+* an enemy village on which nothing is deployed: the free "end battle" (the tapper
+  refuses it as soon as a troop may be out);
+* a running battle, a reward popup, clouds, anything unknown: wait. Nothing on a reward
+  popup is tapped, it closes by itself; v1 never surrenders;
+* the result screen: read it (two agreeing reads), then "go home";
+* the notification question and a news popup: their close button;
+* "star bonus earned": its one button, which claims the bonus;
+* the star bonus chest: tap it until it is open, then "continue";
+* the home village, lit, for ``HOME_SETTLE_S`` without another screen in between: done
+  (the chest scene opens by itself a few seconds after the village first shows).
+
+Every wait is bounded; what was last seen is returned when a bound is hit.
+"""
+
+import logging
+from collections.abc import Callable
+
+from cocbot.attack_plan import Timing
+from cocbot.attack_tap import BUDGETS, FREE_END_SCREENS, AttackTapper, Outcome, Sight
+from cocbot.battle_layout import MAP_SCREENS
+from cocbot.battle_result import (
+    BattleResult,
+    ResultTemplates,
+    confirm_result,
+    format_result,
+    read_battle_result,
+)
+from cocbot.errors import BotError
+from cocbot.state import Screen
+from cocbot.supervisor import format_event
+
+log = logging.getLogger("cocbot.attack")
+
+# The village must stay on screen this long before the run counts as home, in seconds.
+HOME_SETTLE_S = 6.0
+# The result screen is left after this many seconds even when its numbers were not read.
+RESULT_READ_S = 4.0
+# A screen the routine only waits on is reported this often, in seconds.
+WAIT_LOG_S = 15.0
+BATTLE_SCREENS = MAP_SCREENS | {Screen.REWARD_POPUP}
+_BUTTONS = {
+    Screen.NOTIFICATION_POPUP: "notification_close",
+    Screen.STAR_BONUS: "star_bonus_claim",
+    Screen.BONUS_CHEST: "chest",
+    Screen.CHEST_REWARD: "chest_continue",
+}
+
+
+class WayHome:
+    def __init__(
+        self,
+        tapper: AttackTapper,
+        templates: ResultTemplates,
+        timing: Timing,
+        sleep: Callable[[float], None],
+        clock: Callable[[], float],
+        *,
+        act: bool = True,
+    ) -> None:
+        self._tapper = tapper
+        self._templates = templates
+        self._timing = timing
+        self._sleep = sleep
+        self._clock = clock
+        # False for a dry run: only watch.
+        self._act = act
+        self._used: dict[str, int] = {}
+        self._result_since: float | None = None
+        self._last_read: BattleResult | None = None
+        self.battle_result: BattleResult | None = None
+
+    def go(self) -> tuple[bool, Screen | None]:
+        """Returns (the home village was reached, the last screen seen if it was not)."""
+        timing = self._timing
+        start = self._clock()
+        deadline = start + timing.home_timeout_s
+        hard = start + timing.battle_timeout_s + 4 * timing.home_timeout_s
+        last: Screen | None = None
+        village_since: float | None = None
+        reported = start
+        while True:
+            try:
+                sight = self._tapper.look()
+                now = sight.at
+                if sight.screen is not last:
+                    # Another screen is progress: the next wait starts anew.
+                    deadline = max(deadline, now + timing.home_timeout_s)
+                    reported = now
+                last = sight.screen
+                if sight.screen is Screen.VILLAGE and sight.dimmed is not True:
+                    village_since = now if village_since is None else village_since
+                    if now - village_since >= HOME_SETTLE_S:
+                        return True, None
+                elif sight.screen is not Screen.UNKNOWN:
+                    village_since = None
+                if self._act:
+                    self._step(sight)
+            except BotError as exc:
+                log.warning(format_event("attack_home_error", error=" ".join(str(exc).split())))
+            now = self._clock()
+            if last in BATTLE_SCREENS:
+                # A battle ends by itself: it gets its full time, but not more.
+                deadline = max(
+                    deadline, min(now + timing.home_timeout_s, start + timing.battle_timeout_s)
+                )
+            if now >= min(deadline, hard):
+                return False, last
+            if last is not Screen.VILLAGE and now - reported >= WAIT_LOG_S:
+                reported = now
+                log.info(format_event("attack_waiting", screen="-" if last is None else last.value))
+            self._sleep(timing.poll_interval_s)
+
+    def _press(self, kind: str, action: Callable[[], Outcome]) -> None:
+        """One guarded input, unless the routine already spent what a run may send."""
+        if self._used.get(kind, 0) >= BUDGETS[kind]:
+            return
+        if action().sent:
+            self._used[kind] = self._used.get(kind, 0) + 1
+
+    def _step(self, sight: Sight) -> None:
+        screen = sight.screen
+        if screen is not Screen.BATTLE_RESULT:
+            self._result_since = None
+        if screen in FREE_END_SCREENS:
+            self._press("end_battle", self._tapper.end_battle)
+        elif screen is Screen.BATTLE_RESULT:
+            if self._read_result(sight):
+                self._press("go_home", lambda: self._tapper.button("go_home"))
+        elif screen is Screen.POPUP:
+            self._press("popup_close", self._tapper.popup_close)
+        elif screen in _BUTTONS:
+            name = _BUTTONS[screen]
+            self._press(name, lambda: self._tapper.button(name))
+
+    def _read_result(self, sight: Sight) -> bool:
+        """Read the result screen; True once it is read or was shown long enough."""
+        if self._result_since is None:
+            self._result_since, self._last_read = sight.at, None
+        current = read_battle_result(sight.frame, self._templates)
+        if self._last_read is not None and self.battle_result is None:
+            confirmed = confirm_result(self._last_read, current)
+            if confirmed.complete or sight.at - self._result_since >= RESULT_READ_S:
+                self.battle_result = confirmed
+                log.info(format_event("attack_result") + " " + format_result(confirmed))
+        self._last_read = current
+        return self.battle_result is not None

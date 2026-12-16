@@ -204,6 +204,9 @@ class GameSim:
     def swipe(self, start: Point, end: Point, duration_ms: int = 300) -> None:
         raise AssertionError("the scout routine never swipes")
 
+    def wheel(self, point: Point, notches: int) -> None:
+        raise AssertionError("the scout routine never turns the wheel")
+
 
 class LateSight:
     """``Device`` in front of a ``GameSim``: every new enemy village is hidden behind a
@@ -226,6 +229,9 @@ class LateSight:
 
     def swipe(self, start: Point, end: Point, duration_ms: int = 300) -> None:
         self.sim.swipe(start, end, duration_ms)
+
+    def wheel(self, point: Point, notches: int) -> None:
+        self.sim.wheel(point, notches)
 
 
 class SlowClassifier:

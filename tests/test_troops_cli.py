@@ -18,14 +18,14 @@ from cocbot.troop_bar import SlotKind, load_troop_bar_layout
 from cocbot.vision import TEMPLATES_DIR
 
 ARMY_LINES = [
-    "slot 1: troop archer x5 selected=unknown at 118,641",
-    "slot 2: troop pekka x11 selected=unknown at 203,641",
-    "slot 3: siege wall_wrecker selected=unknown at 302,641",
-    "slot 4: hero barbarian_king selected=unknown at 390,641",
-    "slot 5: hero archer_queen selected=unknown at 474,641",
-    "slot 6: hero grand_warden selected=unknown at 558,641",
-    "slot 7: spell overgrowth_spell x5 selected=unknown at 652,641",
-    "slot 8: spell rage_spell x1 selected=unknown at 745,641",
+    "slot 1: troop archer x5 state=ready at 118,641",
+    "slot 2: troop pekka x11 state=ready at 203,641",
+    "slot 3: siege wall_wrecker state=ready at 302,641",
+    "slot 4: hero barbarian_king state=ready at 390,641",
+    "slot 5: hero archer_queen state=ready at 474,641",
+    "slot 6: hero grand_warden state=ready at 558,641",
+    "slot 7: spell overgrowth_spell x5 state=ready at 652,641",
+    "slot 8: spell rage_spell x1 state=ready at 745,641",
 ]
 
 
@@ -197,8 +197,8 @@ def test_troops_live_takes_one_frame_and_sends_no_input(project, runner, capsys)
     api.frames = [frames.bar_frame(1, [("pekka", 400), ("grand_warden", 520)], battle=True)]
     assert run(["troops"], runner, api) == 0
     assert capsys.readouterr().out.splitlines() == [
-        "slot 1: troop pekka x11 selected=unknown at 400,641",
-        "slot 2: hero grand_warden selected=unknown at 520,641",
+        "slot 1: troop pekka x11 state=ready at 400,641",
+        "slot 2: hero grand_warden state=ready at 520,641",
     ]
     assert api.count("capture_client") == 1
     assert api.posted() == []

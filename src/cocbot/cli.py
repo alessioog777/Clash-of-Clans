@@ -10,6 +10,8 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from cocbot import __version__
+from cocbot.attack_cli import add_parsers as add_attack_parsers
+from cocbot.attack_cli import cmd_attack
 from cocbot.collect import annotate, detect_bubbles, is_covered, tap_order
 from cocbot.config import Config, LoggingConfig, load_config
 from cocbot.device import require_swipe
@@ -156,6 +158,7 @@ def build_parser() -> argparse.ArgumentParser:
     capture.add_argument("--out", type=Path, metavar="DIR", help="output directory")
     add_scout_parsers(commands)
     add_troops_parsers(commands)
+    add_attack_parsers(commands)
     return parser
 
 
@@ -426,6 +429,12 @@ def _dispatch(
         classifier = _build_classifier(config)
         with locked("scouting"):
             return cmd_scout(
+                args, config, classifier, lambda: session_factory().connect(), sleep, clock
+            )
+    if command == "attack":
+        classifier = _build_classifier(config)
+        with locked("attacking"):
+            return cmd_attack(
                 args, config, classifier, lambda: session_factory().connect(), sleep, clock
             )
     raise InputError(f"unknown command: {command}")

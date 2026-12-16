@@ -175,6 +175,23 @@ def test_bad_swipe_durations_spawn_no_process(device, runner, duration_ms):
     assert runner.calls == []
 
 
+@pytest.mark.parametrize("notches", [-6, 1])
+def test_the_adb_backend_refuses_a_wheel_turn_without_a_process(device, runner, notches):
+    with pytest.raises(InputError, match="cannot turn a mouse wheel"):
+        device.wheel(Point(600, 330), notches)
+    assert runner.calls == []
+
+
+@pytest.mark.parametrize(
+    ("point", "notches"), [(Point(1280, 0), -1), (Point(5, 5), 0), (Point(5, 5), 11)]
+)
+def test_a_bad_wheel_turn_is_reported_as_such(device, runner, point, notches):
+    with pytest.raises(InputError) as info:
+        device.wheel(point, notches)
+    assert "cannot turn" not in str(info.value)
+    assert runner.calls == []
+
+
 def test_tap_is_not_retried_after_a_timeout(device, runner, sleeps):
     argv = (EXE, "-s", SERIAL, "shell", "input", "tap", "1", "2")
     runner.script(argv, raises=CommandTimeout(argv, 15))
@@ -248,4 +265,9 @@ def test_fake_device_satisfies_the_device_protocol():
     assert (fake.screenshot() == second).all()  # the last frame repeats
     fake.tap(Point(1, 2))
     fake.swipe(Point(1, 2), Point(3, 4), 500)
-    assert fake.actions[3:] == [("tap", Point(1, 2)), ("swipe", Point(1, 2), Point(3, 4), 500)]
+    fake.wheel(Point(5, 6), -6)
+    assert fake.actions[3:] == [
+        ("tap", Point(1, 2)),
+        ("swipe", Point(1, 2), Point(3, 4), 500),
+        ("wheel", Point(5, 6), -6),
+    ]

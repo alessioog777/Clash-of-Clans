@@ -14,7 +14,8 @@ against the forbidden regions (map and troop bar) and against their areas in the
 the layout is loaded and again before every tap.
 
 However a run ends (also by Ctrl+C or an unexpected exception), the routine first ends a
-battle that is on screen and waits for the home village.
+battle that is on screen, where that is known to be free (see ``_return_home``), and
+waits for the home village.
 """
 
 import logging
@@ -126,6 +127,8 @@ class Scout:
         # When ``_frame`` was taken.
         self._frame_at = 0.0
         self._tapper: ButtonTapper | None = None
+        # The way home found a battle that this run did not start and left it alone.
+        self._foreign = False
 
     def run(self, max_next: int | None = None, decide: Decision = always_skip) -> ScoutResult:
         """Scout up to ``max_next`` + 1 villages. ``max_next`` counts the taps on "next",
@@ -144,6 +147,7 @@ class Scout:
             self._clock,
             budget,
         )
+        self._foreign = False
         result = ScoutResult(taps=self._tapper.taps)
         log.info(format_event("scout_start", max_next=limit))
         try:
@@ -163,7 +167,13 @@ class Scout:
             self._interrupted(exc)
             raise
         if result.status is ScoutStatus.ABORTED:
-            if result.left_on in _UNATTENDED:
+            if result.left_on in _UNATTENDED and self._foreign:
+                result.reason += (
+                    f"; WARNING: the game was left on the screen {result.left_on.value!r}, "
+                    "in a battle this run did not start: troops may be out, so nothing "
+                    "was tapped and the battle ends by itself"
+                )
+            elif result.left_on in _UNATTENDED:
                 result.reason += (
                     f"; WARNING: the game was left on the screen {result.left_on.value!r}: "
                     "a battle can start by itself, end it by hand"
@@ -389,12 +399,18 @@ class Scout:
         return None
 
     def _return_home(self) -> tuple[bool, Screen | None]:
-        """After giving up: wait for the home village and end a battle that is on screen.
+        """After giving up: wait for the home village and end a battle that is on screen
+        while ending it is known to be free.
 
-        Any other screen is left alone. Returns whether the village was reached and, if
-        not, the last screen that was seen. The wait ends ``home_timeout_s`` after the
-        last frame with clouds or an enemy village, but while those are on screen only
-        after ``MAX_HOME_WAIT_S``: a search that is still running ends on an enemy village.
+        That is known during the countdown (the "next" button is there: a deployment
+        ends the countdown) and, after it, on a village this run itself searched for:
+        this routine deploys nothing. A battle somebody else started shows the same red
+        button once it has a star, with troops out: there nothing is sent, the battle
+        ends by itself. Any other screen is left alone. Returns whether the village was
+        reached and, if not, the last screen that was seen. The wait ends
+        ``home_timeout_s`` after the last frame with clouds or an enemy village, but
+        while those are on screen only after ``MAX_HOME_WAIT_S``: a search that is still
+        running ends on an enemy village.
         """
         assert self._tapper is not None
         start = self._clock()
@@ -407,13 +423,15 @@ class Scout:
                 last = seen.screen
                 if seen.screen is Screen.VILLAGE:
                     return True, None
-                if (
-                    seen.screen in ENEMY_SCREENS
-                    and end_taps < MAX_HOME_END_TAPS
-                    and sends_input(self._device)
-                ):
-                    tapped, _ = self._tapper.press("end_battle")
-                    end_taps += int(tapped)
+                if seen.screen in ENEMY_SCREENS and sends_input(self._device):
+                    searched = any(tap.button == "start_search" for tap in self._tapper.taps)
+                    if seen.screen is not Screen.SCOUT and not searched:
+                        if not self._foreign:
+                            log.warning(format_event("scout_end_withheld", screen=last.value))
+                        self._foreign = True
+                    elif end_taps < MAX_HOME_END_TAPS:
+                        tapped, _ = self._tapper.press("end_battle", free_only=not searched)
+                        end_taps += int(tapped)
             except BotError as exc:
                 log.warning(format_event("scout_home_error", error=" ".join(str(exc).split())))
             now = self._clock()

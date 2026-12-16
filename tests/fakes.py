@@ -96,6 +96,9 @@ class FakeDevice:
     def swipe(self, start: Point, end: Point, duration_ms: int = 300) -> None:
         self.actions.append(("swipe", start, end, duration_ms))
 
+    def wheel(self, point: Point, notches: int) -> None:
+        self.actions.append(("wheel", point, notches))
+
 
 def _scripted(items: list, position: int):
     """Item ``position`` of a script whose last item repeats; exceptions are raised."""
@@ -273,7 +276,7 @@ class FakeWindowApi:
 
     def posted(self) -> list[tuple]:
         """The recorded input and close messages, in order."""
-        names = ("mouse_move", "mouse_down", "mouse_up", "close")
+        names = ("mouse_move", "mouse_down", "mouse_up", "mouse_wheel", "close")
         return [call for call in self.calls if call[0] in names]
 
     def find_windows(self, class_prefix: str, title_prefix: str) -> list[int]:
@@ -349,6 +352,9 @@ class FakeWindowApi:
 
     def mouse_up(self, hwnd: int, point: Point) -> None:
         self.calls.append(("mouse_up", hwnd, point))
+
+    def mouse_wheel(self, hwnd: int, point: Point, delta: int) -> None:
+        self.calls.append(("mouse_wheel", hwnd, point, delta))
 
     def close(self, hwnd: int) -> None:
         self.calls.append(("close", hwnd))

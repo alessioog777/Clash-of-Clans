@@ -27,6 +27,8 @@ from cocbot.window import (
     SWIPE_END_HOLD_S,
     TAP_HOLD_S,
     TAP_SETTLE_S,
+    WHEEL_GAP_S,
+    WHEEL_SETTLE_S,
     GameWindow,
     WindowDevice,
 )
@@ -420,6 +422,64 @@ def test_swipe_without_a_window_posts_nothing(window_config, clock):
     with pytest.raises(WindowNotFound):
         device.swipe(Point(1, 1), Point(50, 50))
     assert api.posted() == []
+
+
+@pytest.mark.parametrize(("notches", "delta"), [(-6, -120), (-1, -120), (1, 120), (3, 120)])
+def test_wheel_posts_a_hover_move_and_one_message_per_notch(window_config, clock, notches, delta):
+    api, _, device = build(window_config, clock, FakeWindow())
+    point = Point(600, 330)
+    device.wheel(point, notches)
+    assert api.posted() == [
+        ("mouse_move", HWND, point, False),
+        ("mouse_wheel", HWND, point, delta),
+    ] * abs(notches)
+    assert clock.sleeps == [WHEEL_SETTLE_S, WHEEL_GAP_S] * abs(notches)
+    assert (WHEEL_SETTLE_S, WHEEL_GAP_S) == (0.02, 0.08)
+    # No button is ever pressed, and the window keeps its size and place.
+    assert {call[0] for call in api.calls} == {"find_windows", "mouse_move", "mouse_wheel"}
+
+
+@pytest.mark.parametrize(
+    ("point", "notches"),
+    [
+        (Point(1200, 10), -1),
+        (Point(10, 750), -1),
+        (Point(-1, 10), 1),
+        (Point(600, 330), 0),
+        (Point(600, 330), 11),
+        (Point(600, 330), -11),
+        (Point(600, 330), 1.0),
+        (Point(600, 330), True),
+        (Point(600, 330), "3"),
+        (Point(600, 330), None),
+    ],
+)
+def test_wheel_validates_before_any_api_call(window_config, clock, point, notches):
+    api, _, device = build(window_config, clock, FakeWindow())
+    with pytest.raises(InputError):
+        device.wheel(point, notches)
+    assert api.calls == []
+
+
+def test_wheel_without_a_window_posts_nothing(window_config, clock):
+    api, _, device = build(window_config, clock)
+    with pytest.raises(WindowNotFound):
+        device.wheel(Point(600, 330), -6)
+    assert api.posted() == []
+
+
+def test_wheel_resizes_the_window_before_posting(window_config, clock):
+    api, _, device = build(window_config, clock, FakeWindow(client=Size(1000, 625)))
+    device.wheel(Point(600, 330), -1)
+    names = [call[0] for call in api.calls]
+    assert names == ["find_windows", "resize_client", "mouse_move", "mouse_wheel"]
+
+
+def test_an_interrupted_wheel_turn_stops_without_a_button_message(window_config):
+    api, device = interrupted_device(window_config, on_call=3)
+    with pytest.raises(KeyboardInterrupt):
+        device.wheel(Point(600, 330), -6)
+    assert [call[0] for call in api.posted()] == ["mouse_move", "mouse_wheel", "mouse_move"]
 
 
 def test_nothing_logs_the_title_beyond_the_prefix(window_config, clock, caplog, monkeypatch):

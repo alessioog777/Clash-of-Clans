@@ -1,0 +1,183 @@
+"""The attack routine: scout, fight by the plan, wait for the end, go home.
+
+``Attack.run`` lets the scout routine (stage 3a) search until the decision callback
+accepts a village, hands that village to ``attack_battle.Battle`` (troop bar, zoom,
+deployment by the plan) and then goes the way home of ``attack_home.WayHome``: before
+anything is deployed the free "end battle"; after that waiting for the battle to end by
+itself, the result screen, what the game shows after it, the home village.
+
+Every input after the scout routine goes through one ``AttackTapper``. However a run ends
+(Ctrl+C and unexpected exceptions included) the way home is gone first. One call is at
+most one attack.
+"""
+
+import logging
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from enum import StrEnum
+
+from cocbot.attack_battle import Battle, PlanStopped, Report
+from cocbot.attack_home import WayHome
+from cocbot.attack_layout import AttackLayout
+from cocbot.attack_tap import AttackTapper, BarReader, TapRecord
+from cocbot.battle_result import BattleResult
+from cocbot.config import ScoutConfig
+from cocbot.device import Device, sends_input
+from cocbot.errors import BotError
+from cocbot.scout import Decision, Scout, ScoutedEnemy, ScoutResult, ScoutStatus, always_skip
+from cocbot.scout_layout import ScoutLayout
+from cocbot.state import Screen
+from cocbot.supervisor import format_event
+from cocbot.troop_bar import read_troop_bar
+from cocbot.vision import ScreenClassifier
+
+log = logging.getLogger("cocbot.attack")
+
+
+class AttackStatus(StrEnum):
+    # A village was attacked and the game is back on the home village.
+    DONE = "done"
+    # No village was accepted; the scout routine went home.
+    NO_TARGET = "no_target"
+    DRY_RUN = "dry_run"
+    # Something unexpected happened; ``reason`` says what.
+    ABORTED = "aborted"
+
+
+@dataclass
+class AttackResult:
+    status: AttackStatus = AttackStatus.ABORTED
+    reason: str = ""
+    home: bool = False
+    left_on: Screen | None = None
+    scout: ScoutResult | None = None
+    # Whether a tap was sent to the map: troops may be out.
+    committed: bool = False
+    report: Report = field(default_factory=Report)
+    battle: BattleResult | None = None
+    taps: list[TapRecord] = field(default_factory=list)
+
+
+class Attack:
+    """One instance attacks on one device; ``run`` may be called again."""
+
+    def __init__(
+        self,
+        scout_cfg: ScoutConfig,
+        layout: AttackLayout,
+        scout_layout: ScoutLayout,
+        classifier: ScreenClassifier,
+        device: Device,
+        *,
+        sleep: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.monotonic,
+        read_bar: BarReader | None = None,
+        on_enemy: Callable[[ScoutedEnemy], None] | None = None,
+    ) -> None:
+        self._layout = layout
+        self._classifier = classifier
+        self._device = device
+        self._sleep = sleep
+        self._clock = clock
+        self._read_bar = read_bar or (lambda frame: read_troop_bar(frame, layout.bar))
+        self._scout = Scout(
+            scout_cfg, scout_layout, classifier, device, sleep=sleep, clock=clock, on_enemy=on_enemy
+        )
+
+    def run(self, max_next: int | None = None, decide: Decision = always_skip) -> AttackResult:
+        """Scout up to ``max_next`` + 1 villages and attack the first one ``decide``
+        accepts. At most one attack per call."""
+        timing = self._layout.plan.timing
+        tapper = AttackTapper(
+            self._device,
+            self._classifier,
+            self._layout,
+            self._read_bar,
+            self._clock,
+            timing.tap_min_interval_s,
+        )
+        home = WayHome(
+            tapper,
+            self._layout.result,
+            timing,
+            self._sleep,
+            self._clock,
+            act=sends_input(self._device),
+        )
+        result = AttackResult(taps=tapper.taps)
+        log.info(format_event("attack_start"))
+        scouted = self._scout.run(max_next, decide)
+        result.scout = scouted
+        if scouted.status is not ScoutStatus.ACCEPTED:
+            result.status = {
+                ScoutStatus.DONE: AttackStatus.NO_TARGET,
+                ScoutStatus.DRY_RUN: AttackStatus.DRY_RUN,
+            }.get(scouted.status, AttackStatus.ABORTED)
+            result.reason, result.home, result.left_on = (
+                scouted.reason,
+                scouted.home,
+                scouted.left_on,
+            )
+            return self._end(result, tapper, home)
+        battle = Battle(tapper, self._layout, self._sleep, self._clock)
+        result.report = battle.report
+        try:
+            try:
+                battle.fight()
+            except PlanStopped as stop:
+                result.reason = str(stop)
+            except BotError as exc:
+                # A device or vision error, or an input the tapper refused for good.
+                result.reason = " ".join(str(exc).split())
+            if not result.reason and not battle.report.deployed:
+                result.reason = "nothing was deployed: no step of the plan put a unit down"
+            if result.reason:
+                log.warning(format_event("attack_plan_stopped") + f" - {result.reason}")
+            result.home, result.left_on = home.go()
+        except BaseException as exc:
+            # Ctrl+C or a bug, in the battle or on the way home: the game is not left in
+            # a battle for that.
+            self._interrupted(exc, result, tapper, home)
+            raise
+        if result.home and tapper.committed and not result.reason:
+            result.status = AttackStatus.DONE
+        if not result.home:
+            screen = "-" if result.left_on is None else result.left_on.value
+            result.reason = (result.reason + "; " if result.reason else "") + (
+                f"the home village was not reached (last screen: {screen})"
+            )
+        return self._end(result, tapper, home)
+
+    @staticmethod
+    def _end(result: AttackResult, tapper: AttackTapper, home: WayHome) -> AttackResult:
+        result.committed = tapper.committed
+        result.battle = home.battle_result
+        log.info(
+            format_event(
+                "attack_end",
+                status=result.status.value,
+                committed=result.committed,
+                deployed=sum(result.report.deployed.values()),
+                wasted=len(result.report.wasted),
+                home=result.home,
+                reason=result.reason or "-",
+            )
+        )
+        return result
+
+    def _interrupted(
+        self, exc: BaseException, result: AttackResult, tapper: AttackTapper, home: WayHome
+    ) -> None:
+        """The way home after Ctrl+C or an exception nobody expected; never raises one of
+        its own (a second Ctrl+C does end it)."""
+        log.warning(
+            format_event("attack_interrupted", error=type(exc).__name__)
+            + " - going home first; Ctrl+C again stops at once"
+        )
+        result.reason = f"interrupted ({type(exc).__name__})"
+        try:
+            result.home, result.left_on = home.go()
+        except Exception:
+            log.exception("the way home after an interruption failed")
+        self._end(result, tapper, home)

@@ -6,7 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from cocbot.config import Config
-from cocbot.device import Device, require_swipe, sends_input
+from cocbot.device import Device, require_swipe, require_wheel, sends_input
 from cocbot.geometry import Frame, Point, require_point
 from cocbot.state import Screen
 from cocbot.supervisor import (
@@ -49,7 +49,8 @@ class TapLimiter:
 class DryRunDevice:
     """``Device`` wrapper that sees everything and touches nothing.
 
-    Screenshots pass through; taps and swipes are validated and logged, never sent.
+    Screenshots pass through; taps, swipes and wheel turns are validated and logged,
+    never sent.
     """
 
     # What ``cocbot.device.sends_input`` looks at.
@@ -77,6 +78,10 @@ class DryRunDevice:
                 "dry_swipe", x1=start.x, y1=start.y, x2=end.x, y2=end.y, duration_ms=duration_ms
             )
         )
+
+    def wheel(self, point: Point, notches: int) -> None:
+        require_wheel(point, notches, self.size)
+        log.info(format_event("dry_wheel", x=point.x, y=point.y, notches=notches))
 
 
 class DryRunSession:

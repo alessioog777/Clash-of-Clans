@@ -150,6 +150,14 @@ home_timeout_s = 45
 # File with the geometry of the troop bar reader, `cocbot troops` (relative to the project
 # root).
 layout_file = "config/attack.toml"
+# File with the geometry of a battle: deploy points, spell points, card taps and the
+# buttons after a battle (`cocbot attack`).
+battle_file = "config/battle.toml"
+# File with the plan of an attack: which unit goes where and when, and the time-outs.
+plan_file = "config/attack_plan.toml"
+# `cocbot attack` attacks the first village whose gold plus elixir is at least this much;
+# a value that could not be read counts as 0. Every other village is skipped.
+min_loot = 300000
 
 [logging]
 # Log level for the log file and the console: DEBUG, INFO, WARNING or ERROR.

@@ -1,0 +1,96 @@
+"""The command ``cocbot attack``."""
+
+import argparse
+import contextlib
+import sys
+from collections.abc import Callable
+
+from cocbot.attack import Attack, AttackStatus
+from cocbot.attack_layout import load_attack_layout
+from cocbot.battle_result import format_result
+from cocbot.config import MAX_SCOUT_NEXT, Config
+from cocbot.device import Device
+from cocbot.errors import InputError, VisionError
+from cocbot.handlers import DryRunDevice
+from cocbot.loot import Loot, format_loot
+from cocbot.scout import Decision, ScoutedEnemy
+from cocbot.scout_cli import scout_layout
+from cocbot.vision import TEMPLATES_DIR, ScreenClassifier
+
+EXIT_ATTACK_ABORTED = 3
+
+
+def add_parsers(commands: argparse._SubParsersAction) -> None:
+    attack = commands.add_parser(
+        "attack",
+        help="search for an opponent with enough loot, attack it by the plan and return home",
+    )
+    attack.add_argument(
+        "--max-next",
+        type=int,
+        metavar="N",
+        help=f'at most this many taps on "next" (0..{MAX_SCOUT_NEXT}, default: scout.max_next)',
+    )
+    attack.add_argument(
+        "--dry-run", action="store_true", help="log the first tap instead of sending it and stop"
+    )
+
+
+def loot_rule(min_loot: int) -> Decision:
+    """The built-in decision: attack when gold plus elixir is at least ``min_loot``. A
+    value that was not read counts as 0."""
+
+    def decide(loot: Loot) -> bool:
+        return (loot.gold or 0) + (loot.elixir or 0) >= min_loot
+
+    return decide
+
+
+def cmd_attack(
+    args: argparse.Namespace,
+    config: Config,
+    classifier: ScreenClassifier,
+    connect: Callable[[], Device],
+    sleep: Callable[[float], None],
+    clock: Callable[[], float],
+) -> int:
+    if args.max_next is not None and not 0 <= args.max_next <= MAX_SCOUT_NEXT:
+        raise InputError(f"--max-next must be between 0 and {MAX_SCOUT_NEXT}, got {args.max_next}")
+    layout = load_attack_layout(config, TEMPLATES_DIR)
+    if not classifier.has_definitions:
+        raise VisionError(f"no screen definitions for {config.size} frames: nothing can be tapped")
+    device = connect()
+    if args.dry_run:
+        device = DryRunDevice(device)
+
+    def show(enemy: ScoutedEnemy) -> None:
+        verdict = "attack" if enemy.accepted else "skip"
+        print(f"enemy {enemy.number}: {format_loot(enemy.loot)} -> {verdict}", flush=True)
+
+    attack = Attack(
+        config.scout,
+        layout,
+        scout_layout(config),
+        classifier,
+        device,
+        sleep=sleep,
+        clock=clock,
+        on_enemy=show,
+    )
+    result = attack.run(args.max_next, loot_rule(config.attack.min_loot))
+    aborted = result.status is AttackStatus.ABORTED
+    deployed = sum(result.report.deployed.values())
+    lines = [
+        f"{result.status.value}: {deployed} unit(s) deployed, "
+        f"{len(result.report.wasted)} tap(s) without effect, "
+        f"home village: {'yes' if result.home else 'no'}"
+    ]
+    if result.battle is not None:
+        lines.append(f"result: {format_result(result.battle)}")
+    # A closed output pipe made the routine go home; it does not hide the exit code.
+    with contextlib.suppress(OSError):
+        print("\n".join(lines))
+    if result.reason:
+        with contextlib.suppress(OSError):
+            print(result.reason, file=sys.stderr if aborted else sys.stdout)
+    return EXIT_ATTACK_ABORTED if aborted else 0

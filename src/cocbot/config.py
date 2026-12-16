@@ -121,6 +121,9 @@ class ScoutConfig:
 @dataclass(frozen=True)
 class AttackConfig:
     layout_file: Path
+    battle_file: Path
+    plan_file: Path
+    min_loot: int
 
 
 @dataclass(frozen=True)
@@ -382,7 +385,12 @@ def _parse_scout(section: _Section) -> ScoutConfig:
 
 
 def _parse_attack(section: _Section) -> AttackConfig:
-    return AttackConfig(layout_file=section.path("layout_file"))
+    return AttackConfig(
+        layout_file=section.path("layout_file"),
+        battle_file=section.path("battle_file"),
+        plan_file=section.path("plan_file"),
+        min_loot=section.integer("min_loot", 0, 100_000_000),
+    )
 
 
 def _parse_logging(section: _Section) -> LoggingConfig:

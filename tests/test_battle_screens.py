@@ -1,0 +1,165 @@
+"""The screens of a battle and after it: recognised, told apart, and never tapped."""
+
+from dataclasses import replace
+
+import battle_frames
+import frames
+import pytest
+from fakes import FakeDevice
+from supervisor_rig import Rig, events
+
+from cocbot.handlers import build_registry
+from cocbot.state import Screen
+from cocbot.supervisor import handle_unknown
+from cocbot.vision import TEMPLATES_DIR, ScreenClassifier, load_screens
+from cocbot.watchdog import Action
+
+BUILDERS = {
+    Screen.BATTLE_ACTIVE: battle_frames.battle_active_frame,
+    Screen.REWARD_POPUP: battle_frames.reward_popup_frame,
+    Screen.BATTLE_RESULT: battle_frames.result_frame,
+    Screen.NOTIFICATION_POPUP: battle_frames.notification_frame,
+    Screen.STAR_BONUS: battle_frames.star_bonus_frame,
+    Screen.BONUS_CHEST: battle_frames.chest_frame,
+    Screen.CHEST_REWARD: battle_frames.chest_reward_frame,
+}
+OLD_BUILDERS = {
+    Screen.VILLAGE: frames.village_frame,
+    Screen.LOADING: frames.loading_frame,
+    Screen.POPUP: frames.popup_frame,
+    Screen.DISCONNECTED: frames.dialog_frame,
+    Screen.ATTACK_MENU: frames.attack_menu_frame,
+    Screen.ARMY_WINDOW: frames.army_window_frame,
+    Screen.ATTACK_SEARCH: frames.clouds_frame,
+    Screen.SCOUT: frames.enemy_frame,
+    Screen.BATTLE: lambda seed: frames.enemy_frame(seed, battle=True),
+    Screen.UNKNOWN: frames.texture,
+}
+
+
+@pytest.fixture(scope="module")
+def classifier():
+    return frames.shipped_classifier()
+
+
+def shipped_classifier(config) -> ScreenClassifier:
+    vision = config.vision
+    definitions = load_screens(vision.screens_file, TEMPLATES_DIR, vision, config.size)
+    return ScreenClassifier(definitions, vision.min_score, vision.ambiguity_margin)
+
+
+@pytest.mark.parametrize("screen", list(BUILDERS))
+@pytest.mark.parametrize("seed", range(3))
+def test_every_new_screen_is_recognised(classifier, screen, seed):
+    assert classifier.classify(BUILDERS[screen](seed)).screen is screen
+
+
+@pytest.mark.parametrize("screen", list(OLD_BUILDERS))
+@pytest.mark.parametrize("seed", range(2))
+def test_the_screens_known_before_are_classified_as_before(classifier, screen, seed):
+    assert classifier.classify(OLD_BUILDERS[screen](seed)).screen is screen
+
+
+def test_the_reward_popup_after_the_battle_is_the_same_screen(classifier):
+    assert classifier.classify(battle_frames.reward_popup_frame(end=True)).screen is (
+        Screen.REWARD_POPUP
+    )
+
+
+def test_the_reward_popup_wins_over_the_battle_behind_it(classifier):
+    # Seen: the surrender button stays readable for a moment while the popup fades in.
+    frame = battle_frames.battle_active_frame()
+    frames.put(frame, frames.template("battle/reward_banner_de.png"), battle_frames.BANNER_AT)
+    assert classifier.classify(frame).screen is Screen.REWARD_POPUP
+
+
+def test_with_the_first_star_the_battle_is_the_screen_known_before(classifier):
+    # The red button says "end battle" again: the same template as before any deployment.
+    frame = frames.enemy_frame(battle=True)
+    assert classifier.classify(frame).screen is Screen.BATTLE
+    frames.put(frame, frames.template("battle/surrender_de.png"), battle_frames.SURRENDER_AT)
+    assert classifier.classify(frame).screen is Screen.BATTLE_ACTIVE
+
+
+@pytest.mark.parametrize("screen", list(BUILDERS))
+def test_a_dimmed_copy_of_a_label_is_not_the_screen(classifier, screen):
+    if screen is Screen.NOTIFICATION_POPUP:
+        frame = battle_frames.dimmed(BUILDERS[screen](), 0.5)
+    else:
+        frame = battle_frames.dimmed(BUILDERS[screen](), 0.6)
+    assert classifier.classify(frame).screen is not screen
+
+
+def test_the_notification_window_is_not_the_news_popup(classifier):
+    # Both lie over the dimmed village. The one that asks for a setting is never the
+    # screen with a tap, even with a close button of the other kind on it.
+    frame = battle_frames.notification_frame()
+    frames.put(frame, frames.template("popup/attack_sword_dim.png"), frames.SWORD_AT)
+    frames.put(frame, frames.template("popup/close_x.png"), frames.POPUP_X_AT)
+    seen = classifier.classify(frame)
+    assert seen.screen is Screen.NOTIFICATION_POPUP
+    assert seen.tap is None
+
+
+@pytest.mark.parametrize("screen", list(BUILDERS))
+def test_no_new_screen_has_a_tap(classifier, screen):
+    seen = classifier.classify(BUILDERS[screen]())
+    assert seen.screen is screen
+    assert seen.tap is None
+
+
+@pytest.mark.parametrize("screen", list(BUILDERS))
+def test_the_run_registry_only_waits_on_a_new_screen(window_config, clock, screen):
+    registry = build_registry(window_config, shipped_classifier(window_config), sleep=clock.sleep)
+    assert registry.get(screen) is handle_unknown
+
+
+def test_the_registry_of_the_emulator_backend_only_waits_too(config, clock):
+    registry = build_registry(config, shipped_classifier(config), sleep=clock.sleep)
+    assert all(registry.get(screen) is handle_unknown for screen in BUILDERS)
+
+
+@pytest.mark.parametrize("screen", list(BUILDERS))
+def test_cocbot_run_taps_nothing_on_a_new_screen(window_config, clock, supervisor_logs, screen):
+    classifier = shipped_classifier(window_config)
+    rig = Rig(
+        window_config,
+        clock,
+        frames=[BUILDERS[screen](seed) for seed in range(4)],
+        classifier=classifier,
+        registry=build_registry(window_config, classifier, sleep=clock.sleep),
+        size=frames.SIZE,
+    )
+    rig.supervisor.startup()
+    rig.ticks(40)
+    assert rig.supervisor.state.screen is screen
+    device: FakeDevice = rig.device
+    assert [action for action in device.actions if action[0] != "screenshot"] == []
+    assert events(supervisor_logs, "dialog_tap") == []
+    assert events(supervisor_logs, "collect_tap") == []
+
+
+@pytest.mark.parametrize("screen", list(BUILDERS))
+def test_cocbot_run_treats_a_game_that_sits_on_a_new_screen_like_an_unknown_one(
+    window_config, clock, supervisor_logs, screen
+):
+    # No routine of `cocbot run` leads off these screens: a game that stays on one is
+    # restarted after watchdog.unknown_screen_s, as before the screen had a name.
+    fast = replace(
+        window_config, watchdog=replace(window_config.watchdog, unknown_screen_s=10, frozen_s=999)
+    )
+    classifier = shipped_classifier(fast)
+    rig = Rig(
+        fast,
+        clock,
+        frames=[BUILDERS[screen](seed) for seed in range(4)],
+        classifier=classifier,
+        registry=build_registry(fast, classifier, sleep=clock.sleep),
+        size=frames.SIZE,
+    )
+    rig.supervisor.startup()
+    assert rig.ticks(6) == [Action.NONE] * 5 + [Action.RESTART_GAME]
+    assert rig.supervisor.state.screen is screen
+    assert [action for action in rig.device.actions if action[0] != "screenshot"] == []
+    (escalation,) = events(supervisor_logs, "escalation")
+    assert "symptom=unknown_screen" in escalation.getMessage()

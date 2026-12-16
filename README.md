@@ -155,8 +155,10 @@ of `cocbot run` yet.
 - New screens in `config/screens.toml`: `attack_menu` (the menu behind the attack button),
   `army_window` (the army window whose green button starts the search), `attack_search`
   (the clouds), `scout` (an enemy village during the 30 s preparation countdown) and
-  `battle` (the same village after the countdown, nothing deployed). `cocbot run` taps on
-  none of them and restarts the game when one of them stays, as for an unknown screen.
+  `battle` (the same village with the red "end battle" button and no "next": after the
+  countdown with nothing deployed, and also a running battle from its first star on, see
+  stage 3b). `cocbot run` taps on none of them and restarts the game when one of them
+  stays, as for an unknown screen.
 - Loot reader (`cocbot loot`): gold, elixir and dark elixir of the enemy village on
   screen, with the digit templates of the village counters. The numbers are left-aligned,
   tinted per resource and written straight over the map, so the reader takes the run of
@@ -190,7 +192,11 @@ onto the map. "next" is tapped only within `scout.next_deadline_s` after the clo
 last seen, however late the village was recognised. Every wait has a time-out (`[scout]`
 in `config/default.toml`). On anything unexpected the routine stops walking: it ends a
 battle that is on screen, waits for the home village and otherwise taps nothing; the last
-line and the exit code (3) say when the village was not reached. The same happens on
+line and the exit code (3) say when the village was not reached. The red button is
+pressed only where that is known to be free: during the countdown (`scout`), and on
+`battle` only when this run itself started the search (it deploys nothing). A battle it
+did not start can have troops out behind the same button: it is left to end by itself
+(`event=scout_end_withheld`). The same happens on
 Ctrl+C and on any other exception (a second Ctrl+C stops at once). While the clouds or an
 enemy village are on screen the way home is not given up after `scout.home_timeout_s`
 but only after 10 minutes, and the routine then says in a warning that the game was left
@@ -199,7 +205,7 @@ shield) or the attack menu staying open are cases without a way home: the routin
 button to close them. `cocbot scout --dry-run` logs the first tap instead of sending it
 and stops.
 
-Only one command at a time sends input to the game: `cocbot run`, `cocbot scout`,
+Only one command at a time sends input to the game: `cocbot run`, `cocbot scout`, `cocbot attack`,
 `cocbot tap` and `cocbot swipe` hold the lock file `logs/input.lock` while they run and
 refuse to start (exit code 3) while another one holds it. Stop `cocbot run` before
 scouting. `cocbot doctor` also checks the scout layout file.
@@ -208,13 +214,13 @@ The button labels are German in the shipped templates only where a button has no
 the "end battle" button (`attack/end_battle_de.png`). For another game language add a
 crop of that button to the `template` lists of the `battle` and `scout` screens.
 
-## Stage 3b (so far: reading the troop bar)
+## Stage 3b
 
 `cocbot troops [--image PATH]` reads the row of cards at the bottom of an enemy village
 (`scout` and `battle`) from one frame and prints one line per card, left to right:
-`slot 1: troop archer x5 selected=unknown at 118,641`. It sends no input. Nothing selects
-a card or deploys a troop yet, and the troop bar stays a forbidden region of the scout
-routine.
+`slot 1: troop archer x5 state=ready at 118,641` (`state` is `ready`, `selected`, `empty`,
+`deployed`, `spent` or `unknown`). It sends no input; only `cocbot attack` (below) selects
+cards and deploys, and the troop bar stays a forbidden region of the scout routine.
 
 - Cards are found by their shape, not by fixed positions (where a card is depends on the
   army): every card ends in a light rim over a dark outline at one height
@@ -230,10 +236,12 @@ routine.
   fixed place (`count_right_slack`): one that lost its last digit is `x?`, not a shorter
   count.
 - Known limits: everything was measured on one army (archer, P.E.K.K.A, wall wrecker,
-  barbarian king, archer queen, grand warden, two spells) whose cards were never touched.
-  How a selected, a used-up or a deployed card looks is not known: `selected` is always
-  `unknown`, and a card that is drawn at another height or without its rim is not listed
-  at all. The reader cannot see that a card is missing: in half-faded frames between the
+  barbarian king, archer queen, grand warden, two spells) in three battles. A selected, a
+  used-up and a deployed card are read by their own forms (`troop_cards.py`); the unit of
+  a deployed card is not (its picture changes). A card in a form that was not measured is
+  not listed at all: the dark grey card of a hero that is down (no health bar) is missing
+  from the read for as long as it shows, as are single frames in which a card flashes or
+  changes its form. The reader cannot see that a card is missing: in half-faded frames between the
   clouds and the village whole cards are left out without `unclear`, and the slot numbers
   count only the cards that were found. Identify a card by unit and position, never by
   its slot number, and use a read only on the `scout` or `battle` screen. Only the digits
@@ -242,6 +250,56 @@ routine.
   bar and three-digit counts were never seen. Right after the clouds a faint haze can
   make the kind of a card `unknown` for a frame; `confirm_bar` keeps only what two reads
   agree on (two reads that miss the same card agree as well).
+
+### The attack (`cocbot attack`)
+
+One call makes one attack and is a command of its own; it is not part of `cocbot run`.
+
+- `cocbot attack [--max-next N] [--dry-run]` searches like `cocbot scout` and attacks the
+  first village whose gold plus elixir is at least `attack.min_loot` (a value that cannot
+  be read counts as 0). Without such a village it ends the search and goes home. Exit
+  codes as for `scout`: 0 done or no target, 3 given up, 1 usage or configuration.
+- The plan (`config/attack_plan.toml`) says which unit goes to which numbered point of an
+  edge, how many per point and when; the points and buttons are named in
+  `config/battle.toml`. Units the troop bar does not show are left out.
+- Before anything is put down the view is zoomed out and proven with the mouse wheel:
+  one notch in and six out must each move the picture (the game takes the wheel; a
+  village can arrive zoomed out already), two more out must not (it is at its limit). If
+  that or the troop bar cannot be established, the battle is ended while that is still
+  free.
+- Every input goes through one tapper (`attack_tap.py`). It takes a fresh frame and a
+  second look, sends nothing unless the frame is a battle screen at full brightness (the
+  reward popup dims it: the routine waits and never taps it) with no dialog or window
+  over it, and only inside areas fixed in code: the upper middle of a card, a deploy
+  point in the outer ring of the map on its own side (the map of the code, whatever the
+  layout file says), a spell point on the map, the buttons of the way home. On an enemy
+  village the troop bar is read from the second look and a third frame is checked right
+  before the input (screen, windows, brightness: a few milliseconds). Each kind of input
+  has a budget per run.
+- A deployment counts only when the count on the card drops (or a hero/siege card turns
+  deployed). A point that takes nothing twice in a row is blocked and its neighbour is
+  used; before the first troop is out, two blocked points move the attack to the next
+  edge. "End battle" is tapped only while nothing is out; v1 never surrenders.
+- After the plan it waits for the result (bounded), reads it, taps "home", closes the
+  notification and news popups, taps the one button of the "star bonus earned" window
+  (it claims the bonus, which is free), opens the star bonus chest and ends when the
+  village has stayed on screen for some seconds. Ctrl+C and errors take the same way
+  home first.
+- New screens in `config/screens.toml`: `battle_active` (troops out, the red button says
+  "surrender"; with the first star it says "end battle" again and the screen is
+  `battle`), `reward_popup` (the event window that dims and stops a battle),
+  `battle_result`, `notification_popup`, `star_bonus`, `bonus_chest` and `chest_reward`.
+  Only `cocbot attack` acts on them. `cocbot run` taps on none of them and restarts the
+  game when one of them stays, as for an unknown screen. While a star bonus waits a flame
+  circles the attack button of the village, so the `village` screen accepts a weaker
+  match of that one icon (score 0.8 instead of 0.9, difference 22 instead of 10).
+- Not verified yet: the edges `se`, `nw` and `ne` (mirrored from `sw`), armies other
+  than the one of the recorded battles, the elixir value on light scenery, the claim
+  button of the star bonus window (recorded frames only) and the notch in of the zoom
+  proof (only turns out were sent to the game so far).
+- Known gap: a reward popup that opens in the few tens of milliseconds between the last
+  look and the input is not seen. Card taps lie below its three reward cards; most
+  deploy points and both spell points lie on them.
 
 ## Setup
 
@@ -289,6 +347,7 @@ cocbot bubbles [--image PATH] [--annotate] # list the collect bubbles; never tap
 cocbot loot [--image PATH]                 # read the loot of the enemy village on screen
 cocbot scout [--max-next N] [--dry-run]    # search, print the loot of each village, go home
 cocbot troops [--image PATH]               # read the troop bar of the enemy village; never taps
+cocbot attack [--max-next N] [--dry-run]   # search and make one attack by the plan, go home
 cocbot capture --interval S --count N [--label L] [--out DIR]   # save N frames, S seconds apart
 ```
 

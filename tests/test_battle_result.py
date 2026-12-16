@@ -1,0 +1,127 @@
+import battle_frames
+import frames
+import numpy as np
+import pytest
+
+from cocbot.battle_result import (
+    BattleResult,
+    confirm_result,
+    format_result,
+    load_result_templates,
+    read_battle_result,
+)
+from cocbot.errors import VisionError
+
+WON = BattleResult(**battle_frames.RESULT_VALUES)
+LOOT_AT = {"gold": 346, "elixir": 395, "dark_elixir": 443}
+
+
+@pytest.fixture(scope="module")
+def templates():
+    return load_result_templates(frames.TEMPLATES_DIR)
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_the_result_of_the_battle_that_was_seen(templates, seed):
+    result = read_battle_result(battle_frames.result_frame(seed), templates)
+    assert result == WON
+    assert result.complete
+    # The button below the numbers is not part of the read.
+    assert read_battle_result(battle_frames.result_frame(seed, button=False), templates) == WON
+
+
+@pytest.mark.parametrize(
+    "builder",
+    [
+        frames.texture,
+        frames.village_frame,
+        frames.enemy_frame,
+        frames.clouds_frame,
+        frames.popup_frame,
+        battle_frames.reward_popup_frame,
+        battle_frames.chest_reward_frame,
+    ],
+)
+def test_another_screen_has_no_result(templates, builder):
+    result = read_battle_result(builder(2), templates)
+    assert result == BattleResult()
+    assert not result.complete
+
+
+@pytest.mark.parametrize("share", [0.5, 0.8, 0.9])
+def test_a_screen_that_still_fades_in_is_not_read(templates, share):
+    # The numbers count up from 0 while the screen fades in: seen as three zeros.
+    frame = battle_frames.dimmed(battle_frames.result_frame(), share)
+    assert read_battle_result(frame, templates) == BattleResult()
+
+
+@pytest.mark.parametrize("name", ["gold", "elixir", "dark_elixir"])
+def test_a_row_without_its_icon_is_not_read(templates, name):
+    frame = battle_frames.result_frame()
+    frame[LOOT_AT[name] - 14 : LOOT_AT[name] + 14, 640:690] = (60, 90, 60)
+    result = read_battle_result(frame, templates)
+    if name == "gold":
+        # The gold icon is also what says that the screen has faded in.
+        assert result == BattleResult()
+    else:
+        assert getattr(result, name) is None
+        assert result.gold == WON.gold and result.stars == 3 and result.percent == 100
+
+
+@pytest.mark.parametrize("name", ["gold", "elixir", "dark_elixir"])
+def test_a_number_with_a_covered_last_digit_is_not_read(templates, name):
+    frame = battle_frames.result_frame()
+    frame[LOOT_AT[name] - 14 : LOOT_AT[name] + 14, 600:632] = (60, 90, 60)
+    assert getattr(read_battle_result(frame, templates), name) is None
+
+
+def test_a_number_cut_through_a_digit_is_not_read(templates):
+    frame = battle_frames.result_frame()
+    frame[332:360, 505:541] = (60, 90, 60)
+    assert read_battle_result(frame, templates).gold is None
+
+
+def test_a_star_of_another_look_makes_the_stars_unknown(templates):
+    for x in (475, 600, 727):
+        frame = battle_frames.result_frame()
+        frame[136:180, x - 22 : x + 22] = (70, 70, 70)
+        result = read_battle_result(frame, templates)
+        assert result.stars is None
+        assert result.gold == WON.gold
+
+
+def test_damage_without_its_percent_sign_is_not_read(templates):
+    frame = battle_frames.result_frame()
+    frame[106:136, 616:646] = frame[150:151, 600:601]
+    result = read_battle_result(frame, templates)
+    assert result.percent is None
+    assert result.stars == 3 and result.gold == WON.gold
+
+
+def test_damage_with_a_covered_digit_is_not_read(templates):
+    frame = battle_frames.result_frame()
+    frame[106:136, 560:574] = frame[150:151, 600:601]
+    assert read_battle_result(frame, templates).percent is None
+
+
+def test_two_reads_must_agree():
+    counting = BattleResult(3, 100, 120000, 513161, None)
+    assert confirm_result(WON, WON) == WON
+    assert confirm_result(counting, WON) == BattleResult(3, 100, None, 513161, None)
+    assert confirm_result(WON, BattleResult()) == BattleResult()
+
+
+def test_the_log_line():
+    assert format_result(WON) == "stars=3 percent=100 gold=535150 elixir=513161 dark_elixir=3934"
+    assert format_result(BattleResult(gold=0)) == (
+        "stars=? percent=? gold=0 elixir=? dark_elixir=?"
+    )
+
+
+def test_bad_input(templates, tmp_path):
+    with pytest.raises(VisionError, match="uint8 BGR"):
+        read_battle_result(np.zeros((750, 1200), np.uint8), templates)
+    # A frame of another size has the screen somewhere else: nothing is read.
+    assert read_battle_result(np.zeros((720, 1280, 3), np.uint8), templates) == BattleResult()
+    with pytest.raises(VisionError):
+        load_result_templates(tmp_path)

@@ -10,6 +10,7 @@ from cocbot.errors import VisionError
 from cocbot.geometry import Region
 from cocbot.troop_bar import (
     COUNTED_KINDS,
+    CardState,
     Slot,
     SlotKind,
     TroopBar,
@@ -70,8 +71,7 @@ def test_the_whole_bar_is_read(layout, battle):
         slot.rect == Region(x, 641, 77, 103)
         for slot, (*_, x) in zip(bar.slots, EXPECTED, strict=True)
     )
-    # How a selected card looks was never seen: the reader does not claim to know.
-    assert all(slot.selected is None for slot in bar.slots)
+    assert all(slot.state is CardState.READY and slot.selected is False for slot in bar.slots)
 
 
 def test_cards_are_found_wherever_the_army_puts_them(layout):
@@ -402,8 +402,13 @@ def test_confirm_keeps_what_two_reads_agree_on():
     assert confirm_bar(third, first) == bar_of(
         (None, None, 5, 118), (None, None, 11, 203), (H, None, None, 474)
     )
-    selected = replace(first, slots=(replace(first.slots[0], selected=True), *first.slots[1:]))
-    assert confirm_bar(first, selected).slots[0].selected is None
+    ready = replace(first, slots=tuple(replace(s, state=CardState.READY) for s in first.slots))
+    selected = replace(
+        ready, slots=(replace(ready.slots[0], state=CardState.SELECTED), *ready.slots[1:])
+    )
+    assert confirm_bar(ready, selected).slots[0].state is None
+    assert confirm_bar(ready, selected).slots[0].selected is None
+    assert confirm_bar(ready, selected).slots[1].selected is False
     assert confirm_bar(selected, selected).slots[0].selected is True
 
 
@@ -435,14 +440,22 @@ def test_the_printed_form():
     assert format_troop_bar(None) == ["no troop bar"]
     bar = bar_of((T, "archer", 5, 118), (P, None, None, 203), (H, "archer_queen", None, 474))
     bar = replace(bar, slots=(*bar.slots, Slot(4, Region(600, 641, 77, 103), None, None, None)))
-    bar = replace(bar, slots=(replace(bar.slots[0], selected=True), *bar.slots[1:]))
+    bar = replace(
+        bar,
+        slots=(
+            replace(bar.slots[0], state=CardState.SELECTED),
+            replace(bar.slots[1], state=CardState.EMPTY),
+            replace(bar.slots[2], state=CardState.DEPLOYED),
+            bar.slots[3],
+        ),
+    )
     assert format_troop_bar(bar) == [
-        "slot 1: troop archer x5 selected=yes at 118,641",
-        "slot 2: spell unknown x? selected=unknown at 203,641",
-        "slot 3: hero archer_queen selected=unknown at 474,641",
-        "slot 4: unknown unknown selected=unknown at 600,641",
+        "slot 1: troop archer x5 state=selected at 118,641",
+        "slot 2: spell unknown x? state=empty at 203,641",
+        "slot 3: hero archer_queen state=deployed at 474,641",
+        "slot 4: unknown unknown state=unknown at 600,641",
     ]
     assert format_troop_bar(replace(bar_of((S, "wall_wrecker", None, 302)), clean=False)) == [
-        "slot 1: siege wall_wrecker selected=unknown at 302,641",
+        "slot 1: siege wall_wrecker state=unknown at 302,641",
         "unclear: something card-like is no card of the known shape",
     ]

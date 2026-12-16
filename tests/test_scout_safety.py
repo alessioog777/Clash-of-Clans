@@ -291,3 +291,31 @@ def test_another_frame_size_has_no_enemy_buttons(clock):
     with pytest.raises(ScoutError, match="no area is known for it in 1280x720 frames"):
         tapper_for(device, clock, layout).press("end_battle")
     assert device.actions == []
+
+
+# --- a battle this run did not start ---
+
+
+def test_a_battle_this_run_did_not_start_is_never_ended(cfg, clock, logs, home_wait):
+    # After the countdown the red button of a battle with a star and troops out looks
+    # the same as that of a battle nobody deployed in: surrendering is not this routine's.
+    sim = GameSim(clock, state="battle")
+    sim.enemy_index = 0
+    result = make(cfg, sim, clock).run(2)
+    assert result.status is ScoutStatus.ABORTED and not result.home
+    assert result.left_on is Screen.BATTLE
+    assert sim.taps == [] and sim.state == "battle"
+    assert logs.text.count("event=scout_end_withheld screen=battle") == 1
+    assert "in a battle this run did not start" in result.reason
+    assert "end it by hand" not in result.reason
+
+
+def test_a_countdown_this_run_did_not_start_is_ended_only_while_it_lasts(clock):
+    scout, battle = frames.enemy_frame(1), frames.enemy_frame(1, battle=True)
+    for shown, tapped in [([scout, scout], True), ([scout, battle], False), ([battle], False)]:
+        device = FakeDevice(shown, frames.SIZE)
+        assert tapper_for(device, clock).press("end_battle", free_only=True)[0] is tapped
+        assert (("tap", Point(80, 590)) in device.actions) is tapped
+    # "next" has no screen but the countdown: the narrowing changes nothing for it.
+    device = FakeDevice([scout], frames.SIZE)
+    assert tapper_for(device, clock).press("next", free_only=True)[0]
