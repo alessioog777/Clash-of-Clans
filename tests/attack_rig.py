@@ -13,12 +13,12 @@ the lower third of a card, the HUD, anything on a reward popup, a wheel turn in 
 
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
-from functools import cache
+from functools import cache, lru_cache
 
 import battle_frames
 import frames
 from fakes import FakeClock
-from scout_rig import MAX_SCREENSHOTS, RECTS, GameSim
+from scout_rig import MAX_SCREENSHOTS, RECTS, GameSim, shown
 
 from cocbot.attack_layout import AttackLayout, build_attack_layout
 from cocbot.attack_plan import load_attack_plan
@@ -133,6 +133,14 @@ def _enemy(enemy: str, label: str, view: int) -> Frame:
         frames.texture(700 + view)
     )
     return put_counters(frame)
+
+
+@lru_cache(maxsize=8)
+def _stamped(enemy: str, label: str, view: int, serial: int) -> Frame:
+    """The enemy village with the serial number of the troop bar shown in one pixel."""
+    frame = _enemy(enemy, label, view).copy()
+    frame[749, 1199] = (serial % 256, serial // 256, 0)
+    return frame
 
 
 @cache
@@ -318,15 +326,13 @@ class AttackSim(GameSim):
         assert self.enemy is not None
         label = state if state in ("scout", "battle") else ("battle" if self.star else "surrender")
         if state in BATTLE_STATES:
-            frame = _enemy(self.enemy, label, self._view()).copy()
             serial = max(index for at, index in self._shown if at <= self._clock.now) + 1
-            frame[749, 1199] = (serial % 256, serial // 256, 0)
-            return frame
+            return shown(_stamped(self.enemy, label, self._view(), serial))
         if state in ("popup", "end_popup"):
-            return _popup(self.enemy, label, self._zoom, state == "end_popup").copy()
+            return shown(_popup(self.enemy, label, self._zoom, state == "end_popup"))
         if state == "chest" and int(self.state_age) % 3 == 2:
-            return _scene("chest_dark").copy()
-        return _scene(state).copy()
+            return shown(_scene("chest_dark"))
+        return shown(_scene(state))
 
     # -- input -----------------------------------------------------------------------
 

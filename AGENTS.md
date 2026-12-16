@@ -46,8 +46,9 @@ reading the packaged data, deterministic. They must not import `cocbot`.
 
 ## Quality bar
 
-- Python 3.12. `python -m pytest -q` must pass (the full suite takes about three minutes; do
-  not use `--noconftest`), `python -m ruff check .` and `python -m ruff format --check .` must
+- Python 3.12. `python -m pytest -q` must pass (the full suite takes about four minutes; do
+  not use `--noconftest`: `tests/conftest.py` also memoises template matching, see
+  `tests/match_cache.py`), `python -m ruff check .` and `python -m ruff format --check .` must
   be clean. Show the real output when you report.
 - Every file stays under 500 lines.
 - Validate input at the boundaries and raise `ValueError` (or the package's own error type) with
