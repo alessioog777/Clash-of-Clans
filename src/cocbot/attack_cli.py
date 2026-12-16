@@ -4,9 +4,12 @@ import argparse
 import contextlib
 import sys
 from collections.abc import Callable
+from dataclasses import replace
 
 from cocbot.attack import Attack, AttackStatus
 from cocbot.attack_layout import load_attack_layout
+from cocbot.attack_plan import edge_first
+from cocbot.battle_layout import EDGES
 from cocbot.battle_result import format_result
 from cocbot.config import MAX_SCOUT_NEXT, Config
 from cocbot.device import Device
@@ -30,6 +33,11 @@ def add_parsers(commands: argparse._SubParsersAction) -> None:
         type=int,
         metavar="N",
         help=f'at most this many taps on "next" (0..{MAX_SCOUT_NEXT}, default: scout.max_next)',
+    )
+    attack.add_argument(
+        "--edge",
+        choices=EDGES,
+        help="the edge tried first; the others follow in the plan's order (default: the plan)",
     )
     attack.add_argument(
         "--dry-run", action="store_true", help="log the first tap instead of sending it and stop"
@@ -57,6 +65,8 @@ def cmd_attack(
     if args.max_next is not None and not 0 <= args.max_next <= MAX_SCOUT_NEXT:
         raise InputError(f"--max-next must be between 0 and {MAX_SCOUT_NEXT}, got {args.max_next}")
     layout = load_attack_layout(config, TEMPLATES_DIR)
+    if args.edge is not None:
+        layout = replace(layout, plan=edge_first(layout.plan, args.edge))
     if not classifier.has_definitions:
         raise VisionError(f"no screen definitions for {config.size} frames: nothing can be tapped")
     device = connect()

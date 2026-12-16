@@ -256,10 +256,13 @@ cards and deploys, and the troop bar stays a forbidden region of the scout routi
 One call makes one attack and is a command of its own; `cocbot run --attack` (stage 4)
 starts the same routine between its village chores.
 
-- `cocbot attack [--max-next N] [--dry-run]` searches like `cocbot scout` and attacks the
-  first village whose gold plus elixir is at least `attack.min_loot` (a value that cannot
-  be read counts as 0). Without such a village it ends the search and goes home. Exit
-  codes as for `scout`: 0 done or no target, 3 given up, 1 usage or configuration.
+- `cocbot attack [--max-next N] [--edge EDGE] [--dry-run]` searches like `cocbot scout`
+  and attacks the first village whose gold plus elixir is at least `attack.min_loot` (a
+  value that cannot be read counts as 0). Without such a village it ends the search and
+  goes home. Exit codes as for `scout`: 0 done or no target, 3 given up, 1 usage or
+  configuration.
+- `--edge sw|se|nw|ne` only changes which edge of the plan is tried first; the other edges
+  follow in the order of the plan and are still used when the game refuses the first.
 - The plan (`config/attack_plan.toml`) says which unit goes to which numbered point of an
   edge, how many per point and when; the points and buttons are named in
   `config/battle.toml`. Units the troop bar does not show are left out.
@@ -299,11 +302,14 @@ starts the same routine between its village chores.
   game when one of them stays, as for an unknown screen. While a star bonus waits a flame
   circles the attack button of the village, so the `village` screen accepts a weaker
   match of that one icon (score 0.8 instead of 0.9, difference 22 instead of 10).
-- Not verified yet: the edges `se`, `nw` and `ne` (mirrored from `sw`), armies other
-  than the one of the recorded battles, the elixir value on light scenery, the claim
-  button of the star bonus window (recorded frames only), the two-tile deploy points on
-  a village built out to its edge (only a recorded frame; one battle took all `sw`
-  points on a village with an empty border) and the edge of the map (not measured).
+- Verified live: each of the four edges in one battle (`cocbot attack --edge E`): the
+  game took every point used, no tap was without effect. The two-tile points of `ne`
+  were taken on a village built out to its edge; `sw`, `se` and `nw` were tried on
+  villages with free space between the points and the buildings.
+- Not verified yet: armies other than the one of the recorded battles, the elixir value
+  on light scenery, the claim button of the star bonus window (recorded frames only), the
+  two-tile points of `sw`, `se` and `nw` on a village built out to that edge, and the
+  edge of the map (not measured).
 - Known gap: a reward popup that opens in the few tens of milliseconds between the last
   look and the input is not seen. Card taps lie below its three reward cards; most
   deploy points and both spell points lie on them.
@@ -391,7 +397,7 @@ cocbot bubbles [--image PATH] [--annotate] # list the collect bubbles; never tap
 cocbot loot [--image PATH]                 # read the loot of the enemy village on screen
 cocbot scout [--max-next N] [--dry-run]    # search, print the loot of each village, go home
 cocbot troops [--image PATH]               # read the troop bar of the enemy village; never taps
-cocbot attack [--max-next N] [--dry-run]   # search and make one attack by the plan, go home
+cocbot attack [--max-next N] [--edge E] [--dry-run]   # one attack by the plan, go home
 cocbot capture --interval S --count N [--label L] [--out DIR]   # save N frames, S seconds apart
 ```
 

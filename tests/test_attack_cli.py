@@ -107,7 +107,17 @@ def test_the_parser_knows_the_attack_command():
     args = cli.build_parser().parse_args(["attack", "--max-next", "3", "--dry-run"])
     assert (args.command, args.max_next, args.dry_run) == ("attack", 3, True)
     args = cli.build_parser().parse_args(["attack"])
-    assert (args.max_next, args.dry_run) == (None, False)
+    assert (args.max_next, args.dry_run, args.edge) == (None, False, None)
+    for edge in ("sw", "se", "nw", "ne"):
+        assert cli.build_parser().parse_args(["attack", "--edge", edge]).edge == edge
+
+
+@pytest.mark.parametrize("edge", ["north", "SW", ""])
+def test_the_parser_refuses_an_edge_it_does_not_know(edge, capsys):
+    with pytest.raises(SystemExit) as exit_info:
+        cli.build_parser().parse_args(["attack", "--edge", edge])
+    assert exit_info.value.code == 2
+    assert "invalid choice" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(
@@ -213,3 +223,30 @@ def test_attack_needs_its_files(project, runner, capsys):
     assert run(["attack"], runner, api) == 1
     assert "attack_plan.toml" in capsys.readouterr().err
     assert api.calls == []
+
+
+@pytest.mark.parametrize("edge", ["se", "nw", "ne"])
+def test_attack_puts_the_troops_on_the_edge_it_is_told(project, runner, capsys, game, edge):
+    clock, api = game
+    assert run(["attack", "--max-next", "2", "--edge", edge], runner, api, clock) == 0
+    captured = capsys.readouterr()
+    assert captured.out.splitlines()[1] == (
+        "done: 22 unit(s) deployed, 0 tap(s) without effect, home village: yes"
+    )
+    sim = api.sim
+    assert sim.bad == [] and sim.state == "village"
+    spells = {Point(600, 335), Point(520, 375)}
+    troops = [point for _, point in sim.deployed if point not in spells]
+    assert len(troops) == 20
+    assert {sim.edge_of(point) for point in troops} == {edge}
+    assert f"event=attack_commit edge={edge}" in captured.err
+
+
+def test_a_refused_first_edge_falls_back_to_the_plans_order(project, runner, capsys, game):
+    clock, api = game
+    api.sim.red = {"se"}
+    assert run(["attack", "--max-next", "2", "--edge", "se"], runner, api, clock) == 0
+    captured = capsys.readouterr()
+    assert "event=attack_next_edge edge=sw" in captured.err
+    assert "event=attack_commit edge=sw" in captured.err
+    assert api.sim.bad == [] and api.sim.state == "village"

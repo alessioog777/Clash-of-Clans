@@ -6,12 +6,12 @@ point and how long anything may take all have caps in this module.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
 
 from cocbot.battle_layout import EDGES, MAX_POINTS
-from cocbot.errors import VisionError
+from cocbot.errors import InputError, VisionError
 from cocbot.village import _integer, _keys, _table, _tables
 from cocbot.vision import read_layout_toml
 
@@ -132,3 +132,13 @@ def load_attack_plan(path: Path) -> AttackPlan:
     if steps[0].action is not Action.DEPLOY:
         raise VisionError(f"{path}: the first step must deploy a unit")
     return AttackPlan(tuple(edges), _parse_timing(data["timing"], f"{path}: [timing]"), steps)
+
+
+def edge_first(plan: AttackPlan, edge: str) -> AttackPlan:
+    """The plan with ``edge`` tried first; the other edges of the plan keep their order.
+    Only an edge the plan already names can be put first."""
+    if edge not in plan.edges:
+        raise InputError(
+            f"edge must be one of the plan's edges ({', '.join(plan.edges)}), got {edge!r}"
+        )
+    return replace(plan, edges=(edge, *(other for other in plan.edges if other != edge)))
