@@ -159,6 +159,31 @@ plan_file = "config/attack_plan.toml"
 # a value that could not be read counts as 0. Every other village is skipped.
 min_loot = 300000
 
+[farm]
+# When `cocbot run --attack` starts an attack (the one of `cocbot attack`) from the home
+# village. Without --attack this section is not used.
+# Minimum time from the start of one attack to the start of the next, in seconds. Whether
+# the army is ready is not read in the village: this interval gives it time to be trained.
+min_interval_s = 900
+# At most this many attacks per run.
+max_attacks = 20
+# At most this many attacks per sliding hour.
+max_attacks_per_hour = 4
+# A battle whose troop bar shows fewer troop units than this (spells, heroes and siege
+# machines not counted) is ended before anything is deployed, which is free; the attack
+# counts as skipped and the next one waits min_interval_s again. 0 = never skip.
+min_troops = 10
+# A storage counts as full from this fraction of its capacity on. No attack is started
+# while every storage with a capacity below is full.
+full_fraction = 0.95
+# Capacities of the storages; 0 = not known: that storage never counts as full. With all
+# three at 0 the storages are not checked. Gold storage capacity:
+gold_capacity = 0
+# Elixir storage capacity (0 = not known).
+elixir_capacity = 0
+# Dark elixir storage capacity (0 = not known).
+dark_elixir_capacity = 0
+
 [logging]
 # Log level for the log file and the console: DEBUG, INFO, WARNING or ERROR.
 level = "INFO"

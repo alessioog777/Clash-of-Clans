@@ -17,7 +17,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from cocbot.attack_battle import Battle, PlanStopped, Report
+from cocbot.attack_battle import Battle, PlanStopped, Report, TooFewTroops
 from cocbot.attack_home import WayHome
 from cocbot.attack_layout import AttackLayout
 from cocbot.attack_tap import AttackTapper, BarReader, TapRecord
@@ -41,6 +41,9 @@ class AttackStatus(StrEnum):
     # No village was accepted; the scout routine went home.
     NO_TARGET = "no_target"
     DRY_RUN = "dry_run"
+    # The troop bar showed fewer troops than ``min_troops``: the battle was ended before
+    # anything was deployed and the game is back on the home village.
+    SKIPPED = "skipped"
     # Something unexpected happened; ``reason`` says what.
     ABORTED = "aborted"
 
@@ -74,7 +77,11 @@ class Attack:
         clock: Callable[[], float] = time.monotonic,
         read_bar: BarReader | None = None,
         on_enemy: Callable[[ScoutedEnemy], None] | None = None,
+        min_troops: int = 0,
     ) -> None:
+        if type(min_troops) is not int or min_troops < 0:
+            raise ValueError("min_troops must be a non-negative integer")
+        self._min_troops = min_troops
         self._layout = layout
         self._classifier = classifier
         self._device = device
@@ -120,13 +127,15 @@ class Attack:
                 scouted.left_on,
             )
             return self._end(result, tapper, home)
-        battle = Battle(tapper, self._layout, self._sleep, self._clock)
+        battle = Battle(tapper, self._layout, self._sleep, self._clock, self._min_troops)
+        too_few = False
         result.report = battle.report
         try:
             try:
                 battle.fight()
             except PlanStopped as stop:
                 result.reason = str(stop)
+                too_few = isinstance(stop, TooFewTroops)
             except BotError as exc:
                 # A device or vision error, or an input the tapper refused for good.
                 result.reason = " ".join(str(exc).split())
@@ -142,6 +151,8 @@ class Attack:
             raise
         if result.home and tapper.committed and not result.reason:
             result.status = AttackStatus.DONE
+        elif result.home and too_few and not tapper.committed:
+            result.status = AttackStatus.SKIPPED
         if not result.home:
             screen = "-" if result.left_on is None else result.left_on.value
             result.reason = (result.reason + "; " if result.reason else "") + (

@@ -159,8 +159,12 @@ def build_registry(
     *,
     sleep: Callable[[float], None] = time.sleep,
     templates_dir: Path = TEMPLATES_DIR,
+    farm: Callable[[Handler], Handler] | None = None,
 ) -> HandlerRegistry:
-    """The handlers of ``cocbot run``: one per screen the bot acts on or waits at."""
+    """The handlers of ``cocbot run``: one per screen the bot acts on or waits at.
+
+    ``farm`` (``cocbot run --attack``, see ``farm.make_farm``) wraps the village handler.
+    """
     registry = HandlerRegistry()
     registry.register(Screen.UNKNOWN, handle_unknown)
     registry.register(Screen.LOADING, handle_loading)
@@ -169,9 +173,8 @@ def build_registry(
     for screen in (Screen.DISCONNECTED, Screen.POPUP):
         registry.register(screen, make_dialog_tap_handler(screen, limiter))
     layout = load_village_layout(config.village.layout_file, templates_dir, config.size)
-    if layout is None:
-        registry.register(Screen.VILLAGE, handle_village_without_layout)
-    else:
-        routine = VillageRoutine(config.village, layout, classifier, sleep=sleep)
-        registry.register(Screen.VILLAGE, routine.run)
+    village: Handler = handle_village_without_layout
+    if layout is not None:
+        village = VillageRoutine(config.village, layout, classifier, sleep=sleep).run
+    registry.register(Screen.VILLAGE, village if farm is None else farm(village))
     return registry

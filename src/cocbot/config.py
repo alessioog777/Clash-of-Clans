@@ -7,6 +7,7 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 
 from cocbot.errors import ConfigError
+from cocbot.farm_config import FarmConfig, parse_farm
 from cocbot.geometry import Size
 
 _NAME_RE = re.compile(r"[A-Za-z0-9_-]{1,32}")
@@ -148,6 +149,7 @@ class Config:
     village: VillageConfig
     scout: ScoutConfig
     attack: AttackConfig
+    farm: FarmConfig
     logging: LoggingConfig
     root: Path
 
@@ -172,6 +174,7 @@ _SECTIONS: dict[str, type] = {
     "village": VillageConfig,
     "scout": ScoutConfig,
     "attack": AttackConfig,
+    "farm": FarmConfig,
     "logging": LoggingConfig,
 }
 
@@ -432,6 +435,7 @@ def parse_config(data: Mapping[str, object], root: Path) -> Config:
         village=_parse_village(section("village")),
         scout=_parse_scout(section("scout")),
         attack=_parse_attack(section("attack")),
+        farm=parse_farm(section("farm")),
         logging=_parse_logging(section("logging")),
         root=root,
     )

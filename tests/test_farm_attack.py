@@ -1,0 +1,132 @@
+"""The farm of ``cocbot run --attack`` with the real attack routine against the model of
+the game (tests/attack_rig.py), and the troop check of the routine itself."""
+
+import frames
+import pytest
+from attack_rig import AttackSim, quick_classifier, shipped_attack_layout
+
+from cocbot.attack import Attack, AttackStatus
+from cocbot.farm import Farm
+from cocbot.farm_config import FarmConfig
+from cocbot.state import GameState, Screen
+from cocbot.supervisor import TickContext
+
+# The army of the model: 5 archers and 11 P.E.K.K.A (heroes, siege and spells not counted).
+TROOPS = 16
+
+
+@pytest.fixture
+def sim(clock) -> AttackSim:
+    return AttackSim(clock)
+
+
+def make(config, sim, clock, min_troops: int) -> Attack:
+    return Attack(
+        config.scout,
+        shipped_attack_layout(),
+        frames.shipped_scout_layout(),
+        quick_classifier(),
+        sim,
+        sleep=sim.sleep,
+        clock=clock,
+        read_bar=sim.read_bar,
+        min_troops=min_troops,
+    )
+
+
+def accept(_loot) -> bool:
+    return True
+
+
+def test_enough_troops_attack(config, sim, clock):
+    result = make(config, sim, clock, TROOPS).run(0, accept)
+    assert result.status is AttackStatus.DONE
+    assert result.home and sim.deployed
+
+
+def test_too_few_troops_end_the_battle_for_free(config, sim, clock):
+    result = make(config, sim, clock, TROOPS + 1).run(0, accept)
+    assert result.status is AttackStatus.SKIPPED
+    assert result.reason == "too few troops: the troop bar shows 16, at least 17 are wanted"
+    assert result.home and sim.state == "village" and not result.committed
+    assert sim.deployed == [] and sim.wheels == [] and sim.map_taps == []
+    assert sim.pressed[-1] == "end_battle" and sim.bad == []
+
+
+def test_min_troops_is_validated(config, sim, clock):
+    with pytest.raises(ValueError, match="min_troops"):
+        make(config, sim, clock, -1)
+
+
+class Run:
+    """One farm on the model, ticked like the supervisor would."""
+
+    def __init__(self, config, sim, clock, *, min_troops=TROOPS, zoom_needed=3) -> None:
+        self.sim, self.clock = sim, clock
+        sim.zoom_needed = zoom_needed
+        self.state = GameState()
+        self.chores: list[float] = []
+        cfg = FarmConfig(
+            min_interval_s=900.0,
+            max_attacks=5,
+            max_attacks_per_hour=4,
+            min_troops=min_troops,
+            full_fraction=0.95,
+            gold_capacity=0,
+            elixir_capacity=0,
+            dark_elixir_capacity=0,
+        )
+        self.farm = Farm(
+            cfg,
+            3.0,
+            self._chore,
+            lambda device: make(config, device, clock, min_troops).run(0, accept),
+            quick_classifier(),
+        )
+
+    def _chore(self, ctx: TickContext) -> None:
+        self.chores.append(ctx.now)
+
+    def tick(self) -> None:
+        frame = self.sim.screenshot()
+        seen = quick_classifier().classify(frame)
+        now = self.clock()
+        self.state.update_screen(seen.screen, seen.score, now)
+        self.farm.handle(TickContext(self.sim, None, self.state, frame, seen, now))
+        self.clock.sleep(2.0)
+
+
+def test_the_farm_attacks_and_finds_the_village_again(config, sim, clock):
+    run = Run(config, sim, clock)
+    for _ in range(3):
+        run.tick()
+    assert len(run.farm.results) == 1
+    assert run.farm.results[0].status is AttackStatus.DONE
+    assert run.farm.stopped is None and sim.state == "village" and sim.bad == []
+    # No second attack before the interval.
+    for _ in range(5):
+        run.tick()
+    assert len(run.farm.results) == 1
+    assert len(run.chores) == 8
+
+
+def test_a_skipped_battle_keeps_the_farm_going(config, sim, clock):
+    run = Run(config, sim, clock, min_troops=TROOPS + 1)
+    for _ in range(3):
+        run.tick()
+    assert [r.status for r in run.farm.results] == [AttackStatus.SKIPPED]
+    assert run.farm.stopped is None and sim.deployed == []
+    assert quick_classifier().classify(sim.screenshot()).screen is Screen.VILLAGE
+
+
+def test_an_aborted_attack_stops_the_farm(config, sim, clock):
+    # The view never proves to be zoomed out: the battle is ended for free, status aborted.
+    run = Run(config, sim, clock, zoom_needed=100)
+    for _ in range(3):
+        run.tick()
+    assert [r.status for r in run.farm.results] == [AttackStatus.ABORTED]
+    assert run.farm.stopped.startswith("attack status aborted: ")
+    clock.sleep(5000.0)
+    for _ in range(3):
+        run.tick()
+    assert len(run.farm.results) == 1 and sim.deployed == []
