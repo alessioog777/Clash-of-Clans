@@ -2,6 +2,7 @@
 checks after every tap, blocked points, the reward popup, the ways home."""
 
 import logging
+from dataclasses import replace
 
 import frames
 import pytest
@@ -34,10 +35,10 @@ def sim(clock) -> AttackSim:
     return AttackSim(clock)
 
 
-def make(cfg, sim, clock, **kwargs) -> Attack:
+def make(cfg, sim, clock, layout=None, **kwargs) -> Attack:
     return Attack(
         cfg,
-        shipped_attack_layout(),
+        layout if layout is not None else shipped_attack_layout(),
         frames.shipped_scout_layout(),
         quick_classifier(),
         sim,
@@ -198,8 +199,19 @@ def test_a_red_edge_is_given_up_after_two_blocked_points(cfg, sim, clock, logs):
         "event=attack_point_blocked point=sw1",
         "event=attack_point_blocked point=sw6",
     ]
-    assert events(logs, "attack_next_edge") == ["event=attack_next_edge edge=se verified=False"]
+    assert events(logs, "attack_next_edge") == ["event=attack_next_edge edge=se verified=True"]
     assert all(sim.edge_of(point) == "se" for unit, point in sim.deployed if "spell" not in unit)
+
+
+def test_the_next_edge_is_logged_with_its_verified_flag(cfg, sim, clock, logs):
+    layout = shipped_attack_layout()
+    deploy = dict(layout.battle.deploy)
+    deploy["se"] = replace(deploy["se"], verified=False)
+    layout = replace(layout, battle=replace(layout.battle, deploy=deploy))
+    sim.red = {"sw"}
+    result = make(cfg, sim, clock, layout=layout).run(0, accept)
+    assert result.status is AttackStatus.DONE
+    assert events(logs, "attack_next_edge") == ["event=attack_next_edge edge=se verified=False"]
 
 
 def test_when_every_edge_is_red_nothing_is_deployed_and_the_battle_is_ended_for_free(

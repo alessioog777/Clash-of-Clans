@@ -80,8 +80,8 @@ def test_the_shipped_file(layout):
         Point(250, 448),
         Point(293, 481),
     )
-    # The game has accepted no point of the file yet.
-    assert [edge.verified for edge in layout.deploy.values()] == [True, False, False, False]
+    # The game took every point of each edge in a live battle, with no tap without effect.
+    assert [edge.verified for edge in layout.deploy.values()] == [True, True, True, True]
     assert layout.spells == (Point(600, 335), Point(520, 375))
     assert (layout.card_inset, layout.card_y) == (38, 668)
     assert tuple(layout.buttons) == tuple(BUTTON_SCREENS)
@@ -262,7 +262,7 @@ def test_a_button_cannot_be_moved_out_of_its_area():
         ("left = [85, 355]", "left = [40, 355]", "larger than the map"),
         ("top = [600, 0]", "top = [600, 400]", "below the top corner"),
         ('edge = "ne"', 'edge = "sw"', "once"),
-        ("verified = false", 'verified = "yes"', "true or false"),
+        ("verified = true", 'verified = "yes"', "true or false"),
         ('name = "chest"', 'name = "shop"', "name must be one of"),
         ("[cards]", "[cards]\nextra = 1", "unknown key"),
     ],
@@ -270,6 +270,17 @@ def test_a_button_cannot_be_moved_out_of_its_area():
 def test_an_unsafe_or_broken_file_is_rejected(tmp_path, old, new, message):
     with pytest.raises(VisionError, match=re.escape(message)):
         load_battle_layout(edited(tmp_path, old, new), SIZE)
+
+
+def test_an_edge_can_be_marked_as_not_verified(tmp_path):
+    path = edited(tmp_path, 'edge = "nw"\nverified = true', 'edge = "nw"\nverified = false')
+    layout = load_battle_layout(path, SIZE)
+    assert {edge: side.verified for edge, side in layout.deploy.items()} == {
+        "sw": True,
+        "se": True,
+        "nw": False,
+        "ne": True,
+    }
 
 
 def test_a_missing_part_is_rejected(tmp_path):

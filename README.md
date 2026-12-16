@@ -301,11 +301,14 @@ One call makes one attack and is a command of its own; it is not part of `cocbot
   game when one of them stays, as for an unknown screen. While a star bonus waits a flame
   circles the attack button of the village, so the `village` screen accepts a weaker
   match of that one icon (score 0.8 instead of 0.9, difference 22 instead of 10).
-- Not verified yet: the edges `se`, `nw` and `ne` (mirrored from `sw`), armies other
-  than the one of the recorded battles, the elixir value on light scenery, the claim
-  button of the star bonus window (recorded frames only), the two-tile deploy points on
-  a village built out to its edge (only a recorded frame; one battle took all `sw`
-  points on a village with an empty border) and the edge of the map (not measured).
+- Verified live: each of the four edges in one battle (`cocbot attack --edge E`): the
+  game took every point used, no tap was without effect. The two-tile points of `ne`
+  were taken on a village built out to its edge; `sw`, `se` and `nw` were tried on
+  villages with free space between the points and the buildings.
+- Not verified yet: armies other than the one of the recorded battles, the elixir value
+  on light scenery, the claim button of the star bonus window (recorded frames only), the
+  two-tile points of `sw`, `se` and `nw` on a village built out to that edge, and the
+  edge of the map (not measured).
 - Known gap: a reward popup that opens in the few tens of milliseconds between the last
   look and the input is not seen. Card taps lie below its three reward cards; most
   deploy points and both spell points lie on them.
