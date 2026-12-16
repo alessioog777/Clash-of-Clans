@@ -255,10 +255,13 @@ cards and deploys, and the troop bar stays a forbidden region of the scout routi
 
 One call makes one attack and is a command of its own; it is not part of `cocbot run`.
 
-- `cocbot attack [--max-next N] [--dry-run]` searches like `cocbot scout` and attacks the
-  first village whose gold plus elixir is at least `attack.min_loot` (a value that cannot
-  be read counts as 0). Without such a village it ends the search and goes home. Exit
-  codes as for `scout`: 0 done or no target, 3 given up, 1 usage or configuration.
+- `cocbot attack [--max-next N] [--edge EDGE] [--dry-run]` searches like `cocbot scout`
+  and attacks the first village whose gold plus elixir is at least `attack.min_loot` (a
+  value that cannot be read counts as 0). Without such a village it ends the search and
+  goes home. Exit codes as for `scout`: 0 done or no target, 3 given up, 1 usage or
+  configuration.
+- `--edge sw|se|nw|ne` only changes which edge of the plan is tried first; the other edges
+  follow in the order of the plan and are still used when the game refuses the first.
 - The plan (`config/attack_plan.toml`) says which unit goes to which numbered point of an
   edge, how many per point and when; the points and buttons are named in
   `config/battle.toml`. Units the troop bar does not show are left out.
@@ -353,7 +356,7 @@ cocbot bubbles [--image PATH] [--annotate] # list the collect bubbles; never tap
 cocbot loot [--image PATH]                 # read the loot of the enemy village on screen
 cocbot scout [--max-next N] [--dry-run]    # search, print the loot of each village, go home
 cocbot troops [--image PATH]               # read the troop bar of the enemy village; never taps
-cocbot attack [--max-next N] [--dry-run]   # search and make one attack by the plan, go home
+cocbot attack [--max-next N] [--edge E] [--dry-run]   # one attack by the plan, go home
 cocbot capture --interval S --count N [--label L] [--out DIR]   # save N frames, S seconds apart
 ```
 
