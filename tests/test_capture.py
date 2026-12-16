@@ -136,6 +136,87 @@ def test_a_write_error_is_an_input_error(tmp_path):
         run(blocker, TimedDevice(clock, shot_s=0.0), clock, count=2)
 
 
+def gated_save(monkeypatch, gate: threading.Event) -> None:
+    def slow_save(*args, **kwargs):
+        gate.wait(timeout=10)
+        return save_png(*args, **kwargs)
+
+    monkeypatch.setattr(capture_cli, "save_png", slow_save)
+
+
+@pytest.mark.parametrize("stop", ["device_error", "interrupt"])
+def test_frames_queued_when_the_capture_stops_are_still_written(
+    tmp_path, monkeypatch, capsys, stop
+):
+    """Ctrl+C or a device error must not drop the frames already taken but not written."""
+    gate = threading.Event()
+    gated_save(monkeypatch, gate)
+    clock = FakeClock()
+    if stop == "device_error":
+        device = TimedDevice(clock, shot_s=0.0, fail={4: DeviceNotFound("gone")})
+        expected = DeviceNotFound
+        sleep = clock.sleep
+    else:
+        device = TimedDevice(clock, shot_s=0.0)
+        expected = KeyboardInterrupt
+
+        def sleep(seconds):
+            if len(device.taken_at) == 3:
+                raise KeyboardInterrupt
+            clock.sleep(seconds)
+
+    timer = threading.Timer(0.2, gate.set)
+    timer.start()
+    try:
+        with pytest.raises(expected):
+            capture_frames(
+                device,
+                tmp_path,
+                "cap",
+                interval=0.33,
+                count=10,
+                sleep=sleep,
+                clock=clock,
+                now=lambda: NOW,
+            )
+    finally:
+        timer.cancel()
+        gate.set()
+    # All three frames were still queued when the capture stopped.
+    paths = printed_paths(capsys)
+    assert [path.name[-9:-4] for path in paths] == ["00001", "00002", "00003"]
+    assert sorted(tmp_path.iterdir()) == paths
+
+
+def test_a_queued_write_error_after_a_stop_does_not_hide_the_stop(tmp_path, monkeypatch):
+    gate = threading.Event()
+
+    def failing_save(*args, **kwargs):
+        gate.wait(timeout=10)
+        raise OSError("disk full")
+
+    monkeypatch.setattr(capture_cli, "save_png", failing_save)
+    clock = FakeClock()
+    device = TimedDevice(clock, shot_s=0.0)
+
+    def sleep(seconds):
+        gate.set()
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        capture_frames(
+            device,
+            tmp_path,
+            "cap",
+            interval=0.33,
+            count=5,
+            sleep=sleep,
+            clock=clock,
+            now=lambda: NOW,
+        )
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_the_capture_waits_when_the_writer_falls_behind(tmp_path, monkeypatch, capsys):
     """At most MAX_PENDING_WRITES frames wait for the writer thread, then the capture waits."""
     gate = threading.Event()

@@ -148,6 +148,11 @@ def capture_frames(
             while pending:
                 finish(pending.popleft())
         finally:
-            for future in pending:
-                future.cancel()
+            # Stopped early (Ctrl+C, a device or a write error): the frames already taken
+            # are still written and listed; the original error then propagates unchanged.
+            while pending:
+                try:
+                    finish(pending.popleft())
+                except Exception as exc:
+                    log.warning("queued screenshot not saved: %s", exc)
     return saved
