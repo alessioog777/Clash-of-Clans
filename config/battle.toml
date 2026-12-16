@@ -35,7 +35,7 @@ inner_right = [1035, 355]
 # accepts 1.5 to 2.5 tiles (src/cocbot/battle_layout.py). "sw" is drawn along its edge;
 # the other edges mirror it. `verified` is true: the game took every point of the edge
 # that was used in a battle, with no tap without effect (one battle per edge; "ne" on a
-# village built out to its edge, "sw" and "se" on villages with an empty border).
+# village built out to its edge, "sw", "se" and "nw" on villages with an empty border).
 [[deploy]]
 edge = "sw"
 verified = true
