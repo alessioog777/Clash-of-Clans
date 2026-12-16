@@ -21,9 +21,16 @@ from cocbot.attack_layout import (
     view_signature,
     zoom_point,
 )
-from cocbot.attack_plan import MAX_EACH, MAX_STEPS, Action, Step, load_attack_plan
+from cocbot.attack_plan import (
+    MAX_EACH,
+    MAX_STEPS,
+    Action,
+    Step,
+    edge_first,
+    load_attack_plan,
+)
 from cocbot.config import parse_config
-from cocbot.errors import AttackError, VisionError
+from cocbot.errors import AttackError, InputError, VisionError
 from cocbot.geometry import Point, Region, Size
 from cocbot.vision import TEMPLATES_DIR
 
@@ -238,3 +245,27 @@ def test_a_view_that_changed_is_told_from_one_that_rests():
 def test_an_unknown_frame_size_has_no_view():
     assert view_signature(frames.texture(1), Size(1280, 720)) is None
     assert view_moved(None, view_signature(frames.texture(1), frames.SIZE)) is None
+
+
+@pytest.mark.parametrize(
+    ("edge", "order"),
+    [
+        ("sw", ("sw", "se", "nw", "ne")),
+        ("se", ("se", "sw", "nw", "ne")),
+        ("nw", ("nw", "sw", "se", "ne")),
+        ("ne", ("ne", "sw", "se", "nw")),
+    ],
+)
+def test_an_edge_can_be_tried_first_and_the_others_keep_their_order(edge, order):
+    plan = load_attack_plan(PLAN_TOML)
+    moved = edge_first(plan, edge)
+    assert moved.edges == order
+    assert (moved.timing, moved.steps) == (plan.timing, plan.steps)
+    assert plan.edges == ("sw", "se", "nw", "ne")
+
+
+@pytest.mark.parametrize("edge", ["ne", "north", ""])
+def test_only_an_edge_of_the_plan_can_be_tried_first(edge):
+    plan = replace(load_attack_plan(PLAN_TOML), edges=("sw", "se"))
+    with pytest.raises(InputError, match=r"edge must be one of the plan's edges \(sw, se\)"):
+        edge_first(plan, edge)
