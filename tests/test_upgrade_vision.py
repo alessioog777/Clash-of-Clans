@@ -16,6 +16,7 @@ from cocbot.upgrade_vision import (
     dialog_verdict,
     eligible_button,
     find_bar_buttons,
+    hall_required,
     is_grass,
     selection,
     wall_banner,
@@ -339,3 +340,14 @@ def test_the_view_probes_on_the_recorded_frames_when_the_captures_are_there():
     for name, path in found.items():
         fit = _fit(frames.cv2.imread(str(path)))
         assert (fit.scale if fit.ok else None) == expected[name], name
+
+
+def test_the_dialog_of_a_wall_at_its_town_halls_last_level_is_recognised():
+    # Live 17.12.: "Du musst dein Rathaus auf Level 13 verbessern!", grey confirm.
+    assert hall_required(rig.dialog(lower="dialog_lower_hall13"))
+    assert not hall_required(rig.dialog())
+    assert not hall_required(rig.dialog(lower="dialog_lower_s5x17"))
+    verdict = dialog_verdict(
+        rig.dialog(lower="dialog_lower_hall13"), "gold", cost_cap=CAP, storage=rig.CAPACITY
+    )
+    assert not verdict.ok

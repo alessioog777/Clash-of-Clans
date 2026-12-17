@@ -22,6 +22,7 @@ from cocbot.upgrade_layout import (
     CONFIRM_AREA,
     DIALOG_FORBIDDEN,
     DIALOG_GEM_AREA,
+    HALL_HINT_BOX,
     PRICE_STRIP,
     SUPPORTED_RESOURCES,
     TIME_BOX,
@@ -162,6 +163,26 @@ def green_share(frame: Frame, region: Region) -> float:
     pixels = region.crop(frame).astype(np.int16)
     blue, green, red = pixels[:, :, 0], pixels[:, :, 1], pixels[:, :, 2]
     return float(((green >= 150) & (green >= red + 15) & (green >= blue + 40)).mean())
+
+
+def red_share(frame: Frame, region: Region) -> float:
+    pixels = region.crop(frame).astype(np.int16)
+    blue, green, red = pixels[:, :, 0], pixels[:, :, 1], pixels[:, :, 2]
+    return float(((red >= 180) & (red >= green + 80) & (red >= blue + 60)).mean())
+
+
+# Share of red in HALL_HINT_BOX: 0.75 on the live dialog of a wall at its town hall's
+# last level, 0.005 on the dialogs that could be confirmed.
+MIN_HINT_RED_SHARE = 0.5
+
+
+def hall_required(frame: Frame) -> bool:
+    """The dialog of a wall level the town hall does not allow: the red hint box is shown
+    and the confirm is grey (it cannot be tapped). The wall is at its last level."""
+    return (
+        red_share(frame, HALL_HINT_BOX) >= MIN_HINT_RED_SHARE
+        and green_share(frame, CONFIRM_AREA) < MIN_GREEN_SHARE
+    )
 
 
 def blue_share(frame: Frame, region: Region) -> float:
