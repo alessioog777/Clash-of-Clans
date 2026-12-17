@@ -7,7 +7,15 @@ from pathlib import Path
 from typing import Protocol
 
 from cocbot.config import Config
-from cocbot.device import Device, require_swipe, require_wheel, sends_input
+from cocbot.device import (
+    DIALOG_TAP_METHODS,
+    Device,
+    TapMethod,
+    require_swipe,
+    require_wheel,
+    sends_input,
+    tap_with_method,
+)
 from cocbot.geometry import Frame, Point, require_point
 from cocbot.state import Screen
 from cocbot.supervisor import (
@@ -19,6 +27,7 @@ from cocbot.supervisor import (
 )
 from cocbot.village import VillageRoutine, load_village_layout
 from cocbot.vision import TEMPLATES_DIR, ScreenClassifier
+from cocbot.watchdog import Symptom
 
 log = logging.getLogger("cocbot.supervisor")
 
@@ -46,10 +55,14 @@ class TapLimiter:
         self._min_interval_s = float(min_interval_s)
         self._last: dict[str, float] = {}
 
+    def ready(self, key: str, now: float) -> bool:
+        """Whether ``key`` is outside its cooldown at time ``now`` without recording an action."""
+        last = self._last.get(key)
+        return last is None or now - last >= self._min_interval_s
+
     def allow(self, key: str, now: float) -> bool:
         """Whether ``key`` may act at time ``now``; a True answer is recorded."""
-        last = self._last.get(key)
-        if last is not None and now - last < self._min_interval_s:
+        if not self.ready(key, now):
             return False
         self._last[key] = float(now)
         return True
@@ -79,6 +92,13 @@ class DryRunDevice:
     def tap(self, point: Point) -> None:
         require_point(point, self.size)
         log.info(format_event("dry_tap", x=point.x, y=point.y))
+
+    def tap_with_method(self, point: Point, method: TapMethod) -> None:
+        try:
+            TapMethod(method)
+        except ValueError as exc:
+            raise ValueError(f"method must be a TapMethod, got {method!r}") from exc
+        self.tap(point)
 
     def swipe(self, start: Point, end: Point, duration_ms: int = 300) -> None:
         require_swipe(start, end, duration_ms, self.size)
@@ -134,25 +154,68 @@ def make_system_dialog_handler(
     return handle_system_dialog
 
 
-def make_dialog_tap_handler(screen: Screen, limiter: TapLimiter) -> Handler:
-    """Handler that taps the one button of a known dialog, at most once per cooldown."""
+def make_dialog_tap_handler(
+    screen: Screen, limiter: TapLimiter, *, max_dropped_taps: int = 0
+) -> Handler:
+    """Handler that taps the one button of a known dialog, at most once per cooldown.
+
+    When an earlier tap had no effect and the same dialog stays on screen, the next tap
+    rotates through ``DIALOG_TAP_METHODS``. Once ``max_dropped_taps`` real taps have been
+    dropped without leaving the dialog (and ``max_dropped_taps > 0``), the handler asks
+    the supervisor to escalate via the existing ``STUCK_SCREEN`` recovery path.
+    """
     screen = Screen(screen)
+    if type(max_dropped_taps) is not int or max_dropped_taps < 0:
+        raise ValueError(
+            f"max_dropped_taps must be a non-negative integer, got {max_dropped_taps!r}"
+        )
+    episode: tuple[float | None, float | None] | None = None
+    attempts = 0
 
     def handle_dialog(ctx: TickContext) -> None:
+        nonlocal episode, attempts
         tap = ctx.classification.tap
         if tap is None or ctx.classification.screen is not screen:
             log.debug(format_event("dialog_without_tap", screen=screen.value))
             return
-        if not limiter.allow(screen.value, ctx.now):
+        current = (ctx.state.screen_since, ctx.state.last_recovery_at)
+        if current != episode:
+            episode = current
+            attempts = 0
+        if not limiter.ready(screen.value, ctx.now):
             log.debug(
                 format_event(
                     "dialog_tap_cooldown", screen=screen.value, age_s=ctx.state.screen_age(ctx.now)
                 )
             )
             return
-        ctx.device.tap(tap)
-        if sends_input(ctx.device):
-            log.info(format_event("dialog_tap", screen=screen.value, x=tap.x, y=tap.y))
+        real_input = sends_input(ctx.device)
+        if max_dropped_taps > 0 and real_input and attempts >= max_dropped_taps:
+            log.warning(
+                format_event(
+                    "dialog_tap_dropped",
+                    screen=screen.value,
+                    taps=attempts,
+                    age_s=ctx.state.screen_age(ctx.now),
+                )
+            )
+            ctx.state.escalate_symptom = Symptom.STUCK_SCREEN.value
+            return
+        limiter.allow(screen.value, ctx.now)
+        method = DIALOG_TAP_METHODS[attempts % len(DIALOG_TAP_METHODS)]
+        tap_with_method(ctx.device, tap, method)
+        if real_input:
+            attempts += 1
+            log.info(
+                format_event(
+                    "dialog_tap",
+                    screen=screen.value,
+                    x=tap.x,
+                    y=tap.y,
+                    method=method.value,
+                    attempt=attempts,
+                )
+            )
 
     return handle_dialog
 
@@ -183,8 +246,11 @@ def build_registry(
     registry.register(Screen.LOADING, handle_loading)
     registry.register(Screen.SYSTEM_DIALOG, make_system_dialog_handler())
     limiter = TapLimiter(config.supervisor.tap_cooldown_s)
+    max_dropped = config.supervisor.max_dropped_dialog_taps
     for screen in (Screen.DISCONNECTED, Screen.POPUP):
-        registry.register(screen, make_dialog_tap_handler(screen, limiter))
+        registry.register(
+            screen, make_dialog_tap_handler(screen, limiter, max_dropped_taps=max_dropped)
+        )
     layout = load_village_layout(config.village.layout_file, templates_dir, config.size)
     village: Handler = handle_village_without_layout
     if layout is not None:

@@ -67,6 +67,8 @@ stop_timeout_s = 10
 tick_interval_s = 2
 # Minimum time between two taps a dialog handler sends for the same screen, in seconds.
 tap_cooldown_s = 20
+# Dropped dialog taps on the same screen before restarting the game early (0 = wait for stuck_screen_s).
+max_dropped_dialog_taps = 3
 
 [watchdog]
 # Restart the game when the screen stays unrecognised this long, in seconds.

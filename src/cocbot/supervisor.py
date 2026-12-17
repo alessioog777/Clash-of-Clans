@@ -308,6 +308,12 @@ class Supervisor:
             self._recover(decision)
         elif frame is not None and classification is not None:
             self._dispatch(frame, classification, now)
+            if self.state.escalate_symptom is not None:
+                symptom = Symptom(self.state.escalate_symptom)
+                self.state.escalate_symptom = None
+                decision = self.watchdog.escalate(symptom, now, self.state.screen_age(now))
+                self._mirror_counters()
+                self._recover(decision)
         return decision
 
     def _dispatch(self, frame: Frame, classification: Classification, now: float) -> None:

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from cocbot.device import TapMethod
 from cocbot.geometry import Frame, Point, Size
 from cocbot.proc import CommandResult
 from cocbot.screencap import encode_png
@@ -81,6 +82,7 @@ class FakeDevice:
         self._next = 0
         self.size = size
         self.actions: list[tuple] = []
+        self.tap_methods: list[tuple[Point, TapMethod]] = []
 
     def screenshot(self) -> Frame:
         frame = self._frames[min(self._next, len(self._frames) - 1)]
@@ -92,6 +94,10 @@ class FakeDevice:
 
     def tap(self, point: Point) -> None:
         self.actions.append(("tap", point))
+
+    def tap_with_method(self, point: Point, method: TapMethod) -> None:
+        self.tap_methods.append((point, method))
+        self.tap(point)
 
     def swipe(self, start: Point, end: Point, duration_ms: int = 300) -> None:
         self.actions.append(("swipe", start, end, duration_ms))
@@ -234,6 +240,8 @@ class FakeWindow:
     restore_to_maximized: bool = False
     client: Size = Size(1200, 750)
     surface: Size | None = Size(1200, 750)
+    surface_handle: int = 0x5A1
+    surface_offset: Point = Point(0, 0)
 
 
 class FakeWindowApi:
@@ -276,7 +284,15 @@ class FakeWindowApi:
 
     def posted(self) -> list[tuple]:
         """The recorded input and close messages, in order."""
-        names = ("mouse_move", "mouse_down", "mouse_up", "mouse_wheel", "close")
+        names = (
+            "set_cursor",
+            "mouse_activate",
+            "mouse_move",
+            "mouse_down",
+            "mouse_up",
+            "mouse_wheel",
+            "close",
+        )
         return [call for call in self.calls if call[0] in names]
 
     def find_windows(self, class_prefix: str, title_prefix: str) -> list[int]:
@@ -309,11 +325,22 @@ class FakeWindowApi:
             return Size(0, 0)
         return MAXIMIZED_CLIENT if window.maximized else window.client
 
+    def surface_hwnd(self, hwnd: int) -> int | None:
+        window = self._get(hwnd)
+        if window.surface is None or window.minimized:
+            return None
+        return window.surface_handle
+
     def surface_size(self, hwnd: int) -> Size | None:
         window = self._get(hwnd)
         if window.surface is None or window.minimized:
             return None
         return MAXIMIZED_CLIENT if window.maximized else window.surface
+
+    def to_child_point(self, hwnd: int, child: int, point: Point) -> Point:
+        window = self._get(hwnd)
+        assert child == window.surface_handle
+        return Point(point.x - window.surface_offset.x, point.y - window.surface_offset.y)
 
     def show_no_activate(self, hwnd: int) -> None:
         self.calls.append(("show_no_activate", hwnd))
@@ -343,6 +370,12 @@ class FakeWindowApi:
             frame = _scripted(self.frames, position)
             return frame.copy()
         return make_frame(self.client_size(hwnd), seed=5000 + position)
+
+    def set_cursor(self, hwnd: int, message: int) -> None:
+        self.calls.append(("set_cursor", hwnd, message))
+
+    def mouse_activate(self, hwnd: int, top_hwnd: int) -> None:
+        self.calls.append(("mouse_activate", hwnd, top_hwnd))
 
     def mouse_move(self, hwnd: int, point: Point, *, pressed: bool) -> None:
         self.calls.append(("mouse_move", hwnd, point, pressed))

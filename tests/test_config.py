@@ -187,6 +187,10 @@ def test_find_root_uses_cwd(tmp_path, monkeypatch):
         ("supervisor", "tap_cooldown_s", 0),
         ("supervisor", "tap_cooldown_s", 601),
         ("supervisor", "tap_cooldown_s", "20"),
+        ("supervisor", "max_dropped_dialog_taps", -1),
+        ("supervisor", "max_dropped_dialog_taps", 11),
+        ("supervisor", "max_dropped_dialog_taps", True),
+        ("supervisor", "max_dropped_dialog_taps", "3"),
         ("watchdog", "stuck_screen_s", 0),
         ("watchdog", "stuck_screen_s", 86401),
         ("watchdog", "stuck_screen_s", True),
@@ -384,6 +388,7 @@ def test_stage_2b_defaults(default_data):
     assert (village.max_taps_per_pass, village.after_tap_s) == (3, 1.5)
     assert village.no_effect_backoff_s == 600
     assert config.supervisor.tap_cooldown_s == 20
+    assert config.supervisor.max_dropped_dialog_taps == 3
     assert config.watchdog.stuck_screen_s == 120
 
 
@@ -394,6 +399,7 @@ def test_stage_2b_defaults(default_data):
         ("village", "layout_file"),
         ("village", "max_taps_per_pass"),
         ("supervisor", "tap_cooldown_s"),
+        ("supervisor", "max_dropped_dialog_taps"),
         ("watchdog", "stuck_screen_s"),
     ],
 )

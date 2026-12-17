@@ -73,6 +73,7 @@ class GameConfig:
 class SupervisorConfig:
     tick_interval_s: float
     tap_cooldown_s: float
+    max_dropped_dialog_taps: int
 
 
 @dataclass(frozen=True)
@@ -332,6 +333,7 @@ def _parse_supervisor(section: _Section) -> SupervisorConfig:
     return SupervisorConfig(
         tick_interval_s=section.number("tick_interval_s", 0, 60, low_open=True),
         tap_cooldown_s=section.number("tap_cooldown_s", 0, 600, low_open=True),
+        max_dropped_dialog_taps=section.integer("max_dropped_dialog_taps", 0, 10),
     )
 
 

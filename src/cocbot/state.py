@@ -77,6 +77,8 @@ class GameState:
     resources_at: float | None = None
     last_collect_at: float | None = None
     total_collect_taps: int = 0
+    # Requested immediate watchdog escalation symptom from a handler (e.g. dropped dialog taps).
+    escalate_symptom: str | None = None
 
     def update_screen(self, screen: Screen, score: float, now: float) -> None:
         """Record the result of a screen classification made at time ``now``."""
