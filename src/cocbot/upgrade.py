@@ -52,13 +52,15 @@ from cocbot.upgrade_layout import (
     UpgradeLayout,
 )
 from cocbot.upgrade_tap import ANY, KEY_INTERVAL_S, NOTHING, TOO_SOON, WALL, UpgradeTapper
-from cocbot.upgrade_vision import dialog_verdict, selection, wall_banner
+from cocbot.upgrade_vision import dialog_verdict, hall_required, selection, wall_banner
 from cocbot.vision import ScreenClassifier
 
 log = logging.getLogger("cocbot.upgrade")
 
 # Pause between two looks that must agree, and between two looks while verifying.
 LOOK_S = 0.5
+# Wait before the one second look at the deselect grass when it was not plain.
+GRASS_RETRY_S = 1.5
 # The view is at rest when three looks this far apart show the same; it must come to
 # rest within ZOOM_SETTLE_S after a wheel turn. ``view_moved`` between village frames at
 # rest (snow, walking troops; 559 pairs of captures/*stage4_run*, *fz*): median 1.3,
@@ -103,7 +105,8 @@ class WallCursor:
 
     names: tuple[str, ...]
     last: str | None = None
-    # Points that showed no gold button: skipped for the rest of the run.
+    # Points that showed no gold button, or a wall at the last level its town hall
+    # allows: skipped for the rest of the run.
     dead: set[str] = field(default_factory=set)
 
     def order(self) -> list[str]:
@@ -210,7 +213,7 @@ class Upgrade:
             return UpgradeStatus.SKIPPED, why
         order = [self._forced] if self._forced else self.cursor.order()
         if not order:
-            return UpgradeStatus.SKIPPED, "every wall point showed no gold button"
+            return UpgradeStatus.SKIPPED, "no wall point is left (no gold button or maxed)"
         last = "no wall point was tried"
         for name in order[: self.tapper.remaining("wall")]:
             self._wall = name
@@ -365,9 +368,9 @@ class Upgrade:
             self._deselect()
             return None
         self._sleep(self._cfg.after_tap_s)
-        return self._on_dialog(gold)
+        return self._on_dialog(name, gold)
 
-    def _on_dialog(self, gold: int) -> tuple[UpgradeStatus, str]:
+    def _on_dialog(self, name: str, gold: int) -> tuple[UpgradeStatus, str]:
         frame = self.tapper.shot()
         screen = self.tapper.screen(frame)
         if screen is Screen.VILLAGE:
@@ -375,6 +378,12 @@ class Upgrade:
             return UpgradeStatus.ABORTED, "the upgrade dialog did not open"
         if screen is not Screen.UPGRADE_DIALOG:
             self._stuck(frame, f"after the upgrade button the screen is {screen.value}")
+        if hall_required(frame):
+            # The wall is at the last level its town hall allows. The call's one upgrade
+            # button is spent: close; the next call takes the next wall point.
+            self.cursor.dead.add(name)
+            log.info(format_event("upgrade_wall_maxed", wall=name))
+            return self._close(UpgradeStatus.SKIPPED, f"wall {name} needs a higher town hall")
         assert self._cost_cap is not None
         verdict = dialog_verdict(frame, "gold", cost_cap=self._cost_cap, storage=gold)
         self._price = verdict.price
@@ -439,6 +448,11 @@ class Upgrade:
             # The deselect of an earlier wall in this call was less than the limiter's
             # interval ago: wait for it once instead of leaving the selection open.
             self._sleep(KEY_INTERVAL_S)
+            outcome = self.tapper.deselect(selected=selected)
+        elif not outcome.sent and "not plain grass" in outcome.why:
+            # Live 17.12.: right after the dialog closed, snow or its fade-out spoiled
+            # the grass once (share 0.94). A passing state: look again once.
+            self._sleep(GRASS_RETRY_S)
             outcome = self.tapper.deselect(selected=selected)
         if not outcome.sent:
             log.warning(format_event("upgrade_deselect_skipped", why=outcome.why))
