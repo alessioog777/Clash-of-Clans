@@ -469,15 +469,11 @@ class Upgrade:
     def _deselect(self, selected: str = WALL) -> None:
         """S6: tap the checked grass point; without grass on two looks: no tap."""
         outcome = self.tapper.deselect(selected=selected)
-        if outcome.why == TOO_SOON:
-            # The deselect of an earlier wall in this call was less than the limiter's
-            # interval ago: wait for it once instead of leaving the selection open.
-            self._sleep(KEY_INTERVAL_S)
-            outcome = self.tapper.deselect(selected=selected)
-        elif not outcome.sent and "not plain grass" in outcome.why:
-            # Live 17.12.: right after the dialog closed, snow or its fade-out spoiled
-            # the grass once (share 0.94). A passing state: look again once.
-            self._sleep(GRASS_RETRY_S)
+        # Passing states, waited for once: an earlier deselect of this call less than the
+        # limiter's interval ago, or grass spoiled right after a dialog closed (live
+        # 17.12.: snow or the fade-out, share 0.94).
+        if outcome.why == TOO_SOON or "not plain grass" in outcome.why:
+            self._sleep(KEY_INTERVAL_S if outcome.why == TOO_SOON else GRASS_RETRY_S)
             outcome = self.tapper.deselect(selected=selected)
         if not outcome.sent:
             log.warning(format_event("upgrade_deselect_skipped", why=outcome.why))
