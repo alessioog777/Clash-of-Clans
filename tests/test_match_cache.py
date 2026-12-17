@@ -110,16 +110,23 @@ def test_peaks_are_memoised_by_area_template_mask_and_threshold():
     kind = bubble_kind(8)
     roi = make_frame(Size(160, 120), seed=9)
     roi[40:60, 50:74] = kind.image
-    first = cache(roi, kind, 0.8)
-    assert first == REAL_PEAKS(roi, kind, 0.8)
+    first = cache(roi, kind.image, kind.mask, 0.8)
+    assert first == REAL_PEAKS(roi, kind.image, kind.mask, 0.8)
     assert first[0][:2] == (50, 40)
     first.append((0, 0, 0.0))  # a caller that changes its list does not change the memo
-    assert cache(roi.copy(), bubble_kind(8), 0.8) == REAL_PEAKS(roi, kind, 0.8)
+    again = bubble_kind(8)
+    assert cache(roi.copy(), again.image, again.mask, 0.8) == REAL_PEAKS(
+        roi, kind.image, kind.mask, 0.8
+    )
     assert len(calls) == 1
-    other_mask = collect.BubbleKind("gold", kind.image, kind.mask // 2, (0,) * 3, (255,) * 3)
     changed_roi = roi.copy()
     changed_roi[0, 0] ^= 1
-    for args in ((changed_roi, kind, 0.8), (roi, bubble_kind(10), 0.8), (roi, other_mask, 0.8)):
+    other = bubble_kind(10)
+    for args in (
+        (changed_roi, kind.image, kind.mask, 0.8),
+        (roi, other.image, other.mask, 0.8),
+        (roi, kind.image, kind.mask // 2, 0.8),
+    ):
         assert cache(*args) == REAL_PEAKS(*args)
-    assert cache(roi, kind, 0.5) == REAL_PEAKS(roi, kind, 0.5)
+    assert cache(roi, kind.image, kind.mask, 0.5) == REAL_PEAKS(roi, kind.image, kind.mask, 0.5)
     assert len(calls) == 5

@@ -20,7 +20,6 @@ from collections.abc import Callable, Hashable
 
 import numpy as np
 
-from cocbot.collect import BubbleKind
 from cocbot.geometry import Frame, Region
 from cocbot.vision import MatchResult, Template
 
@@ -75,12 +74,13 @@ class MatchCache(_Memo):
 
 
 class PeaksCache(_Memo):
-    """Memo of ``collect._peaks(roi, kind, min_score)``; returns a fresh list each time."""
+    """Memo of ``collect._peaks(roi, image, mask, min_score)``; returns a fresh list each
+    time."""
 
     def __call__(
-        self, roi: Frame, kind: BubbleKind, min_score: float
+        self, roi: Frame, image: Frame, mask: Frame, min_score: float
     ) -> list[tuple[int, int, float]]:
         key = None
-        if _is_pixels(roi) and _is_pixels(kind.image) and isinstance(kind.mask, np.ndarray):
-            key = (_digest(roi), _digest(kind.image), _digest(kind.mask), float(min_score))
-        return list(self._lookup(key, roi, kind, min_score))
+        if _is_pixels(roi) and _is_pixels(image) and isinstance(mask, np.ndarray):
+            key = (_digest(roi), _digest(image), _digest(mask), float(min_score))
+        return list(self._lookup(key, roi, image, mask, min_score))
