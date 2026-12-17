@@ -116,9 +116,11 @@ def short_number_frame(kind: str):
     band = boost_band(dark)
     rows = slice(band.y, band.y + band.h)
     left, right, cut = dark.region.x, band.x + band.w, _GROUP_GAP_X
-    if kind == "634":  # the first group taken away, "634" moved to the left edge
+    if kind in ("634", "tall"):  # the first group taken away, "634" moved to the left edge
         frame[rows, left : right - cut] = frame[rows, left + cut : right].copy()
         frame[rows, right - cut : right] = background[rows, right - cut : right]
+    if kind == "tall":  # snow on top of the 4, not reaching the strip's edge (17 px tall)
+        frame[dark.region.y + 2 : dark.region.y + 8, left + 32 : left + 34] = (102, 255, 255)
     elif kind == "45":  # the second group and the marker taken away
         frame[rows, left + cut : right] = background[rows, left + cut : right]
     elif kind == "snow":  # snow joins the 6, the 3 and the 4 to the strip's top edge
@@ -127,7 +129,9 @@ def short_number_frame(kind: str):
     return frame
 
 
-@pytest.mark.parametrize(("kind", "value"), [("634", 634), ("45", 45), ("snow", 45634)])
+@pytest.mark.parametrize(
+    ("kind", "value"), [("634", 634), ("45", 45), ("snow", 45634), ("tall", 634)]
+)
 def test_a_marker_match_at_any_column_never_shortens_a_number(layout, monkeypatch, kind, value):
     frame = short_number_frame(kind)
     dark = layout.rows[2]

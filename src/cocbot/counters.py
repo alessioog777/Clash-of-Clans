@@ -232,13 +232,10 @@ def _to_white(strip: Frame, tint: tuple[int, int, int]) -> Frame:
 
 
 def _maybe_digit(glyph: _Glyph) -> bool:
-    """A digit's size, or a digit's width and at least its height at the strip's edge
-    (snow that joins a digit to the edge makes it taller)."""
-    if _digit_sized(glyph):
-        return True
-    return (
-        glyph.edge and glyph.h >= _GLYPH_HEIGHT[0] and _GLYPH_WIDTH[0] <= glyph.w <= _GLYPH_WIDTH[1]
-    )
+    """A digit's width and at least a digit's height, with no upper height limit: snow
+    can make a digit taller, also away from the strip's edge. Wider glyphs (the cake
+    marker itself, 20 px) do not count."""
+    return glyph.h >= _GLYPH_HEIGHT[0] and _GLYPH_WIDTH[0] <= glyph.w <= _GLYPH_WIDTH[1]
 
 
 def digit_shape_between(strip: Frame, tint: tuple[int, int, int], start: int, end: int) -> bool:
