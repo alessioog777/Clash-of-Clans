@@ -90,7 +90,7 @@ ZOOM_NOTCHES = (ZOOM_OUT_NOTCHES, ZOOM_IN_NOTCHES, ZOOM_TEST_NOTCHES)
 # from a live dialog on 17.12.); dark elixir does not pay for walls.
 SUPPORTED_RESOURCES = ("gold", "elixir")
 _KEYS = {"frame_size", "view_probe", "deselect", "wall"}
-MAX_WALLS = 20
+MAX_WALLS = 40
 MIN_PROBE_DISTANCE = 400
 
 
