@@ -83,6 +83,12 @@ HEADER_ABOVE, HEADER_BELOW = 8, 24
 BUILDERS_TAB = Region(830, 702, 52, 30)
 BUILDERS_TAB_SCALE = 1.1
 
+# The background strip at the top left of each bottom tab (builders, apprentice, anvil).
+# The active tab is lit: 120 on every capture, the inactive ones 100 (ratio 1.19, which
+# dimming keeps). The tab template alone cannot tell them apart (the face covers 90 %).
+TAB_BACKGROUNDS = (Region(815, 668, 16, 5), Region(915, 668, 16, 5), Region(1015, 668, 16, 5))
+ACTIVE_TAB_MIN_RATIO = 1.1
+
 # The anchors of the open, lit menu: (template, search region). All lie in the panel.
 # With a popup over the menu (c6) the panel is dimmed and differs by 60 and more.
 MENU_ANCHORS = (

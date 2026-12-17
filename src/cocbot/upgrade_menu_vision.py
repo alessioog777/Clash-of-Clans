@@ -22,6 +22,7 @@ from cocbot.geometry import Frame, Region, Size
 from cocbot.glyphs import read_fraction
 from cocbot.upgrade_menu_glyphs import read_badge, read_town_hall_level
 from cocbot.upgrade_menu_layout import (
+    ACTIVE_TAB_MIN_RATIO,
     ANCHOR_MAX_DIFF,
     ANCHOR_MIN_SCORE,
     BLUE_BODY,
@@ -53,6 +54,7 @@ from cocbot.upgrade_menu_layout import (
     SEPARATOR_MAX,
     SEPARATOR_SHARE,
     SEPARATOR_X,
+    TAB_BACKGROUNDS,
     TEXT_MAX_DIFF,
     TEXT_MIN_SCORE,
     TOWN_HALL_CLOCK,
@@ -164,10 +166,18 @@ def menu_anchors(frame: Frame) -> dict[str, bool]:
     return found
 
 
+def builders_tab_active(frame: Frame) -> bool:
+    """The builders tab is the lit one: its background is brighter than both other tabs'
+    by the factor ACTIVE_TAB_MIN_RATIO (another tab may show the same title, X and
+    filter)."""
+    builders, *others = (float(r.crop(frame).mean()) for r in TAB_BACKGROUNDS)
+    return all(builders >= other * ACTIVE_TAB_MIN_RATIO for other in others)
+
+
 def is_builder_menu(frame: Frame) -> bool:
-    """The menu is open with the builders tab, and nothing dims or covers it (the lit
-    check: every anchor matches at full brightness)."""
-    return all(menu_anchors(frame).values())
+    """The menu is open with the builders tab active, and nothing dims or covers it (the
+    lit check: every anchor matches at full brightness)."""
+    return all(menu_anchors(frame).values()) and builders_tab_active(frame)
 
 
 def _at(top: int, area: tuple[int, int, int, int]) -> Region:

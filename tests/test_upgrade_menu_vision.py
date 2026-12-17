@@ -63,6 +63,22 @@ def test_a_dimmed_menu_fails_the_lit_check_and_only_because_of_it(monkeypatch):
     assert is_builder_menu(dimmed)
 
 
+def test_another_active_tab_is_no_builders_menu(monkeypatch):
+    # Measured on the captures: the lit tab's background ~120, the others ~100. Swap the
+    # builders tab's background with the apprentice tab's: same anchors, other tab active.
+    frame = rig.panel("menu_c1_top").copy()
+    builders, apprentice, _ = menu.TAB_BACKGROUNDS
+    lit, dark = builders.crop(frame).copy(), apprentice.crop(frame).copy()
+    frame[builders.y : builders.y + builders.h, builders.x : builders.x + builders.w] = dark
+    frame[
+        apprentice.y : apprentice.y + apprentice.h, apprentice.x : apprentice.x + apprentice.w
+    ] = lit
+    assert all(menu.menu_anchors(frame).values())
+    assert not is_builder_menu(frame)
+    monkeypatch.setattr(menu, "ACTIVE_TAB_MIN_RATIO", 0.0)
+    assert is_builder_menu(frame)
+
+
 def test_each_anchor_is_needed(monkeypatch):
     frame = rig.panel("menu_c1_top").copy()
     frame[660:710, 830:877] = 0  # the builders tab
