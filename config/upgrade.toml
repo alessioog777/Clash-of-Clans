@@ -1,0 +1,23 @@
+# Geometry of `cocbot upgrade` (one wall upgrade with gold per call).
+#
+# All points refer to frames of `frame_size` at the DEFAULT zoom of the village (the view
+# the game shows after loading). The routine refuses to tap unless the view probe matches,
+# so a zoomed or panned camera means: no input. The forbidden rectangles (shop, gems,
+# builder counter, attack, chat, event arrow, the gold-pass banner and the blue
+# magic-item confirm of the dialog) are fixed in src/cocbot/upgrade_layout.py, not here.
+# Every point below must lie inside the collect safe region of config/village.toml,
+# outside its exclusions and outside the forbidden rectangles; the loader checks that.
+frame_size = [1200, 750]
+
+# Static shore and rocks left of the village (x 190..290, y 480..550 of the default
+# view): matched within 3 pixels of where it was cut, score 0.92 or more.
+view_probe = { template = "upgrade/view_probe.png", region = [187, 477, 106, 76] }
+
+# Empty grass that deselects a building (checked to be grass on two looks before the tap).
+deselect = [950, 448]
+
+# Wall segments, tried in this order. Measure new ones at the default zoom; a segment
+# whose bar shows no gold "Verbessern" button is skipped for the rest of a run.
+[[wall]]
+name = "w1"
+point = [763, 250]

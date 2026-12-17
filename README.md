@@ -351,6 +351,66 @@ ends farming for that run. Log events: `farm_wait why=...` (when the reason chan
 
 Not verified live: everything of this stage is tested offline only (models of the game).
 
+## Stage 5: `cocbot upgrade` (walls with gold)
+
+`cocbot upgrade` spends a full gold storage on ONE wall upgrade per call, the way the
+read-only exploration did it by hand: tap a wall segment, tap the beige gold "Verbessern"
+button of its bar, check the confirmation dialog, tap its green confirm, prove the payment
+by the gold counter, tap grass to deselect. Off by default in `cocbot run`;
+`cocbot run --upgrade` does one call between the village chores (with `--attack`: chores,
+upgrade, attack).
+
+Before using it:
+
+- **Zoom out first.** The routine works only at the default zoom of the village (the view
+  after loading): a view probe (rocks at the lower left, `config/upgrade.toml`) must match
+  on every look, else nothing is tapped. The camera is never moved.
+- Set `upgrade.town_hall_level` (default 0: `cocbot upgrade` refuses with exit code 2) and
+  `farm.gold_capacity` (gold must hold `farm.full_fraction` of it). The level caps the
+  price at the highest wall cost of that level in the game data (1,500,000 at town hall
+  12); gold must also be at least that cap.
+- Measure the wall points (`[[wall]]` in `config/upgrade.toml`) at the default zoom; the
+  loader refuses points outside the collect safe region or in a forbidden area. A point
+  whose plain bar shows no gold button on two looks is skipped for the rest of the run.
+
+Every tap: frame A, frame B right before the send, the limiter (2 s per target) and the
+budget of the call (wall 2, gold button 1, confirm 1, dialog X 1, deselect 2, 7 inputs).
+Checked: the village (lit, default zoom, nothing covering it, nothing selected, a free
+builder and the gold counter each read twice alike, gold full and at least the cap); the
+bar (the wall banner "Mauer (Level n)", exactly one beige button with the coin icon and a
+white price, no gem; frame B finds it within 3 pixels); the dialog (`upgrade_dialog`, no
+popup or system dialog over it, a wall title, build time "Keine", the green "Bestätigen"
+with its coin, no gem, no blue magic-item confirm, a green price at most the cap and the
+gold; frames A and B show the same price, frame C right before the send repeats the quick
+checks; the confirm is sent at most once and never retried); the payment (the gold counter
+drops by exactly the price, two equal reads, within `upgrade.verify_s`). Never tapped:
+anything blue or with a gem, the gold-pass banner, shop, builder counter, gem areas,
+attack, chat, event arrow (forbidden rectangles in `src/cocbot/upgrade_layout.py`), and
+any unexpected screen: that ends the call as `stuck` with a capture in `captures/`. Only
+gold is supported (no elixir dialog was captured).
+
+Outcomes: `done`, `skipped` (not full, no builder, no gold button, a passing popup...),
+`dry_run` (`--dry-run` logs the wall tap and stops), `aborted` (a check failed after a
+tap: the dialog is closed with its X and the selection, wall or not, deselected), `stuck`,
+`unverified` (confirm sent, exact gold drop not seen), `not_home` (a wall or other building
+still selected, or off the village). Exit code 0 for the first three, 3 for the rest.
+`--read IMAGE` prints every check for a saved frame; `--wall NAME` uses one point only.
+In `cocbot run --upgrade`, `upgrade.max_upgrades` and `max_upgrades_per_hour` count calls
+that sent the confirm (skipped calls do not), `min_interval_s` spaces all calls; anything
+but `done` or `skipped` stops upgrading for the run (`upgrade_stopped`), and with
+`--dry-run` the first call ends upgrading quietly (`upgrade_dry_run_done`). Every call
+forgets the storage counters. An `upgrade_dialog` met by the supervisor is closed with its
+X (once per run) only with `--upgrade`. Log events: `upgrade_wait why=...`,
+`upgrade_call`, `upgrade_decision` (gold, capacity, cost cap, builders), `upgrade_tap`,
+`upgrade_would_tap`, `upgrade_tap_withheld`, `upgrade_no_button`, `upgrade_paid`,
+`upgrade_end`, `upgrade_stopped`, `upgrade_stuck`.
+
+Not verified: the price is read only as the GREEN discounted price above a crossed-out old
+price (every captured dialog showed a discount). Without a discount the dialog most likely
+shows it elsewhere: every call then ends `aborted` with `dialog check price_unreadable`
+(no confirm). Never seen yet: a wall dialog at another level or with a red price, a
+builder count below 5, elixir.
+
 ## Setup
 
 Requirements: Windows, Python 3.12+ and either Google Play Games on PC (window backend) or
@@ -391,13 +451,14 @@ cocbot screenshot [--label L] [--out DIR]  # save one frame as PNG (default: cap
 cocbot tap X Y                             # tap a pixel of the frame (1200x750 / 1280x720)
 cocbot swipe X1 Y1 X2 Y2 [--duration-ms N]
 cocbot screen [--image PATH]               # classify the live screen or a saved PNG
-cocbot run [--max-ticks N] [--dry-run] [--attack]  # supervise the game until Ctrl+C
+cocbot run [--max-ticks N] [--dry-run] [--attack] [--upgrade]  # supervise until Ctrl+C
 cocbot resources [--image PATH]            # read the four resource counters once
 cocbot bubbles [--image PATH] [--annotate] # list the collect bubbles; never taps
 cocbot loot [--image PATH]                 # read the loot of the enemy village on screen
 cocbot scout [--max-next N] [--dry-run]    # search, print the loot of each village, go home
 cocbot troops [--image PATH]               # read the troop bar of the enemy village; never taps
 cocbot attack [--max-next N] [--edge E] [--dry-run]   # one attack by the plan, go home
+cocbot upgrade [--dry-run] [--wall NAME] [--read IMAGE] # one wall upgrade with full gold
 cocbot capture --interval S --count N [--label L] [--out DIR]   # save N frames, S seconds apart
 ```
 
@@ -421,7 +482,8 @@ backend on the dedicated instance. Only `cocbot start` and `cocbot run` launch t
 the emulator; all other commands fail with a hint when it is not running. `cocbot run`
 stops cleanly on Ctrl+C (exit code 0) and leaves the game (and the emulator) running.
 Exit codes: 0 ok, 1 invalid input, 2 configuration error,
-3 tool/window/emulator/adb/screenshot/game error (also an incomplete `capture`),
+3 tool/window/emulator/adb/screenshot/game error (also an incomplete `capture` and an
+`upgrade` that ended `aborted`, `stuck`, `unverified` or `not_home`),
 4 failed `doctor` check, 5 the watchdog gave up. Logs are written to `logs/`.
 
 ## Development

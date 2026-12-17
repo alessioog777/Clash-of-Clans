@@ -37,6 +37,9 @@ from cocbot.state import GameState
 from cocbot.supervisor import Supervisor
 from cocbot.troops_cli import add_parsers as add_troops_parsers
 from cocbot.troops_cli import cmd_troops
+from cocbot.upgrade_cli import add_parsers as add_upgrade_parsers
+from cocbot.upgrade_cli import cmd_upgrade
+from cocbot.upgrade_run import make_upgrader
 from cocbot.village import VillageLayout, format_resources, load_village_layout, read_resources
 from cocbot.vision import TEMPLATES_DIR, ScreenClassifier, load_screens
 from cocbot.win32 import WindowApi
@@ -137,6 +140,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="log taps and watchdog restarts instead of carrying them out (start-up is real)",
     )
     run.add_argument("--attack", action="store_true", help="also farm: attack by [farm] rules")
+    run.add_argument("--upgrade", action="store_true", help="also spend full gold on walls")
 
     resources = commands.add_parser("resources", help="read the resource counters of the village")
     resources.add_argument("--image", type=Path, metavar="PATH", help="read a PNG file instead")
@@ -161,6 +165,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_scout_parsers(commands)
     add_troops_parsers(commands)
     add_attack_parsers(commands)
+    add_upgrade_parsers(commands)
     return parser
 
 
@@ -241,7 +246,9 @@ def _cmd_run(
         raise InputError(f"--max-ticks must be at least 1, got {args.max_ticks}")
     classifier = _build_classifier(config)
     farm = make_farm(config, classifier, sleep=sleep, clock=clock) if args.attack else None
-    registry = build_registry(config, classifier, sleep=sleep, farm=farm)
+    upgrade = make_upgrader(config, classifier, sleep=sleep, clock=clock) if args.upgrade else None
+    extra = {} if upgrade is None else {"upgrade": upgrade}  # without it: built as before
+    registry = build_registry(config, classifier, sleep=sleep, farm=farm, **extra)
     session = session_factory()
     if args.dry_run:
         session = DryRunSession(session)
@@ -440,6 +447,9 @@ def _dispatch(
             return cmd_attack(
                 args, config, classifier, lambda: session_factory().connect(), sleep, clock
             )
+    if command == "upgrade":
+        connect = lambda: session_factory().connect()  # noqa: E731
+        return cmd_upgrade(args, config, _build_classifier(config), connect, locked, sleep, clock)
     raise InputError(f"unknown command: {command}")
 
 

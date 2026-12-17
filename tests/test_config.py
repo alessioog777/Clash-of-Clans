@@ -50,6 +50,7 @@ def test_committed_screens_file_is_for_the_window_backend_only(default_data):
         "village",
         "loading",
         "popup",
+        "upgrade_dialog",
         "system_dialog",
         "disconnected",
         "attack_menu",

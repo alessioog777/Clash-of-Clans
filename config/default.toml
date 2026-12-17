@@ -184,6 +184,31 @@ elixir_capacity = 0
 # Dark elixir storage capacity (0 = not known).
 dark_elixir_capacity = 0
 
+[upgrade]
+# `cocbot upgrade` and `cocbot run --upgrade`: spend a full gold storage on one wall
+# upgrade per call, through the wall's button bar and the upgrade dialog. Every tap is
+# checked twice; see README.md. The camera must be at the default zoom.
+# File with the wall points, the deselect point and the view probe (relative to the
+# project root).
+layout_file = "config/upgrade.toml"
+# Town hall level of the village; it caps the price a wall may cost (the highest wall
+# upgrade cost at this level in the game data). 0 = not set: the routine refuses to run.
+town_hall_level = 0
+# What an upgrade may be paid with. Only "gold" is supported (no elixir confirm dialog
+# was captured yet).
+resources = ["gold"]
+# At most this many upgrades per run of `cocbot run --upgrade` (never more than 50).
+max_upgrades = 10
+# At most this many upgrades per sliding hour.
+max_upgrades_per_hour = 6
+# Minimum time between two upgrades of a run, in seconds.
+min_interval_s = 60
+# Pause after each tap before the next look, in seconds.
+after_tap_s = 1.0
+# How long the paid upgrade is looked for after the confirm (the gold counter must drop
+# by exactly the price), in seconds.
+verify_s = 6.0
+
 [logging]
 # Log level for the log file and the console: DEBUG, INFO, WARNING or ERROR.
 level = "INFO"

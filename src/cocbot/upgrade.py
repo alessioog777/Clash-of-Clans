@@ -1,0 +1,355 @@
+"""``cocbot upgrade``: spend a full gold storage on ONE wall upgrade per call.
+
+The path is the one the read-only exploration saw end to end: tap a wall segment on the
+map, tap the beige gold "Verbessern" button of its bar, check the confirmation dialog,
+tap its green confirm, prove the payment by the gold counter, deselect the wall. The
+camera is never moved, so the default zoom that collecting depends on stays.
+
+Every input goes through ``UpgradeTapper``. The flow (see README.md):
+
+S1  two looks at the village: lit, default zoom, nothing selected or covering it, a free
+    builder and the gold counter read equal on both; gold full and at least the cost cap.
+I1  wall(name)                      (with --dry-run: logged, and the call ends here)
+S2  the bar: the wall banner and exactly one beige gold button with a white price, no gem.
+I2  upgrade_button()
+S3  the dialog: all seven checks of ``upgrade_vision.dialog_verdict``.
+I3  confirm(price)                  (once, never retried)
+S4  the gold counter drops by exactly the price (two equal reads) within ``verify_s``.
+S5  dialog_close() when a dialog check failed or the dialog stayed.
+S6  deselect() on checked grass.
+
+An unknown screen anywhere gets no input: a capture is saved and the call ends as stuck.
+"""
+
+import logging
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from enum import StrEnum
+
+from cocbot.collect import CollectLayout
+from cocbot.device import Device, sends_input
+from cocbot.farm_config import FarmConfig
+from cocbot.geometry import Frame
+from cocbot.glyphs import read_fraction
+from cocbot.state import Screen
+from cocbot.supervisor import format_event
+from cocbot.upgrade_config import UpgradeConfig
+from cocbot.upgrade_layout import BUILDER_STRIP, UpgradeLayout
+from cocbot.upgrade_tap import ANY, KEY_INTERVAL_S, NOTHING, TOO_SOON, WALL, UpgradeTapper
+from cocbot.upgrade_vision import dialog_verdict, selection, wall_banner
+from cocbot.vision import ScreenClassifier
+
+log = logging.getLogger("cocbot.upgrade")
+
+# Pause between two looks that must agree, and between two looks while verifying.
+LOOK_S = 0.5
+
+GoldReader = Callable[[Frame], int | None]
+# Saves a frame the routine did not expect (``label`` names the moment).
+Capture = Callable[[Frame, str], None]
+
+
+class UpgradeStatus(StrEnum):
+    DONE = "done"
+    SKIPPED = "skipped"
+    DRY_RUN = "dry_run"
+    ABORTED = "aborted"
+    STUCK = "stuck"
+    UNVERIFIED = "unverified"
+    NOT_HOME = "not_home"
+
+
+# Outcomes after which upgrading may go on (also the exit code 0 ones, with dry_run).
+GOES_ON = frozenset({UpgradeStatus.DONE, UpgradeStatus.SKIPPED})
+
+
+@dataclass(frozen=True)
+class UpgradeResult:
+    status: UpgradeStatus
+    resource: str = "gold"
+    price: int | None = None
+    spent: int = 0
+    wall: str | None = None
+    reason: str = ""
+    taps: tuple[str, ...] = ()
+
+
+@dataclass
+class WallCursor:
+    """Which wall point comes next. One instance lives for a whole run."""
+
+    names: tuple[str, ...]
+    last: str | None = None
+    # Points that showed no gold button: skipped for the rest of the run.
+    dead: set[str] = field(default_factory=set)
+
+    def order(self) -> list[str]:
+        start = self.names.index(self.last) + 1 if self.last in self.names else 0
+        rotated = self.names[start:] + self.names[:start]
+        return [name for name in rotated if name not in self.dead]
+
+
+class _Stuck(Exception):
+    """An unknown or unexpected screen: no more input in this call."""
+
+
+class Upgrade:
+    def __init__(
+        self,
+        cfg: UpgradeConfig,
+        farm: FarmConfig,
+        layout: UpgradeLayout,
+        collect: CollectLayout,
+        classifier: ScreenClassifier,
+        device: Device,
+        *,
+        read_gold: GoldReader,
+        cost_cap: int | None,
+        sleep: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.monotonic,
+        cursor: WallCursor | None = None,
+        wall: str | None = None,
+        capture: Capture | None = None,
+    ) -> None:
+        self._cfg = cfg
+        self._farm = farm
+        self._layout = layout
+        self._device = device
+        self._read_gold = read_gold
+        self._cost_cap = cost_cap
+        self._sleep = sleep
+        self._clock = clock
+        self._capture = capture
+        self.cursor = cursor or WallCursor(tuple(w.name for w in layout.walls))
+        self._forced = None if wall is None else layout.wall(wall).name
+        self.tapper = UpgradeTapper(
+            device, classifier, layout, collect, clock, cost_cap=cost_cap or 0
+        )
+        self._price: int | None = None
+        self._spent = 0
+        self._wall: str | None = None
+
+    # -- the call --------------------------------------------------------------------
+
+    def run(self) -> UpgradeResult:
+        if self._cfg.town_hall_level == 0 or self._cost_cap is None:
+            return self._end(UpgradeStatus.SKIPPED, "town_hall_level unset")
+        try:
+            status, reason = self._flow()
+        except _Stuck as exc:
+            status, reason = UpgradeStatus.STUCK, str(exc)
+        if status not in (UpgradeStatus.STUCK, UpgradeStatus.DRY_RUN):
+            why = self._not_home()
+            if why:
+                status, reason = UpgradeStatus.NOT_HOME, f"{reason}; {why}" if reason else why
+        return self._end(status, reason)
+
+    def _end(self, status: UpgradeStatus, reason: str) -> UpgradeResult:
+        taps = tuple(record.kind for record in self.tapper.taps)
+        result = UpgradeResult(status, "gold", self._price, self._spent, self._wall, reason, taps)
+        log.info(
+            format_event(
+                "upgrade_end",
+                status=status.value,
+                resource="gold",
+                price=self._price if self._price is not None else "-",
+                spent=self._spent,
+                wall=self._wall or "-",
+                taps=len(taps),
+                reason=reason or "-",
+            )
+        )
+        return result
+
+    def _flow(self) -> tuple[UpgradeStatus, str]:
+        gold, why = self._village_ready()
+        if why:
+            return UpgradeStatus.SKIPPED, why
+        order = [self._forced] if self._forced else self.cursor.order()
+        if not order:
+            return UpgradeStatus.SKIPPED, "every wall point showed no gold button"
+        last = "no wall point was tried"
+        for name in order[: self.tapper.remaining("wall")]:
+            self._wall = name
+            outcome = self.tapper.wall(name)
+            if not outcome.sent:
+                return UpgradeStatus.SKIPPED, f"wall {name}: {outcome.why}"
+            self.cursor.last = name
+            if not sends_input(self._device):
+                return UpgradeStatus.DRY_RUN, "dry run: the first tap was logged"
+            self._sleep(self._cfg.after_tap_s)
+            result = self._on_bar(name, gold)
+            if result is not None:
+                return result
+            last = f"wall {name} showed no gold button"
+        return UpgradeStatus.SKIPPED, last
+
+    # -- S1 --------------------------------------------------------------------------
+
+    def _village_ready(self) -> tuple[int, str]:
+        """(gold, "") when an upgrade may start, else (0, why not)."""
+        first = self.tapper.shot()
+        self._sleep(LOOK_S)
+        second = self.tapper.shot()
+        reads: list[tuple[tuple[int, int] | None, int | None]] = []
+        for frame in (first, second):
+            screen = self.tapper.screen(frame)
+            if screen is not Screen.VILLAGE:
+                self._stuck(frame, f"the screen is {screen.value}, not the village")
+            why = self.tapper.home(frame, selected=NOTHING)
+            if why:
+                return 0, why
+            reads.append((read_fraction(frame, BUILDER_STRIP), self._read_gold(frame)))
+        (builders, gold), (builders_b, gold_b) = reads
+        if builders is None or builders != builders_b:
+            return 0, "the builder counter was not read twice alike"
+        if builders[0] < 1:
+            return 0, "no free builder"
+        if gold is None or gold != gold_b:
+            return 0, "the gold counter was not read twice alike"
+        capacity = self._farm.capacity("gold")
+        if capacity <= 0:
+            return 0, "farm.gold_capacity is not set"
+        if gold < self._farm.full_fraction * capacity:
+            return 0, f"gold {gold} is not full"
+        assert self._cost_cap is not None
+        if gold < self._cost_cap:
+            return 0, f"gold {gold} is below the cost cap {self._cost_cap}"
+        # The price is known only from the dialog; until then the cap bounds it.
+        log.info(
+            format_event(
+                "upgrade_decision",
+                target="wall",
+                resource="gold",
+                gold=gold,
+                capacity=capacity,
+                cost_cap=self._cost_cap,
+                builders=f"{builders[0]}/{builders[1]}",
+            )
+        )
+        return gold, ""
+
+    # -- S2 .. S6 --------------------------------------------------------------------
+
+    def _on_bar(self, name: str, gold: int) -> tuple[UpgradeStatus, str] | None:
+        """After the wall tap. None: this point showed no gold button, try the next one."""
+        frame = self.tapper.shot()
+        screen = self.tapper.screen(frame)
+        if screen is not Screen.VILLAGE:
+            self._stuck(frame, f"after the wall tap the screen is {screen.value}")
+        if not wall_banner(frame).ok:
+            self.cursor.dead.add(name)
+            # Whatever the tap selected instead is deselected too (the end check sees it).
+            self._deselect(ANY)
+            return UpgradeStatus.ABORTED, f"wall {name}: the tap selected no wall"
+        outcome = self.tapper.upgrade_button()
+        if outcome.withheld:
+            self._deselect()
+            return UpgradeStatus.ABORTED, f"upgrade button withheld: {outcome.why}"
+        if not outcome.sent and not outcome.no_button:
+            # A passing state (a popup, the bar still sliding in): the point stays usable.
+            self._deselect()
+            return UpgradeStatus.SKIPPED, f"wall {name}: {outcome.why}"
+        if not outcome.sent:
+            self.cursor.dead.add(name)
+            log.info(format_event("upgrade_no_button", wall=name, why=outcome.why))
+            self._deselect()
+            return None
+        self._sleep(self._cfg.after_tap_s)
+        return self._on_dialog(gold)
+
+    def _on_dialog(self, gold: int) -> tuple[UpgradeStatus, str]:
+        frame = self.tapper.shot()
+        screen = self.tapper.screen(frame)
+        if screen is Screen.VILLAGE:
+            self._deselect()
+            return UpgradeStatus.ABORTED, "the upgrade dialog did not open"
+        if screen is not Screen.UPGRADE_DIALOG:
+            self._stuck(frame, f"after the upgrade button the screen is {screen.value}")
+        assert self._cost_cap is not None
+        verdict = dialog_verdict(frame, "gold", cost_cap=self._cost_cap, storage=gold)
+        self._price = verdict.price
+        if not verdict.ok:
+            return self._close(UpgradeStatus.ABORTED, f"dialog check {verdict.reason}")
+        assert verdict.price is not None
+        outcome = self.tapper.confirm(verdict.price, gold)
+        if not outcome.sent:
+            return self._close(UpgradeStatus.ABORTED, f"confirm withheld: {outcome.why}")
+        return self._verify(gold, verdict.price)
+
+    def _verify(self, before: int, price: int) -> tuple[UpgradeStatus, str]:
+        """S4: no input; the gold counter must drop by exactly ``price``."""
+        deadline = self._clock() + self._cfg.verify_s
+        seen = "nothing"
+        while self._clock() < deadline:
+            self._sleep(LOOK_S)
+            frame = self.tapper.shot()
+            screen = self.tapper.screen(frame)
+            if screen is Screen.UPGRADE_DIALOG:
+                seen = "the dialog stayed"
+                continue
+            if screen is not Screen.VILLAGE:
+                self._stuck(frame, f"after the confirm the screen is {screen.value}")
+            first = self._read_gold(frame)
+            self._sleep(LOOK_S)
+            frame = self.tapper.shot()
+            if self.tapper.screen(frame) is not Screen.VILLAGE:
+                continue
+            second = self._read_gold(frame)
+            if first is None or first != second:
+                seen = "the gold counter was not read twice alike"
+                continue
+            if before - first == price:
+                self._spent = price
+                log.info(format_event("upgrade_paid", price=price, gold=first))
+                self._deselect()
+                return UpgradeStatus.DONE, ""
+            seen = f"gold dropped by {before - first}, not by the price {price}"
+        if seen == "the dialog stayed":
+            return self._close(UpgradeStatus.UNVERIFIED, seen)
+        if wall_banner(self.tapper.shot()).ok:
+            self._deselect()
+        return UpgradeStatus.UNVERIFIED, seen
+
+    def _close(self, status: UpgradeStatus, reason: str) -> tuple[UpgradeStatus, str]:
+        """S5: the dialog's X, then deselect the wall behind it."""
+        outcome = self.tapper.dialog_close()
+        if outcome.sent:
+            self._sleep(self._cfg.after_tap_s)
+        frame = self.tapper.shot()
+        screen = self.tapper.screen(frame)
+        if screen is not Screen.VILLAGE:
+            self._stuck(frame, f"{reason}; the dialog could not be closed ({screen.value})")
+        self._deselect()
+        return status, reason
+
+    def _deselect(self, selected: str = WALL) -> None:
+        """S6: tap the checked grass point; without grass on two looks: no tap."""
+        outcome = self.tapper.deselect(selected=selected)
+        if outcome.why == TOO_SOON:
+            # The deselect of an earlier wall in this call was less than the limiter's
+            # interval ago: wait for it once instead of leaving the selection open.
+            self._sleep(KEY_INTERVAL_S)
+            outcome = self.tapper.deselect(selected=selected)
+        if not outcome.sent:
+            log.warning(format_event("upgrade_deselect_skipped", why=outcome.why))
+            return
+        # Whether it worked is the end check's question (run: not_home otherwise).
+        self._sleep(self._cfg.after_tap_s)
+
+    def _not_home(self) -> str:
+        frame = self.tapper.shot()
+        screen = self.tapper.screen(frame)
+        if screen is not Screen.VILLAGE:
+            return f"the last screen is {screen.value}"
+        shown = selection(frame)
+        if shown:
+            return "a wall is still selected" if shown == WALL else "a building is still selected"
+        return ""
+
+    def _stuck(self, frame: Frame, why: str) -> None:
+        log.warning(format_event("upgrade_stuck", why=why))
+        if self._capture is not None:
+            self._capture(frame, "upgrade_stuck")
+        raise _Stuck(why)

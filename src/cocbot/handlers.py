@@ -4,6 +4,7 @@ import logging
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import Protocol
 
 from cocbot.config import Config
 from cocbot.device import Device, require_swipe, require_wheel, sends_input
@@ -23,6 +24,14 @@ log = logging.getLogger("cocbot.supervisor")
 
 # An unknown system dialog is reported at most this often, in seconds.
 SYSTEM_DIALOG_LOG_INTERVAL_S = 60.0
+
+
+class UpgradeHook(Protocol):
+    """What ``build_registry`` needs of ``upgrade_run.Upgrader``."""
+
+    def wrap(self, village: Handler) -> Handler: ...
+
+    def handle_dialog(self, ctx: TickContext) -> None: ...
 
 
 class TapLimiter:
@@ -160,10 +169,14 @@ def build_registry(
     sleep: Callable[[float], None] = time.sleep,
     templates_dir: Path = TEMPLATES_DIR,
     farm: Callable[[Handler], Handler] | None = None,
+    upgrade: UpgradeHook | None = None,
 ) -> HandlerRegistry:
     """The handlers of ``cocbot run``: one per screen the bot acts on or waits at.
 
-    ``farm`` (``cocbot run --attack``, see ``farm.make_farm``) wraps the village handler.
+    ``farm`` (``cocbot run --attack``, see ``farm.make_farm``) wraps the village handler;
+    ``upgrade`` (``cocbot run --upgrade``, see ``upgrade_run.make_upgrader``) wraps it
+    inside the farm (chores, upgrade, attack) and closes a stray upgrade dialog. Without it
+    nothing acts on ``upgrade_dialog``.
     """
     registry = HandlerRegistry()
     registry.register(Screen.UNKNOWN, handle_unknown)
@@ -176,5 +189,8 @@ def build_registry(
     village: Handler = handle_village_without_layout
     if layout is not None:
         village = VillageRoutine(config.village, layout, classifier, sleep=sleep).run
+    if upgrade is not None:
+        village = upgrade.wrap(village)
+        registry.register(Screen.UPGRADE_DIALOG, upgrade.handle_dialog)
     registry.register(Screen.VILLAGE, village if farm is None else farm(village))
     return registry

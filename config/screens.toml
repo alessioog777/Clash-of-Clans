@@ -10,7 +10,7 @@
 # Screen keys:
 #   id        loading, village, attack_menu, army_window, attack_search, scout, battle,
 #             battle_active, reward_popup, battle_result, notification_popup, star_bonus, bonus_chest,
-#             chest_reward, disconnected, popup, system_dialog
+#             chest_reward, disconnected, popup, system_dialog, upgrade_dialog
 #   priority  0..100, default 0
 #   tap       [x, y]: the one safe button that leaves the screen (optional)
 #   tap_anchor  instead of `tap`: name of a template anchor of this screen; the button is
@@ -97,6 +97,40 @@ tap_anchor = "close_x"
   region = [640, 40, 500, 320]
   threshold = 0.9
   max_diff = 12
+
+# "<Building> auf Level N verbessern?": the confirmation of an upgrade (opened by the gold
+# "Verbessern" button of a selected building). Its green button pays, so the screen has
+# no tap: only `cocbot upgrade` / `cocbot run --upgrade` act on it, through their own
+# checks. The anchors are the red X at the top right, the end of the title
+# ("verbessern?", German) and the "Benötigte Zeit" box, cut from a wall dialog and from an
+# archer tower dialog. Below popup and system_dialog (a window over the upgrade dialog
+# wins: the routine never taps it), above the village and the battle screens.
+[[screen]]
+id = "upgrade_dialog"
+priority = 4
+
+  [[screen.anchor]]
+  name = "close_x"
+  template = "upgrade/dialog_close_x.png"
+  region = [1075, 22, 72, 72]
+  threshold = 0.9
+  max_diff = 20
+
+  [[screen.anchor]]
+  name = "suffix"
+  # The title shrinks with a long building name: the second crop is the size of a
+  # list-entry dialog of an archer tower ("Bogenschützenturm auf Level 15 verbessern?").
+  template = ["upgrade/dialog_suffix_de.png", "upgrade/dialog_suffix_small_de.png"]
+  region = [240, 28, 740, 50]
+  threshold = 0.9
+  max_diff = 20
+
+  [[screen.anchor]]
+  name = "time_label"
+  template = "upgrade/time_label_de.png"
+  region = [985, 615, 150, 40]
+  threshold = 0.9
+  max_diff = 20
 
 # Any dialog of the game's standard style: a dark box in the middle of the frame. Only its
 # left and right padding are checked, so the text and the buttons do not matter. The bot

@@ -1,0 +1,292 @@
+"""Upgrading in ``cocbot run --upgrade``: when a call starts, when upgrading stops, and
+what happens to a stray upgrade dialog with and without the flag."""
+
+import logging
+from dataclasses import replace
+
+import frames
+import pytest
+import upgrade_rig
+from fakes import FakeDevice
+
+from cocbot.cli import build_parser
+from cocbot.errors import ScreenshotError
+from cocbot.handlers import build_registry
+from cocbot.state import GameState, Resources, Screen
+from cocbot.supervisor import _TRANSIENT_SCREENS, TickContext, handle_unknown
+from cocbot.upgrade import UpgradeResult, UpgradeStatus
+from cocbot.upgrade_run import Upgrader, make_upgrader
+from cocbot.vision import Classification
+
+SETTLE_S = 3.0
+FULL = 14_000_000
+
+
+class Screens:
+    def __init__(self, *screens: Screen) -> None:
+        self.screens = list(screens) or [Screen.VILLAGE]
+        self.calls = 0
+        self.has_definitions = True
+
+    def classify(self, frame) -> Classification:
+        screen = self.screens[min(self.calls, len(self.screens) - 1)]
+        self.calls += 1
+        return Classification(screen, 1.0, ())
+
+
+PAID = ("wall", "upgrade_button", "confirm", "deselect")
+
+
+class Calls:
+    def __init__(self, *results) -> None:
+        self.results = list(results) or [
+            UpgradeResult(UpgradeStatus.DONE, price=1, spent=1, taps=PAID)
+        ]
+        self.devices: list[object] = []
+
+    def __call__(self, device) -> UpgradeResult:
+        item = self.results[min(len(self.devices), len(self.results) - 1)]
+        self.devices.append(device)
+        if isinstance(item, BaseException):
+            raise item
+        return item
+
+
+def cfg(window_config, **upgrade):
+    farm = replace(window_config.farm, gold_capacity=FULL)
+    village = replace(window_config.village, settle_s=SETTLE_S)
+    settings = {"town_hall_level": 12, "min_interval_s": 60.0, **upgrade}
+    return replace(
+        window_config,
+        farm=farm,
+        village=village,
+        upgrade=replace(window_config.upgrade, **settings),
+    )
+
+
+class Harness:
+    def __init__(self, config, calls=None, screens=None, cost_cap=1_500_000, closer=None):
+        self.calls = calls or Calls()
+        self.state = GameState(resources=Resources(gold=FULL))
+        self.device = FakeDevice([frames.village_frame(1)], frames.SIZE)
+        self.upgrader = Upgrader(
+            config, self.calls, screens or Screens(), cost_cap=cost_cap, close_dialog=closer
+        )
+
+    def ctx(self, now, screen=Screen.VILLAGE):
+        if self.state.screen_since is None or self.state.screen is not screen:
+            self.state.update_screen(screen, 1.0, now - 10.0)
+        self.state.update_screen(screen, 1.0, now)
+        return TickContext(
+            self.device,
+            None,
+            self.state,
+            frames.village_frame(1),
+            Classification(screen, 1.0, ()),
+            now,
+        )
+
+    def tick(self, now, screen=Screen.VILLAGE):
+        self.upgrader.handle(self.ctx(now, screen))
+
+    def refill(self, gold=FULL):
+        self.state.resources = Resources(gold=gold)
+
+
+@pytest.fixture
+def logs(caplog, monkeypatch):
+    monkeypatch.setattr(logging.getLogger("cocbot"), "propagate", True)
+    caplog.set_level(logging.INFO, logger="cocbot.upgrade")
+    return caplog
+
+
+def test_a_full_gold_storage_starts_one_call_and_forgets_the_storages(window_config):
+    rig = Harness(cfg(window_config))
+    rig.tick(100.0)
+    assert len(rig.calls.devices) == 1
+    assert rig.state.resources.gold is None
+    assert rig.upgrader.stopped is None
+
+
+def test_the_wait_reasons_are_logged_once_per_change(window_config, logs):
+    rig = Harness(cfg(window_config))
+    rig.state.resources = Resources(gold=None)
+    rig.tick(100.0)
+    rig.tick(101.0)
+    rig.refill(FULL // 2)
+    rig.tick(102.0)
+    waits = [r.getMessage() for r in logs.records if "upgrade_wait" in r.getMessage()]
+    assert len(waits) == 2
+    assert "resources_unknown" in waits[0] and "not_full" in waits[1]
+    assert rig.calls.devices == []
+
+
+@pytest.mark.parametrize(
+    ("setup", "reason"),
+    [
+        (lambda h: setattr(h.state, "screen_since", 99.5), "settling"),
+        (lambda h: setattr(h.state, "last_collect_at", 100.0), "collected"),
+        (lambda h: setattr(h.upgrader, "stopped", "x"), "stopped"),
+        (lambda h: h.refill(None), "resources_unknown"),
+        (lambda h: h.refill(FULL // 2), "not_full"),
+    ],
+)
+def test_no_call_while_a_wait_reason_holds(window_config, setup, reason):
+    rig = Harness(cfg(window_config))
+    ctx = rig.ctx(100.0)
+    setup(rig)
+    assert rig.upgrader.not_now(ctx) == reason
+
+
+def test_below_the_cost_cap_and_an_unset_town_hall_wait(window_config):
+    rig = Harness(cfg(window_config), cost_cap=FULL + 1)
+    assert rig.upgrader.not_now(rig.ctx(100.0)) == "below_cost_cap"
+    rig = Harness(cfg(window_config), cost_cap=None)
+    assert rig.upgrader.not_now(rig.ctx(100.0)) == "town_hall_unset"
+
+
+def test_the_interval_and_the_limits_hold(window_config):
+    rig = Harness(cfg(window_config, max_upgrades=2, max_upgrades_per_hour=2))
+    rig.tick(100.0)
+    rig.refill()
+    assert rig.upgrader.not_now(rig.ctx(130.0)) == "interval"
+    rig.tick(200.0)
+    rig.refill()
+    assert rig.upgrader.not_now(rig.ctx(400.0)) == "run_limit"
+    rig = Harness(cfg(window_config, max_upgrades=5, max_upgrades_per_hour=1))
+    rig.tick(100.0)
+    rig.refill()
+    assert rig.upgrader.not_now(rig.ctx(200.0)) == "hour_limit"
+    assert rig.upgrader.not_now(rig.ctx(3800.0)) is None
+
+
+@pytest.mark.parametrize(
+    "status",
+    [
+        UpgradeStatus.ABORTED,
+        UpgradeStatus.STUCK,
+        UpgradeStatus.UNVERIFIED,
+        UpgradeStatus.NOT_HOME,
+    ],
+)
+def test_upgrading_stops_after_a_call_that_did_not_go_to_plan(window_config, status, logs):
+    rig = Harness(cfg(window_config), Calls(UpgradeResult(status, reason="r")))
+    rig.tick(100.0)
+    assert rig.upgrader.stopped is not None
+    assert "upgrade_stopped" in logs.text
+    rig.refill()
+    rig.tick(1000.0)
+    assert len(rig.calls.devices) == 1
+
+
+def test_a_dry_run_call_ends_upgrading_quietly(window_config, logs):
+    rig = Harness(cfg(window_config), Calls(UpgradeResult(UpgradeStatus.DRY_RUN, reason="r")))
+    rig.tick(100.0)
+    assert rig.upgrader.stopped == "dry run"
+    assert "upgrade_dry_run_done" in logs.text
+    assert "upgrade_stopped" not in logs.text
+    assert not [r for r in logs.records if r.levelno >= logging.WARNING]
+    rig.refill()
+    rig.tick(1000.0)
+    assert len(rig.calls.devices) == 1
+
+
+def test_skipped_calls_do_not_use_up_the_upgrade_limits(window_config):
+    skipped = UpgradeResult(UpgradeStatus.SKIPPED, reason="no free builder")
+    paid = UpgradeResult(UpgradeStatus.DONE, price=1, spent=1, taps=PAID)
+    calls = Calls(skipped, skipped, skipped, paid)
+    rig = Harness(cfg(window_config, max_upgrades=1, max_upgrades_per_hour=1), calls)
+    for now in (100.0, 200.0, 300.0, 400.0):
+        rig.refill()
+        rig.tick(now)
+    assert len(calls.devices) == 4
+    assert (rig.upgrader.started, rig.upgrader.upgraded) == ([100.0, 200.0, 300.0, 400.0], [400.0])
+    rig.refill()
+    assert rig.upgrader.not_now(rig.ctx(500.0)) == "run_limit"
+
+
+def test_an_unverified_confirm_counts_as_an_upgrade(window_config):
+    sent = UpgradeResult(UpgradeStatus.UNVERIFIED, taps=PAID[:3])
+    rig = Harness(cfg(window_config), Calls(sent))
+    rig.tick(100.0)
+    assert rig.upgrader.upgraded == [100.0]
+
+
+def test_a_skipped_call_goes_on_and_the_village_is_verified(window_config):
+    rig = Harness(cfg(window_config), Calls(UpgradeResult(UpgradeStatus.SKIPPED)))
+    rig.tick(100.0)
+    assert rig.upgrader.stopped is None
+    rig = Harness(
+        cfg(window_config), Calls(UpgradeResult(UpgradeStatus.DONE)), Screens(Screen.POPUP)
+    )
+    rig.tick(100.0)
+    assert "popup" in rig.upgrader.stopped
+
+
+def test_an_error_in_a_call_stops_upgrading_and_is_raised(window_config):
+    rig = Harness(cfg(window_config), Calls(ScreenshotError("gone")))
+    with pytest.raises(ScreenshotError):
+        rig.tick(100.0)
+    assert "gone" in rig.upgrader.stopped
+
+
+def test_wrap_does_the_village_chores_first(window_config):
+    rig = Harness(cfg(window_config))
+    order: list[str] = []
+    handler = rig.upgrader.wrap(lambda ctx: order.append("village"))
+    rig.upgrader._start = lambda device: (
+        order.append("upgrade") or UpgradeResult(UpgradeStatus.SKIPPED)
+    )
+    handler(rig.ctx(100.0))
+    assert order == ["village", "upgrade"]
+
+
+def test_the_dialog_handler_closes_only_through_the_closer(window_config):
+    closed: list[object] = []
+    rig = Harness(cfg(window_config), closer=lambda device: closed.append(device) or True)
+    rig.upgrader.handle_dialog(rig.ctx(100.0, Screen.UPGRADE_DIALOG))
+    assert closed == [rig.device]
+    rig.upgrader.handle_dialog(rig.ctx(101.0, Screen.VILLAGE))
+    assert len(closed) == 1
+
+
+# -- the wiring --------------------------------------------------------------------------
+
+
+def test_the_run_parser_knows_upgrade():
+    assert build_parser().parse_args(["run", "--upgrade"]).upgrade is True
+    assert build_parser().parse_args(["run"]).upgrade is False
+
+
+def test_without_the_flag_nothing_acts_on_an_upgrade_dialog(window_config):
+    registry = build_registry(window_config, frames.shipped_classifier(), sleep=lambda s: None)
+    # The default handler waits: no input.
+    assert registry.get(Screen.UPGRADE_DIALOG) is handle_unknown
+    assert Screen.UPGRADE_DIALOG in _TRANSIENT_SCREENS
+
+
+def test_with_the_flag_the_dialog_handler_is_the_upgraders(window_config):
+    upgrader = make_upgrader(cfg(window_config), frames.shipped_classifier(), sleep=lambda s: None)
+    registry = build_registry(
+        window_config, frames.shipped_classifier(), sleep=lambda s: None, upgrade=upgrader
+    )
+    assert registry.get(Screen.UPGRADE_DIALOG) == upgrader.handle_dialog
+    assert registry.get(Screen.VILLAGE) is not None
+
+
+def test_make_upgrader_checks_the_files_before_the_run(window_config, tmp_path):
+    broken = tmp_path / "config" / "upgrade.toml"
+    broken.write_text("frame_size = [1200, 750]\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="missing key"):
+        make_upgrader(cfg(window_config), frames.shipped_classifier())
+
+
+def test_the_stray_dialog_is_closed_once_per_run(window_config):
+    upgrader = make_upgrader(cfg(window_config), frames.shipped_classifier(), sleep=lambda s: None)
+    game = upgrade_rig.Game(state="dialog")
+    rig = Harness(cfg(window_config))
+    rig.device = game
+    upgrader.handle_dialog(rig.ctx(100.0, Screen.UPGRADE_DIALOG))
+    game.state = "dialog"
+    upgrader.handle_dialog(rig.ctx(200.0, Screen.UPGRADE_DIALOG))
+    assert game.taps == [upgrade_rig.DIALOG_X_POINT]

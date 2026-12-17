@@ -1,0 +1,389 @@
+"""Pure frame tests of the upgrade routine. Nothing here sends input or keeps state.
+
+Every test returns a small verdict with a reason, so a refusal can be logged and asserted
+exactly. All numbers were measured on the captures of the read-only exploration
+(``captures/20261216-*_s5x_NN_*.png``): s5x_10 (a wall selected, its button bar), s5x_12
+(the wall upgrade dialog), s5x_17 (a list-entry dialog with the blue magic-item confirm),
+s5x_01/08/15 (default zoom) and s5x_21 (zoomed in).
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from functools import cache
+
+import cv2
+import numpy as np
+
+from cocbot.geometry import Frame, Point, Region, Size
+from cocbot.glyphs import read_green_number
+from cocbot.upgrade_layout import (
+    BANNER_BAND,
+    BAR_ROW,
+    CONFIRM_AREA,
+    DIALOG_FORBIDDEN,
+    DIALOG_GEM_AREA,
+    PRICE_STRIP,
+    SUPPORTED_RESOURCES,
+    TIME_BOX,
+    TITLE_BAND,
+    ViewProbe,
+)
+from cocbot.vision import TEMPLATES_DIR, Template, load_template, match_in_region
+
+# The view probe matches the default zoom at 0.95 and more, a zoomed view below 0.1.
+VIEW_MIN_SCORE = 0.92
+# Text and icons of the bar and the dialog: 1.0 where they are, below 0.6 elsewhere.
+TEXT_MIN_SCORE = 0.9
+TEXT_MAX_DIFF = 20.0
+# The banner is drawn over the map, whose texture shows through its outline.
+BANNER_MIN_SCORE = 0.85
+BANNER_MAX_DIFF = 25.0
+HAMMER_MIN_SCORE = 0.85
+HAMMER_MAX_DIFF = 25.0
+ICON_MIN_SCORE = 0.85
+ICON_MAX_DIFF = 25.0
+# A gem counts from this correlation on, but only where its colours fit as well: random
+# map texture reaches 0.7 with a mean difference of 40 and more, a real gem about 0.
+GEM_LIMIT = 0.6
+GEM_MAX_DIFF = 25.0
+# Colours (BGR), measured on s5x_10: the beige body of a bar button at (652, 640) and
+# the blue body of the wall-ring button at (866, 640).
+BEIGE = (155, 198, 215)
+BLUE = (219, 148, 27)
+COLOR_TOLERANCE = 30
+# The hammer template's top-left corner lies this far from the button's centre.
+HAMMER_TO_CENTRE = Point(32, 21)
+# Below the "Verbessern" label of a button: its plain body (beige or blue).
+BODY_BAND = Region(-15, 31, 30, 14)
+# The 30x30 patch around the tap point (it holds the hammer icon).
+TAP_PATCH = Region(-15, -15, 30, 30)
+# Where the price label and its resource icon sit above the hammer.
+PRICE_LABEL = Region(-42, -46, 70, 22)
+ICON_AREA = Region(22, -50, 36, 32)
+MIN_BODY_SHARE = 0.5
+MIN_TAP_BEIGE = 0.2
+MAX_BLUE_SHARE = 0.05
+MIN_BLUE_BUTTON_AREA = 2500
+# A price label is white (every channel 200+); a red one would mean "not enough".
+MIN_WHITE_PIXELS = 30
+MAX_RED_PIXELS = 12
+# The confirm button is at least half green (s5x_12: 0.66, a village: 0.27 at most).
+MIN_GREEN_SHARE = 0.5
+# Grass at the deselect point: s5x_15 has hue 38..41 (OpenCV, 0..180), saturation 156,
+# channel deviation 20; buildings and the zoomed view are far off.
+GRASS_HUE = (30, 50)
+GRASS_MIN_SATURATION = 80
+GRASS_MIN_VALUE = 80
+GRASS_MAX_STD = 30.0
+GRASS_MIN_SHARE = 0.95
+GRASS_HALF = 20
+FRAME = Size(1200, 750)
+
+# The reasons of ``dialog_verdict``, in the order the checks are made.
+DIALOG_REASONS = (
+    "resource",
+    "title",
+    "time",
+    "confirm_label",
+    "confirm_coin",
+    "gem",
+    "blue_confirm",
+    "price_unreadable",
+    "price_over_cap",
+    "price_over_storage",
+)
+
+
+@cache
+def template(name: str) -> Template:
+    return load_template(TEMPLATES_DIR / name)
+
+
+@dataclass(frozen=True)
+class Verdict:
+    ok: bool
+    reason: str = ""
+    score: float = 0.0
+
+
+@dataclass(frozen=True)
+class BarButton:
+    centre: Point
+    bg: str  # "beige", "blue" or "other"
+    icon: str | None  # "coin", "drop" or None
+    price_red: bool
+
+    @property
+    def eligible(self) -> bool:
+        """The beige upgrade button that pays with gold at its normal price."""
+        return self.bg == "beige" and self.icon == "coin" and not self.price_red
+
+
+@dataclass(frozen=True)
+class DialogVerdict:
+    ok: bool
+    reason: str
+    price: int | None = None
+
+
+def _score(frame: Frame, tpl: Template, region: Region, max_diff: float) -> tuple[float, Point]:
+    """Best correlation of ``tpl`` in ``region``; 0.0 when the pixels differ too much."""
+    match = match_in_region(frame, tpl, region)
+    height, width = tpl.image.shape[:2]
+    loc = match.location
+    patch = frame[loc.y : loc.y + height, loc.x : loc.x + width]
+    if float(cv2.absdiff(patch, tpl.image).mean()) > max_diff:
+        return 0.0, loc
+    return match.score, loc
+
+
+def _found(frame: Frame, name: str, region: Region) -> bool:
+    return _score(frame, template(name), region, TEXT_MAX_DIFF)[0] >= TEXT_MIN_SCORE
+
+
+def _clip(region: Region) -> Region | None:
+    x0, y0 = max(region.x, 0), max(region.y, 0)
+    x1 = min(region.x + region.w, FRAME.width)
+    y1 = min(region.y + region.h, FRAME.height)
+    return Region(x0, y0, x1 - x0, y1 - y0) if x1 > x0 and y1 > y0 else None
+
+
+def _at(centre: Point, offset: Region) -> Region:
+    return Region(centre.x + offset.x, centre.y + offset.y, offset.w, offset.h)
+
+
+def color_share(frame: Frame, region: Region, color: Sequence[int], tolerance: int) -> float:
+    clipped = _clip(region)
+    if clipped is None:
+        return 0.0
+    patch = clipped.crop(frame).astype(np.int16)
+    near = np.abs(patch - np.array(color, np.int16)).max(axis=2) <= tolerance
+    return float(near.mean())
+
+
+def green_share(frame: Frame, region: Region) -> float:
+    pixels = region.crop(frame).astype(np.int16)
+    blue, green, red = pixels[:, :, 0], pixels[:, :, 1], pixels[:, :, 2]
+    return float(((green >= 150) & (green >= red + 15) & (green >= blue + 40)).mean())
+
+
+def blue_share(frame: Frame, region: Region) -> float:
+    pixels = region.crop(frame).astype(np.int16)
+    blue, green, red = pixels[:, :, 0], pixels[:, :, 1], pixels[:, :, 2]
+    return float(((blue >= 150) & (blue >= red + 80) & (blue >= green + 30)).mean())
+
+
+def view_ok(frame: Frame, probe: ViewProbe) -> Verdict:
+    """The default zoom: the static scenery of the probe within 3 pixels of its place."""
+    score, _ = _score(frame, probe.template, probe.region, 30.0)
+    if score < VIEW_MIN_SCORE:
+        return Verdict(False, "the view is not the default zoom", score)
+    return Verdict(True, "", score)
+
+
+def wall_banner(frame: Frame) -> Verdict:
+    """ "Mauer (Level" above the bar: a wall is selected."""
+    score, _ = _score(frame, template("upgrade/wall_banner_de.png"), BANNER_BAND, BANNER_MAX_DIFF)
+    if score < BANNER_MIN_SCORE:
+        return Verdict(False, "no wall banner", score)
+    return Verdict(True, "", score)
+
+
+def gem_anywhere(frame: Frame, region: Region) -> float:
+    """The best gem score in ``region`` over both gem sizes (the HUD gem and a copy at
+    the size of a button icon). NOTE: the button-sized gem is not verified against a real
+    gem dialog; no such dialog was ever captured."""
+    best = 0.0
+    for name in ("village/gem.png", "upgrade/gem_button.png"):
+        tpl = template(name)
+        if tpl.image.shape[0] <= region.h and tpl.image.shape[1] <= region.w:
+            best = max(best, _score(frame, tpl, region, GEM_MAX_DIFF)[0])
+    return best
+
+
+def _peaks(frame: Frame) -> list[Point]:
+    """Top-left corners of the hammer icons in the bar row, strongest first."""
+    tpl = template("upgrade/bar_hammer.png")
+    crop = BAR_ROW.crop(frame)
+    result = np.nan_to_num(cv2.matchTemplate(crop, tpl.image, cv2.TM_CCOEFF_NORMED))
+    height, width = tpl.image.shape[:2]
+    found: list[Point] = []
+    for y, x in sorted(
+        zip(*np.nonzero(result >= HAMMER_MIN_SCORE), strict=True), key=lambda p: -result[p]
+    ):
+        point = Point(BAR_ROW.x + int(x), BAR_ROW.y + int(y))
+        if any(abs(point.x - p.x) < width and abs(point.y - p.y) < height for p in found):
+            continue
+        patch = frame[point.y : point.y + height, point.x : point.x + width]
+        if float(cv2.absdiff(patch, tpl.image).mean()) <= HAMMER_MAX_DIFF:
+            found.append(point)
+    return found
+
+
+def _icon(frame: Frame, centre: Point) -> str | None:
+    area = _clip(_at(centre, ICON_AREA))
+    if area is None:
+        return None
+    scores = {}
+    for icon in ("coin", "drop"):
+        tpl = template(f"upgrade/bar_{icon}.png")
+        if tpl.image.shape[0] > area.h or tpl.image.shape[1] > area.w:
+            return None
+        scores[icon] = _score(frame, tpl, area, ICON_MAX_DIFF)[0]
+    best = max(scores, key=scores.__getitem__)
+    return best if scores[best] >= ICON_MIN_SCORE else None
+
+
+def _price_red(frame: Frame, centre: Point) -> bool:
+    """True unless the price label is clearly white: red (missing resources) or unreadable
+    both count."""
+    area = _clip(_at(centre, PRICE_LABEL))
+    if area is None:
+        return True
+    pixels = area.crop(frame).astype(np.int16)
+    blue, green, red = pixels[:, :, 0], pixels[:, :, 1], pixels[:, :, 2]
+    white = int((pixels.min(axis=2) >= 200).sum())
+    reds = int(((red >= 170) & (green <= 90) & (blue <= 90)).sum())
+    return white < MIN_WHITE_PIXELS or reds > MAX_RED_PIXELS
+
+
+def body_color(frame: Frame, centre: Point) -> str:
+    """ "beige", "blue" or "other": the body below the label and the patch at the tap
+    point. Beige needs both; any blue at the tap point makes it not beige."""
+    band = _at(centre, BODY_BAND)
+    tap = _at(centre, TAP_PATCH)
+    if color_share(frame, band, BLUE, COLOR_TOLERANCE) >= MIN_BODY_SHARE:
+        return "blue"
+    if (
+        color_share(frame, band, BEIGE, COLOR_TOLERANCE) >= MIN_BODY_SHARE
+        and color_share(frame, tap, BEIGE, COLOR_TOLERANCE) >= MIN_TAP_BEIGE
+        and color_share(frame, tap, BLUE, COLOR_TOLERANCE) < MAX_BLUE_SHARE
+        and color_share(frame, band, BLUE, COLOR_TOLERANCE) < MAX_BLUE_SHARE
+    ):
+        return "beige"
+    return "other"
+
+
+def _blue_buttons(frame: Frame) -> list[Point]:
+    crop = BAR_ROW.crop(frame).astype(np.int16)
+    mask = (np.abs(crop - np.array(BLUE, np.int16)).max(axis=2) <= COLOR_TOLERANCE + 5).astype(
+        np.uint8
+    )
+    count, _, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
+    centres = []
+    for label in range(1, count):
+        x, y, w, h, area = (int(v) for v in stats[label])
+        if area >= MIN_BLUE_BUTTON_AREA and w >= 60 and h >= 60:
+            centres.append(Point(BAR_ROW.x + x + w // 2, BAR_ROW.y + y + h // 2))
+    return centres
+
+
+def find_bar_buttons(frame: Frame) -> list[BarButton]:
+    """Every button of the bar that is found by its hammer icon or by a blue body, left to
+    right. Positions are never assumed: the bar re-centres with its number of buttons."""
+    buttons: list[BarButton] = []
+    for corner in _peaks(frame):
+        centre = Point(corner.x + HAMMER_TO_CENTRE.x, corner.y + HAMMER_TO_CENTRE.y)
+        buttons.append(
+            BarButton(
+                centre, body_color(frame, centre), _icon(frame, centre), _price_red(frame, centre)
+            )
+        )
+    for centre in _blue_buttons(frame):
+        if all(abs(centre.x - b.centre.x) > 40 for b in buttons):
+            buttons.append(BarButton(centre, "blue", None, False))
+    return sorted(buttons, key=lambda button: button.centre.x)
+
+
+def selection(frame: Frame) -> str:
+    """ "wall" when the wall banner shows, "any" when another building's button bar
+    shows (a hammer or a blue button in the bar row), else ""."""
+    if wall_banner(frame).ok:
+        return "wall"
+    return "any" if find_bar_buttons(frame) else ""
+
+
+def eligible_button(
+    frame: Frame, buttons: Sequence[BarButton] | None = None
+) -> tuple[BarButton | None, str]:
+    """The one beige gold button of the bar (``buttons``: those found already), or None
+    and why not."""
+    if buttons is None:
+        buttons = find_bar_buttons(frame)
+    eligible = [button for button in buttons if button.eligible]
+    if len(eligible) != 1:
+        return None, f"{len(eligible)} beige gold buttons with a white price"
+    if max(gem_anywhere(frame, BAR_ROW), gem_anywhere(frame, BANNER_BAND)) >= GEM_LIMIT:
+        return None, "a gem in the bar"
+    return eligible[0], ""
+
+
+def dialog_verdict(
+    frame: Frame, resource: str, *, cost_cap: int, storage: int | None
+) -> DialogVerdict:
+    """All checks of the wall upgrade dialog before its confirm may be tapped, in order:
+    the title (a wall), "Keine" (no build time: a wall), the green confirm label and its
+    green body, the coin at its place, no gem, no blue (magic item) confirm, and a price
+    that is read, at most ``cost_cap`` and at most ``storage``."""
+    if resource not in SUPPORTED_RESOURCES:
+        return DialogVerdict(False, "resource")
+    if not (
+        _found(frame, "upgrade/dialog_suffix_de.png", TITLE_BAND)
+        and _found(frame, "upgrade/dialog_wall_title_de.png", TITLE_BAND)
+    ):
+        return DialogVerdict(False, "title")
+    if not _found(frame, "upgrade/time_none_de.png", TIME_BOX):
+        return DialogVerdict(False, "time")
+    if not (
+        _found(frame, "upgrade/confirm_label_de.png", CONFIRM_AREA)
+        and green_share(frame, CONFIRM_AREA) >= MIN_GREEN_SHARE
+    ):
+        return DialogVerdict(False, "confirm_label")
+    if not coin_ok(frame):
+        return DialogVerdict(False, "confirm_coin")
+    if gem_anywhere(frame, DIALOG_GEM_AREA) >= GEM_LIMIT:
+        return DialogVerdict(False, "gem")
+    if not single_confirm(frame):
+        return DialogVerdict(False, "blue_confirm")
+    price = read_green_number(frame, PRICE_STRIP)
+    if price is None or price <= 0:
+        return DialogVerdict(False, "price_unreadable")
+    if price > cost_cap:
+        return DialogVerdict(False, "price_over_cap", price)
+    if storage is None or price > storage:
+        return DialogVerdict(False, "price_over_storage", price)
+    return DialogVerdict(True, "", price)
+
+
+# The coin of the confirm, cut from s5x_12 at (928, 643); searched within 3 pixels.
+COIN_SPOT = Region(925, 640, 46, 51)
+
+
+def coin_ok(frame: Frame) -> bool:
+    return _found(frame, "upgrade/confirm_coin.png", COIN_SPOT)
+
+
+def single_confirm(frame: Frame) -> bool:
+    return blue_share(frame, DIALOG_FORBIDDEN["blue_confirm"]) < MAX_BLUE_SHARE
+
+
+def is_grass(frame: Frame, point: Point) -> Verdict:
+    """A 40x40 patch of plain grass around ``point``: green hue, little variation."""
+    region = Region(point.x - GRASS_HALF, point.y - GRASS_HALF, 2 * GRASS_HALF, 2 * GRASS_HALF)
+    clipped = _clip(region)
+    if clipped != region:
+        return Verdict(False, "the grass patch leaves the frame")
+    patch = np.ascontiguousarray(region.crop(frame))
+    hsv = cv2.cvtColor(patch, cv2.COLOR_BGR2HSV)
+    hue, sat, val = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
+    green = (
+        (hue >= GRASS_HUE[0])
+        & (hue <= GRASS_HUE[1])
+        & (sat >= GRASS_MIN_SATURATION)
+        & (val >= GRASS_MIN_VALUE)
+    )
+    share = float(green.mean())
+    spread = float(patch.reshape(-1, 3).std(axis=0).max())
+    if share < GRASS_MIN_SHARE or spread > GRASS_MAX_STD:
+        return Verdict(False, f"not plain grass (share {share:.2f}, spread {spread:.1f})", share)
+    return Verdict(True, "", share)
