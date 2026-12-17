@@ -1,0 +1,207 @@
+"""Farming in ``cocbot run --attack``: the attack routine between the village chores.
+
+``Farm.handle`` is the handler of the village screen. It first does what the village
+handler does (read the counters, collect), then starts one attack of ``attack.Attack``
+when one is due:
+
+- the village has been on screen for ``village.settle_s`` and no collect tap was sent in
+  this tick;
+- farming was not stopped (see below) and the limits of ``[farm]`` allow it: at most
+  ``max_attacks`` per run and ``max_attacks_per_hour``, and ``min_interval_s`` since the
+  start of the last one. The army is not read in the village (nothing on it shows whether
+  it is ready without a tap); the interval gives it time, and a battle whose troop bar
+  shows fewer than ``min_troops`` troop units is ended for free before anything is
+  deployed (status ``skipped``);
+- not every storage with a configured capacity is full; a configured storage whose
+  counter was not read yet means: wait. Every attack forgets the storage values, so the
+  next one waits until the village has confirmed new ones (two equal reads).
+
+The attack keeps its own tapper, budgets and screen checks; this module never taps. Any
+outcome other than ``done`` or ``skipped`` stops farming for the rest of the run. After an
+attack a fresh frame must show the village; otherwise farming stops too and the
+supervisor deals with the screen on its next tick as with any other.
+"""
+
+import logging
+import time
+from collections.abc import Callable
+from dataclasses import replace
+
+from cocbot.attack import Attack, AttackResult, AttackStatus
+from cocbot.config import Config
+from cocbot.device import Device
+from cocbot.errors import BotError
+from cocbot.farm_config import STORAGE_NAMES, FarmConfig
+from cocbot.state import Resources, Screen
+from cocbot.supervisor import Handler, TickContext, format_event
+from cocbot.vision import ScreenClassifier
+
+log = logging.getLogger("cocbot.farm")
+
+HOUR_S = 3600.0
+# Outcomes after which farming goes on.
+_GOES_ON = (AttackStatus.DONE, AttackStatus.SKIPPED)
+
+# Makes one attack on a device: ``cocbot run`` builds an ``attack.Attack`` for it.
+AttackStarter = Callable[[Device], AttackResult]
+
+
+def storages_full(resources: Resources, cfg: FarmConfig) -> bool | None:
+    """Whether every storage with a configured capacity is full; None when one of them
+    was not read yet. False when no capacity is configured."""
+    configured = [name for name in STORAGE_NAMES if cfg.capacity(name) > 0]
+    if not configured:
+        return False
+    values = {name: getattr(resources, name) for name in configured}
+    if any(value is None for value in values.values()):
+        return None
+    return all(values[name] >= cfg.full_fraction * cfg.capacity(name) for name in configured)
+
+
+class Farm:
+    """Village handler with attacks. One instance lives for the whole run."""
+
+    def __init__(
+        self,
+        cfg: FarmConfig,
+        settle_s: float,
+        village: Handler,
+        start_attack: AttackStarter,
+        classifier: ScreenClassifier,
+    ) -> None:
+        self._cfg = cfg
+        self._settle_s = settle_s
+        self._village = village
+        self._start_attack = start_attack
+        self._classifier = classifier
+        # Start times of the attacks of this run.
+        self.started: list[float] = []
+        self.results: list[AttackResult] = []
+        # Why farming stopped for this run; None while it goes on.
+        self.stopped: str | None = None
+        self._waiting: str | None = None
+
+    def handle(self, ctx: TickContext) -> None:
+        self._village(ctx)
+        if self.stopped is not None:
+            return
+        why = self._not_now(ctx)
+        if why is not None:
+            if why != self._waiting:
+                log.info(format_event("farm_wait", why=why))
+            self._waiting = why
+            return
+        self._waiting = None
+        self._attack(ctx)
+
+    def _not_now(self, ctx: TickContext) -> str | None:
+        """Why no attack starts in this tick; None when one is due."""
+        if ctx.classification.screen is not Screen.VILLAGE:
+            return "not_village"
+        if ctx.state.screen_age(ctx.now) < self._settle_s:
+            return "settling"
+        if ctx.state.last_collect_at == ctx.now:
+            return "collected"
+        cfg = self._cfg
+        if len(self.started) >= cfg.max_attacks:
+            return "run_limit"
+        if sum(1 for at in self.started if ctx.now - at < HOUR_S) >= cfg.max_attacks_per_hour:
+            return "hour_limit"
+        if self.started and ctx.now - self.started[-1] < cfg.min_interval_s:
+            return "interval"
+        full = storages_full(ctx.state.resources, cfg)
+        if full is None:
+            return "resources_unknown"
+        if full:
+            return "storages_full"
+        return None
+
+    def _attack(self, ctx: TickContext) -> None:
+        self.started.append(ctx.now)
+        log.info(format_event("farm_attack", number=len(self.started)))
+        self._forget_storages(ctx)
+        try:
+            result = self._start_attack(ctx.device)
+        except BotError as exc:
+            self._stop(f"the attack failed: {' '.join(str(exc).split())}")
+            raise
+        except BaseException:
+            self._stop("the attack was interrupted")
+            raise
+        self.results.append(result)
+        log.info(
+            format_event(
+                "farm_attack_end",
+                status=result.status.value,
+                home=result.home,
+                reason=result.reason or "-",
+            )
+        )
+        if result.status not in _GOES_ON:
+            self._stop(f"attack status {result.status.value}: {result.reason or '-'}")
+            return
+        self._verify_home(ctx)
+
+    @staticmethod
+    def _forget_storages(ctx: TickContext) -> None:
+        """An attack changes the storages (search fees, loot): their values from before
+        are stale. Until the village has confirmed new ones, the storage check waits."""
+        ctx.state.resources = replace(ctx.state.resources, **dict.fromkeys(STORAGE_NAMES, None))
+        ctx.state.resources_at = ctx.now
+
+    def _verify_home(self, ctx: TickContext) -> None:
+        """A fresh frame must show the village before anything else happens."""
+        try:
+            screen = self._classifier.classify(ctx.device.screenshot()).screen
+        except BotError as exc:
+            self._stop(f"the village could not be verified: {' '.join(str(exc).split())}")
+            return
+        if screen is not Screen.VILLAGE:
+            self._stop(f"the screen after the attack is {screen.value}, not the village")
+            return
+        log.info(format_event("farm_home"))
+
+    def _stop(self, why: str) -> None:
+        self.stopped = why
+        log.warning(format_event("farm_stopped") + f" - {why}; no more attacks in this run")
+
+
+def make_farm(
+    config: Config,
+    classifier: ScreenClassifier,
+    *,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+    templates_dir=None,
+) -> Callable[[Handler], Handler]:
+    """For ``build_registry``: wraps the village handler into a ``Farm``. Every layout file
+    of an attack is loaded and checked here, before the run starts."""
+    from cocbot.attack_cli import loot_rule
+    from cocbot.attack_layout import load_attack_layout
+    from cocbot.scout_layout import load_scout_layout
+    from cocbot.vision import TEMPLATES_DIR
+
+    templates = TEMPLATES_DIR if templates_dir is None else templates_dir
+    layout = load_attack_layout(config, templates)
+    scout = load_scout_layout(config.scout.layout_file, templates, config.size)
+    assert scout is not None  # load_attack_layout has refused a layout of another size
+    decide = loot_rule(config.attack.min_loot)
+
+    def start_attack(device: Device) -> AttackResult:
+        attack = Attack(
+            config.scout,
+            layout,
+            scout,
+            classifier,
+            device,
+            sleep=sleep,
+            clock=clock,
+            min_troops=config.farm.min_troops,
+        )
+        return attack.run(None, decide)
+
+    def wrap(village: Handler) -> Handler:
+        farm = Farm(config.farm, config.village.settle_s, village, start_attack, classifier)
+        return farm.handle
+
+    return wrap

@@ -253,7 +253,8 @@ cards and deploys, and the troop bar stays a forbidden region of the scout routi
 
 ### The attack (`cocbot attack`)
 
-One call makes one attack and is a command of its own; it is not part of `cocbot run`.
+One call makes one attack and is a command of its own; `cocbot run --attack` (stage 4)
+starts the same routine between its village chores.
 
 - `cocbot attack [--max-next N] [--edge EDGE] [--dry-run]` searches like `cocbot scout`
   and attacks the first village whose gold plus elixir is at least `attack.min_loot` (a
@@ -313,6 +314,43 @@ One call makes one attack and is a command of its own; it is not part of `cocbot
   look and the input is not seen. Card taps lie below its three reward cards; most
   deploy points and both spell points lie on them.
 
+## Stage 4: farming in `cocbot run --attack`
+
+Off by default: without `--attack` `cocbot run` behaves as before. With it, the handler of
+the village screen (`farm.py`) first does the village chores (counters, collect) and then
+starts one attack of `cocbot attack` (same plan, same `attack.min_loot`, `scout.max_next`
+taps on "next") when all of this holds (`[farm]` in `config/default.toml`):
+
+- the village has been on screen for `village.settle_s` and no collect tap was sent in
+  this tick;
+- at most `farm.max_attacks` attacks per run and `farm.max_attacks_per_hour` per sliding
+  hour, and `farm.min_interval_s` since the start of the last attack;
+- not every storage with a configured capacity (`farm.gold_capacity`,
+  `elixir_capacity`, `dark_elixir_capacity`; 0 = not known) holds at least
+  `farm.full_fraction` of it. While one of those counters has not been read the farm
+  waits; every attack forgets the storage counters, so the next one waits until the
+  village has confirmed new values (two equal reads). With all three capacities at 0 (the default) the storages are not checked: the
+  HUD shows no capacity the bot can read.
+
+Whether the army is ready is not read in the village: nothing there shows it without a
+tap, and the army window (on the way of every search) was only ever recorded with a full
+army. Instead `farm.min_interval_s` gives the army time, and a battle whose troop bar
+shows fewer than `farm.min_troops` troop units (spells, heroes and siege machines not
+counted) is ended before anything is deployed, which is free (the search fee is spent);
+that attack counts as `skipped` and farming goes on after the next interval.
+
+Any other outcome than `done` or `skipped` (`aborted`, `no_target`, `dry_run`, an error,
+Ctrl+C) stops farming for the rest of the run (`event=farm_stopped ...`); the village
+chores and the watchdog go on. After every attack a fresh frame must show the village,
+else farming stops as well and the supervisor treats the screen as on any other tick. The
+attack keeps its own tapper, budgets and screen checks; the supervisor itself still taps
+nothing on attack, battle or result screens and restarts the game when one of them stays.
+`cocbot run --attack --dry-run` lets the first attack log its first tap and stop, which
+ends farming for that run. Log events: `farm_wait why=...` (when the reason changes),
+`farm_attack`, `farm_attack_end`, `farm_home`, `farm_stopped`.
+
+Not verified live: everything of this stage is tested offline only (models of the game).
+
 ## Setup
 
 Requirements: Windows, Python 3.12+ and either Google Play Games on PC (window backend) or
@@ -353,7 +391,7 @@ cocbot screenshot [--label L] [--out DIR]  # save one frame as PNG (default: cap
 cocbot tap X Y                             # tap a pixel of the frame (1200x750 / 1280x720)
 cocbot swipe X1 Y1 X2 Y2 [--duration-ms N]
 cocbot screen [--image PATH]               # classify the live screen or a saved PNG
-cocbot run [--max-ticks N] [--dry-run]     # start the game and supervise it until Ctrl+C
+cocbot run [--max-ticks N] [--dry-run] [--attack]  # supervise the game until Ctrl+C
 cocbot resources [--image PATH]            # read the four resource counters once
 cocbot bubbles [--image PATH] [--annotate] # list the collect bubbles; never taps
 cocbot loot [--image PATH]                 # read the loot of the enemy village on screen

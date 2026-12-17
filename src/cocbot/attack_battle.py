@@ -39,7 +39,7 @@ from cocbot.attack_tap import AttackTapper, Outcome, Sight
 from cocbot.battle_layout import MAP_SCREENS
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
-from cocbot.troop_bar import COUNTED_KINDS, CardState, Slot, TroopBar, confirm_bar
+from cocbot.troop_bar import COUNTED_KINDS, CardState, Slot, SlotKind, TroopBar, confirm_bar
 
 log = logging.getLogger("cocbot.attack")
 
@@ -70,6 +70,10 @@ class PlanStopped(Exception):
     """The plan was given up; the message says why."""
 
 
+class TooFewTroops(PlanStopped):
+    """The troop bar shows fewer troop units than wanted: nothing is deployed."""
+
+
 class _Over(Exception):
     """The battle is over (or was never there): nothing is left to do but go home."""
 
@@ -81,8 +85,10 @@ class Battle:
         layout: AttackLayout,
         sleep: Callable[[float], None],
         clock: Callable[[], float],
+        min_troops: int = 0,
     ) -> None:
         self._tapper = tapper
+        self._min_troops = min_troops
         self._layout = layout
         self._timing = layout.plan.timing
         self._sleep = sleep
@@ -181,6 +187,14 @@ class Battle:
         self._tapper.reference = self._reference()
         units = [slot.unit for slot in self._tapper.reference.slots if slot.unit is not None]
         log.info(format_event("attack_bar", cards=len(self._tapper.reference.slots)))
+        troops = sum(
+            slot.count or 0 for slot in self._tapper.reference.slots if slot.kind is SlotKind.TROOP
+        )
+        if troops < self._min_troops:
+            raise TooFewTroops(
+                f"too few troops: the troop bar shows {troops}, at least "
+                f"{self._min_troops} are wanted"
+            )
         self._zoom_out()
         for step in self._layout.plan.steps:
             if step.unit not in units:

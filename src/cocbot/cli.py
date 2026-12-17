@@ -24,6 +24,7 @@ from cocbot.errors import (
     InputError,
     VisionError,
 )
+from cocbot.farm import make_farm
 from cocbot.game import AdbGame
 from cocbot.geometry import Frame, Point, require_point
 from cocbot.handlers import DryRunSession, build_registry
@@ -131,6 +132,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="log taps and watchdog restarts instead of carrying them out (start-up is real)",
     )
+    run.add_argument("--attack", action="store_true", help="also farm: attack by [farm] rules")
 
     resources = commands.add_parser("resources", help="read the resource counters of the village")
     resources.add_argument("--image", type=Path, metavar="PATH", help="read a PNG file instead")
@@ -190,7 +192,8 @@ def _cmd_run(
     if args.max_ticks is not None and args.max_ticks < 1:
         raise InputError(f"--max-ticks must be at least 1, got {args.max_ticks}")
     classifier = _build_classifier(config)
-    registry = build_registry(config, classifier, sleep=sleep)
+    farm = make_farm(config, classifier, sleep=sleep, clock=clock) if args.attack else None
+    registry = build_registry(config, classifier, sleep=sleep, farm=farm)
     session = session_factory()
     if args.dry_run:
         session = DryRunSession(session)
