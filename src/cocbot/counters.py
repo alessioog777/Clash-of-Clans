@@ -231,13 +231,24 @@ def _to_white(strip: Frame, tint: tuple[int, int, int]) -> Frame:
     return np.clip(np.rint(strip.astype(np.float32) * scale), 0, 255).astype(np.uint8)
 
 
+def _maybe_digit(glyph: _Glyph) -> bool:
+    """A digit's size, or a digit's width and at least its height at the strip's edge
+    (snow that joins a digit to the edge makes it taller)."""
+    if _digit_sized(glyph):
+        return True
+    return (
+        glyph.edge and glyph.h >= _GLYPH_HEIGHT[0] and _GLYPH_WIDTH[0] <= glyph.w <= _GLYPH_WIDTH[1]
+    )
+
+
 def digit_shape_between(strip: Frame, tint: tuple[int, int, int], start: int, end: int) -> bool:
-    """Whether a glyph of a digit's size (in ``tint``) starts in the columns
-    ``start <= x < end`` of ``strip``. Used to prove that a marker found right of a number
-    covers no digit of it."""
+    """Whether a glyph that may be a digit (in ``tint``) covers any of the columns
+    ``start <= x < end`` of ``strip``, also one cut through by ``start``. Used to prove
+    that a marker found right of a number covers no digit of it and that cutting the strip
+    at the marker splits none; a doubtful glyph counts (the row is then not read)."""
     _require_strip(strip)
     return any(
-        _digit_sized(glyph) and not glyph.edge and start <= glyph.x < end
+        _maybe_digit(glyph) and glyph.x + glyph.w > start and glyph.x < end
         for glyph in _candidates(_to_white(strip, tint))
     )
 
