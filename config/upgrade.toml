@@ -45,15 +45,17 @@ point = [345, 315]
 
 # w1..w3 reached level 13 on 17.12. (the last level town hall 12 allows). w4..w6 lie on
 # the straight outer wall at the lower left, measured on a zoomed-out live frame of
-# 17.12. warped onto the reference view (dark walls with yellow stripes: below level 13).
+# 17.12. warped onto the reference view (dark walls with yellow stripes: below level 13),
+# then moved 2-3 px onto the centre line of the 10-14 px wall band (on about 250 frames of
+# 17.12. the first points lay 3 px below its upper edge).
 [[wall]]
 name = "w4"
-point = [437, 432]
+point = [435, 434]
 
 [[wall]]
 name = "w5"
-point = [455, 445]
+point = [453, 447]
 
 [[wall]]
 name = "w6"
-point = [471, 458]
+point = [469, 460]
