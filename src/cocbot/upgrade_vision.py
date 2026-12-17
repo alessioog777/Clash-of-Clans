@@ -10,10 +10,12 @@ Where the view stands is ``upgrade_view``'s question.
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cache
+from pathlib import Path
 
 import cv2
 import numpy as np
 
+from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Point, Region, Size
 from cocbot.glyphs import read_green_number
 from cocbot.upgrade_layout import (
@@ -83,7 +85,7 @@ DIALOG_REASONS = (
     "title",
     "time",
     "confirm_label",
-    "confirm_coin",
+    "confirm_icon",
     "gem",
     "blue_confirm",
     "price_unreadable",
@@ -92,9 +94,27 @@ DIALOG_REASONS = (
 )
 
 
+# The icon of each resource in the bar ("coin", "drop") and on the dialog's confirm.
+BAR_ICONS = {"gold": "coin", "elixir": "drop"}
+CONFIRM_ICONS = {"gold": "upgrade/confirm_coin.png", "elixir": "upgrade/confirm_drop.png"}
+
+
 @cache
+def _load(path: Path) -> Template:
+    return load_template(path)
+
+
 def template(name: str) -> Template:
-    return load_template(TEMPLATES_DIR / name)
+    # TEMPLATES_DIR is looked up at each call (tests point it at a copy).
+    return _load(TEMPLATES_DIR / name)
+
+
+def confirm_icon_exists(resource: str) -> bool:
+    """Whether the confirm icon template of ``resource`` is there. The elixir drop
+    (``upgrade/confirm_drop.png``) is cut from a live capture once one is made: until
+    then every elixir dialog fails its ``confirm_icon`` check."""
+    name = CONFIRM_ICONS.get(resource)
+    return name is not None and (TEMPLATES_DIR / name).is_file()
 
 
 @dataclass(frozen=True)
@@ -111,10 +131,10 @@ class BarButton:
     icon: str | None  # "coin", "drop" or None
     price_red: bool
 
-    @property
-    def eligible(self) -> bool:
-        """The beige upgrade button that pays with gold at its normal price."""
-        return self.bg == "beige" and self.icon == "coin" and not self.price_red
+    def eligible_for(self, resource: str) -> bool:
+        """The beige upgrade button that pays with ``resource`` at its normal price."""
+        icon = BAR_ICONS.get(resource)
+        return icon is not None and self.bg == "beige" and self.icon == icon and not self.price_red
 
 
 @dataclass(frozen=True)
@@ -335,15 +355,15 @@ def selection(frame: Frame) -> str:
 
 
 def eligible_button(
-    frame: Frame, buttons: Sequence[BarButton] | None = None
+    frame: Frame, resource: str, buttons: Sequence[BarButton] | None = None
 ) -> tuple[BarButton | None, str]:
-    """The one beige gold button of the bar (``buttons``: those found already), or None
-    and why not."""
+    """The one beige button of the bar that pays with ``resource`` (``buttons``: those
+    found already), or None and why not."""
     if buttons is None:
         buttons = find_bar_buttons(frame)
-    eligible = [button for button in buttons if button.eligible]
+    eligible = [button for button in buttons if button.eligible_for(resource)]
     if len(eligible) != 1:
-        return None, f"{len(eligible)} beige gold buttons with a white price"
+        return None, f"{len(eligible)} beige {resource} buttons with a white price"
     if max(gem_anywhere(frame, BAR_ROW), gem_anywhere(frame, BANNER_BAND)) >= GEM_LIMIT:
         return None, "a gem in the bar"
     return eligible[0], ""
@@ -354,8 +374,9 @@ def dialog_verdict(
 ) -> DialogVerdict:
     """All checks of the wall upgrade dialog before its confirm may be tapped, in order:
     the title (a wall), "Keine" (no build time: a wall), the green confirm label and its
-    green body, the coin at its place, no gem, no blue (magic item) confirm, and a price
-    that is read, at most ``cost_cap`` and at most ``storage``."""
+    green body, the icon of ``resource`` at its place (coin, elixir drop), no gem, no
+    blue (magic item) confirm, and a price that is read, at most ``cost_cap`` and at most
+    ``storage`` (of that resource)."""
     if resource not in SUPPORTED_RESOURCES:
         return DialogVerdict(False, "resource")
     if not (
@@ -370,8 +391,8 @@ def dialog_verdict(
         and green_share(frame, CONFIRM_AREA) >= MIN_GREEN_SHARE
     ):
         return DialogVerdict(False, "confirm_label")
-    if not coin_ok(frame):
-        return DialogVerdict(False, "confirm_coin")
+    if not confirm_icon_ok(frame, resource):
+        return DialogVerdict(False, "confirm_icon")
     if gem_anywhere(frame, DIALOG_GEM_AREA) >= GEM_LIMIT:
         return DialogVerdict(False, "gem")
     if not single_confirm(frame):
@@ -386,12 +407,23 @@ def dialog_verdict(
     return DialogVerdict(True, "", price)
 
 
-# The coin of the confirm, cut from s5x_12 at (928, 643); searched within 3 pixels.
+# The coin of the confirm, cut from s5x_12 at (928, 643); searched within 3 pixels. The
+# elixir drop is expected at the same place (not captured yet).
 COIN_SPOT = Region(925, 640, 46, 51)
 
 
-def coin_ok(frame: Frame) -> bool:
-    return _found(frame, "upgrade/confirm_coin.png", COIN_SPOT)
+def confirm_icon_ok(frame: Frame, resource: str) -> bool:
+    """The confirm shows the icon of ``resource``. False, never an error, when the icon's
+    template is missing (elixir until ``upgrade/confirm_drop.png`` is cut)."""
+    if not confirm_icon_exists(resource):
+        return False
+    try:
+        tpl = template(CONFIRM_ICONS[resource])
+    except VisionError:
+        return False
+    if tpl.image.shape[0] > COIN_SPOT.h or tpl.image.shape[1] > COIN_SPOT.w:
+        return False
+    return _score(frame, tpl, COIN_SPOT, TEXT_MAX_DIFF)[0] >= TEXT_MIN_SCORE
 
 
 def single_confirm(frame: Frame) -> bool:

@@ -1,17 +1,18 @@
 """The only path from the upgrade routine to ``device.tap``: ``UpgradeTapper``.
 
 Nothing here takes a coordinate from its caller. The caller names a target: a wheel turn
-over ``ZOOM_POINT`` by its notches, a wall point of the layout by name, the gold upgrade
-button of the bar (found here, by template and colour), the confirm of the dialog, the
-dialog's X, the deselect point. Map points are measured on the reference view and mapped
-onto the view both looks find (``upgrade_view.view_fit``; frames A and B must map the
-point within ``VIEW_SAME_PX``), then checked again like a point of the layout file. For
-each input the tapper takes frame A and checks it, takes frame B right before the send
-and checks it again, asks the limiter (one input per target every ``KEY_INTERVAL_S``)
-and the budget of the call, checks the point against the forbidden rectangles of
-``upgrade_layout``, and only then sends. The confirm, the only input that pays, needs all
-seven dialog checks on frames A and B (with the same price) and the cheap ones on a third
-frame C taken immediately before the send; it is sent at most once per call and never retried.
+over ``ZOOM_POINT`` by its notches, a wall point of the layout by name, the upgrade button
+of the bar that pays with a resource (found here, by template and colour), the confirm of
+the dialog, the dialog's X, the deselect point. Map points are measured on the reference
+view and mapped onto the view both looks find (``upgrade_view.view_fit``; frames A and B
+must map the point within ``VIEW_SAME_PX``), then checked again like a point of the layout
+file. For each input the tapper takes frame A and checks it, takes frame B right before
+the send and checks it again, asks the limiter (one input per target every
+``KEY_INTERVAL_S``) and the budget of the call, checks the point against the forbidden
+rectangles of ``upgrade_layout``, and only then sends. The confirm, the only input that
+pays, needs all dialog checks for its resource on frames A and B (with the same price) and
+the cheap ones (the confirm icon of that resource among them) on a third frame C taken
+immediately before the send; it is sent at most once per call and never retried.
 """
 
 import logging
@@ -42,7 +43,7 @@ from cocbot.upgrade_vision import (
     GEM_LIMIT,
     BarButton,
     body_color,
-    coin_ok,
+    confirm_icon_ok,
     dialog_verdict,
     eligible_button,
     find_bar_buttons,
@@ -94,8 +95,12 @@ class Outcome:
     # Frame A allowed the input, frame B (or C) did not: the screen changed under it.
     withheld: bool = False
     # upgrade_button only: two looks at the plain bar of the selected wall agreed that it
-    # has no eligible gold button (maximum level, red price): not a passing state.
+    # has no eligible button of the resource (maximum level, red price): not a passing
+    # state.
     no_button: bool = False
+    # upgrade_button only, with no_button: the bar shows an eligible button of another
+    # resource the call may use (the wall can still be upgraded, with that one).
+    other_button: bool = False
 
 
 class UpgradeTapper:
@@ -160,13 +165,13 @@ class UpgradeTapper:
             return "something covers the village"
         return ""
 
-    def dialog(self, frame: Frame, price: int, storage: int) -> str:
-        """ "" when ``frame`` is the wall upgrade dialog, every check passes and it shows
-        ``price``; else why not."""
+    def dialog(self, frame: Frame, price: int, storage: int, resource: str) -> str:
+        """ "" when ``frame`` is the wall upgrade dialog paid with ``resource``, every
+        check passes and it shows ``price``; else why not."""
         why = self._dialog_open(frame)
         if why:
             return why
-        verdict = dialog_verdict(frame, "gold", cost_cap=self._cost_cap, storage=storage)
+        verdict = dialog_verdict(frame, resource, cost_cap=self._cost_cap, storage=storage)
         if not verdict.ok:
             return f"dialog check {verdict.reason}"
         if verdict.price != price:
@@ -182,14 +187,14 @@ class UpgradeTapper:
             return "a window is over the dialog"
         return ""
 
-    def _dialog_cheap(self, frame: Frame) -> str:
+    def _dialog_cheap(self, frame: Frame, resource: str) -> str:
         """The last look before the confirm: a few milliseconds, no classification."""
         if not self._classifier.shows(frame, {Screen.UPGRADE_DIALOG}):
             return "the dialog is gone"
         if self._classifier.shows(frame, OVERLAYS):
             return "a window is over the dialog"
-        if not coin_ok(frame):
-            return "dialog check confirm_coin"
+        if not confirm_icon_ok(frame, resource):
+            return "dialog check confirm_icon"
         if gem_anywhere(frame, DIALOG_GEM_AREA) >= GEM_LIMIT:
             return "dialog check gem"
         if not single_confirm(frame):
@@ -272,25 +277,34 @@ class UpgradeTapper:
             return self._withheld("wall", why)
         return self._send("wall", name, point, Screen.VILLAGE)
 
-    def _button(self, frame: Frame) -> tuple[BarButton | None, str, bool]:
-        """The eligible button, or None, why not and whether the plain bar of the wall
-        was seen without any eligible button."""
+    def _button(
+        self, frame: Frame, resource: str, others: tuple[str, ...]
+    ) -> tuple[BarButton | None, str, bool, bool]:
+        """The eligible button of ``resource``, or None, why not, whether the plain bar of
+        the wall was seen without any eligible button of it, and whether it showed one of
+        ``others``."""
         why = self.home(frame, selected=WALL)
         if why:
-            return None, why, False
+            return None, why, False, False
         buttons = find_bar_buttons(frame)
-        button, why = eligible_button(frame, buttons)
-        return button, why, button is None and not any(b.eligible for b in buttons)
+        button, why = eligible_button(frame, resource, buttons)
+        none = button is None and not any(b.eligible_for(resource) for b in buttons)
+        other = any(b.eligible_for(name) for b in buttons for name in others)
+        return button, why, none, other
 
-    def upgrade_button(self) -> Outcome:
-        """Tap the one beige gold "Verbessern" button of the selected wall's bar."""
-        first, why, none = self._button(self.shot())
+    def upgrade_button(self, resource: str, others: tuple[str, ...] = ()) -> Outcome:
+        """Tap the one beige "Verbessern" button that pays with ``resource`` (gold: the
+        coin, elixir: the drop) of the selected wall's bar. ``others``: the resources
+        whose buttons tell a wall that can still be upgraded (``Outcome.other_button``)."""
+        first, why, none, _ = self._button(self.shot(), resource, others)
         if first is None:
-            # A second look tells a bar without a gold button from a passing frame.
-            again = none and self._button(self.shot())[2]
-            return Outcome(False, why, no_button=again)
+            if not none:
+                return Outcome(False, why)
+            # A second look tells a bar without the button from a passing frame.
+            _, _, again, other = self._button(self.shot(), resource, others)
+            return Outcome(False, why, no_button=again, other_button=again and other)
         frame = self.shot()
-        second, why, _ = self._button(frame)
+        second, why, _, _ = self._button(frame, resource, others)
         if second is None:
             return self._withheld("upgrade_button", why)
         if (
@@ -301,11 +315,12 @@ class UpgradeTapper:
         if body_color(frame, second.centre) != "beige":
             return self._withheld("upgrade_button", "the button is not beige")
         point = check_point("upgrade_button", second.centre)
-        return self._send("upgrade_button", "gold", point, Screen.VILLAGE)
+        return self._send("upgrade_button", resource, point, Screen.VILLAGE)
 
-    def confirm(self, price: int, storage: int) -> Outcome:
-        """Tap the green confirm of the wall dialog that asks ``price`` gold, at most once
-        per call and only when ``price`` is at most ``storage`` and the cost cap."""
+    def confirm(self, price: int, storage: int, resource: str) -> Outcome:
+        """Tap the green confirm of the wall dialog that asks ``price`` of ``resource``,
+        at most once per call and only when ``price`` is at most ``storage`` (of that
+        resource) and the cost cap."""
         if self.committed:
             raise UpgradeError("the confirm was sent already in this call: never twice")
         point = check_point("confirm", CONFIRM_POINT, dialog_open=True)
@@ -314,16 +329,16 @@ class UpgradeTapper:
             and CONFIRM_AREA.y <= point.y < CONFIRM_AREA.y + CONFIRM_AREA.h
         ):
             raise UpgradeError("confirm: the point is outside the confirm area")
-        why = self.dialog(self.shot(), price, storage)
+        why = self.dialog(self.shot(), price, storage, resource)
         if why:
             return Outcome(False, why)
-        why = self.dialog(self.shot(), price, storage)
+        why = self.dialog(self.shot(), price, storage, resource)
         if why:
             return self._withheld("confirm", why)
-        why = self._dialog_cheap(self.shot())
+        why = self._dialog_cheap(self.shot(), resource)
         if why:
             return self._withheld("confirm", why)
-        outcome = self._send("confirm", "gold", point, Screen.UPGRADE_DIALOG)
+        outcome = self._send("confirm", resource, point, Screen.UPGRADE_DIALOG)
         if outcome.sent:
             self.committed = True
         return outcome

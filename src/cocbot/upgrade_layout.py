@@ -86,8 +86,9 @@ ZOOM_IN_NOTCHES = 1
 ZOOM_TEST_NOTCHES = -2
 ZOOM_NOTCHES = (ZOOM_OUT_NOTCHES, ZOOM_IN_NOTCHES, ZOOM_TEST_NOTCHES)
 
-# The only resource of v1: no elixir confirm dialog was ever captured.
-SUPPORTED_RESOURCES = ("gold",)
+# What a wall may be paid with. The elixir confirm stays fail-safe (its check fails) until
+# a live capture gives upgrade/confirm_drop.png; dark elixir does not pay for walls.
+SUPPORTED_RESOURCES = ("gold", "elixir")
 _KEYS = {"frame_size", "view_probe", "deselect", "wall"}
 MAX_WALLS = 20
 MIN_PROBE_DISTANCE = 400
@@ -209,12 +210,11 @@ def _probes(value: object, templates_dir: Path) -> tuple[ViewProbe, ...]:
 
 
 def check_resources(resources: Sequence[str]) -> tuple[str, ...]:
-    """v1 spends gold only: elixir needs a capture of its confirm icon first."""
+    """Walls are paid with gold or elixir; dark elixir is refused."""
     values = tuple(resources)
     if not values or any(value not in SUPPORTED_RESOURCES for value in values):
         raise UpgradeConfigError(
-            f"upgrade.resources: only {list(SUPPORTED_RESOURCES)} is supported until a "
-            f"capture adds upgrade/confirm_drop.png, got {list(values)}"
+            f"upgrade.resources: only {list(SUPPORTED_RESOURCES)} pay for walls, got {list(values)}"
         )
     return values
 

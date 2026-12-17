@@ -180,7 +180,7 @@ def test_the_bar_of_a_wall_has_exactly_one_eligible_gold_button():
         ("beige", "drop", False),
         ("blue", None, False),
     ]
-    choice, why = eligible_button(rig.selected())
+    choice, why = eligible_button(rig.selected(), "gold")
     assert why == ""
     assert choice.centre == rig.GOLD_BUTTON
     assert body_color(rig.selected(), choice.centre) == "beige"
@@ -192,7 +192,7 @@ def test_the_bar_of_a_wall_selected_on_the_zoomed_out_village_is_the_same():
     frame = rig.home(view="zr")
     frames.put(frame, frames.data("upgrade/bar_zr.png"), Point(280, 515))
     assert wall_banner(frame).ok
-    choice, why = eligible_button(frame)
+    choice, why = eligible_button(frame, "gold")
     assert (choice.centre, why) == (rig.GOLD_BUTTON, "")
     assert _fit(frame).ok
 
@@ -206,7 +206,7 @@ def test_a_blue_button_is_never_the_choice():
 def test_a_gem_in_the_bar_blocks_the_button():
     frame = rig.selected()
     frames.put(frame, frames.template("upgrade/gem_button.png"), Point(400, 600))
-    choice, why = eligible_button(frame)
+    choice, why = eligible_button(frame, "gold")
     assert choice is None
     assert "gem" in why
 
@@ -214,7 +214,7 @@ def test_a_gem_in_the_bar_blocks_the_button():
 def test_a_red_price_is_not_eligible():
     frame = rig.selected()
     frame[555:580, 600:640] = (40, 40, 220)
-    assert eligible_button(frame) == (None, "0 beige gold buttons with a white price")
+    assert eligible_button(frame, "gold") == (None, "0 beige gold buttons with a white price")
 
 
 def test_the_deselect_point_is_grass_only_on_grass():
@@ -246,9 +246,14 @@ def test_a_price_over_the_cap_or_the_storage_is_refused(kwargs, reason):
     assert (verdict.ok, verdict.reason) == (False, reason)
 
 
-def test_elixir_is_not_supported():
-    verdict = dialog_verdict(rig.dialog(), "elixir", cost_cap=CAP, storage=rig.CAPACITY)
+def test_dark_elixir_never_pays_for_a_wall():
+    verdict = dialog_verdict(rig.dialog(), "dark_elixir", cost_cap=CAP, storage=rig.CAPACITY)
     assert verdict.reason == "resource"
+
+
+def test_the_gold_dialog_is_no_elixir_dialog():
+    verdict = dialog_verdict(rig.dialog(), "elixir", cost_cap=CAP, storage=rig.CAPACITY)
+    assert (verdict.ok, verdict.reason) == (False, "confirm_icon")
 
 
 def test_the_dialog_of_another_building_fails_on_the_title():
@@ -282,7 +287,7 @@ def test_a_missing_coin_is_refused():
     frame = rig.dialog()
     frame[640:691, 925:971] = (60, 200, 90)
     reason = dialog_verdict(frame, "gold", cost_cap=CAP, storage=rig.CAPACITY).reason
-    assert reason in ("confirm_coin", "price_unreadable")
+    assert reason in ("confirm_icon", "price_unreadable")
 
 
 # -- the classifier ----------------------------------------------------------------------

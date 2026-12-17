@@ -97,9 +97,10 @@ def test_a_layout_needs_exactly_two_view_probes(tmp_path):
         load(tmp_path, GOOD.replace(right, ""))
 
 
-def test_only_gold_is_supported(tmp_path):
-    with pytest.raises(UpgradeConfigError, match="gold"):
-        load(tmp_path, GOOD, resources=("gold", "elixir"))
+def test_gold_and_elixir_pay_for_walls_dark_elixir_does_not(tmp_path):
+    assert load(tmp_path, GOOD, resources=("elixir", "gold")).walls
+    with pytest.raises(UpgradeConfigError, match="dark_elixir"):
+        load(tmp_path, GOOD, resources=("gold", "dark_elixir"))
 
 
 @pytest.mark.parametrize("area", sorted(FORBIDDEN))
@@ -229,19 +230,19 @@ def test_frame_b_withholds_a_tap_frame_a_allowed(window_config):
 def test_no_confirm_on_the_village_and_no_close_without_the_dialog(window_config):
     game = rig.Game()
     tap = tapper(window_config, game)
-    assert not tap.confirm(rig.PRICE, rig.CAPACITY).sent
+    assert not tap.confirm(rig.PRICE, rig.CAPACITY, "gold").sent
     assert not tap.dialog_close().sent
-    assert not tap.upgrade_button().sent
+    assert not tap.upgrade_button("gold").sent
     assert game.taps == []
 
 
 def test_the_confirm_needs_the_price_frame_a_saw(window_config):
     game = rig.Game(state="dialog")
     tap = tapper(window_config, game)
-    outcome = tap.confirm(rig.PRICE + 1, rig.CAPACITY)
+    outcome = tap.confirm(rig.PRICE + 1, rig.CAPACITY, "gold")
     assert not outcome.sent
     assert "price" in outcome.why
-    assert tap.confirm(rig.PRICE, rig.CAPACITY).sent
+    assert tap.confirm(rig.PRICE, rig.CAPACITY, "gold").sent
     assert game.taps == [CONFIRM_POINT]
     assert tap.committed
 
@@ -283,7 +284,9 @@ def test_no_close_and_no_confirm_while_a_window_is_over_the_dialog(window_config
         game, classifier, files.layout, files.village.collect, FakeClock(), cost_cap=1_500_000
     )
     assert tap.dialog_close() == Outcome(False, "a window is over the dialog")
-    assert tap.confirm(rig.PRICE, rig.CAPACITY) == Outcome(False, "a window is over the dialog")
+    assert tap.confirm(rig.PRICE, rig.CAPACITY, "gold") == Outcome(
+        False, "a window is over the dialog"
+    )
     assert game.taps == []
 
 
@@ -294,13 +297,13 @@ def test_a_bar_without_a_gold_button_on_two_looks_is_no_button(window_config):
         return frame
 
     game = rig.Game(state="selected", frames={"selected": red_price})
-    outcome = tapper(window_config, game).upgrade_button()
+    outcome = tapper(window_config, game).upgrade_button("gold")
     assert (outcome.sent, outcome.withheld, outcome.no_button) == (False, False, True)
     assert [a[0] for a in game.actions] == ["screenshot", "screenshot"]
     # The second look shows the button again: a passing frame, not a dead point.
     game = rig.Game(state="selected")
     game.once = [red_price()]
-    outcome = tapper(window_config, game).upgrade_button()
+    outcome = tapper(window_config, game).upgrade_button("gold")
     assert (outcome.sent, outcome.no_button) == (False, False)
     assert game.taps == []
 
