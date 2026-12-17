@@ -421,13 +421,13 @@ def dialog_verdict(
 
 
 # The coin of the confirm, cut from s5x_12 at (928, 643); searched within 3 pixels. The
-# elixir drop is expected at the same place (not captured yet).
+# elixir drop sits at the same place (cut from the live dialog of 17.12.).
 COIN_SPOT = Region(925, 640, 46, 51)
 
 
 def confirm_icon_ok(frame: Frame, resource: str) -> bool:
     """The confirm shows the icon of ``resource``. False, never an error, when the icon's
-    template is missing (elixir until ``upgrade/confirm_drop.png`` is cut)."""
+    template is missing."""
     if not confirm_icon_exists(resource):
         return False
     try:
