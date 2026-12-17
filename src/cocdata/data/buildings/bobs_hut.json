@@ -1,0 +1,25 @@
+{
+  "id": "bobs_hut",
+  "name": "B.O.B's Hut",
+  "name_de": "B.O.B-Hütte",
+  "name_de_verified": false,
+  "name_de_source": null,
+  "category": "other",
+  "footprint": [
+    2,
+    2
+  ],
+  "defense": null,
+  "source": "https://clashofclans.fandom.com/wiki/B.O.B's_Hut",
+  "fetched_at": "2026-12-17",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 0,
+      "resource": "gold",
+      "build_time_seconds": 0,
+      "hitpoints": 250,
+      "town_hall_required": 10
+    }
+  ]
+}

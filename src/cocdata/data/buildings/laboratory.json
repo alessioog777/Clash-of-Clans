@@ -1,13 +1,17 @@
 {
   "id": "laboratory",
   "name": "Laboratory",
+  "name_de": "Labor",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Labor",
   "category": "army",
   "footprint": [
     3,
     3
   ],
+  "defense": null,
   "source": "https://clashofclans.fandom.com/wiki/Laboratory",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-17",
   "levels": [
     {
       "level": 1,
@@ -88,6 +92,62 @@
       "build_time_seconds": 345600,
       "hitpoints": 1140,
       "town_hall_required": 12
+    },
+    {
+      "level": 11,
+      "cost": 5500000,
+      "resource": "elixir",
+      "build_time_seconds": 518400,
+      "hitpoints": 1210,
+      "town_hall_required": 13
+    },
+    {
+      "level": 12,
+      "cost": 8100000,
+      "resource": "elixir",
+      "build_time_seconds": 604800,
+      "hitpoints": 1280,
+      "town_hall_required": 14
+    },
+    {
+      "level": 13,
+      "cost": 10800000,
+      "resource": "elixir",
+      "build_time_seconds": 691200,
+      "hitpoints": 1350,
+      "town_hall_required": 15
+    },
+    {
+      "level": 14,
+      "cost": 13000000,
+      "resource": "elixir",
+      "build_time_seconds": 777600,
+      "hitpoints": 1400,
+      "town_hall_required": 16
+    },
+    {
+      "level": 15,
+      "cost": 17000000,
+      "resource": "elixir",
+      "build_time_seconds": 864000,
+      "hitpoints": 1450,
+      "town_hall_required": 17
+    },
+    {
+      "level": 16,
+      "cost": 25000000,
+      "resource": "elixir",
+      "build_time_seconds": 1166400,
+      "hitpoints": 1500,
+      "town_hall_required": 18
+    },
+    {
+      "level": 17,
+      "cost": 30500000,
+      "resource": "elixir",
+      "build_time_seconds": 1296000,
+      "hitpoints": 1550,
+      "town_hall_required": 19
     }
   ]
 }

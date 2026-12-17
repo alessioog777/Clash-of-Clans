@@ -1,0 +1,223 @@
+{
+  "id": "hero_hall",
+  "name": "Hero Hall",
+  "name_de": "Heldenhalle",
+  "name_de_verified": true,
+  "name_de_source": "live German client (2026-12-17)",
+  "category": "army",
+  "footprint": [
+    4,
+    4
+  ],
+  "defense": null,
+  "source": "https://clashofclans.fandom.com/wiki/Hero_Hall",
+  "fetched_at": "2026-12-17",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 30000,
+      "resource": "elixir",
+      "build_time_seconds": 3600,
+      "hitpoints": 800,
+      "town_hall_required": 4,
+      "hero_slots": 1,
+      "hero_level_caps": {
+        "barbarian_king": 10
+      },
+      "unlocked_hero": "barbarian_king"
+    },
+    {
+      "level": 2,
+      "cost": 1600000,
+      "resource": "elixir",
+      "build_time_seconds": 172800,
+      "hitpoints": 1600,
+      "town_hall_required": 8,
+      "hero_slots": 1,
+      "hero_level_caps": {
+        "barbarian_king": 20,
+        "archer_queen": 10
+      },
+      "unlocked_hero": "archer_queen"
+    },
+    {
+      "level": 3,
+      "cost": 2300000,
+      "resource": "elixir",
+      "build_time_seconds": 259200,
+      "hitpoints": 2400,
+      "town_hall_required": 9,
+      "hero_slots": 2,
+      "hero_level_caps": {
+        "barbarian_king": 30,
+        "archer_queen": 30,
+        "minion_prince": 10
+      },
+      "unlocked_hero": "minion_prince"
+    },
+    {
+      "level": 4,
+      "cost": 2500000,
+      "resource": "elixir",
+      "build_time_seconds": 345600,
+      "hitpoints": 3200,
+      "town_hall_required": 10,
+      "hero_slots": 2,
+      "hero_level_caps": {
+        "barbarian_king": 40,
+        "archer_queen": 40,
+        "minion_prince": 20
+      }
+    },
+    {
+      "level": 5,
+      "cost": 4500000,
+      "resource": "elixir",
+      "build_time_seconds": 388800,
+      "hitpoints": 3600,
+      "town_hall_required": 11,
+      "hero_slots": 3,
+      "hero_level_caps": {
+        "barbarian_king": 50,
+        "archer_queen": 50,
+        "minion_prince": 30,
+        "grand_warden": 20
+      },
+      "unlocked_hero": "grand_warden"
+    },
+    {
+      "level": 6,
+      "cost": 5500000,
+      "resource": "elixir",
+      "build_time_seconds": 432000,
+      "hitpoints": 3800,
+      "town_hall_required": 12,
+      "hero_slots": 3,
+      "hero_level_caps": {
+        "barbarian_king": 65,
+        "archer_queen": 65,
+        "minion_prince": 40,
+        "grand_warden": 40
+      }
+    },
+    {
+      "level": 7,
+      "cost": 8500000,
+      "resource": "elixir",
+      "build_time_seconds": 518400,
+      "hitpoints": 4200,
+      "town_hall_required": 13,
+      "hero_slots": 4,
+      "hero_level_caps": {
+        "barbarian_king": 75,
+        "archer_queen": 75,
+        "minion_prince": 50,
+        "grand_warden": 50,
+        "royal_champion": 25
+      },
+      "unlocked_hero": "royal_champion"
+    },
+    {
+      "level": 8,
+      "cost": 9500000,
+      "resource": "elixir",
+      "build_time_seconds": 561600,
+      "hitpoints": 4600,
+      "town_hall_required": 14,
+      "hero_slots": 4,
+      "hero_level_caps": {
+        "barbarian_king": 85,
+        "archer_queen": 85,
+        "minion_prince": 60,
+        "grand_warden": 60,
+        "royal_champion": 30
+      }
+    },
+    {
+      "level": 9,
+      "cost": 11000000,
+      "resource": "elixir",
+      "build_time_seconds": 604800,
+      "hitpoints": 5000,
+      "town_hall_required": 15,
+      "hero_slots": 4,
+      "hero_level_caps": {
+        "barbarian_king": 90,
+        "archer_queen": 90,
+        "minion_prince": 70,
+        "grand_warden": 65,
+        "royal_champion": 40,
+        "dragon_duke": 10
+      },
+      "unlocked_hero": "dragon_duke"
+    },
+    {
+      "level": 10,
+      "cost": 13000000,
+      "resource": "elixir",
+      "build_time_seconds": 691200,
+      "hitpoints": 5400,
+      "town_hall_required": 16,
+      "hero_slots": 4,
+      "hero_level_caps": {
+        "barbarian_king": 95,
+        "archer_queen": 95,
+        "minion_prince": 80,
+        "grand_warden": 70,
+        "royal_champion": 45,
+        "dragon_duke": 15
+      }
+    },
+    {
+      "level": 11,
+      "cost": 15500000,
+      "resource": "elixir",
+      "build_time_seconds": 777600,
+      "hitpoints": 5800,
+      "town_hall_required": 17,
+      "hero_slots": 4,
+      "hero_level_caps": {
+        "barbarian_king": 100,
+        "archer_queen": 100,
+        "minion_prince": 90,
+        "grand_warden": 75,
+        "royal_champion": 50,
+        "dragon_duke": 20
+      }
+    },
+    {
+      "level": 12,
+      "cost": 23500000,
+      "resource": "elixir",
+      "build_time_seconds": 1080000,
+      "hitpoints": 6000,
+      "town_hall_required": 18,
+      "hero_slots": 4,
+      "hero_level_caps": {
+        "barbarian_king": 110,
+        "archer_queen": 110,
+        "minion_prince": 95,
+        "grand_warden": 85,
+        "royal_champion": 55,
+        "dragon_duke": 25
+      }
+    },
+    {
+      "level": 13,
+      "cost": 30500000,
+      "resource": "elixir",
+      "build_time_seconds": 1339200,
+      "hitpoints": 6200,
+      "town_hall_required": 19,
+      "hero_slots": 4,
+      "hero_level_caps": {
+        "barbarian_king": 115,
+        "archer_queen": 115,
+        "minion_prince": 100,
+        "grand_warden": 90,
+        "royal_champion": 60,
+        "dragon_duke": 30
+      }
+    }
+  ]
+}
