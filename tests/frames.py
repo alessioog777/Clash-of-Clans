@@ -3,7 +3,7 @@
 No full frame of the real game is stored: the crops are HUD icons, counter strips, map
 pieces around a collect bubble, the text of the inactivity dialog, the shield of the game
 logo, the close button of a popup, the anchors of the attack screens and the loot rows of
-enemy villages (digits over a piece of map, no name).
+enemy villages (digits over a piece of map, no name) and the cards of the troop bar.
 """
 
 import tomllib
@@ -17,6 +17,7 @@ import numpy as np
 from cocbot.config import parse_config
 from cocbot.geometry import Frame, Point, Region, Size
 from cocbot.scout_layout import ScoutLayout, load_scout_layout
+from cocbot.troop_bar import TroopBarLayout, load_troop_bar_layout
 from cocbot.village import VillageLayout, load_village_layout
 from cocbot.vision import TEMPLATES_DIR, ScreenClassifier, load_screens
 
@@ -96,6 +97,14 @@ def shipped_layout() -> VillageLayout:
 def shipped_scout_layout() -> ScoutLayout:
     """The committed scout layout."""
     layout = load_scout_layout(REPO_ROOT / "config" / "scout.toml", TEMPLATES_DIR, SIZE)
+    assert layout is not None
+    return layout
+
+
+@cache
+def shipped_troop_bar_layout() -> TroopBarLayout:
+    """The committed troop bar layout."""
+    layout = load_troop_bar_layout(REPO_ROOT / "config" / "attack.toml", TEMPLATES_DIR, SIZE)
     assert layout is not None
     return layout
 
@@ -320,3 +329,35 @@ def enemy_frame(
         if strips[name] is not None:
             put(frame, loot_strip(strips[name]), Point(region.x, region.y))
     return frame
+
+
+# The top edge of every card of the troop bar, and the one army seen so far: the card
+# files (tests/data/troop_bar/<unit>.png, 77x103) with the x of their left edges.
+CARD_TOP = 641
+CARD_SIZE = Size(77, 103)
+ARMY = (
+    ("archer", 118),
+    ("pekka", 203),
+    ("wall_wrecker", 302),
+    ("barbarian_king", 390),
+    ("archer_queen", 474),
+    ("grand_warden", 558),
+    ("overgrowth_spell", 652),
+    ("rage_spell", 745),
+)
+
+
+def troop_card(unit: str) -> Frame:
+    return data(f"troop_bar/{unit}.png")
+
+
+def put_cards(frame: Frame, cards: Sequence[tuple[str | Frame, int]] = ARMY) -> Frame:
+    """Paste cards (a unit name or an image, and the x of the left edge) into ``frame``."""
+    for card, x in cards:
+        put(frame, troop_card(card) if isinstance(card, str) else card, Point(x, CARD_TOP))
+    return frame
+
+
+def bar_frame(seed: int = 0, cards: Sequence[tuple[str | Frame, int]] = ARMY, **enemy) -> Frame:
+    """An enemy village (``enemy_frame``) with the troop bar ``cards``."""
+    return put_cards(enemy_frame(seed, **enemy), cards)

@@ -208,6 +208,41 @@ The button labels are German in the shipped templates only where a button has no
 the "end battle" button (`attack/end_battle_de.png`). For another game language add a
 crop of that button to the `template` lists of the `battle` and `scout` screens.
 
+## Stage 3b (so far: reading the troop bar)
+
+`cocbot troops [--image PATH]` reads the row of cards at the bottom of an enemy village
+(`scout` and `battle`) from one frame and prints one line per card, left to right:
+`slot 1: troop archer x5 selected=unknown at 118,641`. It sends no input. Nothing selects
+a card or deploys a troop yet, and the troop bar stays a forbidden region of the scout
+routine.
+
+- Cards are found by their shape, not by fixed positions (where a card is depends on the
+  army): every card ends in a light rim over a dark outline at one height
+  (`config/attack.toml`). A rim-like shape of another length makes the read `unclear`.
+- The kind (`troop`, `spell`, `siege`, `hero`) comes from the colours of the three rows of
+  that rim, the unit from a picture of the card art (`assets/templates/troop_bar`). All
+  three rows must fit: one row of a hero card is the same row of a spell card in a darker
+  frame, the three together are not. A card of an unknown kind or unit is still listed,
+  as `unknown`.
+- The count `xN` of troop and spell cards is read with the digit templates of the village
+  counters behind a template of the `x`; without a clear `x`, with a glyph that is not
+  clearly a digit or with anything else in the header it is `x?`. The count ends at a
+  fixed place (`count_right_slack`): one that lost its last digit is `x?`, not a shorter
+  count.
+- Known limits: everything was measured on one army (archer, P.E.K.K.A, wall wrecker,
+  barbarian king, archer queen, grand warden, two spells) whose cards were never touched.
+  How a selected, a used-up or a deployed card looks is not known: `selected` is always
+  `unknown`, and a card that is drawn at another height or without its rim is not listed
+  at all. The reader cannot see that a card is missing: in half-faded frames between the
+  clouds and the village whole cards are left out without `unclear`, and the slot numbers
+  count only the cards that were found. Identify a card by unit and position, never by
+  its slot number, and use a read only on the `scout` or `battle` screen. Only the digits
+  1 and 5 were seen in a real count; the other digits are tested
+  with the digits of the village counters. A clan castle card, more cards than fit the
+  bar and three-digit counts were never seen. Right after the clouds a faint haze can
+  make the kind of a card `unknown` for a frame; `confirm_bar` keeps only what two reads
+  agree on (two reads that miss the same card agree as well).
+
 ## Setup
 
 Requirements: Windows, Python 3.12+ and either Google Play Games on PC (window backend) or
@@ -253,6 +288,7 @@ cocbot resources [--image PATH]            # read the four resource counters onc
 cocbot bubbles [--image PATH] [--annotate] # list the collect bubbles; never taps
 cocbot loot [--image PATH]                 # read the loot of the enemy village on screen
 cocbot scout [--max-next N] [--dry-run]    # search, print the loot of each village, go home
+cocbot troops [--image PATH]               # read the troop bar of the enemy village; never taps
 cocbot capture --interval S --count N [--label L] [--out DIR]   # save N frames, S seconds apart
 ```
 
