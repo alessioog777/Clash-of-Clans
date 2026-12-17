@@ -8,8 +8,10 @@ the counters, collect) and then starts one ``upgrade.Upgrade`` call when one is 
 - fewer than ``upgrade.max_upgrades`` upgrades in this run and ``max_upgrades_per_hour``
   in the last hour (an upgrade is a call that sent the confirm; skipped calls do not
   count), ``min_interval_s`` since the start of the last call;
-- the gold counter was confirmed (two equal reads) since the last call forgot it, gold is
-  at least ``farm.full_fraction`` of ``farm.gold_capacity`` and at least the cost cap.
+- the counter of at least one resource of ``upgrade.resources`` (gold, elixir) was
+  confirmed (two equal reads) since the last call forgot it, and that resource holds at
+  least ``farm.full_fraction`` of its ``farm.<name>_capacity`` and at least the cost cap
+  (the call itself chooses the fullest one, ``upgrade_storage``).
 
 Otherwise ``upgrade_wait why=...`` is logged once per change of the reason. Every call
 forgets the storage counters (as a farm attack does); ``done`` and ``skipped`` go on,
@@ -43,6 +45,8 @@ from cocbot.supervisor import Handler, TickContext, format_event
 from cocbot.upgrade import GOES_ON, Upgrade, UpgradeResult, UpgradeStatus, WallCursor
 from cocbot.upgrade_config import wall_cost_cap
 from cocbot.upgrade_layout import UpgradeLayout, load_layout
+from cocbot.upgrade_storage import storage_problem
+from cocbot.upgrade_vision import confirm_icon_exists
 from cocbot.village import VillageLayout, load_village_layout, read_resources
 from cocbot.vision import TEMPLATES_DIR, ScreenClassifier
 
@@ -119,20 +123,32 @@ class Upgrader:
             return "hour_limit"
         if self.started and ctx.now - self.started[-1] < cfg.min_interval_s:
             return "interval"
-        gold = ctx.state.resources.gold
-        if gold is None:
-            return "resources_unknown"
-        capacity = self._farm.capacity("gold")
-        if capacity <= 0 or gold < self._farm.full_fraction * capacity:
-            return "not_full"
-        if gold < self._cost_cap:
-            return "below_cost_cap"
-        return None
+        return self._storage_wait(ctx)
+
+    def _storage_wait(self, ctx: TickContext) -> str | None:
+        """None when a configured resource is known, full and at least the cost cap;
+        else the wait reason of the resource that came closest."""
+        assert self._cost_cap is not None
+        reasons = set()
+        for name in self._cfg.resources:
+            value = getattr(ctx.state.resources, name)
+            if value is None:
+                reasons.add("resources_unknown")
+                continue
+            why = storage_problem(name, value, self._farm, self._cost_cap)
+            if not why:
+                return None
+            reasons.add("below_cost_cap" if "cost cap" in why else "not_full")
+        for reason in ("below_cost_cap", "not_full"):
+            if reason in reasons:
+                return reason
+        return "resources_unknown"
 
     def _upgrade(self, ctx: TickContext) -> None:
         self.started.append(ctx.now)
         log.info(format_event("upgrade_call", number=len(self.started)))
-        # The upgrade spends gold: the values from before are stale until confirmed again.
+        # The upgrade spends a storage: the values from before are stale until confirmed
+        # again.
         ctx.state.resources = replace(ctx.state.resources, **dict.fromkeys(STORAGE_NAMES, None))
         ctx.state.resources_at = ctx.now
         try:
@@ -194,6 +210,18 @@ def village_layout(config: Config, templates_dir: Path = TEMPLATES_DIR) -> Villa
     return layout
 
 
+def warn_missing_confirm_icons(resources: tuple[str, ...]) -> None:
+    """Once at the start: a configured resource whose confirm icon template is missing
+    can never pay (its dialog check ``confirm_icon`` fails)."""
+    for name in resources:
+        if not confirm_icon_exists(name):
+            log.warning(
+                format_event("upgrade_confirm_icon_missing", resource=name)
+                + f" - every {name} dialog is closed unconfirmed until its confirm icon"
+                " template is cut from a capture"
+            )
+
+
 def capture_saver(directory: Path) -> Callable[[Frame, str], None]:
     def save(frame: Frame, label: str) -> None:
         try:
@@ -238,9 +266,18 @@ def make_upgrade(
     clock: Callable[[], float] = time.monotonic,
     cursor: WallCursor | None = None,
     wall: str | None = None,
+    resource: str | None = None,
 ) -> Upgrade:
-    """One call of the routine."""
+    """One call of the routine (``resource``: forced instead of chosen)."""
     counters = files.village.counters
+    last: list[tuple[Frame, dict[str, int | None]]] = []
+
+    def read_storage(frame: Frame, name: str) -> int | None:
+        # One read of the counters per frame serves every resource asked of it.
+        if not last or last[0][0] is not frame:
+            last[:] = [(frame, read_resources(frame, counters))]
+        return last[0][1].get(name)
+
     return Upgrade(
         config.upgrade,
         config.farm,
@@ -248,13 +285,14 @@ def make_upgrade(
         files.village.collect,
         classifier,
         device,
-        read_gold=lambda frame: read_resources(frame, counters)["gold"],
+        read_storage=read_storage,
         cost_cap=files.cost_cap,
         sleep=sleep,
         clock=clock,
         cursor=cursor,
         wall=wall,
         capture=capture_saver(config.capture.dir),
+        resource=resource,
     )
 
 
@@ -268,6 +306,7 @@ def make_upgrader(
 ) -> Upgrader:
     """For ``cocbot run --upgrade``: every file is loaded and checked before the run."""
     files = load_upgrade_files(config, templates_dir)
+    warn_missing_confirm_icons(config.upgrade.resources)
     cursor = WallCursor(tuple(wall.name for wall in files.layout.walls))
     closes: list[bool] = []
 

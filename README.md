@@ -352,12 +352,13 @@ ends farming for that run. Log events: `farm_wait why=...` (when the reason chan
 
 Not verified live: everything of this stage is tested offline only (models of the game).
 
-## Stage 5: `cocbot upgrade` (walls with gold)
+## Stage 5: `cocbot upgrade` (walls with gold or elixir)
 
-`cocbot upgrade` spends a full gold storage on ONE wall upgrade per call: zoom the village
-out, tap a wall segment, tap the beige gold "Verbessern" button of its bar, check the
-confirmation dialog, tap its green confirm, prove the payment by the gold counter, tap
-grass to deselect. Off by default in `cocbot run`; `cocbot run --upgrade` does one call
+`cocbot upgrade` spends a full gold or elixir storage on ONE wall upgrade per call: zoom
+the village out, tap a wall segment, tap the beige "Verbessern" button of its bar that
+pays with the chosen resource (coin icon: gold, drop icon: elixir), check the
+confirmation dialog, tap its green confirm, prove the payment by that resource's counter,
+tap grass to deselect. Off by default in `cocbot run`; `cocbot run --upgrade` does one call
 between the village chores (with `--attack`: chores, upgrade, attack).
 
 - **Zoom-out.** When the village checks pass, the wheel turns at (600, 330): -10, +1 (must
@@ -369,49 +370,67 @@ between the village chores (with `--attack`: chores, upgrade, attack).
   offset up to 60 pixels); map points are mapped onto the view frames A and B found (both
   within 2 pixels) and checked again. The village stays zoomed out (collecting also searches
   bubbles 5 % smaller).
-- Set `upgrade.town_hall_level` (default 0: `cocbot upgrade` refuses with exit code 2) and
-  `farm.gold_capacity` (gold must hold `farm.full_fraction` of it). The level caps the
-  price at the highest wall cost of that level in the game data (1,500,000 at town hall
-  12); gold must also be at least that cap. Wall points (`[[wall]]`) outside the collect
-  safe region or in a forbidden area are refused (loader and each tap); a point whose
-  plain bar shows no gold button on two looks is skipped for the rest of the run.
+- Set `upgrade.town_hall_level` (default 0: `cocbot upgrade` refuses with exit code 2),
+  `upgrade.resources` (`["gold"]` by default; `"gold"` and/or `"elixir"`, dark elixir is
+  refused) and the capacity of each, `farm.gold_capacity` / `farm.elixir_capacity` (a
+  storage must hold `farm.full_fraction` of it). The level caps the price at the highest
+  wall cost of that level in the game data (1,500,000 at town hall 12); the storage must
+  also be at least that cap. Of the configured storages that qualify, the fullest (value /
+  capacity) pays; on a tie the one listed first. `--resource gold|elixir` forces one.
+  Wall points (`[[wall]]`) outside the collect safe region or in a forbidden area are
+  refused (loader and each tap). A point whose plain bar shows, on two looks, no button of
+  the chosen resource is skipped for the rest of the run only when it shows no button of
+  any configured resource either; otherwise the call ends `skipped` and the point stays.
+- **Elixir is fail-safe for now.** No elixir confirm dialog was captured: its icon check
+  (`confirm_icon`, the drop at the place of the gold coin) needs
+  `assets/templates/upgrade/confirm_drop.png`, which does not exist yet. Until it is cut,
+  every elixir dialog is closed with its X unconfirmed, the dialog frame is saved to
+  `captures/` (`upgrade_dialog_confirm_icon`), and the start of a run or command warns
+  once (`upgrade_confirm_icon_missing resource=elixir`). Any failed dialog check saves
+  its frame the same way (`upgrade_dialog_<reason>`).
 
 Every input: frame A, frame B right before the send, the limiter (2 s per target) and the
-budget of the call (wheel 4, wall 2, gold button 1, confirm 1, dialog X 1, deselect 2, 11
-in all). Checked: the village (lit, zoomed out, nothing covering it or selected, a free
-builder and the gold counter each read twice alike, gold full and at least the cap); the
-bar (the wall banner "Mauer (Level n)", exactly one beige button with the coin icon and a
-white price, no gem; frame B finds it within 3 pixels); the dialog (`upgrade_dialog`, no
-popup or system dialog over it, a wall title, build time "Keine", the green "Bestätigen"
-with its coin, no gem, no blue magic-item confirm, a green price at most the cap and the
-gold; frames A and B show the same price, frame C right before the send repeats the quick
-checks; the confirm is sent at most once and never retried); the payment (the gold counter
-drops by exactly the price, two equal reads, within `upgrade.verify_s`). Never tapped:
+budget of the call (wheel 4, wall 2, upgrade button 1, confirm 1, dialog X 1, deselect 2,
+11 in all). Checked: the village (lit, zoomed out, nothing covering it or selected, a free
+builder and the counters of the configured resources each read twice alike, the chosen
+one full and at least the cap); the bar (the wall banner "Mauer (Level n)", exactly one
+beige button with the icon of the chosen resource and a white price, no gem; frame B finds
+it within 3 pixels); the dialog (`upgrade_dialog`, no popup or system dialog over it, a
+wall title, build time "Keine", the green "Bestätigen" with the icon of the resource, no
+gem, no blue magic-item confirm, a green price at most the cap and that resource's
+storage; frames A and B show the same price, frame C right before the send repeats the
+quick checks; the confirm is sent at most once and never retried); the payment (the
+counter of that resource drops by exactly the price, two equal reads, within
+`upgrade.verify_s`). Never tapped:
 anything blue or with a gem, the gold-pass banner, shop, builder counter, gem areas,
 attack, chat, event arrow (forbidden rectangles in `src/cocbot/upgrade_layout.py`), and
 any unexpected screen: that ends the call as `stuck` with a capture in `captures/`.
 
-Outcomes: `done`, `skipped` (not full, no builder, no gold button, a passing popup...),
+Outcomes: `done`, `skipped` (not full, no builder, no button, a passing popup...),
 `dry_run` (`--dry-run` logs the turns and the wall tap on the view as it is; zoomed in:
 `skipped`), `aborted` (zoom-out not proven, or a check failed after a tap: the dialog is
 closed with its X, the selection deselected), `stuck`, `unverified` (confirm sent, exact
-gold drop not seen), `not_home` (a building still selected, or off the village). Exit code
-0 for the first three, 3 for the rest. `--read IMAGE` prints every check of a saved frame;
-`--wall NAME` uses one point. In `cocbot run --upgrade`, `max_upgrades` and
+drop of the counter not seen), `not_home` (a building still selected, or off the village). Exit code
+0 for the first three, 3 for the rest. `--read IMAGE` prints every check of a saved frame
+(each bar button with its icon and whether it pays each configured resource, the dialog
+verdict per resource); `--wall NAME` uses one point. In `cocbot run --upgrade`, `max_upgrades` and
 `max_upgrades_per_hour` count calls that sent the confirm, `min_interval_s` spaces all
 calls; anything but `done` or `skipped`, or 3 skipped calls in a row that turned the wheel
 and tapped no wall, stops upgrading for the run (`upgrade_stopped`), with `--dry-run` the
 first call ends it quietly (`upgrade_dry_run_done`). Every call forgets the storage
-counters. An `upgrade_dialog` met by the supervisor is closed with its X (once per run)
+counters; a call is due when at least one configured resource is known, full and at
+least the cap. An `upgrade_dialog` met by the supervisor is closed with its X (once per run)
 only with `--upgrade`. Log events: `upgrade_wait why=...`, `upgrade_call`, `upgrade_wheel`,
 `upgrade_would_wheel`, `upgrade_zoomed_out`, `upgrade_decision`, `upgrade_tap`,
 `upgrade_would_tap`, `upgrade_tap_withheld`, `upgrade_no_button`, `upgrade_paid`,
-`upgrade_end`, `upgrade_stopped`, `upgrade_stuck`.
+`upgrade_end`, `upgrade_stopped`, `upgrade_stuck`, `upgrade_capture`,
+`upgrade_confirm_icon_missing` (`upgrade_decision`, `upgrade_paid` and `upgrade_end` carry
+`resource=`).
 
 Not verified: the price is read only as the GREEN discounted price above a crossed-out old
 price; without a discount every call ends `aborted` (`price_unreadable`). Never seen: a
-wall dialog at another level or with a red price, fewer than 5 builders, elixir (not
-supported), white bubbles on the zoomed-out village. Only wall point w1 was tapped live
+wall dialog at another level or with a red price, fewer than 5 builders, an elixir
+dialog (its confirm stays disabled until `confirm_drop.png` exists), white bubbles on the zoomed-out village. Only wall point w1 was tapped live
 zoomed out (bar and banner as at the default zoom); w2 and w3 are measured only.
 
 ## Setup
@@ -461,7 +480,7 @@ cocbot loot [--image PATH]                 # read the loot of the enemy village 
 cocbot scout [--max-next N] [--dry-run]    # search, print the loot of each village, go home
 cocbot troops [--image PATH]               # read the troop bar of the enemy village; never taps
 cocbot attack [--max-next N] [--edge E] [--dry-run]   # one attack by the plan, go home
-cocbot upgrade [--dry-run] [--wall NAME] [--read IMAGE] # one wall upgrade with full gold
+cocbot upgrade [--dry-run] [--wall NAME] [--resource R] [--read IMAGE] # one wall upgrade (full gold or elixir)
 cocbot capture --interval S --count N [--label L] [--out DIR]   # save N frames, S seconds apart
 ```
 

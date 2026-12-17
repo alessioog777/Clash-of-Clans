@@ -336,7 +336,7 @@ def test_the_confirm_is_never_sent_twice(cfg):
     game = rig.Game()
     upgrade, _ = run(cfg, game)
     with pytest.raises(UpgradeError, match="never twice"):
-        upgrade.tapper.confirm(rig.PRICE, rig.CAPACITY)
+        upgrade.tapper.confirm(rig.PRICE, rig.CAPACITY, "gold")
 
 
 def test_the_gold_marker_round_trips():
@@ -411,7 +411,7 @@ def test_the_payment_is_proved_with_the_real_gold_counter_reader(cfg, monkeypatc
         FakeClock(),
         frames.shipped_classifier(),
         cost_cap=3_000_000,
-        gold_reader=lambda frame: read_resources(frame, counters)["gold"],
+        storage_reader=lambda frame, name: read_resources(frame, counters)[name],
     )
     result = upgrade.run()
     assert (result.status, result.price, result.spent) == (
@@ -436,7 +436,7 @@ def test_a_wrong_drop_on_the_real_gold_counter_is_unverified(cfg):
         game,
         FakeClock(),
         frames.shipped_classifier(),
-        gold_reader=lambda frame: read_resources(frame, counters)["gold"],
+        storage_reader=lambda frame, name: read_resources(frame, counters)[name],
     )
     result = upgrade.run()
     assert result.status is UpgradeStatus.UNVERIFIED
