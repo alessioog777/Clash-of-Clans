@@ -8,6 +8,7 @@ import frames
 import numpy as np
 import pytest
 
+from cocbot import counters
 from cocbot.counters import CounterSpec, load_digit_templates, read_counters, read_number
 from cocbot.errors import VisionError
 from cocbot.geometry import Point
@@ -183,3 +184,32 @@ def test_a_wrong_digit_template_is_a_vision_error(tmp_path):
     cv2.imwrite(str(directory / "3.png"), np.zeros((18, 16), np.uint8))
     with pytest.raises(VisionError, match="empty"):
         load_digit_templates(directory)
+
+
+def rolled_similarities(patch: np.ndarray, templates: np.ndarray) -> np.ndarray:
+    """The reference: every shift built with np.roll, one by one."""
+    shift = counters._MAX_SHIFT
+    shifted = np.stack(
+        [
+            np.roll(np.roll(patch, dy, 0), dx, 1)
+            for dy in range(-shift, shift + 1)
+            for dx in range(-shift, shift + 1)
+        ]
+    )
+    a = shifted.reshape(1, len(shifted), -1)
+    b = templates.reshape(len(templates), 1, -1)
+    overlap = np.minimum(a, b).sum(axis=2, dtype=np.float64)
+    union = np.maximum(a, b).sum(axis=2, dtype=np.float64)
+    ratio = np.divide(overlap, union, out=np.zeros_like(overlap), where=union > 0)
+    return ratio.max(axis=1)
+
+
+def test_the_shifted_comparison_is_exactly_the_one_built_with_roll():
+    rng = np.random.default_rng(11)
+    for _ in range(50):
+        patch = rng.random((36, 32), dtype=np.float32) * (rng.random((36, 32)) > 0.4)
+        templates = rng.random((10, 36, 32), dtype=np.float32)
+        templates[3] = np.roll(patch, (2, -1), (0, 1))  # a perfect fit after a shift
+        expected = rolled_similarities(patch, templates)
+        assert np.array_equal(counters._similarities(patch, templates), expected)
+        assert expected[3] == 1.0

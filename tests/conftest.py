@@ -8,7 +8,9 @@ from pathlib import Path
 
 import pytest
 from fakes import FakeClock, FakeRunner, textured_patch
+from match_cache import MatchCache, PeaksCache
 
+from cocbot import collect, vision
 from cocbot.config import Config, parse_config
 from cocbot.geometry import Region
 from cocbot.state import Screen
@@ -20,6 +22,20 @@ SCREENS_TOML = REPO_ROOT / "config" / "screens.toml"
 VILLAGE_TOML = REPO_ROOT / "config" / "village.toml"
 SCOUT_TOML = REPO_ROOT / "config" / "scout.toml"
 ATTACK_TOML = REPO_ROOT / "config" / "attack.toml"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def cached_template_matching():
+    """Memoise ``vision.match_in_region`` and ``collect._peaks`` by their exact inputs (see
+    ``match_cache``): the simulation tests look at the same frames over and over. Modules
+    that imported a function by name (and ``test_vision``) keep calling the real one.
+    """
+    match = MatchCache(vision.match_in_region)
+    peaks = PeaksCache(collect._peaks)
+    with pytest.MonkeyPatch.context() as patcher:
+        patcher.setattr(vision, "match_in_region", match)
+        patcher.setattr(collect, "_peaks", peaks)
+        yield match, peaks
 
 
 @pytest.fixture(autouse=True)

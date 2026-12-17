@@ -110,24 +110,56 @@ def test_all_black_frame_is_rejected_unless_allowed():
 def test_save_png_name_and_round_trip(tmp_path):
     frame = make_frame(SIZE, seed=2)
     path = save_png(frame, tmp_path / "captures" / "nested", "village", NOW)
-    assert path == tmp_path / "captures" / "nested" / "20260102-030405_village.png"
+    assert path == tmp_path / "captures" / "nested" / "20260102-030405-000_village.png"
     assert np.array_equal(decode_frame(path.read_bytes(), SIZE), frame)
 
 
 def test_save_png_uses_utc(tmp_path):
     local = datetime(2026, 1, 2, 5, 4, 5, tzinfo=timezone(timedelta(hours=2)))
     path = save_png(make_frame(Size(8, 8), 3), tmp_path, "x", local)
-    assert path.name == "20260102-030405_x.png"
+    assert path.name == "20260102-030405-000_x.png"
+
+
+def test_save_png_names_carry_milliseconds(tmp_path):
+    frame = make_frame(Size(8, 8), 3)
+    names = [
+        save_png(frame, tmp_path, "x", NOW.replace(microsecond=us)).name
+        for us in (1_000, 333_999, 999_999)
+    ]
+    assert names == [
+        "20260102-030405-001_x.png",
+        "20260102-030405-333_x.png",
+        "20260102-030405-999_x.png",
+    ]
+
+
+def test_save_png_sequence_number(tmp_path):
+    frame = make_frame(Size(8, 8), 3)
+    assert save_png(frame, tmp_path, "x", NOW, sequence=7).name == "20260102-030405-000_x_00007.png"
+    assert save_png(frame, tmp_path, "x", NOW, sequence=10000).name == (
+        "20260102-030405-000_x_10000.png"
+    )
+    for bad in (-1, 100000):
+        with pytest.raises(ValueError, match="sequence"):
+            save_png(frame, tmp_path, "x", NOW, sequence=bad)
 
 
 def test_save_png_appends_a_suffix_on_collision(tmp_path):
     frame = make_frame(Size(16, 16), seed=3)
     names = [save_png(frame, tmp_path, "shot", NOW).name for _ in range(3)]
     assert names == [
-        "20260102-030405_shot.png",
-        "20260102-030405_shot_2.png",
-        "20260102-030405_shot_3.png",
+        "20260102-030405-000_shot.png",
+        "20260102-030405-000_shot_2.png",
+        "20260102-030405-000_shot_3.png",
     ]
+
+
+def test_save_png_never_overwrites_an_existing_file(tmp_path):
+    existing = tmp_path / "20260102-030405-000_shot_00001.png"
+    existing.write_bytes(b"keep me")
+    path = save_png(make_frame(Size(8, 8), 3), tmp_path, "shot", NOW, sequence=1)
+    assert path.name == "20260102-030405-000_shot_00001_2.png"
+    assert existing.read_bytes() == b"keep me"
 
 
 @pytest.mark.parametrize("label", ["../x", "a.b", "", "UPPER", "a b", "x" * 41, "a/b", "a\\b"])

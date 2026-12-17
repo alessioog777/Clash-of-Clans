@@ -13,6 +13,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
 
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Region, Size
@@ -90,14 +91,11 @@ def _similarities(patch: np.ndarray, templates: np.ndarray) -> np.ndarray:
 
     ``templates`` has shape (n, height, width); the result has shape (n,).
     """
-    shifted = np.stack(
-        [
-            np.roll(np.roll(patch, dy, 0), dx, 1)
-            for dy in range(-_MAX_SHIFT, _MAX_SHIFT + 1)
-            for dx in range(-_MAX_SHIFT, _MAX_SHIFT + 1)
-        ]
-    )
-    a = shifted.reshape(1, len(shifted), -1)
+    # Every cyclic shift by -_MAX_SHIFT.._MAX_SHIFT pixels in both axes, as one array: the
+    # same frames as np.roll(np.roll(patch, dy, 0), dx, 1), built without a Python loop.
+    wrapped = np.pad(patch, _MAX_SHIFT, mode="wrap")
+    windows = sliding_window_view(wrapped, patch.shape)[::-1, ::-1]
+    a = windows.reshape(1, windows.shape[0] * windows.shape[1], -1)
     b = templates.reshape(len(templates), 1, -1)
     overlap = np.minimum(a, b).sum(axis=2, dtype=np.float64)
     union = np.maximum(a, b).sum(axis=2, dtype=np.float64)
