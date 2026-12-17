@@ -98,3 +98,11 @@ max_left_slack = 10
   icon_probe = [34, 158, 10, 10]
   icon_color = [47, 35, 48]
   tint = [243, 243, 243]
+
+# Loot boost event ("Verfügbare Beute x2"): a cake icon follows each number and the digits
+# are yellow. When `template` matches right of a row's digits with at least `min_score`,
+# the row is read up to the icon only and with `tint` ([b, g, r], every channel >= 96).
+  [loot.boost]
+  template = "loot/boost_cake.png"
+  min_score = 0.65
+  tint = [102, 255, 255]
