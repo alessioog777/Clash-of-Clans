@@ -44,7 +44,8 @@ _MAX_RIGHT_SLACK = 12
 # A left-aligned number starts this close to the strip's left edge.
 _MAX_LEFT_SLACK = 10
 # Darkest channel value of a glyph tint that can still be scaled to white.
-_MIN_TINT = 128
+MIN_TINT = 96
+_MIN_TINT = MIN_TINT
 _KERNEL = np.ones((3, 3), np.uint8)
 # The font's outline is black below every stroke: within _SHADOW_DEPTH pixels under the
 # lowest pixel of a glyph column the max channel drops to _SHADOW_MAX or less. Something

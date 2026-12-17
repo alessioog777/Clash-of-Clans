@@ -1,0 +1,112 @@
+"""The loot reader during a loot boost event: yellow digits and a cake icon after each number.
+
+tests/data/loot_boost holds the loot corner (x 0..270, y 70..180) of two enemy villages of
+the event; the file name is the loot shown: gold_elixir_dark.
+"""
+
+import dataclasses
+
+import cv2
+import frames
+import pytest
+
+from cocbot.counters import load_digit_templates, read_left_number
+from cocbot.errors import VisionError
+from cocbot.geometry import Point
+from cocbot.loot import Loot, boost_band, read_loot
+from cocbot.vision import TEMPLATES_DIR
+
+CORNERS = sorted((frames.DATA_DIR / "loot_boost").glob("boost_*.png"))
+CORNER_AT = Point(0, 70)
+
+
+def values_of(path) -> Loot:
+    return Loot(*(int(value) for value in path.stem.split("_")[1:]))
+
+
+def boost_frame(path, seed: int = 3):
+    frame = frames.texture(seed)
+    frames.put(frame, cv2.imread(str(path)), CORNER_AT)
+    return frame
+
+
+@pytest.fixture(scope="module")
+def layout():
+    return frames.shipped_scout_layout().loot
+
+
+def test_the_test_data_is_complete():
+    assert [values_of(path) for path in CORNERS] == [
+        Loot(2866758, 3370816, 22754),
+        Loot(5426562, 4374398, 45634),
+    ]
+
+
+def test_the_shipped_layout_knows_the_boost(layout):
+    assert layout.boost is not None
+    assert layout.boost.tint == (102, 255, 255)
+    assert 0.5 <= layout.boost.min_score < 0.75
+
+
+@pytest.mark.parametrize("path", CORNERS, ids=lambda path: path.stem)
+def test_a_boosted_village_reads_its_loot(layout, path):
+    assert read_loot(boost_frame(path), layout) == values_of(path)
+
+
+@pytest.mark.parametrize("path", CORNERS, ids=lambda path: path.stem)
+def test_without_the_boost_marker_the_boosted_loot_is_not_read(layout, path):
+    # The yellow digits do not scale to white with the normal tints.
+    assert read_loot(boost_frame(path), dataclasses.replace(layout, boost=None)) == Loot()
+
+
+@pytest.mark.parametrize("path", CORNERS, ids=lambda path: path.stem)
+def test_a_covered_marker_leaves_the_row_unread(layout, path):
+    frame = boost_frame(path)
+    gold = layout.rows[0]
+    band = boost_band(gold)
+    # Grey over the marker: the row is no boost row, its yellow digits are not read.
+    frame[band.y : band.y + band.h, gold.region.x + 100 : band.x + band.w] = (90, 90, 90)
+    loot = read_loot(frame, layout)
+    assert loot.gold is None
+    assert (loot.elixir, loot.dark_elixir) == (values_of(path).elixir, values_of(path).dark_elixir)
+
+
+@pytest.mark.parametrize("path", CORNERS, ids=lambda path: path.stem)
+def test_a_marker_right_at_the_icon_reads_none(layout, path):
+    frame = boost_frame(path)
+    gold = layout.rows[0]
+    cake = layout.boost.template.image
+    # Digits wiped and the marker put where the number starts.
+    frame[gold.region.y : gold.region.y + gold.region.h, gold.region.x : band_end(gold)] = (
+        40,
+        60,
+        40,
+    )
+    frames.put(frame, cake, Point(gold.region.x + 2, gold.region.y - 2))
+    assert read_loot(frame, layout).gold is None
+
+
+def band_end(row) -> int:
+    band = boost_band(row)
+    return band.x + band.w
+
+
+@pytest.mark.parametrize("enemy", sorted(frames.ENEMIES))
+def test_an_enemy_without_the_event_reads_as_before(layout, enemy):
+    frame = frames.enemy_frame(3, frames.enemy_strips(enemy))
+    assert read_loot(frame, layout) == read_loot(frame, dataclasses.replace(layout, boost=None))
+    assert read_loot(frame, layout) == Loot(*frames.ENEMIES[enemy])
+
+
+def test_other_screens_still_have_no_loot(layout):
+    for frame in (frames.village_frame(1), frames.attack_menu_frame(), frames.texture()):
+        assert read_loot(frame, layout) == Loot()
+
+
+def test_a_yellow_tint_is_accepted_by_the_reader():
+    digits = load_digit_templates(TEMPLATES_DIR / "digits")
+    assert read_left_number(frames.loot_strip("gold_53853_e4"), digits, tint=(96, 255, 255)) == (
+        53853
+    )
+    with pytest.raises(VisionError, match="tint"):
+        read_left_number(frames.loot_strip("gold_53853_e4"), digits, tint=(95, 255, 255))
