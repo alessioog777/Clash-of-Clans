@@ -1,0 +1,42 @@
+{
+  "id": "revenge_tower",
+  "name": "Revenge Tower",
+  "name_de": "Vergeltungsturm",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Spiel-Updates",
+  "category": "defense",
+  "footprint": [
+    3,
+    3
+  ],
+  "defense": {
+    "range_tiles": 11.0,
+    "min_range_tiles": 0.0,
+    "target_type": "ground_and_air",
+    "splash_damage": false,
+    "splash_radius_tiles": null,
+    "attack_speed_seconds": 1.2
+  },
+  "source": "https://clashofclans.fandom.com/wiki/Revenge_Tower",
+  "fetched_at": "2026-12-17",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 335000,
+      "resource": "dark_elixir",
+      "build_time_seconds": 864000,
+      "hitpoints": 5800,
+      "town_hall_required": 18,
+      "dps": 375.0
+    },
+    {
+      "level": 2,
+      "cost": 365000,
+      "resource": "dark_elixir",
+      "build_time_seconds": 1209600,
+      "hitpoints": 6200,
+      "town_hall_required": 18,
+      "dps": 416.0
+    }
+  ]
+}

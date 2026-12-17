@@ -1,13 +1,17 @@
 {
   "id": "dark_barracks",
   "name": "Dark Barracks",
+  "name_de": "Dunkle Kaserne",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Dunkle_Kaserne",
   "category": "army",
   "footprint": [
     3,
     3
   ],
+  "defense": null,
   "source": "https://clashofclans.fandom.com/wiki/Dark_Barracks",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-17",
   "levels": [
     {
       "level": 1,
@@ -80,6 +84,38 @@
       "build_time_seconds": 604800,
       "hitpoints": 900,
       "town_hall_required": 12
+    },
+    {
+      "level": 10,
+      "cost": 10000000,
+      "resource": "elixir",
+      "build_time_seconds": 648000,
+      "hitpoints": 950,
+      "town_hall_required": 13
+    },
+    {
+      "level": 11,
+      "cost": 12000000,
+      "resource": "elixir",
+      "build_time_seconds": 691200,
+      "hitpoints": 1000,
+      "town_hall_required": 14
+    },
+    {
+      "level": 12,
+      "cost": 14000000,
+      "resource": "elixir",
+      "build_time_seconds": 777600,
+      "hitpoints": 1050,
+      "town_hall_required": 15
+    },
+    {
+      "level": 13,
+      "cost": 15500000,
+      "resource": "elixir",
+      "build_time_seconds": 864000,
+      "hitpoints": 1100,
+      "town_hall_required": 16
     }
   ]
 }

@@ -1,0 +1,42 @@
+{
+  "id": "super_wizard_tower",
+  "name": "Super Wizard Tower",
+  "name_de": "Supermagier-Turm",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Spiel-Updates",
+  "category": "defense",
+  "footprint": [
+    3,
+    3
+  ],
+  "defense": {
+    "range_tiles": 8.0,
+    "min_range_tiles": 0.0,
+    "target_type": "ground_and_air",
+    "splash_damage": false,
+    "splash_radius_tiles": null,
+    "attack_speed_seconds": 1.3
+  },
+  "source": "https://clashofclans.fandom.com/wiki/Super_Wizard_Tower/Home_Village",
+  "fetched_at": "2026-12-17",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 24000000,
+      "resource": "gold",
+      "build_time_seconds": 864000,
+      "hitpoints": 6000,
+      "town_hall_required": 18,
+      "dps": 290.0
+    },
+    {
+      "level": 2,
+      "cost": 25500000,
+      "resource": "gold",
+      "build_time_seconds": 950400,
+      "hitpoints": 6300,
+      "town_hall_required": 18,
+      "dps": 320.0
+    }
+  ]
+}

@@ -1,13 +1,17 @@
 {
   "id": "dark_elixir_storage",
   "name": "Dark Elixir Storage",
+  "name_de": "Lager für Dunkles Elixier",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Lager_für_Dunkles_Elixier",
   "category": "resource",
   "footprint": [
     3,
     3
   ],
+  "defense": null,
   "source": "https://clashofclans.fandom.com/wiki/Dark_Elixir_Storage",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-17",
   "levels": [
     {
       "level": 1,
@@ -71,6 +75,69 @@
       "hitpoints": 3500,
       "town_hall_required": 12,
       "dark_elixir_capacity": 220000
+    },
+    {
+      "level": 8,
+      "cost": 3800000,
+      "resource": "elixir",
+      "build_time_seconds": 237600,
+      "hitpoints": 3800,
+      "town_hall_required": 13,
+      "dark_elixir_capacity": 280000
+    },
+    {
+      "level": 9,
+      "cost": 4800000,
+      "resource": "elixir",
+      "build_time_seconds": 302400,
+      "hitpoints": 4100,
+      "town_hall_required": 14,
+      "dark_elixir_capacity": 330000
+    },
+    {
+      "level": 10,
+      "cost": 6000000,
+      "resource": "elixir",
+      "build_time_seconds": 324000,
+      "hitpoints": 4300,
+      "town_hall_required": 15,
+      "dark_elixir_capacity": 360000
+    },
+    {
+      "level": 11,
+      "cost": 8000000,
+      "resource": "elixir",
+      "build_time_seconds": 345600,
+      "hitpoints": 4500,
+      "town_hall_required": 16,
+      "dark_elixir_capacity": 390000
+    },
+    {
+      "level": 12,
+      "cost": 15000000,
+      "resource": "elixir",
+      "build_time_seconds": 604800,
+      "hitpoints": 4700,
+      "town_hall_required": 17,
+      "dark_elixir_capacity": 420000
+    },
+    {
+      "level": 13,
+      "cost": 20000000,
+      "resource": "elixir",
+      "build_time_seconds": 864000,
+      "hitpoints": 4800,
+      "town_hall_required": 18,
+      "dark_elixir_capacity": 450000
+    },
+    {
+      "level": 14,
+      "cost": 24000000,
+      "resource": "elixir",
+      "build_time_seconds": 1123200,
+      "hitpoints": 4900,
+      "town_hall_required": 19,
+      "dark_elixir_capacity": 480000
     }
   ]
 }

@@ -1,0 +1,51 @@
+{
+  "id": "firespitter",
+  "name": "Firespitter",
+  "name_de": "Feuerspeier",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Verteidigung",
+  "category": "defense",
+  "footprint": [
+    3,
+    3
+  ],
+  "defense": {
+    "range_tiles": 16.0,
+    "min_range_tiles": 0.0,
+    "target_type": "ground_and_air",
+    "splash_damage": false,
+    "splash_radius_tiles": null,
+    "attack_speed_seconds": 0.064
+  },
+  "source": "https://clashofclans.fandom.com/wiki/Firespitter",
+  "fetched_at": "2026-12-17",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 15500000,
+      "resource": "gold",
+      "build_time_seconds": 734400,
+      "hitpoints": 4500,
+      "town_hall_required": 17,
+      "dps": 410.0
+    },
+    {
+      "level": 2,
+      "cost": 17000000,
+      "resource": "gold",
+      "build_time_seconds": 864000,
+      "hitpoints": 5000,
+      "town_hall_required": 17,
+      "dps": 437.0
+    },
+    {
+      "level": 3,
+      "cost": 22500000,
+      "resource": "gold",
+      "build_time_seconds": 950400,
+      "hitpoints": 5300,
+      "town_hall_required": 18,
+      "dps": 455.0
+    }
+  ]
+}

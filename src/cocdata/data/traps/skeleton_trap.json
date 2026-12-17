@@ -1,0 +1,65 @@
+{
+  "id": "skeleton_trap",
+  "name": "Skeleton Trap",
+  "name_de": "Skelettfalle",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Skelettfalle",
+  "footprint": [
+    1,
+    1
+  ],
+  "target_type": "ground_and_air",
+  "trigger_radius_tiles": 5.0,
+  "source": "https://clashofclans.fandom.com/wiki/Skeleton_Trap",
+  "fetched_at": "2026-12-17",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 6000,
+      "resource": "gold",
+      "build_time_seconds": 0,
+      "town_hall_required": 8,
+      "spawned_units": 2
+    },
+    {
+      "level": 2,
+      "cost": 250000,
+      "resource": "gold",
+      "build_time_seconds": 18000,
+      "town_hall_required": 8,
+      "spawned_units": 3
+    },
+    {
+      "level": 3,
+      "cost": 400000,
+      "resource": "gold",
+      "build_time_seconds": 28800,
+      "town_hall_required": 9,
+      "spawned_units": 4
+    },
+    {
+      "level": 4,
+      "cost": 1000000,
+      "resource": "gold",
+      "build_time_seconds": 43200,
+      "town_hall_required": 10,
+      "spawned_units": 5
+    },
+    {
+      "level": 5,
+      "cost": 10500000,
+      "resource": "gold",
+      "build_time_seconds": 475200,
+      "town_hall_required": 18,
+      "spawned_units": 5
+    },
+    {
+      "level": 6,
+      "cost": 18000000,
+      "resource": "gold",
+      "build_time_seconds": 777600,
+      "town_hall_required": 19,
+      "spawned_units": 6
+    }
+  ]
+}

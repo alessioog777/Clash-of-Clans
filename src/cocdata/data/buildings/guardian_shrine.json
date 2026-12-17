@@ -1,0 +1,25 @@
+{
+  "id": "guardian_shrine",
+  "name": "Guardian Shrine",
+  "name_de": "Beschützer-Schrein",
+  "name_de_verified": false,
+  "name_de_source": null,
+  "category": "other",
+  "footprint": [
+    3,
+    3
+  ],
+  "defense": null,
+  "source": "https://clashofclans.fandom.com/wiki/Guardian_Shrine",
+  "fetched_at": "2026-12-17",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 0,
+      "resource": "gold",
+      "build_time_seconds": 0,
+      "hitpoints": 2000,
+      "town_hall_required": 19
+    }
+  ]
+}

@@ -1,13 +1,109 @@
 {
   "id": "town_hall",
   "name": "Town Hall",
+  "name_de": "Rathaus",
+  "name_de_verified": true,
+  "name_de_source": "live German client (2026-12-17)",
   "category": "town_hall",
   "footprint": [
     4,
     4
   ],
+  "defense": null,
   "source": "https://clashofclans.fandom.com/wiki/Town_Hall",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-17",
+  "weapons": [
+    {
+      "town_hall_level": 12,
+      "id": "giga_tesla",
+      "name": "Giga Tesla",
+      "name_de": "Gigatesla",
+      "name_de_verified": true,
+      "name_de_source": "https://clashofclans.fandom.com/de/wiki/Rathaus",
+      "dps": 140.0,
+      "range_tiles": 10.0,
+      "target_type": "ground_and_air",
+      "targets": 4,
+      "death_damage": 500,
+      "source": "https://clashofclans.fandom.com/wiki/Town_Hall/Giga_Tesla",
+      "fetched_at": "2026-12-17"
+    },
+    {
+      "town_hall_level": 13,
+      "id": "giga_inferno_th13",
+      "name": "Giga Inferno (TH13)",
+      "name_de": "Giga-Infernoturm (Rathaus 13)",
+      "name_de_verified": true,
+      "name_de_source": "https://clashofclans.fandom.com/de/wiki/Rathaus",
+      "dps": 220.0,
+      "range_tiles": 10.0,
+      "target_type": "ground_and_air",
+      "targets": 4,
+      "death_damage": 700,
+      "source": "https://clashofclans.fandom.com/wiki/Town_Hall/Giga_Inferno_(TH13)",
+      "fetched_at": "2026-12-17"
+    },
+    {
+      "town_hall_level": 14,
+      "id": "giga_inferno_th14",
+      "name": "Giga Inferno (TH14)",
+      "name_de": "Giga-Infernoturm (Rathaus 14)",
+      "name_de_verified": true,
+      "name_de_source": "https://clashofclans.fandom.com/de/wiki/Rathaus",
+      "dps": 280.0,
+      "range_tiles": 10.0,
+      "target_type": "ground_and_air",
+      "targets": 4,
+      "death_damage": 900,
+      "source": "https://clashofclans.fandom.com/wiki/Town_Hall/Giga_Inferno_(TH14)",
+      "fetched_at": "2026-12-17"
+    },
+    {
+      "town_hall_level": 15,
+      "id": "giga_inferno_th15",
+      "name": "Giga Inferno (TH15)",
+      "name_de": "Giga-Infernoturm (Rathaus 15)",
+      "name_de_verified": true,
+      "name_de_source": "https://clashofclans.fandom.com/de/wiki/Rathaus",
+      "dps": 300.0,
+      "range_tiles": 10.0,
+      "target_type": "ground_and_air",
+      "targets": 4,
+      "death_damage": 1000,
+      "source": "https://clashofclans.fandom.com/wiki/Town_Hall/Giga_Inferno_(TH15)",
+      "fetched_at": "2026-12-17"
+    },
+    {
+      "town_hall_level": 16,
+      "id": "giga_inferno_th16",
+      "name": "Giga Inferno (TH16)",
+      "name_de": "Giga-Infernoturm (Rathaus 16)",
+      "name_de_verified": true,
+      "name_de_source": "https://clashofclans.fandom.com/de/wiki/Rathaus",
+      "dps": 300.0,
+      "range_tiles": 10.0,
+      "target_type": "ground_and_air",
+      "targets": 4,
+      "death_damage": 1100,
+      "source": "https://clashofclans.fandom.com/wiki/Town_Hall/Giga_Inferno_(TH16)",
+      "fetched_at": "2026-12-17"
+    },
+    {
+      "town_hall_level": 17,
+      "id": "inferno_artillery",
+      "name": "Inferno Artillery",
+      "name_de": "Infernoartillerie",
+      "name_de_verified": true,
+      "name_de_source": "https://clashofclans.fandom.com/de/wiki/Spiel-Updates",
+      "dps": 60.0,
+      "range_tiles": 12.0,
+      "target_type": "ground_and_air",
+      "targets": 4,
+      "death_damage": 0,
+      "source": "https://clashofclans.fandom.com/wiki/Town_Hall/Inferno_Artillery",
+      "fetched_at": "2026-12-17"
+    }
+  ],
   "levels": [
     {
       "level": 1,
@@ -122,6 +218,76 @@
       "town_hall_required": 11,
       "storage_capacity": 2000000,
       "dark_elixir_capacity": 20000
+    },
+    {
+      "level": 13,
+      "cost": 9000000,
+      "resource": "gold",
+      "build_time_seconds": 561600,
+      "hitpoints": 8200,
+      "town_hall_required": 12,
+      "storage_capacity": 2000000,
+      "dark_elixir_capacity": 20000
+    },
+    {
+      "level": 14,
+      "cost": 11500000,
+      "resource": "gold",
+      "build_time_seconds": 604800,
+      "hitpoints": 8900,
+      "town_hall_required": 13,
+      "storage_capacity": 3000000,
+      "dark_elixir_capacity": 30000
+    },
+    {
+      "level": 15,
+      "cost": 13000000,
+      "resource": "gold",
+      "build_time_seconds": 648000,
+      "hitpoints": 9600,
+      "town_hall_required": 14,
+      "storage_capacity": 3000000,
+      "dark_elixir_capacity": 30000
+    },
+    {
+      "level": 16,
+      "cost": 15000000,
+      "resource": "gold",
+      "build_time_seconds": 734400,
+      "hitpoints": 10000,
+      "town_hall_required": 15,
+      "storage_capacity": 4000000,
+      "dark_elixir_capacity": 40000
+    },
+    {
+      "level": 17,
+      "cost": 16000000,
+      "resource": "gold",
+      "build_time_seconds": 820800,
+      "hitpoints": 10400,
+      "town_hall_required": 16,
+      "storage_capacity": 4000000,
+      "dark_elixir_capacity": 40000
+    },
+    {
+      "level": 18,
+      "cost": 20000000,
+      "resource": "gold",
+      "build_time_seconds": 864000,
+      "hitpoints": 10800,
+      "town_hall_required": 17,
+      "storage_capacity": 5000000,
+      "dark_elixir_capacity": 50000
+    },
+    {
+      "level": 19,
+      "cost": 27000000,
+      "resource": "gold",
+      "build_time_seconds": 1123200,
+      "hitpoints": 11200,
+      "town_hall_required": 18,
+      "storage_capacity": 5000000,
+      "dark_elixir_capacity": 50000
     }
   ]
 }

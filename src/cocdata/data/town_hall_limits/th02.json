@@ -1,7 +1,7 @@
 {
   "town_hall_level": 2,
   "source": "https://clashofclans.fandom.com/wiki/Town_Hall",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-17",
   "buildings": {
     "town_hall": {
       "max_count": 1,
@@ -35,6 +35,18 @@
       "max_count": 0,
       "max_level": 0
     },
+    "helper_hut": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "bobs_hut": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "guardian_shrine": {
+      "max_count": 0,
+      "max_level": 0
+    },
     "army_camp": {
       "max_count": 1,
       "max_level": 2
@@ -43,9 +55,45 @@
       "max_count": 1,
       "max_level": 4
     },
+    "dark_barracks": {
+      "max_count": 0,
+      "max_level": 0
+    },
     "laboratory": {
       "max_count": 0,
       "max_level": 0
+    },
+    "spell_factory": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "dark_spell_factory": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "hero_hall": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "squad_barracks": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "blacksmith": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "workshop": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "pet_house": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "wall": {
+      "max_count": 25,
+      "max_level": 2
     },
     "cannon": {
       "max_count": 2,
@@ -53,10 +101,6 @@
     },
     "archer_tower": {
       "max_count": 1,
-      "max_level": 2
-    },
-    "wall": {
-      "max_count": 25,
       "max_level": 2
     },
     "mortar": {
@@ -71,19 +115,7 @@
       "max_count": 0,
       "max_level": 0
     },
-    "spell_factory": {
-      "max_count": 0,
-      "max_level": 0
-    },
-    "dark_barracks": {
-      "max_count": 0,
-      "max_level": 0
-    },
-    "dark_spell_factory": {
-      "max_count": 0,
-      "max_level": 0
-    },
-    "workshop": {
+    "air_sweeper": {
       "max_count": 0,
       "max_level": 0
     },
@@ -104,6 +136,118 @@
       "max_level": 0
     },
     "eagle_artillery": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "scattershot": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "builder_hut": {
+      "max_count": 5,
+      "max_level": 1
+    },
+    "spell_tower": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "monolith": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "multi_archer_tower": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "ricochet_cannon": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "multi_gear_tower": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "firespitter": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "revenge_tower": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "super_wizard_tower": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "spiky_tower": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "firecracker_tower": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "crafting_station": {
+      "max_count": 0,
+      "max_level": 0
+    }
+  },
+  "traps": {
+    "bomb": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "spring_trap": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "giant_bomb": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "air_bomb": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "seeking_air_mine": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "skeleton_trap": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "tornado_trap": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "giga_bomb": {
+      "max_count": 0,
+      "max_level": 0
+    }
+  },
+  "heroes": {
+    "barbarian_king": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "archer_queen": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "minion_prince": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "grand_warden": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "royal_champion": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "dragon_duke": {
       "max_count": 0,
       "max_level": 0
     }
