@@ -32,9 +32,16 @@ from cocbot.vision import TEMPLATES_DIR, Template, load_template, match_in_regio
 # Text and icons of the bar and the dialog: 1.0 where they are, below 0.6 elsewhere.
 TEXT_MIN_SCORE = 0.9
 TEXT_MAX_DIFF = 20.0
-# The banner is drawn over the map, whose texture shows through its outline.
-BANNER_MIN_SCORE = 0.85
-BANNER_MAX_DIFF = 25.0
+# Correlation of the banner's letter mask: 0.95 and more on 23 captured wall banners,
+# 0.898 on a level 12 wall, at most 0.57 on all 7726 other captured frames. Names ending
+# in "...lager (Level" reach it as well ("rl", "el", "dl" look like the M and "ager (L" like
+# "auer (L"): 0.834 Elixierlager, 0.821 Goldlager, 0.813 Armeelager, set from real letters.
+BANNER_MIN_SCORE = 0.8
+# So the M must start the text: left of it (rows of the letters, relative to the matched
+# template's corner) at most this share of letter pixels. 0.005 at most on the 24 captured
+# wall banners, 0.43 and more on the three storages (their letters run on to the left).
+BANNER_LEFT_GAP = Region(-20, 3, 21, 21)
+BANNER_LEFT_MAX_SHARE = 0.1
 HAMMER_MIN_SCORE = 0.85
 HAMMER_MAX_DIFF = 25.0
 ICON_MIN_SCORE = 0.85
@@ -170,11 +177,38 @@ def blue_share(frame: Frame, region: Region) -> float:
     return float(((blue >= 150) & (blue >= red + 80) & (blue >= green + 30)).mean())
 
 
+def _text_mask(image: Frame) -> np.ndarray:
+    """1.0 where ``image`` has the cream colour of the banner's letters, else 0.0."""
+    pixels = image.astype(np.int16)
+    blue, green, red = pixels[:, :, 0], pixels[:, :, 1], pixels[:, :, 2]
+    cream = (green >= 210) & (red >= 220) & (blue >= 120) & (blue <= 220)
+    return cream.astype(np.float32)
+
+
+@cache
+def _banner_mask() -> np.ndarray:
+    return _text_mask(template("upgrade/wall_banner_de.png").image)
+
+
 def wall_banner(frame: Frame) -> Verdict:
-    """ "Mauer (Level" above the bar: a wall is selected."""
-    score, _ = _score(frame, template("upgrade/wall_banner_de.png"), BANNER_BAND, BANNER_MAX_DIFF)
+    """ "Mauer (Level" above the bar: a wall is selected.
+
+    Only the letters are compared: the map shows through between them and differs from
+    wall to wall (a level 12 wall at another place scored 0.79 on the full template). The
+    M must start the text: no letters directly left of it (see BANNER_LEFT_GAP).
+    """
+    crop = _text_mask(BANNER_BAND.crop(frame))
+    if not crop.any():
+        return Verdict(False, "no wall banner", 0.0)
+    result = cv2.matchTemplate(crop, _banner_mask(), cv2.TM_CCOEFF_NORMED)
+    result = np.nan_to_num(result, nan=0.0, posinf=0.0, neginf=0.0)
+    _, score, _, (x, y) = cv2.minMaxLoc(result)
     if score < BANNER_MIN_SCORE:
         return Verdict(False, "no wall banner", score)
+    gap = BANNER_LEFT_GAP
+    left = crop[y + gap.y : y + gap.y + gap.h, max(x + gap.x, 0) : x + gap.x + gap.w]
+    if float(left.mean()) > BANNER_LEFT_MAX_SHARE:
+        return Verdict(False, "letters left of the wall banner's M", score)
     return Verdict(True, "", score)
 
 
