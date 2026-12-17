@@ -59,3 +59,59 @@ point = [453, 447]
 [[wall]]
 name = "w6"
 point = [469, 460]
+
+# w4..w6 reached level 13 on 17.12. as well. w7..w18 are spread over the outer ring (w7..w13)
+# and the inner rings (w14..w18), each on a straight run of wall, not on a corner or
+# junction, away from bubbles and labels, and at least 30 px from every other point (a wall
+# segment is about 21 px long). Picked on the last zoomed-out frame of 17.12. (14:52, dark
+# walls with yellow stripes: below level 13) and checked on all 125 zoomed-out frames of
+# 17.12. from 13:13 to 14:52 (camera scale 0.98..1.055): on every one the centre line of the
+# wall band lies within 2 px of the mapped point and the band is 8-15 px thick (not covered).
+# An independent check dropped three more (a T-junction, a roof 7 px away, a junction tile).
+[[wall]]
+name = "w7"
+point = [621, 144]
+
+[[wall]]
+name = "w8"
+point = [652, 167]
+
+[[wall]]
+name = "w9"
+point = [725, 207]
+
+[[wall]]
+name = "w10"
+point = [841, 309]
+
+[[wall]]
+name = "w11"
+point = [481, 199]
+
+[[wall]]
+name = "w12"
+point = [453, 219]
+
+[[wall]]
+name = "w13"
+point = [335, 344]
+
+[[wall]]
+name = "w14"
+point = [702, 249]
+
+[[wall]]
+name = "w15"
+point = [742, 294]
+
+[[wall]]
+name = "w16"
+point = [412, 297]
+
+[[wall]]
+name = "w17"
+point = [491, 383]
+
+[[wall]]
+name = "w18"
+point = [525, 383]

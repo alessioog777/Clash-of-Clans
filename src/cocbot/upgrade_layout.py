@@ -86,7 +86,7 @@ ZOOM_NOTCHES = (ZOOM_OUT_NOTCHES, ZOOM_IN_NOTCHES, ZOOM_TEST_NOTCHES)
 # The only resource of v1: no elixir confirm dialog was ever captured.
 SUPPORTED_RESOURCES = ("gold",)
 _KEYS = {"frame_size", "view_probe", "deselect", "wall"}
-MAX_WALLS = 20
+MAX_WALLS = 40
 MIN_PROBE_DISTANCE = 400
 
 
