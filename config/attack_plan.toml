@@ -1,0 +1,107 @@
+# The plan of one attack (`cocbot attack`): which unit goes where and when, and how long
+# the routine waits. Nothing in this file is a pixel: points are named by their place in
+# config/battle.toml, and a tap is sent only where src/cocbot/attack_layout.py and
+# src/cocbot/battle_layout.py allow it.
+#
+# The default is the attack that won three stars on one Town Hall 10 village with the army
+# of config/attack.toml (11 P.E.K.K.A, 5 Archers, Wall Wrecker, three heroes, Overgrowth,
+# Rage). A unit that is not in the troop bar is left out; nothing else is deployed.
+
+# The sides of the map that are tried, in order. The next one is used only while nothing
+# is deployed and the game refuses the points of the one before.
+edges = ["sw", "se", "nw", "ne"]
+
+[timing]
+# Pause between two looks at the screen, in seconds.
+poll_interval_s = 0.2
+# Minimum time between two taps on the same card or point, in seconds.
+tap_min_interval_s = 0.3
+# How long a tap may take to show its effect (count one lower, card selected), in seconds.
+effect_timeout_s = 2.0
+# How long the view may take to come to rest after a turn of the mouse wheel, in seconds.
+zoom_settle_s = 4.0
+# Longest wait for a reward popup over the battle to close by itself, in seconds.
+popup_timeout_s = 60
+# Longest wait for the battle to end by itself after the plan is done, in seconds. A battle
+# lasts three minutes; reward popups stop its clock for about 20 s each.
+battle_timeout_s = 300
+# Longest wait for the next screen on the way home, in seconds.
+home_timeout_s = 60
+
+# The steps, in order. Each one waits until `at_s` seconds after the first deployment.
+#   unit    a unit name of config/attack.toml
+#   action  "deploy": select the card and put `each` units on every point of `points`
+#                     (numbers of the edge's points in config/battle.toml, 1 = first);
+#           "spell":  the same on the spell points of config/battle.toml;
+#           "ability": tap the card of a deployed hero.
+# Points 2, 3, 6, 1, 7, 4, 5 of an edge form a line along it, two tiles outside the
+# buildings; 6 and 7 lie on either side of its middle point 1.
+
+[[step]]
+unit = "barbarian_king"
+action = "deploy"
+points = [1]
+
+[[step]]
+unit = "pekka"
+action = "deploy"
+points = [2, 3, 1, 4, 5]
+each = 2
+
+[[step]]
+unit = "overgrowth_spell"
+action = "spell"
+points = [1]
+
+[[step]]
+unit = "pekka"
+action = "deploy"
+points = [1]
+
+[[step]]
+unit = "wall_wrecker"
+action = "deploy"
+points = [1]
+
+[[step]]
+unit = "grand_warden"
+action = "deploy"
+points = [6]
+
+[[step]]
+unit = "archer_queen"
+action = "deploy"
+points = [7]
+
+[[step]]
+unit = "archer"
+action = "deploy"
+points = [2]
+each = 2
+
+[[step]]
+unit = "archer"
+action = "deploy"
+points = [5]
+each = 3
+
+[[step]]
+unit = "barbarian_king"
+action = "ability"
+at_s = 30
+
+[[step]]
+unit = "rage_spell"
+action = "spell"
+points = [2]
+at_s = 34
+
+[[step]]
+unit = "grand_warden"
+action = "ability"
+at_s = 36
+
+[[step]]
+unit = "archer_queen"
+action = "ability"
+at_s = 40

@@ -1,0 +1,118 @@
+# Geometry of a battle (stage 3b): where troops and spells may be put on the map, where
+# the cards of the troop bar are tapped, and the buttons of the screens after a battle.
+# `cocbot attack` taps nothing but the points of this file, by name.
+#
+# All pixel values refer to frames of `frame_size`. A backend with another frame size gets
+# no battle layout from this file.
+#
+# What this file cannot do is fixed in src/cocbot/battle_layout.py: a map point must lie
+# inside the map as the code knows it and outside every HUD area the code knows (the
+# areas listed here only add to those), a deploy point must lie in the outer band of the
+# quarter of that map (the map of the code, whatever [map] says here) its edge names, a
+# card is tapped only in its upper middle inside the troop bar, and a button only inside
+# the area the code knows for it.
+frame_size = [1200, 750]
+
+# The enemy map zoomed out as far as it goes (six wheel notches towards the user over
+# the middle of the map): a diamond. `left`, `right` and `top` are its outer corners; the
+# bottom corner lies below the troop bar. `inner_left` and `inner_right` are the corners
+# of the area buildings can stand on. One tile is about 19.8 pixels wide and 14.8 high.
+# Measured on one enemy village. The turns of the zoom proof (one notch in, six out, two
+# out) end on the same view as six and two out alone: no shift, no other scale (measured
+# on two villages).
+[map]
+left = [85, 355]
+right = [1135, 355]
+top = [600, 0]
+inner_left = [165, 355]
+inner_right = [1035, 355]
+
+# Points at which troops are put down. `edge` names the side of the diamond: sw, se, nw,
+# ne (each exactly once). Every point lies two tiles outside the area buildings can stand
+# on, on a line along the edge: the game draws a red outline about one tile around the
+# buildings and refuses every troop inside it, so on a village built out to its edge the
+# earlier points (0 to 0.9 tiles out) were refused while 1.5 tiles out was taken. The code
+# accepts 1.5 to 2.5 tiles (src/cocbot/battle_layout.py). "sw" is drawn along its edge;
+# the other edges mirror it. `verified` is true: the game took every point of the edge
+# that was used in a battle, with no tap without effect (one battle per edge; "ne" on a
+# village built out to its edge, "sw", "se" and "nw" on villages with an empty border).
+[[deploy]]
+edge = "sw"
+verified = true
+points = [[271, 464], [183, 398], [227, 431], [315, 497], [358, 529], [250, 448], [293, 481]]
+
+[[deploy]]
+edge = "se"
+verified = true
+points = [[929, 464], [1017, 398], [973, 431], [885, 497], [842, 529], [950, 448], [907, 481]]
+
+[[deploy]]
+edge = "nw"
+verified = true
+points = [[271, 246], [183, 312], [227, 279], [315, 213], [358, 181], [250, 262], [293, 229]]
+
+[[deploy]]
+edge = "ne"
+verified = true
+points = [[929, 246], [1017, 312], [973, 279], [885, 213], [842, 181], [950, 262], [907, 229]]
+
+# Points on which a spell was dropped (near the middle of the map).
+[spells]
+points = [[600, 335], [520, 375]]
+
+# Regions [x, y, w, h] of a battle frame that are never tapped as map: buttons and
+# displays drawn over it.
+[hud]
+forbidden = [
+  [0, 0, 270, 170],       # name of the enemy and the loot
+  [940, 0, 260, 140],     # own resource counters
+  [520, 0, 160, 70],      # countdown and battle clock
+  [6, 560, 149, 63],      # red button: end battle / surrender
+  [150, 560, 500, 60],    # boost pills, later the equipment icons of the heroes
+  [1005, 520, 195, 100],  # "next" during the countdown, later the damage panel
+  [1110, 385, 90, 92],    # fast-forward button
+  [0, 620, 1200, 130],    # troop bar
+]
+
+# A card of the troop bar is tapped `tap_inset` pixels right of its left edge, at the
+# height `tap_y`.
+[cards]
+tap_inset = 38
+tap_y = 668
+
+# Buttons of the screens after a battle, each tapped only while a frame shows its screen
+# (fixed in the code: go_home - battle_result, notification_close - notification_popup,
+# star_bonus_claim - star_bonus, chest - bonus_chest, chest_continue - chest_reward).
+#   tap   [x, y]: the point that is tapped; must lie inside `rect`
+#   rect  [x, y, w, h]: the button itself
+
+# Result screen: the green button that leads home.
+[[button]]
+name = "go_home"
+tap = [601, 645]
+rect = [515, 610, 173, 73]
+
+# "Turn on notifications?": the red X of the window. (Its green button says yes and
+# changes a setting: it is no button of this file.)
+[[button]]
+name = "notification_close"
+tap = [867, 201]
+rect = [848, 183, 38, 37]
+
+# "Star bonus earned": the green button that claims it (free) and leads to the chest.
+[[button]]
+name = "star_bonus_claim"
+tap = [600, 590]
+rect = [500, 555, 203, 73]
+
+# Star bonus chest: the chest itself, tapped until it is open.
+[[button]]
+name = "chest"
+tap = [590, 400]
+rect = [470, 220, 250, 270]
+
+# What the chest held: the green button that continues.
+[[button]]
+name = "chest_continue"
+tap = [588, 615]
+rect = [490, 585, 197, 63]

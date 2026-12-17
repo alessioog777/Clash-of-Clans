@@ -1,0 +1,290 @@
+"""Upgrading in ``cocbot run --upgrade``: one wall upgrade between the village chores.
+
+``Upgrader.wrap(village)`` is a village handler: it does the village chores first (read
+the counters, collect) and then starts one ``upgrade.Upgrade`` call when one is due:
+
+- the village has been on screen for ``village.settle_s`` and no collect tap was sent in
+  this tick; upgrading was not stopped;
+- fewer than ``upgrade.max_upgrades`` upgrades in this run and ``max_upgrades_per_hour``
+  in the last hour (an upgrade is a call that sent the confirm; skipped calls do not
+  count), ``min_interval_s`` since the start of the last call;
+- the gold counter was confirmed (two equal reads) since the last call forgot it, gold is
+  at least ``farm.full_fraction`` of ``farm.gold_capacity`` and at least the cost cap.
+
+Otherwise ``upgrade_wait why=...`` is logged once per change of the reason. Every call
+forgets the storage counters (as a farm attack does); ``done`` and ``skipped`` go on,
+``dry_run`` ends upgrading for the run quietly (``upgrade_dry_run_done``: the dry call
+logged its first tap), anything else stops it with a warning (``upgrade_stopped``), and
+so do ``MAX_IDLE_ZOOMS`` skipped calls in a row that turned the wheel and tapped no wall
+(the zoomed-out view is not found, or a popup keeps coming between the turns).
+With ``--attack`` too the composition is ``farm.wrap(upgrader.wrap(village))``: chores,
+upgrade, attack.
+
+An ``upgrade_dialog`` the supervisor meets is closed through ``UpgradeTapper.dialog_close``
+(its budget: once per run); without ``--upgrade`` it gets no input at all.
+"""
+
+import logging
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
+from pathlib import Path
+
+from cocbot.config import Config
+from cocbot.device import Device
+from cocbot.errors import BotError, VisionError
+from cocbot.farm import HOUR_S
+from cocbot.farm_config import STORAGE_NAMES
+from cocbot.geometry import Frame
+from cocbot.screencap import save_png
+from cocbot.state import Screen
+from cocbot.supervisor import Handler, TickContext, format_event
+from cocbot.upgrade import GOES_ON, Upgrade, UpgradeResult, UpgradeStatus, WallCursor
+from cocbot.upgrade_config import wall_cost_cap
+from cocbot.upgrade_layout import UpgradeLayout, load_layout
+from cocbot.village import VillageLayout, load_village_layout, read_resources
+from cocbot.vision import TEMPLATES_DIR, ScreenClassifier
+
+log = logging.getLogger("cocbot.upgrade")
+
+UpgradeStarter = Callable[[Device], UpgradeResult]
+DialogCloser = Callable[[Device], bool]
+
+# Skipped calls in a row that sent wheel turns and no wall tap before upgrading stops.
+MAX_IDLE_ZOOMS = 3
+
+
+class Upgrader:
+    """One instance lives for the whole run."""
+
+    def __init__(
+        self,
+        config: Config,
+        start_upgrade: UpgradeStarter,
+        classifier: ScreenClassifier,
+        *,
+        cost_cap: int | None,
+        close_dialog: DialogCloser | None = None,
+    ) -> None:
+        self._cfg = config.upgrade
+        self._farm = config.farm
+        self._settle_s = config.village.settle_s
+        self._start = start_upgrade
+        self._classifier = classifier
+        self._cost_cap = cost_cap
+        self._close_dialog = close_dialog
+        # When each call started, and when each call that sent the confirm started.
+        self.started: list[float] = []
+        self.upgraded: list[float] = []
+        self.results: list[UpgradeResult] = []
+        self.stopped: str | None = None
+        # Skipped calls in a row that turned the wheel and tapped no wall.
+        self.idle_zooms = 0
+        self._waiting: str | None = None
+
+    def wrap(self, village: Handler) -> Handler:
+        def handle(ctx: TickContext) -> None:
+            village(ctx)
+            self.handle(ctx)
+
+        return handle
+
+    def handle(self, ctx: TickContext) -> None:
+        why = self.not_now(ctx)
+        if why is not None:
+            if why != self._waiting:
+                log.info(format_event("upgrade_wait", why=why))
+            self._waiting = why
+            return
+        self._waiting = None
+        self._upgrade(ctx)
+
+    def not_now(self, ctx: TickContext) -> str | None:
+        """Why no upgrade starts in this tick; None when one is due."""
+        if ctx.classification.screen is not Screen.VILLAGE:
+            return "not_village"
+        if ctx.state.screen_age(ctx.now) < self._settle_s:
+            return "settling"
+        if ctx.state.last_collect_at == ctx.now:
+            return "collected"
+        if self.stopped is not None:
+            return "stopped"
+        if self._cost_cap is None:
+            return "town_hall_unset"
+        cfg = self._cfg
+        if len(self.upgraded) >= cfg.max_upgrades:
+            return "run_limit"
+        if sum(1 for at in self.upgraded if ctx.now - at < HOUR_S) >= cfg.max_upgrades_per_hour:
+            return "hour_limit"
+        if self.started and ctx.now - self.started[-1] < cfg.min_interval_s:
+            return "interval"
+        gold = ctx.state.resources.gold
+        if gold is None:
+            return "resources_unknown"
+        capacity = self._farm.capacity("gold")
+        if capacity <= 0 or gold < self._farm.full_fraction * capacity:
+            return "not_full"
+        if gold < self._cost_cap:
+            return "below_cost_cap"
+        return None
+
+    def _upgrade(self, ctx: TickContext) -> None:
+        self.started.append(ctx.now)
+        log.info(format_event("upgrade_call", number=len(self.started)))
+        # The upgrade spends gold: the values from before are stale until confirmed again.
+        ctx.state.resources = replace(ctx.state.resources, **dict.fromkeys(STORAGE_NAMES, None))
+        ctx.state.resources_at = ctx.now
+        try:
+            result = self._start(ctx.device)
+        except BotError as exc:
+            self._stop(f"the upgrade failed: {' '.join(str(exc).split())}")
+            raise
+        except BaseException:
+            self._stop("the upgrade was interrupted")
+            raise
+        self.results.append(result)
+        if "confirm" in result.taps:
+            self.upgraded.append(ctx.now)
+        if result.status is UpgradeStatus.DRY_RUN:
+            self.stopped = "dry run"
+            log.info(format_event("upgrade_dry_run_done") + " - no more upgrades in this run")
+            return
+        if result.status not in GOES_ON:
+            self._stop(f"upgrade status {result.status.value}: {result.reason or '-'}")
+            return
+        if "wall" in result.taps:
+            self.idle_zooms = 0
+        elif "zoom" in result.taps:
+            self.idle_zooms += 1
+            if self.idle_zooms >= MAX_IDLE_ZOOMS:
+                self._stop(
+                    f"{self.idle_zooms} calls in a row turned the wheel and tapped no wall"
+                    f" (last: {result.reason or '-'})"
+                )
+                return
+        try:
+            screen = self._classifier.classify(ctx.device.screenshot()).screen
+        except BotError as exc:
+            self._stop(f"the village could not be verified: {' '.join(str(exc).split())}")
+            return
+        if screen is not Screen.VILLAGE:
+            self._stop(f"the screen after the upgrade is {screen.value}, not the village")
+
+    def handle_dialog(self, ctx: TickContext) -> None:
+        """Handler of ``upgrade_dialog`` in ``cocbot run --upgrade``: close it (budgeted)."""
+        if self._close_dialog is None or ctx.classification.screen is not Screen.UPGRADE_DIALOG:
+            return
+        try:
+            closed = self._close_dialog(ctx.device)
+        except BotError as exc:
+            log.warning(format_event("upgrade_dialog_left", why=" ".join(str(exc).split())))
+            return
+        log.info(format_event("upgrade_dialog_closed" if closed else "upgrade_dialog_left"))
+
+    def _stop(self, why: str) -> None:
+        self.stopped = why
+        log.warning(format_event("upgrade_stopped") + f" - {why}; no more upgrades in this run")
+
+
+def village_layout(config: Config, templates_dir: Path = TEMPLATES_DIR) -> VillageLayout:
+    layout = load_village_layout(config.village.layout_file, templates_dir, config.size)
+    if layout is None:
+        raise VisionError(f"the village layout does not fit {config.size} frames: no upgrades")
+    return layout
+
+
+def capture_saver(directory: Path) -> Callable[[Frame, str], None]:
+    def save(frame: Frame, label: str) -> None:
+        try:
+            path = save_png(frame, directory, label, datetime.now(UTC))
+        except OSError as exc:
+            log.warning(format_event("upgrade_capture_failed", error=str(exc)))
+            return
+        log.info(format_event("upgrade_capture", path=str(path)))
+
+    return save
+
+
+@dataclass(frozen=True)
+class UpgradeFiles:
+    """Everything a call of the routine loads from files, checked once."""
+
+    village: VillageLayout
+    layout: UpgradeLayout
+    cost_cap: int | None
+
+
+def load_upgrade_files(config: Config, templates_dir: Path = TEMPLATES_DIR) -> UpgradeFiles:
+    village = village_layout(config, templates_dir)
+    layout = load_layout(
+        config.upgrade.layout_file,
+        templates_dir,
+        village.collect.safe_region,
+        village.collect.exclusions,
+        config.upgrade.resources,
+    )
+    th = config.upgrade.town_hall_level
+    return UpgradeFiles(village, layout, wall_cost_cap(th) if th else None)
+
+
+def make_upgrade(
+    config: Config,
+    classifier: ScreenClassifier,
+    device: Device,
+    files: UpgradeFiles,
+    *,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+    cursor: WallCursor | None = None,
+    wall: str | None = None,
+) -> Upgrade:
+    """One call of the routine."""
+    counters = files.village.counters
+    return Upgrade(
+        config.upgrade,
+        config.farm,
+        files.layout,
+        files.village.collect,
+        classifier,
+        device,
+        read_gold=lambda frame: read_resources(frame, counters)["gold"],
+        cost_cap=files.cost_cap,
+        sleep=sleep,
+        clock=clock,
+        cursor=cursor,
+        wall=wall,
+        capture=capture_saver(config.capture.dir),
+    )
+
+
+def make_upgrader(
+    config: Config,
+    classifier: ScreenClassifier,
+    *,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+    templates_dir: Path = TEMPLATES_DIR,
+) -> Upgrader:
+    """For ``cocbot run --upgrade``: every file is loaded and checked before the run."""
+    files = load_upgrade_files(config, templates_dir)
+    cursor = WallCursor(tuple(wall.name for wall in files.layout.walls))
+    closes: list[bool] = []
+
+    def start(device: Device) -> UpgradeResult:
+        upgrade = make_upgrade(
+            config, classifier, device, files, sleep=sleep, clock=clock, cursor=cursor
+        )
+        return upgrade.run()
+
+    def close(device: Device) -> bool:
+        # The budget of the dialog's X outside a call: once per run.
+        if closes:
+            return False
+        tapper = make_upgrade(config, classifier, device, files, clock=clock).tapper
+        sent = tapper.dialog_close().sent
+        if sent:
+            closes.append(True)
+        return sent
+
+    return Upgrader(config, start, classifier, cost_cap=files.cost_cap, close_dialog=close)

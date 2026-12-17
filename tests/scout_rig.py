@@ -11,6 +11,7 @@ from collections.abc import Collection, Mapping, Sequence
 from functools import cache
 
 import frames
+import numpy as np
 from fakes import FakeClock
 
 from cocbot.errors import BotError
@@ -40,6 +41,22 @@ BUTTONS = {
 }
 
 
+def frame_key(frame: Frame) -> bytes:
+    """Digest of every pixel (SHA-256 is hardware-accelerated: about four times faster
+    than BLAKE2b on a full frame)."""
+    return hashlib.sha256(np.ascontiguousarray(frame).data).digest()
+
+
+def shown(frame: Frame) -> Frame:
+    """A read-only view of a cached frame. Copying a whole frame for every look was a
+    large part of the walks' run time; a view costs nothing and the code under test
+    cannot change it (an attempt raises).
+    """
+    view = frame.view()
+    view.flags.writeable = False
+    return view
+
+
 class CachedClassifier:
     """The shipped classifier with a memory: the model shows the same few frames again
     and again, and a walk looks at the screen hundreds of times.
@@ -52,13 +69,13 @@ class CachedClassifier:
         self.has_definitions = inner.has_definitions
 
     def classify(self, frame: Frame) -> Classification:
-        key = hashlib.blake2b(frame.tobytes(), digest_size=16).digest()
+        key = frame_key(frame)
         if key not in self._seen:
             self._seen[key] = self._inner.classify(frame)
         return self._seen[key]
 
     def shows(self, frame: Frame, screens: Collection[Screen]) -> bool:
-        key = (hashlib.blake2b(frame.tobytes(), digest_size=16).digest(), frozenset(screens))
+        key = (frame_key(frame), frozenset(screens))
         if key not in self._shown:
             self._shown[key] = self._inner.shows(frame, screens)
         return self._shown[key]
@@ -175,7 +192,7 @@ class GameSim:
         if self.interrupt_screenshot_in == self.state:
             self.interrupt_screenshot_in = None
             raise KeyboardInterrupt
-        return _frame(self.state, self.enemy, self._replaced).copy()
+        return shown(_frame(self.state, self.enemy, self._replaced))
 
     def tap(self, point: Point) -> None:
         self._settle()
@@ -204,6 +221,9 @@ class GameSim:
     def swipe(self, start: Point, end: Point, duration_ms: int = 300) -> None:
         raise AssertionError("the scout routine never swipes")
 
+    def wheel(self, point: Point, notches: int) -> None:
+        raise AssertionError("the scout routine never turns the wheel")
+
 
 class LateSight:
     """``Device`` in front of a ``GameSim``: every new enemy village is hidden behind a
@@ -226,6 +246,9 @@ class LateSight:
 
     def swipe(self, start: Point, end: Point, duration_ms: int = 300) -> None:
         self.sim.swipe(start, end, duration_ms)
+
+    def wheel(self, point: Point, notches: int) -> None:
+        self.sim.wheel(point, notches)
 
 
 class SlowClassifier:

@@ -348,7 +348,7 @@ def test_window_backend_all_ok_and_read_only(window_config):
     api, results = window_checks(window_config, FakeWindow())
     assert [result.name for result in results] == WINDOW_NAMES
     assert statuses(results) == ["ok"] * 8
-    assert results[5].detail == "10 screens defined"
+    assert results[5].detail == "18 screens defined"
     assert results[6].detail == "3 bubble kinds, 4 counters"
     assert results[1].detail == "window found (class CROSVM*, title prefix 'Clash of Clans')"
     assert results[2].detail == "normal"

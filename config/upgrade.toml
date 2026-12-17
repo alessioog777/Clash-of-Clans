@@ -1,0 +1,44 @@
+# Geometry of `cocbot upgrade` (one wall upgrade with gold per call).
+#
+# Every call first zooms the village out with the mouse wheel at (600, 330) and proves it
+# (src/cocbot/upgrade_layout.py: ten notches out, one in, two out, two out that must not
+# move the view). All points below are measured on the REFERENCE VIEW: frames of
+# `frame_size` zoomed out as far as that goes from a centred camera
+# (captures/20261217-012839). How far the wheel zooms out depends on where the camera
+# stands (after a reload it stopped at 1.045 times the reference), so each look finds the
+# reference view by the two view probes (scale 0.97..1.08, offset up to 60 pixels) and
+# every point is mapped onto the view found and checked again before its tap. Without a
+# fit on both looks of a tap: no input. The forbidden rectangles (shop, gems, builder
+# counter, attack, chat, event arrow, the gold-pass banner and the blue magic-item confirm
+# of the dialog) are fixed in src/cocbot/upgrade_layout.py, not here. Every point must lie
+# inside the collect safe region of config/village.toml, outside its exclusions and
+# outside the forbidden rectangles, on the reference view and on the mapped one.
+frame_size = [1200, 750]
+
+# Empty grass that deselects a building (checked to be grass on two looks before the tap).
+deselect = [941, 419]
+
+# Static scenery far apart, so the two give the scale as well as the offset: the shore
+# rocks at the lower left and the forest edge at the right (top-left corners).
+[[view_probe]]
+template = "upgrade/view_left.png"
+at = [195, 438]
+
+[[view_probe]]
+template = "upgrade/view_right.png"
+at = [905, 420]
+
+# Wall segments, tried in this order. A segment whose bar shows no gold "Verbessern"
+# button is skipped for the rest of a run. w1 was tapped live (mapped to 767, 248 at
+# scale 1.045): wall banner and bar as at the default zoom.
+[[wall]]
+name = "w1"
+point = [759, 226]
+
+[[wall]]
+name = "w2"
+point = [360, 300]
+
+[[wall]]
+name = "w3"
+point = [345, 315]

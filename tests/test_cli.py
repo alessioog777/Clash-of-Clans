@@ -285,7 +285,7 @@ def test_parser_knows_all_commands():
     ):
         assert parser.parse_args(argv).command == argv[0]
     with pytest.raises(SystemExit):
-        parser.parse_args(["attack"])
+        parser.parse_args(["surrender"])
     assert parser.parse_args(["run"]).max_ticks is None
     assert parser.parse_args(["capture", "--interval", "1", "--count", "2"]).label == "capture"
     for incomplete in (["capture", "--interval", "1"], ["capture", "--count", "2"]):
@@ -360,7 +360,7 @@ def test_capture_skips_a_blank_frame_and_returns_three(project, runner, ld, adb,
     captured = capsys.readouterr()
     assert captured.out.strip().splitlines()[-1] == "saved 1 of 2 screenshot(s)"
     assert "screenshot 1/2 skipped" in captured.err
-    assert len(list(out_dir.glob("*_capture.png"))) == 1
+    assert [p.name[-18:] for p in out_dir.iterdir()] == ["_capture_00002.png"]  # only shot 2
 
 
 def test_capture_skips_a_rotated_frame_and_goes_on(project, runner, ld, adb, capsys):

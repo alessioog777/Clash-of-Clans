@@ -189,7 +189,25 @@ class ScoutError(BotError):
     exit_code = 3
 
 
+class AttackError(BotError):
+    """The attack routine refused an input: unknown target, point outside its area or a
+    budget of the run used up."""
+
+    exit_code = 3
+
+
 class InputBusyError(BotError):
     """Another cocbot process holds the input lock of the game."""
 
     exit_code = 3
+
+
+class UpgradeError(BotError):
+    """The upgrade routine refused an input: a point in a forbidden area, an unknown
+    target or a budget of the call used up."""
+
+    exit_code = 3
+
+
+class UpgradeConfigError(ConfigError, ValueError):
+    """The ``[upgrade]`` section or ``config/upgrade.toml`` is invalid; names the field."""

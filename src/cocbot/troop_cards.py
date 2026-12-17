@@ -1,0 +1,353 @@
+"""The cards of the troop bar that a battle has changed. Pure: no I/O, no input.
+
+An untouched card ends in three light rim rows over two dark outline rows at one fixed
+height (``troop_bar``). The other forms were measured on the frames of one battle with one
+army, in 1200x750:
+
+* selected: the card is drawn about 6.5 % larger around its middle with a white outline,
+  whose top is two rows of white five pixels above the bar. Scaled back to the size of an
+  untouched card it is read like one (picture and count);
+* used up (troop, spell): the same card in grey, with the count "x0";
+* deployed (hero, siege machine): the card grows upwards for a health bar and its rim ends
+  one row (hero) or three rows (siege machine) lower, in other colours; in grey when the
+  ability is used up, the hero is down or the machine is destroyed.
+
+Every form needs its own evidence; a card that shows none of them is not reported. Known
+limits: the picture of a deployed card changes, so its unit is not read (the cards never
+move sideways: ``troop_bar.with_known_units`` carries the unit over from an earlier read).
+While the reward popup dims the frame no form matches at all. A hero that is down showed
+a dark grey card of the untouched size without a health bar (seven frames in a row at the
+end of one battle): no form matches it, so that card is absent from the read, not
+unknown, and the bar is still reported clean with one slot fewer. The same holds for
+single frames in which a card flashes red, has just turned grey or is still growing. A
+caller sees a unit without a slot and leaves it alone. The forms of a deployed and an
+untouched hero card differ by one rim row: a frame shifted by a pixel would mix them up
+(the window backend takes frames of exactly the layout's size, and an untouched bar
+shifted like that is not read at all, so no battle starts on such frames). Other armies,
+other siege machines and other heroes may look different.
+"""
+
+from dataclasses import dataclass
+
+import cv2
+import numpy as np
+
+from cocbot.counters import read_count
+from cocbot.geometry import Frame, Point, Region, Size
+from cocbot.troop_bar_layout import (
+    COUNTED_KINDS,
+    KIND_ROWS,
+    RIM_ROWS,
+    CardState,
+    SlotKind,
+    TroopBarLayout,
+    UnitIcon,
+)
+from cocbot.vision import Template, _mean_abs_diff, match_in_region
+
+# A column belongs to the rim of a coloured card when the outline is dark, the rim is
+# light and much lighter than the outline (max channel; relative, because the haze right
+# after the clouds lifts all of it).
+_RIM_MIN = 110
+_OUTLINE_MAX = 80
+_RIM_CONTRAST = 70
+_OUTLINE_STEP = 40
+# The same for a grey card, whose rim is much darker (47 to 82 were measured, over an
+# outline of 1 to 23): every channel of a rim pixel is the same within _GREY_SPREAD.
+_GREY_SPREAD = 8
+_GREY_RIM_MIN = 38
+_GREY_OUTLINE_MAX = 30
+_GREY_CONTRAST = 30
+_GREY_STEP = 15
+# The part of a rim run (from its start) whose colours tell the kind of the card.
+_KIND_PROBE = (4, 40)
+# A grey card is grey all over: this share of its inside has no colour.
+_GREY_INSIDE = 0.9
+# The text of a grey card has about half the brightness of white (146 was measured).
+_GREY_GAIN = 2.0
+
+# The rim of a deployed card: how many rows lower it ends than that of an untouched card,
+# how far right of the left edge of the untouched card it starts (7 or 8 were measured for
+# heroes, 5 for the siege machine), and its colours ([b, g, r], top to bottom).
+_DEPLOYED_RIMS: dict[SlotKind, tuple[int, int, tuple[tuple[int, int, int], ...]]] = {
+    SlotKind.HERO: (1, 8, ((129, 57, 60), (139, 59, 63), (119, 45, 48))),
+    SlotKind.SIEGE: (3, 5, ((202, 182, 86), (142, 120, 60), (150, 127, 63))),
+}
+# The white outline of a selected card. Its top: two rows, this many pixels above the bar,
+# white over this many columns (69 to 75 were measured).
+_WHITE = 250
+_SELECTED_RISE = 5
+_SELECTED_TOP_RUN = (60, 82)
+# Its sides: columns that are white on at least this many of the rows of the card (76 to
+# 100 were measured; 41 where the picture of the Overgrowth spell hangs over the left
+# side), this far apart (80 or 81; a card that is still growing: up to 84).
+_SELECTED_SIDE = 35
+_SELECTED_SPAN = (79, 82)
+_SELECTED_SEARCH = 8
+# The outline box of a selected card is this high; its left side lies this far left of
+# the place of the untouched card, and its kind rim two rows lower.
+_SELECTED_HEIGHT = 110
+_SELECTED_INSET = 2
+_SELECTED_SHIFT = 2
+
+
+@dataclass(frozen=True)
+class FoundCard:
+    """A card in one of the forms of this module, at the place of the untouched card."""
+
+    rect: Region
+    state: CardState
+    kind: SlotKind | None
+    unit: str | None
+    count: int | None
+
+
+def _runs(mask: np.ndarray, offset: int) -> list[tuple[int, int]]:
+    edges = np.flatnonzero(np.diff(np.concatenate(([0], mask.astype(np.int8), [0]))))
+    return [
+        (offset + int(start), int(stop - start))
+        for start, stop in zip(edges[::2], edges[1::2], strict=True)
+    ]
+
+
+def rim_runs(
+    frame: Frame, layout: TroopBarLayout, shift: int = 0, *, grey: bool = False
+) -> list[tuple[int, int]]:
+    """(first frame column, length) of every run of rim columns in the band.
+
+    ``shift`` rows below the place of the rim of an untouched card; ``grey`` looks for
+    the rim of a grey card instead of a coloured one.
+    """
+    band = layout.band
+    top = band.y + layout.rim_row + shift
+    if top + RIM_ROWS > frame.shape[0]:
+        return []
+    pixels = frame[top : top + RIM_ROWS, band.x : band.x + band.w]
+    rows = pixels.max(axis=2).astype(np.int16)
+    outline = rows[4]
+    # The first rim row is a highlight on some cards and covered by a button on others.
+    light = np.minimum(rows[1], rows[2])
+    if grey:
+        spread = (rows - pixels.min(axis=2))[:KIND_ROWS].max(axis=0)
+        # A deployed card has one outline row only; below it the map shows through the bar.
+        dark = np.minimum(rows[3], outline)
+        rim = (
+            (spread <= _GREY_SPREAD)
+            & (dark <= _GREY_OUTLINE_MAX)
+            & (np.minimum(light, rows[0]) >= _GREY_RIM_MIN)
+            & (light - dark >= _GREY_CONTRAST)
+            & (np.maximum(rows[3], outline) <= light - _GREY_STEP)
+        )
+    else:
+        rim = (
+            (outline <= _OUTLINE_MAX)
+            & (np.minimum(light, rows[0]) >= _RIM_MIN)
+            & (light - outline >= _RIM_CONTRAST)
+            & (rows[3] <= light - _OUTLINE_STEP)
+        )
+    return _runs(rim, band.x)
+
+
+def rim_colors_match(
+    frame: Frame,
+    start: int,
+    y: int,
+    colors: tuple[tuple[int, int, int], ...],
+    tolerance: int,
+) -> bool:
+    """Whether the rim rows from ``y`` on, right of ``start``, have ``colors``."""
+    probe = frame[y : y + len(colors), start + _KIND_PROBE[0] : start + _KIND_PROBE[1]]
+    if probe.shape[0] != len(colors) or probe.shape[1] == 0:
+        return False
+    medians = np.median(probe, axis=1)
+    return bool(np.abs(medians - np.array(colors)).max() <= tolerance)
+
+
+def kind_of(frame: Frame, start: int, layout: TroopBarLayout) -> SlotKind | None:
+    """The kind whose rim colours an untouched card with a rim run at ``start`` has."""
+    y = layout.band.y + layout.rim_row
+    kinds = [
+        kind
+        for kind, colors in layout.rim_colors.items()
+        if rim_colors_match(frame, start, y, colors, layout.kind_tolerance)
+    ]
+    return kinds[0] if len(kinds) == 1 else None
+
+
+def _grey_image(image: Frame) -> Frame:
+    grey = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    return cv2.cvtColor(grey, cv2.COLOR_GRAY2BGR)
+
+
+def unit_of(
+    image: Frame, card: Point, layout: TroopBarLayout, *, grey: bool = False
+) -> tuple[UnitIcon, int] | None:
+    """The one icon that is in the card at ``card`` and the x of the card it implies; None
+    when no icon matches or more than one does.
+
+    ``grey`` compares the brightness pattern only (a grey card shows the same picture
+    without its colours and darker), so the absolute difference is not checked.
+    """
+    slack = layout.icon_slack
+    size = Size(image.shape[1], image.shape[0])
+    if grey:
+        image = _grey_image(image)
+    found: list[tuple[UnitIcon, int]] = []
+    for icon in layout.icons:
+        height, width = icon.template.image.shape[:2]
+        region = Region(
+            card.x + icon.offset.x - slack,
+            card.y + icon.offset.y - slack,
+            width + 2 * slack,
+            height + 2 * slack,
+        )
+        try:
+            region.require_inside(size)
+        except ValueError:
+            continue
+        template = icon.template
+        if grey:
+            template = Template(template.name, _grey_image(template.image))
+        match = match_in_region(image, template, region)
+        if match.score < layout.min_icon_score:
+            continue
+        if grey or _mean_abs_diff(image, template, match.location) <= layout.max_icon_diff:
+            found.append((icon, match.location.x - icon.offset.x))
+    return found[0] if len(found) == 1 else None
+
+
+def count_of(card: Frame, layout: TroopBarLayout, gain: float = 1.0) -> int | None:
+    """The count "xN" in the header of ``card`` (an image of one untouched-size card)."""
+    strip = layout.count_strip.crop(card)
+    if gain != 1.0:
+        strip = np.clip(strip.astype(np.float32) * gain, 0, 255).astype(np.uint8)
+    return read_count(
+        strip,
+        layout.digits,
+        layout.multiplier,
+        min_score=layout.min_score,
+        min_margin=layout.min_margin,
+        max_right_slack=layout.count_right_slack,
+    )
+
+
+def _card_rect(left: int, layout: TroopBarLayout) -> Region | None:
+    band = layout.band
+    if left < band.x or left + layout.card_width > band.x + band.w:
+        return None
+    return Region(left, band.y, layout.card_width, band.h)
+
+
+def _selected_box(
+    frame: Frame, layout: TroopBarLayout, start: int, length: int
+) -> tuple[int, int] | None:
+    """Left and right side of the white outline whose top is the run at ``start``."""
+    band = layout.band
+    top = band.y - _SELECTED_RISE
+    x0 = max(0, start - _SELECTED_SEARCH)
+    x1 = min(frame.shape[1], start + length + _SELECTED_SEARCH)
+    white = frame[top : band.y + band.h, x0:x1].min(axis=2) >= _WHITE
+    sides = np.flatnonzero(white.sum(axis=0) >= _SELECTED_SIDE)
+    if len(sides) < 2:
+        return None
+    left, right = x0 + int(sides[0]), x0 + int(sides[-1])
+    if left >= start or right < start + length - 1:
+        return None
+    if not _SELECTED_SPAN[0] <= right - left <= _SELECTED_SPAN[1]:
+        return None
+    return left, right
+
+
+def _read_selected(frame: Frame, layout: TroopBarLayout, left: int, right: int) -> FoundCard | None:
+    band = layout.band
+    top = band.y - _SELECTED_RISE
+    rect = _card_rect(left + _SELECTED_INSET, layout)
+    if rect is None or left < 1 or top + _SELECTED_HEIGHT > frame.shape[0]:
+        return None
+    # The two lower rim rows of the kind are below the white line; the top one is under it.
+    y = band.y + layout.rim_row + _SELECTED_SHIFT + 1
+    start = rect.x + layout.rim_inset
+    kinds = [
+        kind
+        for kind, colors in layout.rim_colors.items()
+        if rim_colors_match(frame, start, y, colors[1:], layout.kind_tolerance)
+    ]
+    kind = kinds[0] if len(kinds) == 1 else None
+    card = cv2.resize(
+        frame[top : top + _SELECTED_HEIGHT, left - 1 : right],
+        (layout.card_width, band.h),
+        interpolation=cv2.INTER_AREA,
+    )
+    slack = layout.icon_slack
+    canvas = np.zeros((band.h + 2 * slack, layout.card_width + 2 * slack, 3), np.uint8)
+    canvas[slack : slack + band.h, slack : slack + layout.card_width] = card
+    match = unit_of(canvas, Point(slack, slack), layout)
+    unit = None
+    if match is not None and kind is not None and match[0].kind is kind:
+        unit = match[0].unit
+    count = count_of(card, layout) if kind in COUNTED_KINDS else None
+    return FoundCard(rect, CardState.SELECTED, kind, unit, count)
+
+
+def find_selected(frame: Frame, layout: TroopBarLayout) -> list[FoundCard]:
+    """Every card with the white outline of a selected card."""
+    band = layout.band
+    top = band.y - _SELECTED_RISE
+    if top < 0:
+        return []
+    white = frame[top : top + 2, band.x : band.x + band.w].min(axis=2) >= _WHITE
+    found: list[FoundCard] = []
+    for start, length in _runs(white.any(axis=0), band.x):
+        if not _SELECTED_TOP_RUN[0] <= length <= _SELECTED_TOP_RUN[1]:
+            continue
+        box = _selected_box(frame, layout, start, length)
+        card = None if box is None else _read_selected(frame, layout, *box)
+        if card is not None:
+            found.append(card)
+    return found
+
+
+def _is_grey_inside(frame: Frame, rect: Region) -> bool:
+    inside = frame[rect.y + 10 : rect.y + rect.h - 12, rect.x + 6 : rect.x + rect.w - 6]
+    spread = inside.max(axis=2).astype(np.int16) - inside.min(axis=2)
+    return float((spread <= _GREY_SPREAD).mean()) >= _GREY_INSIDE
+
+
+def _cards_at(
+    frame: Frame, layout: TroopBarLayout, shift: int, inset: int, *, grey: bool
+) -> list[tuple[int, Region]]:
+    """(start of the rim run, place of the card) of every rim of a card's length."""
+    cards: list[tuple[int, Region]] = []
+    for start, length in rim_runs(frame, layout, shift, grey=grey):
+        if not layout.rim_length[0] <= length <= layout.rim_length[1]:
+            continue
+        rect = _card_rect(start - inset, layout)
+        if rect is not None:
+            cards.append((start, rect))
+    return cards
+
+
+def find_used(frame: Frame, layout: TroopBarLayout) -> list[FoundCard]:
+    """Every grey card (used up, spent) and every coloured deployed card."""
+    found: list[FoundCard] = []
+    for _start, rect in _cards_at(frame, layout, 0, layout.rim_inset, grey=True):
+        if not _is_grey_inside(frame, rect):
+            continue
+        match = unit_of(frame, Point(rect.x, rect.y), layout, grey=True)
+        kind = unit = count = None
+        if match is not None and match[0].kind in COUNTED_KINDS:
+            kind, unit = match[0].kind, match[0].unit
+            rect = Region(match[1], rect.y, rect.w, rect.h)
+        # Only "x0" is accepted: a grey card with anything else in its header is unknown.
+        if count_of(rect.crop(frame), layout, _GREY_GAIN) == 0:
+            count = 0
+        found.append(FoundCard(rect, CardState.EMPTY, kind, unit, count))
+    y = layout.band.y + layout.rim_row
+    for kind, (shift, inset, colors) in _DEPLOYED_RIMS.items():
+        for start, rect in _cards_at(frame, layout, shift, inset, grey=False):
+            if rim_colors_match(frame, start, y + shift, colors, layout.kind_tolerance):
+                found.append(FoundCard(rect, CardState.DEPLOYED, kind, None, None))
+        for _start, rect in _cards_at(frame, layout, shift, inset, grey=True):
+            if _is_grey_inside(frame, rect):
+                found.append(FoundCard(rect, CardState.SPENT, kind, None, None))
+    return found

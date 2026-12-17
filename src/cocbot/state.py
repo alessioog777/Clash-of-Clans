@@ -18,12 +18,31 @@ class Screen(StrEnum):
     SCOUT = "scout"
     # An enemy village with the battle timer running and nothing deployed yet.
     BATTLE = "battle"
+    # A battle in which something is deployed and no star is won yet: the red button
+    # says "surrender". (With a star it says "end battle" again, which is ``BATTLE``.)
+    BATTLE_ACTIVE = "battle_active"
+    # "Choose a reward": three cards over the dimmed battle, or over the dimmed village
+    # of the enemy once the battle is over. It closes by itself; nothing on it is tapped.
+    REWARD_POPUP = "reward_popup"
+    # Stars, damage and loot after a battle, with the button that leads home.
     BATTLE_RESULT = "battle_result"
+    # The game asks to turn on notifications, over the dimmed village.
+    NOTIFICATION_POPUP = "notification_popup"
+    # "Star bonus earned": a window over the dimmed village with one green button that
+    # claims it (free; it leads to the chest).
+    STAR_BONUS = "star_bonus"
+    # The star bonus chest waits to be tapped open ("tap!").
+    BONUS_CHEST = "bonus_chest"
+    # What the chest held, with the button that continues.
+    CHEST_REWARD = "chest_reward"
     DISCONNECTED = "disconnected"
     # A news or offer window over the dimmed village, with a red close button.
     POPUP = "popup"
     # A modal dialog of the game's standard style that is not one of the known dialogs.
     SYSTEM_DIALOG = "system_dialog"
+    # "<Building> auf Level N verbessern?": the confirmation of an upgrade. Its green button
+    # pays; only ``cocbot upgrade`` (and ``cocbot run --upgrade``) acts on it.
+    UPGRADE_DIALOG = "upgrade_dialog"
 
 
 @dataclass(frozen=True)

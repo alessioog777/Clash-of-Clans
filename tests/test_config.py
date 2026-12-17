@@ -50,6 +50,7 @@ def test_committed_screens_file_is_for_the_window_backend_only(default_data):
         "village",
         "loading",
         "popup",
+        "upgrade_dialog",
         "system_dialog",
         "disconnected",
         "attack_menu",
@@ -57,6 +58,13 @@ def test_committed_screens_file_is_for_the_window_backend_only(default_data):
         "attack_search",
         "battle",
         "scout",
+        "battle_active",
+        "reward_popup",
+        "battle_result",
+        "notification_popup",
+        "star_bonus",
+        "bonus_chest",
+        "chest_reward",
     ]
     default_data["bot"]["backend"] = "emulator"
     emulator = parse_config(default_data, REPO_ROOT)

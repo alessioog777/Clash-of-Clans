@@ -74,12 +74,30 @@ def require_label(label: str) -> str:
     return label
 
 
-def save_png(frame: Frame, directory: Path, label: str, now: datetime) -> Path:
-    """Write ``frame`` to ``<directory>/<UTC timestamp>_<label>.png`` without overwriting."""
+def png_stem(label: str, now: datetime, sequence: int | None = None) -> str:
+    """``<UTC timestamp with milliseconds>_<label>[_<sequence>]``, e.g. ``20260102-030405-678_x``.
+
+    The sequence number (five digits) keeps the frames of one ``capture`` run apart and in
+    order even when two of them fall into the same millisecond.
+    """
     require_label(label)
+    if sequence is not None and not 0 <= sequence <= 99999:
+        raise ValueError(f"sequence must be between 0 and 99999, got {sequence}")
     if now.tzinfo is None:
         now = now.replace(tzinfo=UTC)
-    stem = f"{now.astimezone(UTC):%Y%m%d-%H%M%S}_{label}"
+    utc = now.astimezone(UTC)
+    stem = f"{utc:%Y%m%d-%H%M%S}-{utc.microsecond // 1000:03d}_{label}"
+    return stem if sequence is None else f"{stem}_{sequence:05d}"
+
+
+def save_png(
+    frame: Frame, directory: Path, label: str, now: datetime, *, sequence: int | None = None
+) -> Path:
+    """Write ``frame`` to ``<directory>/<png_stem>.png``; an existing file is never overwritten.
+
+    When the name is taken already, ``_2``, ``_3``, ... is appended.
+    """
+    stem = png_stem(label, now, sequence)
     data = encode_png(frame)
     directory.mkdir(parents=True, exist_ok=True)
     suffix = 1

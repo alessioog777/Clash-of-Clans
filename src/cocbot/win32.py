@@ -29,6 +29,9 @@ _WM_CLOSE = 0x0010
 _WM_MOUSEMOVE = 0x0200
 _WM_LBUTTONDOWN = 0x0201
 _WM_LBUTTONUP = 0x0202
+_WM_MOUSEWHEEL = 0x020A
+# One notch of a mouse wheel; the sign is the direction (positive: away from the user).
+WHEEL_DELTA = 120
 _MK_LBUTTON = 0x0001
 _PROCESS_PER_MONITOR_DPI_AWARE = 2
 
@@ -58,6 +61,8 @@ class WindowApi(Protocol):
 
     def mouse_up(self, hwnd: int, point: Point) -> None: ...
 
+    def mouse_wheel(self, hwnd: int, point: Point, delta: int) -> None: ...
+
     def close(self, hwnd: int) -> None: ...
 
 
@@ -84,6 +89,19 @@ class _BitmapInfo(ctypes.Structure):
 def _lparam(point: Point) -> int:
     """Client coordinates packed the way mouse messages carry them."""
     return (point.y << 16) | (point.x & 0xFFFF)
+
+
+def _wheel_wparam(delta: int) -> int:
+    """The wheel distance as the signed high word of ``wParam``; no key is held."""
+    if type(delta) is not int or delta == 0 or not -0x8000 <= delta <= 0x7FFF:
+        raise ValueError(f"a wheel delta must be a non-zero 16-bit integer, got {delta!r}")
+    return (delta & 0xFFFF) << 16
+
+
+def _screen_lparam(x: int, y: int) -> int:
+    """Screen coordinates (which may be negative left of or above the primary monitor)
+    packed the way ``WM_MOUSEWHEEL`` carries them."""
+    return ((y & 0xFFFF) << 16) | (x & 0xFFFF)
 
 
 class Win32Api:
@@ -143,6 +161,7 @@ class Win32Api:
             "ReleaseDC": (ctypes.c_int, [w.HWND, w.HDC]),
             "PrintWindow": (w.BOOL, [w.HWND, w.HDC, w.UINT]),
             "PostMessageW": (w.BOOL, [w.HWND, w.UINT, w.WPARAM, w.LPARAM]),
+            "ClientToScreen": (w.BOOL, [w.HWND, ctypes.POINTER(w.POINT)]),
         }
         gdi32 = {
             "CreateCompatibleDC": (w.HDC, [w.HDC]),
@@ -305,6 +324,18 @@ class Win32Api:
 
     def mouse_up(self, hwnd: int, point: Point) -> None:
         self._post(hwnd, _WM_LBUTTONUP, 0, _lparam(point))
+
+    def mouse_wheel(self, hwnd: int, point: Point, delta: int) -> None:
+        """Post one turn of the mouse wheel over the client point ``point``.
+
+        The message carries screen coordinates, so the point is converted; the real
+        cursor is neither read nor moved, and the window is not activated.
+        """
+        wparam = _wheel_wparam(delta)
+        screen = wintypes.POINT(point.x, point.y)
+        if not self._user32.ClientToScreen(hwnd, ctypes.byref(screen)):
+            raise WindowError(f"ClientToScreen failed (error {ctypes.get_last_error()})")
+        self._post(hwnd, _WM_MOUSEWHEEL, wparam, _screen_lparam(screen.x, screen.y))
 
     def close(self, hwnd: int) -> None:
         """Ask the window to close, as its close button does."""

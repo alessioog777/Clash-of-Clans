@@ -199,7 +199,13 @@ def test_dry_run_device_sends_nothing(supervisor_logs):
     assert device.screenshot().shape == (750, 1200, 3)
     device.tap(Point(400, 427))
     device.swipe(Point(1, 2), Point(3, 4), 200)
+    device.wheel(Point(600, 330), -6)
     assert inner.actions == [("screenshot",)]
+    assert events(supervisor_logs, "dry_wheel")[0].getMessage() == (
+        "event=dry_wheel x=600 y=330 notches=-6"
+    )
+    with pytest.raises(InputError):
+        device.wheel(Point(600, 330), 0)
     assert events(supervisor_logs, "dry_tap")[0].getMessage() == "event=dry_tap x=400 y=427"
     assert events(supervisor_logs, "dry_swipe")[0].getMessage() == (
         "event=dry_swipe x1=1 y1=2 x2=3 y2=4 duration_ms=200"

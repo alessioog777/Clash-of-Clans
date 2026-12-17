@@ -13,7 +13,7 @@ import time
 from collections.abc import Callable
 
 from cocbot.config import WindowConfig
-from cocbot.device import require_swipe
+from cocbot.device import require_swipe, require_wheel
 from cocbot.errors import (
     BotError,
     ScreenshotError,
@@ -22,7 +22,7 @@ from cocbot.errors import (
     WrongResolutionError,
 )
 from cocbot.geometry import Frame, Point, Size, require_point
-from cocbot.win32 import WindowApi
+from cocbot.win32 import WHEEL_DELTA, WindowApi
 
 log = logging.getLogger(__name__)
 
@@ -36,6 +36,11 @@ SWIPE_STEP_MS = 20
 # Holding still before the release makes the pan match the request; without it the map
 # keeps gliding.
 SWIPE_END_HOLD_S = 0.25
+# Each wheel notch follows a pointer move to its place (the game zooms around the pointer)
+# and is given time to be handled: six notches sent like this zoomed an enemy village out
+# to the limit in under a second.
+WHEEL_SETTLE_S = 0.02
+WHEEL_GAP_S = 0.08
 
 
 class GameWindow:
@@ -212,6 +217,21 @@ class WindowDevice:
             self._release(hwnd, last)
             raise
         self._api.mouse_up(hwnd, end)
+
+    def wheel(self, point: Point, notches: int) -> None:
+        """Turn the mouse wheel over ``point``, one posted message per notch. Never retried.
+
+        Negative ``notches`` turn towards the user (the game zooms out). No button is
+        pressed at any time, so an interruption leaves nothing to release.
+        """
+        require_wheel(point, notches, self.size)
+        hwnd = self._window.prepare()
+        delta = WHEEL_DELTA if notches > 0 else -WHEEL_DELTA
+        for _ in range(abs(notches)):
+            self._api.mouse_move(hwnd, point, pressed=False)
+            self._sleep(WHEEL_SETTLE_S)
+            self._api.mouse_wheel(hwnd, point, delta)
+            self._sleep(WHEEL_GAP_S)
 
     def _release(self, hwnd: int, point: Point) -> None:
         """Release the button after an interrupted gesture; the original error wins."""

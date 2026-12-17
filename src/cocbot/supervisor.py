@@ -48,17 +48,26 @@ _FATAL = (
 )
 
 
-# Screens that must not last: an endless loading screen, a reload that does not work or a
-# popup that does not close.
-_TRANSIENT_SCREENS = (Screen.LOADING, Screen.DISCONNECTED, Screen.POPUP)
-# Screens of the attack search. This loop has no routine for them yet (only `cocbot scout`
-# walks through them): a game that sits on one of them counts as an unknown screen.
+# Screens that must not last: an endless loading screen, a reload that does not work, a
+# popup or an upgrade dialog that does not close (without --upgrade nothing taps the
+# latter: the game is restarted when it stays).
+_TRANSIENT_SCREENS = (Screen.LOADING, Screen.DISCONNECTED, Screen.POPUP, Screen.UPGRADE_DIALOG)
+# Screens of the attack search and of a battle. This loop has no routine for them (only
+# `cocbot scout` walks through the first five): a game that sits on one of them counts as
+# an unknown screen, and nothing on them is ever tapped from here.
 _UNATTENDED_SCREENS = (
     Screen.ATTACK_MENU,
     Screen.ARMY_WINDOW,
     Screen.ATTACK_SEARCH,
     Screen.SCOUT,
     Screen.BATTLE,
+    Screen.BATTLE_ACTIVE,
+    Screen.REWARD_POPUP,
+    Screen.BATTLE_RESULT,
+    Screen.NOTIFICATION_POPUP,
+    Screen.STAR_BONUS,
+    Screen.BONUS_CHEST,
+    Screen.CHEST_REWARD,
 )
 
 
@@ -265,7 +274,8 @@ class Supervisor:
         if frame is None:
             self._last_digest = None
         else:
-            digest = hashlib.blake2b(frame.tobytes(), digest_size=16).digest()
+            # SHA-256 is hardware-accelerated: about four times faster than BLAKE2b here.
+            digest = hashlib.sha256(frame.tobytes()).digest()
             if digest == self._last_digest:
                 symptoms.add(Symptom.FROZEN)
             self._last_digest = digest

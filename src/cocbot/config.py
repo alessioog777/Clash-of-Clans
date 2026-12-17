@@ -7,7 +7,9 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 
 from cocbot.errors import ConfigError
+from cocbot.farm_config import FarmConfig, parse_farm
 from cocbot.geometry import Size
+from cocbot.upgrade_config import UpgradeConfig, parse_upgrade
 
 _NAME_RE = re.compile(r"[A-Za-z0-9_-]{1,32}")
 _SERIAL_RE = re.compile(r"emulator-\d{4,5}|127\.0\.0\.1:\d{4,5}")
@@ -121,6 +123,9 @@ class ScoutConfig:
 @dataclass(frozen=True)
 class AttackConfig:
     layout_file: Path
+    battle_file: Path
+    plan_file: Path
+    min_loot: int
 
 
 @dataclass(frozen=True)
@@ -145,6 +150,8 @@ class Config:
     village: VillageConfig
     scout: ScoutConfig
     attack: AttackConfig
+    farm: FarmConfig
+    upgrade: UpgradeConfig
     logging: LoggingConfig
     root: Path
 
@@ -169,6 +176,8 @@ _SECTIONS: dict[str, type] = {
     "village": VillageConfig,
     "scout": ScoutConfig,
     "attack": AttackConfig,
+    "farm": FarmConfig,
+    "upgrade": UpgradeConfig,
     "logging": LoggingConfig,
 }
 
@@ -382,7 +391,12 @@ def _parse_scout(section: _Section) -> ScoutConfig:
 
 
 def _parse_attack(section: _Section) -> AttackConfig:
-    return AttackConfig(layout_file=section.path("layout_file"))
+    return AttackConfig(
+        layout_file=section.path("layout_file"),
+        battle_file=section.path("battle_file"),
+        plan_file=section.path("plan_file"),
+        min_loot=section.integer("min_loot", 0, 100_000_000),
+    )
 
 
 def _parse_logging(section: _Section) -> LoggingConfig:
@@ -424,6 +438,8 @@ def parse_config(data: Mapping[str, object], root: Path) -> Config:
         village=_parse_village(section("village")),
         scout=_parse_scout(section("scout")),
         attack=_parse_attack(section("attack")),
+        farm=parse_farm(section("farm")),
+        upgrade=parse_upgrade(section("upgrade")),
         logging=_parse_logging(section("logging")),
         root=root,
     )

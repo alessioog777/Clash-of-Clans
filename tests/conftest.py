@@ -8,7 +8,9 @@ from pathlib import Path
 
 import pytest
 from fakes import FakeClock, FakeRunner, textured_patch
+from match_cache import MatchCache, PeaksCache
 
+from cocbot import collect, vision
 from cocbot.config import Config, parse_config
 from cocbot.geometry import Region
 from cocbot.state import Screen
@@ -20,6 +22,21 @@ SCREENS_TOML = REPO_ROOT / "config" / "screens.toml"
 VILLAGE_TOML = REPO_ROOT / "config" / "village.toml"
 SCOUT_TOML = REPO_ROOT / "config" / "scout.toml"
 ATTACK_TOML = REPO_ROOT / "config" / "attack.toml"
+UPGRADE_TOML = REPO_ROOT / "config" / "upgrade.toml"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def cached_template_matching():
+    """Memoise ``vision.match_in_region`` and ``collect._peaks`` by their exact inputs (see
+    ``match_cache``): the simulation tests look at the same frames over and over. Modules
+    that imported a function by name (and ``test_vision``) keep calling the real one.
+    """
+    match = MatchCache(vision.match_in_region)
+    peaks = PeaksCache(collect._peaks)
+    with pytest.MonkeyPatch.context() as patcher:
+        patcher.setattr(vision, "match_in_region", match)
+        patcher.setattr(collect, "_peaks", peaks)
+        yield match, peaks
 
 
 @pytest.fixture(autouse=True)
@@ -51,6 +68,7 @@ def config(tmp_path: Path, default_data: dict) -> Config:
     shutil.copyfile(SCREENS_TOML, tmp_path / "config" / "screens.toml")
     shutil.copyfile(VILLAGE_TOML, tmp_path / "config" / "village.toml")
     shutil.copyfile(SCOUT_TOML, tmp_path / "config" / "scout.toml")
+    shutil.copyfile(UPGRADE_TOML, tmp_path / "config" / "upgrade.toml")
     default_data["bot"]["backend"] = "emulator"
     default_data["emulator"]["ldconsole_path"] = str(tools / "ldconsole.exe")
     default_data["emulator"]["adb_path"] = str(tools / "adb.exe")
@@ -67,6 +85,7 @@ def window_config(tmp_path: Path, default_data: dict) -> Config:
     shutil.copyfile(SCREENS_TOML, tmp_path / "config" / "screens.toml")
     shutil.copyfile(VILLAGE_TOML, tmp_path / "config" / "village.toml")
     shutil.copyfile(SCOUT_TOML, tmp_path / "config" / "scout.toml")
+    shutil.copyfile(UPGRADE_TOML, tmp_path / "config" / "upgrade.toml")
     default_data["bot"]["backend"] = "window"
     default_data["window"]["launcher_path"] = str(tools / "Bootstrapper.exe")
     return parse_config(default_data, tmp_path)

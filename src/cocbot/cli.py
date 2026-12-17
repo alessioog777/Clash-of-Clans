@@ -10,6 +10,10 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from cocbot import __version__
+from cocbot.attack_cli import add_parsers as add_attack_parsers
+from cocbot.attack_cli import cmd_attack
+from cocbot.capture_cli import add_parser as add_capture_parser
+from cocbot.capture_cli import cmd_capture
 from cocbot.collect import annotate, detect_bubbles, is_covered, tap_order
 from cocbot.config import Config, LoggingConfig, load_config
 from cocbot.device import require_swipe
@@ -18,10 +22,9 @@ from cocbot.emulator import build_session
 from cocbot.errors import (
     BotError,
     InputError,
-    ScreenshotError,
     VisionError,
-    WrongResolutionError,
 )
+from cocbot.farm import make_farm
 from cocbot.game import AdbGame
 from cocbot.geometry import Frame, Point, require_point
 from cocbot.handlers import DryRunSession, build_registry
@@ -34,6 +37,9 @@ from cocbot.state import GameState
 from cocbot.supervisor import Supervisor
 from cocbot.troops_cli import add_parsers as add_troops_parsers
 from cocbot.troops_cli import cmd_troops
+from cocbot.upgrade_cli import add_parsers as add_upgrade_parsers
+from cocbot.upgrade_cli import cmd_upgrade
+from cocbot.upgrade_run import make_upgrader
 from cocbot.village import VillageLayout, format_resources, load_village_layout, read_resources
 from cocbot.vision import TEMPLATES_DIR, ScreenClassifier, load_screens
 from cocbot.win32 import WindowApi
@@ -42,10 +48,6 @@ from cocbot.window_game import build_window_session
 log = logging.getLogger("cocbot.cli")
 
 EXIT_DOCTOR_FAILED = 4
-EXIT_CAPTURE_INCOMPLETE = 3
-MIN_CAPTURE_INTERVAL_S = 0.2
-MAX_CAPTURE_INTERVAL_S = 3600.0
-MAX_CAPTURE_COUNT = 10000
 _LOGGER_NAME = "cocbot"
 _HANDLER_MARK = "_cocbot_handler"
 _FILE_ONLY = "file_only"
@@ -133,6 +135,8 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="log taps and watchdog restarts instead of carrying them out (start-up is real)",
     )
+    run.add_argument("--attack", action="store_true", help="also farm: attack by [farm] rules")
+    run.add_argument("--upgrade", action="store_true", help="also spend full gold on walls")
 
     resources = commands.add_parser("resources", help="read the resource counters of the village")
     resources.add_argument("--image", type=Path, metavar="PATH", help="read a PNG file instead")
@@ -145,17 +149,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--annotate", action="store_true", help="save the frame with the findings drawn in"
     )
 
-    capture = commands.add_parser("capture", help="save screenshots periodically")
-    capture.add_argument(
-        "--interval", type=float, required=True, metavar="S", help="seconds between two shots"
-    )
-    capture.add_argument(
-        "--count", type=int, required=True, metavar="N", help="number of screenshots"
-    )
-    capture.add_argument("--label", default="capture", help="file name label [a-z0-9_-]")
-    capture.add_argument("--out", type=Path, metavar="DIR", help="output directory")
+    add_capture_parser(commands)
     add_scout_parsers(commands)
     add_troops_parsers(commands)
+    add_attack_parsers(commands)
+    add_upgrade_parsers(commands)
     return parser
 
 
@@ -189,42 +187,6 @@ def _build_classifier(config: Config) -> ScreenClassifier:
     return ScreenClassifier(definitions, config.vision.min_score, config.vision.ambiguity_margin)
 
 
-def _cmd_capture(
-    args: argparse.Namespace, config: Config, session_factory, sleep: Callable[[float], None]
-) -> int:
-    try:
-        require_label(args.label)
-    except ValueError as exc:
-        raise InputError(str(exc)) from exc
-    if not MIN_CAPTURE_INTERVAL_S <= args.interval <= MAX_CAPTURE_INTERVAL_S:  # rejects NaN
-        raise InputError(
-            f"--interval must be between {MIN_CAPTURE_INTERVAL_S:g} and "
-            f"{MAX_CAPTURE_INTERVAL_S:g} seconds, got {args.interval}"
-        )
-    if not 1 <= args.count <= MAX_CAPTURE_COUNT:
-        raise InputError(f"--count must be between 1 and {MAX_CAPTURE_COUNT}, got {args.count}")
-    device = session_factory().connect()
-    directory = args.out if args.out is not None else config.capture.dir
-    saved = 0
-    for number in range(1, args.count + 1):
-        try:
-            frame = device.screenshot()
-        except (ScreenshotError, WrongResolutionError) as exc:
-            # Blank, corrupt or rotated frame: skip it, as the supervisor does.
-            log.warning("screenshot %d/%d skipped: %s", number, args.count, exc)
-        else:
-            try:
-                path = save_png(frame, directory, args.label, datetime.now(UTC))
-            except OSError as exc:
-                raise InputError(f"cannot write screenshot to {directory}: {exc}") from exc
-            saved += 1
-            print(path, flush=True)
-        if number < args.count:
-            sleep(args.interval)
-    print(f"saved {saved} of {args.count} screenshot(s)")
-    return 0 if saved == args.count else EXIT_CAPTURE_INCOMPLETE
-
-
 def _cmd_run(
     args: argparse.Namespace,
     config: Config,
@@ -235,7 +197,10 @@ def _cmd_run(
     if args.max_ticks is not None and args.max_ticks < 1:
         raise InputError(f"--max-ticks must be at least 1, got {args.max_ticks}")
     classifier = _build_classifier(config)
-    registry = build_registry(config, classifier, sleep=sleep)
+    farm = make_farm(config, classifier, sleep=sleep, clock=clock) if args.attack else None
+    upgrade = make_upgrader(config, classifier, sleep=sleep, clock=clock) if args.upgrade else None
+    extra = {} if upgrade is None else {"upgrade": upgrade}  # without it: built as before
+    registry = build_registry(config, classifier, sleep=sleep, farm=farm, **extra)
     session = session_factory()
     if args.dry_run:
         session = DryRunSession(session)
@@ -416,7 +381,7 @@ def _dispatch(
     if command == "bubbles":
         return _cmd_bubbles(args, config, session_factory)
     if command == "capture":
-        return _cmd_capture(args, config, session_factory, sleep)
+        return cmd_capture(args, config, lambda: session_factory().connect(), sleep, clock)
     if command == "loot":
         return cmd_loot(config, _frame_for(args, config, session_factory))
     if command == "troops":
@@ -428,6 +393,15 @@ def _dispatch(
             return cmd_scout(
                 args, config, classifier, lambda: session_factory().connect(), sleep, clock
             )
+    if command == "attack":
+        classifier = _build_classifier(config)
+        with locked("attacking"):
+            return cmd_attack(
+                args, config, classifier, lambda: session_factory().connect(), sleep, clock
+            )
+    if command == "upgrade":
+        connect = lambda: session_factory().connect()  # noqa: E731
+        return cmd_upgrade(args, config, _build_classifier(config), connect, locked, sleep, clock)
     raise InputError(f"unknown command: {command}")
 
 

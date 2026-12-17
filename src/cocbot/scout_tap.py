@@ -52,18 +52,23 @@ class ButtonTapper:
         self._max_taps = max_taps
         self.taps: list[TapRecord] = []
 
-    def press(self, name: str) -> tuple[bool, Classification]:
-        """Tap button ``name`` if the screen allows it: (tapped, what the frame showed)."""
+    def press(self, name: str, *, free_only: bool = False) -> tuple[bool, Classification]:
+        """Tap button ``name`` if the screen allows it: (tapped, what the frame showed).
+
+        ``free_only`` narrows the screens of the button to the countdown (``scout``): on
+        the screen after it the same red button can belong to a battle with troops out.
+        """
         button = self._layout.buttons.get(name)
         if button is None:
             raise ScoutError(f"the scout routine has no button {name!r}")
         check_button(button, self._layout.forbidden, self._layout.size)
+        screens = button.screens & {Screen.SCOUT} if free_only else button.screens
         seen = self._classifier.classify(self._device.screenshot())
-        if seen.screen not in button.screens:
+        if seen.screen not in screens:
             return False, seen
         if len(self.taps) >= self._max_taps:
             raise ScoutError(f"the tap budget of this run ({self._max_taps}) is used up")
-        if not self._classifier.shows(self._device.screenshot(), button.screens):
+        if not self._classifier.shows(self._device.screenshot(), screens):
             # The screen changed while the first frame was looked at (the countdown ended).
             log.info(format_event("scout_tap_withheld", button=name, screen=seen.screen.value))
             return False, seen
