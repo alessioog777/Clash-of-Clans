@@ -53,6 +53,9 @@ DIALOG_FORBIDDEN: Mapping[str, Region] = {
     # "Bestätigen / Hammer des Bauens": spends a magic item (seen on a list-entry dialog).
     "blue_confirm": Region(558, 605, 195, 95),
 }
+# The red "Hinweis! Du musst dein Rathaus auf Level N verbessern!" box of a wall level the
+# town hall does not allow yet (its "Los" button lies in "goldpass_banner" above).
+HALL_HINT_BOX = Region(560, 515, 578, 85)
 # The green resource confirm of the dialog and the one point of it that is tapped.
 CONFIRM_AREA = Region(765, 610, 207, 88)
 CONFIRM_POINT = Point(868, 653)

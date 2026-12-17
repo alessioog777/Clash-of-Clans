@@ -442,3 +442,15 @@ def test_a_wrong_drop_on_the_real_gold_counter_is_unverified(cfg):
     assert result.status is UpgradeStatus.UNVERIFIED
     assert result.reason == f"gold dropped by {before - after}, not by the price {rig.PRICE}"
     assert result.spent == 0
+
+
+def test_a_wall_at_its_town_halls_last_level_is_skipped_and_not_tried_again(cfg):
+    maxed = {"dialog": lambda: rig.dialog(lower="dialog_lower_hall13")}
+    game = rig.Game(frames=maxed)
+    upgrade, result = run(cfg, game)
+    assert result.status is UpgradeStatus.SKIPPED
+    assert "higher town hall" in result.reason
+    assert CONFIRM_POINT not in game.taps
+    assert DIALOG_X_POINT in game.taps
+    assert game.gold == rig.CAPACITY
+    assert result.wall in upgrade.cursor.dead
