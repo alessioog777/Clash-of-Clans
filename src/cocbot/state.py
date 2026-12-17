@@ -8,7 +8,15 @@ class Screen(StrEnum):
     UNKNOWN = "unknown"
     LOADING = "loading"
     VILLAGE = "village"
+    # The attack menu that the attack button of the village opens (multiplayer tab).
+    ATTACK_MENU = "attack_menu"
+    # The army window over the dimmed village; its green button starts the search.
+    ARMY_WINDOW = "army_window"
+    # The clouds while the game looks for an opponent or travels home.
     ATTACK_SEARCH = "attack_search"
+    # An enemy village during the preparation countdown: "next" is still offered.
+    SCOUT = "scout"
+    # An enemy village with the battle timer running and nothing deployed yet.
     BATTLE = "battle"
     BATTLE_RESULT = "battle_result"
     DISCONNECTED = "disconnected"

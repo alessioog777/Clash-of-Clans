@@ -3,7 +3,7 @@
 import logging
 import math
 import tomllib
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -23,6 +23,9 @@ MAX_COLOR_TOLERANCE = 64
 MAX_PRIORITY = 100
 # A flat template has no structure to correlate with (the normalised score is undefined).
 MIN_TEMPLATE_STDDEV = 2.0
+# A frame flatter than this in every channel is blank (a window that is not drawn yet), not
+# a screen: the clouds, the flattest real screen, have 6 and more.
+MIN_FRAME_STDDEV = 2.0
 
 
 @dataclass(frozen=True)
@@ -164,9 +167,10 @@ def color_fraction(
         region.require_inside(Size(frame.shape[1], frame.shape[0]))
     except ValueError as exc:
         raise VisionError(str(exc)) from exc
-    crop = region.crop(frame).astype(np.int16)
-    near = (np.abs(crop - np.array(color, dtype=np.int16)) <= tolerance).all(axis=2)
-    return float(near.mean())
+    low = tuple(max(0, channel - tolerance) for channel in color)
+    high = tuple(min(255, channel + tolerance) for channel in color)
+    near = cv2.inRange(np.ascontiguousarray(region.crop(frame)), low, high)
+    return float(np.count_nonzero(near)) / near.size
 
 
 def anchor_score(frame: Frame, anchor: Anchor) -> float:
@@ -242,8 +246,20 @@ class ScreenClassifier:
         lowest = min(score for _, score in anchor_scores)
         return ScreenScore(definition.screen, lowest, matched, tuple(anchor_scores))
 
+    def shows(self, frame: Frame, screens: Collection[Screen]) -> bool:
+        """Whether every anchor of one of ``screens`` matches ``frame``.
+
+        Only these definitions are scored, which takes a few milliseconds, and nothing
+        else is looked at: a second look right before a tap, after ``classify`` said yes.
+        """
+        _require_image(frame, "frame")
+        wanted = [definition for definition in self._definitions if definition.screen in screens]
+        return any(self._score(frame, definition).matched for definition in wanted)
+
     def classify(self, frame: Frame) -> Classification:
         _require_image(frame, "frame")
+        if float(cv2.meanStdDev(frame)[1].max()) < MIN_FRAME_STDDEV:
+            return Classification(Screen.UNKNOWN, 0.0, ())
         details = tuple(self._score(frame, definition) for definition in self._definitions)
         if not details:
             return Classification(Screen.UNKNOWN, 0.0, details)

@@ -41,6 +41,10 @@ _GAP_INSIDE = (-2, 3)
 _GAP_BETWEEN = (5, 10)
 # The number is right-aligned: its last digit ends this close to the strip's right edge.
 _MAX_RIGHT_SLACK = 12
+# A left-aligned number starts this close to the strip's left edge.
+_MAX_LEFT_SLACK = 10
+# Darkest channel value of a glyph tint that can still be scaled to white.
+_MIN_TINT = 128
 _KERNEL = np.ones((3, 3), np.uint8)
 # The font's outline is black below every stroke: within _SHADOW_DEPTH pixels under the
 # lowest pixel of a glyph column the max channel drops to _SHADOW_MAX or less. Something
@@ -72,6 +76,8 @@ class _Glyph:
     patch: np.ndarray
     # Number of columns with the black shadow of the font below them.
     shadow: int
+    # The component reaches the border of the strip.
+    edge: bool = False
 
 
 def _prepare(patch: np.ndarray) -> np.ndarray:
@@ -154,7 +160,9 @@ def _glyphs(strip: Frame) -> list[_Glyph]:
         lowest_row = columns.shape[0] - 1 - np.argmax(columns[::-1], axis=0)
         darkest = highest[lowest_row[None, :] + below, x + np.arange(w)[None, :]].min(axis=0)
         shadow = int((darkest <= _SHADOW_MAX).sum())
-        glyphs.append(_Glyph(x - _PAD, y - _PAD, w, h, area, patch, shadow))
+        gx, gy = x - _PAD, y - _PAD
+        edge = gx == 0 or gy == 0 or gx + w == strip.shape[1] or gy + h == strip.shape[0]
+        glyphs.append(_Glyph(gx, gy, w, h, area, patch, shadow, edge))
     return sorted(glyphs, key=lambda glyph: glyph.x)
 
 
@@ -170,7 +178,8 @@ def _classify(
     return digit
 
 
-def _well_formed(glyphs: Sequence[_Glyph], text: str, strip_width: int) -> bool:
+def _evenly_spaced(glyphs: Sequence[_Glyph], text: str) -> bool:
+    """Same baseline, groups of three from the right and no leading zero."""
     bottoms = [glyph.y + glyph.h for glyph in glyphs]
     if max(bottoms) - min(bottoms) > _MAX_BOTTOM_SPREAD:
         return False
@@ -180,10 +189,52 @@ def _well_formed(glyphs: Sequence[_Glyph], text: str, strip_width: int) -> bool:
         low, high = _GAP_BETWEEN if (count - index) % 3 == 0 else _GAP_INSIDE
         if not low <= gap <= high:
             return False
-    if count > 1 and text[0] == "0":
-        return False
-    right = glyphs[-1].x + glyphs[-1].w
-    return strip_width - right <= _MAX_RIGHT_SLACK
+    return not (count > 1 and text[0] == "0")
+
+
+def _require_strip(strip: object) -> None:
+    if (
+        not isinstance(strip, np.ndarray)
+        or strip.dtype != np.uint8
+        or strip.ndim != 3
+        or strip.shape[2] != 3
+        or strip.shape[0] < 1
+        or strip.shape[1] < 1
+    ):
+        raise VisionError("a counter strip must be a uint8 BGR image")
+
+
+def _candidates(strip: Frame) -> list[_Glyph]:
+    """The components of ``strip`` that are big enough to be a glyph, left to right."""
+    return [
+        glyph
+        for glyph in _glyphs(strip)
+        if not (glyph.h < _SPECK_MAX_HEIGHT and glyph.area < _SPECK_MAX_AREA)
+    ]
+
+
+def _digit_sized(glyph: _Glyph) -> bool:
+    return (
+        _GLYPH_HEIGHT[0] <= glyph.h <= _GLYPH_HEIGHT[1]
+        and _GLYPH_WIDTH[0] <= glyph.w <= _GLYPH_WIDTH[1]
+    )
+
+
+def _digits_of(
+    glyphs: Sequence[_Glyph], digits: Mapping[str, np.ndarray], min_score: float, min_margin: float
+) -> str | None:
+    """The digit of every glyph, or None when one of them is not clearly a digit."""
+    text = ""
+    for glyph in glyphs:
+        if not _digit_sized(glyph):
+            return None
+        if glyph.shadow < _SHADOW_MIN_COLUMNS or glyph.shadow * 5 < glyph.w * 3:
+            return None
+        digit = _classify(glyph, digits, min_score, min_margin)
+        if digit is None:
+            return None
+        text += digit
+    return text
 
 
 def read_number(
@@ -194,39 +245,95 @@ def read_number(
     min_margin: float = 0.05,
 ) -> int | None:
     """Read the right-aligned number in ``strip`` (BGR); ``None`` when unsure."""
-    if (
-        not isinstance(strip, np.ndarray)
-        or strip.dtype != np.uint8
-        or strip.ndim != 3
-        or strip.shape[2] != 3
-        or strip.shape[0] < 1
-        or strip.shape[1] < 1
-    ):
-        raise VisionError("a counter strip must be a uint8 BGR image")
+    _require_strip(strip)
     _require_digits(digits)
-    glyphs = [
-        glyph
-        for glyph in _glyphs(strip)
-        if not (glyph.h < _SPECK_MAX_HEIGHT and glyph.area < _SPECK_MAX_AREA)
-    ]
+    glyphs = _candidates(strip)
     if not glyphs:
         return None
-    text = ""
-    for glyph in glyphs:
-        if not (
-            _GLYPH_HEIGHT[0] <= glyph.h <= _GLYPH_HEIGHT[1]
-            and _GLYPH_WIDTH[0] <= glyph.w <= _GLYPH_WIDTH[1]
-        ):
-            return None
-        if glyph.shadow < _SHADOW_MIN_COLUMNS or glyph.shadow * 5 < glyph.w * 3:
-            return None
-        digit = _classify(glyph, digits, min_score, min_margin)
-        if digit is None:
-            return None
-        text += digit
-    if not _well_formed(glyphs, text, strip.shape[1]):
+    text = _digits_of(glyphs, digits, min_score, min_margin)
+    if text is None or not _evenly_spaced(glyphs, text):
+        return None
+    if strip.shape[1] - (glyphs[-1].x + glyphs[-1].w) > _MAX_RIGHT_SLACK:
         return None
     return int(text)
+
+
+def read_left_number(
+    strip: Frame,
+    digits: Mapping[str, np.ndarray],
+    *,
+    tint: tuple[int, int, int] = (255, 255, 255),
+    max_left_slack: int = _MAX_LEFT_SLACK,
+    min_score: float = 0.80,
+    min_margin: float = 0.05,
+) -> int | None:
+    """Read the left-aligned number at the start of ``strip`` (BGR); ``None`` when unsure.
+
+    The loot of an enemy village is written over the map without a bar behind it and in a
+    tint of its own: ``tint`` (BGR) is the colour of the glyph cores, which is scaled to
+    white first. The number is the run of glyphs from the left edge up to the first gap
+    that is wider than the gap between two groups of three; what lies right of that gap is
+    map, unless it has the size and the baseline of a digit (then the answer is None).
+    Everything inside the run must be a digit, as in ``read_number``.
+
+    Bright map (snow, light stone) is as white as a glyph after the scaling. It reaches the
+    border of the strip, which no digit does, and is left out; a digit it is connected to
+    goes with it, and the number is then None, never a shorter one.
+
+    Known limit: the reader cannot know what it does not see. Something dark with a sharp
+    edge that covers the right part of the number (nothing in the game is drawn over the
+    loot) leaves its start, which is read as a shorter number when the digit groups still
+    fit, and a digit cut by that edge can read as another digit. Digits left of such an
+    edge are never changed, and bright things never shorten a number.
+    """
+    _require_strip(strip)
+    _require_digits(digits)
+    if len(tint) != 3 or any(type(c) is not int or not _MIN_TINT <= c <= 255 for c in tint):
+        raise VisionError(f"a tint must be three integers {_MIN_TINT}..255 [b, g, r]")
+    if tint != (255, 255, 255):
+        scale = 255.0 / np.array(tint, dtype=np.float32)
+        strip = np.clip(np.rint(strip.astype(np.float32) * scale), 0, 255).astype(np.uint8)
+    found = _candidates(strip)
+    # A bright component that reaches the border of the strip is map (snow, light stone),
+    # not a glyph: the black outline of the font keeps every digit away from it.
+    glyphs = [glyph for glyph in found if not glyph.edge]
+    if not glyphs or glyphs[0].x > max_left_slack:
+        return None
+    run = [glyphs[0]]
+    for glyph in glyphs[1:]:
+        if glyph.x - (run[-1].x + run[-1].w) > _GAP_BETWEEN[1]:
+            break
+        run.append(glyph)
+    # A shape of a digit's size on the same baseline further right is a digit of this
+    # number whose neighbour was lost: the run would be a part of the number.
+    bottom = run[-1].y + run[-1].h
+    if any(
+        _digit_sized(glyph) and abs(glyph.y + glyph.h - bottom) <= _MAX_BOTTOM_SPREAD
+        for glyph in glyphs[len(run) :]
+    ):
+        return None
+    text = _digits_of(run, digits, min_score, min_margin)
+    if text is None or not _evenly_spaced(run, text):
+        return None
+    if len(glyphs) != len(found) and _shadow_right_of(strip, run[-1]):
+        return None
+    return int(text)
+
+
+def _shadow_right_of(strip: Frame, last: _Glyph) -> bool:
+    """Whether the black shadow of the font goes on right of the glyph ``last``.
+
+    Bright map that is connected to the core of a digit (through a gap in its outline)
+    takes that digit along when it is dropped. The shadow below the digit stays: where the
+    next digit would be, three black pixels side by side on the shadow rows give it away.
+    """
+    start = last.x + last.w + 2
+    stop = start + _GAP_BETWEEN[1] + _GLYPH_WIDTH[1]
+    bottom = last.y + last.h
+    dark = strip[bottom : bottom + _SHADOW_DEPTH, start:stop].max(axis=2) <= _SHADOW_MAX
+    if dark.shape[1] < 3:
+        return False
+    return bool((dark[:, :-2] & dark[:, 1:-1] & dark[:, 2:]).any())
 
 
 def _icon_matches(frame: Frame, spec: CounterSpec, tolerance: int) -> bool:

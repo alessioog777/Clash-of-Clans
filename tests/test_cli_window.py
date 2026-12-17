@@ -6,7 +6,7 @@ from pathlib import Path
 
 import frames
 import pytest
-from conftest import DEFAULT_TOML, SCREENS_TOML, VILLAGE_TOML
+from conftest import DEFAULT_TOML, SCOUT_TOML, SCREENS_TOML, VILLAGE_TOML
 from fakes import (
     CLOSED_TITLE,
     FakeClock,
@@ -35,6 +35,7 @@ def window_project(tmp_path, monkeypatch) -> Path:
     shutil.copyfile(DEFAULT_TOML, root / "config" / "default.toml")
     shutil.copyfile(SCREENS_TOML, root / "config" / "screens.toml")
     shutil.copyfile(VILLAGE_TOML, root / "config" / "village.toml")
+    shutil.copyfile(SCOUT_TOML, root / "config" / "scout.toml")
     (root / "config" / "local.toml").write_text(
         '[bot]\nbackend = "window"\n\n'
         "[window]\n"

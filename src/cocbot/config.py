@@ -15,6 +15,8 @@ _PACKAGE_RE = re.compile(r"[A-Za-z0-9_.]+")
 _LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
 BACKENDS = ("window", "emulator")
 _MAX_TITLE_PREFIX = 64
+# Hard cap of "next" taps in one scout run, whatever the configuration or the caller says.
+MAX_SCOUT_NEXT = 20
 
 
 @dataclass(frozen=True)
@@ -102,6 +104,21 @@ class VillageConfig:
 
 
 @dataclass(frozen=True)
+class ScoutConfig:
+    layout_file: Path
+    max_next: int
+    poll_interval_s: float
+    tap_min_interval_s: float
+    tap_retries: int
+    open_timeout_s: float
+    react_timeout_s: float
+    search_timeout_s: float
+    loot_timeout_s: float
+    next_deadline_s: float
+    home_timeout_s: float
+
+
+@dataclass(frozen=True)
 class LoggingConfig:
     level: str
     dir: Path
@@ -121,6 +138,7 @@ class Config:
     watchdog: WatchdogConfig
     vision: VisionConfig
     village: VillageConfig
+    scout: ScoutConfig
     logging: LoggingConfig
     root: Path
 
@@ -143,6 +161,7 @@ _SECTIONS: dict[str, type] = {
     "watchdog": WatchdogConfig,
     "vision": VisionConfig,
     "village": VillageConfig,
+    "scout": ScoutConfig,
     "logging": LoggingConfig,
 }
 
@@ -336,6 +355,25 @@ def _parse_village(section: _Section) -> VillageConfig:
     )
 
 
+def _parse_scout(section: _Section) -> ScoutConfig:
+    def seconds(key: str, high: float) -> float:
+        return section.number(key, 0, high, low_open=True)
+
+    return ScoutConfig(
+        layout_file=section.path("layout_file"),
+        max_next=section.integer("max_next", 0, MAX_SCOUT_NEXT),
+        poll_interval_s=seconds("poll_interval_s", 5),
+        tap_min_interval_s=seconds("tap_min_interval_s", 60),
+        tap_retries=section.integer("tap_retries", 0, 3),
+        open_timeout_s=seconds("open_timeout_s", 60),
+        react_timeout_s=seconds("react_timeout_s", 30),
+        search_timeout_s=seconds("search_timeout_s", 300),
+        loot_timeout_s=seconds("loot_timeout_s", 20),
+        next_deadline_s=seconds("next_deadline_s", 25),
+        home_timeout_s=seconds("home_timeout_s", 300),
+    )
+
+
 def _parse_logging(section: _Section) -> LoggingConfig:
     level = section.string("level")
     if level not in _LEVELS:
@@ -373,6 +411,7 @@ def parse_config(data: Mapping[str, object], root: Path) -> Config:
         watchdog=_parse_watchdog(section("watchdog")),
         vision=_parse_vision(section("vision")),
         village=_parse_village(section("village")),
+        scout=_parse_scout(section("scout")),
         logging=_parse_logging(section("logging")),
         root=root,
     )

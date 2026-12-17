@@ -146,6 +146,68 @@ waits and taps nothing. Other game windows that dim the village and have the sam
 the village nor is a dialog box of the game's style would still be `village`; none has
 been seen, and collecting would go on beside it.
 
+## Stage 3a
+
+This stage finds opponents and reads their loot. It never attacks: no troop, spell, hero
+or siege machine is deployed. It is a command of its own, `cocbot scout`, and is not part
+of `cocbot run` yet.
+
+- New screens in `config/screens.toml`: `attack_menu` (the menu behind the attack button),
+  `army_window` (the army window whose green button starts the search), `attack_search`
+  (the clouds), `scout` (an enemy village during the 30 s preparation countdown) and
+  `battle` (the same village after the countdown, nothing deployed). `cocbot run` taps on
+  none of them and restarts the game when one of them stays, as for an unknown screen.
+- Loot reader (`cocbot loot`): gold, elixir and dark elixir of the enemy village on
+  screen, with the digit templates of the village counters. The numbers are left-aligned,
+  tinted per resource and written straight over the map, so the reader takes the run of
+  digits at the left edge and gives no answer (`unknown`) when a glyph is not clearly a
+  digit, when the spacing is not that of a number or when the resource icon is missing.
+  Bright map behind the row (snow, light stone) is told from the digits by reaching the
+  border of the row; a digit that merges with it makes the value `unknown`. Known limit:
+  something dark with a sharp edge over the right part of a number would leave its start,
+  which can read as a shorter number (nothing in the game is drawn over the loot).
+- `cocbot scout [--max-next N]`: from the home village tap the attack button, "find a
+  match" and the green button of the army window (this starts the search and costs the
+  search fee), wait through the clouds, read the loot (every value twice in a row), print
+  one line per village (`enemy 1: gold=... elixir=... dark_elixir=... -> skip`, no names),
+  tap "next" and so on. After at most `N` taps on "next" (default `scout.max_next` = 5,
+  never more than 20; a tap the game ignored counts too) it ends the battle, which is
+  free while nothing is deployed, and waits for the home village. The decision whether a
+  village is good enough is a callback of the routine; the command always skips.
+
+What keeps the routine from tapping the wrong thing: it has exactly five buttons
+(`config/scout.toml`) and can only press one of them by name. A press takes a fresh frame
+and sends the tap only if that frame shows the screen the button belongs to (attack -
+village, find a match - attack menu, start - army window, next - scout, end battle - scout
+or battle) and a second frame, taken right before the tap, still shows the anchors of
+that screen (classifying the first one takes a few hundred milliseconds), not more often
+than every `scout.tap_min_interval_s` per button and within a fixed number of taps per
+run. The tap points of the two enemy-village buttons are checked against the forbidden
+regions of the layout file (the map and the troop bar: the whole frame except those two
+buttons) and against the areas of the two buttons that are fixed in the code, when the
+file is loaded and again before every tap; no edit of the layout file can move such a tap
+onto the map. "next" is tapped only within `scout.next_deadline_s` after the clouds were
+last seen, however late the village was recognised. Every wait has a time-out (`[scout]`
+in `config/default.toml`). On anything unexpected the routine stops walking: it ends a
+battle that is on screen, waits for the home village and otherwise taps nothing; the last
+line and the exit code (3) say when the village was not reached. The same happens on
+Ctrl+C and on any other exception (a second Ctrl+C stops at once). While the clouds or an
+enemy village are on screen the way home is not given up after `scout.home_timeout_s`
+but only after 10 minutes, and the routine then says in a warning that the game was left
+there. A tutorial hint over the attack menu, a warning dialog (for example about a
+shield) or the attack menu staying open are cases without a way home: the routine has no
+button to close them. `cocbot scout --dry-run` logs the first tap instead of sending it
+and stops.
+
+Only one command at a time sends input to the game: `cocbot run`, `cocbot scout`,
+`cocbot tap` and `cocbot swipe` hold the lock file `logs/input.lock` while they run and
+refuse to start (exit code 3) while another one holds it. Stop `cocbot run` before
+scouting. `cocbot doctor` also checks the scout layout file.
+
+The button labels are German in the shipped templates only where a button has no icon:
+the "end battle" button (`attack/end_battle_de.png`). For another game language add a
+crop of that button to the `template` lists of the `battle` and `scout` screens.
+
 ## Setup
 
 Requirements: Windows, Python 3.12+ and either Google Play Games on PC (window backend) or
@@ -189,6 +251,8 @@ cocbot screen [--image PATH]               # classify the live screen or a saved
 cocbot run [--max-ticks N] [--dry-run]     # start the game and supervise it until Ctrl+C
 cocbot resources [--image PATH]            # read the four resource counters once
 cocbot bubbles [--image PATH] [--annotate] # list the collect bubbles; never taps
+cocbot loot [--image PATH]                 # read the loot of the enemy village on screen
+cocbot scout [--max-next N] [--dry-run]    # search, print the loot of each village, go home
 cocbot capture --interval S --count N [--label L] [--out DIR]   # save N frames, S seconds apart
 ```
 

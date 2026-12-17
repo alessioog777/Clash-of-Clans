@@ -2,7 +2,8 @@
 
 No full frame of the real game is stored: the crops are HUD icons, counter strips, map
 pieces around a collect bubble, the text of the inactivity dialog, the shield of the game
-logo and the close button of a popup.
+logo, the close button of a popup, the anchors of the attack screens and the loot rows of
+enemy villages (digits over a piece of map, no name).
 """
 
 import tomllib
@@ -15,6 +16,7 @@ import numpy as np
 
 from cocbot.config import parse_config
 from cocbot.geometry import Frame, Point, Region, Size
+from cocbot.scout_layout import ScoutLayout, load_scout_layout
 from cocbot.village import VillageLayout, load_village_layout
 from cocbot.vision import TEMPLATES_DIR, ScreenClassifier, load_screens
 
@@ -86,6 +88,14 @@ def shipped_classifier() -> ScreenClassifier:
 def shipped_layout() -> VillageLayout:
     """The committed village layout."""
     layout = load_village_layout(REPO_ROOT / "config" / "village.toml", TEMPLATES_DIR, SIZE)
+    assert layout is not None
+    return layout
+
+
+@cache
+def shipped_scout_layout() -> ScoutLayout:
+    """The committed scout layout."""
+    layout = load_scout_layout(REPO_ROOT / "config" / "scout.toml", TEMPLATES_DIR, SIZE)
     assert layout is not None
     return layout
 
@@ -204,4 +214,109 @@ def popup_frame(
     put(frame, window, Point(box.x, box.y))
     if x_at is not None:
         put(frame, template("popup/close_x.png"), x_at)
+    return frame
+
+
+# Top-left corners of the anchors of the attack screens.
+TAB_SWORDS_AT = Point(12, 32)
+FIND_COIN_AT = Point(188, 527)
+ARMY_SWORDS_AT = Point(922, 598)
+ARMY_X_AT = Point(1088, 108)
+NEXT_MAGNIFIER_AT = Point(1022, 538)
+END_BATTLE_AT = Point(20, 574)
+LOOT_REGIONS = {
+    "gold": Region(54, 76, 150, 24),
+    "elixir": Region(54, 111, 150, 24),
+    "dark_elixir": Region(54, 147, 150, 24),
+}
+LOOT_ICONS = {
+    "gold": (Region(34, 86, 10, 10), (27, 218, 255)),
+    "elixir": (Region(34, 122, 10, 10), (255, 26, 209)),
+    "dark_elixir": (Region(34, 158, 10, 10), (47, 35, 48)),
+}
+LOOT_TINTS = {
+    "gold": (205, 252, 255),
+    "elixir": (253, 232, 255),
+    "dark_elixir": (243, 243, 243),
+}
+# The loot of the enemy villages seen so far; their strips are tests/data/loot/*_<key>.png.
+ENEMIES = {
+    "e1": (229459, 260081, 4227),
+    "e2": (247069, 236701, 1671),
+    "e3": (164328, 185784, 2522),
+    "e4": (53853, 75476, 3491),
+    "e5": (497884, 473731, 8285),
+    "e6": (229065, 313561, 3218),
+    "e7": (389961, 390985, 3015),
+    "e8": (64977, 77367, 3267),
+    "e9": (192433, 120190, 5937),
+    "e10": (601677, 601425, 4633),
+    "e11": (328015, 286581, 4550),
+    "e12": (519638, 744855, 5952),
+    "e13": (359278, 345471, 3029),
+}
+
+
+def loot_strip(name: str) -> Frame:
+    return data(f"loot/{name}.png")
+
+
+def enemy_strips(enemy: str) -> dict[str, str]:
+    """The strip files of one enemy of ``ENEMIES``, by row name."""
+    return {
+        row: f"{row}_{value}_{enemy}"
+        for row, value in zip(LOOT_REGIONS, ENEMIES[enemy], strict=True)
+    }
+
+
+def attack_menu_frame(seed: int = 0, dim: float = 1.0) -> Frame:
+    """The attack menu; ``dim`` darkens it as the tutorial hint of the first visit does."""
+    frame = texture(seed + 100)
+    put(frame, template("attack/tab_swords.png"), TAB_SWORDS_AT)
+    put(frame, template("attack/find_coin.png"), FIND_COIN_AT)
+    if dim != 1.0:
+        frame = np.clip(frame.astype(np.float32) * dim, 0, 255).astype(np.uint8)
+    return frame
+
+
+def army_window_frame(seed: int = 0) -> Frame:
+    """The army window: its two anchors over the village at half brightness."""
+    frame = village_frame(seed, dim=0.5)
+    put(frame, template("attack/army_swords.png"), ARMY_SWORDS_AT)
+    put(frame, template("attack/army_close_x.png"), ARMY_X_AT)
+    return frame
+
+
+def clouds_frame(seed: int = 0, white: float = 1.0) -> Frame:
+    """Clouds: a softly structured white frame; ``white`` is the share that is white."""
+    frame = (225 + texture(seed) // 8).astype(np.uint8)
+    if white < 1.0:
+        frame[:, int(SIZE.width * white) :] = texture(seed + 1)[:, int(SIZE.width * white) :]
+    return frame
+
+
+def enemy_frame(
+    seed: int = 0,
+    loot: Mapping[str, str | None] | None = None,
+    *,
+    battle: bool = False,
+    icons: bool = True,
+) -> Frame:
+    """An enemy village: the end-battle button, the "next" magnifier and the loot rows.
+
+    ``loot`` maps a row name to a strip file (default: enemy e1), None leaves the row's
+    digits out. ``battle`` is the screen after the countdown, without the "next" button.
+    ``icons=False`` leaves the resource icons out.
+    """
+    frame = texture(seed + 200)
+    put(frame, template("attack/end_battle_de.png"), END_BATTLE_AT)
+    if not battle:
+        put(frame, template("attack/next_magnifier.png"), NEXT_MAGNIFIER_AT)
+    strips = {**enemy_strips("e1"), **(loot or {})}
+    for name, region in LOOT_REGIONS.items():
+        probe, color = LOOT_ICONS[name]
+        if icons:
+            frame[probe.y : probe.y + probe.h, probe.x : probe.x + probe.w] = color
+        if strips[name] is not None:
+            put(frame, loot_strip(strips[name]), Point(region.x, region.y))
     return frame
