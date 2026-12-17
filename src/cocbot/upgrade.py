@@ -34,7 +34,7 @@ An unknown screen anywhere gets no input: a capture is saved and the call ends a
 import logging
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import StrEnum
 
 import numpy as np
@@ -48,6 +48,7 @@ from cocbot.glyphs import read_fraction
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
 from cocbot.upgrade_config import UpgradeConfig
+from cocbot.upgrade_cursor import WallCursor
 from cocbot.upgrade_layout import (
     BUILDER_STRIP,
     ZOOM_IN_NOTCHES,
@@ -103,22 +104,6 @@ class UpgradeResult:
     wall: str | None = None
     reason: str = ""
     taps: tuple[str, ...] = ()
-
-
-@dataclass
-class WallCursor:
-    """Which wall point comes next. One instance lives for a whole run."""
-
-    names: tuple[str, ...]
-    last: str | None = None
-    # Points that showed no button of any configured resource, or a wall at the last
-    # level its town hall allows: skipped for the rest of the run.
-    dead: set[str] = field(default_factory=set)
-
-    def order(self) -> list[str]:
-        start = self.names.index(self.last) + 1 if self.last in self.names else 0
-        rotated = self.names[start:] + self.names[:start]
-        return [name for name in rotated if name not in self.dead]
 
 
 class _Stuck(Exception):
@@ -360,6 +345,8 @@ class Upgrade:
         if screen is not Screen.VILLAGE:
             self._stuck(frame, f"after the wall tap the screen is {screen.value}")
         if not wall_banner(frame).ok:
+            if not selection(frame):
+                return self._missed(name, frame)
             self.cursor.dead.add(name)
             # Whatever the tap selected instead is deselected too (the end check sees it).
             self._deselect(ANY)
@@ -387,6 +374,20 @@ class Upgrade:
             return None
         self._sleep(self._cfg.after_tap_s)
         return self._on_dialog(name, resource, choice.value)
+
+    def _missed(self, name: str, frame: Frame) -> tuple[UpgradeStatus, str]:
+        """The tap selected nothing (live 17.12.: w5, cause unknown): the run goes on, a
+        second miss kills the point. A bar shown late is deselected and aborts as before."""
+        if self._capture is not None:
+            self._capture(frame, "upgrade_no_selection")
+        sent = len(self.tapper.taps)
+        self._deselect(ANY)
+        if len(self.tapper.taps) > sent:
+            self.cursor.dead.add(name)
+            return UpgradeStatus.ABORTED, f"wall {name}: the tap selected no wall"
+        dead = self.cursor.miss(name)
+        log.warning(format_event("upgrade_wall_missed", wall=name, dead=dead))
+        return UpgradeStatus.SKIPPED, f"wall {name}: the tap selected nothing"
 
     def _on_dialog(self, name: str, resource: str, storage: int) -> tuple[UpgradeStatus, str]:
         frame = self.tapper.shot()
