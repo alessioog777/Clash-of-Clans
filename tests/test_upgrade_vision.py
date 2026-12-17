@@ -4,6 +4,7 @@ import frames
 import numpy as np
 import pytest
 import upgrade_rig as rig
+from banner_glyphs import put_banner
 
 from cocbot.errors import VisionError
 from cocbot.geometry import Point, Region
@@ -12,6 +13,7 @@ from cocbot.state import Screen
 from cocbot.upgrade_layout import BUILDER_STRIP, PRICE_STRIP
 from cocbot.upgrade_view import VIEW_SAME_PX, VIEW_SCALES, ViewFit, view_fit
 from cocbot.upgrade_vision import (
+    BANNER_MIN_SCORE,
     body_color,
     dialog_verdict,
     eligible_button,
@@ -163,6 +165,26 @@ def test_the_banner_of_a_level_12_wall_over_other_map_is_seen():
     noisy = rig.home(seed=7)
     frames.put(noisy, frames.data("upgrade/bar_s5x10.png"), Point(280, 515))
     assert wall_banner(noisy).ok
+
+
+def test_a_wall_banner_set_from_its_letters_is_seen():
+    for text in ("Mauer (Level 12)", "Mauer (Level 13)", "Mauer (Level 6)"):
+        verdict = wall_banner(put_banner(rig.home(), text))
+        assert verdict.ok, text
+        assert verdict.score > 0.99
+
+
+@pytest.mark.parametrize(
+    "text", ["Elixierlager (Level 12)", "Goldlager (Level 16)", "Armeelager (Level 12)"]
+)
+def test_a_storage_banner_is_no_wall(text):
+    # "rl", "el", "dl" look like the M and "ager (L" like "auer (L": the letters alone
+    # pass the score, but they run on to the left of the "M".
+    for seed in (0, 7):
+        verdict = wall_banner(put_banner(rig.home(seed=seed), text))
+        assert verdict.score >= BANNER_MIN_SCORE
+        assert (verdict.ok, verdict.reason) == (False, "letters left of the wall banner's M")
+    assert selection(put_banner(rig.home(), text)) != "wall"
 
 
 def test_a_banner_without_its_letters_is_no_wall():
