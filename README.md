@@ -381,6 +381,11 @@ between the village chores (with `--attack`: chores, upgrade, attack).
   refused (loader and each tap). A point whose plain bar shows, on two looks, no button of
   the chosen resource is skipped for the rest of the run only when it shows no button of
   any configured resource either; otherwise the call ends `skipped` and the point stays.
+  A wall tap that selects nothing at all (live 17.12.: w5, cause unknown) ends the call
+  `skipped` without a deselect tap and saves the frame (`upgrade_no_selection`,
+  `upgrade_wall_missed`); the second such miss of a point in a run skips it for the rest
+  of the run. A tap that selects anything but a wall ends the call `aborted` (deselected,
+  the point skipped for the run).
 - **The elixir confirm** is checked by its drop at the place of the gold coin
   (`confirm_icon`, `assets/templates/upgrade/confirm_drop.png`, cut from a live dialog on
   17.12.: wall to level 13, 750 000 elixir). Without that file every elixir dialog is
@@ -420,7 +425,8 @@ counters; a call is due when at least one configured resource is known, full and
 least the cap. An `upgrade_dialog` met by the supervisor is closed with its X (once per run)
 only with `--upgrade`. Log events: `upgrade_wait why=...`, `upgrade_call`, `upgrade_wheel`,
 `upgrade_would_wheel`, `upgrade_zoomed_out`, `upgrade_decision`, `upgrade_tap`,
-`upgrade_would_tap`, `upgrade_tap_withheld`, `upgrade_no_button`, `upgrade_paid`,
+`upgrade_would_tap`, `upgrade_tap_withheld`, `upgrade_no_button`, `upgrade_wall_missed`,
+`upgrade_paid`,
 `upgrade_end`, `upgrade_stopped`, `upgrade_stuck`, `upgrade_capture`,
 `upgrade_confirm_icon_missing` (`upgrade_decision`, `upgrade_paid` and `upgrade_end` carry
 `resource=`).
