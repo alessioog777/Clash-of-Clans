@@ -47,6 +47,12 @@ class Screen(StrEnum):
     # of upgrades, opened from the builder face above "5/5". Read only (``cocbot upgrade
     # --read-menu``); nothing acts on it yet.
     BUILDER_MENU = "builder_menu"
+    # A new building being placed (tapped "Neu" row of the menu): the village with a red X
+    # and a green check over the building. Nothing is paid until the check is tapped.
+    PLACEMENT = "placement"
+    # "Verbesserung nicht möglich": the town hall needs a building first. Only its X is
+    # ever tapped, never "Okay".
+    TH_BLOCKED = "th_blocked"
 
 
 @dataclass(frozen=True)
