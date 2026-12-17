@@ -26,10 +26,13 @@ _SWP_FLAGS = 0x0002 | 0x0004 | 0x0010 | 0x0200
 # PW_CLIENTONLY | PW_RENDERFULLCONTENT; without the second flag the frame is black.
 _PRINT_FLAGS = 0x1 | 0x2
 _WM_CLOSE = 0x0010
-_WM_MOUSEMOVE = 0x0200
-_WM_LBUTTONDOWN = 0x0201
+_WM_SETCURSOR = 0x0020
+_WM_MOUSEACTIVATE = 0x0021
+WM_MOUSEMOVE = 0x0200
+WM_LBUTTONDOWN = 0x0201
 _WM_LBUTTONUP = 0x0202
 _WM_MOUSEWHEEL = 0x020A
+_HTCLIENT = 1
 # One notch of a mouse wheel; the sign is the direction (positive: away from the user).
 WHEEL_DELTA = 120
 _MK_LBUTTON = 0x0001
@@ -47,13 +50,21 @@ class WindowApi(Protocol):
 
     def client_size(self, hwnd: int) -> Size: ...
 
+    def surface_hwnd(self, hwnd: int) -> int | None: ...
+
     def surface_size(self, hwnd: int) -> Size | None: ...
+
+    def to_child_point(self, hwnd: int, child: int, point: Point) -> Point: ...
 
     def show_no_activate(self, hwnd: int) -> None: ...
 
     def resize_client(self, hwnd: int, size: Size) -> None: ...
 
     def capture_client(self, hwnd: int) -> Frame: ...
+
+    def set_cursor(self, hwnd: int, message: int) -> None: ...
+
+    def mouse_activate(self, hwnd: int, top_hwnd: int) -> None: ...
 
     def mouse_move(self, hwnd: int, point: Point, *, pressed: bool) -> None: ...
 
@@ -102,6 +113,14 @@ def _screen_lparam(x: int, y: int) -> int:
     """Screen coordinates (which may be negative left of or above the primary monitor)
     packed the way ``WM_MOUSEWHEEL`` carries them."""
     return ((y & 0xFFFF) << 16) | (x & 0xFFFF)
+
+
+def _hit_lparam(message: int) -> int:
+    """Hit-test code (``HTCLIENT``) and triggering mouse message for ``WM_SETCURSOR`` and
+    ``WM_MOUSEACTIVATE``."""
+    if type(message) is not int or not 0 <= message <= 0xFFFF:
+        raise ValueError(f"a window message must be a 16-bit unsigned integer, got {message!r}")
+    return ((message & 0xFFFF) << 16) | _HTCLIENT
 
 
 class Win32Api:
@@ -162,6 +181,7 @@ class Win32Api:
             "PrintWindow": (w.BOOL, [w.HWND, w.HDC, w.UINT]),
             "PostMessageW": (w.BOOL, [w.HWND, w.UINT, w.WPARAM, w.LPARAM]),
             "ClientToScreen": (w.BOOL, [w.HWND, ctypes.POINTER(w.POINT)]),
+            "ScreenToClient": (w.BOOL, [w.HWND, ctypes.POINTER(w.POINT)]),
         }
         gdi32 = {
             "CreateCompatibleDC": (w.HDC, [w.HDC]),
@@ -237,8 +257,8 @@ class Win32Api:
             raise WindowError(f"GetClientRect failed (error {ctypes.get_last_error()})")
         return size
 
-    def surface_size(self, hwnd: int) -> Size | None:
-        """Client size of the visible child window that shows the game, if there is one."""
+    def surface_hwnd(self, hwnd: int) -> int | None:
+        """Handle of the visible child window that shows the game, if there is one."""
         children: list[int] = []
 
         def visit(child, _lparam_value) -> bool:
@@ -249,7 +269,21 @@ class Win32Api:
 
         # The return value is not meaningful here: stopping the enumeration looks like failure.
         self._user32.EnumChildWindows(hwnd, self._enum_proc(visit), 0)
-        return self._client_rect(children[0]) if children else None
+        return children[0] if children else None
+
+    def surface_size(self, hwnd: int) -> Size | None:
+        """Client size of the visible child window that shows the game, if there is one."""
+        child = self.surface_hwnd(hwnd)
+        return self._client_rect(child) if child is not None else None
+
+    def to_child_point(self, hwnd: int, child: int, point: Point) -> Point:
+        """Convert a client point of ``hwnd`` into client coordinates of ``child``."""
+        pt = wintypes.POINT(point.x, point.y)
+        if not self._user32.ClientToScreen(hwnd, ctypes.byref(pt)):
+            raise WindowError(f"ClientToScreen failed (error {ctypes.get_last_error()})")
+        if not self._user32.ScreenToClient(child, ctypes.byref(pt)):
+            raise WindowError(f"ScreenToClient failed (error {ctypes.get_last_error()})")
+        return Point(int(pt.x), int(pt.y))
 
     def show_no_activate(self, hwnd: int) -> None:
         """Restore a minimized or maximized window without giving it the focus."""
@@ -316,11 +350,19 @@ class Win32Api:
                 f"PostMessageW 0x{message:04X} failed (error {ctypes.get_last_error()})"
             )
 
+    def set_cursor(self, hwnd: int, message: int) -> None:
+        """Post ``WM_SETCURSOR`` for a client-area mouse event without moving the cursor."""
+        self._post(hwnd, _WM_SETCURSOR, hwnd, _hit_lparam(message))
+
+    def mouse_activate(self, hwnd: int, top_hwnd: int) -> None:
+        """Post ``WM_MOUSEACTIVATE`` for a background click without activating the window."""
+        self._post(hwnd, _WM_MOUSEACTIVATE, top_hwnd, _hit_lparam(WM_LBUTTONDOWN))
+
     def mouse_move(self, hwnd: int, point: Point, *, pressed: bool) -> None:
-        self._post(hwnd, _WM_MOUSEMOVE, _MK_LBUTTON if pressed else 0, _lparam(point))
+        self._post(hwnd, WM_MOUSEMOVE, _MK_LBUTTON if pressed else 0, _lparam(point))
 
     def mouse_down(self, hwnd: int, point: Point) -> None:
-        self._post(hwnd, _WM_LBUTTONDOWN, _MK_LBUTTON, _lparam(point))
+        self._post(hwnd, WM_LBUTTONDOWN, _MK_LBUTTON, _lparam(point))
 
     def mouse_up(self, hwnd: int, point: Point) -> None:
         self._post(hwnd, _WM_LBUTTONUP, 0, _lparam(point))

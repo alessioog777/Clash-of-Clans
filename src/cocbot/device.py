@@ -4,6 +4,7 @@ import logging
 import re
 import time
 from collections.abc import Callable
+from enum import StrEnum
 from typing import Protocol, runtime_checkable
 
 from cocbot.adb import Adb
@@ -35,10 +36,45 @@ class Device(Protocol):
     def wheel(self, point: Point, notches: int) -> None: ...
 
 
+class TapMethod(StrEnum):
+    """How a background click is delivered; dialog retries rotate through these."""
+
+    # Standard move + down + up on the top-level window.
+    STANDARD = "standard"
+    # Full click message sequence (WM_SETCURSOR, WM_MOUSEMOVE, WM_MOUSEACTIVATE, down, up).
+    FULL_CLICK = "full_click"
+    # Full click sequence directed at the visible game surface child window (subWin),
+    # preceded by a short approach move and held longer.
+    SURFACE_CLICK = "surface_click"
+    # Approach move + full click sequence + longer hold on the top-level window.
+    APPROACH_HOLD = "approach_hold"
+
+
+# Ordered methods tried by dialog handlers when an earlier tap had no effect.
+DIALOG_TAP_METHODS: tuple[TapMethod, ...] = (
+    TapMethod.FULL_CLICK,
+    TapMethod.SURFACE_CLICK,
+    TapMethod.APPROACH_HOLD,
+)
+
+
 def sends_input(device: object) -> bool:
     """False for a dry-run device, whose taps, swipes and wheel turns are logged instead
     of sent."""
     return not getattr(device, "dry_run", False)
+
+
+def tap_with_method(device: Device, point: Point, method: TapMethod) -> None:
+    """Send a tap using ``method`` if the device supports it, else fall back to ``device.tap``."""
+    try:
+        method = TapMethod(method)
+    except ValueError as exc:
+        raise ValueError(f"method must be a TapMethod, got {method!r}") from exc
+    sender = getattr(device, "tap_with_method", None)
+    if callable(sender):
+        sender(point, method)
+    else:
+        device.tap(point)
 
 
 def require_swipe(start: Point, end: Point, duration_ms: int, size: Size) -> None:

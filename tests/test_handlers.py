@@ -78,7 +78,12 @@ def test_the_inactivity_dialog_is_tapped_once_per_cooldown(rig, supervisor_logs)
     assert len(taps(r.device)) == 2
     records = events(supervisor_logs, "dialog_tap")
     assert [record.levelno for record in records] == [logging.INFO] * 2
-    assert records[0].getMessage() == "event=dialog_tap screen=disconnected x=400 y=427"
+    assert records[0].getMessage() == (
+        "event=dialog_tap screen=disconnected x=400 y=427 method=full_click attempt=1"
+    )
+    assert records[1].getMessage() == (
+        "event=dialog_tap screen=disconnected x=400 y=427 method=surface_click attempt=2"
+    )
     assert r.supervisor.state.screen is Screen.DISCONNECTED
 
 
@@ -100,12 +105,23 @@ def test_the_loading_screen_is_never_tapped(rig, supervisor_logs):
     assert len(events(supervisor_logs, "loading")) == 10
 
 
-@pytest.mark.parametrize("builder", [frames.loading_frame, frames.dialog_frame])
-def test_a_loading_or_disconnected_screen_that_stays_escalates(rig, supervisor_logs, builder):
-    r = rig([builder(seed) for seed in range(4)])
+def test_a_loading_screen_that_stays_escalates(rig, supervisor_logs):
+    r = rig([frames.loading_frame(seed) for seed in range(4)])
     assert r.ticks(61) == [Action.NONE] * 60 + [Action.RESTART_GAME]  # t = 120
     (escalation,) = events(supervisor_logs, "escalation")
     assert "symptom=stuck_screen duration_s=120.0 action=restart_game" in escalation.getMessage()
+    assert r.game.count("restart") == 1
+
+
+def test_a_disconnected_screen_with_dropped_taps_escalates_early(rig, supervisor_logs):
+    r = rig([frames.dialog_frame(seed) for seed in range(4)])
+    # Taps at t = 0, 20, 40 all dropped; at t = 60 the handler escalates before stuck_screen_s.
+    assert r.ticks(31) == [Action.NONE] * 30 + [Action.RESTART_GAME]
+    assert len(taps(r.device)) == 3
+    (dropped,) = events(supervisor_logs, "dialog_tap_dropped")
+    assert dropped.getMessage() == "event=dialog_tap_dropped screen=disconnected taps=3 age_s=60.0"
+    (escalation,) = events(supervisor_logs, "escalation")
+    assert "symptom=stuck_screen duration_s=60.0 action=restart_game" in escalation.getMessage()
     assert r.game.count("restart") == 1
 
 
@@ -168,7 +184,9 @@ def test_a_news_popup_is_closed_by_its_x_once_per_cooldown(rig, supervisor_logs)
     r.ticks(1)  # t = 20
     assert len(taps(r.device)) == 2
     (first, _) = events(supervisor_logs, "dialog_tap")
-    assert first.getMessage() == "event=dialog_tap screen=popup x=1009 y=126"
+    assert first.getMessage() == (
+        "event=dialog_tap screen=popup x=1009 y=126 method=full_click attempt=1"
+    )
 
 
 def test_the_popup_tap_follows_the_close_button(rig):
@@ -187,7 +205,7 @@ def test_a_dimmed_village_without_a_close_button_is_never_tapped(rig):
 
 def test_a_popup_that_stays_escalates_like_a_dialog(rig):
     r = rig([frames.popup_frame(seed) for seed in range(4)])
-    assert r.ticks(61) == [Action.NONE] * 60 + [Action.RESTART_GAME]
+    assert r.ticks(31) == [Action.NONE] * 30 + [Action.RESTART_GAME]
 
 
 def test_dry_run_device_sends_nothing(supervisor_logs):

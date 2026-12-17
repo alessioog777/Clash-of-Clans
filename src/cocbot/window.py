@@ -13,7 +13,7 @@ import time
 from collections.abc import Callable
 
 from cocbot.config import WindowConfig
-from cocbot.device import require_swipe, require_wheel
+from cocbot.device import TapMethod, require_swipe, require_wheel
 from cocbot.errors import (
     BotError,
     ScreenshotError,
@@ -22,7 +22,7 @@ from cocbot.errors import (
     WrongResolutionError,
 )
 from cocbot.geometry import Frame, Point, Size, require_point
-from cocbot.win32 import WHEEL_DELTA, WindowApi
+from cocbot.win32 import WHEEL_DELTA, WM_LBUTTONDOWN, WM_MOUSEMOVE, WindowApi
 
 log = logging.getLogger(__name__)
 
@@ -32,6 +32,8 @@ RESTORE_ATTEMPTS = 3
 RESIZE_ATTEMPTS = 2
 TAP_SETTLE_S = 0.02
 TAP_HOLD_S = 0.06
+TAP_HOLD_LONG_S = 0.12
+_APPROACH_OFFSET = 2
 SWIPE_STEP_MS = 20
 # Holding still before the release makes the pan match the request; without it the map
 # keeps gliding.
@@ -178,8 +180,33 @@ class WindowDevice:
 
     def tap(self, point: Point) -> None:
         """Tap exactly at ``point``. Never retried: the event may already be delivered."""
+        self.tap_with_method(point, TapMethod.STANDARD)
+
+    def tap_with_method(self, point: Point, method: TapMethod) -> None:
+        """Tap ``point`` using a specific background-message sequence. Never retried."""
         require_point(point, self.size)
+        try:
+            method = TapMethod(method)
+        except ValueError as exc:
+            raise ValueError(f"method must be a TapMethod, got {method!r}") from exc
         hwnd = self._window.prepare()
+        if method is TapMethod.STANDARD:
+            self._tap_standard(hwnd, point)
+            return
+        if method is TapMethod.FULL_CLICK:
+            self._tap_full(hwnd, hwnd, point, approach=False, hold_s=TAP_HOLD_S)
+            return
+        if method is TapMethod.SURFACE_CLICK:
+            surface = self._api.surface_hwnd(hwnd)
+            if surface is not None:
+                target_point = self._api.to_child_point(hwnd, surface, point)
+                self._tap_full(surface, hwnd, target_point, approach=True, hold_s=TAP_HOLD_LONG_S)
+            else:
+                self._tap_full(hwnd, hwnd, point, approach=True, hold_s=TAP_HOLD_LONG_S)
+            return
+        self._tap_full(hwnd, hwnd, point, approach=True, hold_s=TAP_HOLD_LONG_S)
+
+    def _tap_standard(self, hwnd: int, point: Point) -> None:
         self._api.mouse_move(hwnd, point, pressed=False)
         self._sleep(TAP_SETTLE_S)
         self._api.mouse_down(hwnd, point)
@@ -189,6 +216,26 @@ class WindowDevice:
             self._release(hwnd, point)
             raise
         self._api.mouse_up(hwnd, point)
+
+    def _tap_full(
+        self, target: int, top_hwnd: int, point: Point, *, approach: bool, hold_s: float
+    ) -> None:
+        """Post the full Win32 click message sequence without activating the window."""
+        self._api.set_cursor(target, WM_MOUSEMOVE)
+        if approach:
+            self._api.mouse_move(target, _approach_point(point, self.size), pressed=False)
+            self._sleep(TAP_SETTLE_S)
+        self._api.mouse_move(target, point, pressed=False)
+        self._sleep(TAP_SETTLE_S)
+        self._api.mouse_activate(target, top_hwnd)
+        self._api.set_cursor(target, WM_LBUTTONDOWN)
+        self._api.mouse_down(target, point)
+        try:
+            self._sleep(hold_s)
+        except BaseException:
+            self._release(target, point)
+            raise
+        self._api.mouse_up(target, point)
 
     def swipe(self, start: Point, end: Point, duration_ms: int = 300) -> None:
         """Drag in a straight line from ``start`` to ``end``. Never retried.
@@ -239,3 +286,10 @@ class WindowDevice:
             self._api.mouse_up(hwnd, point)
         except BotError as exc:
             log.warning("could not release the pointer after an interrupted gesture: %s", exc)
+
+
+def _approach_point(point: Point, size: Size) -> Point:
+    """A point two pixels away from ``point`` inside ``size`` so ``WM_MOUSEMOVE`` changes."""
+    dx = _APPROACH_OFFSET if point.x + _APPROACH_OFFSET < size.width else -_APPROACH_OFFSET
+    dy = _APPROACH_OFFSET if point.y + _APPROACH_OFFSET < size.height else -_APPROACH_OFFSET
+    return Point(max(0, point.x + dx), max(0, point.y + dy))

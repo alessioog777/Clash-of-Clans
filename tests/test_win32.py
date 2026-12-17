@@ -52,6 +52,20 @@ def test_wheel_coordinates_are_packed_as_screen_pixels(x, y, expected):
     assert win32._screen_lparam(x, y) == expected
 
 
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [(win32.WM_MOUSEMOVE, 0x02000001), (win32.WM_LBUTTONDOWN, 0x02010001), (0, 1)],
+)
+def test_hit_lparam_packs_htclient_and_message(message, expected):
+    assert win32._hit_lparam(message) == expected
+
+
+@pytest.mark.parametrize("message", [-1, 0x10000, 512.0, True, "0x0201", None])
+def test_a_bad_hit_lparam_message_is_rejected(message):
+    with pytest.raises(ValueError, match="window message"):
+        win32._hit_lparam(message)
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="needs the Win32 API")
 def test_finding_a_class_that_does_not_exist_returns_nothing():
     api = win32.Win32Api()
