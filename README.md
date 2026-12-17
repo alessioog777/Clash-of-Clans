@@ -381,13 +381,11 @@ between the village chores (with `--attack`: chores, upgrade, attack).
   refused (loader and each tap). A point whose plain bar shows, on two looks, no button of
   the chosen resource is skipped for the rest of the run only when it shows no button of
   any configured resource either; otherwise the call ends `skipped` and the point stays.
-- **Elixir is fail-safe for now.** No elixir confirm dialog was captured: its icon check
-  (`confirm_icon`, the drop at the place of the gold coin) needs
-  `assets/templates/upgrade/confirm_drop.png`, which does not exist yet. Until it is cut,
-  every elixir dialog is closed with its X unconfirmed, the dialog frame is saved to
-  `captures/` (`upgrade_dialog_confirm_icon`), and the start of a run or command warns
-  once (`upgrade_confirm_icon_missing resource=elixir`). Any failed dialog check saves
-  its frame the same way (`upgrade_dialog_<reason>`).
+- **The elixir confirm** is checked by its drop at the place of the gold coin
+  (`confirm_icon`, `assets/templates/upgrade/confirm_drop.png`, cut from a live dialog on
+  17.12.: wall to level 13, 750 000 elixir). Without that file every elixir dialog is
+  closed with its X unconfirmed and a run warns once (`upgrade_confirm_icon_missing`).
+  Any failed dialog check saves its frame to `captures/` (`upgrade_dialog_<reason>`).
 
 Every input: frame A, frame B right before the send, the limiter (2 s per target) and the
 budget of the call (wheel 4, wall 2, upgrade button 1, confirm 1, dialog X 1, deselect 2,
@@ -429,8 +427,7 @@ only with `--upgrade`. Log events: `upgrade_wait why=...`, `upgrade_call`, `upgr
 
 Not verified: the price is read only as the GREEN discounted price above a crossed-out old
 price; without a discount every call ends `aborted` (`price_unreadable`). Never seen: a
-wall dialog at another level or with a red price, fewer than 5 builders, an elixir
-dialog (its confirm stays disabled until `confirm_drop.png` exists), white bubbles on the zoomed-out village. Only wall point w1 was tapped live
+wall dialog at another level or with a red price, fewer than 5 builders, white bubbles on the zoomed-out village. Only wall point w1 was tapped live
 zoomed out (bar and banner as at the default zoom); w2 and w3 are measured only.
 
 ## Setup

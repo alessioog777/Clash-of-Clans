@@ -196,9 +196,9 @@ layout_file = "config/upgrade.toml"
 # upgrade cost at this level in the game data). 0 = not set: the routine refuses to run.
 town_hall_level = 0
 # What an upgrade may be paid with: "gold" and/or "elixir" (each call takes the fullest
-# one that is full and at least the cost cap; ties: the one listed first). With "elixir"
-# every elixir dialog is still closed unconfirmed (check confirm_icon, the frame is saved
-# to captures/) until upgrade/confirm_drop.png is cut from such a capture.
+# one that is full and at least the cost cap; ties: the one listed first). The elixir
+# confirm needs its drop (upgrade/confirm_drop.png); a dialog that fails a check is saved
+# to captures/ and closed unconfirmed.
 resources = ["gold"]
 # At most this many upgrades per run of `cocbot run --upgrade` (never more than 50).
 max_upgrades = 10
