@@ -1,13 +1,17 @@
 {
   "id": "army_camp",
   "name": "Army Camp",
+  "name_de": "Armeelager",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Armeelager",
   "category": "army",
   "footprint": [
     4,
     4
   ],
+  "defense": null,
   "source": "https://clashofclans.fandom.com/wiki/Army_Camp/Home_Village",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-17",
   "levels": [
     {
       "level": 1,
@@ -98,6 +102,42 @@
       "hitpoints": 700,
       "town_hall_required": 12,
       "housing_space": 70
+    },
+    {
+      "level": 11,
+      "cost": 7000000,
+      "resource": "elixir",
+      "build_time_seconds": 388800,
+      "hitpoints": 800,
+      "town_hall_required": 13,
+      "housing_space": 75
+    },
+    {
+      "level": 12,
+      "cost": 8500000,
+      "resource": "elixir",
+      "build_time_seconds": 432000,
+      "hitpoints": 850,
+      "town_hall_required": 15,
+      "housing_space": 80
+    },
+    {
+      "level": 13,
+      "cost": 14500000,
+      "resource": "elixir",
+      "build_time_seconds": 604800,
+      "hitpoints": 900,
+      "town_hall_required": 17,
+      "housing_space": 85
+    },
+    {
+      "level": 14,
+      "cost": 24000000,
+      "resource": "elixir",
+      "build_time_seconds": 1123200,
+      "hitpoints": 950,
+      "town_hall_required": 18,
+      "housing_space": 88
     }
   ]
 }

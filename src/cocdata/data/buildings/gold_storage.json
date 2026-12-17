@@ -1,13 +1,17 @@
 {
   "id": "gold_storage",
   "name": "Gold Storage",
+  "name_de": "Goldlager",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Goldlager",
   "category": "resource",
   "footprint": [
     3,
     3
   ],
+  "defense": null,
   "source": "https://clashofclans.fandom.com/wiki/Gold_Storage/Home_Village",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-17",
   "levels": [
     {
       "level": 1,
@@ -125,6 +129,69 @@
       "hitpoints": 2900,
       "town_hall_required": 12,
       "storage_capacity": 3000000
+    },
+    {
+      "level": 14,
+      "cost": 2800000,
+      "resource": "elixir",
+      "build_time_seconds": 86400,
+      "hitpoints": 3300,
+      "town_hall_required": 13,
+      "storage_capacity": 4000000
+    },
+    {
+      "level": 15,
+      "cost": 3000000,
+      "resource": "elixir",
+      "build_time_seconds": 172800,
+      "hitpoints": 3700,
+      "town_hall_required": 14,
+      "storage_capacity": 4500000
+    },
+    {
+      "level": 16,
+      "cost": 4000000,
+      "resource": "elixir",
+      "build_time_seconds": 259200,
+      "hitpoints": 3900,
+      "town_hall_required": 15,
+      "storage_capacity": 5000000
+    },
+    {
+      "level": 17,
+      "cost": 5500000,
+      "resource": "elixir",
+      "build_time_seconds": 345600,
+      "hitpoints": 4050,
+      "town_hall_required": 16,
+      "storage_capacity": 5500000
+    },
+    {
+      "level": 18,
+      "cost": 8500000,
+      "resource": "elixir",
+      "build_time_seconds": 367200,
+      "hitpoints": 4200,
+      "town_hall_required": 17,
+      "storage_capacity": 6000000
+    },
+    {
+      "level": 19,
+      "cost": 12500000,
+      "resource": "elixir",
+      "build_time_seconds": 648000,
+      "hitpoints": 4300,
+      "town_hall_required": 18,
+      "storage_capacity": 6500000
+    },
+    {
+      "level": 20,
+      "cost": 18000000,
+      "resource": "elixir",
+      "build_time_seconds": 950400,
+      "hitpoints": 4400,
+      "town_hall_required": 19,
+      "storage_capacity": 7000000
     }
   ]
 }

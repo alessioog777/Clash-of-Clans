@@ -1,0 +1,60 @@
+{
+  "id": "multi_gear_tower",
+  "name": "Multi-Gear Tower",
+  "name_de": "Multi-Entwicklungs-Turm",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Verteidigung",
+  "category": "defense",
+  "footprint": [
+    3,
+    3
+  ],
+  "defense": {
+    "range_tiles": 12.0,
+    "min_range_tiles": 0.0,
+    "target_type": "ground_and_air",
+    "splash_damage": false,
+    "splash_radius_tiles": null,
+    "attack_speed_seconds": 1.0
+  },
+  "source": "https://clashofclans.fandom.com/wiki/Multi-Gear_Tower",
+  "fetched_at": "2026-12-17",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 17000000,
+      "resource": "gold",
+      "build_time_seconds": 691200,
+      "hitpoints": 4000,
+      "town_hall_required": 17,
+      "dps": 350.0
+    },
+    {
+      "level": 2,
+      "cost": 18000000,
+      "resource": "gold",
+      "build_time_seconds": 777600,
+      "hitpoints": 4200,
+      "town_hall_required": 17,
+      "dps": 370.0
+    },
+    {
+      "level": 3,
+      "cost": 23500000,
+      "resource": "gold",
+      "build_time_seconds": 950400,
+      "hitpoints": 4350,
+      "town_hall_required": 18,
+      "dps": 390.0
+    },
+    {
+      "level": 4,
+      "cost": 30000000,
+      "resource": "gold",
+      "build_time_seconds": 1252800,
+      "hitpoints": 4700,
+      "town_hall_required": 19,
+      "dps": 430.0
+    }
+  ]
+}

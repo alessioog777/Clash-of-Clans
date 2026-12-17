@@ -1,0 +1,56 @@
+{
+  "id": "spell_tower",
+  "name": "Spell Tower",
+  "name_de": "Zauberturm",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Zauberturm",
+  "category": "defense",
+  "footprint": [
+    2,
+    2
+  ],
+  "defense": {
+    "range_tiles": 9.0,
+    "min_range_tiles": 0.0,
+    "target_type": "ground_and_air",
+    "splash_damage": true,
+    "splash_radius_tiles": 5.0,
+    "attack_speed_seconds": null
+  },
+  "source": "https://clashofclans.fandom.com/wiki/Spell_Tower",
+  "fetched_at": "2026-12-17",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 9000000,
+      "resource": "gold",
+      "build_time_seconds": 604800,
+      "hitpoints": 2500,
+      "town_hall_required": 15
+    },
+    {
+      "level": 2,
+      "cost": 11000000,
+      "resource": "gold",
+      "build_time_seconds": 648000,
+      "hitpoints": 2800,
+      "town_hall_required": 15
+    },
+    {
+      "level": 3,
+      "cost": 12000000,
+      "resource": "gold",
+      "build_time_seconds": 691200,
+      "hitpoints": 3100,
+      "town_hall_required": 15
+    },
+    {
+      "level": 4,
+      "cost": 17000000,
+      "resource": "gold",
+      "build_time_seconds": 864000,
+      "hitpoints": 3200,
+      "town_hall_required": 17
+    }
+  ]
+}

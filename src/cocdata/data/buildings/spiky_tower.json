@@ -1,0 +1,40 @@
+{
+  "id": "spiky_tower",
+  "name": "Spiky Tower",
+  "name_de": "Stachelturm",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Spiel-Updates",
+  "category": "defense",
+  "footprint": [
+    3,
+    3
+  ],
+  "defense": {
+    "range_tiles": 11.0,
+    "min_range_tiles": 0.0,
+    "target_type": "ground_and_air",
+    "splash_damage": false,
+    "splash_radius_tiles": null,
+    "attack_speed_seconds": null
+  },
+  "source": "https://clashofclans.fandom.com/wiki/Spiky_Tower",
+  "fetched_at": "2026-12-17",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 500000,
+      "resource": "dark_elixir",
+      "build_time_seconds": 1296000,
+      "hitpoints": 5959,
+      "town_hall_required": 19
+    },
+    {
+      "level": 2,
+      "cost": 510000,
+      "resource": "dark_elixir",
+      "build_time_seconds": 1339200,
+      "hitpoints": 6363,
+      "town_hall_required": 19
+    }
+  ]
+}

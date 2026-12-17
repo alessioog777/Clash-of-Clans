@@ -1,6 +1,9 @@
 {
   "id": "bomb_tower",
   "name": "Bomb Tower",
+  "name_de": "Bombenturm",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Bombenturm",
   "category": "defense",
   "footprint": [
     3,
@@ -15,7 +18,7 @@
     "attack_speed_seconds": 1.1
   },
   "source": "https://clashofclans.fandom.com/wiki/Bomb_Tower/Home_Village",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-17",
   "levels": [
     {
       "level": 1,
@@ -79,6 +82,60 @@
       "hitpoints": 1600,
       "town_hall_required": 12,
       "dps": 64.0
+    },
+    {
+      "level": 8,
+      "cost": 3600000,
+      "resource": "gold",
+      "build_time_seconds": 237600,
+      "hitpoints": 1900,
+      "town_hall_required": 13,
+      "dps": 72.0
+    },
+    {
+      "level": 9,
+      "cost": 5000000,
+      "resource": "gold",
+      "build_time_seconds": 302400,
+      "hitpoints": 2300,
+      "town_hall_required": 14,
+      "dps": 84.0
+    },
+    {
+      "level": 10,
+      "cost": 5500000,
+      "resource": "gold",
+      "build_time_seconds": 324000,
+      "hitpoints": 2500,
+      "town_hall_required": 15,
+      "dps": 94.0
+    },
+    {
+      "level": 11,
+      "cost": 7000000,
+      "resource": "gold",
+      "build_time_seconds": 345600,
+      "hitpoints": 2700,
+      "town_hall_required": 16,
+      "dps": 104.0
+    },
+    {
+      "level": 12,
+      "cost": 13500000,
+      "resource": "gold",
+      "build_time_seconds": 604800,
+      "hitpoints": 2900,
+      "town_hall_required": 17,
+      "dps": 114.0
+    },
+    {
+      "level": 13,
+      "cost": 16500000,
+      "resource": "gold",
+      "build_time_seconds": 777600,
+      "hitpoints": 3050,
+      "town_hall_required": 18,
+      "dps": 122.0
     }
   ]
 }

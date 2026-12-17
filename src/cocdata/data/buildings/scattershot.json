@@ -1,0 +1,87 @@
+{
+  "id": "scattershot",
+  "name": "Scattershot",
+  "name_de": "Streukatapult",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Streukatapult",
+  "category": "defense",
+  "footprint": [
+    3,
+    3
+  ],
+  "defense": {
+    "range_tiles": 10.0,
+    "min_range_tiles": 3.0,
+    "target_type": "ground_and_air",
+    "splash_damage": true,
+    "splash_radius_tiles": 5.0,
+    "attack_speed_seconds": 3.2
+  },
+  "source": "https://clashofclans.fandom.com/wiki/Scattershot",
+  "fetched_at": "2026-12-17",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 8000000,
+      "resource": "gold",
+      "build_time_seconds": 432000,
+      "hitpoints": 3600,
+      "town_hall_required": 13,
+      "dps": 125.0
+    },
+    {
+      "level": 2,
+      "cost": 9000000,
+      "resource": "gold",
+      "build_time_seconds": 604800,
+      "hitpoints": 4200,
+      "town_hall_required": 13,
+      "dps": 150.0
+    },
+    {
+      "level": 3,
+      "cost": 11000000,
+      "resource": "gold",
+      "build_time_seconds": 648000,
+      "hitpoints": 4800,
+      "town_hall_required": 14,
+      "dps": 170.0
+    },
+    {
+      "level": 4,
+      "cost": 11500000,
+      "resource": "gold",
+      "build_time_seconds": 691200,
+      "hitpoints": 5100,
+      "town_hall_required": 15,
+      "dps": 175.0
+    },
+    {
+      "level": 5,
+      "cost": 12000000,
+      "resource": "gold",
+      "build_time_seconds": 734400,
+      "hitpoints": 5410,
+      "town_hall_required": 16,
+      "dps": 180.0
+    },
+    {
+      "level": 6,
+      "cost": 15500000,
+      "resource": "gold",
+      "build_time_seconds": 777600,
+      "hitpoints": 5600,
+      "town_hall_required": 17,
+      "dps": 185.0
+    },
+    {
+      "level": 7,
+      "cost": 19500000,
+      "resource": "gold",
+      "build_time_seconds": 907200,
+      "hitpoints": 5800,
+      "town_hall_required": 18,
+      "dps": 190.0
+    }
+  ]
+}

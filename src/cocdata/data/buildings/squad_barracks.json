@@ -1,0 +1,113 @@
+{
+  "id": "squad_barracks",
+  "name": "Squad Barracks",
+  "name_de": "Squad-Kaserne",
+  "name_de_verified": true,
+  "name_de_source": "live German client (2026-12-17)",
+  "category": "army",
+  "footprint": [
+    3,
+    3
+  ],
+  "defense": null,
+  "source": "https://clashofclans.fandom.com/wiki/Squad_Barracks",
+  "fetched_at": "2026-12-17",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 1700000,
+      "resource": "elixir",
+      "build_time_seconds": 172800,
+      "hitpoints": 500,
+      "town_hall_required": 8
+    },
+    {
+      "level": 2,
+      "cost": 3000000,
+      "resource": "elixir",
+      "build_time_seconds": 259200,
+      "hitpoints": 560,
+      "town_hall_required": 9
+    },
+    {
+      "level": 3,
+      "cost": 3800000,
+      "resource": "elixir",
+      "build_time_seconds": 432000,
+      "hitpoints": 620,
+      "town_hall_required": 10
+    },
+    {
+      "level": 4,
+      "cost": 6000000,
+      "resource": "elixir",
+      "build_time_seconds": 518400,
+      "hitpoints": 680,
+      "town_hall_required": 11
+    },
+    {
+      "level": 5,
+      "cost": 7500000,
+      "resource": "elixir",
+      "build_time_seconds": 604800,
+      "hitpoints": 740,
+      "town_hall_required": 12
+    },
+    {
+      "level": 6,
+      "cost": 10000000,
+      "resource": "elixir",
+      "build_time_seconds": 648000,
+      "hitpoints": 800,
+      "town_hall_required": 13
+    },
+    {
+      "level": 7,
+      "cost": 12500000,
+      "resource": "elixir",
+      "build_time_seconds": 691200,
+      "hitpoints": 860,
+      "town_hall_required": 14
+    },
+    {
+      "level": 8,
+      "cost": 15000000,
+      "resource": "elixir",
+      "build_time_seconds": 820800,
+      "hitpoints": 920,
+      "town_hall_required": 15
+    },
+    {
+      "level": 9,
+      "cost": 16000000,
+      "resource": "elixir",
+      "build_time_seconds": 864000,
+      "hitpoints": 980,
+      "town_hall_required": 16
+    },
+    {
+      "level": 10,
+      "cost": 20000000,
+      "resource": "elixir",
+      "build_time_seconds": 950400,
+      "hitpoints": 1040,
+      "town_hall_required": 17
+    },
+    {
+      "level": 11,
+      "cost": 26000000,
+      "resource": "elixir",
+      "build_time_seconds": 1166400,
+      "hitpoints": 1100,
+      "town_hall_required": 18
+    },
+    {
+      "level": 12,
+      "cost": 32000000,
+      "resource": "elixir",
+      "build_time_seconds": 1382400,
+      "hitpoints": 1160,
+      "town_hall_required": 19
+    }
+  ]
+}

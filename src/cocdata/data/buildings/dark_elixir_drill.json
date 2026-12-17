@@ -1,13 +1,17 @@
 {
   "id": "dark_elixir_drill",
   "name": "Dark Elixir Drill",
+  "name_de": "Bohrer für Dunkles Elixier",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Bohrer_für_Dunkles_Elixier",
   "category": "resource",
   "footprint": [
     3,
     3
   ],
+  "defense": null,
   "source": "https://clashofclans.fandom.com/wiki/Dark_Elixir_Drill",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-17",
   "levels": [
     {
       "level": 1,
@@ -98,6 +102,36 @@
       "town_hall_required": 12,
       "production_per_hour": 160,
       "dark_elixir_capacity": 3600
+    },
+    {
+      "level": 10,
+      "cost": 4400000,
+      "resource": "elixir",
+      "build_time_seconds": 216000,
+      "hitpoints": 1550,
+      "town_hall_required": 14,
+      "production_per_hour": 180,
+      "dark_elixir_capacity": 4200
+    },
+    {
+      "level": 11,
+      "cost": 8000000,
+      "resource": "elixir",
+      "build_time_seconds": 432000,
+      "hitpoints": 1600,
+      "town_hall_required": 16,
+      "production_per_hour": 200,
+      "dark_elixir_capacity": 4600
+    },
+    {
+      "level": 12,
+      "cost": 12500000,
+      "resource": "elixir",
+      "build_time_seconds": 561600,
+      "hitpoints": 1650,
+      "town_hall_required": 18,
+      "production_per_hour": 220,
+      "dark_elixir_capacity": 5060
     }
   ]
 }
