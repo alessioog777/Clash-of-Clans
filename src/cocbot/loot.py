@@ -3,6 +3,10 @@
 The three rows (gold, elixir, dark elixir) sit below the enemy's name in the upper left
 corner: a resource icon and a left-aligned number in the font of the village counters,
 written straight over the map. A value the reader is not sure of is ``None``.
+
+During a loot boost event ("Verfügbare Beute x2") the digits are yellow and a cake icon
+with "2-fach" follows each number. A row whose search band shows that icon is read with
+the boost tint, from the left edge up to the icon only.
 """
 
 from collections.abc import Mapping
@@ -10,9 +14,10 @@ from dataclasses import dataclass, fields
 
 import numpy as np
 
-from cocbot.counters import read_left_number
+from cocbot.counters import digit_shape_between, read_left_number
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Region, Size
+from cocbot.vision import Template, match_in_region
 
 LOOT_NAMES = ("gold", "elixir", "dark_elixir")
 
@@ -29,6 +34,15 @@ class LootRow:
 
 
 @dataclass(frozen=True)
+class LootBoost:
+    """The marker of a loot boost event right of each number, and the digits' colour then."""
+
+    template: Template
+    min_score: float
+    tint: tuple[int, int, int]  # BGR colour of the digits during the event
+
+
+@dataclass(frozen=True)
 class LootLayout:
     rows: tuple[LootRow, ...]
     digits: Mapping[str, np.ndarray]
@@ -36,6 +50,43 @@ class LootLayout:
     min_margin: float
     icon_tolerance: int
     max_left_slack: int
+    boost: LootBoost | None = None
+
+
+# The boost marker is searched in the row's strip widened by this much to the right and
+# by BOOST_BAND_Y above and below it (the icon is a little taller than the digits).
+BOOST_BAND_RIGHT = 56
+BOOST_BAND_Y = 4
+# A number shorter than this (in pixels) in front of the marker is no number.
+_MIN_BOOST_WIDTH = 8
+
+
+def boost_band(row: LootRow) -> Region:
+    """Where the boost marker of ``row`` is searched."""
+    region = row.region
+    return Region(
+        region.x, region.y - BOOST_BAND_Y, region.w + BOOST_BAND_RIGHT, region.h + 2 * BOOST_BAND_Y
+    )
+
+
+def _boost_strip(frame: Frame, row: LootRow, boost: LootBoost) -> Frame | None:
+    """The part of the row's strip left of the boost marker; None without a marker.
+
+    The cut takes away what the reader would see right of the number, so the cut itself
+    must be proven harmless: a marker found over a digit (a false match inside the
+    number) would cut it short. Then the row is unreadable (an empty strip).
+    """
+    match = match_in_region(frame, boost.template, boost_band(row))
+    if match.score < boost.min_score:
+        return None
+    strip = row.region.crop(frame)
+    width = min(match.location.x - row.region.x, row.region.w)
+    marker_width = boost.template.image.shape[1]
+    if width < _MIN_BOOST_WIDTH or digit_shape_between(
+        strip, boost.tint, width, width + marker_width
+    ):
+        return np.zeros((row.region.h, _MIN_BOOST_WIDTH, 3), np.uint8)
+    return strip[:, :width]
 
 
 @dataclass(frozen=True)
@@ -73,15 +124,23 @@ def read_loot(frame: Frame, layout: LootLayout) -> Loot:
         try:
             row.region.require_inside(size)
             row.icon_probe.require_inside(size)
+            if layout.boost is not None:
+                boost_band(row).require_inside(size)
         except ValueError as exc:
             raise VisionError(f"loot row {row.name!r}: {exc}") from exc
         if not _icon_matches(frame, row, layout.icon_tolerance):
             values[row.name] = None
             continue
+        strip = None if layout.boost is None else _boost_strip(frame, row, layout.boost)
+        tint = row.tint
+        if strip is None:
+            strip = row.region.crop(frame)
+        else:
+            tint = layout.boost.tint
         values[row.name] = read_left_number(
-            row.region.crop(frame),
+            strip,
             layout.digits,
-            tint=row.tint,
+            tint=tint,
             max_left_slack=layout.max_left_slack,
             min_score=layout.min_score,
             min_margin=layout.min_margin,
