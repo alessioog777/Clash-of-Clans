@@ -1,5 +1,5 @@
 """Walls paid with elixir: the choice of the storage, the drop button of the bar and the
-elixir dialog, which stays fail-safe until ``upgrade/confirm_drop.png`` is cut live."""
+elixir dialog, whose confirm needs ``upgrade/confirm_drop.png`` (cut live on 17.12.)."""
 
 import logging
 from dataclasses import replace
@@ -50,6 +50,15 @@ def drop(tmp_path, monkeypatch):
         "cocbot.upgrade_vision.TEMPLATES_DIR", rig.drop_template(tmp_path / "templates")
     )
     assert confirm_icon_exists("elixir")
+
+
+@pytest.fixture
+def no_drop(tmp_path, monkeypatch):
+    """The shipped templates without confirm_drop.png: the elixir confirm fails safe."""
+    directory = rig.drop_template(tmp_path / "templates")
+    (directory / "upgrade" / "confirm_drop.png").unlink()
+    monkeypatch.setattr("cocbot.upgrade_vision.TEMPLATES_DIR", directory)
+    assert not confirm_icon_exists("elixir")
 
 
 def run(cfg, game, **kwargs):
@@ -154,14 +163,14 @@ def test_a_wall_without_a_button_of_any_configured_resource_is_dead(cfg):
 # -- the dialog --------------------------------------------------------------------------
 
 
-def test_the_elixir_dialog_fails_safe_without_the_drop_template():
+def test_the_elixir_dialog_fails_safe_without_the_drop_template(no_drop):
     assert not confirm_icon_exists("elixir")
     assert "confirm_icon" in DIALOG_REASONS and "confirm_coin" not in DIALOG_REASONS
     verdict = dialog_verdict(rig.elixir_dialog(), "elixir", cost_cap=1_500_000, storage=FULLER)
     assert (verdict.ok, verdict.reason) == (False, "confirm_icon")
 
 
-def test_without_the_drop_template_the_elixir_dialog_is_closed_and_captured(cfg, logs):
+def test_without_the_drop_template_the_elixir_dialog_is_closed_and_captured(cfg, logs, no_drop):
     game = rig.Game(gold=LESS_FULL, elixir=FULLER)
     _, result = run(cfg, game)
     assert (result.status, result.reason, result.resource) == (
@@ -244,7 +253,7 @@ def test_a_run_waits_for_any_configured_storage_to_be_full(cfg):
     assert not_now(gold=HALF, dark_elixir=FULLER) == "not_full"
 
 
-def test_a_missing_drop_template_is_warned_about_once_at_the_start(logs):
+def test_a_missing_drop_template_is_warned_about_once_at_the_start(logs, no_drop):
     warn_missing_confirm_icons(("gold", "elixir"))
     warnings = _events(logs, "upgrade_confirm_icon_missing")
     assert len(warnings) == 1 and "resource=elixir" in warnings[0]
@@ -272,3 +281,14 @@ def test_the_parser_takes_a_forced_resource():
     assert cli.build_parser().parse_args(["upgrade"]).resource is None
     with pytest.raises(SystemExit):
         cli.build_parser().parse_args(["upgrade", "--resource", "dark_elixir"])
+
+
+def test_the_live_elixir_dialog_is_confirmed_for_elixir_only():
+    # Captured live on 17.12. (wall to level 13, 750 000 elixir): the shipped drop.
+    frame = rig.dialog(lower="dialog_lower_elixir")
+    elixir = dialog_verdict(frame, "elixir", cost_cap=1_000_000, storage=rig.CAPACITY)
+    assert (elixir.ok, elixir.price) == (True, 750_000)
+    assert dialog_verdict(frame, "gold", cost_cap=1_000_000, storage=rig.CAPACITY).reason == (
+        "confirm_icon"
+    )
+    assert not dialog_verdict(rig.dialog(), "elixir", cost_cap=1_000_000, storage=rig.CAPACITY).ok

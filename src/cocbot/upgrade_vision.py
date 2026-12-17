@@ -111,8 +111,8 @@ def template(name: str) -> Template:
 
 def confirm_icon_exists(resource: str) -> bool:
     """Whether the confirm icon template of ``resource`` is there. The elixir drop
-    (``upgrade/confirm_drop.png``) is cut from a live capture once one is made: until
-    then every elixir dialog fails its ``confirm_icon`` check."""
+    (``upgrade/confirm_drop.png``) was cut from a live dialog on 17.12.; without it
+    every elixir dialog fails its ``confirm_icon`` check."""
     name = CONFIRM_ICONS.get(resource)
     return name is not None and (TEMPLATES_DIR / name).is_file()
 

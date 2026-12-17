@@ -86,8 +86,8 @@ ZOOM_IN_NOTCHES = 1
 ZOOM_TEST_NOTCHES = -2
 ZOOM_NOTCHES = (ZOOM_OUT_NOTCHES, ZOOM_IN_NOTCHES, ZOOM_TEST_NOTCHES)
 
-# What a wall may be paid with. The elixir confirm stays fail-safe (its check fails) until
-# a live capture gives upgrade/confirm_drop.png; dark elixir does not pay for walls.
+# What a wall may be paid with (the elixir confirm icon upgrade/confirm_drop.png was cut
+# from a live dialog on 17.12.); dark elixir does not pay for walls.
 SUPPORTED_RESOURCES = ("gold", "elixir")
 _KEYS = {"frame_size", "view_probe", "deselect", "wall"}
 MAX_WALLS = 20
