@@ -14,7 +14,7 @@ from dataclasses import dataclass, fields
 
 import numpy as np
 
-from cocbot.counters import read_left_number
+from cocbot.counters import digit_shape_between, read_left_number
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Region, Size
 from cocbot.vision import Template, match_in_region
@@ -70,14 +70,23 @@ def boost_band(row: LootRow) -> Region:
 
 
 def _boost_strip(frame: Frame, row: LootRow, boost: LootBoost) -> Frame | None:
-    """The part of the row's strip left of the boost marker; None without a marker."""
+    """The part of the row's strip left of the boost marker; None without a marker.
+
+    The cut takes away what the reader would see right of the number, so the cut itself
+    must be proven harmless: a marker found over a digit (a false match inside the
+    number) would cut it short. Then the row is unreadable (an empty strip).
+    """
     match = match_in_region(frame, boost.template, boost_band(row))
     if match.score < boost.min_score:
         return None
+    strip = row.region.crop(frame)
     width = min(match.location.x - row.region.x, row.region.w)
-    if width < _MIN_BOOST_WIDTH:
+    marker_width = boost.template.image.shape[1]
+    if width < _MIN_BOOST_WIDTH or digit_shape_between(
+        strip, boost.tint, width, width + marker_width
+    ):
         return np.zeros((row.region.h, _MIN_BOOST_WIDTH, 3), np.uint8)
-    return row.region.crop(frame)[:, :width]
+    return strip[:, :width]
 
 
 @dataclass(frozen=True)

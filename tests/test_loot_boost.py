@@ -10,11 +10,12 @@ import cv2
 import frames
 import pytest
 
+from cocbot import loot as loot_module
 from cocbot.counters import load_digit_templates, read_left_number
 from cocbot.errors import VisionError
 from cocbot.geometry import Point
 from cocbot.loot import Loot, boost_band, read_loot
-from cocbot.vision import TEMPLATES_DIR
+from cocbot.vision import TEMPLATES_DIR, MatchResult
 
 CORNERS = sorted((frames.DATA_DIR / "loot_boost").glob("boost_*.png"))
 CORNER_AT = Point(0, 70)
@@ -84,6 +85,21 @@ def test_a_marker_right_at_the_icon_reads_none(layout, path):
     )
     frames.put(frame, cake, Point(gold.region.x + 2, gold.region.y - 2))
     assert read_loot(frame, layout).gold is None
+
+
+@pytest.mark.parametrize("path", CORNERS, ids=lambda path: path.stem)
+def test_a_false_marker_match_inside_the_number_never_cuts_it_short(layout, path, monkeypatch):
+    real = loot_module.match_in_region
+    for shift in range(0, 100, 3):
+
+        def shifted(frame, template, region, shift=shift):
+            match = real(frame, template, region)
+            return MatchResult(1.0, Point(match.location.x - shift, match.location.y))
+
+        monkeypatch.setattr(loot_module, "match_in_region", shifted)
+        loot = read_loot(boost_frame(path), layout)
+        for name in ("gold", "elixir", "dark_elixir"):
+            assert getattr(loot, name) in (None, getattr(values_of(path), name)), (shift, name)
 
 
 def band_end(row) -> int:

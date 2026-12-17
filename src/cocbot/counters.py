@@ -221,6 +221,27 @@ def _digit_sized(glyph: _Glyph) -> bool:
     )
 
 
+def _to_white(strip: Frame, tint: tuple[int, int, int]) -> Frame:
+    """``strip`` with the colour ``tint`` scaled to white (checks the tint)."""
+    if len(tint) != 3 or any(type(c) is not int or not _MIN_TINT <= c <= 255 for c in tint):
+        raise VisionError(f"a tint must be three integers {_MIN_TINT}..255 [b, g, r]")
+    if tint == (255, 255, 255):
+        return strip
+    scale = 255.0 / np.array(tint, dtype=np.float32)
+    return np.clip(np.rint(strip.astype(np.float32) * scale), 0, 255).astype(np.uint8)
+
+
+def digit_shape_between(strip: Frame, tint: tuple[int, int, int], start: int, end: int) -> bool:
+    """Whether a glyph of a digit's size (in ``tint``) starts in the columns
+    ``start <= x < end`` of ``strip``. Used to prove that a marker found right of a number
+    covers no digit of it."""
+    _require_strip(strip)
+    return any(
+        _digit_sized(glyph) and not glyph.edge and start <= glyph.x < end
+        for glyph in _candidates(_to_white(strip, tint))
+    )
+
+
 def _digits_of(
     glyphs: Sequence[_Glyph], digits: Mapping[str, np.ndarray], min_score: float, min_margin: float
 ) -> str | None:
@@ -289,11 +310,7 @@ def read_left_number(
     """
     _require_strip(strip)
     _require_digits(digits)
-    if len(tint) != 3 or any(type(c) is not int or not _MIN_TINT <= c <= 255 for c in tint):
-        raise VisionError(f"a tint must be three integers {_MIN_TINT}..255 [b, g, r]")
-    if tint != (255, 255, 255):
-        scale = 255.0 / np.array(tint, dtype=np.float32)
-        strip = np.clip(np.rint(strip.astype(np.float32) * scale), 0, 255).astype(np.uint8)
+    strip = _to_white(strip, tint)
     found = _candidates(strip)
     # A bright component that reaches the border of the strip is map (snow, light stone),
     # not a glyph: the black outline of the font keeps every digit away from it.
