@@ -17,6 +17,7 @@ from cocbot.upgrade_vision import (
     eligible_button,
     find_bar_buttons,
     is_grass,
+    selection,
     wall_banner,
 )
 
@@ -149,6 +150,26 @@ def test_the_wall_banner_is_seen_on_a_wall_bar_only():
     assert wall_banner(rig.selected(view="zr")).ok
     assert not wall_banner(rig.home()).ok
     assert not wall_banner(rig.selected(bar="bar_s5x18")).ok
+
+
+def test_the_banner_of_a_level_12_wall_over_other_map_is_seen():
+    # Recorded live: "Mauer (Level 12)" with the buttons "Reihe wählen" and "Mehr
+    # verbessern"; the map between the letters differs from the template's.
+    frame = rig.home()
+    frames.put(frame, frames.data("upgrade/bar_live12.png"), Point(280, 515))
+    assert wall_banner(frame).ok
+    assert selection(frame) == "wall"
+    # The letters alone decide: other map behind them changes nothing.
+    noisy = rig.home(seed=7)
+    frames.put(noisy, frames.data("upgrade/bar_s5x10.png"), Point(280, 515))
+    assert wall_banner(noisy).ok
+
+
+def test_a_banner_without_its_letters_is_no_wall():
+    frame = rig.selected()
+    band = frame[512:562, 200:1000]
+    band[band.astype(int).sum(axis=2) > 600] = (40, 90, 40)
+    assert not wall_banner(frame).ok
 
 
 def test_the_bar_of_a_wall_has_exactly_one_eligible_gold_button():
