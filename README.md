@@ -381,11 +381,14 @@ between the village chores (with `--attack`: chores, upgrade, attack).
   refused (loader and each tap). A point whose plain bar shows, on two looks, no button of
   the chosen resource is skipped for the rest of the run only when it shows no button of
   any configured resource either; otherwise the call ends `skipped` and the point stays.
-  A wall tap that selects nothing at all (live 17.12.: w5, cause unknown) ends the call
+  A wall tap after which the selection check sees nothing (no banner, hammer or blue
+  button; live 17.12.: w5, a disconnect followed within seconds) ends the call
   `skipped` without a deselect tap and saves the frame (`upgrade_no_selection`,
   `upgrade_wall_missed`); the second such miss of a point in a run skips it for the rest
-  of the run. A tap that selects anything but a wall ends the call `aborted` (deselected,
-  the point skipped for the run).
+  of the run. Such a miss may have selected an object whose bar the check does not know
+  (an obstacle, a decoration); no upgrade can follow, the next wall tap replaces it. A tap
+  that visibly selects anything but a wall ends the call `aborted` (deselected, the point
+  skipped for the run).
 - **The elixir confirm** is checked by its drop at the place of the gold coin
   (`confirm_icon`, `assets/templates/upgrade/confirm_drop.png`, cut from a live dialog on
   17.12.: wall to level 13, 750 000 elixir). Without that file every elixir dialog is
