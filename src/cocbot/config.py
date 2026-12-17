@@ -9,6 +9,7 @@ from pathlib import Path
 from cocbot.errors import ConfigError
 from cocbot.farm_config import FarmConfig, parse_farm
 from cocbot.geometry import Size
+from cocbot.upgrade_config import UpgradeConfig, parse_upgrade
 
 _NAME_RE = re.compile(r"[A-Za-z0-9_-]{1,32}")
 _SERIAL_RE = re.compile(r"emulator-\d{4,5}|127\.0\.0\.1:\d{4,5}")
@@ -150,6 +151,7 @@ class Config:
     scout: ScoutConfig
     attack: AttackConfig
     farm: FarmConfig
+    upgrade: UpgradeConfig
     logging: LoggingConfig
     root: Path
 
@@ -175,6 +177,7 @@ _SECTIONS: dict[str, type] = {
     "scout": ScoutConfig,
     "attack": AttackConfig,
     "farm": FarmConfig,
+    "upgrade": UpgradeConfig,
     "logging": LoggingConfig,
 }
 
@@ -436,6 +439,7 @@ def parse_config(data: Mapping[str, object], root: Path) -> Config:
         scout=_parse_scout(section("scout")),
         attack=_parse_attack(section("attack")),
         farm=parse_farm(section("farm")),
+        upgrade=parse_upgrade(section("upgrade")),
         logging=_parse_logging(section("logging")),
         root=root,
     )

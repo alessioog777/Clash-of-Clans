@@ -17,6 +17,13 @@ from cocbot.geometry import Frame, Point, Region, Size
 
 # Peaks closer than this (in x and in y) are the same bubble.
 SAME_PLACE_PX = 20
+# The sizes a bubble is searched at, relative to its template (cut on the default view
+# after loading). 0.95: the village `cocbot upgrade` leaves zoomed out, 1.025..1.05 times
+# smaller than the default view. Measured on the positive crops shrunk to 0.976, 0.952 and
+# 0.93: 0.83..0.99 with the 0.95 templates; the full-size templates score 0.79..0.88 at
+# 0.976 and find nothing at 0.952. The 0.95 templates find no full-size bubble; on 129
+# village captures at the default view both scales together find what 1.0 alone found.
+BUBBLE_SCALES = (1.0, 0.95)
 
 _GREEN = (0, 200, 0)
 _YELLOW = (0, 220, 255)
@@ -89,6 +96,33 @@ def _skip_reason(box: Region, layout: CollectLayout) -> str:
     return ""
 
 
+_SCALED: dict[tuple[int, float], tuple[Frame, Frame, Frame]] = {}
+
+
+def _at_scale(kind: BubbleKind, scale: float) -> tuple[Frame, Frame]:
+    """Template and mask of ``kind`` at ``scale`` (kept; the entry holds the source)."""
+    if scale == 1.0:
+        return kind.image, kind.mask
+    key = (id(kind.image), scale)
+    entry = _SCALED.get(key)
+    if entry is None or entry[0] is not kind.image:
+        height, width = kind.image.shape[:2]
+        size = (round(width * scale), round(height * scale))
+        image = cv2.resize(kind.image, size, interpolation=cv2.INTER_AREA)
+        mask = cv2.resize(kind.mask, size, interpolation=cv2.INTER_NEAREST)
+        entry = _SCALED[key] = (kind.image, image, mask)
+    return entry[1], entry[2]
+
+
+def _scaled_probe(probe: Region, scale: float) -> Region:
+    return Region(
+        round(probe.x * scale),
+        round(probe.y * scale),
+        max(1, round(probe.w * scale)),
+        max(1, round(probe.h * scale)),
+    )
+
+
 def _icon_ok(frame: Frame, box: Region, kind: BubbleKind, probe: Region) -> bool:
     x, y = box.x + probe.x, box.y + probe.y
     pixels = frame[y : y + probe.h, x : x + probe.w].reshape(-1, 3)
@@ -96,9 +130,9 @@ def _icon_ok(frame: Frame, box: Region, kind: BubbleKind, probe: Region) -> bool
     return all(kind.icon_min[c] <= median[c] <= kind.icon_max[c] for c in range(3))
 
 
-def _peaks(roi: Frame, kind: BubbleKind, min_score: float) -> list[tuple[int, int, float]]:
-    """Local maxima of the masked correlation of ``kind`` in ``roi``: (x, y, score)."""
-    result = cv2.matchTemplate(roi, kind.image, cv2.TM_CCOEFF_NORMED, mask=kind.mask)
+def _peaks(roi: Frame, image: Frame, mask: Frame, min_score: float) -> list[tuple[int, int, float]]:
+    """Local maxima of the masked correlation of ``image`` in ``roi``: (x, y, score)."""
+    result = cv2.matchTemplate(roi, image, cv2.TM_CCOEFF_NORMED, mask=mask)
     result = np.nan_to_num(result, nan=0.0, posinf=0.0, neginf=0.0).clip(-1.0, 1.0)
     peaks: list[tuple[int, int, float]] = []
     while True:
@@ -148,8 +182,8 @@ def is_covered(frame: Frame, layout: CollectLayout) -> bool:
 def detect_bubbles(frame: Frame, layout: CollectLayout) -> list[Bubble]:
     """Return the verified bubbles in the safe region of ``frame``, best score first.
 
-    Every returned bubble passed the shape match and the icon colour check; ``tappable``
-    tells whether it also lies where a tap is allowed.
+    Every returned bubble passed the shape match (at one of ``BUBBLE_SCALES``) and the
+    icon colour check; ``tappable`` tells whether it also lies where a tap is allowed.
     """
     safe = layout.safe_region
     roi = _safe_roi(frame, layout)
@@ -160,12 +194,15 @@ def detect_bubbles(frame: Frame, layout: CollectLayout) -> list[Bubble]:
         height, width = kind.image.shape[:2]
         if width > safe.w or height > safe.h:
             raise VisionError(f"bubble template {kind.name!r} is larger than the safe region")
-        for x, y, score in _peaks(roi, kind, layout.min_score):
-            box = Region(safe.x + x, safe.y + y, width, height)
-            if not _icon_ok(frame, box, kind, layout.icon_probe):
-                continue
-            reason = _skip_reason(box, layout)
-            found.append(Bubble(kind.name, box, score, not reason, reason))
+        for scale in BUBBLE_SCALES:
+            image, mask = _at_scale(kind, scale)
+            probe = _scaled_probe(layout.icon_probe, scale)
+            for x, y, score in _peaks(roi, image, mask, layout.min_score):
+                box = Region(safe.x + x, safe.y + y, image.shape[1], image.shape[0])
+                if not _icon_ok(frame, box, kind, probe):
+                    continue
+                reason = _skip_reason(box, layout)
+                found.append(Bubble(kind.name, box, score, not reason, reason))
     found.sort(key=lambda bubble: bubble.score, reverse=True)
     # One bubble per place: the best score wins (a kind may also fit another kind's body).
     bubbles: list[Bubble] = []

@@ -1,0 +1,149 @@
+"""The command ``cocbot upgrade``: one wall upgrade with gold, or ``--read`` a saved frame."""
+
+import argparse
+import contextlib
+import sys
+from collections.abc import Callable
+from pathlib import Path
+
+from cocbot.config import Config
+from cocbot.errors import InputError, UpgradeConfigError, UpgradeError, VisionError
+from cocbot.geometry import Frame
+from cocbot.glyphs import read_fraction
+from cocbot.handlers import DryRunDevice
+from cocbot.screencap import decode_frame
+from cocbot.upgrade import GOES_ON, UpgradeStatus
+from cocbot.upgrade_layout import BUILDER_STRIP
+from cocbot.upgrade_run import UpgradeFiles, load_upgrade_files, make_upgrade
+from cocbot.upgrade_view import view_fit
+from cocbot.upgrade_vision import (
+    dialog_verdict,
+    eligible_button,
+    find_bar_buttons,
+    wall_banner,
+)
+from cocbot.village import read_resources
+from cocbot.vision import ScreenClassifier
+
+# aborted, stuck, unverified, not_home: the call did not end as planned.
+EXIT_UPGRADE_FAILED = 3
+_FINE = GOES_ON | {UpgradeStatus.DRY_RUN}
+
+
+def add_parsers(commands: argparse._SubParsersAction) -> None:
+    upgrade = commands.add_parser(
+        "upgrade",
+        help="zoom the village out and spend a full gold storage on one wall upgrade",
+    )
+    upgrade.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="log the zoom-out and the first tap instead of sending them and stop",
+    )
+    upgrade.add_argument("--wall", metavar="NAME", help="use only this wall point of the layout")
+    upgrade.add_argument(
+        "--read",
+        type=Path,
+        metavar="IMAGE",
+        help="print the checks of a saved frame (view, banner, bar, dialog); sends nothing",
+    )
+
+
+def _yes(value: bool) -> str:
+    return "yes" if value else "no"
+
+
+def describe(
+    frame: Frame, config: Config, classifier: ScreenClassifier, files: UpgradeFiles
+) -> list[str]:
+    """What the routine would see on ``frame``: every check, no input."""
+    gold = read_resources(frame, files.village.counters)["gold"]
+    builders = read_fraction(frame, BUILDER_STRIP)
+    view = view_fit(frame, files.layout.view_probes)
+    banner = wall_banner(frame)
+    where = (
+        f"scale {view.scale:.3f}, offset {view.dx:+.1f},{view.dy:+.1f}, score {view.score:.3f}"
+        if view.ok
+        else view.reason
+    )
+    lines = [
+        f"screen: {classifier.classify(frame).screen.value}",
+        f"view_ok: {_yes(view.ok)} ({where})",
+        f"wall banner: {_yes(banner.ok)} (score {banner.score:.3f})",
+        f"builders: {'unknown' if builders is None else f'{builders[0]}/{builders[1]}'}",
+        f"gold: {'unknown' if gold is None else gold}",
+    ]
+    if view.ok:
+        for wall in files.layout.walls:
+            point = view.map(wall.point)
+            lines.append(f"wall {wall.name} on this view: {point.x},{point.y}")
+    for button in find_bar_buttons(frame):
+        lines.append(
+            f"bar button at {button.centre.x},{button.centre.y}: bg={button.bg} "
+            f"icon={button.icon or '-'} price={'red' if button.price_red else 'white'} "
+            f"eligible={_yes(button.eligible)}"
+        )
+    choice, why = eligible_button(frame)
+    lines.append(
+        "bar choice: none (" + why + ")"
+        if choice is None
+        else f"bar choice: {choice.centre.x},{choice.centre.y}"
+    )
+    if files.cost_cap is None:
+        lines.append("dialog: not checked (upgrade.town_hall_level is 0)")
+        return lines
+    # The HUD gold is hidden behind the dialog: the storage check uses the capacity.
+    storage = config.farm.capacity("gold") or None
+    verdict = dialog_verdict(frame, "gold", cost_cap=files.cost_cap, storage=storage)
+    price = "-" if verdict.price is None else verdict.price
+    state = "ok" if verdict.ok else f"failed ({verdict.reason})"
+    lines.append(f"dialog: {state} price={price} cost_cap={files.cost_cap}")
+    return lines
+
+
+def cmd_upgrade(
+    args: argparse.Namespace,
+    config: Config,
+    classifier: ScreenClassifier,
+    connect: Callable[[], object],
+    locked: Callable[[str], contextlib.AbstractContextManager],
+    sleep: Callable[[float], None],
+    clock: Callable[[], float],
+) -> int:
+    files = load_upgrade_files(config)
+    if args.read is not None:
+        try:
+            raw = args.read.read_bytes()
+        except OSError as exc:
+            raise InputError(f"cannot read image {args.read}: {exc}") from exc
+        frame = decode_frame(raw, config.size, reject_blank=False)
+        print("\n".join(describe(frame, config, classifier, files)))
+        return 0
+    if files.cost_cap is None:
+        raise UpgradeConfigError(
+            "upgrade.town_hall_level: must be set (1..20) before cocbot upgrade can run"
+        )
+    if args.wall is not None:
+        try:
+            files.layout.wall(args.wall)
+        except UpgradeError as exc:
+            raise InputError(f"--wall: {exc}") from exc
+    if not classifier.has_definitions:
+        raise VisionError(f"no screen definitions for {config.size} frames: nothing can be tapped")
+    with locked("upgrading"):
+        device = connect()
+        if args.dry_run:
+            device = DryRunDevice(device)
+        upgrade = make_upgrade(
+            config, classifier, device, files, sleep=sleep, clock=clock, wall=args.wall
+        )
+        result = upgrade.run()
+    with contextlib.suppress(OSError):
+        print(
+            f"{result.status.value}: price={result.price if result.price is not None else '-'} "
+            f"spent={result.spent} wall={result.wall or '-'} taps={','.join(result.taps) or '-'}"
+        )
+        if result.reason:
+            failed = result.status not in _FINE
+            print(result.reason, file=sys.stderr if failed else sys.stdout)
+    return 0 if result.status in _FINE else EXIT_UPGRADE_FAILED

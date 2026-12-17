@@ -48,9 +48,10 @@ _FATAL = (
 )
 
 
-# Screens that must not last: an endless loading screen, a reload that does not work or a
-# popup that does not close.
-_TRANSIENT_SCREENS = (Screen.LOADING, Screen.DISCONNECTED, Screen.POPUP)
+# Screens that must not last: an endless loading screen, a reload that does not work, a
+# popup or an upgrade dialog that does not close (without --upgrade nothing taps the
+# latter: the game is restarted when it stays).
+_TRANSIENT_SCREENS = (Screen.LOADING, Screen.DISCONNECTED, Screen.POPUP, Screen.UPGRADE_DIALOG)
 # Screens of the attack search and of a battle. This loop has no routine for them (only
 # `cocbot scout` walks through the first five): a game that sits on one of them counts as
 # an unknown screen, and nothing on them is ever tapped from here.
