@@ -2,11 +2,13 @@
 
 from dataclasses import replace
 
+import cv2
 import frames
 import numpy as np
 import pytest
 
 from cocbot.collect import (
+    BUBBLE_SCALES,
     Bubble,
     annotate,
     detect_bubbles,
@@ -58,6 +60,28 @@ def test_a_real_bubble_is_found_with_its_kind(layout, name):
     assert bubble.score >= min_score - 0.005
     assert bubble.tappable is True and bubble.reason == ""
     assert bubble.center() == frames.bubble_tap_point(AT) == Point(519, 317)
+
+
+@pytest.mark.parametrize("name", sorted(POSITIVES))
+@pytest.mark.parametrize("factor", [0.976, 0.952])
+def test_a_bubble_on_the_zoomed_out_village_is_found_with_its_kind(layout, name, factor):
+    # `cocbot upgrade` leaves the village 2.5 to 5 % smaller than the default view.
+    crop = frames.data(f"bubbles/{name}.png")
+    size = (round(crop.shape[1] * factor), round(crop.shape[0] * factor))
+    offset = frames.BUBBLE_OFFSETS.get(name, frames.BUBBLE_OFFSET)
+    corner = Point(AT.x - round(offset.x * factor), AT.y - round(offset.y * factor))
+    frame = frames.village_frame(1)
+    frames.put(frame, cv2.resize(crop, size, interpolation=cv2.INTER_AREA), corner)
+    (bubble,) = detect_bubbles(frame, layout)
+    assert bubble.kind == POSITIVES[name][0]
+    assert bubble.score >= 0.83
+    assert abs(bubble.box.x - AT.x) <= 1 and abs(bubble.box.y - AT.y) <= 1
+    assert bubble.tappable is True
+    # The tap point lies within 2 pixels of the middle of the shrunk body.
+    body = frames.bubble_tap_point(AT)
+    centre = Point(AT.x + round((body.x - AT.x) * factor), AT.y + round((body.y - AT.y) * factor))
+    assert abs(bubble.center().x - centre.x) <= 2 and abs(bubble.center().y - centre.y) <= 2
+    assert BUBBLE_SCALES == (1.0, 0.95)
 
 
 @pytest.mark.parametrize("name", NEGATIVES)

@@ -4,14 +4,14 @@ Nothing here takes a coordinate from its caller. The caller names a target: a wh
 over ``ZOOM_POINT`` by its notches, a wall point of the layout by name, the gold upgrade
 button of the bar (found here, by template and colour), the confirm of the dialog, the
 dialog's X, the deselect point. Map points are measured on the reference view and mapped
-onto the view both looks find (``upgrade_view.view_fit``, the same on frames A and B),
-then checked again like a point of the layout file. For each input the
-tapper takes frame A and checks it, takes frame B right before the send and checks it
-again, asks the limiter (one input per target every ``KEY_INTERVAL_S``) and the budget of
-the call, checks the point against the forbidden rectangles of ``upgrade_layout``, and
-only then sends. The confirm, the only input that pays, needs all seven dialog checks on
-frames A and B (with the same price) and the cheap ones on a third frame C taken
-immediately before the send; it is sent at most once per call and never retried.
+onto the view both looks find (``upgrade_view.view_fit``; frames A and B must map the
+point within ``VIEW_SAME_PX``), then checked again like a point of the layout file. For
+each input the tapper takes frame A and checks it, takes frame B right before the send
+and checks it again, asks the limiter (one input per target every ``KEY_INTERVAL_S``)
+and the budget of the call, checks the point against the forbidden rectangles of
+``upgrade_layout``, and only then sends. The confirm, the only input that pays, needs all
+seven dialog checks on frames A and B (with the same price) and the cheap ones on a third
+frame C taken immediately before the send; it is sent at most once per call and never retried.
 """
 
 import logging
@@ -246,7 +246,7 @@ class UpgradeTapper:
     def _mapped(self, name: str, point: Point, fits: tuple[ViewFit, ViewFit]) -> tuple[Point, str]:
         """``point`` of the reference view on the view both looks found, or why not."""
         first, second = fits
-        if not first.same_view(second):
+        if not first.same_view(second, point):
             return point, "the view moved between the two looks"
         mapped = second.map(point)
         problem = map_point_problem(mapped, self._collect.safe_region, self._collect.exclusions)

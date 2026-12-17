@@ -14,7 +14,9 @@ the counters, collect) and then starts one ``upgrade.Upgrade`` call when one is 
 Otherwise ``upgrade_wait why=...`` is logged once per change of the reason. Every call
 forgets the storage counters (as a farm attack does); ``done`` and ``skipped`` go on,
 ``dry_run`` ends upgrading for the run quietly (``upgrade_dry_run_done``: the dry call
-logged its first tap), anything else stops it with a warning (``upgrade_stopped``).
+logged its first tap), anything else stops it with a warning (``upgrade_stopped``), and
+so do ``MAX_IDLE_ZOOMS`` skipped calls in a row that turned the wheel and tapped no wall
+(the zoomed-out view is not found, or a popup keeps coming between the turns).
 With ``--attack`` too the composition is ``farm.wrap(upgrader.wrap(village))``: chores,
 upgrade, attack.
 
@@ -49,6 +51,9 @@ log = logging.getLogger("cocbot.upgrade")
 UpgradeStarter = Callable[[Device], UpgradeResult]
 DialogCloser = Callable[[Device], bool]
 
+# Skipped calls in a row that sent wheel turns and no wall tap before upgrading stops.
+MAX_IDLE_ZOOMS = 3
+
 
 class Upgrader:
     """One instance lives for the whole run."""
@@ -74,6 +79,8 @@ class Upgrader:
         self.upgraded: list[float] = []
         self.results: list[UpgradeResult] = []
         self.stopped: str | None = None
+        # Skipped calls in a row that turned the wheel and tapped no wall.
+        self.idle_zooms = 0
         self._waiting: str | None = None
 
     def wrap(self, village: Handler) -> Handler:
@@ -146,6 +153,16 @@ class Upgrader:
         if result.status not in GOES_ON:
             self._stop(f"upgrade status {result.status.value}: {result.reason or '-'}")
             return
+        if "wall" in result.taps:
+            self.idle_zooms = 0
+        elif "zoom" in result.taps:
+            self.idle_zooms += 1
+            if self.idle_zooms >= MAX_IDLE_ZOOMS:
+                self._stop(
+                    f"{self.idle_zooms} calls in a row turned the wheel and tapped no wall"
+                    f" (last: {result.reason or '-'})"
+                )
+                return
         try:
             screen = self._classifier.classify(ctx.device.screenshot()).screen
         except BotError as exc:

@@ -9,7 +9,9 @@ Every input goes through ``UpgradeTapper``. The flow (see README.md):
 
 Z   on the plain village: wheel -10, +1 (must move the view), -2 (must move it back to
     where -10 left it), -2 (must not move it): the village is zoomed out as far as the
-    wheel takes it. With --dry-run the four turns are logged and not checked.
+    wheel takes it; a turn that did otherwise ends the call as aborted. A turn withheld
+    (a popup, a dimmed frame) or a view that does not come to rest ends it as skipped.
+    With --dry-run the four turns are logged and not checked.
 S1  two looks at the village: lit, zoomed out (both view probes found at one scale),
     nothing selected or covering it, a free builder and the gold counter read equal on
     both; gold full and at least the cost cap.
@@ -58,7 +60,9 @@ log = logging.getLogger("cocbot.upgrade")
 # Pause between two looks that must agree, and between two looks while verifying.
 LOOK_S = 0.5
 # The view is at rest when three looks this far apart show the same; it must come to
-# rest within ZOOM_SETTLE_S after a wheel turn.
+# rest within ZOOM_SETTLE_S after a wheel turn. ``view_moved`` between village frames at
+# rest (snow, walking troops; 559 pairs of captures/*stage4_run*, *fz*): median 1.3,
+# at most 2.9, below its threshold of 5.0.
 REST_S = 0.5
 ZOOM_SETTLE_S = 10.0
 ZOOM_SEQUENCE = (ZOOM_OUT_NOTCHES, ZOOM_IN_NOTCHES, ZOOM_TEST_NOTCHES, ZOOM_TEST_NOTCHES)
@@ -113,7 +117,12 @@ class _Stuck(Exception):
 
 
 class _NotZoomed(Exception):
-    """The zoom-out was not proven: no more input in this call."""
+    """A wheel turn did not do what it must: no more input in this call."""
+
+
+class _Passing(Exception):
+    """The zoom-out was interrupted by a passing state (no input was refused for a
+    reason that would last): no more input in this call, upgrading may go on."""
 
 
 class Upgrade:
@@ -163,6 +172,8 @@ class Upgrade:
             status, reason = UpgradeStatus.STUCK, str(exc)
         except _NotZoomed as exc:
             status, reason = UpgradeStatus.ABORTED, str(exc)
+        except _Passing as exc:
+            status, reason = UpgradeStatus.SKIPPED, str(exc)
         if status not in (UpgradeStatus.STUCK, UpgradeStatus.DRY_RUN):
             why = self._not_home()
             if why:
@@ -220,7 +231,8 @@ class Upgrade:
 
     def _zoom_out(self) -> str:
         """Z. "" once the village is proven zoomed out; why not when the village was not
-        plain (no input). ``_NotZoomed`` when a turn did not do what it must."""
+        plain (no input). ``_NotZoomed`` when a turn did not do what it must, ``_Passing``
+        when a turn was withheld or the view did not come to rest."""
         frame = self.tapper.shot()
         why = self.tapper.home(frame, selected=NOTHING, view=False)
         if why:
@@ -251,7 +263,9 @@ class Upgrade:
             self._sleep(KEY_INTERVAL_S)
             outcome = self.tapper.zoom(notches)
         if not outcome.sent:
-            raise _NotZoomed(f"wheel {notches:+d} withheld: {outcome.why}")
+            # Nothing was sent: a popup or a dimmed frame between two turns is no failed
+            # proof. The next call starts the whole zoom-out again.
+            raise _Passing(f"wheel {notches:+d} withheld: {outcome.why}")
 
     def _rest_after(self, notches: int) -> np.ndarray | None:
         self._turn(notches)
@@ -274,7 +288,7 @@ class Upgrade:
             ):
                 return views[-1]
             if self._clock() >= deadline:
-                raise _NotZoomed("the view did not come to rest after a wheel turn")
+                raise _Passing("the view did not come to rest after a wheel turn")
 
     # -- S1 --------------------------------------------------------------------------
 

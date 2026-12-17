@@ -125,9 +125,9 @@ Village routine:
   dialogs' fill colour inside the safe region) and taps nothing while there is one
   (`event=collect_blocked`). A kind whose bubble stays after the tap (storage full) is
   left alone for `village.no_effect_backoff_s`. Collecting neither pans nor zooms: the
-  bubbles are matched at the size of the default view (after loading); `cocbot upgrade`
-  leaves the village zoomed out (Stage 5), at another zoom nothing is found or tapped. `village.collect_enabled = false` turns
-  collecting off.
+  bubbles are matched at the size of the default view (after loading) and 5 % smaller
+  (the village `cocbot upgrade` leaves zoomed out); `village.collect_enabled = false`
+  turns collecting off.
 
 Language: the village, loading and popup anchors are icons, the counters are digits and
 the dialog shape is geometry, so they do not depend on the game language. Only the title text
@@ -360,14 +360,14 @@ grass to deselect. Off by default in `cocbot run`; `cocbot run --upgrade` does o
 between the village chores (with `--attack`: chores, upgrade, attack).
 
 - **Zoom-out.** When the village checks pass, the wheel turns at (600, 330): -10, +1 (must
-  move the view), -2 (back to where -10 left it), -2 (must not move it); else `aborted`.
-  How far it zooms out depends on where the camera stands (live: the same view from every
-  zoom; after a reload 1.045 times that view, 27 pixels lower), so each look finds the
-  reference view of `config/upgrade.toml` by two view probes (shore rocks, forest edge;
-  scale 0.97..1.08, offset up to 60 pixels) and every map point is mapped onto the view
-  frames A and B both found, then checked again (the default view maps them onto the
-  points once measured there by hand). The village stays zoomed out: collecting still
-  finds bubbles up to 2.5 % smaller (scores 0.81..0.89), at 5 % most are not found.
+  move the view), -2 (back to where -10 left it), -2 (must not move it); else `aborted` (a
+  turn withheld by a popup, or a view not at rest within 10 s: `skipped`). How far it zooms
+  out depends on where the camera stands (live: the same view from every zoom; after a
+  reload 1.045 times that view, 27 pixels lower), so each look finds the reference view of
+  `config/upgrade.toml` by two view probes (shore rocks, forest edge; scale 0.97..1.08,
+  offset up to 60 pixels); map points are mapped onto the view frames A and B found (both
+  within 2 pixels) and checked again. The village stays zoomed out (collecting also searches
+  bubbles 5 % smaller).
 - Set `upgrade.town_hall_level` (default 0: `cocbot upgrade` refuses with exit code 2) and
   `farm.gold_capacity` (gold must hold `farm.full_fraction` of it). The level caps the
   price at the highest wall cost of that level in the game data (1,500,000 at town hall
@@ -391,18 +391,18 @@ attack, chat, event arrow (forbidden rectangles in `src/cocbot/upgrade_layout.py
 any unexpected screen: that ends the call as `stuck` with a capture in `captures/`.
 
 Outcomes: `done`, `skipped` (not full, no builder, no gold button, a passing popup...),
-`dry_run` (`--dry-run` logs the wheel turns and the wall tap and stops; a village not
-zoomed out already is `skipped`), `aborted` (zoom-out not proven, or a check failed after
-a tap: the dialog is closed with its X, the selection deselected), `stuck`, `unverified`
-(confirm sent, exact gold drop not seen), `not_home` (a building still selected, or off the
-village). Exit code 0 for the first three, 3 for the rest. `--read IMAGE` prints every
-check of a saved frame (view, mapped walls, bar, dialog); `--wall NAME` uses one point.
-In `cocbot run --upgrade`, `upgrade.max_upgrades` and `max_upgrades_per_hour` count calls
-that sent the confirm, `min_interval_s` spaces all calls; anything but `done` or `skipped`
-stops upgrading for the run (`upgrade_stopped`), with `--dry-run` the first call ends it
-quietly (`upgrade_dry_run_done`). Every call forgets the storage counters. An
-`upgrade_dialog` met by the supervisor is closed with its X (once per run) only with
-`--upgrade`. Log events: `upgrade_wait why=...`, `upgrade_call`, `upgrade_wheel`,
+`dry_run` (`--dry-run` logs the turns and the wall tap on the view as it is; zoomed in:
+`skipped`), `aborted` (zoom-out not proven, or a check failed after a tap: the dialog is
+closed with its X, the selection deselected), `stuck`, `unverified` (confirm sent, exact
+gold drop not seen), `not_home` (a building still selected, or off the village). Exit code
+0 for the first three, 3 for the rest. `--read IMAGE` prints every check of a saved frame;
+`--wall NAME` uses one point. In `cocbot run --upgrade`, `max_upgrades` and
+`max_upgrades_per_hour` count calls that sent the confirm, `min_interval_s` spaces all
+calls; anything but `done` or `skipped`, or 3 skipped calls in a row that turned the wheel
+and tapped no wall, stops upgrading for the run (`upgrade_stopped`), with `--dry-run` the
+first call ends it quietly (`upgrade_dry_run_done`). Every call forgets the storage
+counters. An `upgrade_dialog` met by the supervisor is closed with its X (once per run)
+only with `--upgrade`. Log events: `upgrade_wait why=...`, `upgrade_call`, `upgrade_wheel`,
 `upgrade_would_wheel`, `upgrade_zoomed_out`, `upgrade_decision`, `upgrade_tap`,
 `upgrade_would_tap`, `upgrade_tap_withheld`, `upgrade_no_button`, `upgrade_paid`,
 `upgrade_end`, `upgrade_stopped`, `upgrade_stuck`.

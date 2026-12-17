@@ -30,6 +30,10 @@ VIEW_PAN = 60
 VIEW_MIN_SCORE = 0.8
 VIEW_MAX_SPREAD = 3.0
 VIEW_MAX_DIFF = 40.0
+# Two looks show one view when they map a point within this many pixels of each other.
+# Neighbouring scale steps fit one frame almost equally well (after a reload 1.045 and
+# 1.050 scored 0.863 and 0.843) and map a point at most 1 pixel apart.
+VIEW_SAME_PX = 2
 # The coarse pass: the frame at half size, the scales it keeps (offsets of both probes
 # within 8 pixels, the weaker probe at 0.6 or more: real views 0.8 and more there) and the
 # pixels around a candidate's offsets the full-size pass searches.
@@ -57,15 +61,13 @@ class ViewFit:
             round((point.y - ZOOM_POINT.y) * self.scale + ZOOM_POINT.y + self.dy),
         )
 
-    def same_view(self, other: "ViewFit") -> bool:
-        """Two looks at one view: the same scale step and offsets within 2 pixels."""
-        return (
-            self.ok
-            and other.ok
-            and abs(self.scale - other.scale) < VIEW_SCALE_STEP / 2
-            and abs(self.dx - other.dx) <= 2
-            and abs(self.dy - other.dy) <= 2
-        )
+    def same_view(self, other: "ViewFit", point: Point) -> bool:
+        """Two looks at one view, as far as ``point`` (of the reference view) goes: both
+        map it within ``VIEW_SAME_PX`` of each other, whichever scale step each chose."""
+        if not (self.ok and other.ok):
+            return False
+        mine, theirs = self.map(point), other.map(point)
+        return abs(mine.x - theirs.x) <= VIEW_SAME_PX and abs(mine.y - theirs.y) <= VIEW_SAME_PX
 
 
 def _scales() -> list[float]:

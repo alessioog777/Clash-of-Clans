@@ -212,6 +212,31 @@ def test_an_unverified_confirm_counts_as_an_upgrade(window_config):
     assert rig.upgrader.upgraded == [100.0]
 
 
+ZOOMED = ("zoom", "zoom", "zoom", "zoom")
+
+
+def test_three_skipped_calls_in_a_row_that_only_turned_the_wheel_stop_upgrading(
+    window_config, logs
+):
+    idle = UpgradeResult(UpgradeStatus.SKIPPED, reason="the view is not ok", taps=ZOOMED)
+    early = UpgradeResult(UpgradeStatus.SKIPPED, reason="no free builder")
+    tried = UpgradeResult(UpgradeStatus.SKIPPED, reason="w1: bar", taps=(*ZOOMED, "wall"))
+    calls = Calls(idle, idle, early, tried, idle, idle, idle, idle)
+    rig = Harness(cfg(window_config), calls)
+    counts = []
+    for now in range(100, 900, 100):
+        rig.refill()
+        rig.tick(float(now))
+        counts.append(rig.upgrader.idle_zooms)
+    # A call without a wheel turn leaves the count, a wall tap resets it.
+    assert counts == [1, 2, 2, 0, 1, 2, 3, 3]
+    assert len(calls.devices) == 7
+    assert rig.upgrader.stopped == (
+        "3 calls in a row turned the wheel and tapped no wall (last: the view is not ok)"
+    )
+    assert logs.text.count("upgrade_stopped") == 1
+
+
 def test_a_skipped_call_goes_on_and_the_village_is_verified(window_config):
     rig = Harness(cfg(window_config), Calls(UpgradeResult(UpgradeStatus.SKIPPED)))
     rig.tick(100.0)

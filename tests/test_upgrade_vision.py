@@ -10,7 +10,7 @@ from cocbot.geometry import Point, Region
 from cocbot.glyphs import read_fraction, read_green_number
 from cocbot.state import Screen
 from cocbot.upgrade_layout import BUILDER_STRIP, PRICE_STRIP
-from cocbot.upgrade_view import VIEW_SCALES, ViewFit, view_fit
+from cocbot.upgrade_view import VIEW_SAME_PX, VIEW_SCALES, ViewFit, view_fit
 from cocbot.upgrade_vision import (
     body_color,
     dialog_verdict,
@@ -124,10 +124,24 @@ def test_probes_of_two_different_scales_are_not_one_view():
 
 def test_one_view_on_two_looks_is_the_same_view():
     first, second = _fit(rig.home(view="zr")), _fit(rig.home(view="zr", seed=3))
-    assert first.same_view(second)
-    assert not first.same_view(_fit(rig.home(view="zo2")))
-    assert not first.same_view(ViewFit(False))
+    assert first.same_view(second, rig.WALL_POINT)
+    assert not first.same_view(_fit(rig.home(view="zo2")), rig.WALL_POINT)
+    assert not first.same_view(ViewFit(False), rig.WALL_POINT)
     assert VIEW_SCALES == (0.97, 1.08)
+
+
+def test_neighbouring_scale_steps_of_one_view_are_the_same_view():
+    # Measured on the zr crops: 1.045 (score 0.863) and 1.050 (0.843) both pass.
+    a = ViewFit(True, "", 1.045, 0.25, 27.045, 0.863)
+    b = ViewFit(True, "", 1.05, 0.0, 26.05, 0.843)
+    for point, mapped in ((rig.WALL_POINT, (766, 248)), (rig.DESELECT_POINT, (957, 450))):
+        assert a.map(point) == Point(*mapped)
+        assert a.same_view(b, point) and b.same_view(a, point)
+    assert b.map(rig.WALL_POINT) == Point(767, 247)
+    # Three pixels apart is another view.
+    c = ViewFit(True, "", 1.045, 3.25, 27.045, 0.863)
+    assert not a.same_view(c, rig.WALL_POINT)
+    assert VIEW_SAME_PX == 2
 
 
 def test_the_wall_banner_is_seen_on_a_wall_bar_only():
