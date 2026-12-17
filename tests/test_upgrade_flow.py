@@ -454,3 +454,37 @@ def test_a_wall_at_its_town_halls_last_level_is_skipped_and_not_tried_again(cfg)
     assert DIALOG_X_POINT in game.taps
     assert game.gold == rig.CAPACITY
     assert result.wall in upgrade.cursor.dead
+
+
+def _grass_spoiled(monkeypatch, times):
+    """``is_grass`` of the tapper fails its first ``times`` calls (snow, a fade-out)."""
+    import cocbot.upgrade_tap as tap
+    from cocbot.upgrade_vision import Verdict
+
+    real, calls = tap.is_grass, []
+
+    def spoiled(frame, point):
+        calls.append(point)
+        if len(calls) <= times:
+            return Verdict(False, "not plain grass (share 0.94, spread 37.2)", 0.94)
+        return real(frame, point)
+
+    monkeypatch.setattr(tap, "is_grass", spoiled)
+    return calls
+
+
+def test_grass_spoiled_once_is_looked_at_again_and_the_wall_deselected(cfg, monkeypatch):
+    _grass_spoiled(monkeypatch, 1)
+    game = rig.Game()
+    _, result = run(cfg, game)
+    assert result.status is UpgradeStatus.DONE
+    assert game.state == "home"
+
+
+def test_grass_spoiled_twice_leaves_the_wall_selected_without_a_tap(cfg, monkeypatch):
+    _grass_spoiled(monkeypatch, 99)
+    game = rig.Game()
+    _, result = run(cfg, game)
+    assert result.status is UpgradeStatus.NOT_HOME
+    assert result.spent == rig.PRICE
+    assert result.taps.count("deselect") == 0

@@ -64,6 +64,8 @@ log = logging.getLogger("cocbot.upgrade")
 
 # Pause between two looks that must agree, and between two looks while verifying.
 LOOK_S = 0.5
+# Wait before the one second look at the deselect grass when it was not plain.
+GRASS_RETRY_S = 1.5
 # The view is at rest when three looks this far apart show the same; it must come to
 # rest within ZOOM_SETTLE_S after a wheel turn. ``view_moved`` between village frames at
 # rest (snow, walking troops; 559 pairs of captures/*stage4_run*, *fz*): median 1.3,
@@ -467,10 +469,11 @@ class Upgrade:
     def _deselect(self, selected: str = WALL) -> None:
         """S6: tap the checked grass point; without grass on two looks: no tap."""
         outcome = self.tapper.deselect(selected=selected)
-        if outcome.why == TOO_SOON:
-            # The deselect of an earlier wall in this call was less than the limiter's
-            # interval ago: wait for it once instead of leaving the selection open.
-            self._sleep(KEY_INTERVAL_S)
+        # Passing states, waited for once: an earlier deselect of this call less than the
+        # limiter's interval ago, or grass spoiled right after a dialog closed (live
+        # 17.12.: snow or the fade-out, share 0.94).
+        if outcome.why == TOO_SOON or "not plain grass" in outcome.why:
+            self._sleep(KEY_INTERVAL_S if outcome.why == TOO_SOON else GRASS_RETRY_S)
             outcome = self.tapper.deselect(selected=selected)
         if not outcome.sent:
             log.warning(format_event("upgrade_deselect_skipped", why=outcome.why))
