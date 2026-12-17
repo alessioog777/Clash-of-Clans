@@ -90,7 +90,7 @@ def test_a_marker_right_at_the_icon_reads_none(layout, path):
 @pytest.mark.parametrize("path", CORNERS, ids=lambda path: path.stem)
 def test_a_false_marker_match_inside_the_number_never_cuts_it_short(layout, path, monkeypatch):
     real = loot_module.match_in_region
-    for shift in range(0, 100, 3):
+    for shift in range(0, 100):
 
         def shifted(frame, template, region, shift=shift):
             match = real(frame, template, region)
@@ -100,6 +100,66 @@ def test_a_false_marker_match_inside_the_number_never_cuts_it_short(layout, path
         loot = read_loot(boost_frame(path), layout)
         for name in ("gold", "elixir", "dark_elixir"):
             assert getattr(loot, name) in (None, getattr(values_of(path), name)), (shift, name)
+
+
+# The dark elixir row of boost_5426562_4374398_45634: "45" ends at x 26, "634" starts at
+# x 33 (strip columns); the 6 is at 33..44, the 3 at 46..55, the 4 at 56..68.
+SHORT_CORNER = CORNERS[1]
+_GROUP_GAP_X = 29
+
+
+def short_number_frame(kind: str):
+    """The 45634 frame with its dark elixir row changed to a shorter or snowy number."""
+    frame = boost_frame(SHORT_CORNER)
+    background = frames.texture(3)
+    dark = frames.shipped_scout_layout().loot.rows[2]
+    band = boost_band(dark)
+    rows = slice(band.y, band.y + band.h)
+    left, right, cut = dark.region.x, band.x + band.w, _GROUP_GAP_X
+    if kind in ("634", "tall"):  # the first group taken away, "634" moved to the left edge
+        frame[rows, left : right - cut] = frame[rows, left + cut : right].copy()
+        frame[rows, right - cut : right] = background[rows, right - cut : right]
+    if kind == "tall":  # snow on top of the 4, not reaching the strip's edge (17 px tall)
+        frame[dark.region.y + 2 : dark.region.y + 8, left + 32 : left + 34] = (102, 255, 255)
+    elif kind == "45":  # the second group and the marker taken away
+        frame[rows, left + cut : right] = background[rows, left + cut : right]
+    elif kind == "snow":  # snow joins the 6, the 3 and the 4 to the strip's top edge
+        for x in (37, 49, 60):
+            frame[dark.region.y : dark.region.y + 7, left + x : left + x + 2] = (102, 255, 255)
+    return frame
+
+
+@pytest.mark.parametrize(
+    ("kind", "value"), [("634", 634), ("45", 45), ("snow", 45634), ("tall", 634)]
+)
+def test_a_marker_match_at_any_column_never_shortens_a_number(layout, monkeypatch, kind, value):
+    frame = short_number_frame(kind)
+    dark = layout.rows[2]
+    real = loot_module.match_in_region
+    for width in range(1, dark.region.w + 1):
+
+        def at_width(frame, template, region, width=width):
+            if region != boost_band(dark):
+                return real(frame, template, region)
+            return MatchResult(1.0, Point(dark.region.x + width, region.y))
+
+        monkeypatch.setattr(loot_module, "match_in_region", at_width)
+        assert read_loot(frame, layout).dark_elixir in (None, value), width
+
+
+def test_a_short_number_is_still_read_before_its_marker(layout, monkeypatch):
+    # Cut right after the number (where the real marker would be), the number is read.
+    dark = layout.rows[2]
+    real = loot_module.match_in_region
+    for kind, value, width in (("634", 634, 46), ("45", 45, 34)):
+
+        def at_width(frame, template, region, width=width):
+            if region != boost_band(dark):
+                return real(frame, template, region)
+            return MatchResult(1.0, Point(dark.region.x + width, region.y))
+
+        monkeypatch.setattr(loot_module, "match_in_region", at_width)
+        assert read_loot(short_number_frame(kind), layout).dark_elixir == value
 
 
 def band_end(row) -> int:
