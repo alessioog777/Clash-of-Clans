@@ -18,7 +18,9 @@ from cocbot.upgrade_run import load_upgrade_files
 
 
 def args(**values) -> argparse.Namespace:
-    return argparse.Namespace(**{"dry_run": False, "wall": None, "read": None, **values})
+    return argparse.Namespace(
+        **{"dry_run": False, "wall": None, "read": None, "resource": None, **values}
+    )
 
 
 class Lock:
@@ -133,7 +135,7 @@ def test_read_prints_the_checks_of_a_saved_frame_without_a_device(cfg, tmp_path,
     assert "screen: village" in out
     assert "wall banner: yes" in out
     assert "builders: 5/5" in out
-    assert "bar choice: 652,603" in out
+    assert "bar choice gold: 652,603" in out
 
 
 def test_read_shows_the_view_found_and_where_the_walls_are_on_it(cfg):
@@ -150,7 +152,7 @@ def test_read_shows_the_view_found_and_where_the_walls_are_on_it(cfg):
 def test_read_of_a_dialog_shows_the_verdict(cfg):
     lines = describe(rig.dialog(), cfg, frames.shipped_classifier(), load_upgrade_files(cfg))
     assert lines[0] == "screen: upgrade_dialog"
-    assert lines[-1] == "dialog: ok price=250000 cost_cap=1500000"
+    assert lines[-1] == "dialog gold: ok price=250000 cost_cap=1500000"
 
 
 def test_read_without_a_town_hall_does_not_judge_the_dialog(cfg):

@@ -25,7 +25,8 @@ class UpgradeConfig:
     layout_file: Path
     # The town hall level of the village; 0 = not set, the routine refuses to run.
     town_hall_level: int
-    # What an upgrade may be paid with. v1 accepts only ["gold"].
+    # What an upgrade may be paid with: gold and/or elixir (``upgrade_layout`` refuses
+    # dark elixir).
     resources: tuple[str, ...]
     # Upgrades per run of ``cocbot run --upgrade`` and per sliding hour.
     max_upgrades: int

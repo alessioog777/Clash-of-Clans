@@ -1,4 +1,5 @@
-"""The command ``cocbot upgrade``: one wall upgrade with gold, or ``--read`` a saved frame."""
+"""The command ``cocbot upgrade``: one wall upgrade with gold or elixir, or ``--read`` a
+saved frame."""
 
 import argparse
 import contextlib
@@ -13,8 +14,13 @@ from cocbot.glyphs import read_fraction
 from cocbot.handlers import DryRunDevice
 from cocbot.screencap import decode_frame
 from cocbot.upgrade import GOES_ON, UpgradeStatus
-from cocbot.upgrade_layout import BUILDER_STRIP
-from cocbot.upgrade_run import UpgradeFiles, load_upgrade_files, make_upgrade
+from cocbot.upgrade_layout import BUILDER_STRIP, SUPPORTED_RESOURCES
+from cocbot.upgrade_run import (
+    UpgradeFiles,
+    load_upgrade_files,
+    make_upgrade,
+    warn_missing_confirm_icons,
+)
 from cocbot.upgrade_view import view_fit
 from cocbot.upgrade_vision import (
     dialog_verdict,
@@ -33,7 +39,7 @@ _FINE = GOES_ON | {UpgradeStatus.DRY_RUN}
 def add_parsers(commands: argparse._SubParsersAction) -> None:
     upgrade = commands.add_parser(
         "upgrade",
-        help="zoom the village out and spend a full gold storage on one wall upgrade",
+        help="zoom the village out and spend a full gold or elixir storage on one wall upgrade",
     )
     upgrade.add_argument(
         "--dry-run",
@@ -41,6 +47,11 @@ def add_parsers(commands: argparse._SubParsersAction) -> None:
         help="log the zoom-out and the first tap instead of sending them and stop",
     )
     upgrade.add_argument("--wall", metavar="NAME", help="use only this wall point of the layout")
+    upgrade.add_argument(
+        "--resource",
+        choices=SUPPORTED_RESOURCES,
+        help="pay with this resource (default: the fullest of upgrade.resources)",
+    )
     upgrade.add_argument(
         "--read",
         type=Path,
@@ -56,8 +67,10 @@ def _yes(value: bool) -> str:
 def describe(
     frame: Frame, config: Config, classifier: ScreenClassifier, files: UpgradeFiles
 ) -> list[str]:
-    """What the routine would see on ``frame``: every check, no input."""
-    gold = read_resources(frame, files.village.counters)["gold"]
+    """What the routine would see on ``frame``: every check, no input, for each resource
+    of ``upgrade.resources``."""
+    resources = config.upgrade.resources
+    counters = read_resources(frame, files.village.counters)
     builders = read_fraction(frame, BUILDER_STRIP)
     view = view_fit(frame, files.layout.view_probes)
     banner = wall_banner(frame)
@@ -71,8 +84,10 @@ def describe(
         f"view_ok: {_yes(view.ok)} ({where})",
         f"wall banner: {_yes(banner.ok)} (score {banner.score:.3f})",
         f"builders: {'unknown' if builders is None else f'{builders[0]}/{builders[1]}'}",
-        f"gold: {'unknown' if gold is None else gold}",
     ]
+    for name in resources:
+        value = counters.get(name)
+        lines.append(f"{name}: {'unknown' if value is None else value}")
     if view.ok:
         for wall in files.layout.walls:
             point = view.map(wall.point)
@@ -81,23 +96,26 @@ def describe(
         lines.append(
             f"bar button at {button.centre.x},{button.centre.y}: bg={button.bg} "
             f"icon={button.icon or '-'} price={'red' if button.price_red else 'white'} "
-            f"eligible={_yes(button.eligible)}"
+            + " ".join(f"{name}={_yes(button.eligible_for(name))}" for name in resources)
         )
-    choice, why = eligible_button(frame)
-    lines.append(
-        "bar choice: none (" + why + ")"
-        if choice is None
-        else f"bar choice: {choice.centre.x},{choice.centre.y}"
-    )
+    for name in resources:
+        choice, why = eligible_button(frame, name)
+        lines.append(
+            f"bar choice {name}: none ({why})"
+            if choice is None
+            else f"bar choice {name}: {choice.centre.x},{choice.centre.y}"
+        )
     if files.cost_cap is None:
         lines.append("dialog: not checked (upgrade.town_hall_level is 0)")
         return lines
-    # The HUD gold is hidden behind the dialog: the storage check uses the capacity.
-    storage = config.farm.capacity("gold") or None
-    verdict = dialog_verdict(frame, "gold", cost_cap=files.cost_cap, storage=storage)
-    price = "-" if verdict.price is None else verdict.price
-    state = "ok" if verdict.ok else f"failed ({verdict.reason})"
-    lines.append(f"dialog: {state} price={price} cost_cap={files.cost_cap}")
+    for name in resources:
+        # The HUD counters are hidden behind the dialog: the storage check uses the
+        # capacity.
+        storage = config.farm.capacity(name) or None
+        verdict = dialog_verdict(frame, name, cost_cap=files.cost_cap, storage=storage)
+        price = "-" if verdict.price is None else verdict.price
+        state = "ok" if verdict.ok else f"failed ({verdict.reason})"
+        lines.append(f"dialog {name}: {state} price={price} cost_cap={files.cost_cap}")
     return lines
 
 
@@ -130,18 +148,28 @@ def cmd_upgrade(
             raise InputError(f"--wall: {exc}") from exc
     if not classifier.has_definitions:
         raise VisionError(f"no screen definitions for {config.size} frames: nothing can be tapped")
+    resource = getattr(args, "resource", None)
+    warn_missing_confirm_icons((resource,) if resource else config.upgrade.resources)
     with locked("upgrading"):
         device = connect()
         if args.dry_run:
             device = DryRunDevice(device)
         upgrade = make_upgrade(
-            config, classifier, device, files, sleep=sleep, clock=clock, wall=args.wall
+            config,
+            classifier,
+            device,
+            files,
+            sleep=sleep,
+            clock=clock,
+            wall=args.wall,
+            resource=resource,
         )
         result = upgrade.run()
     with contextlib.suppress(OSError):
         print(
             f"{result.status.value}: price={result.price if result.price is not None else '-'} "
-            f"spent={result.spent} wall={result.wall or '-'} taps={','.join(result.taps) or '-'}"
+            f"spent={result.spent} wall={result.wall or '-'} taps={','.join(result.taps) or '-'} "
+            f"resource={result.resource}"
         )
         if result.reason:
             failed = result.status not in _FINE
