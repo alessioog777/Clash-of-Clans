@@ -1,0 +1,78 @@
+"""The whole builder menu from its pages: an ordered merge with a proof of its end. Pure.
+
+The list is read page by page, swiping up between pages. Consecutive pages overlap: the
+last full rows of one page are the first full rows of the next. ``union_pages`` merges
+them by the longest such overlap of row signatures (kind, name, count, badge, price,
+resource), so two rows that look alike but differ in their badge ("Kanone x 6" level 15
+and "Kanone" level 14) stay two rows.
+
+The listing is complete only when the end is proven: the list moved at least once, then
+a swipe did not move it (a page equal to the one before), and its last full row is the
+town hall (on TH12/TH13 the list ends with it). Anything else is incomplete with a
+reason; a caller then must not act as if it knew every row.
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from cocbot.upgrade_menu_layout import RowKind
+from cocbot.upgrade_menu_vision import MenuRow
+
+COMPLETE = "complete"
+NO_PAGES = "no pages"
+GAP = "gap"  # two consecutive pages share no row: a page was skipped
+NEVER_MOVED = "never moved"
+NO_END_PROOF = "no end proof"  # no page that did not move after the last move
+NO_TOWN_HALL = "no town hall at the end"
+REASONS = (COMPLETE, NO_PAGES, GAP, NEVER_MOVED, NO_END_PROOF, NO_TOWN_HALL)
+
+
+@dataclass(frozen=True)
+class MenuListing:
+    rows: tuple[MenuRow, ...]
+    complete: bool
+    reason: str
+    # Whether any page moved against the one before it.
+    moved: bool = False
+
+
+def full_rows(page: Sequence[MenuRow]) -> list[MenuRow]:
+    """The rows of a page that count: not cut by an edge, not a section header."""
+    return [row for row in page if not row.partial and row.kind is not RowKind.HEADER]
+
+
+def _overlap(previous: list[MenuRow], page: list[MenuRow]) -> int:
+    """The longest k with the last k rows of ``previous`` equal to the first k of ``page``."""
+    for k in range(min(len(previous), len(page)), 0, -1):
+        tail = [row.signature() for row in previous[-k:]]
+        if tail == [row.signature() for row in page[:k]]:
+            return k
+    return 0
+
+
+def union_pages(pages: Sequence[Sequence[MenuRow]]) -> MenuListing:
+    """Merge the pages of one pass from the top of the list to its end (see the module)."""
+    rows_of = [full_rows(page) for page in pages]
+    if not rows_of or not rows_of[0]:
+        return MenuListing((), False, NO_PAGES)
+    merged = list(rows_of[0])
+    moved = False
+    still_after_move = False
+    for previous, page in zip(rows_of, rows_of[1:], strict=False):
+        if [row.signature() for row in page] == [row.signature() for row in previous]:
+            if moved:
+                still_after_move = True
+            continue
+        k = _overlap(previous, page)
+        if k == 0:
+            return MenuListing(tuple(merged), False, GAP, moved)
+        moved = True
+        still_after_move = False
+        merged.extend(page[k:])
+    if not moved:
+        return MenuListing(tuple(merged), False, NEVER_MOVED, moved)
+    if not still_after_move:
+        return MenuListing(tuple(merged), False, NO_END_PROOF, moved)
+    if merged[-1].kind is not RowKind.TOWN_HALL:
+        return MenuListing(tuple(merged), False, NO_TOWN_HALL, moved)
+    return MenuListing(tuple(merged), True, COMPLETE, moved)

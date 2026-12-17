@@ -43,6 +43,10 @@ class Screen(StrEnum):
     # "<Building> auf Level N verbessern?": the confirmation of an upgrade. Its green button
     # pays; only ``cocbot upgrade`` (and ``cocbot run --upgrade``) acts on it.
     UPGRADE_DIALOG = "upgrade_dialog"
+    # The builder menu ("Gebäude und Helden"): the panel at the right edge with the list
+    # of upgrades, opened from the builder face above "5/5". Read only (``cocbot upgrade
+    # --read-menu``); nothing acts on it yet.
+    BUILDER_MENU = "builder_menu"
 
 
 @dataclass(frozen=True)
