@@ -22,15 +22,21 @@ from cocbot.upgrade_layout import (
     load_layout,
 )
 from cocbot.upgrade_tap import BUDGETS, KEY_INTERVAL_S, MAX_INPUTS, Outcome, UpgradeTapper
+from cocbot.upgrade_view import ViewFit
 from cocbot.vision import TEMPLATES_DIR, ScreenClassifier
 
 GOOD = """
 frame_size = [1200, 750]
-view_probe = { template = "upgrade/view_probe.png", region = [187, 477, 106, 76] }
-deselect = [950, 448]
+deselect = [941, 419]
+[[view_probe]]
+template = "upgrade/view_left.png"
+at = [195, 438]
+[[view_probe]]
+template = "upgrade/view_right.png"
+at = [905, 420]
 [[wall]]
 name = "w1"
-point = [763, 250]
+point = [759, 226]
 """
 
 
@@ -48,22 +54,26 @@ def test_the_committed_layout_loads():
         frames.shipped_layout().collect.safe_region,
         frames.shipped_layout().collect.exclusions,
     )
-    assert [wall.name for wall in layout.walls] == ["w1"]
+    assert [wall.name for wall in layout.walls] == ["w1", "w2", "w3"]
+    assert layout.walls[0].point == rig.WALL_POINT
     assert layout.deselect == rig.DESELECT_POINT
+    assert [probe.at for probe in layout.view_probes] == [Point(195, 438), Point(905, 420)]
 
 
 @pytest.mark.parametrize(
     ("change", "field"),
     [
         (("[1200, 750]", "[1280, 720]"), "frame_size"),
-        (("[950, 448]", "[50, 448]"), "deselect"),
-        (("[763, 250]", "[1100, 600]"), "wall"),
-        (("[763, 250]", "[600, 600]"), "wall"),
-        (("[763, 250]", "[700, 530]"), "wall"),
+        (("[941, 419]", "[50, 448]"), "deselect"),
+        (("[759, 226]", "[1100, 600]"), "wall"),
+        (("[759, 226]", "[600, 600]"), "wall"),
+        (("[759, 226]", "[700, 530]"), "wall"),
         (('name = "w1"', 'name = "w 1"'), "wall.name"),
-        (("[187, 477, 106, 76]", "[187, 477, 10, 10]"), "view_probe.region"),
-        (("view_probe.png", "nope.png"), "view_probe"),
-        (("deselect = [950, 448]\n", ""), "deselect"),
+        (("[195, 438]", "[1150, 438]"), "view_probe"),
+        (("[905, 420]", "[400, 420]"), "view_probe"),
+        (("at = [905, 420]", "at = [905, 420]\nregion = [1, 2, 3, 4]"), "view_probe"),
+        (("view_left.png", "nope.png"), "view_probe"),
+        (("deselect = [941, 419]\n", ""), "deselect"),
         (("frame_size", "size"), "size"),
     ],
 )
@@ -79,6 +89,12 @@ def test_a_layout_without_walls_or_with_duplicates_is_refused(tmp_path):
     twice = GOOD + '[[wall]]\nname = "w1"\npoint = [700, 250]\n'
     with pytest.raises(UpgradeConfigError, match="duplicate"):
         load(tmp_path, twice)
+
+
+def test_a_layout_needs_exactly_two_view_probes(tmp_path):
+    right = '[[view_probe]]\ntemplate = "upgrade/view_right.png"\nat = [905, 420]\n'
+    with pytest.raises(UpgradeConfigError, match="exactly two"):
+        load(tmp_path, GOOD.replace(right, ""))
 
 
 def test_only_gold_is_supported(tmp_path):
@@ -159,13 +175,14 @@ def tapper(window_config, game, clock=None):
 
 def test_budgets_are_code_and_small():
     assert BUDGETS == {
+        "zoom": 4,
         "wall": 2,
         "upgrade_button": 1,
         "confirm": 1,
         "dialog_close": 1,
         "deselect": 2,
     }
-    assert MAX_INPUTS == 7
+    assert MAX_INPUTS == 11
     assert KEY_INTERVAL_S == 2.0
 
 
@@ -286,3 +303,85 @@ def test_a_bar_without_a_gold_button_on_two_looks_is_no_button(window_config):
     outcome = tapper(window_config, game).upgrade_button()
     assert (outcome.sent, outcome.no_button) == (False, False)
     assert game.taps == []
+
+
+# -- the zoom and the mapped points ------------------------------------------------------
+
+
+def test_a_wheel_turn_looks_twice_and_turns_over_the_middle_of_the_map(window_config):
+    game = rig.Game(zoom=4)
+    assert tapper(window_config, game).zoom(-10).sent
+    assert game.actions == [("screenshot",), ("screenshot",), ("wheel", Point(600, 330), -10)]
+    assert game.zoom == 0
+
+
+def test_only_the_turns_of_the_zoom_out_are_allowed(window_config):
+    game = rig.Game()
+    with pytest.raises(UpgradeError, match="notches"):
+        tapper(window_config, game).zoom(-6)
+    assert game.actions == []
+
+
+def test_no_wheel_turn_while_something_is_selected(window_config):
+    game = rig.Game(state="selected")
+    outcome = tapper(window_config, game).zoom(-10)
+    assert outcome == Outcome(False, "a wall is selected")
+    assert game.wheels == []
+
+
+def test_the_zoom_budget_is_four_turns(window_config):
+    clock = FakeClock()
+    game = rig.Game()
+    tap = tapper(window_config, game, clock)
+    for notches in (-10, 1, -2, -2):
+        clock.advance(KEY_INTERVAL_S)
+        assert tap.zoom(notches).sent
+    clock.advance(KEY_INTERVAL_S)
+    with pytest.raises(UpgradeError, match="budget"):
+        tap.zoom(-2)
+    assert game.wheels == [-10, 1, -2, -2]
+
+
+def test_a_wall_is_tapped_where_this_view_shows_it(window_config):
+    game = rig.Game(view="zr")
+    assert tapper(window_config, game).wall("w1").sent
+    # The point tapped live after a reload (767, 248) lies within a pixel.
+    assert game.taps == [Point(766, 248)]
+    assert game.state == "selected"
+
+
+def test_no_wall_tap_on_a_view_the_probes_do_not_find(window_config):
+    game = rig.Game(view="zin1")
+    outcome = tapper(window_config, game).wall("w1")
+    assert outcome == Outcome(False, "the view is not the zoomed-out village")
+    assert game.taps == []
+
+
+def test_no_wall_tap_when_the_view_moved_between_the_two_looks(window_config):
+    game = rig.Game()
+    game.once = [rig.home(), rig.home(view="zr")]
+    outcome = tapper(window_config, game).wall("w1")
+    assert (outcome.withheld, outcome.why) == (
+        True,
+        "frame B: the view moved between the two looks",
+    )
+    assert game.taps == []
+
+
+def test_a_mapped_point_is_checked_like_a_point_of_the_layout(window_config, monkeypatch):
+    # A view so far down that wall w1 lands in the banner band of a selection.
+    monkeypatch.setattr(UpgradeTapper, "view", lambda self, frame: ViewFit(True, "", 1.0, 0, 300))
+    game = rig.Game()
+    outcome = tapper(window_config, game).wall("w1")
+    assert (outcome.withheld, outcome.why) == (
+        True,
+        "frame B: wall w1 on this view: (759, 526) lies in the banner band of a selection",
+    )
+    assert game.taps == []
+
+
+def test_the_deselect_needs_grass_where_this_view_shows_the_point(window_config):
+    game = rig.Game(state="selected", view="zr")
+    assert tapper(window_config, game).deselect().sent
+    assert game.taps == [Point(957, 450)]
+    assert game.state == "home"

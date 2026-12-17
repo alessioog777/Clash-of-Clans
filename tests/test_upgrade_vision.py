@@ -9,17 +9,16 @@ from cocbot.errors import VisionError
 from cocbot.geometry import Point, Region
 from cocbot.glyphs import read_fraction, read_green_number
 from cocbot.state import Screen
-from cocbot.upgrade_layout import BUILDER_STRIP, PRICE_STRIP, load_layout
+from cocbot.upgrade_layout import BUILDER_STRIP, PRICE_STRIP
+from cocbot.upgrade_view import VIEW_SCALES, ViewFit, view_fit
 from cocbot.upgrade_vision import (
     body_color,
     dialog_verdict,
     eligible_button,
     find_bar_buttons,
     is_grass,
-    view_ok,
     wall_banner,
 )
-from cocbot.vision import TEMPLATES_DIR
 
 CAP = 1_500_000
 
@@ -73,28 +72,67 @@ def test_glyphs_refuse_a_wrong_frame():
 # -- the village and the bar -------------------------------------------------------------
 
 
-def test_the_view_probe_matches_the_default_zoom_only():
-    probe = _probe()
-    for name in ("probe_s5x01", "probe_s5x08", "probe_s5x15"):
-        frame = blank()
-        frames.put(frame, frames.data(f"upgrade/{name}.png"), Point(187, 477))
-        assert view_ok(frame, probe).ok, name
-    frame = blank()
-    # s5x_21 was taken after the camera moved: the probe must not match.
-    frames.put(frame, frames.data("upgrade/probe_s5x21.png"), Point(187, 477))
-    assert not view_ok(frame, probe).ok
-    assert not view_ok(blank(), probe).ok
+def _fit(frame):
+    return view_fit(frame, rig.shipped_upgrade_layout().view_probes)
 
 
-def _probe():
-    layout = frames.shipped_layout()
-    path = frames.REPO_ROOT / "config" / "upgrade.toml"
-    loaded = load_layout(path, TEMPLATES_DIR, layout.collect.safe_region, layout.collect.exclusions)
-    return loaded.view_probe
+@pytest.mark.parametrize(
+    ("view", "scale", "dx", "dy"),
+    [
+        # The reference view, a view zoomed out after a reload, the default view.
+        ("zo2", 1.0, 0.0, 0.0),
+        ("zr", 1.045, 0.3, 27.0),
+        ("s5x01", 1.025, 0.2, 27.0),
+    ],
+)
+def test_the_view_probes_find_the_village_at_its_scale_and_offset(view, scale, dx, dy):
+    fit = _fit(rig.home(view=view))
+    assert fit.ok
+    assert fit.scale == scale
+    assert (round(fit.dx, 1), round(fit.dy, 1)) == (dx, dy)
+    assert fit.score >= 0.8
+
+
+def test_the_mapped_points_of_the_default_view_are_the_ones_measured_there():
+    # Measured on s5x_01 by hand before the zoom-out: wall 763,250, grass 950,448.
+    fit = _fit(rig.home(view="s5x01"))
+    assert fit.map(rig.WALL_POINT) == Point(763, 250)
+    assert fit.map(rig.DESELECT_POINT) == Point(950, 448)
+
+
+def test_a_panned_view_is_found_with_its_offset():
+    frame = frames.village_frame()
+    frames.put(frame, frames.data("upgrade/view_left_zo2.png"), Point(155, 363))
+    frames.put(frame, frames.data("upgrade/view_right_zo2.png"), Point(865, 345))
+    fit = _fit(frame)
+    assert (fit.ok, fit.scale, round(fit.dx), round(fit.dy)) == (True, 1.0, 20, -15)
+    assert fit.map(rig.WALL_POINT) == Point(779, 211)
+
+
+def test_a_zoomed_in_or_empty_view_is_not_found():
+    for frame in (rig.home(view="zin1"), rig.zoomed(3), blank()):
+        fit = _fit(frame)
+        assert (fit.ok, fit.reason) == (False, "the view is not the zoomed-out village")
+
+
+def test_probes_of_two_different_scales_are_not_one_view():
+    # The left scenery of the reference view, the right one of the default view.
+    frame = rig.home(view="zo2")
+    frames.put(frame, frames.data("upgrade/view_right_s5x01.png"), rig.VIEW_RIGHT_AT)
+    assert not _fit(frame).ok
+
+
+def test_one_view_on_two_looks_is_the_same_view():
+    first, second = _fit(rig.home(view="zr")), _fit(rig.home(view="zr", seed=3))
+    assert first.same_view(second)
+    assert not first.same_view(_fit(rig.home(view="zo2")))
+    assert not first.same_view(ViewFit(False))
+    assert VIEW_SCALES == (0.97, 1.08)
 
 
 def test_the_wall_banner_is_seen_on_a_wall_bar_only():
     assert wall_banner(rig.selected()).ok
+    assert wall_banner(rig.selected(view="zr")).ok
     assert not wall_banner(rig.home()).ok
     assert not wall_banner(rig.selected(bar="bar_s5x18")).ok
 
@@ -110,6 +148,17 @@ def test_the_bar_of_a_wall_has_exactly_one_eligible_gold_button():
     assert why == ""
     assert choice.centre == rig.GOLD_BUTTON
     assert body_color(rig.selected(), choice.centre) == "beige"
+
+
+def test_the_bar_of_a_wall_selected_on_the_zoomed_out_village_is_the_same():
+    # Recorded live after a reload, the village zoomed out (scale 1.045): bar and banner
+    # are drawn at the size of the default zoom, at the same place.
+    frame = rig.home(view="zr")
+    frames.put(frame, frames.data("upgrade/bar_zr.png"), Point(280, 515))
+    assert wall_banner(frame).ok
+    choice, why = eligible_button(frame)
+    assert (choice.centre, why) == (rig.GOLD_BUTTON, "")
+    assert _fit(frame).ok
 
 
 def test_a_blue_button_is_never_the_choice():
@@ -134,6 +183,7 @@ def test_a_red_price_is_not_eligible():
 
 def test_the_deselect_point_is_grass_only_on_grass():
     assert is_grass(rig.home(), rig.DESELECT_POINT).ok
+    assert is_grass(rig.home(view="zr"), Point(957, 450)).ok
     assert not is_grass(rig.selected(), Point(652, 603)).ok
     assert not is_grass(blank(), rig.DESELECT_POINT).ok
     assert not is_grass(rig.home(), Point(5, 5)).ok
@@ -236,3 +286,21 @@ def test_the_recorded_dialogs_are_classified_when_the_captures_are_there():
     for path in found:
         frame = frames.cv2.imread(str(path))
         assert frames.shipped_classifier().classify(frame).screen is Screen.UPGRADE_DIALOG
+
+
+def test_the_view_probes_on_the_recorded_frames_when_the_captures_are_there():
+    """Local only: the zoom captures of 2026-12-17 are full frames with names."""
+    expected = {
+        "20261217-012430_zo2": 1.0,
+        "20261217-013346_zr_p1_m2": 1.045,
+        "20261216-234437_s5x_01_after_reload": 1.025,
+        "20261217-012323_zo": 1.075,
+        "20261217-012349_zin1": None,
+        "20261217-012402_zin3": None,
+    }
+    found = {name: frames.REPO_ROOT / "captures" / f"{name}.png" for name in expected}
+    if not all(path.exists() for path in found.values()):
+        pytest.skip("the zoom captures are not on this machine")
+    for name, path in found.items():
+        fit = _fit(frames.cv2.imread(str(path)))
+        assert (fit.scale if fit.ok else None) == expected[name], name

@@ -3,8 +3,8 @@
 Every test returns a small verdict with a reason, so a refusal can be logged and asserted
 exactly. All numbers were measured on the captures of the read-only exploration
 (``captures/20261216-*_s5x_NN_*.png``): s5x_10 (a wall selected, its button bar), s5x_12
-(the wall upgrade dialog), s5x_17 (a list-entry dialog with the blue magic-item confirm),
-s5x_01/08/15 (default zoom) and s5x_21 (zoomed in).
+(the wall upgrade dialog), s5x_17 (a list-entry dialog with the blue magic-item confirm).
+Where the view stands is ``upgrade_view``'s question.
 """
 
 from collections.abc import Sequence
@@ -26,12 +26,9 @@ from cocbot.upgrade_layout import (
     SUPPORTED_RESOURCES,
     TIME_BOX,
     TITLE_BAND,
-    ViewProbe,
 )
 from cocbot.vision import TEMPLATES_DIR, Template, load_template, match_in_region
 
-# The view probe matches the default zoom at 0.95 and more, a zoomed view below 0.1.
-VIEW_MIN_SCORE = 0.92
 # Text and icons of the bar and the dialog: 1.0 where they are, below 0.6 elsewhere.
 TEXT_MIN_SCORE = 0.9
 TEXT_MAX_DIFF = 20.0
@@ -141,7 +138,7 @@ def _found(frame: Frame, name: str, region: Region) -> bool:
     return _score(frame, template(name), region, TEXT_MAX_DIFF)[0] >= TEXT_MIN_SCORE
 
 
-def _clip(region: Region) -> Region | None:
+def clip(region: Region) -> Region | None:
     x0, y0 = max(region.x, 0), max(region.y, 0)
     x1 = min(region.x + region.w, FRAME.width)
     y1 = min(region.y + region.h, FRAME.height)
@@ -153,7 +150,7 @@ def _at(centre: Point, offset: Region) -> Region:
 
 
 def color_share(frame: Frame, region: Region, color: Sequence[int], tolerance: int) -> float:
-    clipped = _clip(region)
+    clipped = clip(region)
     if clipped is None:
         return 0.0
     patch = clipped.crop(frame).astype(np.int16)
@@ -171,14 +168,6 @@ def blue_share(frame: Frame, region: Region) -> float:
     pixels = region.crop(frame).astype(np.int16)
     blue, green, red = pixels[:, :, 0], pixels[:, :, 1], pixels[:, :, 2]
     return float(((blue >= 150) & (blue >= red + 80) & (blue >= green + 30)).mean())
-
-
-def view_ok(frame: Frame, probe: ViewProbe) -> Verdict:
-    """The default zoom: the static scenery of the probe within 3 pixels of its place."""
-    score, _ = _score(frame, probe.template, probe.region, 30.0)
-    if score < VIEW_MIN_SCORE:
-        return Verdict(False, "the view is not the default zoom", score)
-    return Verdict(True, "", score)
 
 
 def wall_banner(frame: Frame) -> Verdict:
@@ -221,7 +210,7 @@ def _peaks(frame: Frame) -> list[Point]:
 
 
 def _icon(frame: Frame, centre: Point) -> str | None:
-    area = _clip(_at(centre, ICON_AREA))
+    area = clip(_at(centre, ICON_AREA))
     if area is None:
         return None
     scores = {}
@@ -237,7 +226,7 @@ def _icon(frame: Frame, centre: Point) -> str | None:
 def _price_red(frame: Frame, centre: Point) -> bool:
     """True unless the price label is clearly white: red (missing resources) or unreadable
     both count."""
-    area = _clip(_at(centre, PRICE_LABEL))
+    area = clip(_at(centre, PRICE_LABEL))
     if area is None:
         return True
     pixels = area.crop(frame).astype(np.int16)
@@ -370,7 +359,7 @@ def single_confirm(frame: Frame) -> bool:
 def is_grass(frame: Frame, point: Point) -> Verdict:
     """A 40x40 patch of plain grass around ``point``: green hue, little variation."""
     region = Region(point.x - GRASS_HALF, point.y - GRASS_HALF, 2 * GRASS_HALF, 2 * GRASS_HALF)
-    clipped = _clip(region)
+    clipped = clip(region)
     if clipped != region:
         return Verdict(False, "the grass patch leaves the frame")
     patch = np.ascontiguousarray(region.crop(frame))

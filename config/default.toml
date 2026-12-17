@@ -187,8 +187,9 @@ dark_elixir_capacity = 0
 [upgrade]
 # `cocbot upgrade` and `cocbot run --upgrade`: spend a full gold storage on one wall
 # upgrade per call, through the wall's button bar and the upgrade dialog. Every tap is
-# checked twice; see README.md. The camera must be at the default zoom.
-# File with the wall points, the deselect point and the view probe (relative to the
+# checked twice; see README.md. Each call first zooms the village out with the mouse
+# wheel, and it stays zoomed out.
+# File with the wall points, the deselect point and the view probes (relative to the
 # project root).
 layout_file = "config/upgrade.toml"
 # Town hall level of the village; it caps the price a wall may cost (the highest wall

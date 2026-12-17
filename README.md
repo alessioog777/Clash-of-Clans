@@ -124,9 +124,9 @@ Village routine:
   every tap the pass also looks for the box itself (a large connected patch of the
   dialogs' fill colour inside the safe region) and taps nothing while there is one
   (`event=collect_blocked`). A kind whose bubble stays after the tap (storage full) is
-  left alone for `village.no_effect_backoff_s`. The map is neither panned nor zoomed: only
-  the default view (the one the game shows after loading) is matched, at another zoom
-  nothing is found and nothing is tapped. `village.collect_enabled = false` turns
+  left alone for `village.no_effect_backoff_s`. Collecting neither pans nor zooms: the
+  bubbles are matched at the size of the default view (after loading); `cocbot upgrade`
+  leaves the village zoomed out (Stage 5), at another zoom nothing is found or tapped. `village.collect_enabled = false` turns
   collecting off.
 
 Language: the village, loading and popup anchors are icons, the counters are digits and
@@ -353,29 +353,31 @@ Not verified live: everything of this stage is tested offline only (models of th
 
 ## Stage 5: `cocbot upgrade` (walls with gold)
 
-`cocbot upgrade` spends a full gold storage on ONE wall upgrade per call, the way the
-read-only exploration did it by hand: tap a wall segment, tap the beige gold "Verbessern"
-button of its bar, check the confirmation dialog, tap its green confirm, prove the payment
-by the gold counter, tap grass to deselect. Off by default in `cocbot run`;
-`cocbot run --upgrade` does one call between the village chores (with `--attack`: chores,
-upgrade, attack).
+`cocbot upgrade` spends a full gold storage on ONE wall upgrade per call: zoom the village
+out, tap a wall segment, tap the beige gold "Verbessern" button of its bar, check the
+confirmation dialog, tap its green confirm, prove the payment by the gold counter, tap
+grass to deselect. Off by default in `cocbot run`; `cocbot run --upgrade` does one call
+between the village chores (with `--attack`: chores, upgrade, attack).
 
-Before using it:
-
-- **Zoom out first.** The routine works only at the default zoom of the village (the view
-  after loading): a view probe (rocks at the lower left, `config/upgrade.toml`) must match
-  on every look, else nothing is tapped. The camera is never moved.
+- **Zoom-out.** When the village checks pass, the wheel turns at (600, 330): -10, +1 (must
+  move the view), -2 (back to where -10 left it), -2 (must not move it); else `aborted`.
+  How far it zooms out depends on where the camera stands (live: the same view from every
+  zoom; after a reload 1.045 times that view, 27 pixels lower), so each look finds the
+  reference view of `config/upgrade.toml` by two view probes (shore rocks, forest edge;
+  scale 0.97..1.08, offset up to 60 pixels) and every map point is mapped onto the view
+  frames A and B both found, then checked again (the default view maps them onto the
+  points once measured there by hand). The village stays zoomed out: collecting still
+  finds bubbles up to 2.5 % smaller (scores 0.81..0.89), at 5 % most are not found.
 - Set `upgrade.town_hall_level` (default 0: `cocbot upgrade` refuses with exit code 2) and
   `farm.gold_capacity` (gold must hold `farm.full_fraction` of it). The level caps the
   price at the highest wall cost of that level in the game data (1,500,000 at town hall
-  12); gold must also be at least that cap.
-- Measure the wall points (`[[wall]]` in `config/upgrade.toml`) at the default zoom; the
-  loader refuses points outside the collect safe region or in a forbidden area. A point
-  whose plain bar shows no gold button on two looks is skipped for the rest of the run.
+  12); gold must also be at least that cap. Wall points (`[[wall]]`) outside the collect
+  safe region or in a forbidden area are refused (loader and each tap); a point whose
+  plain bar shows no gold button on two looks is skipped for the rest of the run.
 
-Every tap: frame A, frame B right before the send, the limiter (2 s per target) and the
-budget of the call (wall 2, gold button 1, confirm 1, dialog X 1, deselect 2, 7 inputs).
-Checked: the village (lit, default zoom, nothing covering it, nothing selected, a free
+Every input: frame A, frame B right before the send, the limiter (2 s per target) and the
+budget of the call (wheel 4, wall 2, gold button 1, confirm 1, dialog X 1, deselect 2, 11
+in all). Checked: the village (lit, zoomed out, nothing covering it or selected, a free
 builder and the gold counter each read twice alike, gold full and at least the cap); the
 bar (the wall banner "Mauer (Level n)", exactly one beige button with the coin icon and a
 white price, no gem; frame B finds it within 3 pixels); the dialog (`upgrade_dialog`, no
@@ -386,30 +388,30 @@ checks; the confirm is sent at most once and never retried); the payment (the go
 drops by exactly the price, two equal reads, within `upgrade.verify_s`). Never tapped:
 anything blue or with a gem, the gold-pass banner, shop, builder counter, gem areas,
 attack, chat, event arrow (forbidden rectangles in `src/cocbot/upgrade_layout.py`), and
-any unexpected screen: that ends the call as `stuck` with a capture in `captures/`. Only
-gold is supported (no elixir dialog was captured).
+any unexpected screen: that ends the call as `stuck` with a capture in `captures/`.
 
 Outcomes: `done`, `skipped` (not full, no builder, no gold button, a passing popup...),
-`dry_run` (`--dry-run` logs the wall tap and stops), `aborted` (a check failed after a
-tap: the dialog is closed with its X and the selection, wall or not, deselected), `stuck`,
-`unverified` (confirm sent, exact gold drop not seen), `not_home` (a wall or other building
-still selected, or off the village). Exit code 0 for the first three, 3 for the rest.
-`--read IMAGE` prints every check for a saved frame; `--wall NAME` uses one point only.
+`dry_run` (`--dry-run` logs the wheel turns and the wall tap and stops; a village not
+zoomed out already is `skipped`), `aborted` (zoom-out not proven, or a check failed after
+a tap: the dialog is closed with its X, the selection deselected), `stuck`, `unverified`
+(confirm sent, exact gold drop not seen), `not_home` (a building still selected, or off the
+village). Exit code 0 for the first three, 3 for the rest. `--read IMAGE` prints every
+check of a saved frame (view, mapped walls, bar, dialog); `--wall NAME` uses one point.
 In `cocbot run --upgrade`, `upgrade.max_upgrades` and `max_upgrades_per_hour` count calls
-that sent the confirm (skipped calls do not), `min_interval_s` spaces all calls; anything
-but `done` or `skipped` stops upgrading for the run (`upgrade_stopped`), and with
-`--dry-run` the first call ends upgrading quietly (`upgrade_dry_run_done`). Every call
-forgets the storage counters. An `upgrade_dialog` met by the supervisor is closed with its
-X (once per run) only with `--upgrade`. Log events: `upgrade_wait why=...`,
-`upgrade_call`, `upgrade_decision` (gold, capacity, cost cap, builders), `upgrade_tap`,
+that sent the confirm, `min_interval_s` spaces all calls; anything but `done` or `skipped`
+stops upgrading for the run (`upgrade_stopped`), with `--dry-run` the first call ends it
+quietly (`upgrade_dry_run_done`). Every call forgets the storage counters. An
+`upgrade_dialog` met by the supervisor is closed with its X (once per run) only with
+`--upgrade`. Log events: `upgrade_wait why=...`, `upgrade_call`, `upgrade_wheel`,
+`upgrade_would_wheel`, `upgrade_zoomed_out`, `upgrade_decision`, `upgrade_tap`,
 `upgrade_would_tap`, `upgrade_tap_withheld`, `upgrade_no_button`, `upgrade_paid`,
 `upgrade_end`, `upgrade_stopped`, `upgrade_stuck`.
 
 Not verified: the price is read only as the GREEN discounted price above a crossed-out old
-price (every captured dialog showed a discount). Without a discount the dialog most likely
-shows it elsewhere: every call then ends `aborted` with `dialog check price_unreadable`
-(no confirm). Never seen yet: a wall dialog at another level or with a red price, a
-builder count below 5, elixir.
+price; without a discount every call ends `aborted` (`price_unreadable`). Never seen: a
+wall dialog at another level or with a red price, fewer than 5 builders, elixir (not
+supported), white bubbles on the zoomed-out village. Only wall point w1 was tapped live
+zoomed out (bar and banner as at the default zoom); w2 and w3 are measured only.
 
 ## Setup
 

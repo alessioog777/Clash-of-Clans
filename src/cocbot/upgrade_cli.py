@@ -15,11 +15,11 @@ from cocbot.screencap import decode_frame
 from cocbot.upgrade import GOES_ON, UpgradeStatus
 from cocbot.upgrade_layout import BUILDER_STRIP
 from cocbot.upgrade_run import UpgradeFiles, load_upgrade_files, make_upgrade
+from cocbot.upgrade_view import view_fit
 from cocbot.upgrade_vision import (
     dialog_verdict,
     eligible_button,
     find_bar_buttons,
-    view_ok,
     wall_banner,
 )
 from cocbot.village import read_resources
@@ -33,10 +33,12 @@ _FINE = GOES_ON | {UpgradeStatus.DRY_RUN}
 def add_parsers(commands: argparse._SubParsersAction) -> None:
     upgrade = commands.add_parser(
         "upgrade",
-        help="spend a full gold storage on one wall upgrade (default zoom of the village only)",
+        help="zoom the village out and spend a full gold storage on one wall upgrade",
     )
     upgrade.add_argument(
-        "--dry-run", action="store_true", help="log the first tap instead of sending it and stop"
+        "--dry-run",
+        action="store_true",
+        help="log the zoom-out and the first tap instead of sending them and stop",
     )
     upgrade.add_argument("--wall", metavar="NAME", help="use only this wall point of the layout")
     upgrade.add_argument(
@@ -57,15 +59,24 @@ def describe(
     """What the routine would see on ``frame``: every check, no input."""
     gold = read_resources(frame, files.village.counters)["gold"]
     builders = read_fraction(frame, BUILDER_STRIP)
-    view = view_ok(frame, files.layout.view_probe)
+    view = view_fit(frame, files.layout.view_probes)
     banner = wall_banner(frame)
+    where = (
+        f"scale {view.scale:.3f}, offset {view.dx:+.1f},{view.dy:+.1f}, score {view.score:.3f}"
+        if view.ok
+        else view.reason
+    )
     lines = [
         f"screen: {classifier.classify(frame).screen.value}",
-        f"view_ok: {_yes(view.ok)} (score {view.score:.3f})",
+        f"view_ok: {_yes(view.ok)} ({where})",
         f"wall banner: {_yes(banner.ok)} (score {banner.score:.3f})",
         f"builders: {'unknown' if builders is None else f'{builders[0]}/{builders[1]}'}",
         f"gold: {'unknown' if gold is None else gold}",
     ]
+    if view.ok:
+        for wall in files.layout.walls:
+            point = view.map(wall.point)
+            lines.append(f"wall {wall.name} on this view: {point.x},{point.y}")
     for button in find_bar_buttons(frame):
         lines.append(
             f"bar button at {button.centre.x},{button.centre.y}: bg={button.bg} "

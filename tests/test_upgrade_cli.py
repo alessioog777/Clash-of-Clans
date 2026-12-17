@@ -136,6 +136,17 @@ def test_read_prints_the_checks_of_a_saved_frame_without_a_device(cfg, tmp_path,
     assert "bar choice: 652,603" in out
 
 
+def test_read_shows_the_view_found_and_where_the_walls_are_on_it(cfg):
+    lines = describe(rig.home(view="zr"), cfg, frames.shipped_classifier(), load_upgrade_files(cfg))
+    assert lines[1] == "view_ok: yes (scale 1.045, offset +0.3,+27.0, score 0.863)"
+    assert "wall w1 on this view: 766,248" in lines
+    lines = describe(
+        rig.home(view="zin1"), cfg, frames.shipped_classifier(), load_upgrade_files(cfg)
+    )
+    assert lines[1] == "view_ok: no (the view is not the zoomed-out village)"
+    assert not any(line.startswith("wall w1") for line in lines)
+
+
 def test_read_of_a_dialog_shows_the_verdict(cfg):
     lines = describe(rig.dialog(), cfg, frames.shipped_classifier(), load_upgrade_files(cfg))
     assert lines[0] == "screen: upgrade_dialog"

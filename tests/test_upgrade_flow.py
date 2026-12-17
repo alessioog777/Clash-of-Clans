@@ -22,6 +22,9 @@ def cfg(window_config):
     return rig.upgrade_config(window_config)
 
 
+ZOOM = ("zoom",) * 4
+
+
 def run(cfg, game, clock=None, **kwargs):
     clock = clock or FakeClock()
     upgrade = rig.make(cfg, game, clock, frames.shipped_classifier(), **kwargs)
@@ -33,7 +36,8 @@ def test_a_full_gold_storage_pays_one_wall_and_the_village_is_left_as_found(cfg)
     upgrade, result = run(cfg, game)
     assert result.status is UpgradeStatus.DONE
     assert (result.price, result.spent, result.wall) == (rig.PRICE, rig.PRICE, "w1")
-    assert result.taps == ("wall", "upgrade_button", "confirm", "deselect")
+    assert result.taps == ZOOM + ("wall", "upgrade_button", "confirm", "deselect")
+    assert game.wheels == [-10, 1, -2, -2]
     assert game.taps == [rig.WALL_POINT, rig.GOLD_BUTTON, CONFIRM_POINT, rig.DESELECT_POINT]
     assert game.gold == rig.CAPACITY - rig.PRICE
     assert game.state == "home"
@@ -60,8 +64,10 @@ def test_dry_run_logs_the_wall_tap_sends_nothing_and_stops(cfg, upgrade_logs):
     game = rig.Game()
     _, result = run(cfg, DryRunDevice(game))
     assert result.status is UpgradeStatus.DRY_RUN
-    assert game.taps == []
+    assert result.taps == ZOOM + ("wall",)
+    assert (game.taps, game.wheels) == ([], [])
     assert "upgrade_would_tap" in caplog.text
+    assert caplog.text.count("upgrade_would_wheel") == 4
     decision = [r.getMessage() for r in caplog.records if "upgrade_decision" in r.getMessage()]
     assert len(decision) == 1
     for part in ("target=wall", "resource=gold", "gold=14000000", "cost_cap=1500000"):
@@ -84,7 +90,7 @@ def test_no_input_without_full_gold_or_a_readable_builder_counter(cfg, change, w
     _, result = run(cfg, game)
     assert result.status is UpgradeStatus.SKIPPED
     assert why in result.reason
-    assert game.taps == []
+    assert (game.taps, game.wheels) == ([], [])
 
 
 def test_no_input_without_a_free_builder(cfg, monkeypatch):
@@ -92,7 +98,7 @@ def test_no_input_without_a_free_builder(cfg, monkeypatch):
     game = rig.Game()
     _, result = run(cfg, game)
     assert (result.status, result.reason) == (UpgradeStatus.SKIPPED, "no free builder")
-    assert game.taps == []
+    assert (game.taps, game.wheels) == ([], [])
 
 
 def test_gold_below_the_cost_cap_is_not_spent(cfg):
@@ -100,7 +106,7 @@ def test_gold_below_the_cost_cap_is_not_spent(cfg):
     _, result = run(cfg, game, cost_cap=rig.CAPACITY + 1)
     assert result.status is UpgradeStatus.SKIPPED
     assert "below the cost cap" in result.reason
-    assert game.taps == []
+    assert (game.taps, game.wheels) == ([], [])
 
 
 def test_an_unset_town_hall_skips_without_looking(cfg):
@@ -118,7 +124,7 @@ def test_a_dimmed_village_gets_no_input(cfg):
         UpgradeStatus.STUCK,
         "the screen is unknown, not the village",
     )
-    assert game.taps == []
+    assert (game.taps, game.wheels) == ([], [])
     assert ("capture", "upgrade_stuck") in game.actions
 
 
@@ -270,8 +276,11 @@ def test_a_red_gold_price_gets_no_button_tap_the_wall_is_deselected_and_marked(c
         return frame
 
     game = rig.Game(frames={"selected": no_button})
-    upgrade, result = run(cfg, game)
-    assert result.status is UpgradeStatus.SKIPPED
+    upgrade, result = run(cfg, game, wall="w1")
+    assert (result.status, result.reason) == (
+        UpgradeStatus.SKIPPED,
+        "wall w1 showed no gold button",
+    )
     assert game.taps == [rig.WALL_POINT, rig.DESELECT_POINT]
     assert upgrade.cursor.dead == {"w1"}
 
@@ -338,11 +347,16 @@ def test_the_gold_marker_round_trips():
 
 TWO_WALLS = """
 frame_size = [1200, 750]
-view_probe = { template = "upgrade/view_probe.png", region = [187, 477, 106, 76] }
-deselect = [950, 448]
+deselect = [941, 419]
+[[view_probe]]
+template = "upgrade/view_left.png"
+at = [195, 438]
+[[view_probe]]
+template = "upgrade/view_right.png"
+at = [905, 420]
 [[wall]]
 name = "w1"
-point = [763, 250]
+point = [759, 226]
 [[wall]]
 name = "w2"
 point = [700, 250]

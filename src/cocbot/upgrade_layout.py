@@ -6,7 +6,11 @@ parts of the upgrade dialog (the gold-pass banner and the blue magic-item confir
 area of the green confirm button. ``check_point`` is asked before every single input.
 
 The layout file adds only what depends on the village: the wall segments to tap, the grass
-point that deselects a building and the view probe that proves the default zoom.
+point that deselects a building and the two view probes that locate the view. Every map
+point of the file is measured on the reference view: the village zoomed out as far as the
+wheel at ``ZOOM_POINT`` takes it (captures/20261217-012839). The routine zooms out first;
+how far that goes depends on where the camera stands, so a call maps each point from the
+reference view to the view it finds (``upgrade_vision.view_fit``) and checks it again.
 """
 
 from collections.abc import Mapping, Sequence
@@ -69,18 +73,30 @@ BUILDER_STRIP = Region(1072, 594, 52, 26)
 # Where a gem may hide in the dialog's lower right part.
 DIALOG_GEM_AREA = Region(555, 600, 585, 105)
 
+# The wheel is turned over the middle of the map, as in a battle.
+ZOOM_POINT = Point(600, 330)
+# One notch zooms by 10 %. Ten notches out reach the limit from the deepest zoom seen
+# (2.6 times the reference view), one in proves the game takes the wheel, two out must
+# bring the view back and two more must not move it.
+ZOOM_OUT_NOTCHES = -10
+ZOOM_IN_NOTCHES = 1
+ZOOM_TEST_NOTCHES = -2
+ZOOM_NOTCHES = (ZOOM_OUT_NOTCHES, ZOOM_IN_NOTCHES, ZOOM_TEST_NOTCHES)
+
 # The only resource of v1: no elixir confirm dialog was ever captured.
 SUPPORTED_RESOURCES = ("gold",)
 _KEYS = {"frame_size", "view_probe", "deselect", "wall"}
 MAX_WALLS = 20
+MIN_PROBE_DISTANCE = 400
 
 
 @dataclass(frozen=True)
 class ViewProbe:
-    """A patch of static scenery that only the default zoom shows at ``region``."""
+    """A patch of static scenery (shore rocks, the forest edge) whose top-left corner lies
+    at ``at`` in the reference view."""
 
     template: Template
-    region: Region
+    at: Point
 
 
 @dataclass(frozen=True)
@@ -92,7 +108,7 @@ class WallPoint:
 @dataclass(frozen=True)
 class UpgradeLayout:
     size: Size
-    view_probe: ViewProbe
+    view_probes: tuple[ViewProbe, ...]
     deselect: Point
     walls: tuple[WallPoint, ...]
 
@@ -133,45 +149,60 @@ def _point(value: object, field: str) -> Point:
     return Point(*value)
 
 
-def check_map_point(
-    field: str, point: Point, safe_region: Region, exclusions: Sequence[Region]
-) -> Point:
-    """A point on the village map: inside the collect safe region, outside every collect
-    exclusion and outside every forbidden rectangle."""
+def map_point_problem(point: Point, safe_region: Region, exclusions: Sequence[Region]) -> str:
+    """ "" for a point that may be tapped on the village map: inside the collect safe
+    region, outside every collect exclusion, the bar and banner of a selection and every
+    forbidden rectangle. Else why not."""
+    where = f"({point.x}, {point.y})"
     if not _inside(point, safe_region):
-        raise _fail(field, f"({point.x}, {point.y}) is outside the safe region {safe_region}")
+        return f"{where} is outside the safe region {safe_region}"
     for index, exclusion in enumerate(exclusions):
         if _inside(point, exclusion):
-            raise _fail(field, f"({point.x}, {point.y}) lies in collect exclusion {index}")
+            return f"{where} lies in collect exclusion {index}"
     # A building's bar and banner open there: a map tap must never land on a bar button.
     for area, region in (("bar row", BAR_ROW), ("banner band", BANNER_BAND)):
         if _inside(point, region):
-            raise _fail(field, f"({point.x}, {point.y}) lies in the {area} of a selection")
+            return f"{where} lies in the {area} of a selection"
     try:
-        check_point(field, point)
+        check_point("map point", point)
     except UpgradeError as exc:
-        raise _fail(field, str(exc)) from exc
+        return str(exc)
+    return ""
+
+
+def check_map_point(
+    field: str, point: Point, safe_region: Region, exclusions: Sequence[Region]
+) -> Point:
+    """``point`` when ``map_point_problem`` finds nothing, else ``UpgradeConfigError``."""
+    problem = map_point_problem(point, safe_region, exclusions)
+    if problem:
+        raise _fail(field, problem)
     return point
 
 
 def _probe(value: object, templates_dir: Path) -> ViewProbe:
-    if not isinstance(value, Mapping) or set(value) != {"template", "region"}:
-        raise _fail("view_probe", "must be a table with exactly 'template' and 'region'")
-    region = value["region"]
-    if type(region) is not list or len(region) != 4 or any(type(v) is not int for v in region):
-        raise _fail("view_probe.region", "must be four integers [x, y, w, h]")
-    box = Region(*region)
+    if not isinstance(value, Mapping) or set(value) != {"template", "at"}:
+        raise _fail("view_probe", "every [[view_probe]] has exactly 'template' and 'at'")
+    at = _point(value["at"], "view_probe.at")
     try:
-        box.require_inside(FRAME)
         template = load_template(
             resolve_template_path(templates_dir, value["template"], "view_probe.template")
         )
+        height, width = template.image.shape[:2]
+        Region(at.x, at.y, width, height).require_inside(FRAME)
     except (ValueError, VisionError) as exc:
         raise _fail("view_probe", str(exc)) from exc
-    height, width = template.image.shape[:2]
-    if width > box.w or height > box.h:
-        raise _fail("view_probe.region", "is smaller than the template")
-    return ViewProbe(template, box)
+    return ViewProbe(template, at)
+
+
+def _probes(value: object, templates_dir: Path) -> tuple[ViewProbe, ...]:
+    # Two probes far apart measure the scale of the view as well as its offset.
+    if type(value) is not list or len(value) != 2:
+        raise _fail("view_probe", "needs exactly two [[view_probe]] entries")
+    probes = tuple(_probe(table, templates_dir) for table in value)
+    if abs(probes[0].at.x - probes[1].at.x) < MIN_PROBE_DISTANCE:
+        raise _fail("view_probe", f"the two probes must lie {MIN_PROBE_DISTANCE} pixels apart")
+    return probes
 
 
 def check_resources(resources: Sequence[str]) -> tuple[str, ...]:
@@ -212,7 +243,7 @@ def load_layout(
         raise _fail("frame_size", str(exc)) from exc
     if frame_size != FRAME:
         raise _fail("frame_size", f"must be [{FRAME.width}, {FRAME.height}], got {frame_size}")
-    probe = _probe(data["view_probe"], templates_dir)
+    probes = _probes(data["view_probe"], templates_dir)
     deselect = check_map_point(
         "deselect", _point(data["deselect"], "deselect"), safe_region, exclusions
     )
@@ -231,4 +262,4 @@ def load_layout(
         field = f"wall {name!r} point"
         point = check_map_point(field, _point(table["point"], field), safe_region, exclusions)
         walls.append(WallPoint(name, point))
-    return UpgradeLayout(FRAME, probe, deselect, tuple(walls))
+    return UpgradeLayout(FRAME, probes, deselect, tuple(walls))

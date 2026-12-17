@@ -2,13 +2,17 @@
 
 The path is the one the read-only exploration saw end to end: tap a wall segment on the
 map, tap the beige gold "Verbessern" button of its bar, check the confirmation dialog,
-tap its green confirm, prove the payment by the gold counter, deselect the wall. The
-camera is never moved, so the default zoom that collecting depends on stays.
+tap its green confirm, prove the payment by the gold counter, deselect the wall. First
+the village is zoomed out with the mouse wheel, and it stays zoomed out afterwards.
 
 Every input goes through ``UpgradeTapper``. The flow (see README.md):
 
-S1  two looks at the village: lit, default zoom, nothing selected or covering it, a free
-    builder and the gold counter read equal on both; gold full and at least the cost cap.
+Z   on the plain village: wheel -10, +1 (must move the view), -2 (must move it back to
+    where -10 left it), -2 (must not move it): the village is zoomed out as far as the
+    wheel takes it. With --dry-run the four turns are logged and not checked.
+S1  two looks at the village: lit, zoomed out (both view probes found at one scale),
+    nothing selected or covering it, a free builder and the gold counter read equal on
+    both; gold full and at least the cost cap.
 I1  wall(name)                      (with --dry-run: logged, and the call ends here)
 S2  the bar: the wall banner and exactly one beige gold button with a white price, no gem.
 I2  upgrade_button()
@@ -27,6 +31,9 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
 
+import numpy as np
+
+from cocbot.attack_layout import view_moved, view_signature
 from cocbot.collect import CollectLayout
 from cocbot.device import Device, sends_input
 from cocbot.farm_config import FarmConfig
@@ -35,7 +42,13 @@ from cocbot.glyphs import read_fraction
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
 from cocbot.upgrade_config import UpgradeConfig
-from cocbot.upgrade_layout import BUILDER_STRIP, UpgradeLayout
+from cocbot.upgrade_layout import (
+    BUILDER_STRIP,
+    ZOOM_IN_NOTCHES,
+    ZOOM_OUT_NOTCHES,
+    ZOOM_TEST_NOTCHES,
+    UpgradeLayout,
+)
 from cocbot.upgrade_tap import ANY, KEY_INTERVAL_S, NOTHING, TOO_SOON, WALL, UpgradeTapper
 from cocbot.upgrade_vision import dialog_verdict, selection, wall_banner
 from cocbot.vision import ScreenClassifier
@@ -44,6 +57,11 @@ log = logging.getLogger("cocbot.upgrade")
 
 # Pause between two looks that must agree, and between two looks while verifying.
 LOOK_S = 0.5
+# The view is at rest when three looks this far apart show the same; it must come to
+# rest within ZOOM_SETTLE_S after a wheel turn.
+REST_S = 0.5
+ZOOM_SETTLE_S = 10.0
+ZOOM_SEQUENCE = (ZOOM_OUT_NOTCHES, ZOOM_IN_NOTCHES, ZOOM_TEST_NOTCHES, ZOOM_TEST_NOTCHES)
 
 GoldReader = Callable[[Frame], int | None]
 # Saves a frame the routine did not expect (``label`` names the moment).
@@ -94,6 +112,10 @@ class _Stuck(Exception):
     """An unknown or unexpected screen: no more input in this call."""
 
 
+class _NotZoomed(Exception):
+    """The zoom-out was not proven: no more input in this call."""
+
+
 class Upgrade:
     def __init__(
         self,
@@ -139,6 +161,8 @@ class Upgrade:
             status, reason = self._flow()
         except _Stuck as exc:
             status, reason = UpgradeStatus.STUCK, str(exc)
+        except _NotZoomed as exc:
+            status, reason = UpgradeStatus.ABORTED, str(exc)
         if status not in (UpgradeStatus.STUCK, UpgradeStatus.DRY_RUN):
             why = self._not_home()
             if why:
@@ -163,7 +187,14 @@ class Upgrade:
         return result
 
     def _flow(self) -> tuple[UpgradeStatus, str]:
-        gold, why = self._village_ready()
+        # Everything but the view first: no wheel turn when no upgrade could start anyway.
+        _, why = self._village_ready(view=False)
+        if why:
+            return UpgradeStatus.SKIPPED, why
+        why = self._zoom_out()
+        if why:
+            return UpgradeStatus.SKIPPED, why
+        gold, why = self._village_ready(view=True)
         if why:
             return UpgradeStatus.SKIPPED, why
         order = [self._forced] if self._forced else self.cursor.order()
@@ -185,10 +216,71 @@ class Upgrade:
             last = f"wall {name} showed no gold button"
         return UpgradeStatus.SKIPPED, last
 
+    # -- Z ---------------------------------------------------------------------------
+
+    def _zoom_out(self) -> str:
+        """Z. "" once the village is proven zoomed out; why not when the village was not
+        plain (no input). ``_NotZoomed`` when a turn did not do what it must."""
+        frame = self.tapper.shot()
+        why = self.tapper.home(frame, selected=NOTHING, view=False)
+        if why:
+            return why
+        if not sends_input(self._device):
+            # Nothing moves on a dry run: the turns are logged, the village is taken as is.
+            for notches in ZOOM_SEQUENCE:
+                self._turn(notches)
+            return ""
+        self._turn(ZOOM_OUT_NOTCHES)
+        out = self._rest()
+        closer = self._rest_after(ZOOM_IN_NOTCHES)
+        if view_moved(out, closer) is not True:
+            raise _NotZoomed("a turn of the mouse wheel (+1) did not move the view")
+        back = self._rest_after(ZOOM_TEST_NOTCHES)
+        if view_moved(closer, back) is not True or view_moved(out, back) is not False:
+            raise _NotZoomed("the wheel did not bring the view back to where -10 left it")
+        last = self._rest_after(ZOOM_TEST_NOTCHES)
+        if view_moved(back, last) is not False:
+            raise _NotZoomed("the village is not known to be zoomed out")
+        log.info(format_event("upgrade_zoomed_out"))
+        return ""
+
+    def _turn(self, notches: int) -> None:
+        outcome = self.tapper.zoom(notches)
+        if outcome.why == TOO_SOON:
+            # The same turn less than the limiter's interval ago: wait for it once.
+            self._sleep(KEY_INTERVAL_S)
+            outcome = self.tapper.zoom(notches)
+        if not outcome.sent:
+            raise _NotZoomed(f"wheel {notches:+d} withheld: {outcome.why}")
+
+    def _rest_after(self, notches: int) -> np.ndarray | None:
+        self._turn(notches)
+        return self._rest()
+
+    def _rest(self) -> np.ndarray | None:
+        """The signature of the view once three looks in a row show the same village."""
+        deadline = self._clock() + ZOOM_SETTLE_S
+        views: list[np.ndarray | None] = []
+        while True:
+            self._sleep(REST_S)
+            frame = self.tapper.shot()
+            screen = self.tapper.screen(frame)
+            if screen is not Screen.VILLAGE:
+                self._stuck(frame, f"while zooming the screen is {screen.value}")
+            views.append(view_signature(frame, self._layout.size))
+            if len(views) >= 3 and not any(
+                view_moved(a, b) is not False
+                for a, b in ((views[-3], views[-2]), (views[-2], views[-1]), (views[-3], views[-1]))
+            ):
+                return views[-1]
+            if self._clock() >= deadline:
+                raise _NotZoomed("the view did not come to rest after a wheel turn")
+
     # -- S1 --------------------------------------------------------------------------
 
-    def _village_ready(self) -> tuple[int, str]:
-        """(gold, "") when an upgrade may start, else (0, why not)."""
+    def _village_ready(self, *, view: bool) -> tuple[int, str]:
+        """(gold, "") when an upgrade may start, else (0, why not). ``view``: the village
+        must also be zoomed out (and the decision is logged)."""
         first = self.tapper.shot()
         self._sleep(LOOK_S)
         second = self.tapper.shot()
@@ -197,7 +289,7 @@ class Upgrade:
             screen = self.tapper.screen(frame)
             if screen is not Screen.VILLAGE:
                 self._stuck(frame, f"the screen is {screen.value}, not the village")
-            why = self.tapper.home(frame, selected=NOTHING)
+            why = self.tapper.home(frame, selected=NOTHING, view=view)
             if why:
                 return 0, why
             reads.append((read_fraction(frame, BUILDER_STRIP), self._read_gold(frame)))
@@ -216,6 +308,8 @@ class Upgrade:
         assert self._cost_cap is not None
         if gold < self._cost_cap:
             return 0, f"gold {gold} is below the cost cap {self._cost_cap}"
+        if not view:
+            return gold, ""
         # The price is known only from the dialog; until then the cap bounds it.
         log.info(
             format_event(

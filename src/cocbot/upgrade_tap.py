@@ -1,8 +1,11 @@
 """The only path from the upgrade routine to ``device.tap``: ``UpgradeTapper``.
 
-Nothing here takes a coordinate from its caller. The caller names a target: a wall point
-of the layout by name, the gold upgrade button of the bar (found here, by template and
-colour), the confirm of the dialog, the dialog's X, the deselect point. For each input the
+Nothing here takes a coordinate from its caller. The caller names a target: a wheel turn
+over ``ZOOM_POINT`` by its notches, a wall point of the layout by name, the gold upgrade
+button of the bar (found here, by template and colour), the confirm of the dialog, the
+dialog's X, the deselect point. Map points are measured on the reference view and mapped
+onto the view both looks find (``upgrade_view.view_fit``, the same on frames A and B),
+then checked again like a point of the layout file. For each input the
 tapper takes frame A and checks it, takes frame B right before the send and checks it
 again, asks the limiter (one input per target every ``KEY_INTERVAL_S``) and the budget of
 the call, checks the point against the forbidden rectangles of ``upgrade_layout``, and
@@ -28,9 +31,13 @@ from cocbot.upgrade_layout import (
     CONFIRM_POINT,
     DIALOG_GEM_AREA,
     DIALOG_X_POINT,
+    ZOOM_NOTCHES,
+    ZOOM_POINT,
     UpgradeLayout,
     check_point,
+    map_point_problem,
 )
+from cocbot.upgrade_view import ViewFit, view_fit
 from cocbot.upgrade_vision import (
     GEM_LIMIT,
     BarButton,
@@ -43,7 +50,6 @@ from cocbot.upgrade_vision import (
     is_grass,
     selection,
     single_confirm,
-    view_ok,
 )
 from cocbot.vision import ScreenClassifier
 
@@ -51,13 +57,14 @@ log = logging.getLogger("cocbot.upgrade")
 
 # Inputs of each kind one call may send, and of all kinds together. Code, not config.
 BUDGETS: Mapping[str, int] = {
+    "zoom": 4,
     "wall": 2,
     "upgrade_button": 1,
     "confirm": 1,
     "dialog_close": 1,
     "deselect": 2,
 }
-MAX_INPUTS = 7
+MAX_INPUTS = 11
 # Minimum time between two inputs on the same target, in seconds.
 KEY_INTERVAL_S = 2.0
 # Frame B must find the bar button this close to where frame A found it.
@@ -115,6 +122,7 @@ class UpgradeTapper:
         self.taps: list[TapRecord] = []
         # True once the confirm was sent: it is never sent again in this call.
         self.committed = False
+        self._fit: tuple[Frame, ViewFit] | None = None
 
     # -- looking ---------------------------------------------------------------------
 
@@ -124,16 +132,23 @@ class UpgradeTapper:
     def screen(self, frame: Frame) -> Screen:
         return self._classifier.classify(frame).screen
 
-    def home(self, frame: Frame, *, selected: str) -> str:
-        """ "" when ``frame`` is the lit village at the default zoom with nothing over it
-        and ``selected`` (NOTHING, WALL or ANY building) selected; else why not."""
+    def view(self, frame: Frame) -> ViewFit:
+        # The fit of the last frame is kept: one look asks for it more than once.
+        if self._fit is None or self._fit[0] is not frame:
+            self._fit = (frame, view_fit(frame, self._layout.view_probes))
+        return self._fit[1]
+
+    def home(self, frame: Frame, *, selected: str, view: bool = True) -> str:
+        """ "" when ``frame`` is the lit village (with ``view``: the zoomed-out village the
+        view probes find) with nothing over it and ``selected`` (NOTHING, WALL or ANY
+        building) selected; else why not."""
         screen = self.screen(frame)
         if screen is not Screen.VILLAGE:
             return f"the screen is {screen.value}"
         if is_dimmed(frame) is not False:
             return "the frame is dimmed"
-        if not view_ok(frame, self._layout.view_probe).ok:
-            return "the view is not the default zoom"
+        if view and not self.view(frame).ok:
+            return "the view is not the zoomed-out village"
         shown = selection(frame)
         if selected == NOTHING and shown:
             return "a wall is selected" if shown == WALL else "a building is selected"
@@ -196,9 +211,13 @@ class UpgradeTapper:
             log.info(format_event("upgrade_tap_withheld", kind=kind, why=TOO_SOON))
             return Outcome(False, TOO_SOON, withheld=True)
         self._used[kind] = self._used.get(kind, 0) + 1
-        self._device.tap(point)
+        if kind == "zoom":
+            self._device.wheel(point, int(target))
+        else:
+            self._device.tap(point)
         self.taps.append(TapRecord(kind, target, point, screen, now))
-        event = "upgrade_tap" if sends_input(self._device) else "upgrade_would_tap"
+        verb = "wheel" if kind == "zoom" else "tap"
+        event = f"upgrade_{verb}" if sends_input(self._device) else f"upgrade_would_{verb}"
         log.info(
             format_event(event, kind=kind, target=target, x=point.x, y=point.y, screen=screen.value)
         )
@@ -211,13 +230,44 @@ class UpgradeTapper:
 
     # -- the targets -----------------------------------------------------------------
 
-    def wall(self, name: str) -> Outcome:
-        """Tap wall point ``name`` of the layout on the plain village."""
-        point = check_point(f"wall {name}", self._layout.wall(name).point)
-        why = self.home(self.shot(), selected=NOTHING)
+    def zoom(self, notches: int) -> Outcome:
+        """Turn the wheel by ``notches`` over the plain village (any zoom)."""
+        if notches not in ZOOM_NOTCHES:
+            raise UpgradeError(f"zoom: {notches} notches is not a turn of the zoom-out")
+        point = check_point("zoom", ZOOM_POINT)
+        why = self.home(self.shot(), selected=NOTHING, view=False)
         if why:
             return Outcome(False, why)
-        why = self.home(self.shot(), selected=NOTHING)
+        why = self.home(self.shot(), selected=NOTHING, view=False)
+        if why:
+            return self._withheld("zoom", why)
+        return self._send("zoom", f"{notches:+d}", point, Screen.VILLAGE)
+
+    def _mapped(self, name: str, point: Point, fits: tuple[ViewFit, ViewFit]) -> tuple[Point, str]:
+        """``point`` of the reference view on the view both looks found, or why not."""
+        first, second = fits
+        if not first.same_view(second):
+            return point, "the view moved between the two looks"
+        mapped = second.map(point)
+        problem = map_point_problem(mapped, self._collect.safe_region, self._collect.exclusions)
+        if problem:
+            return mapped, f"{name} on this view: {problem}"
+        return check_point(name, mapped), ""
+
+    def _look(self, selected: str) -> tuple[Frame, str, ViewFit]:
+        frame = self.shot()
+        return frame, self.home(frame, selected=selected), self.view(frame)
+
+    def wall(self, name: str) -> Outcome:
+        """Tap wall point ``name`` of the layout, mapped onto the view, on the plain village."""
+        reference = check_point(f"wall {name}", self._layout.wall(name).point)
+        _, why, first = self._look(NOTHING)
+        if why:
+            return Outcome(False, why)
+        _, why, second = self._look(NOTHING)
+        if why:
+            return self._withheld("wall", why)
+        point, why = self._mapped(f"wall {name}", reference, (first, second))
         if why:
             return self._withheld("wall", why)
         return self._send("wall", name, point, Screen.VILLAGE)
@@ -289,21 +339,23 @@ class UpgradeTapper:
             return self._withheld("dialog_close", why)
         return self._send("dialog_close", "x", point, Screen.UPGRADE_DIALOG)
 
-    def _grass(self, frame: Frame, selected: str) -> str:
-        why = self.home(frame, selected=selected)
-        if why:
-            return why
-        verdict = is_grass(frame, self._layout.deselect)
-        return "" if verdict.ok else verdict.reason
-
     def deselect(self, *, selected: str = WALL) -> Outcome:
-        """Tap the grass point of the layout while a wall (``ANY``: any building) is
-        selected."""
-        point = check_point("deselect", self._layout.deselect)
-        why = self._grass(self.shot(), selected)
+        """Tap the grass point of the layout, mapped onto the view, while a wall (``ANY``:
+        any building) is selected; the mapped point must show grass on both looks."""
+        reference = check_point("deselect", self._layout.deselect)
+        frame, why, first = self._look(selected)
+        if not why:
+            grass = is_grass(frame, first.map(reference))
+            why = "" if grass.ok else grass.reason
         if why:
             return Outcome(False, why)
-        why = self._grass(self.shot(), selected)
+        frame, why, second = self._look(selected)
+        point = reference
+        if not why:
+            point, why = self._mapped("deselect", reference, (first, second))
+        if not why:
+            grass = is_grass(frame, point)
+            why = "" if grass.ok else grass.reason
         if why:
             return self._withheld("deselect", why)
         return self._send("deselect", "grass", point, Screen.VILLAGE)
