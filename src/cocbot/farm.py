@@ -16,8 +16,11 @@ when one is due:
   counter was not read yet means: wait. Every attack forgets the storage values, so the
   next one waits until the village has confirmed new ones (two equal reads).
 
-The attack keeps its own tapper, budgets and screen checks; this module never taps. Any
-outcome other than ``done`` or ``skipped`` stops farming for the rest of the run. After an
+The attack keeps its own tapper, budgets and screen checks; this module never taps. A
+search that accepted no village (``no_target``) waits for the next interval like any
+other attack; ``MAX_NO_TARGETS`` of them in a row stop farming (every search costs gold,
+and a loot reader that reads nothing would search forever). Any other outcome than
+``done``, ``skipped`` or ``no_target`` stops farming for the rest of the run. After an
 attack a fresh frame must show the village; otherwise farming stops too and the
 supervisor deals with the screen on its next tick as with any other.
 """
@@ -41,6 +44,8 @@ log = logging.getLogger("cocbot.farm")
 HOUR_S = 3600.0
 # Outcomes after which farming goes on.
 _GOES_ON = (AttackStatus.DONE, AttackStatus.SKIPPED)
+# This many searches in a row without an accepted village stop farming.
+MAX_NO_TARGETS = 3
 
 # Makes one attack on a device: ``cocbot run`` builds an ``attack.Attack`` for it.
 AttackStarter = Callable[[Device], AttackResult]
@@ -80,6 +85,8 @@ class Farm:
         # Why farming stopped for this run; None while it goes on.
         self.stopped: str | None = None
         self._waiting: str | None = None
+        # Searches in a row that accepted no village.
+        self.no_targets = 0
 
     def handle(self, ctx: TickContext) -> None:
         self._village(ctx)
@@ -137,7 +144,14 @@ class Farm:
                 reason=result.reason or "-",
             )
         )
-        if result.status not in _GOES_ON:
+        if result.status is AttackStatus.NO_TARGET:
+            self.no_targets += 1
+            if self.no_targets >= MAX_NO_TARGETS:
+                self._stop(f"{self.no_targets} searches in a row accepted no village")
+                return
+        elif result.status in _GOES_ON:
+            self.no_targets = 0
+        else:
             self._stop(f"attack status {result.status.value}: {result.reason or '-'}")
             return
         self._verify_home(ctx)

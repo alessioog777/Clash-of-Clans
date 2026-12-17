@@ -339,7 +339,8 @@ shows fewer than `farm.min_troops` troop units (spells, heroes and siege machine
 counted) is ended before anything is deployed, which is free (the search fee is spent);
 that attack counts as `skipped` and farming goes on after the next interval.
 
-Any other outcome than `done` or `skipped` (`aborted`, `no_target`, `dry_run`, an error,
+A search that accepts no village (`no_target`) also waits for the next interval; three in
+a row stop farming. Any other outcome (`aborted`, `dry_run`, an error,
 Ctrl+C) stops farming for the rest of the run (`event=farm_stopped ...`); the village
 chores and the watchdog go on. After every attack a fresh frame must show the village,
 else farming stops as well and the supervisor treats the screen as on any other tick. The
