@@ -77,19 +77,23 @@ def _is_slash(patch: np.ndarray) -> bool:
     return bool(scores[0] >= MIN_SCORE and scores[0] - scores[1:].max() >= MIN_MARGIN)
 
 
-def read_fraction(frame: Frame, region: Region) -> tuple[int, int] | None:
+def read_fraction(
+    frame: Frame, region: Region, scale: float = FRACTION_SCALE
+) -> tuple[int, int] | None:
     """Read "F/T" (one digit each) in ``region`` of ``frame``; None when unsure.
 
     Exactly three glyphs, none touching the strip's border: a digit, the slash and a
     digit, on one baseline and close together, with ``0 <= F <= T <= MAX_BUILDERS``.
+    ``scale`` brings the digits to the size of the counter templates (the builders tab
+    of the builder menu draws them smaller than the village does).
     """
     crop = _require(frame, region)
     strip = cv2.resize(
         np.ascontiguousarray(crop),
         None,
-        fx=FRACTION_SCALE,
-        fy=FRACTION_SCALE,
-        interpolation=cv2.INTER_AREA,
+        fx=scale,
+        fy=scale,
+        interpolation=cv2.INTER_AREA if scale < 1 else cv2.INTER_CUBIC,
     )
     glyphs = _candidates(strip)
     if len(glyphs) != 3 or any(glyph.edge for glyph in glyphs):

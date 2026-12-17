@@ -10,7 +10,7 @@
 # Screen keys:
 #   id        loading, village, attack_menu, army_window, attack_search, scout, battle,
 #             battle_active, reward_popup, battle_result, notification_popup, star_bonus, bonus_chest,
-#             chest_reward, disconnected, popup, system_dialog, upgrade_dialog
+#             chest_reward, disconnected, popup, system_dialog, upgrade_dialog, builder_menu
 #   priority  0..100, default 0
 #   tap       [x, y]: the one safe button that leaves the screen (optional)
 #   tap_anchor  instead of `tap`: name of a template anchor of this screen; the button is
@@ -131,6 +131,43 @@ priority = 4
   region = [985, 615, 150, 40]
   threshold = 0.9
   max_diff = 20
+
+# The builder menu ("Gebäude und Helden"): a panel at the right edge (x >= 808) with the
+# list of upgrades. The anchors are its red X, its title, the filter button and the
+# builder face of the active builders tab, all inside the panel. max_diff makes it a lit
+# check: a popup over the menu dims the panel (difference 60 and more), a dialog over it
+# hides the title. Below the upgrade dialog (which opens over the menu) and every window.
+[[screen]]
+id = "builder_menu"
+priority = 3
+
+  [[screen.anchor]]
+  name = "close_x"
+  template = "menu/close_x.png"
+  region = [1150, 3, 50, 48]
+  threshold = 0.9
+  max_diff = 15
+
+  [[screen.anchor]]
+  name = "title"
+  template = "menu/title_de.png"
+  region = [893, 7, 218, 40]
+  threshold = 0.9
+  max_diff = 15
+
+  [[screen.anchor]]
+  name = "filter"
+  template = "menu/filter.png"
+  region = [826, 6, 46, 40]
+  threshold = 0.9
+  max_diff = 15
+
+  [[screen.anchor]]
+  name = "builders_tab"
+  template = "menu/tab_builders.png"
+  region = [830, 660, 47, 50]
+  threshold = 0.9
+  max_diff = 15
 
 # Any dialog of the game's standard style: a dark box in the middle of the frame. Only its
 # left and right padding are checked, so the text and the buttons do not matter. The bot

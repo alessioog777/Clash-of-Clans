@@ -51,6 +51,7 @@ def test_committed_screens_file_is_for_the_window_backend_only(default_data):
         "loading",
         "popup",
         "upgrade_dialog",
+        "builder_menu",
         "system_dialog",
         "disconnected",
         "attack_menu",

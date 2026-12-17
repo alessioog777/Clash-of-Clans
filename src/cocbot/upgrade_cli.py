@@ -1,5 +1,5 @@
-"""The command ``cocbot upgrade``: one wall upgrade with gold or elixir, or ``--read`` a
-saved frame."""
+"""The command ``cocbot upgrade``: one wall upgrade with gold or elixir, ``--read`` a
+saved frame, or ``--read-menu`` saved frames of the builder menu."""
 
 import argparse
 import contextlib
@@ -15,6 +15,7 @@ from cocbot.handlers import DryRunDevice
 from cocbot.screencap import decode_frame
 from cocbot.upgrade import GOES_ON, UpgradeStatus
 from cocbot.upgrade_layout import BUILDER_STRIP, SUPPORTED_RESOURCES
+from cocbot.upgrade_menu_cli import read_menu_files
 from cocbot.upgrade_run import (
     UpgradeFiles,
     load_upgrade_files,
@@ -57,6 +58,13 @@ def add_parsers(commands: argparse._SubParsersAction) -> None:
         type=Path,
         metavar="IMAGE",
         help="print the checks of a saved frame (view, banner, bar, dialog); sends nothing",
+    )
+    upgrade.add_argument(
+        "--read-menu",
+        type=Path,
+        nargs="+",
+        metavar="IMAGE",
+        help="print the rows of saved builder-menu frames and their union; sends nothing",
     )
 
 
@@ -128,6 +136,10 @@ def cmd_upgrade(
     sleep: Callable[[float], None],
     clock: Callable[[], float],
 ) -> int:
+    read_menu = getattr(args, "read_menu", None)
+    if read_menu:
+        print("\n".join(read_menu_files(read_menu, config.size, classifier)))
+        return 0
     files = load_upgrade_files(config)
     if args.read is not None:
         try:

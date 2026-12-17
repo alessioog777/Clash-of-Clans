@@ -6,6 +6,7 @@ from dataclasses import replace
 
 import cv2
 import frames
+import menu_rig
 import pytest
 import upgrade_rig as rig
 from fakes import FakeClock
@@ -19,7 +20,14 @@ from cocbot.upgrade_run import load_upgrade_files
 
 def args(**values) -> argparse.Namespace:
     return argparse.Namespace(
-        **{"dry_run": False, "wall": None, "read": None, "resource": None, **values}
+        **{
+            "dry_run": False,
+            "wall": None,
+            "read": None,
+            "read_menu": None,
+            "resource": None,
+            **values,
+        }
     )
 
 
@@ -164,3 +172,46 @@ def test_read_without_a_town_hall_does_not_judge_the_dialog(cfg):
 def test_read_of_a_missing_file_is_an_input_error(cfg, tmp_path):
     with pytest.raises(InputError, match="cannot read image"):
         call(cfg, args(read=tmp_path / "missing.png"))
+
+
+def test_read_menu_prints_the_rows_and_the_union_without_a_device(cfg, tmp_path, capsys):
+    paths = []
+    for name in ("menu_c1_top", "menu_c4_p1", "menu_c4_p2", "menu_c4_p3", "menu_c4_p4"):
+        paths.append(tmp_path / f"{name}.png")
+        cv2.imwrite(str(paths[-1]), menu_rig.panel(name))
+    code, connected = call(cfg, args(read_menu=paths))
+    assert (code, connected) == (0, [])
+    out = capsys.readouterr().out.splitlines()
+    assert out[:4] == [
+        "== menu_c1_top.png",
+        "screen: builder_menu",
+        "builders: 5/5",
+        " 55- 87 header",
+    ]
+    assert (
+        " 89-146 hero bogenschuetzen_koenigin count=1 badge=49 price=41000 dark "
+        "sale=yes busy=False locked=False gem=no"
+    ) in out
+    union = out.index("== union of 5 pages: complete")
+    assert len(out) - union - 1 == 20
+    assert out[-1].endswith(
+        "town_hall rathaus count=1 badge=- price=4500000 coin "
+        "sale=yes busy=False locked=False gem=no th_level=13"
+    )
+
+
+def test_read_menu_of_a_village_says_the_menu_is_not_open(cfg, tmp_path, capsys):
+    path = tmp_path / "village.png"
+    cv2.imwrite(str(path), rig.selected())
+    assert call(cfg, args(read_menu=[path]))[0] == 0
+    out = capsys.readouterr().out.splitlines()
+    assert out == [
+        "== village.png",
+        "screen: village",
+        "builder menu: not open (or dimmed or covered)",
+    ]
+
+
+def test_the_parser_takes_several_menu_frames():
+    parsed = cli.build_parser().parse_args(["upgrade", "--read-menu", "a.png", "b.png"])
+    assert [path.name for path in parsed.read_menu] == ["a.png", "b.png"]
