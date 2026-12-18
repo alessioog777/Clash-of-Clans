@@ -19,6 +19,7 @@ from cocplan.builder_base import (
     BuilderBasePriority,
     advise_builder_base,
 )
+from cocplan.daily_report import format_daily_report_de, report_from_file
 from cocplan.research import (
     EquipmentStep,
     PetStep,
@@ -356,6 +357,21 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Maschinenlesbare JSON-Ausgabe",
     )
+
+    rep = sub.add_parser("report", help="Tagesbericht aus einer cocbot-Logdatei erstellen")
+    rep.add_argument("logfile", help="Pfad zur Bot-Logdatei")
+    rep.add_argument(
+        "--hang-minutes",
+        type=float,
+        default=15.0,
+        help="Schwelle in Minuten für Hinweis auf Hänger (Standard: 15)",
+    )
+    rep.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Maschinenlesbare JSON-Ausgabe",
+    )
     return parser
 
 
@@ -401,6 +417,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                     pet_house_busy=args.pet_house_busy,
                 )
             )
+        return 0
+    if args.command == "report":
+        report = report_from_file(
+            args.logfile,
+            hang_threshold_seconds=args.hang_minutes * 60.0,
+        )
+        if args.as_json:
+            print(report.to_json())
+        else:
+            print(format_daily_report_de(report))
         return 0
     return 1
 
