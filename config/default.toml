@@ -212,6 +212,39 @@ after_tap_s = 1.0
 # paid must drop by exactly the price), in seconds.
 verify_s = 6.0
 
+[upgrade.menu]
+# Upgrades chosen from the builder menu ("Gebäude und Helden"), opened at the builder face
+# above "5/5". OFF by default; walls keep their own path either way.
+enabled = false
+# Read the whole list, choose, log `menu_decision` and close the menu: never tap an entry.
+decide_only = true
+# The priority groups and their order (relative to the project root).
+priority_file = "config/upgrade_priority.toml"
+# Purchases through the menu per sliding hour and per run. Until `supervised = true`
+# (a purchase through the menu was watched to its end) at most 2 per run.
+menu_max_per_hour = 3
+menu_max_total = 2
+supervised = false
+# A list that offered nothing is reopened after this long at the latest, in seconds.
+menu_retry_s = 21600
+# Heroes; one is a candidate only while fewer hero rows than this are busy or unknown.
+heroes = true
+heroes_max_busy = 1
+# "Neu" rows of the list (placed and confirmed with the green check), and the free
+# (GRATIS) ones among them: off until one placement was watched.
+new_buildings = false
+new_free = false
+# Walls from the menu (the wall points of `layout_file` stay the wall path).
+menu_walls = false
+# The town hall, once, only when nothing but walls or busy rows is left; needs
+# `supervised = true` and a price ceiling (0 = never).
+town_hall = false
+town_hall_max_price = 0
+# Kept in each storage (a price must fit in what is above it).
+reserve_gold = 0
+reserve_elixir = 0
+reserve_dark = 0
+
 [logging]
 # Log level for the log file and the console: DEBUG, INFO, WARNING or ERROR.
 level = "INFO"

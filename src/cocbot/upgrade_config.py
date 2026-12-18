@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Protocol
 
 from cocbot.errors import ConfigError, UpgradeConfigError
+from cocbot.upgrade_menu_config import MenuConfig, MenuSectionReader, parse_menu
 
 # The town hall levels the game data knows about are checked when the cap is computed.
 MAX_TOWN_HALL = 20
@@ -37,6 +38,8 @@ class UpgradeConfig:
     after_tap_s: float
     # How long the routine looks for the paid upgrade after the confirm, in seconds.
     verify_s: float
+    # ``[upgrade.menu]``: upgrades chosen from the builder menu (off by default).
+    menu: MenuConfig
 
 
 class SectionReader(Protocol):
@@ -49,6 +52,8 @@ class SectionReader(Protocol):
     def number(self, key: str, low: float, high: float, *, low_open: bool = False) -> float: ...
 
     def string_list(self, key: str) -> tuple[str, ...]: ...
+
+    def table(self, key: str, cls: type) -> MenuSectionReader: ...
 
 
 def parse_upgrade(section: SectionReader) -> UpgradeConfig:
@@ -69,6 +74,7 @@ def parse_upgrade(section: SectionReader) -> UpgradeConfig:
             min_interval_s=section.number("min_interval_s", 0, 86400),
             after_tap_s=section.number("after_tap_s", 0.2, 10),
             verify_s=section.number("verify_s", 1, 60),
+            menu=parse_menu(section.table("menu", MenuConfig)),
         )
     except UpgradeConfigError:
         raise

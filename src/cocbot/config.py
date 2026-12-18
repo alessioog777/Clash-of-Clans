@@ -249,6 +249,10 @@ class _Section:
                 raise self._fail(key, "must contain only non-empty strings")
         return tuple(value)
 
+    def table(self, key: str, cls: type) -> "_Section":
+        """The nested table ``key``, read with the keys of ``cls``."""
+        return _Section(f"{self._name}.{key}", self._table[key], cls, self._root)
+
 
 def _parse_bot(section: _Section) -> BotConfig:
     backend = section.string("backend")
