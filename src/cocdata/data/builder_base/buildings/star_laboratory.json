@@ -1,0 +1,96 @@
+{
+  "id": "star_laboratory",
+  "name": "Star Laboratory",
+  "name_de": "Sternenlabor",
+  "name_de_verified": true,
+  "category": "army",
+  "footprint": [
+    4,
+    4
+  ],
+  "source": "https://clashofclans.fandom.com/wiki/Star_Laboratory",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 1000,
+      "resource": "builder_elixir",
+      "build_time_seconds": 0,
+      "hitpoints": 650,
+      "builder_hall_required": 2
+    },
+    {
+      "level": 2,
+      "cost": 15000,
+      "resource": "builder_elixir",
+      "build_time_seconds": 600,
+      "hitpoints": 800,
+      "builder_hall_required": 2
+    },
+    {
+      "level": 3,
+      "cost": 50000,
+      "resource": "builder_elixir",
+      "build_time_seconds": 1800,
+      "hitpoints": 975,
+      "builder_hall_required": 3
+    },
+    {
+      "level": 4,
+      "cost": 300000,
+      "resource": "builder_elixir",
+      "build_time_seconds": 28800,
+      "hitpoints": 1150,
+      "builder_hall_required": 4
+    },
+    {
+      "level": 5,
+      "cost": 700000,
+      "resource": "builder_elixir",
+      "build_time_seconds": 43200,
+      "hitpoints": 1350,
+      "builder_hall_required": 5
+    },
+    {
+      "level": 6,
+      "cost": 1000000,
+      "resource": "builder_elixir",
+      "build_time_seconds": 172800,
+      "hitpoints": 1600,
+      "builder_hall_required": 6
+    },
+    {
+      "level": 7,
+      "cost": 2000000,
+      "resource": "builder_elixir",
+      "build_time_seconds": 345600,
+      "hitpoints": 1850,
+      "builder_hall_required": 7
+    },
+    {
+      "level": 8,
+      "cost": 3000000,
+      "resource": "builder_elixir",
+      "build_time_seconds": 518400,
+      "hitpoints": 2150,
+      "builder_hall_required": 8
+    },
+    {
+      "level": 9,
+      "cost": 4000000,
+      "resource": "builder_elixir",
+      "build_time_seconds": 691200,
+      "hitpoints": 2450,
+      "builder_hall_required": 9
+    },
+    {
+      "level": 10,
+      "cost": 5000000,
+      "resource": "builder_elixir",
+      "build_time_seconds": 864000,
+      "hitpoints": 2750,
+      "builder_hall_required": 10
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Sternenlabor"
+}

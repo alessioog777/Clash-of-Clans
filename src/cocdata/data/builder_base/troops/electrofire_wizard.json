@@ -1,0 +1,58 @@
+{
+  "id": "electrofire_wizard",
+  "name": "Electrofire Wizard",
+  "name_de": "Elektrofeuermagier",
+  "name_de_verified": true,
+  "spring_weight": 14,
+  "movement_speed": 22,
+  "range_tiles": 3.5,
+  "target_type": "ground_and_air",
+  "attack_speed_seconds": 0.128,
+  "builder_barracks_required": 12,
+  "unlock_level": 17,
+  "source": "https://clashofclans.fandom.com/wiki/Electrofire_Wizard",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 17,
+      "hitpoints": 1100,
+      "dps": 220.0,
+      "units_per_camp": 1,
+      "research_cost": 0,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 0,
+      "star_laboratory_required": 0
+    },
+    {
+      "level": 18,
+      "hitpoints": 1100,
+      "dps": 220.0,
+      "units_per_camp": 1,
+      "research_cost": 4400000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 518400,
+      "star_laboratory_required": 10
+    },
+    {
+      "level": 19,
+      "hitpoints": 1210,
+      "dps": 252.0,
+      "units_per_camp": 1,
+      "research_cost": 5400000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 561600,
+      "star_laboratory_required": 10
+    },
+    {
+      "level": 20,
+      "hitpoints": 1210,
+      "dps": 252.0,
+      "units_per_camp": 1,
+      "research_cost": 5800000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 561600,
+      "star_laboratory_required": 10
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Elektrofeuermagier"
+}

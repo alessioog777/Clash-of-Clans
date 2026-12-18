@@ -1,0 +1,218 @@
+{
+  "id": "sneaky_archer",
+  "name": "Sneaky Archer",
+  "name_de": "Schleichschütze",
+  "name_de_verified": true,
+  "spring_weight": 3,
+  "movement_speed": 29,
+  "range_tiles": 3.5,
+  "target_type": "ground_and_air",
+  "attack_speed_seconds": 1.0,
+  "builder_barracks_required": 2,
+  "unlock_level": 1,
+  "source": "https://clashofclans.fandom.com/wiki/Sneaky_Archer/Builder_Base",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "hitpoints": 196,
+      "dps": 60.0,
+      "units_per_camp": 3,
+      "research_cost": 0,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 0,
+      "star_laboratory_required": 0
+    },
+    {
+      "level": 2,
+      "hitpoints": 196,
+      "dps": 60.0,
+      "units_per_camp": 3,
+      "research_cost": 5000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 180,
+      "star_laboratory_required": 1
+    },
+    {
+      "level": 3,
+      "hitpoints": 216,
+      "dps": 66.0,
+      "units_per_camp": 3,
+      "research_cost": 8000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 600,
+      "star_laboratory_required": 2
+    },
+    {
+      "level": 4,
+      "hitpoints": 216,
+      "dps": 66.0,
+      "units_per_camp": 3,
+      "research_cost": 12000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 1800,
+      "star_laboratory_required": 2
+    },
+    {
+      "level": 5,
+      "hitpoints": 237,
+      "dps": 72.0,
+      "units_per_camp": 3,
+      "research_cost": 100000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 21600,
+      "star_laboratory_required": 3
+    },
+    {
+      "level": 6,
+      "hitpoints": 237,
+      "dps": 72.0,
+      "units_per_camp": 3,
+      "research_cost": 200000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 39600,
+      "star_laboratory_required": 3
+    },
+    {
+      "level": 7,
+      "hitpoints": 261,
+      "dps": 79.0,
+      "units_per_camp": 3,
+      "research_cost": 320000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 57600,
+      "star_laboratory_required": 4
+    },
+    {
+      "level": 8,
+      "hitpoints": 261,
+      "dps": 79.0,
+      "units_per_camp": 3,
+      "research_cost": 350000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 75600,
+      "star_laboratory_required": 4
+    },
+    {
+      "level": 9,
+      "hitpoints": 287,
+      "dps": 86.0,
+      "units_per_camp": 3,
+      "research_cost": 800000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 86400,
+      "star_laboratory_required": 5
+    },
+    {
+      "level": 10,
+      "hitpoints": 287,
+      "dps": 86.0,
+      "units_per_camp": 4,
+      "research_cost": 1000000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 129600,
+      "star_laboratory_required": 5
+    },
+    {
+      "level": 11,
+      "hitpoints": 316,
+      "dps": 95.0,
+      "units_per_camp": 4,
+      "research_cost": 1100000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 172800,
+      "star_laboratory_required": 6
+    },
+    {
+      "level": 12,
+      "hitpoints": 316,
+      "dps": 95.0,
+      "units_per_camp": 4,
+      "research_cost": 1300000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 216000,
+      "star_laboratory_required": 6
+    },
+    {
+      "level": 13,
+      "hitpoints": 347,
+      "dps": 104.0,
+      "units_per_camp": 4,
+      "research_cost": 2100000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 302400,
+      "star_laboratory_required": 7
+    },
+    {
+      "level": 14,
+      "hitpoints": 347,
+      "dps": 104.0,
+      "units_per_camp": 4,
+      "research_cost": 2300000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 388800,
+      "star_laboratory_required": 7
+    },
+    {
+      "level": 15,
+      "hitpoints": 382,
+      "dps": 112.0,
+      "units_per_camp": 4,
+      "research_cost": 3100000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 475200,
+      "star_laboratory_required": 8
+    },
+    {
+      "level": 16,
+      "hitpoints": 382,
+      "dps": 112.0,
+      "units_per_camp": 4,
+      "research_cost": 3300000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 475200,
+      "star_laboratory_required": 8
+    },
+    {
+      "level": 17,
+      "hitpoints": 420,
+      "dps": 119.0,
+      "units_per_camp": 4,
+      "research_cost": 3900000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 518400,
+      "star_laboratory_required": 9
+    },
+    {
+      "level": 18,
+      "hitpoints": 420,
+      "dps": 119.0,
+      "units_per_camp": 4,
+      "research_cost": 4100000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 518400,
+      "star_laboratory_required": 9
+    },
+    {
+      "level": 19,
+      "hitpoints": 462,
+      "dps": 125.0,
+      "units_per_camp": 4,
+      "research_cost": 4700000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 561600,
+      "star_laboratory_required": 10
+    },
+    {
+      "level": 20,
+      "hitpoints": 462,
+      "dps": 125.0,
+      "units_per_camp": 4,
+      "research_cost": 5300000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 561600,
+      "star_laboratory_required": 10
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Schleichschütze"
+}
