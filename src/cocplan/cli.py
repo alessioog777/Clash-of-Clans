@@ -19,6 +19,14 @@ from cocplan.builder_base import (
     BuilderBasePriority,
     advise_builder_base,
 )
+from cocplan.research import (
+    EquipmentStep,
+    PetStep,
+    ResearchStep,
+    next_equipment,
+    next_pet,
+    next_research,
+)
 
 _RESOURCE_DE: dict[str, str] = {
     "gold": "Gold",
@@ -65,6 +73,12 @@ def format_advice_de(
     profile: AccountProfile,
     advice: Advice,
     bb_advice: BuilderBaseAdvice | None = None,
+    *,
+    research_steps: Sequence[ResearchStep] | None = None,
+    equipment_steps: Sequence[EquipmentStep] | None = None,
+    pet_steps: Sequence[PetStep] | None = None,
+    lab_busy: bool = False,
+    pet_house_busy: bool = False,
 ) -> str:
     """Render a German human-readable report (with English in-game entity names)."""
     lines: list[str] = []
@@ -215,6 +229,78 @@ def format_advice_de(
                 )
                 lines.append(f"     Grund: {bupg.reason} [{bupg.priority_tier}]")
 
+    # Labor, Schmiede, Haustiere
+    lab_list = (
+        next_research(profile, mode=advice.mode, lab_busy=lab_busy)
+        if research_steps is None
+        else list(research_steps)
+    )
+    eq_list = (
+        next_equipment(profile, mode=advice.mode)
+        if equipment_steps is None
+        else list(equipment_steps)
+    )
+    pet_list = (
+        next_pet(profile, pet_house_busy=pet_house_busy) if pet_steps is None else list(pet_steps)
+    )
+
+    lines.append("")
+    lines.append("--- Labor ---")
+    if lab_busy:
+        lines.append("  Labor ist bereits belegt (nur 1 Forschung gleichzeitig möglich).")
+    elif not lab_list:
+        lines.append("  Alle freigeschalteten Labor-Forschungen sind auf dem aktuellen Maximum.")
+    else:
+        for idx, step in enumerate(lab_list[:5], start=1):
+            res_de = _RESOURCE_DE.get(step.resource, step.resource)
+            lines.append(
+                f"  {idx}. {step.display_name}: Level {step.from_level} -> {step.to_level} | "
+                f"{_fmt_num(step.cost)} {res_de} | "
+                f"Dauer: {_fmt_duration(step.research_time_seconds)}"
+            )
+            lines.append(f"     Grund: {step.reason}")
+
+    lines.append("")
+    lines.append("--- Schmiede ---")
+    if not eq_list:
+        lines.append("  Keine offenen Ausrüstungs-Upgrades für das aktuelle Schmiede-Level.")
+    else:
+        for idx, eq in enumerate(eq_list[:5], start=1):
+            ores: list[str] = []
+            if eq.shiny_ore:
+                ores.append(f"{_fmt_num(eq.shiny_ore)} Shiny")
+            if eq.glowy_ore:
+                ores.append(f"{_fmt_num(eq.glowy_ore)} Glowy")
+            if eq.starry_ore:
+                ores.append(f"{_fmt_num(eq.starry_ore)} Starry")
+            ore_txt = ", ".join(ores) if ores else (eq.ore_note or "0 Erze")
+            lines.append(
+                f"  {idx}. {eq.display_name} ({_safe_display(eq.hero_id)}): "
+                f"Level {eq.from_level} -> {eq.to_level} | Erze: {ore_txt}"
+            )
+            lines.append(f"     Grund: {eq.reason}")
+
+    lines.append("")
+    lines.append("--- Haustiere ---")
+    if pet_house_busy:
+        lines.append("  Haustier-Haus ist bereits belegt (nur 1 Haustier gleichzeitig möglich).")
+    elif not profile.buildings.get("pet_house"):
+        lines.append(
+            f"  Haustier-Haus auf Town Hall {advice.town_hall_level} "
+            f"noch nicht gebaut/freigeschaltet."
+        )
+    elif not pet_list:
+        lines.append("  Alle freigeschalteten Haustiere sind auf dem aktuellen Maximum.")
+    else:
+        for idx, pet in enumerate(pet_list[:5], start=1):
+            res_de = _RESOURCE_DE.get(pet.resource, pet.resource)
+            lines.append(
+                f"  {idx}. {pet.display_name}: Level {pet.from_level} -> {pet.to_level} | "
+                f"{_fmt_num(pet.cost)} {res_de} | "
+                f"Dauer: {_fmt_duration(pet.upgrade_time_seconds)}"
+            )
+            lines.append(f"     Grund: {pet.reason}")
+
     return "\n".join(lines)
 
 
@@ -255,6 +341,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="Builder-Base-Priorität (Standard: offense_first)",
     )
     adv.add_argument(
+        "--lab-busy",
+        action="store_true",
+        help="Labor ist aktuell bereits durch eine laufende Forschung belegt",
+    )
+    adv.add_argument(
+        "--pet-house-busy",
+        action="store_true",
+        help="Haustier-Haus ist aktuell bereits belegt",
+    )
+    adv.add_argument(
         "--json",
         dest="as_json",
         action="store_true",
@@ -282,12 +378,29 @@ def main(argv: Sequence[str] | None = None) -> int:
             if profile.builder_base is not None
             else None
         )
+        lab_steps = next_research(profile, mode=mode, lab_busy=args.lab_busy)
+        eq_steps = next_equipment(profile, mode=mode)
+        pet_steps = next_pet(profile, pet_house_busy=args.pet_house_busy)
         if args.as_json:
             payload = result.to_dict()
             payload["builder_base"] = None if bb_result is None else bb_result.to_dict()
+            payload["research"] = [s.to_dict() for s in lab_steps]
+            payload["equipment"] = [e.to_dict() for e in eq_steps]
+            payload["pets"] = [p.to_dict() for p in pet_steps]
             print(json.dumps(payload, indent=2, ensure_ascii=False))
         else:
-            print(format_advice_de(profile, result, bb_result))
+            print(
+                format_advice_de(
+                    profile,
+                    result,
+                    bb_result,
+                    research_steps=lab_steps,
+                    equipment_steps=eq_steps,
+                    pet_steps=pet_steps,
+                    lab_busy=args.lab_busy,
+                    pet_house_busy=args.pet_house_busy,
+                )
+            )
         return 0
     return 1
 

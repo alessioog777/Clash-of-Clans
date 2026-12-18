@@ -278,6 +278,7 @@ class AccountProfile:
     builders: BuildersState
     traps: dict[str, tuple[int, ...]] = field(default_factory=dict)
     equipment: dict[str, int] = field(default_factory=dict)
+    pets: dict[str, int] = field(default_factory=dict)
     builder_base: BuilderBaseProfile | None = None
     estimated: dict[str, str] = field(default_factory=dict)
 
@@ -340,6 +341,7 @@ class AccountProfile:
             "spells": dict(sorted(self.spells.items())),
             "siege_machines": dict(sorted(self.siege_machines.items())),
             "equipment": dict(sorted(self.equipment.items())),
+            "pets": dict(sorted(self.pets.items())),
             "storages": {k: v.to_dict() for k, v in sorted(self.storages.items())},
             "builders": self.builders.to_dict(),
             "builder_base": None if self.builder_base is None else self.builder_base.to_dict(),
@@ -369,6 +371,7 @@ class AccountProfile:
                 raw.get("siege_machines", {}), field_name="siege_machines"
             ),
             equipment=_parse_int_map(raw.get("equipment", {}), field_name="equipment"),
+            pets=_parse_int_map(raw.get("pets", {}), field_name="pets"),
             storages=_parse_storages(raw.get("storages", {}), field_name="storages"),
             builders=BuildersState.from_dict(raw.get("builders"), field_name="builders"),
             builder_base=None if bb_raw is None else BuilderBaseProfile.from_dict(bb_raw),
