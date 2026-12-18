@@ -18,6 +18,17 @@ from cocplan.account import (
     resolve_profile_path,
     save_account_profile,
 )
+from cocplan.advisor import (
+    DEFAULT_DARK_ELIXIR_RATE_PER_HOUR,
+    DEFAULT_FARM_RATE_PER_HOUR,
+    Advice,
+    AdvisorMode,
+    NextExpensiveUpgrade,
+    OverflowRecommendation,
+    PlannedUpgrade,
+    ResourcePlan,
+    advise,
+)
 from cocplan.army_choice import (
     ArmyCandidateSummary,
     ArmyChoice,
@@ -67,7 +78,9 @@ from cocplan.models import ActiveUpgrade, BuildingInstance, UpgradeChoice, Villa
 from cocplan.planner import next_upgrades, plan_upgrades
 
 __all__ = [
+    "DEFAULT_DARK_ELIXIR_RATE_PER_HOUR",
     "DEFAULT_DECO_ONLY_IDS",
+    "DEFAULT_FARM_RATE_PER_HOUR",
     "DEFAULT_MENU_DECISION_CONFIG",
     "DEFAULT_MENU_PRIORITY_TIERS",
     "DEFAULT_PLANNER_CONFIG",
@@ -77,6 +90,8 @@ __all__ = [
     "AccountProfile",
     "AccountValidationError",
     "ActiveUpgrade",
+    "Advice",
+    "AdvisorMode",
     "ArmyCandidateSummary",
     "ArmyChoice",
     "ArmyMode",
@@ -97,10 +112,14 @@ __all__ = [
     "MenuRow",
     "MenuRowKind",
     "MenuSnapshot",
+    "NextExpensiveUpgrade",
     "NoDecision",
+    "OverflowRecommendation",
+    "PlannedUpgrade",
     "PlannerConfig",
     "RankedAttackPlan",
     "ResolvedEntity",
+    "ResourcePlan",
     "SimulationResult",
     "SkippedRow",
     "SpendResource",
@@ -109,6 +128,7 @@ __all__ = [
     "UpgradeChoice",
     "UpgradeDecision",
     "VillageState",
+    "advise",
     "assert_valid_account_profile",
     "choose_army",
     "decide_menu_upgrade",
