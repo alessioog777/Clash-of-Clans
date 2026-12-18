@@ -306,3 +306,15 @@ def test_confirm_takes_a_value_two_reads_agree_on():
 
 def test_format_loot():
     assert format_loot(Loot(1, None, 3)) == "gold=1 elixir=unknown dark_elixir=3"
+    assert format_loot(Loot(1, 2, 3, boosted=True)) == (
+        "gold=1 elixir=2 dark_elixir=3 loot_event=yes"
+    )
+
+
+def test_boosted_is_no_value_and_sticks_while_confirming():
+    boosted = Loot(1, 2, 3, boosted=True)
+    assert boosted == Loot(1, 2, 3) and boosted.complete and not Loot(1, 2, None).complete
+    assert confirm(None, boosted, Loot()).boosted
+    assert confirm(Loot(1, 2, 3), Loot(1, 2, 3), Loot(boosted=True)) == Loot(1, 2, 3)
+    assert confirm(Loot(1, 2, 3), Loot(1, 2, 3), Loot(boosted=True)).boosted
+    assert not confirm(Loot(1, 2, 3), Loot(1, 2, 3), Loot()).boosted

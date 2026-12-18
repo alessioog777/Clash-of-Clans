@@ -4,13 +4,15 @@ The three rows (gold, elixir, dark elixir) sit below the enemy's name in the upp
 corner: a resource icon and a left-aligned number in the font of the village counters,
 written straight over the map. A value the reader is not sure of is ``None``.
 
-During a loot boost event ("Verfügbare Beute x2") the digits are yellow and a cake icon
-with "2-fach" follows each number. A row whose search band shows that icon is read with
-the boost tint, from the left edge up to the icon only.
+During a loot boost event ("Verfügbare Beute x2", English "Loot Available 2x:") the
+digits are yellow and a cake icon with "2-fach" / "2x" follows each number. A row whose
+search band shows that icon is read with the boost tint, from the left edge up to the icon
+only: the "2x" behind it has the size and baseline of a digit and would make the whole row
+unreadable. ``Loot.boosted`` tells whether a marker was seen; it never changes a value.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -96,10 +98,13 @@ class Loot:
     gold: int | None = None
     elixir: int | None = None
     dark_elixir: int | None = None
+    # A loot boost marker was seen on a row with its resource icon. Information only: it
+    # is not compared and the values above are the shown ones, not multiplied.
+    boosted: bool = field(default=False, compare=False)
 
     @property
     def complete(self) -> bool:
-        return all(getattr(self, field.name) is not None for field in fields(self))
+        return all(getattr(self, name) is not None for name in LOOT_NAMES)
 
 
 def _icon_matches(frame: Frame, row: LootRow, tolerance: int) -> bool:
@@ -120,6 +125,7 @@ def read_loot(frame: Frame, layout: LootLayout) -> Loot:
         raise VisionError("frame must be a uint8 BGR image of shape (height, width, 3)")
     size = Size(frame.shape[1], frame.shape[0])
     values: dict[str, int | None] = {}
+    boosted = False
     for row in layout.rows:
         try:
             row.region.require_inside(size)
@@ -137,6 +143,7 @@ def read_loot(frame: Frame, layout: LootLayout) -> Loot:
             strip = row.region.crop(frame)
         else:
             tint = layout.boost.tint
+            boosted = True
         values[row.name] = read_left_number(
             strip,
             layout.digits,
@@ -145,24 +152,28 @@ def read_loot(frame: Frame, layout: LootLayout) -> Loot:
             min_score=layout.min_score,
             min_margin=layout.min_margin,
         )
-    return Loot(**values)
+    return Loot(**values, boosted=boosted)
 
 
 def confirm(previous: Loot | None, current: Loot, confirmed: Loot) -> Loot:
-    """``confirmed`` plus every value that ``previous`` and ``current`` both read."""
+    """``confirmed`` plus every value that ``previous`` and ``current`` both read; boosted
+    once any read saw the boost marker."""
+    boosted = confirmed.boosted or current.boosted
     if previous is None:
-        return confirmed
+        return replace(confirmed, boosted=boosted)
     values = {}
     for name in LOOT_NAMES:
         value = getattr(current, name)
         agreed = value is not None and getattr(previous, name) == value
         values[name] = value if agreed else getattr(confirmed, name)
-    return Loot(**values)
+    return Loot(**values, boosted=boosted)
 
 
 def format_loot(loot: Loot) -> str:
-    """``gold=... elixir=... dark_elixir=...`` with ``unknown`` for an unread value."""
-    return " ".join(
+    """``gold=... elixir=... dark_elixir=...`` with ``unknown`` for an unread value, and
+    `` loot_event=yes`` behind it while the loot boost marker is seen."""
+    text = " ".join(
         f"{name}={'unknown' if getattr(loot, name) is None else getattr(loot, name)}"
         for name in LOOT_NAMES
     )
+    return text + " loot_event=yes" if loot.boosted else text
