@@ -11,17 +11,19 @@ M4  read the list page by page (two equal looks each), swiping down until its en
 M5  ``UpgradeChooser.choose`` on the snapshot (``upgrade_menu_snapshot``): the decision
     is logged (``menu_decision``). With ``decide_only`` the call ends here. Nothing to
     buy (or an incomplete list): ``nothing_eligible``.
-M6  swipe back until the chosen row is fully visible, M7 tap its name.
-M8  the dialog of that row passes its spec (``upgrade_dialog``: buildings MENU_SPEC,
-    heroes HERO_SPEC) on every look with one price; then the green confirm, once.
+M6  swipe back until the chosen row is fully visible, M7 tap its name (a wall: then its
+    bar's beige button of the paying resource, ``upgrade_menu_wall_flow``).
+M8  the dialog passes its spec (``upgrade_dialog``: MENU_SPEC, HERO_SPEC, MENU_WALL_SPEC)
+    on every look with one price; then the green confirm, once.
 M9  verify: on the menu or the village (either HUD layout) the counter of the resource
-    dropped by exactly the price and the builders by one, on two equal reads. Any other
-    screen: capture ``menu_after_confirm``, ``stop_supervised``.
+    dropped by exactly the price and the builders by one (a wall: none), on two equal
+    reads. Any other screen: capture ``menu_after_confirm``, ``stop_supervised``.
 M10 close: the dialog's X, the menu's X, the zoom-out and the grass (``MenuHome``).
     Not the plain village at the end: ``not_home`` (no blind tap).
 
-"Neu" rows (placement), walls from the menu and the town hall are not bought here: a
-decision for one of them ends the call and stops the menu path for the run.
+"Neu" rows (placement) and the town hall are not bought here: a decision for one of them
+ends the call and stops the menu path for the run. A wall is bought only while ``walls``
+(the wall path's limits leave room).
 """
 
 import logging
@@ -33,13 +35,14 @@ from cocbot.errors import UpgradeError
 from cocbot.geometry import Frame
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
-from cocbot.upgrade_dialog import HERO_SPEC, MENU_SPEC, check_dialog
+from cocbot.upgrade_dialog import HERO_SPEC, MENU_SPEC, MENU_WALL_SPEC, check_dialog
 from cocbot.upgrade_menu_config import MenuConfig
 from cocbot.upgrade_menu_home import MenuHome
-from cocbot.upgrade_menu_listing import GAP, MenuListing, full_rows, union_pages
+from cocbot.upgrade_menu_listing import GAP, MenuListing, same_page, union_pages
 from cocbot.upgrade_menu_snapshot import MenuSnapshot, snapshot
 from cocbot.upgrade_menu_tap import MenuTapper, entry_problem
 from cocbot.upgrade_menu_vision import MenuPage, MenuRow, is_builder_menu, read_page
+from cocbot.upgrade_menu_wall_flow import tap_wall_button, wall_cap
 from cocbot.upgrade_priority import MenuDecision, UpgradeChooser, too_expensive
 from cocbot.upgrade_result import MenuResult, UpgradeStatus
 from cocbot.upgrade_tap import KEY_INTERVAL_S, TOO_SOON, Outcome
@@ -58,7 +61,7 @@ PAGE_BUDGET = 8
 # Looks at one page until two in a row agree.
 PAGE_LOOKS = 3
 # The kinds this routine buys.
-BOUGHT = ("building", "hero")
+BOUGHT = ("building", "hero", "wall")
 
 # Reads the HUD counters of a frame in the layout of its screen (``read_hud``).
 HudReader = Callable[[Frame, Screen], Mapping[str, int | None]]
@@ -101,6 +104,7 @@ class MenuUpgrade:
         sleep: Callable[[float], None],
         clock: Callable[[], float],
         capture: Capture | None = None,
+        walls: bool = True,
     ) -> None:
         self._cfg = cfg
         self._chooser = chooser
@@ -117,6 +121,7 @@ class MenuUpgrade:
         self._sleep = sleep
         self._clock = clock
         self._capture = capture
+        self._walls = walls
         self._row: MenuRow | None = None
         self._decision: MenuDecision | None = None
         self._listing: MenuListing | None = None
@@ -151,7 +156,7 @@ class MenuUpgrade:
             status,
             item=decision.item if decision else None,
             kind=plan.kind if plan else None,
-            resource=plan.resource if plan else None,
+            resource=(decision.pay or plan.resource) if plan and decision else None,
             price=self._price,
             spent=self._spent,
             reason=reason,
@@ -200,6 +205,8 @@ class MenuUpgrade:
             return UpgradeStatus.SKIPPED, f"decide_only: {decision.reason}"
         if plan.kind not in BOUGHT:
             return UpgradeStatus.SKIPPED, f"menu_not_bought: {plan.kind} rows are not bought yet"
+        if plan.kind == "wall" and not self._walls:
+            return UpgradeStatus.NOTHING_ELIGIBLE, "a wall, but the wall limits are reached"
         row = listing.rows[decision.index]
         if sum(1 for other in listing.rows if other.signature() == row.signature()) != 1:
             return UpgradeStatus.NOTHING_ELIGIBLE, "the chosen row looks like another row"
@@ -209,7 +216,16 @@ class MenuUpgrade:
         if not outcome.sent:
             return UpgradeStatus.ABORTED, f"the entry tap was withheld: {outcome.why}"
         self._sleep(self._after_tap_s)
-        return self._on_dialog(row, plan.kind, plan.resource, before)
+        pay = decision.pay or plan.resource
+        if plan.kind == "wall":
+            ended = tap_wall_button(
+                self.tapper, row, pay, sleep=self._sleep, clock=self._clock,
+                capture=self._capture, wait_s=OPEN_S,
+            )  # fmt: skip
+            if ended is not None:
+                return ended
+            self._sleep(self._after_tap_s)
+        return self._on_dialog(row, plan.kind, pay, before)
 
     # -- M1 .. M5 --------------------------------------------------------------------
 
@@ -271,7 +287,7 @@ class MenuUpgrade:
                     raise _End(UpgradeStatus.ABORTED, "the menu closed")
                 self._stuck(frame, f"while reading the menu the screen is {screen.value}")
             assert page is not None
-            if last is not None and _alike(last, page):
+            if last is not None and same_page(last, page):
                 return page
             last = page
         raise _End(UpgradeStatus.ABORTED, "the page was not read twice alike")
@@ -352,7 +368,7 @@ class MenuUpgrade:
                 for other in page.rows
             ):
                 return
-            if previous is not None and _alike(previous, page):
+            if previous is not None and same_page(previous, page):
                 raise _End(UpgradeStatus.ABORTED, "the list did not move back")
             previous = page
             if self.tapper.remaining("menu_page") <= 0:
@@ -365,7 +381,7 @@ class MenuUpgrade:
     def _on_dialog(
         self, row: MenuRow, kind: str, resource: str, before: Village
     ) -> tuple[UpgradeStatus, str]:
-        spec = HERO_SPEC if kind == "hero" else MENU_SPEC
+        spec = {"hero": HERO_SPEC, "wall": MENU_WALL_SPEC}.get(kind, MENU_SPEC)
         held = before.resources.get(resource)
         storage = None if held is None else held - self._cfg.reserve(resource)
 
@@ -379,6 +395,7 @@ class MenuUpgrade:
                 level=row.badge,
                 list_price=row.price,
                 sale=row.sale,
+                cost_cap=wall_cap(row) if kind == "wall" else None,
             )
 
         frame = self._wait(Screen.UPGRADE_DIALOG, "the dialog did not open")
@@ -409,12 +426,14 @@ class MenuUpgrade:
         if not outcome.sent:
             return UpgradeStatus.ABORTED, f"the confirm was withheld: {outcome.why}"
         log.info(format_event("menu_confirmed", item=row.name_id, price=price, resource=resource))
-        return self._verify(resource, held, before.builders[0], price)
+        return self._verify(resource, held, before.builders[0], price, int(kind != "wall"))
 
     # -- M9 .. M10 -------------------------------------------------------------------
 
-    def _verify(self, resource: str, held: int, free: int, price: int) -> tuple[UpgradeStatus, str]:
-        """No input: the counter drops by exactly ``price`` and a builder is taken."""
+    def _verify(
+        self, resource: str, held: int, free: int, price: int, taken: int
+    ) -> tuple[UpgradeStatus, str]:
+        """No input: the counter drops by exactly ``price`` and ``taken`` builders."""
         deadline = self._clock() + self._verify_s
         seen = "nothing"
         while self._clock() < deadline:
@@ -440,7 +459,7 @@ class MenuUpgrade:
                 seen = f"the {resource} counter or the builders were not read twice alike"
                 continue
             value, builders = first
-            if held - value == price and free - builders == 1:
+            if held - value == price and free - builders == taken:
                 self._spent = price
                 log.info(
                     format_event(
@@ -477,12 +496,3 @@ class MenuUpgrade:
         if self._capture is not None:
             self._capture(frame, "menu_stuck")
         raise _End(UpgradeStatus.STUCK, why)
-
-
-def _alike(a: MenuPage, b: MenuPage) -> bool:
-    """Two reads of one page: the same full rows at the same places (±2 px)."""
-    rows_a, rows_b = full_rows(a.rows), full_rows(b.rows)
-    return len(rows_a) == len(rows_b) and all(
-        x.signature() == y.signature() and abs(x.top - y.top) <= 2
-        for x, y in zip(rows_a, rows_b, strict=True)
-    )

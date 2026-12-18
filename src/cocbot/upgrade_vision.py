@@ -238,19 +238,25 @@ def wall_banner(frame: Frame) -> Verdict:
     wall to wall (a level 12 wall at another place scored 0.79 on the full template). The
     M must start the text: no letters directly left of it (see BANNER_LEFT_GAP).
     """
-    crop = _text_mask(BANNER_BAND.crop(frame))
+    return find_banner(frame, BANNER_BAND)[0]
+
+
+def find_banner(frame: Frame, band: Region) -> tuple[Verdict, Point | None]:
+    """``wall_banner`` searched in ``band``, and the top-left corner of the matched
+    "Mauer (L" in the frame (None when no banner is found)."""
+    crop = _text_mask(band.crop(frame))
     if not crop.any():
-        return Verdict(False, "no wall banner", 0.0)
+        return Verdict(False, "no wall banner", 0.0), None
     result = cv2.matchTemplate(crop, _banner_mask(), cv2.TM_CCOEFF_NORMED)
     result = np.nan_to_num(result, nan=0.0, posinf=0.0, neginf=0.0)
     _, score, _, (x, y) = cv2.minMaxLoc(result)
     if score < BANNER_MIN_SCORE:
-        return Verdict(False, "no wall banner", score)
+        return Verdict(False, "no wall banner", score), None
     gap = BANNER_LEFT_GAP
     left = crop[y + gap.y : y + gap.y + gap.h, max(x + gap.x, 0) : x + gap.x + gap.w]
     if float(left.mean()) > BANNER_LEFT_MAX_SHARE:
-        return Verdict(False, "letters left of the wall banner's M", score)
-    return Verdict(True, "", score)
+        return Verdict(False, "letters left of the wall banner's M", score), None
+    return Verdict(True, "", score), Point(band.x + int(x), band.y + int(y))
 
 
 def gem_anywhere(frame: Frame, region: Region) -> float:

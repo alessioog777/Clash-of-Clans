@@ -15,9 +15,15 @@ of its own beside the wall path (``upgrade_run.Upgrader``):
 anything else (and a decision that disables the menu) stops the menu path for the run
 (``menu_stopped``). The wall path is not stopped by it.
 
-Not built yet, refused by configuration: "Neu" rows (``new_buildings``, ``new_free``),
-walls from the menu (``menu_walls``) and the town hall (``town_hall``) are switched off
-with a warning (``menu_not_implemented``) whatever the file says.
+Walls from the menu (``menu_walls``, off by default) are chosen only when nothing else
+can be bought, paid from ``[upgrade] resources`` at least ``farm.full_fraction`` full, and
+only while the wall path's own limits (``max_upgrades``, ``max_upgrades_per_hour``) leave
+room (``walls``, set by the caller before each ``step``); ``upgrade_run`` counts a
+confirmed menu wall toward them as well.
+
+Not built yet, refused by configuration: "Neu" rows (``new_buildings``, ``new_free``)
+and the town hall (``town_hall``) are switched off with a warning
+(``menu_not_implemented``) whatever the file says.
 """
 
 import logging
@@ -50,12 +56,13 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("cocbot.upgrade")
 
-MenuStarter = Callable[[Device], MenuResult]
+# Starts one menu call on the device; the flag says whether a wall may be bought.
+MenuStarter = Callable[[Device, bool], MenuResult]
 Capture = Callable[[Frame, str], None]
 # Wait before an incomplete list is read again (a passing state, not a verdict).
 INCOMPLETE_RETRY_S = 900
 # Features of the design that this version does not carry out.
-NOT_IMPLEMENTED = ("new_buildings", "new_free", "menu_walls", "town_hall")
+NOT_IMPLEMENTED = ("new_buildings", "new_free", "town_hall")
 
 
 def implemented(cfg: MenuConfig) -> MenuConfig:
@@ -83,6 +90,8 @@ class MenuScheduler:
         self.stopped: str | None = None
         self._retry_at: float | None = None
         self._reopen: dict[str, int] = {}
+        # Whether a wall may be bought in the next step (the wall path's limits).
+        self.walls = True
 
     def not_now(self, ctx: TickContext) -> str | None:
         """Why the menu does not run in this tick (the common gates are the caller's)."""
@@ -111,7 +120,7 @@ class MenuScheduler:
         self.started.append(ctx.now)
         log.info(format_event("menu_call", number=len(self.started)))
         try:
-            result = self._start(ctx.device)
+            result = self._start(ctx.device, self.walls)
         except BotError as exc:
             self.stop(f"the menu call failed: {' '.join(str(exc).split())}")
             raise
@@ -142,10 +151,21 @@ class MenuScheduler:
         log.warning(format_event("menu_stopped") + f" - {why}; no more menu calls in this run")
 
 
-def make_chooser(cfg: MenuConfig) -> UpgradeChooser:
-    """The priority of ``cfg.priority_file``, checked against the game data."""
+def make_chooser(
+    cfg: MenuConfig, wall_resources: tuple[str, ...] = ("gold",), wall_min_fill: float = 0.0
+) -> UpgradeChooser:
+    """The priority of ``cfg.priority_file``, checked against the game data; a wall is
+    paid from ``wall_resources`` at least ``wall_min_fill`` full."""
     caps = game_caps()
-    return PriorityChooser(load_priority(cfg.priority_file, caps), cfg, caps)
+    table = load_priority(cfg.priority_file, caps)
+    return PriorityChooser(
+        table, cfg, caps, wall_resources=wall_resources, wall_min_fill=wall_min_fill
+    )
+
+
+def config_chooser(config: Config, cfg: MenuConfig) -> UpgradeChooser:
+    """``make_chooser`` with the walls paid as the wall path pays them."""
+    return make_chooser(cfg, tuple(config.upgrade.resources), config.farm.full_fraction)
 
 
 def make_menu_upgrade(
@@ -160,6 +180,7 @@ def make_menu_upgrade(
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
     capture: Capture | None = None,
+    walls: bool = True,
 ) -> MenuUpgrade:
     """One call of the menu routine on ``device`` (``menu``: ``implemented`` already)."""
     counters = files.village.counters
@@ -197,6 +218,7 @@ def make_menu_upgrade(
         sleep=sleep,
         clock=clock,
         capture=capture,
+        walls=walls,
     )
 
 
@@ -214,11 +236,11 @@ def make_menu_scheduler(
     if not config.upgrade.menu.enabled:
         return None
     cfg = implemented(config.upgrade.menu)
-    chooser = make_chooser(cfg)
+    chooser = config_chooser(config, cfg)
     if cfg.decide_only:
         log.info(format_event("menu_decide_only") + " - the menu is read, nothing is bought")
 
-    def start(device: Device) -> MenuResult:
+    def start(device: Device, walls: bool) -> MenuResult:
         upgrade = make_menu_upgrade(
             config,
             classifier,
@@ -230,6 +252,7 @@ def make_menu_scheduler(
             sleep=sleep,
             clock=clock,
             capture=capture,
+            walls=walls,
         )
         return upgrade.run()
 

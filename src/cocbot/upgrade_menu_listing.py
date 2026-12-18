@@ -16,7 +16,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from cocbot.upgrade_menu_layout import RowKind
-from cocbot.upgrade_menu_vision import MenuRow
+from cocbot.upgrade_menu_vision import MenuPage, MenuRow
 
 COMPLETE = "complete"
 NO_PAGES = "no pages"
@@ -76,3 +76,12 @@ def union_pages(pages: Sequence[Sequence[MenuRow]]) -> MenuListing:
     if merged[-1].kind is not RowKind.TOWN_HALL:
         return MenuListing(tuple(merged), False, NO_TOWN_HALL, moved)
     return MenuListing(tuple(merged), True, COMPLETE, moved)
+
+
+def same_page(a: MenuPage, b: MenuPage) -> bool:
+    """Two reads of one page: the same full rows at the same places (±2 px)."""
+    rows_a, rows_b = full_rows(a.rows), full_rows(b.rows)
+    return len(rows_a) == len(rows_b) and all(
+        x.signature() == y.signature() and abs(x.top - y.top) <= 2
+        for x, y in zip(rows_a, rows_b, strict=True)
+    )

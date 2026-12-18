@@ -240,8 +240,10 @@ heroes_max_busy = 1
 # off with a warning (`menu_not_implemented`) whatever is set here.
 new_buildings = false
 new_free = false
-# Walls from the menu (the wall points of `layout_file` stay the wall path). Not built
-# yet: switched off with a warning.
+# Walls from the menu: only when no building or hero can be bought, the lowest wall level
+# first, paid from the fullest storage of [upgrade] resources (at least farm.full_fraction
+# full). The row selects a wall; its bar's beige button opens the wall dialog. Counts
+# toward max_upgrades / max_upgrades_per_hour like the wall points (which stay).
 menu_walls = false
 # The town hall, once, only when nothing but walls or busy rows is left; needs
 # `supervised = true` and a price ceiling (0 = never). Not built yet: switched off with a

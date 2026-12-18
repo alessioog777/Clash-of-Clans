@@ -34,10 +34,12 @@ class MenuCalls:
     def __init__(self, *results) -> None:
         self.results = list(results) or [DONE]
         self.devices: list[object] = []
+        self.walls: list[bool] = []
 
-    def __call__(self, device) -> MenuResult:
+    def __call__(self, device, walls) -> MenuResult:
         item = self.results[min(len(self.devices), len(self.results) - 1)]
         self.devices.append(device)
+        self.walls.append(walls)
         if isinstance(item, BaseException):
             raise item
         return item
@@ -271,6 +273,7 @@ def test_an_enabled_menu_loads_its_priority_before_the_run(window_config):
 
 
 def test_the_features_not_built_yet_are_switched_off_with_a_warning(window_config, logs):
+    # Walls from the menu are built: menu_walls stays as configured.
     menu = replace(
         window_config.upgrade.menu,
         new_buildings=True,
@@ -281,8 +284,8 @@ def test_the_features_not_built_yet_are_switched_off_with_a_warning(window_confi
         supervised=True,
     )
     off = implemented(menu)
-    assert not (off.new_buildings or off.new_free or off.menu_walls or off.town_hall)
-    assert logs.text.count("menu_not_implemented") == 4
+    assert not (off.new_buildings or off.new_free or off.town_hall) and off.menu_walls
+    assert logs.text.count("menu_not_implemented") == 3
     assert implemented(window_config.upgrade.menu) is window_config.upgrade.menu
 
 
@@ -306,3 +309,21 @@ def test_without_the_menu_a_tick_is_exactly_the_wall_path(window_config):
         )
     )
     assert len(walls.devices) == 1 and device.actions == [("screenshot",)]
+
+
+def test_a_wall_from_the_menu_counts_as_a_wall_and_respects_the_wall_limits(window_config):
+    wall = replace(DONE, item="wall", kind="wall")
+    rig = Rig(window_config, wall, menu_max_total=2, menu_max_per_hour=3)
+    rig.upgrader._cfg = replace(rig.upgrader._cfg, max_upgrades_per_hour=1)
+    rig.tick(100.0)
+    # The menu bought a wall: it counts toward the wall limits (and the menu's own).
+    assert rig.upgrader.upgraded == [100.0] and rig.scheduler.purchases == [100.0]
+    assert rig.menu_calls.walls == [True]
+    rig.refill()
+    rig.tick(200.0)
+    # The wall hour limit is reached: the next menu call may not buy a wall.
+    assert rig.menu_calls.walls == [True, False]
+    # A building from the menu never counts as a wall.
+    rig = Rig(window_config)
+    rig.tick(100.0)
+    assert rig.upgrader.upgraded == [] and rig.menu_calls.walls == [True]

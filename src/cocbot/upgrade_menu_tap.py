@@ -20,9 +20,11 @@ gates, in this order:
    limiter (one input per target every ``KEY_INTERVAL_S``).
 
 ``confirm`` taps the green button of a dialog opened from the menu, once per call, after
-the caller's full dialog check passed on frames A and B. ``place_confirm`` and
-``wall_bar`` are in the table so their points are already bound; their targets come with
-the placement and the walls of the menu.
+the caller's full dialog check passed on frames A and B. ``wall_bar`` taps the beige
+"Verbessern" of a wall selected from the menu, where the caller's locator (the whole bar
+checked, ``upgrade_menu_wall.wall_button``) finds it on frames A and B; the blue ring
+button, "Info", "Reihe wählen" and "Mehr verbessern" are forbidden areas. ``place_confirm``
+is in the table so its point is already bound; its target comes with the placement.
 """
 
 import logging
@@ -379,6 +381,7 @@ class MenuTapper:
         screen: Screen,
         locate: Callable[[Frame], Point | None],
         near: Point | None,
+        target: str = "x",
     ) -> Outcome:
         """Tap what ``locate`` finds on ``screen``: on frames A and B at the same place
         (and within X_TOLERANCE of ``near`` when given)."""
@@ -396,7 +399,7 @@ class MenuTapper:
             if why or point is None:
                 return Outcome(False, why) if index == 0 else self._withheld(kind, why)
             found.append(point)
-        return self._send(kind, "x", found[1])
+        return self._send(kind, target, found[1])
 
     def close_menu(self) -> Outcome:
         """Tap the red X of the open menu."""
@@ -411,6 +414,11 @@ class MenuTapper:
         return self._located(
             "dialog_x", Screen.UPGRADE_DIALOG, lambda _: DIALOG_X_POINT, DIALOG_X_POINT
         )
+
+    def wall_bar(self, locate: Callable[[Frame], Point | None], target: str) -> Outcome:
+        """Tap the beige "Verbessern" of the wall selected from the menu where ``locate``
+        finds it (None: the bar fails a check) on frames A and B at the same place."""
+        return self._located("wall_bar", Screen.BUILDER_MENU, locate, None, target)
 
     def confirm(self, check: Callable[[Frame], str]) -> Outcome:
         """Tap the green confirm of the upgrade dialog, once: ``check`` gives "" for a

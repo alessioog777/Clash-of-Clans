@@ -14,7 +14,12 @@ and takes the first row that may be bought now:
   "Neu": only with new_buildings, GRATIS only with new_free), with a price that is
   exactly the game data's price of its level (``upgrade_menu_caps``) and fits in its
   storage above the reserve;
-* the town hall only by ``town_hall_problem`` (``upgrade_priority_th``).
+* the town hall only by ``town_hall_problem`` (``upgrade_priority_th``);
+* a wall row (``_wall``): after every other row, the LOWEST level first; its price is
+  exactly the game data's price of its badge, a level the town hall allows
+  (``wall_cost_cap``); it is paid from the fullest of ``wall_resources`` (gold, elixir:
+  ``[upgrade] resources``) that holds the price above its reserve and is at least
+  ``wall_min_fill`` full (``farm.full_fraction``); the decision names it (``pay``).
 """
 
 import tomllib
@@ -24,12 +29,15 @@ from pathlib import Path
 from typing import Protocol
 
 from cocbot.errors import UpgradeConfigError
+from cocbot.upgrade_config import wall_cost_cap
 from cocbot.upgrade_menu_caps import FREE, PAID, CapTable, price_problem
 from cocbot.upgrade_menu_config import MenuConfig
 from cocbot.upgrade_menu_snapshot import MenuRow, MenuSnapshot
 from cocbot.upgrade_priority_th import town_hall_problem
 
 NEW, HEROES = "new", "heroes"
+# What a wall from the menu may be paid with (its row shows the coin).
+WALL_PAY = ("gold", "elixir")
 # Ids that belong to no group: they have rules of their own.
 NEVER_IN_GROUPS = frozenset({"wall", "town_hall"})
 
@@ -59,6 +67,8 @@ class MenuDecision:
     reason: str
     rejected: tuple[tuple[int, str], ...] = ()
     disable: bool = False
+    # The resource that pays (None: the row's own; a wall: gold or elixir).
+    pay: str | None = None
 
 
 class UpgradeChooser(Protocol):
@@ -116,10 +126,20 @@ def load_priority(path: Path, caps: CapTable) -> PriorityTable:
 
 
 class PriorityChooser:
-    def __init__(self, table: PriorityTable, cfg: MenuConfig, caps: CapTable) -> None:
+    def __init__(
+        self,
+        table: PriorityTable,
+        cfg: MenuConfig,
+        caps: CapTable,
+        *,
+        wall_resources: tuple[str, ...] = ("gold",),
+        wall_min_fill: float = 0.0,
+    ) -> None:
         self._table = table
         self._cfg = cfg
         self._caps = caps
+        self._wall_pay = tuple(name for name in wall_resources if name in WALL_PAY)
+        self._wall_min_fill = wall_min_fill
 
     def choose(self, snapshot: MenuSnapshot) -> MenuDecision:
         if not snapshot.complete:
@@ -140,17 +160,20 @@ class PriorityChooser:
         if snapshot.free_builders is None or snapshot.free_builders < 1:
             return MenuDecision(None, None, "no free builder")
         hero_busy = sum(1 for row in snapshot.rows if row.kind == "hero" and row.busy is not False)
-        ranked: list[tuple[tuple[float, ...], int, str]] = []
+        ranked: list[tuple[tuple[float, ...], int, str, str | None]] = []
         rejected: list[tuple[int, str]] = []
         for index, row in enumerate(snapshot.rows):
             if row.kind == "town_hall":
                 continue
-            key, item, why = self._candidate(row, index, snapshot, hero_busy)
+            if row.kind == "wall" and self._cfg.menu_walls:
+                key, item, why, pay = self._wall(row, index, snapshot)
+            else:
+                (key, item, why), pay = self._candidate(row, index, snapshot, hero_busy), None
             if why:
                 rejected.append((index, why))
             else:
                 assert key is not None and item is not None
-                ranked.append((key, index, item))
+                ranked.append((key, index, item, pay))
         for index in halls:
             why = town_hall_problem(snapshot, index, self._cfg, self._caps)
             if not why:
@@ -159,12 +182,12 @@ class PriorityChooser:
         rejected.sort()
         if not ranked:
             return MenuDecision(None, None, "nothing eligible", tuple(rejected))
-        key, index, item = min(ranked)
+        key, index, item, pay = min(ranked)
         others = tuple(
-            sorted(rejected + [(i, "lower priority") for _, i, _ in ranked if i != index])
+            sorted(rejected + [(i, "lower priority") for _, i, _, _ in ranked if i != index])
         )
         group = self._group_of(snapshot.rows[index], int(key[0]))
-        return MenuDecision(index, item, f"priority {group}/{item}", others)
+        return MenuDecision(index, item, f"priority {group}/{item}", others, pay=pay)
 
     def _group_of(self, row: MenuRow, position: int) -> str:
         return "walls" if position >= len(self._table.groups) else self._table.groups[position]
@@ -218,6 +241,49 @@ class PriorityChooser:
             capacity = snapshot.storage_caps.get(row.resource)
             fill = held / capacity if capacity else 0.0
         return (rank[0], rank[1], -fill, row.price or 0, index), item, ""
+
+    def _wall(
+        self, row: MenuRow, index: int, snapshot: MenuSnapshot
+    ) -> tuple[tuple[float, ...] | None, str | None, str, str | None]:
+        """(rank key, "wall", "", the resource that pays) of a wall row that may be
+        bought now; (None, None, why, None) otherwise."""
+        none: tuple[None, None] = (None, None)
+        item = self._caps.resolve(row.name_de)
+        if item is None:
+            return *none, "not_in_game_data", None
+        if row.busy is not False or row.locked is not False:
+            return *none, "busy", None
+        if row.resource != "gold" or row.price is None:
+            return *none, f"resource_{row.resource}", None
+        if row.target_level is None:
+            return *none, "no_level", None
+        why = price_problem(
+            self._caps, item, row.target_level, row.price, row.resource, snapshot.event_discount
+        )
+        if why:
+            return *none, why, None
+        try:
+            allowed = wall_cost_cap(snapshot.town_hall_level)
+        except UpgradeConfigError:
+            return *none, "town_hall_unset", None
+        cost = self._caps.cost(item, row.target_level)
+        if cost is None or cost[0] > allowed:
+            return *none, "wall_over_town_hall", None
+        fills: list[tuple[float, int, str]] = []
+        unknown = False
+        for order, name in enumerate(self._wall_pay):
+            held, capacity = snapshot.resources.get(name), snapshot.storage_caps.get(name)
+            if held is None or not capacity:
+                unknown = True
+                continue
+            fill = held / capacity
+            if row.price <= held - self._cfg.reserve(name) and fill >= self._wall_min_fill:
+                fills.append((-fill, order, name))
+        if not fills:
+            return *none, "storage_unknown" if unknown else "too_expensive", None
+        fill, _, pay = min(fills)
+        key = (len(self._table.groups), row.target_level, fill, row.price, index)
+        return key, item, "", pay
 
 
 def too_expensive(snapshot: MenuSnapshot | None, decision: MenuDecision | None) -> dict[str, int]:

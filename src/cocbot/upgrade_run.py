@@ -31,7 +31,9 @@ settled, no collect tap, not stopped, town hall level set). When it sent any inp
 tick ends there (the next tick classifies and settles again before a wall call); when it
 sent nothing and offered nothing or skipped, the wall path runs in the same tick under its
 own rules: walls stay the sink. Its taps (``menu_*``) never count as wall upgrades or idle
-zooms. A screen other than the village after a menu call that sent input stops upgrading
+zooms, but a wall bought from the menu (``menu_walls``) does: it counts toward
+``max_upgrades`` and ``max_upgrades_per_hour``, and the menu may buy a wall only while
+they leave room. A screen other than the village after a menu call that sent input stops upgrading
 as after a wall call; a call that sent nothing does not look again.
 """
 
@@ -161,7 +163,10 @@ class Upgrader:
             self._menu_waiting = why
             return False
         self._menu_waiting = None
+        self.menu.walls = self._wall_room(ctx)
         result = self.menu.step(ctx)
+        if result.kind == "wall" and "menu_confirm" in result.taps:
+            self.upgraded.append(ctx.now)
         if "menu_confirm" in result.taps:
             # Something was paid (or may have been): the counters are stale.
             ctx.state.resources = replace(ctx.state.resources, **dict.fromkeys(STORAGE_NAMES, None))
@@ -172,6 +177,12 @@ class Upgrader:
         # Input was sent: the next tick classifies and settles again before any wall call.
         self._at_village(ctx, "the menu call")
         return True
+
+    def _wall_room(self, ctx: TickContext) -> bool:
+        """The wall limits of the run and of the hour leave room for one more wall."""
+        cfg = self._cfg
+        hour = sum(1 for at in self.upgraded if ctx.now - at < HOUR_S)
+        return len(self.upgraded) < cfg.max_upgrades and hour < cfg.max_upgrades_per_hour
 
     def _at_village(self, ctx: TickContext, what: str) -> bool:
         """Whether a fresh frame shows the village; stops upgrading when not."""

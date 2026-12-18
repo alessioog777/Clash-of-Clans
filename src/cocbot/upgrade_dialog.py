@@ -10,6 +10,9 @@ the order of ``SPEC_REASONS``, and returns the first that fails. Pure, no input.
   allowed in its slot only (it is never a tap target), the icon of the row's resource at
   the coin's place, no "Rathaus nötig" hint, the green (sale) price exactly the list
   price.
+* MENU_WALL_SPEC: the wall dialog of a wall's bar opened from the builder menu: as
+  WALL_SPEC, but its title's yellow level must be the row's badge and its price exactly
+  the list price (at most the game data's price of that level).
 * HERO_SPEC: a hero (c5_hero_queen): as MENU_SPEC, but no blue button at all, and only
   the hero's own resource (dark elixir; the Grand Warden elixir).
 * TH_SPEC: the town hall: as MENU_SPEC, gold only, a stricter title score on three looks.
@@ -111,6 +114,9 @@ class DialogSpec:
 WALL_SPEC = DialogSpec(
     "wall", frozenset({"gold", "elixir"}), TIME_NONE, BLUE_NEVER, False, "wall", False, False
 )
+MENU_WALL_SPEC = DialogSpec(
+    "menu_wall", frozenset({"gold", "elixir"}), TIME_NONE, BLUE_NEVER, False, "wall", True, True
+)
 MENU_SPEC = DialogSpec(
     "menu",
     frozenset({"gold", "elixir", "dark_elixir"}),
@@ -165,7 +171,12 @@ def _title(frame: Frame, spec: DialogSpec, name_id: str | None, level: int | Non
         ok = _found(frame, "upgrade/dialog_suffix_de.png", TITLE_BAND) and _found(
             frame, "upgrade/dialog_wall_title_de.png", TITLE_BAND
         )
-        return None if ok else "title"
+        if not ok:
+            return "title"
+        if not spec.exact_price:
+            return None
+        # A wall from the menu: the yellow level is the row's badge.
+        return None if level is not None and read_title(frame).level == level else "level"
     if not id_allowed(spec, name_id):
         return "title"
     assert name_id is not None
