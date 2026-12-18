@@ -1,7 +1,7 @@
 """``cocbot upgrade``: spend a full gold or elixir storage on ONE wall upgrade per call.
 
 The path is the one the read-only exploration saw end to end: tap a wall segment on the
-map, tap the beige "Verbessern" button of its bar that pays with the chosen resource,
+map, tap the beige "Upgrade" button of its bar that pays with the chosen resource,
 check the confirmation dialog, tap its green confirm, prove the payment by that
 resource's counter, deselect the wall. First the village is zoomed out with the mouse
 wheel, and it stays zoomed out afterwards.

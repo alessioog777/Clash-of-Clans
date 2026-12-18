@@ -1,0 +1,128 @@
+"""The shipped screen definitions on the English game (decision of 18.12.: English only).
+
+The positives are regions of English captures (``tests/data/en``, no names) pasted at the
+place the game showed them: the button row of an enemy village during the countdown and
+during the battle, the left panel of the attack menu (two looks of its button), the
+inactivity dialog, the surrender button, the reward banners, the result button and the
+chest scene of one won battle (captures/en/atk2), and the English upgrade dialog
+(``tests/data/upgrade/*_e08``, ``*_e03``). The screens without an English capture (the
+stand-ins of ``tests/data/stand_in``: notifications, star bonus) must stay unknown.
+"""
+
+import battle_frames
+import frames
+import pytest
+import upgrade_rig as rig
+from frames import Point
+
+from cocbot.attack import require_attack_screens
+from cocbot.state import Screen
+
+SCOUT_ROW = "en/scout_buttons_atk06.png"
+BATTLE_ROW = "en/battle_buttons_e20.png"
+ROW_AT = Point(0, 520)
+
+
+def enemy(row: str, seed: int = 0):
+    frame = frames.texture(seed + 300)
+    frames.put(frame, frames.data(row), ROW_AT)
+    return frame
+
+
+@pytest.fixture(scope="module")
+def shipped():
+    return frames.shipped_classifier()
+
+
+def test_the_enemy_village_with_the_next_button_is_scout(shipped):
+    result = shipped.classify(enemy(SCOUT_ROW))
+    assert result.screen is Screen.SCOUT
+    assert result.tap is None
+
+
+def test_the_enemy_village_after_the_countdown_is_battle(shipped):
+    assert shipped.classify(enemy(BATTLE_ROW)).screen is Screen.BATTLE
+
+
+def test_the_english_attack_menu_is_recognised(shipped):
+    # The panel covers the attack button of the village: its HUD does not match.
+    frame = frames.texture(3)
+    frames.put(frame, frames.data("en/attack_menu_atk03.png"), Point(0, 0))
+    assert shipped.classify(frame).screen is Screen.ATTACK_MENU
+
+
+@pytest.mark.parametrize("title", ["title_e08", "title_e03"])
+def test_the_english_upgrade_dialog_is_recognised(shipped, title):
+    lower = "dialog_lower_e08" if title == "title_e08" else "dialog_lower_e03"
+    frame = rig.dialog(lower=lower, title=title)
+    assert shipped.classify(frame).screen is Screen.UPGRADE_DIALOG
+
+
+def test_the_village_and_the_enemy_rows_are_not_mistaken_for_each_other(shipped):
+    assert shipped.classify(frames.village_frame(1)).screen is Screen.VILLAGE
+    for row in (SCOUT_ROW, BATTLE_ROW):
+        assert shipped.classify(enemy(row)).screen not in {Screen.VILLAGE, Screen.UPGRADE_DIALOG}
+    assert shipped.classify(rig.dialog()).screen is not Screen.BATTLE
+
+
+def test_the_lit_find_a_match_button_is_recognised(shipped):
+    # The same menu with the lit button of captures/en/atk2 f02.
+    frame = frames.texture(4)
+    frames.put(frame, frames.data("en/attack_menu_f02.png"), Point(0, 0))
+    assert shipped.classify(frame).screen is Screen.ATTACK_MENU
+
+
+def test_a_surrender_button_is_the_running_battle(shipped):
+    frame = enemy(BATTLE_ROW)
+    frame[560:620, 0:160] = frames.texture(9)[560:620, 0:160]
+    frames.put(frame, frames.data(battle_frames.SURRENDER), battle_frames.SURRENDER_AT)
+    result = shipped.classify(frame)
+    assert (result.screen, result.tap) == (Screen.BATTLE_ACTIVE, None)
+
+
+ENGLISH = {
+    Screen.BATTLE_ACTIVE: battle_frames.battle_active_frame,
+    Screen.REWARD_POPUP: battle_frames.reward_popup_frame,
+    Screen.BATTLE_RESULT: battle_frames.result_frame,
+    Screen.BONUS_CHEST: battle_frames.chest_frame,
+    Screen.CHEST_REWARD: battle_frames.chest_reward_frame,
+}
+
+
+@pytest.mark.parametrize("screen", list(ENGLISH))
+@pytest.mark.parametrize("seed", range(2))
+def test_the_english_battle_screens_are_recognised_and_never_tapped(shipped, screen, seed):
+    result = shipped.classify(ENGLISH[screen](seed))
+    assert (result.screen, result.tap) == (screen, None)
+
+
+def test_the_reward_popup_after_the_battle_is_recognised(shipped):
+    result = shipped.classify(battle_frames.reward_popup_frame(end=True))
+    assert result.screen is Screen.REWARD_POPUP
+
+
+def test_the_shipped_file_lets_an_attack_run(shipped):
+    require_attack_screens(shipped)
+
+
+@pytest.mark.parametrize("make", [battle_frames.notification_frame, battle_frames.star_bonus_frame])
+def test_screens_without_an_english_capture_are_never_recognised(shipped, make):
+    result = shipped.classify(make())
+    assert (result.screen, result.tap) == (Screen.UNKNOWN, None)
+
+
+def test_the_inactivity_dialog_taps_reload_game(shipped):
+    result = shipped.classify(frames.dialog_frame())
+    assert (result.screen, result.tap) == (Screen.DISCONNECTED, frames.DIALOG_TAP)
+
+
+def test_a_dialog_of_that_shape_with_another_title_is_not_tapped(shipped):
+    result = shipped.classify(frames.dialog_frame(title=False))
+    assert (result.screen, result.tap) == (Screen.SYSTEM_DIALOG, None)
+
+
+def test_the_stand_ins_drive_the_rig_classifier_only(shipped):
+    rig_classifier = frames.rig_classifier()
+    frame = battle_frames.star_bonus_frame()
+    assert rig_classifier.classify(frame).screen is Screen.STAR_BONUS
+    assert shipped.classify(frame).screen is Screen.UNKNOWN

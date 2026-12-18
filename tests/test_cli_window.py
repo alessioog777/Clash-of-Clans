@@ -222,6 +222,20 @@ def test_screen_recognises_the_inactivity_dialog(window_project, runner, api, ca
     assert api.posted() == []
 
 
+def test_a_dialog_with_another_title_is_left_alone(window_project, runner, api, capsys):
+    # The box of the inactivity dialog without its title: a plain dialog, never tapped,
+    # and its frame is kept in captures/unknown to cut the title from.
+    api.frames = [frames.dialog_frame(seed, title=False) for seed in range(3)]
+    clock = FakeClock()
+    assert run(["run", "--max-ticks", "3"], runner, api, sleep=clock.sleep, clock=clock) == 0
+    assert mouse_downs(api) == []
+    err = capsys.readouterr().err
+    assert "event=screen screen=system_dialog" in err
+    assert "dialog_tap" not in err
+    (saved,) = (window_project / "captures" / "unknown").glob("*_unknown_system_dialog.png")
+    assert decode_frame(saved.read_bytes(), SIZE).shape == (750, 1200, 3)
+
+
 def test_resources_from_an_image(window_project, runner, capsys):
     image = write_image(window_project, frames.village_frame(1, counters={"gems": None}))
     assert cli.main(["resources", "--image", image], runner=runner) == 0
@@ -281,7 +295,7 @@ def test_run_taps_the_reload_button_of_the_inactivity_dialog(window_project, run
     assert mouse_downs(api) == [frames.DIALOG_TAP]
     err = capsys.readouterr().err
     assert "event=screen screen=disconnected" in err
-    assert "event=dialog_tap screen=disconnected x=400 y=427" in err
+    assert "event=dialog_tap screen=disconnected x=419 y=427" in err
     assert "event=screen screen=loading" in err
     assert "event=screen screen=village" in err
     assert "unknown_check_disabled" not in err
@@ -295,7 +309,7 @@ def test_run_dry_run_logs_the_taps_and_sends_none(window_project, runner, api, c
     assert run(argv, runner, api, sleep=clock.sleep, clock=clock) == 0
     assert api.posted() == []
     err = capsys.readouterr().err
-    assert "event=dry_tap x=400 y=427" in err
+    assert "event=dry_tap x=419 y=427" in err
     assert "event=dry_tap x=469 y=277" in err
     assert "event=collect_would_tap kind=gold x=469 y=277" in err
     # Records of sent taps and conclusions drawn from them have no place in a dry run.
@@ -320,7 +334,7 @@ def test_a_long_dry_run_on_the_inactivity_dialog_never_restarts_the_game(
     assert "event=escalation symptom=stuck_screen duration_s=120.0 action=restart_game" in err
     assert "event=dry_recovery action=restart_game" in err
     assert "event=recovered" not in err
-    assert err.count("event=dry_tap x=400 y=427") == 7  # t = 0, 20, .. 120
+    assert err.count("event=dry_tap x=419 y=427") == 7  # t = 0, 20, .. 120
 
 
 def test_run_closes_a_news_popup(window_project, runner, api, capsys):

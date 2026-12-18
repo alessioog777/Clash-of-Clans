@@ -293,7 +293,7 @@ class UpgradeTapper:
         return button, why, none, other
 
     def upgrade_button(self, resource: str, others: tuple[str, ...] = ()) -> Outcome:
-        """Tap the one beige "Verbessern" button that pays with ``resource`` (gold: the
+        """Tap the one beige "Upgrade" button that pays with ``resource`` (gold: the
         coin, elixir: the drop) of the selected wall's bar. ``others``: the resources
         whose buttons tell a wall that can still be upgraded (``Outcome.other_button``)."""
         first, why, none, _ = self._button(self.shot(), resource, others)

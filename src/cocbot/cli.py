@@ -37,6 +37,7 @@ from cocbot.state import GameState
 from cocbot.supervisor import Supervisor
 from cocbot.troops_cli import add_parsers as add_troops_parsers
 from cocbot.troops_cli import cmd_troops
+from cocbot.unknown_dump import unknown_dump_for
 from cocbot.upgrade_cli import add_parsers as add_upgrade_parsers
 from cocbot.upgrade_cli import cmd_upgrade
 from cocbot.upgrade_run import make_upgrader
@@ -231,6 +232,7 @@ def _cmd_run(
         sleep=sleep,
         clock=clock,
         dry_run=args.dry_run,
+        unknown_dump=unknown_dump_for(config.capture.dir),
     )
     try:
         supervisor.run(args.max_ticks)

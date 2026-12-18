@@ -1,7 +1,9 @@
 """The loot reader during a loot boost event: yellow digits and a cake icon after each number.
 
-tests/data/loot_boost holds the loot corner (x 0..270, y 70..180) of two enemy villages of
-the event; the file name is the loot shown: gold_elixir_dark.
+tests/data/loot_boost holds the loot corner (x 0..270, y 70..180, below the enemy's name)
+of four enemy villages of the event; the file name is the loot shown: gold_elixir_dark.
+boost_282674_* and boost_854990_* are from the English game ("Loot Available 2x:"), where
+"2x" follows the cake inside the row's strip; the other two are from the German one.
 """
 
 import dataclasses
@@ -14,7 +16,7 @@ from cocbot import loot as loot_module
 from cocbot.counters import load_digit_templates, read_left_number
 from cocbot.errors import VisionError
 from cocbot.geometry import Point
-from cocbot.loot import Loot, boost_band, read_loot
+from cocbot.loot import Loot, boost_band, format_loot, read_loot
 from cocbot.vision import TEMPLATES_DIR, MatchResult
 
 CORNERS = sorted((frames.DATA_DIR / "loot_boost").glob("boost_*.png"))
@@ -38,8 +40,10 @@ def layout():
 
 def test_the_test_data_is_complete():
     assert [values_of(path) for path in CORNERS] == [
+        Loot(282674, 813326, 16452),
         Loot(2866758, 3370816, 22754),
         Loot(5426562, 4374398, 45634),
+        Loot(854990, 1187464, 23508),
     ]
 
 
@@ -51,7 +55,30 @@ def test_the_shipped_layout_knows_the_boost(layout):
 
 @pytest.mark.parametrize("path", CORNERS, ids=lambda path: path.stem)
 def test_a_boosted_village_reads_its_loot(layout, path):
-    assert read_loot(boost_frame(path), layout) == values_of(path)
+    loot = read_loot(boost_frame(path), layout)
+    assert loot == values_of(path)
+    assert loot.boosted
+    assert format_loot(loot).endswith(" loot_event=yes")
+
+
+ENGLISH = [path for path in CORNERS if path.stem.split("_")[1] in ("282674", "854990")]
+
+
+@pytest.mark.parametrize("path", ENGLISH, ids=lambda path: path.stem)
+def test_the_english_2x_behind_the_marker_is_not_read(layout, path):
+    # Uncut, the "2x" right of the cake lies in the strip on the number's baseline: the
+    # reader takes its 2 for a lost digit (unless the strip's edge cuts it off). Cut at
+    # the cake every number is read.
+    frame = boost_frame(path)
+    loot = read_loot(frame, layout)
+    uncut = [
+        read_left_number(row.region.crop(frame), layout.digits, tint=layout.boost.tint)
+        for row in layout.rows
+    ]
+    expected = [getattr(values_of(path), row.name) for row in layout.rows]
+    assert None in uncut
+    assert all(value in (None, shown) for value, shown in zip(uncut, expected, strict=True))
+    assert [getattr(loot, row.name) for row in layout.rows] == expected
 
 
 @pytest.mark.parametrize("path", CORNERS, ids=lambda path: path.stem)
@@ -104,7 +131,7 @@ def test_a_false_marker_match_inside_the_number_never_cuts_it_short(layout, path
 
 # The dark elixir row of boost_5426562_4374398_45634: "45" ends at x 26, "634" starts at
 # x 33 (strip columns); the 6 is at 33..44, the 3 at 46..55, the 4 at 56..68.
-SHORT_CORNER = CORNERS[1]
+SHORT_CORNER = next(path for path in CORNERS if path.stem.startswith("boost_5426562"))
 _GROUP_GAP_X = 29
 
 
@@ -172,6 +199,7 @@ def test_an_enemy_without_the_event_reads_as_before(layout, enemy):
     frame = frames.enemy_frame(3, frames.enemy_strips(enemy))
     assert read_loot(frame, layout) == read_loot(frame, dataclasses.replace(layout, boost=None))
     assert read_loot(frame, layout) == Loot(*frames.ENEMIES[enemy])
+    assert not read_loot(frame, layout).boosted
 
 
 def test_other_screens_still_have_no_loot(layout):

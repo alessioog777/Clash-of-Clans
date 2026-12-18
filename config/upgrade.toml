@@ -28,7 +28,7 @@ at = [195, 438]
 template = "upgrade/view_right.png"
 at = [905, 420]
 
-# Wall segments, tried in this order. A segment whose bar shows no gold "Verbessern"
+# Wall segments, tried in this order. A segment whose bar shows no gold "Upgrade"
 # button is skipped for the rest of a run. w1 was tapped live (mapped to 767, 248 at
 # scale 1.045): wall banner and bar as at the default zoom.
 [[wall]]

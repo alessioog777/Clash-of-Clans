@@ -28,6 +28,7 @@ from cocbot.errors import (
 from cocbot.game import GameApp
 from cocbot.geometry import Frame
 from cocbot.state import GameState, Screen
+from cocbot.unknown_dump import UnknownDump
 from cocbot.vision import Classification, ScreenClassifier
 from cocbot.watchdog import Action, Decision, Symptom, Watchdog
 
@@ -171,8 +172,11 @@ class Supervisor:
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
         dry_run: bool = False,
+        unknown_dump: UnknownDump | None = None,
     ) -> None:
         self._config = config
+        # Saves a few frames of unknown screens (captures/unknown) to cut templates from.
+        self._unknown_dump = unknown_dump
         # A dry run only logs what the watchdog would do: nothing is restarted or stopped.
         self._dry_run = dry_run
         self._session = session
@@ -281,6 +285,8 @@ class Supervisor:
             self._last_digest = digest
             classification = self._classifier.classify(frame)
             self.state.update_screen(classification.screen, classification.score, now)
+            if self._unknown_dump is not None:
+                self._unknown_dump.observe(frame, classification.screen, now)
             if classification.screen is not self._last_screen:
                 self._last_screen = classification.screen
                 log.info(

@@ -24,7 +24,7 @@ from cocbot.attack_tap import AttackTapper, BarReader, TapRecord
 from cocbot.battle_result import BattleResult
 from cocbot.config import ScoutConfig
 from cocbot.device import Device, sends_input
-from cocbot.errors import BotError
+from cocbot.errors import BotError, VisionError
 from cocbot.scout import Decision, Scout, ScoutedEnemy, ScoutResult, ScoutStatus, always_skip
 from cocbot.scout_layout import ScoutLayout
 from cocbot.state import Screen
@@ -33,6 +33,22 @@ from cocbot.troop_bar import read_troop_bar
 from cocbot.vision import ScreenClassifier
 
 log = logging.getLogger("cocbot.attack")
+
+# Screens no attack can do without: the battle once a troop is down (its red button reads
+# "Surrender") and the result screen with the way home. Without them every frame after the
+# first deploy is unknown: the attack would stop after one unit and lose the battle.
+ATTACK_NEEDS = (Screen.BATTLE_ACTIVE, Screen.BATTLE_RESULT)
+
+
+def require_attack_screens(classifier: ScreenClassifier) -> None:
+    """Refuse to attack while a screen of ``ATTACK_NEEDS`` has no definition."""
+    missing = [screen.value for screen in ATTACK_NEEDS if not classifier.defines(screen)]
+    if missing:
+        raise VisionError(
+            "attacking is refused: no screen definition for "
+            + ", ".join(missing)
+            + " (not captured in the English game yet)"
+        )
 
 
 class AttackStatus(StrEnum):
@@ -81,6 +97,7 @@ class Attack:
     ) -> None:
         if type(min_troops) is not int or min_troops < 0:
             raise ValueError("min_troops must be a non-negative integer")
+        require_attack_screens(classifier)
         self._min_troops = min_troops
         self._layout = layout
         self._classifier = classifier

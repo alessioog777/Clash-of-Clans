@@ -201,7 +201,7 @@ def test_a_dimmed_dialog_gets_no_confirm(cfg):
 
 
 def test_a_dialog_of_another_building_is_closed_without_the_confirm(cfg):
-    other = {"dialog": lambda: rig.dialog(lower="dialog_lower_s5x17", title="title_s5x17")}
+    other = {"dialog": lambda: rig.dialog(lower="dialog_lower_e03", title="title_e03")}
     game = rig.Game(frames=other)
     _, result = run(cfg, game)
     assert result.status is UpgradeStatus.ABORTED
@@ -445,7 +445,7 @@ def test_a_wrong_drop_on_the_real_gold_counter_is_unverified(cfg):
 
 
 def test_a_wall_at_its_town_halls_last_level_is_skipped_and_not_tried_again(cfg):
-    maxed = {"dialog": lambda: rig.dialog(lower="dialog_lower_hall13")}
+    maxed = {"dialog": lambda: rig.dialog(lower="dialog_lower_hall13_en")}
     game = rig.Game(frames=maxed)
     upgrade, result = run(cfg, game)
     assert result.status is UpgradeStatus.SKIPPED

@@ -46,6 +46,9 @@ class ScreenSequence:
         self.calls = 0
         self.has_definitions = True
 
+    def defines(self, screen: Screen) -> bool:
+        return True
+
     def classify(self, frame) -> Classification:
         screen = self.screens[min(self.calls, len(self.screens) - 1)]
         self.calls += 1

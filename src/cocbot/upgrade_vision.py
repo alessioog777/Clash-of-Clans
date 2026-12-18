@@ -4,7 +4,14 @@ Every test returns a small verdict with a reason, so a refusal can be logged and
 exactly. All numbers were measured on the captures of the read-only exploration
 (``captures/20261216-*_s5x_NN_*.png``): s5x_10 (a wall selected, its button bar), s5x_12
 (the wall upgrade dialog), s5x_17 (a list-entry dialog with the blue magic-item confirm).
-Where the view stands is ``upgrade_view``'s question.
+Where the view stands is ``upgrade_view``'s question. The text crops ("Wall (Lev", "Upgrade
+Wall to", "to Level", "None", "Confirm") are English, cut from ``captures/en`` e07 and e08;
+the dialog geometry above was measured again there and is the same.
+
+"Wall" and "Town Hall" differ in one letter before "all", which barely moves a score: both
+wall checks prove the word boundary. The title crop starts with "Upgrade " and must sit
+where a centred wall title starts, with "to Level" right after it; the banner must have no
+glyph of a word in front of its "W".
 """
 
 from collections.abc import Sequence
@@ -35,16 +42,9 @@ from cocbot.vision import TEMPLATES_DIR, Template, load_template, match_in_regio
 # Text and icons of the bar and the dialog: 1.0 where they are, below 0.6 elsewhere.
 TEXT_MIN_SCORE = 0.9
 TEXT_MAX_DIFF = 20.0
-# Correlation of the banner's letter mask: 0.95 and more on 23 captured wall banners,
-# 0.898 on a level 12 wall, at most 0.57 on all 7726 other captured frames. Names ending
-# in "...lager (Level" reach it as well ("rl", "el", "dl" look like the M and "ager (L" like
-# "auer (L"): 0.834 Elixierlager, 0.821 Goldlager, 0.813 Armeelager, set from real letters.
-BANNER_MIN_SCORE = 0.8
-# So the M must start the text: left of it (rows of the letters, relative to the matched
-# template's corner) at most this share of letter pixels. 0.005 at most on the 24 captured
-# wall banners, 0.43 and more on the three storages (their letters run on to the left).
-BANNER_LEFT_GAP = Region(-20, 3, 21, 21)
-BANNER_LEFT_MAX_SHARE = 0.1
+# The banner is drawn over the map, whose texture shows through its outline.
+BANNER_MIN_SCORE = 0.85
+BANNER_MAX_DIFF = 25.0
 HAMMER_MIN_SCORE = 0.85
 HAMMER_MAX_DIFF = 25.0
 ICON_MIN_SCORE = 0.85
@@ -60,7 +60,7 @@ BLUE = (219, 148, 27)
 COLOR_TOLERANCE = 30
 # The hammer template's top-left corner lies this far from the button's centre.
 HAMMER_TO_CENTRE = Point(32, 21)
-# Below the "Verbessern" label of a button: its plain body (beige or blue).
+# Below the "Upgrade" label of a button: its plain body (beige or blue).
 BODY_BAND = Region(-15, 31, 30, 14)
 # The 30x30 patch around the tap point (it holds the hammer icon).
 TAP_PATCH = Region(-15, -15, 30, 30)
@@ -84,6 +84,18 @@ GRASS_MIN_VALUE = 80
 GRASS_MAX_STD = 30.0
 GRASS_MIN_SHARE = 0.95
 GRASS_HALF = 20
+# "Upgrade Wall to" starts at x 378 on e08 ("Level 11?"); the title is centred, so another
+# level number moves it by half a digit. "Town Hall" would move it 50 pixels left.
+WALL_TITLE_X = (358, 398)
+# Where "to Level" lies from the top-left corner of "Upgrade Wall to" (e08), in pixels.
+TO_LEVEL_OFFSET = Point(243, 0)
+OFFSET_TOLERANCE = 2
+# The strip in front of the banner's "W" (relative to the match), 9 pixels being the gap
+# between two words: a word there ("Town" of "Town Hall") has 43 % fill and 23 % outline
+# pixels in it, the map in front of "Wall" on e07/e09/e11 none and at most 4 %.
+BANNER_FRONT = Region(-30, 4, 26, 20)
+MAX_FRONT_FILL = 0.05
+MAX_FRONT_OUTLINE = 0.12
 FRAME = Size(1200, 750)
 
 # The reasons of ``dialog_verdict``, in the order the checks are made.
@@ -218,39 +230,42 @@ def blue_share(frame: Frame, region: Region) -> float:
     return float(((blue >= 150) & (blue >= red + 80) & (blue >= green + 30)).mean())
 
 
-def _text_mask(image: Frame) -> np.ndarray:
-    """1.0 where ``image`` has the cream colour of the banner's letters, else 0.0."""
-    pixels = image.astype(np.int16)
-    blue, green, red = pixels[:, :, 0], pixels[:, :, 1], pixels[:, :, 2]
-    cream = (green >= 210) & (red >= 220) & (blue >= 120) & (blue <= 220)
-    return cream.astype(np.float32)
-
-
-@cache
-def _banner_mask() -> np.ndarray:
-    return _text_mask(template("upgrade/wall_banner_de.png").image)
-
-
 def wall_banner(frame: Frame) -> Verdict:
-    """ "Mauer (Level" above the bar: a wall is selected.
-
-    Only the letters are compared: the map shows through between them and differs from
-    wall to wall (a level 12 wall at another place scored 0.79 on the full template). The
-    M must start the text: no letters directly left of it (see BANNER_LEFT_GAP).
-    """
-    crop = _text_mask(BANNER_BAND.crop(frame))
-    if not crop.any():
-        return Verdict(False, "no wall banner", 0.0)
-    result = cv2.matchTemplate(crop, _banner_mask(), cv2.TM_CCOEFF_NORMED)
-    result = np.nan_to_num(result, nan=0.0, posinf=0.0, neginf=0.0)
-    _, score, _, (x, y) = cv2.minMaxLoc(result)
+    """ "Wall (Lev" above the bar, with no word in front of it: a wall is selected."""
+    score, loc = _score(frame, template("upgrade/wall_banner_en.png"), BANNER_BAND, BANNER_MAX_DIFF)
     if score < BANNER_MIN_SCORE:
         return Verdict(False, "no wall banner", score)
-    gap = BANNER_LEFT_GAP
-    left = crop[y + gap.y : y + gap.y + gap.h, max(x + gap.x, 0) : x + gap.x + gap.w]
-    if float(left.mean()) > BANNER_LEFT_MAX_SHARE:
-        return Verdict(False, "letters left of the wall banner's M", score)
+    if word_in_front(frame, loc):
+        return Verdict(False, "a word in front of the banner", score)
     return Verdict(True, "", score)
+
+
+def word_in_front(frame: Frame, loc: Point) -> bool:
+    """Whether the strip in front of a banner match at ``loc`` holds text (its pale yellow
+    fill or its dark outline); a strip off the frame counts as text."""
+    front = _at(loc, BANNER_FRONT)
+    if clip(front) != front:
+        return True
+    pixels = front.crop(frame).astype(np.int16)
+    blue, green, red = pixels[:, :, 0], pixels[:, :, 1], pixels[:, :, 2]
+    fill = (red >= 230) & (green >= 230) & (blue >= 140) & (blue <= 225)
+    outline = pixels.max(axis=2) <= 50
+    return float(fill.mean()) >= MAX_FRONT_FILL or float(outline.mean()) >= MAX_FRONT_OUTLINE
+
+
+def wall_title(frame: Frame) -> bool:
+    """ "Upgrade Wall to" where a wall title starts, and "to Level" right after it."""
+    score, loc = _score(
+        frame, template("upgrade/dialog_wall_title_en.png"), TITLE_BAND, TEXT_MAX_DIFF
+    )
+    if score < TEXT_MIN_SCORE or not WALL_TITLE_X[0] <= loc.x <= WALL_TITLE_X[1]:
+        return False
+    score, to = _score(frame, template("upgrade/dialog_to_level_en.png"), TITLE_BAND, TEXT_MAX_DIFF)
+    return (
+        score >= TEXT_MIN_SCORE
+        and abs(to.x - loc.x - TO_LEVEL_OFFSET.x) <= OFFSET_TOLERANCE
+        and abs(to.y - loc.y - TO_LEVEL_OFFSET.y) <= OFFSET_TOLERANCE
+    )
 
 
 def gem_anywhere(frame: Frame, region: Region) -> float:
@@ -386,21 +401,18 @@ def dialog_verdict(
     frame: Frame, resource: str, *, cost_cap: int, storage: int | None
 ) -> DialogVerdict:
     """All checks of the wall upgrade dialog before its confirm may be tapped, in order:
-    the title (a wall), "Keine" (no build time: a wall), the green confirm label and its
-    green body, the icon of ``resource`` at its place (coin, elixir drop), no gem, no
-    blue (magic item) confirm, and a price that is read, at most ``cost_cap`` and at most
-    ``storage`` (of that resource)."""
+    the title ("Upgrade Wall to" at its place, then "to Level"), "None" (no build time: a
+    wall), the green "Confirm" and its green body, the icon of ``resource`` at its place
+    (coin, elixir drop), no gem, no blue (magic item) confirm, and a price that is read, at
+    most ``cost_cap`` and at most ``storage`` (of that resource)."""
     if resource not in SUPPORTED_RESOURCES:
         return DialogVerdict(False, "resource")
-    if not (
-        _found(frame, "upgrade/dialog_suffix_de.png", TITLE_BAND)
-        and _found(frame, "upgrade/dialog_wall_title_de.png", TITLE_BAND)
-    ):
+    if not wall_title(frame):
         return DialogVerdict(False, "title")
-    if not _found(frame, "upgrade/time_none_de.png", TIME_BOX):
+    if not _found(frame, "upgrade/time_none_en.png", TIME_BOX):
         return DialogVerdict(False, "time")
     if not (
-        _found(frame, "upgrade/confirm_label_de.png", CONFIRM_AREA)
+        _found(frame, "upgrade/confirm_label_en.png", CONFIRM_AREA)
         and green_share(frame, CONFIRM_AREA) >= MIN_GREEN_SHARE
     ):
         return DialogVerdict(False, "confirm_label")
