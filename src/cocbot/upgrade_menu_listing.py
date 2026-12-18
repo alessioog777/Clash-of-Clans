@@ -8,15 +8,17 @@ and "Cannon" level 14) stay two rows.
 
 The listing is complete only when the end is proven: the list moved at least once, then
 a swipe did not move it (a page equal to the one before), and its last full row is the
-town hall (on TH12/TH13 the list ends with it). Anything else is incomplete with a
-reason; a caller then must not act as if it knew every row.
+town hall (on TH12/TH13 the list ends with it), and the first page is proven to be the
+top of the list (``at_top``): the rows of upgrades in progress there tell which hero is
+busy, so a pass that began further down would miss them. Anything else is incomplete
+with a reason; a caller then must not act as if it knew every row.
 """
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from cocbot.upgrade_menu_layout import RowKind
-from cocbot.upgrade_menu_vision import MenuPage, MenuRow
+from cocbot.upgrade_menu_layout import LIST_TOP, RowKind
+from cocbot.upgrade_menu_vision import SUGGESTED, MenuPage, MenuRow
 
 COMPLETE = "complete"
 NO_PAGES = "no pages"
@@ -24,7 +26,11 @@ GAP = "gap"  # two consecutive pages share no row: a page was skipped
 NEVER_MOVED = "never moved"
 NO_END_PROOF = "no end proof"  # no page that did not move after the last move
 NO_TOWN_HALL = "no town hall at the end"
-REASONS = (COMPLETE, NO_PAGES, GAP, NEVER_MOVED, NO_END_PROOF, NO_TOWN_HALL)
+NOT_AT_TOP = "first page not at the top"
+REASONS = (COMPLETE, NO_PAGES, GAP, NEVER_MOVED, NO_END_PROOF, NO_TOWN_HALL, NOT_AT_TOP)
+# The strip of the panel above the first row at the top of the list (55..62 on e01 p1,
+# e02, e04, e11): a cut box no higher than this, right at the list's top.
+TOP_STRIP = 12
 
 
 @dataclass(frozen=True)
@@ -39,6 +45,20 @@ class MenuListing:
 def full_rows(page: Sequence[MenuRow]) -> list[MenuRow]:
     """The rows of a page that count: not cut by an edge, not a section header."""
     return [row for row in page if not row.partial and row.kind is not RowKind.HEADER]
+
+
+def at_top(page: Sequence[MenuRow]) -> bool:
+    """Whether ``page`` is the top of the list: at most the top strip, then only full
+    rows of upgrades in progress, then the header "Suggested upgrades"."""
+    for index, row in enumerate(page):
+        if row.kind is RowKind.HEADER:
+            return row.name_id == SUGGESTED
+        if row.partial:
+            if index or row.top != LIST_TOP or row.bottom - row.top + 1 > TOP_STRIP:
+                return False
+        elif not row.in_progress:
+            return False
+    return False
 
 
 def _overlap(previous: list[MenuRow], page: list[MenuRow]) -> int:
@@ -75,6 +95,8 @@ def union_pages(pages: Sequence[Sequence[MenuRow]]) -> MenuListing:
         return MenuListing(tuple(merged), False, NO_END_PROOF, moved)
     if merged[-1].kind is not RowKind.TOWN_HALL:
         return MenuListing(tuple(merged), False, NO_TOWN_HALL, moved)
+    if not at_top(pages[0]):
+        return MenuListing(tuple(merged), False, NOT_AT_TOP, moved)
     return MenuListing(tuple(merged), True, COMPLETE, moved)
 
 

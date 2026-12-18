@@ -23,7 +23,9 @@ from cocbot.upgrade_menu_points import (
     OPEN_POINT,
     PANEL_FORBIDDEN,
     SWIPE_BACK,
+    SWIPE_BACK_HIGH,
     SWIPE_FORWARD,
+    SWIPE_FORWARD_HIGH,
     TH_BLOCKED_FORBIDDEN,
 )
 from cocbot.upgrade_menu_tap import (
@@ -275,6 +277,18 @@ def test_which_rows_an_entry_may_tap():
     for field, value in FLAGS.items():
         assert entry_problem(replace(_row(), **{field: value})) != ""
     assert entry_problem(replace(_row(name="squad_barracks"), has_gem=True)) != ""
+    # A "New" row needs busy and locked proven False like any row: the FREE crafting
+    # station (no price, no time) reads neither and is refused.
+    assert entry_problem(_row(name="crafting_station")) == "new row not proven idle"
+    for field in ("busy", "locked"):
+        squad = replace(_row(name="squad_barracks"), **{field: None})
+        assert (
+            entry_problem(squad)
+            == f"new row not proven {'idle' if field == 'busy' else 'unlocked'}"
+        )
+    # The town hall row opens "Upgrade Locked": never tapped, never swiped over.
+    hall = read_page(rig.panel("menu_e01_p5")).rows[-2]
+    assert hall.kind is RowKind.TOWN_HALL and entry_problem(hall) == "the town hall"
 
 
 def test_an_entry_point_lies_on_the_name_and_off_the_new_info():
@@ -336,6 +350,22 @@ def test_a_page_swipe_after_two_looks_and_only_on_plain_rows():
     assert not t.page(forward=True).sent and sent(device) == []
     t, device = tapper([mf.menu_frame(), mf.menu_frame("menu_e07_wall_sel")])
     assert t.page(forward=True).withheld and sent(device) == []
+
+
+@pytest.mark.parametrize("name", ["menu_e01_p5", "menu_e01_p6", "menu_e06_hero_hall"])
+def test_at_the_end_a_page_is_swiped_on_the_high_path_off_the_town_hall(name):
+    rows = read_page(rig.panel(name)).rows
+    assert "the town hall" in swipe_problem(*SWIPE_FORWARD, rows)
+    assert "the town hall" in swipe_problem(*SWIPE_BACK, rows)
+    t, device = tapper([mf.menu_frame(name)])
+    assert t.page(forward=True).sent and t.page(forward=False).sent
+    assert sent(device) == [
+        ("swipe", *SWIPE_FORWARD_HIGH, 300),
+        ("swipe", *SWIPE_BACK_HIGH, 300),
+    ]
+    # The high path crosses the "New" rows of the top page: there the low one is taken.
+    top = read_page(rig.panel("menu_e01_p1")).rows
+    assert "new" in swipe_problem(*SWIPE_FORWARD_HIGH, top)
 
 
 def test_a_page_needs_the_lit_builders_tab(monkeypatch):

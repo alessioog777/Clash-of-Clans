@@ -15,7 +15,8 @@ gates, in this order:
 3. Rows: an entry is tapped only on an idle row (``busy`` and ``locked`` proven False, no
    gem, not cut, not selected) that is fully visible with a margin to both list edges,
    and never on the "i" of a "New" row. A swipe's start, end and whole path keep off every
-   row that is not plain (new, unknown, busy, locked, selected, cut, with a gem).
+   row that is not plain (new, unknown, busy, locked, selected, cut, with a gem, the town
+   hall); a page is swiped on the first of its paths (``SWIPES``) that does.
 4. The budget of the kind and of the call (``MENU_BUDGETS``, ``MENU_MAX_INPUTS``) and the
    limiter (one input per target every ``KEY_INTERVAL_S``).
 
@@ -29,7 +30,7 @@ is in the table so its point is already bound; its target comes with the placeme
 
 import logging
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from cocbot.device import Device, sends_input
 from cocbot.dimming import is_dimmed
@@ -64,7 +65,9 @@ from cocbot.upgrade_menu_points import (
     PLACE_AREA,
     PLACE_SAME_PX,
     SWIPE_BACK,
+    SWIPE_BACK_HIGH,
     SWIPE_FORWARD,
+    SWIPE_FORWARD_HIGH,
     SWIPE_MARGIN,
     SWIPE_MS,
     TH_BLOCKED_FORBIDDEN,
@@ -172,6 +175,10 @@ def check_menu_point(kind: str, p: Point) -> Point:
     return p
 
 
+# The paths of a page swipe, in the order they are tried (``upgrade_menu_points``).
+SWIPES = {True: (SWIPE_FORWARD, SWIPE_FORWARD_HIGH), False: (SWIPE_BACK, SWIPE_BACK_HIGH)}
+
+
 def untouchable(row: MenuRow) -> str:
     """Why a swipe must keep off ``row`` ("" for a plain row or a section header)."""
     if row.kind is RowKind.HEADER:
@@ -180,6 +187,7 @@ def untouchable(row: MenuRow) -> str:
         (row.partial, "cut"),
         (row.kind is RowKind.UNKNOWN, "unknown"),
         (row.kind is RowKind.NEW, "new"),
+        (row.kind is RowKind.TOWN_HALL, "the town hall"),
         (row.selected, "selected"),
         (row.has_gem, "gem"),
         (row.busy is not False, "not proven idle"),
@@ -192,11 +200,13 @@ def entry_problem(row: MenuRow) -> str:
     """Why ``row``'s entry must not be tapped ("" when it may)."""
     if row.kind is RowKind.HEADER:
         return "a header"
-    why = untouchable(row)
-    if why and not (row.kind is RowKind.NEW and why == "new"):
+    if row.kind is RowKind.NEW:
+        # Its own reason "new" aside, a new row passes every check of a plain row.
+        why = untouchable(replace(row, kind=RowKind.BUILDING))
+        if why:
+            return f"new row {why}"
+    elif why := untouchable(row):
         return why
-    if row.kind is RowKind.NEW and (row.selected or row.has_gem or row.partial):
-        return "new row not plain"
     if row.top < LIST_TOP + ENTRY_MARGIN or row.bottom > LIST_BOTTOM - ENTRY_MARGIN:
         return "too close to an edge of the list"
     return ""
@@ -341,15 +351,23 @@ class MenuTapper:
         return self._send("menu_open", "builder_face", OPEN_POINT)
 
     def page(self, *, forward: bool) -> Outcome:
-        """Swipe the list one page (``forward``: further down the list)."""
-        start, end = SWIPE_FORWARD if forward else SWIPE_BACK
+        """Swipe the list one page (``forward``: further down the list) on the first path
+        of ``SWIPES`` that keeps off every row not plain, on frames A and B."""
+        paths = SWIPES[forward]
+        path: tuple[Point, Point] | None = None
         for index in range(2):
             page, why = self._page(self.shot())
             if page is not None:
-                why = swipe_problem(start, end, page.rows)
+                if path is None:
+                    problems = [swipe_problem(*p, page.rows) for p in paths]
+                    path = next((p for p, w in zip(paths, problems, strict=True) if not w), None)
+                    why = "" if path is not None else problems[0]
+                else:
+                    why = swipe_problem(*path, page.rows)
             if why:
                 return Outcome(False, why) if index == 0 else self._withheld("menu_page", why)
-        return self._send("menu_page", "forward" if forward else "back", start, end)
+        assert path is not None
+        return self._send("menu_page", "forward" if forward else "back", *path)
 
     def _entry(self, signature: tuple[object, ...]) -> tuple[MenuRow | None, str]:
         page, why = self._page(self.shot())

@@ -98,6 +98,8 @@ class RowBox:
     selected: bool = False
     partial: bool = False
     header: bool = False
+    # A header's section: SUGGESTED or OTHER.
+    section: str = ""
 
 
 @dataclass(frozen=True)
@@ -203,10 +205,15 @@ def _at(top: int, area: tuple[int, int, int, int]) -> Region:
     return Region(x, top + dy, w, h)
 
 
-def _headers(frame: Frame) -> list[int]:
-    """The upper y of every section header that is fully inside the list."""
+# The section headers (``MenuRow.name_id`` of a header row) and their templates.
+SUGGESTED, OTHER = "suggested", "other"
+_HEADER_TEMPLATES = {SUGGESTED: "menu/header_suggested_en.png", OTHER: "menu/header_more_en.png"}
+
+
+def _headers(frame: Frame) -> list[tuple[int, str]]:
+    """The upper y and the section of every section header that is fully inside the list."""
     tops = []
-    for name in ("menu/header_suggested_en.png", "menu/header_more_en.png"):
+    for section, name in _HEADER_TEMPLATES.items():
         tpl = template(name)
         result = cv2.matchTemplate(HEADER_AREA.crop(frame), tpl.image, cv2.TM_CCOEFF_NORMED)
         for y, x in zip(*np.nonzero(result >= TEXT_MIN_SCORE), strict=True):
@@ -215,11 +222,13 @@ def _headers(frame: Frame) -> list[int]:
                 :, : tpl.image.shape[1]
             ]
             if float(cv2.absdiff(patch, tpl.image).mean()) <= TEXT_MAX_DIFF:
-                tops.append(loc_y)
-    merged: list[int] = []
-    for y in sorted(tops):
-        if not merged or y - merged[-1] > 4:
-            merged.append(y)
+                tops.append((loc_y, section))
+    merged: list[tuple[int, str]] = []
+    for y, section in sorted(tops):
+        if not merged or y - merged[-1][0] > 4:
+            merged.append((y, section))
+        elif merged[-1][1] != section:
+            merged[-1] = (merged[-1][0], "")  # both templates at one place: no section
     return merged
 
 
@@ -246,11 +255,14 @@ def segment_rows(frame: Frame) -> list[RowBox]:
     if start < LIST_BOTTOM:
         spans.append((start, LIST_BOTTOM - 1))
     headers = _headers(frame)
-    boxes = [RowBox(y - HEADER_ABOVE, y + HEADER_BELOW, header=True) for y in headers]
+    boxes = [
+        RowBox(y - HEADER_ABOVE, y + HEADER_BELOW, header=True, section=section)
+        for y, section in headers
+    ]
     for top, bottom in spans:
         # The inside of a header lies within its box; a busy row may end right above it.
         if bottom - top + 1 < ROW_HEIGHT[0] and any(
-            y - HEADER_ABOVE - 2 <= top and bottom <= y + HEADER_BELOW + 2 for y in headers
+            y - HEADER_ABOVE - 2 <= top and bottom <= y + HEADER_BELOW + 2 for y, _ in headers
         ):
             continue
         at_top, at_bottom = top == LIST_TOP, bottom == LIST_BOTTOM - 1
@@ -396,7 +408,7 @@ def read_row(frame: Frame, box: RowBox) -> MenuRow:
     """Everything one row says. A cut row or a header is reported as such and not read."""
     frame = _require(frame)
     if box.header:
-        return MenuRow(box.top, box.bottom, RowKind.HEADER)
+        return MenuRow(box.top, box.bottom, RowKind.HEADER, name_id=box.section or None)
     height = box.bottom - box.top + 1
     if not box.partial and BUSY_HEIGHT[0] <= height <= BUSY_HEIGHT[1]:
         return _read_busy(frame, box)

@@ -15,7 +15,13 @@ from cocbot.upgrade_layout import CONFIRM_POINT, DIALOG_X_POINT
 from cocbot.upgrade_menu_caps import game_caps
 from cocbot.upgrade_menu_flow import MenuUpgrade
 from cocbot.upgrade_menu_home import MenuHome
-from cocbot.upgrade_menu_points import OPEN_POINT, SWIPE_BACK, SWIPE_FORWARD
+from cocbot.upgrade_menu_points import (
+    OPEN_POINT,
+    SWIPE_BACK,
+    SWIPE_BACK_HIGH,
+    SWIPE_FORWARD,
+    SWIPE_FORWARD_HIGH,
+)
 from cocbot.upgrade_menu_run import make_chooser
 from cocbot.upgrade_menu_tap import MenuTapper
 from cocbot.upgrade_priority import MenuDecision, PriorityChooser, PriorityTable
@@ -25,6 +31,9 @@ from cocbot.upgrade_tap import UpgradeTapper
 
 PRIORITY = frames.REPO_ROOT / "config" / "upgrade_priority.toml"
 KING_PRICE, TOWER_PRICE = 29_000, 650_000
+# One pass down: three pages on the low path, the end proven on the high one (from p5,
+# whose town hall row lies on the low path).
+DOWN = [SWIPE_FORWARD] * 3 + [SWIPE_FORWARD_HIGH]
 
 
 def menu_config(window_config, **menu):
@@ -101,9 +110,10 @@ def test_decide_only_reads_the_whole_list_chooses_the_cannon_and_closes_the_menu
     )
     assert result.decided and result.complete and result.reason.startswith("decide_only")
     assert (result.price, result.resource) == (None, "gold")
-    # Four swipes down (the last one proves the end), no entry, no confirm, the X.
+    # Four swipes down (the last one proves the end, on the high path that keeps off the
+    # town hall row), no entry, no confirm, the X.
     assert game.taps[0] == OPEN_POINT and len(game.taps) == 2
-    assert swipes(game) == [SWIPE_FORWARD] * 4
+    assert swipes(game) == DOWN
     assert result.taps == ("menu_open",) + ("menu_page",) * 4 + ("menu_x",)
     assert (game.state, game.strays, game.dark) == ("home", [], mg.DARK)
 
@@ -126,7 +136,7 @@ def test_a_hero_is_bought_verified_on_the_menu_and_the_village_left_plain(window
     assert (result.item, result.price, result.spent) == ("barbarian_king", KING_PRICE, KING_PRICE)
     assert (game.dark, game.free) == (mg.DARK - KING_PRICE, 4)
     # Down to the end, back up to the king on the first page.
-    assert swipes(game) == [SWIPE_FORWARD] * 4 + [SWIPE_BACK] * 3
+    assert swipes(game) == DOWN + [SWIPE_BACK_HIGH] + [SWIPE_BACK] * 2
     assert game.taps.count(CONFIRM_POINT) == 1
     assert result.taps.count("menu_confirm") == 1
     assert result.taps[-3:] == ("menu_x", "menu_zoom", "menu_deselect")
@@ -149,7 +159,7 @@ def test_a_building_is_bought_and_verified_on_the_village(window_config):
         [],
     )
     # The tower lies fully on the second page.
-    assert swipes(game) == [SWIPE_FORWARD] * 4 + [SWIPE_BACK] * 2
+    assert swipes(game) == DOWN + [SWIPE_BACK_HIGH, SWIPE_BACK]
     # The menu closed by itself: no menu X.
     assert "menu_x" not in result.taps and result.taps[-2:] == ("menu_zoom", "menu_deselect")
 

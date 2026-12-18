@@ -1,5 +1,6 @@
 """The union of builder-menu pages and the proof that the list was read to its end."""
 
+from dataclasses import replace
 from functools import cache
 
 import menu_rig as rig
@@ -13,10 +14,12 @@ from cocbot.upgrade_menu_listing import (
     NO_END_PROOF,
     NO_PAGES,
     NO_TOWN_HALL,
+    NOT_AT_TOP,
+    at_top,
     full_rows,
     union_pages,
 )
-from cocbot.upgrade_menu_vision import read_page
+from cocbot.upgrade_menu_vision import OTHER, SUGGESTED, read_page
 
 FIRST_PASS = rig.FIRST_PASS
 WHOLE_LIST = [
@@ -125,3 +128,43 @@ def test_cut_rows_and_headers_do_not_count():
     kept = full_rows(rows)
     assert len(rows) - len(kept) == 4  # two headers, two cut rows
     assert not any(row.partial or row.kind is RowKind.HEADER for row in kept)
+
+
+@pytest.mark.parametrize("name", rig.POSITIVES)
+def test_only_the_top_pages_are_at_the_top(name):
+    # The top: the strip, the busy queen, then "Suggested upgrades" (e01 p1, e02, e04, e11).
+    assert at_top(page(name)) == (rig.EXPECTED[name] is rig.TOP)
+
+
+def test_the_headers_tell_their_section():
+    headers = [row.name_id for row in page("menu_e01_p1") if row.kind is RowKind.HEADER]
+    assert headers == [SUGGESTED, OTHER]
+    assert [row.name_id for row in page("menu_e01_p2") if row.kind is RowKind.HEADER] == [OTHER]
+
+
+def test_a_pass_that_begins_below_the_top_is_not_complete():
+    # A menu that opened scrolled down: the in-progress rows (a busy hero) are not read.
+    listing = union_pages(pages(*FIRST_PASS[1:]))
+    assert (listing.complete, listing.reason) == (False, NOT_AT_TOP)
+    assert union_pages(pages("menu_e11_top2", *FIRST_PASS[1:])).reason == COMPLETE
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"top": 56},  # the strip not at the list's top
+        {"bottom": 70},  # higher than the strip: a cut row above the queen
+    ],
+)
+def test_the_top_strip_must_be_the_panel_strip(change):
+    rows = list(page("menu_e01_p1"))
+    rows[0] = replace(rows[0], **change)
+    assert not at_top(rows)
+
+
+def test_a_row_not_in_progress_or_a_cut_row_above_the_header_is_no_top():
+    rows = list(page("menu_e01_p1"))
+    assert not at_top([rows[0], replace(rows[1], in_progress=False), *rows[2:]])
+    assert not at_top([rows[0], replace(rows[1], partial=True), *rows[2:]])
+    assert not at_top([rows[0], rows[1], replace(rows[2], name_id=OTHER), *rows[3:]])
+    assert not at_top([rows[0], rows[1]])

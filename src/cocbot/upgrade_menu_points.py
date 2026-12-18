@@ -78,9 +78,14 @@ NEW_INFO_BOX = (874, 24, 24, 30)
 # path 336..596 keeps off the two "New" rows of the English top page (265..322 on e01 p1,
 # below the shorter row of a hero in progress) and off the cut rows at the bottom of every
 # captured page (612 and lower); 300..560 crossed the free "Crafting Station" there.
+# At the end of the list the town hall row lies at 544..642 (e01 p5/p6, e06): the swipes
+# that prove the end and lead back from there take the higher path 260..520 instead
+# (``*_HIGH``); a page is swiped on the first path that keeps off every row not plain.
 SWIPE_X = 950
 SWIPE_FORWARD = (Point(SWIPE_X, 596), Point(SWIPE_X, 336))
 SWIPE_BACK = (Point(SWIPE_X, 336), Point(SWIPE_X, 596))
+SWIPE_FORWARD_HIGH = (Point(SWIPE_X, 520), Point(SWIPE_X, 260))
+SWIPE_BACK_HIGH = (Point(SWIPE_X, 260), Point(SWIPE_X, 520))
 SWIPE_MS = 300
 # A swipe's start, end and path keep this distance to a row that must not be touched.
 SWIPE_MARGIN = 4

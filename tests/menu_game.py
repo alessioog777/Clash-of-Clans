@@ -30,7 +30,8 @@ import upgrade_rig as ur
 from cocbot.geometry import Frame, Point
 from cocbot.state import Screen
 from cocbot.upgrade_layout import CONFIRM_POINT, DIALOG_X_POINT
-from cocbot.upgrade_menu_points import MENU_X_POINT, OPEN_POINT, SWIPE_BACK, SWIPE_FORWARD
+from cocbot.upgrade_menu_points import MENU_X_POINT, OPEN_POINT
+from cocbot.upgrade_menu_tap import SWIPES
 from cocbot.upgrade_menu_vision import read_page
 
 PAGES = ("menu_e01_p1", "menu_e01_p2", "menu_e01_p3", "menu_e01_p5")  # p4 was in motion
@@ -130,9 +131,9 @@ class MenuGame:
         self.actions.append(("swipe", start, end, duration_ms))
         if self.state != "menu":
             self.strays.append(("swipe", start))
-        elif (start, end) == SWIPE_FORWARD:
+        elif (start, end) in SWIPES[True]:
             self.page = min(self.page + 1, len(self.pages) - 1)
-        elif (start, end) == SWIPE_BACK:
+        elif (start, end) in SWIPES[False]:
             self.page = max(self.page - 1, 0)
 
     def wheel(self, point: Point, notches: int) -> None:
