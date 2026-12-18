@@ -74,18 +74,24 @@ ENTRY_DY = (10, 28)
 ENTRY_MARGIN = 10
 # The "i" of a "New" row (lower half, left of "New"), relative to the row: x, dy, w, h.
 NEW_INFO_BOX = (874, 24, 24, 30)
-# Paging: one swipe moves the list by about 260 px. Forward shows rows further down. The
-# path 336..596 keeps off the two "New" rows of the English top page (265..322 on e01 p1,
-# below the shorter row of a hero in progress) and off the cut rows at the bottom of every
-# captured page (612 and lower); 300..560 crossed the free "Crafting Station" there.
+# Paging: one swipe moves the list by about 260 px (210 on the low path below). Forward
+# shows rows further down. The path 336..596 keeps off the two "New" rows of the English
+# top page (265..322 on e01 p1, below the shorter row of a hero in progress) and off the
+# cut rows at the bottom of every captured page (612 and lower); 300..560 crossed the
+# free "Crafting Station" there.
 # At the end of the list the town hall row lies at 544..642 (e01 p5/p6, e06): the swipes
 # that prove the end and lead back from there take the higher path 260..520 instead
 # (``*_HIGH``); a page is swiped on the first path that keeps off every row not plain.
+# With two rows in progress on top (p1_busy2, 18.12.) the "New" rows lie at 244..307 and
+# 309..367 and both paths cross one: the lower path 380..590 (``*_LOW``, a move of about
+# 210 px) keeps off them and off the wall row at 597..654 below.
 SWIPE_X = 950
 SWIPE_FORWARD = (Point(SWIPE_X, 596), Point(SWIPE_X, 336))
 SWIPE_BACK = (Point(SWIPE_X, 336), Point(SWIPE_X, 596))
 SWIPE_FORWARD_HIGH = (Point(SWIPE_X, 520), Point(SWIPE_X, 260))
 SWIPE_BACK_HIGH = (Point(SWIPE_X, 260), Point(SWIPE_X, 520))
+SWIPE_FORWARD_LOW = (Point(SWIPE_X, 590), Point(SWIPE_X, 380))
+SWIPE_BACK_LOW = (Point(SWIPE_X, 380), Point(SWIPE_X, 590))
 SWIPE_MS = 300
 # A swipe's start, end and path keep this distance to a row that must not be touched.
 SWIPE_MARGIN = 4

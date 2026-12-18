@@ -66,8 +66,10 @@ from cocbot.upgrade_menu_points import (
     PLACE_SAME_PX,
     SWIPE_BACK,
     SWIPE_BACK_HIGH,
+    SWIPE_BACK_LOW,
     SWIPE_FORWARD,
     SWIPE_FORWARD_HIGH,
+    SWIPE_FORWARD_LOW,
     SWIPE_MARGIN,
     SWIPE_MS,
     TH_BLOCKED_FORBIDDEN,
@@ -176,7 +178,10 @@ def check_menu_point(kind: str, p: Point) -> Point:
 
 
 # The paths of a page swipe, in the order they are tried (``upgrade_menu_points``).
-SWIPES = {True: (SWIPE_FORWARD, SWIPE_FORWARD_HIGH), False: (SWIPE_BACK, SWIPE_BACK_HIGH)}
+SWIPES = {
+    True: (SWIPE_FORWARD, SWIPE_FORWARD_HIGH, SWIPE_FORWARD_LOW),
+    False: (SWIPE_BACK, SWIPE_BACK_HIGH, SWIPE_BACK_LOW),
+}
 
 
 def untouchable(row: MenuRow) -> str:

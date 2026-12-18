@@ -9,9 +9,10 @@ and "Cannon" level 14) stay two rows.
 The listing is complete only when the end is proven: the list moved at least once, then
 a swipe did not move it (a page equal to the one before), and its last full row is the
 town hall (on TH12/TH13 the list ends with it), and the first page is proven to be the
-top of the list (``at_top``): the rows of upgrades in progress there tell which hero is
-busy, so a pass that began further down would miss them. Anything else is incomplete
-with a reason; a caller then must not act as if it knew every row.
+top of the list (``at_top``): the rows of upgrades in progress there (one per busy
+builder, p1_busy2: the cannon and the queen) tell which hero is busy, so a pass that
+began further down would miss them. Anything else is incomplete with a reason; a caller
+then must not act as if it knew every row.
 """
 
 from collections.abc import Sequence
@@ -31,6 +32,11 @@ REASONS = (COMPLETE, NO_PAGES, GAP, NEVER_MOVED, NO_END_PROOF, NO_TOWN_HALL, NOT
 # The strip of the panel above the first row at the top of the list (55..62 on e01 p1,
 # e02, e04, e11): a cut box no higher than this, right at the list's top.
 TOP_STRIP = 12
+# The most rows of upgrades in progress above the header (one per builder).
+MAX_BUSY = 5
+# The dark rows between two boxes of the top: 2 on e01 (strip, queen, header), 11 between
+# the two busy rows of p1_busy2. A box missing from the stack leaves 34 and more.
+STACK_GAP = 14
 
 
 @dataclass(frozen=True)
@@ -48,9 +54,16 @@ def full_rows(page: Sequence[MenuRow]) -> list[MenuRow]:
 
 
 def at_top(page: Sequence[MenuRow]) -> bool:
-    """Whether ``page`` is the top of the list: at most the top strip, then only full
-    rows of upgrades in progress, then the header "Suggested upgrades"."""
+    """Whether ``page`` is the top of the list: at most the top strip, then at most
+    MAX_BUSY full rows of upgrades in progress, then the header "Suggested upgrades",
+    each box at most STACK_GAP pixel rows below the one before (a row that was not read
+    as a box leaves a gap of a whole row: such a stack is never the top)."""
+    above = LIST_TOP - 1
+    busy = 0
     for index, row in enumerate(page):
+        if row.top - above - 1 > STACK_GAP:
+            return False
+        above = row.bottom
         if row.kind is RowKind.HEADER:
             return row.name_id == SUGGESTED
         if row.partial:
@@ -58,6 +71,10 @@ def at_top(page: Sequence[MenuRow]) -> bool:
                 return False
         elif not row.in_progress:
             return False
+        else:
+            busy += 1
+            if busy > MAX_BUSY:
+                return False
     return False
 
 

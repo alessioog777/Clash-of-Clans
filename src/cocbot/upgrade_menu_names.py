@@ -5,8 +5,9 @@ The game runs in English. Every name the captures show has a letter mask
 is 200 or more, from the first column of the name to its last; cut from
 ``captures/en/*_e01_menu_p1..p5``). The ids are those of the game data (``cocdata``). An
 upgrade in progress (the low rows at the top of the list) shows its name in a smaller
-font: ``menu/busy_<id>.png``. A name whose mask was never cut (the queen's normal row,
-every busy name but the queen's) is never matched: its row is unknown. A row's name is
+font: ``menu/busy_<id>.png`` (the queen's from e01, the cannon's from p1_busy2). A name
+whose mask was never cut (the queen's normal row, every other busy name) is never
+matched: its row is unknown (a busy row stays busy). A row's name is
 the one mask that fits and that every rule below accepts; anything else is unknown,
 never the closest name:
 

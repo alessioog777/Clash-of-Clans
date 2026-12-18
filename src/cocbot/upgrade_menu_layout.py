@@ -31,6 +31,9 @@ TOWN_HALL_MIN_HEIGHT = 76
 # An upgrade in progress: a low row at the top of the list (e01: "Archer Queen", 34 px,
 # "2d 22h" right, a green progress fill from the left edge), never priced or tapped.
 BUSY_HEIGHT = (30, 40)
+# p1_busy2 (18.12., two rows in progress): the dark lower half of a busy row may read as a
+# border for up to this many pixel rows (2 seen); the row is joined again over them.
+BUSY_SPLIT = 3
 # Its name, in a smaller font: first letter at x 824, the time right of x 1100.
 BUSY_NAME_BAND = (3, 26)
 BUSY_NAME_X = (816, 1100)

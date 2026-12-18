@@ -363,7 +363,7 @@ def test_at_the_end_a_page_is_swiped_on_the_high_path_off_the_town_hall(name):
         ("swipe", *SWIPE_FORWARD_HIGH, 300),
         ("swipe", *SWIPE_BACK_HIGH, 300),
     ]
-    # The high path crosses the "New" rows of the top page: there the low one is taken.
+    # The high path crosses the "New" rows of the top page: there the main one is taken.
     top = read_page(rig.panel("menu_e01_p1")).rows
     assert "new" in swipe_problem(*SWIPE_FORWARD_HIGH, top)
 

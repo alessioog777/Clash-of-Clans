@@ -31,7 +31,7 @@ from cocbot.upgrade_tap import UpgradeTapper
 
 PRIORITY = frames.REPO_ROOT / "config" / "upgrade_priority.toml"
 KING_PRICE, TOWER_PRICE = 29_000, 650_000
-# One pass down: three pages on the low path, the end proven on the high one (from p5,
+# One pass down: three pages on the main path, the end proven on the high one (from p5,
 # whose town hall row lies on the low path).
 DOWN = [SWIPE_FORWARD] * 3 + [SWIPE_FORWARD_HIGH]
 

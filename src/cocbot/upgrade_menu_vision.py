@@ -37,6 +37,7 @@ from cocbot.upgrade_menu_layout import (
     BUILDERS_TAB_SCALE,
     BUSY_HEIGHT,
     BUSY_NAME_ANCHOR,
+    BUSY_SPLIT,
     CLOCK_AREA,
     CLOCK_MAX_DIFF,
     CLOCK_MIN_SCORE,
@@ -238,6 +239,30 @@ def _white_rows(frame: Frame, top: int, bottom: int) -> list[int]:
     return [top + int(y) for y in np.nonzero(share >= WHITE_LINE_SHARE)[0]]
 
 
+def _join_busy(spans: list[tuple[int, int]], first_header: int) -> list[tuple[int, int]]:
+    """``spans`` with every row of an upgrade in progress whole. The lower half of such a
+    row is a dark band (73..78, the border limit is 75): on p1_busy2 the queen's row
+    110..143 broke at 130..131 into 110..129 and 132..143. Two spans above the first
+    header, neither of them the cut strip at the list's top nor a full busy row itself,
+    split by at most BUSY_SPLIT dark rows and together of busy height, are one row."""
+    joined: list[tuple[int, int]] = []
+    for top, bottom in spans:
+        if joined:
+            prev_top, prev_bottom = joined[-1]
+            if (
+                prev_top > LIST_TOP
+                and bottom < first_header
+                and top - prev_bottom - 1 <= BUSY_SPLIT
+                and prev_bottom - prev_top + 1 < BUSY_HEIGHT[0]
+                and bottom - top + 1 < BUSY_HEIGHT[0]
+                and BUSY_HEIGHT[0] <= bottom - prev_top + 1 <= BUSY_HEIGHT[1]
+            ):
+                joined[-1] = (prev_top, bottom)
+                continue
+        joined.append((top, bottom))
+    return joined
+
+
 def segment_rows(frame: Frame) -> list[RowBox]:
     """The boxes of the list from top to bottom: rows, section headers and the cut rows at
     both edges. A span between two dark borders that holds a header (or is the inside of
@@ -255,6 +280,7 @@ def segment_rows(frame: Frame) -> list[RowBox]:
     if start < LIST_BOTTOM:
         spans.append((start, LIST_BOTTOM - 1))
     headers = _headers(frame)
+    spans = _join_busy(spans, headers[0][0] - HEADER_ABOVE if headers else LIST_TOP)
     boxes = [
         RowBox(y - HEADER_ABOVE, y + HEADER_BELOW, header=True, section=section)
         for y, section in headers
