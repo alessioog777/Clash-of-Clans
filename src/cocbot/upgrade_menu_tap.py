@@ -19,8 +19,10 @@ gates, in this order:
 4. The budget of the kind and of the call (``MENU_BUDGETS``, ``MENU_MAX_INPUTS``) and the
    limiter (one input per target every ``KEY_INTERVAL_S``).
 
-The paying kinds (``confirm``, ``place_confirm``) and ``wall_bar`` are in the table so
-their points are already bound; their targets come with the dialog and placement checks.
+``confirm`` taps the green button of a dialog opened from the menu, once per call, after
+the caller's full dialog check passed on frames A and B. ``place_confirm`` and
+``wall_bar`` are in the table so their points are already bound; their targets come with
+the placement and the walls of the menu.
 """
 
 import logging
@@ -36,6 +38,7 @@ from cocbot.state import Screen
 from cocbot.supervisor import format_event
 from cocbot.upgrade_layout import (
     CONFIRM_AREA,
+    CONFIRM_POINT,
     DIALOG_FORBIDDEN,
     DIALOG_X_POINT,
     FORBIDDEN,
@@ -244,6 +247,8 @@ class MenuTapper:
         self._limiter = TapLimiter(KEY_INTERVAL_S)
         self._used: dict[str, int] = {}
         self.taps: list[TapRecord] = []
+        # True once the confirm was sent: it is never sent again by this tapper.
+        self.committed = False
 
     # -- looking ---------------------------------------------------------------------
 
@@ -406,6 +411,22 @@ class MenuTapper:
         return self._located(
             "dialog_x", Screen.UPGRADE_DIALOG, lambda _: DIALOG_X_POINT, DIALOG_X_POINT
         )
+
+    def confirm(self, check: Callable[[Frame], str]) -> Outcome:
+        """Tap the green confirm of the upgrade dialog, once: ``check`` gives "" for a
+        frame whose dialog passes every check of the caller (the same price as before)."""
+        if self.committed:
+            raise UpgradeError("the confirm was sent already by this call: never twice")
+        check_menu_point("confirm", CONFIRM_POINT)
+        for index in range(2):
+            frame = self.shot()
+            why = self._on(frame, Screen.UPGRADE_DIALOG) or check(frame)
+            if why:
+                return Outcome(False, why) if index == 0 else self._withheld("confirm", why)
+        outcome = self._send("confirm", "green", CONFIRM_POINT)
+        if outcome.sent:
+            self.committed = True
+        return outcome
 
     def cancel_placement(self) -> Outcome:
         """Tap the red X of a building being placed (nothing is paid)."""

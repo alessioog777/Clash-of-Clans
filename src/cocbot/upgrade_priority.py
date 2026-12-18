@@ -218,3 +218,16 @@ class PriorityChooser:
             capacity = snapshot.storage_caps.get(row.resource)
             fill = held / capacity if capacity else 0.0
         return (rank[0], rank[1], -fill, row.price or 0, index), item, ""
+
+
+def too_expensive(snapshot: MenuSnapshot | None, decision: MenuDecision | None) -> dict[str, int]:
+    """The cheapest price of each resource among the rows that were too expensive, when
+    nothing was chosen (the list is worth reading again once a storage holds it)."""
+    cheapest: dict[str, int] = {}
+    if snapshot is None or decision is None or decision.index is not None:
+        return cheapest
+    for index, why in decision.rejected:
+        row = snapshot.rows[index]
+        if why == "too_expensive" and row.price is not None:
+            cheapest[row.resource] = min(row.price, cheapest.get(row.resource, row.price))
+    return cheapest

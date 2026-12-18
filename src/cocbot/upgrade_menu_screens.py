@@ -1,6 +1,7 @@
 """The screens around the builder menu, read from one frame. Pure: no input, no state.
 
-- the resource counters of the HUD in both layouts (the menu moves them 396 px left);
+- the resource counters of the HUD in both layouts (the menu moves them 396 px left), and
+  the builders "F/T" (the village's strip, the menu's builders tab);
 - the builder face that opens the menu;
 - the red X of the open menu;
 - the "Verbesserung nicht möglich" popup of the town hall and its X;
@@ -16,7 +17,9 @@ import cv2
 import numpy as np
 
 from cocbot.geometry import Frame, Point, Region
+from cocbot.glyphs import read_fraction
 from cocbot.state import Screen
+from cocbot.upgrade_layout import BUILDER_STRIP
 from cocbot.upgrade_menu_points import (
     FACE_AREA,
     FACE_BOX,
@@ -37,6 +40,7 @@ from cocbot.upgrade_menu_points import (
     TH_BLOCKED_X_AREA,
     TH_BLOCKED_X_TEMPLATE,
 )
+from cocbot.upgrade_menu_vision import read_builders_tab
 from cocbot.upgrade_vision import template
 from cocbot.village import CounterLayout, read_resources
 from cocbot.vision import match_in_region
@@ -114,6 +118,16 @@ def read_hud(frame: Frame, layout: CounterLayout, screen: Screen) -> dict[str, i
     if screen is Screen.BUILDER_MENU:
         return read_resources(frame, menu_counter_layout(layout))
     return {spec.name: None for spec in layout.specs}
+
+
+def read_builders(frame: Frame, screen: Screen) -> tuple[int, int] | None:
+    """The builders "F/T" in the layout of ``screen``: the strip above "Bauen" on VILLAGE
+    and PLACEMENT, the builders tab on BUILDER_MENU; None elsewhere or when unsure."""
+    if screen in (Screen.VILLAGE, Screen.PLACEMENT):
+        return read_fraction(frame, BUILDER_STRIP)
+    if screen is Screen.BUILDER_MENU:
+        return read_builders_tab(frame)
+    return None
 
 
 # -- the buttons -------------------------------------------------------------------------

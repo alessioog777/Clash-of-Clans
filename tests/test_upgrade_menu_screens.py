@@ -6,6 +6,7 @@ import menu_frames as mf
 import menu_rig as rig
 import numpy as np
 import pytest
+import upgrade_rig
 from fakes import FakeClock, FakeDevice
 
 from cocbot import upgrade_menu_screens as screens
@@ -236,3 +237,22 @@ def test_the_closers_are_registered_only_when_given(window_config):
     )
     for screen in CLOSERS:
         assert registry.get(screen) == closer.handle
+
+
+# -- the dialogs opened from the menu and the builders ------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("lower", "title"),
+    [("dialog_lower_c5_queen", "title_c5_queen"), ("dialog_lower_s5x17", "title_s5x17")],
+)
+def test_the_hero_and_the_building_dialog_are_upgrade_dialogs(lower, title):
+    # The hero's long name shrinks the title most (c5: 0.87 of the wall dialog's size).
+    assert classify(upgrade_rig.dialog(lower=lower, title=title)) is Screen.UPGRADE_DIALOG
+
+
+def test_the_builders_are_read_in_the_layout_of_each_screen():
+    assert screens.read_builders(mf.village(), Screen.VILLAGE) == (5, 5)
+    assert screens.read_builders(mf.menu_frame(), Screen.BUILDER_MENU) == (5, 5)
+    assert screens.read_builders(mf.menu_frame(), Screen.VILLAGE) is None
+    assert screens.read_builders(mf.village(), Screen.UPGRADE_DIALOG) is None

@@ -1,0 +1,236 @@
+"""The builder menu in ``cocbot run --upgrade`` and in ``cocbot upgrade --menu``.
+
+``MenuScheduler`` decides when ``upgrade_menu_flow.MenuUpgrade`` runs, with accounting
+of its own beside the wall path (``upgrade_run.Upgrader``):
+
+- ``[upgrade.menu] enabled`` (off by default; ``make_menu_scheduler`` returns None then);
+- fewer than ``menu_max_total`` confirms in this run and ``menu_max_per_hour`` in the last
+  hour (a confirm counts, whether or not its payment was proven);
+- ``upgrade.min_interval_s`` since the last menu call;
+- after a list that offered nothing (or a ``decide_only`` decision) the menu waits
+  ``menu_retry_s`` (an incomplete list: INCOMPLETE_RETRY_S), unless a storage now holds
+  the cheapest price that was too expensive (plus its reserve).
+
+``done``, ``skipped`` and ``nothing_eligible`` go on; ``dry_run`` ends the menu quietly;
+anything else (and a decision that disables the menu) stops the menu path for the run
+(``menu_stopped``). The wall path is not stopped by it.
+
+Not built yet, refused by configuration: "Neu" rows (``new_buildings``, ``new_free``),
+walls from the menu (``menu_walls``) and the town hall (``town_hall``) are switched off
+with a warning (``menu_not_implemented``) whatever the file says.
+"""
+
+import logging
+import time
+from collections.abc import Callable
+from dataclasses import replace
+from typing import TYPE_CHECKING
+
+from cocbot.config import Config
+from cocbot.device import Device, sends_input
+from cocbot.errors import BotError
+from cocbot.farm import HOUR_S
+from cocbot.farm_config import STORAGE_NAMES
+from cocbot.geometry import Frame
+from cocbot.state import Screen
+from cocbot.supervisor import TickContext, format_event
+from cocbot.upgrade_menu_caps import game_caps
+from cocbot.upgrade_menu_config import MenuConfig
+from cocbot.upgrade_menu_flow import MenuUpgrade
+from cocbot.upgrade_menu_home import MenuHome
+from cocbot.upgrade_menu_screens import read_builders, read_hud
+from cocbot.upgrade_menu_tap import MenuTapper
+from cocbot.upgrade_priority import PriorityChooser, UpgradeChooser, load_priority
+from cocbot.upgrade_result import GOES_ON, MenuResult, UpgradeStatus
+from cocbot.upgrade_tap import UpgradeTapper
+from cocbot.vision import ScreenClassifier
+
+if TYPE_CHECKING:
+    from cocbot.upgrade_run import UpgradeFiles
+
+log = logging.getLogger("cocbot.upgrade")
+
+MenuStarter = Callable[[Device], MenuResult]
+Capture = Callable[[Frame, str], None]
+# Wait before an incomplete list is read again (a passing state, not a verdict).
+INCOMPLETE_RETRY_S = 900
+# Features of the design that this version does not carry out.
+NOT_IMPLEMENTED = ("new_buildings", "new_free", "menu_walls", "town_hall")
+
+
+def implemented(cfg: MenuConfig) -> MenuConfig:
+    """``cfg`` with every feature that is not built yet switched off (with a warning)."""
+    on = [name for name in NOT_IMPLEMENTED if getattr(cfg, name)]
+    for name in on:
+        log.warning(
+            format_event("menu_not_implemented", setting=name) + " - switched off for this run"
+        )
+    return replace(cfg, **dict.fromkeys(on, False)) if on else cfg
+
+
+class MenuScheduler:
+    """One instance lives for the whole run."""
+
+    def __init__(self, cfg: MenuConfig, start: MenuStarter, *, min_interval_s: float) -> None:
+        self._cfg = cfg
+        self._start = start
+        self._min_interval_s = min_interval_s
+        self.started: list[float] = []
+        # Calls that sent the confirm, and those whose payment was proven.
+        self.purchases: list[float] = []
+        self.verified: list[float] = []
+        self.results: list[MenuResult] = []
+        self.stopped: str | None = None
+        self._retry_at: float | None = None
+        self._reopen: dict[str, int] = {}
+
+    def not_now(self, ctx: TickContext) -> str | None:
+        """Why the menu does not run in this tick (the common gates are the caller's)."""
+        cfg = self._cfg
+        if self.stopped is not None:
+            return "menu_stopped"
+        if len(self.purchases) >= cfg.menu_max_total:
+            return "menu_run_limit"
+        if sum(1 for at in self.purchases if ctx.now - at < HOUR_S) >= cfg.menu_max_per_hour:
+            return "menu_hour_limit"
+        if self.started and ctx.now - self.started[-1] < self._min_interval_s:
+            return "menu_interval"
+        if self._retry_at is not None and ctx.now < self._retry_at and not self._reopened(ctx):
+            return "menu_retry"
+        return None
+
+    def _reopened(self, ctx: TickContext) -> bool:
+        """A storage now holds a price the last list found too expensive."""
+        for name, price in self._reopen.items():
+            value = getattr(ctx.state.resources, name, None)
+            if value is not None and value - self._cfg.reserve(name) >= price:
+                return True
+        return False
+
+    def step(self, ctx: TickContext) -> MenuResult:
+        self.started.append(ctx.now)
+        log.info(format_event("menu_call", number=len(self.started)))
+        try:
+            result = self._start(ctx.device)
+        except BotError as exc:
+            self.stop(f"the menu call failed: {' '.join(str(exc).split())}")
+            raise
+        except BaseException:
+            self.stop("the menu call was interrupted")
+            raise
+        self.results.append(result)
+        if "menu_confirm" in result.taps:
+            self.purchases.append(ctx.now)
+        if result.status is UpgradeStatus.DONE:
+            self.verified.append(ctx.now)
+        self._retry_at, self._reopen = None, {}
+        if result.status is UpgradeStatus.DRY_RUN:
+            self.stopped = "dry run"
+            log.info(format_event("menu_dry_run_done") + " - no more menu calls in this run")
+        elif result.disable:
+            self.stop(result.reason or "the decision disabled the menu")
+        elif result.status not in GOES_ON:
+            self.stop(f"menu status {result.status.value}: {result.reason or '-'}")
+        elif result.status is UpgradeStatus.NOTHING_ELIGIBLE or result.decided:
+            wait = self._cfg.menu_retry_s if result.complete else INCOMPLETE_RETRY_S
+            self._retry_at = ctx.now + wait
+            self._reopen = {} if result.decided else dict(result.cheapest)
+        return result
+
+    def stop(self, why: str) -> None:
+        self.stopped = why
+        log.warning(format_event("menu_stopped") + f" - {why}; no more menu calls in this run")
+
+
+def make_chooser(cfg: MenuConfig) -> UpgradeChooser:
+    """The priority of ``cfg.priority_file``, checked against the game data."""
+    caps = game_caps()
+    return PriorityChooser(load_priority(cfg.priority_file, caps), cfg, caps)
+
+
+def make_menu_upgrade(
+    config: Config,
+    classifier: ScreenClassifier,
+    device: Device,
+    files: "UpgradeFiles",
+    chooser: UpgradeChooser,
+    menu: MenuConfig,
+    *,
+    decide_only: bool,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+    capture: Capture | None = None,
+) -> MenuUpgrade:
+    """One call of the menu routine on ``device`` (``menu``: ``implemented`` already)."""
+    counters = files.village.counters
+    last: list[tuple[Frame, Screen, dict[str, int | None]]] = []
+
+    def hud(frame: Frame, screen: Screen) -> dict[str, int | None]:
+        # One read of the counters per frame serves every resource asked of it.
+        if not last or last[0][0] is not frame or last[0][1] is not screen:
+            last[:] = [(frame, screen, read_hud(frame, counters, screen))]
+        return last[0][2]
+
+    upgrade_tapper = UpgradeTapper(
+        device, classifier, files.layout, files.village.collect, clock, cost_cap=0
+    )
+    home = MenuHome(
+        upgrade_tapper,
+        files.layout.size,
+        sleep=sleep,
+        clock=clock,
+        after_tap_s=config.upgrade.after_tap_s,
+    )
+    return MenuUpgrade(
+        menu,
+        chooser,
+        MenuTapper(device, classifier, clock),
+        home,
+        read_hud=hud,
+        read_builders=read_builders,
+        storage_caps={name: config.farm.capacity(name) or None for name in STORAGE_NAMES},
+        town_hall_level=config.upgrade.town_hall_level,
+        decide_only=decide_only,
+        live=sends_input(device),
+        after_tap_s=config.upgrade.after_tap_s,
+        verify_s=config.upgrade.verify_s,
+        sleep=sleep,
+        clock=clock,
+        capture=capture,
+    )
+
+
+def make_menu_scheduler(
+    config: Config,
+    classifier: ScreenClassifier,
+    files: "UpgradeFiles",
+    *,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+    capture: Capture | None = None,
+) -> MenuScheduler | None:
+    """For ``cocbot run --upgrade``: None while ``[upgrade.menu] enabled`` is false. The
+    priority file is loaded and checked before the run."""
+    if not config.upgrade.menu.enabled:
+        return None
+    cfg = implemented(config.upgrade.menu)
+    chooser = make_chooser(cfg)
+    if cfg.decide_only:
+        log.info(format_event("menu_decide_only") + " - the menu is read, nothing is bought")
+
+    def start(device: Device) -> MenuResult:
+        upgrade = make_menu_upgrade(
+            config,
+            classifier,
+            device,
+            files,
+            chooser,
+            cfg,
+            decide_only=cfg.decide_only,
+            sleep=sleep,
+            clock=clock,
+            capture=capture,
+        )
+        return upgrade.run()
+
+    return MenuScheduler(cfg, start, min_interval_s=config.upgrade.min_interval_s)

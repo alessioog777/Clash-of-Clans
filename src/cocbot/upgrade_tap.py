@@ -235,15 +235,16 @@ class UpgradeTapper:
 
     # -- the targets -----------------------------------------------------------------
 
-    def zoom(self, notches: int) -> Outcome:
-        """Turn the wheel by ``notches`` over the plain village (any zoom)."""
+    def zoom(self, notches: int, *, selected: str = NOTHING) -> Outcome:
+        """Turn the wheel by ``notches`` over the plain village (any zoom) with
+        ``selected`` selected (the builder menu leaves its building selected)."""
         if notches not in ZOOM_NOTCHES:
             raise UpgradeError(f"zoom: {notches} notches is not a turn of the zoom-out")
         point = check_point("zoom", ZOOM_POINT)
-        why = self.home(self.shot(), selected=NOTHING, view=False)
+        why = self.home(self.shot(), selected=selected, view=False)
         if why:
             return Outcome(False, why)
-        why = self.home(self.shot(), selected=NOTHING, view=False)
+        why = self.home(self.shot(), selected=selected, view=False)
         if why:
             return self._withheld("zoom", why)
         return self._send("zoom", f"{notches:+d}", point, Screen.VILLAGE)

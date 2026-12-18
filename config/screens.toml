@@ -120,8 +120,13 @@ priority = 4
   [[screen.anchor]]
   name = "suffix"
   # The title shrinks with a long building name: the second crop is the size of a
-  # list-entry dialog of an archer tower ("Bogenschützenturm auf Level 15 verbessern?").
-  template = ["upgrade/dialog_suffix_de.png", "upgrade/dialog_suffix_small_de.png"]
+  # list-entry dialog of an archer tower ("Bogenschützenturm auf Level 15 verbessern?"),
+  # the third of a hero dialog ("Bogenschützen-Königin auf Level 49 verbessern?", c5).
+  template = [
+    "upgrade/dialog_suffix_de.png",
+    "upgrade/dialog_suffix_small_de.png",
+    "upgrade/dialog_suffix_hero_de.png",
+  ]
   region = [240, 28, 740, 50]
   threshold = 0.9
   max_diff = 20

@@ -194,6 +194,8 @@ dark_elixir_capacity = 0
 layout_file = "config/upgrade.toml"
 # Town hall level of the village; it caps the price a wall may cost (the highest wall
 # upgrade cost at this level in the game data). 0 = not set: the routine refuses to run.
+# The CURRENT level: the builder menu's town hall row shows the NEXT level (current + 1);
+# a value that does not match that row stops the menu for the run (menu_th_mismatch).
 town_hall_level = 0
 # What an upgrade may be paid with: "gold" and/or "elixir" (each call takes the fullest
 # one that is full and at least the cost cap; ties: the one listed first). The elixir
@@ -214,7 +216,10 @@ verify_s = 6.0
 
 [upgrade.menu]
 # Upgrades chosen from the builder menu ("Gebäude und Helden"), opened at the builder face
-# above "5/5". OFF by default; walls keep their own path either way.
+# above "5/5". OFF by default; walls keep their own path either way (they run after a
+# menu call that bought nothing). `cocbot upgrade --menu [--decide-only]` runs one call;
+# with enabled = false that explicit call still opens, scrolls and closes the menu on the
+# device but only decides (never buys); `cocbot run` sends the menu no input at all.
 enabled = false
 # Read the whole list, choose, log `menu_decision` and close the menu: never tap an entry.
 decide_only = true
@@ -231,13 +236,16 @@ menu_retry_s = 21600
 heroes = true
 heroes_max_busy = 1
 # "Neu" rows of the list (placed and confirmed with the green check), and the free
-# (GRATIS) ones among them: off until one placement was watched.
+# (GRATIS) ones among them: off until one placement was watched. Not built yet: switched
+# off with a warning (`menu_not_implemented`) whatever is set here.
 new_buildings = false
 new_free = false
-# Walls from the menu (the wall points of `layout_file` stay the wall path).
+# Walls from the menu (the wall points of `layout_file` stay the wall path). Not built
+# yet: switched off with a warning.
 menu_walls = false
 # The town hall, once, only when nothing but walls or busy rows is left; needs
-# `supervised = true` and a price ceiling (0 = never).
+# `supervised = true` and a price ceiling (0 = never). Not built yet: switched off with a
+# warning.
 town_hall = false
 town_hall_max_price = 0
 # Kept in each storage (a price must fit in what is above it).

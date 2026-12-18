@@ -404,3 +404,16 @@ def test_the_limiter_and_the_budgets(monkeypatch):
     with pytest.raises(UpgradeError, match="16 menu inputs"):
         t.page(forward=True)
     assert len(sent(device)) == MENU_MAX_INPUTS
+
+
+def test_the_confirm_is_sent_once_after_two_looks_that_pass_the_check():
+    t, device = tapper([upgrade_rig.dialog()])
+    assert t.confirm(lambda frame: "").sent and t.committed
+    assert sent(device) == [("tap", CONFIRM_POINT)]
+    with pytest.raises(UpgradeError, match="never twice"):
+        t.confirm(lambda frame: "")
+    looks = iter(["", "the price changed"])
+    t, device = tapper([upgrade_rig.dialog()])
+    assert t.confirm(lambda frame: next(looks)).withheld and not t.committed
+    t, device = tapper([mf.menu_frame()])
+    assert not t.confirm(lambda frame: "").sent and sent(device) == []
