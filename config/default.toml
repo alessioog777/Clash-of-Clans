@@ -113,6 +113,11 @@ after_tap_s = 1.5
 # How long a resource kind is left alone after a tap that changed nothing (storage full),
 # in seconds.
 no_effect_backoff_s = 600
+# When a resource counter that the farm or the upgrade needs cannot be read on the village
+# (bright scenery behind the semi-transparent HUD bars of a zoomed-in view), the view is
+# zoomed out with the mouse wheel and read again: at most once in this many seconds.
+# 0 = never.
+hud_zoom_interval_s = 60
 
 [scout]
 # File with the buttons, the forbidden regions and the loot rows of the scout routine
