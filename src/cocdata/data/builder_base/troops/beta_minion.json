@@ -1,0 +1,198 @@
+{
+  "id": "beta_minion",
+  "name": "Beta Minion",
+  "name_de": "Mutantenlakai",
+  "name_de_verified": true,
+  "spring_weight": 4,
+  "movement_speed": 38,
+  "range_tiles": 4.0,
+  "target_type": "ground",
+  "attack_speed_seconds": 1.0,
+  "builder_barracks_required": 4,
+  "unlock_level": 3,
+  "source": "https://clashofclans.fandom.com/wiki/Beta_Minion",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 3,
+      "hitpoints": 200,
+      "dps": 60.0,
+      "units_per_camp": 3,
+      "research_cost": 0,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 0,
+      "star_laboratory_required": 0
+    },
+    {
+      "level": 4,
+      "hitpoints": 200,
+      "dps": 60.0,
+      "units_per_camp": 3,
+      "research_cost": 50000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 14400,
+      "star_laboratory_required": 3
+    },
+    {
+      "level": 5,
+      "hitpoints": 220,
+      "dps": 65.0,
+      "units_per_camp": 3,
+      "research_cost": 110000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 28800,
+      "star_laboratory_required": 3
+    },
+    {
+      "level": 6,
+      "hitpoints": 220,
+      "dps": 65.0,
+      "units_per_camp": 3,
+      "research_cost": 220000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 43200,
+      "star_laboratory_required": 3
+    },
+    {
+      "level": 7,
+      "hitpoints": 242,
+      "dps": 72.0,
+      "units_per_camp": 3,
+      "research_cost": 330000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 64800,
+      "star_laboratory_required": 4
+    },
+    {
+      "level": 8,
+      "hitpoints": 242,
+      "dps": 72.0,
+      "units_per_camp": 3,
+      "research_cost": 360000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 86400,
+      "star_laboratory_required": 4
+    },
+    {
+      "level": 9,
+      "hitpoints": 266,
+      "dps": 81.0,
+      "units_per_camp": 3,
+      "research_cost": 900000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 129600,
+      "star_laboratory_required": 5
+    },
+    {
+      "level": 10,
+      "hitpoints": 266,
+      "dps": 81.0,
+      "units_per_camp": 4,
+      "research_cost": 1100000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 172800,
+      "star_laboratory_required": 5
+    },
+    {
+      "level": 11,
+      "hitpoints": 293,
+      "dps": 90.0,
+      "units_per_camp": 4,
+      "research_cost": 1300000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 172800,
+      "star_laboratory_required": 6
+    },
+    {
+      "level": 12,
+      "hitpoints": 293,
+      "dps": 90.0,
+      "units_per_camp": 4,
+      "research_cost": 1500000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 216000,
+      "star_laboratory_required": 6
+    },
+    {
+      "level": 13,
+      "hitpoints": 322,
+      "dps": 99.0,
+      "units_per_camp": 4,
+      "research_cost": 2300000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 302400,
+      "star_laboratory_required": 7
+    },
+    {
+      "level": 14,
+      "hitpoints": 322,
+      "dps": 99.0,
+      "units_per_camp": 4,
+      "research_cost": 2500000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 388800,
+      "star_laboratory_required": 7
+    },
+    {
+      "level": 15,
+      "hitpoints": 355,
+      "dps": 108.0,
+      "units_per_camp": 4,
+      "research_cost": 3300000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 475200,
+      "star_laboratory_required": 8
+    },
+    {
+      "level": 16,
+      "hitpoints": 355,
+      "dps": 108.0,
+      "units_per_camp": 4,
+      "research_cost": 3500000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 475200,
+      "star_laboratory_required": 8
+    },
+    {
+      "level": 17,
+      "hitpoints": 390,
+      "dps": 117.0,
+      "units_per_camp": 4,
+      "research_cost": 4000000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 518400,
+      "star_laboratory_required": 9
+    },
+    {
+      "level": 18,
+      "hitpoints": 390,
+      "dps": 117.0,
+      "units_per_camp": 4,
+      "research_cost": 4200000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 518400,
+      "star_laboratory_required": 9
+    },
+    {
+      "level": 19,
+      "hitpoints": 429,
+      "dps": 126.0,
+      "units_per_camp": 4,
+      "research_cost": 4800000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 561600,
+      "star_laboratory_required": 10
+    },
+    {
+      "level": 20,
+      "hitpoints": 429,
+      "dps": 126.0,
+      "units_per_camp": 4,
+      "research_cost": 5400000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 561600,
+      "star_laboratory_required": 10
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Mutantenlakai"
+}

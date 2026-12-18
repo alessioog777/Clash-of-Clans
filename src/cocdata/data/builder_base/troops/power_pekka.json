@@ -1,0 +1,98 @@
+{
+  "id": "power_pekka",
+  "name": "Power P.E.K.K.A",
+  "name_de": "Super-P.E.K.K.A.",
+  "name_de_verified": true,
+  "spring_weight": 22,
+  "movement_speed": 16,
+  "range_tiles": 0.8,
+  "target_type": "ground",
+  "attack_speed_seconds": 1.8,
+  "builder_barracks_required": 10,
+  "unlock_level": 13,
+  "source": "https://clashofclans.fandom.com/wiki/Power_P.E.K.K.A/Builder_Base",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 13,
+      "hitpoints": 3900,
+      "dps": 420.0,
+      "units_per_camp": 1,
+      "research_cost": 0,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 0,
+      "star_laboratory_required": 0
+    },
+    {
+      "level": 14,
+      "hitpoints": 3900,
+      "dps": 420.0,
+      "units_per_camp": 1,
+      "research_cost": 3600000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 388800,
+      "star_laboratory_required": 8
+    },
+    {
+      "level": 15,
+      "hitpoints": 4290,
+      "dps": 460.0,
+      "units_per_camp": 1,
+      "research_cost": 3800000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 475200,
+      "star_laboratory_required": 8
+    },
+    {
+      "level": 16,
+      "hitpoints": 4290,
+      "dps": 460.0,
+      "units_per_camp": 1,
+      "research_cost": 4000000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 475200,
+      "star_laboratory_required": 8
+    },
+    {
+      "level": 17,
+      "hitpoints": 4719,
+      "dps": 500.0,
+      "units_per_camp": 1,
+      "research_cost": 4600000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 518400,
+      "star_laboratory_required": 9
+    },
+    {
+      "level": 18,
+      "hitpoints": 4719,
+      "dps": 500.0,
+      "units_per_camp": 1,
+      "research_cost": 4800000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 518400,
+      "star_laboratory_required": 9
+    },
+    {
+      "level": 19,
+      "hitpoints": 5191,
+      "dps": 560.0,
+      "units_per_camp": 1,
+      "research_cost": 5600000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 561600,
+      "star_laboratory_required": 10
+    },
+    {
+      "level": 20,
+      "hitpoints": 5191,
+      "dps": 560.0,
+      "units_per_camp": 1,
+      "research_cost": 5800000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 561600,
+      "star_laboratory_required": 10
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Super-P.E.K.K.A."
+}

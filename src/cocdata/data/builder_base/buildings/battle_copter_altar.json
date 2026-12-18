@@ -1,0 +1,23 @@
+{
+  "id": "battle_copter_altar",
+  "name": "Battle Copter Altar",
+  "name_de": "Kampfkopter-Altar",
+  "name_de_verified": false,
+  "category": "army",
+  "footprint": [
+    3,
+    3
+  ],
+  "source": "https://clashofclans.fandom.com/wiki/Battle_Copter_Altar",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 0,
+      "resource": "builder_elixir",
+      "build_time_seconds": 0,
+      "hitpoints": 250,
+      "builder_hall_required": 8
+    }
+  ]
+}
