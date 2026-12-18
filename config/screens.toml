@@ -348,8 +348,8 @@ id = "battle_result"
   threshold = 0.9
   max_diff = 12
 
-# Star bonus chest on its table: the word "Tap!" above it. It fades in (difference 22 on
-# the first frame, not accepted).
+# Star bonus chest on its table: the word "Tap!" above it. The word pulses, so a poll can
+# miss it (f07_home_3, 6 s into the scene: difference 22, not accepted) and stay unknown.
 [[screen]]
 id = "bonus_chest"
 
