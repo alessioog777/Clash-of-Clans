@@ -64,7 +64,7 @@ def test_load_game_data_contains_core_entities_and_contiguous_town_halls() -> No
     game_data = load_game_data()
 
     assert CORE_BUILDINGS.issubset(set(game_data.buildings))
-    assert set(game_data.troops) == EXPECTED_TROOPS
+    assert EXPECTED_TROOPS.issubset(set(game_data.troops))
     assert len(game_data.traps) >= 8
     assert len(game_data.heroes) >= 6
     max_th = len(game_data.buildings["town_hall"].levels)

@@ -1,0 +1,141 @@
+{
+  "id": "haste_vial",
+  "name": "Haste Vial",
+  "name_de": "Eilphiole",
+  "name_de_verified": false,
+  "hero_id": "royal_champion",
+  "rarity": "common",
+  "ability_type": "active",
+  "blacksmith_required": 8,
+  "unlock_town_hall": 15,
+  "source": "https://clashofclans.fandom.com/wiki/Haste_Vial",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "shiny_ore": 0,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 8
+    },
+    {
+      "level": 2,
+      "shiny_ore": 120,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 8
+    },
+    {
+      "level": 3,
+      "shiny_ore": 240,
+      "glowy_ore": 20,
+      "starry_ore": 0,
+      "blacksmith_required": 8
+    },
+    {
+      "level": 4,
+      "shiny_ore": 400,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 8
+    },
+    {
+      "level": 5,
+      "shiny_ore": 600,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 8
+    },
+    {
+      "level": 6,
+      "shiny_ore": 840,
+      "glowy_ore": 100,
+      "starry_ore": 0,
+      "blacksmith_required": 8
+    },
+    {
+      "level": 7,
+      "shiny_ore": 1120,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 8
+    },
+    {
+      "level": 8,
+      "shiny_ore": 1440,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 8
+    },
+    {
+      "level": 9,
+      "shiny_ore": 1800,
+      "glowy_ore": 200,
+      "starry_ore": 0,
+      "blacksmith_required": 8
+    },
+    {
+      "level": 10,
+      "shiny_ore": 1900,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 8
+    },
+    {
+      "level": 11,
+      "shiny_ore": 2000,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 8
+    },
+    {
+      "level": 12,
+      "shiny_ore": 2100,
+      "glowy_ore": 400,
+      "starry_ore": 0,
+      "blacksmith_required": 8
+    },
+    {
+      "level": 13,
+      "shiny_ore": 2200,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 8
+    },
+    {
+      "level": 14,
+      "shiny_ore": 2300,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 8
+    },
+    {
+      "level": 15,
+      "shiny_ore": 2400,
+      "glowy_ore": 600,
+      "starry_ore": 0,
+      "blacksmith_required": 8
+    },
+    {
+      "level": 16,
+      "shiny_ore": 2500,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 8
+    },
+    {
+      "level": 17,
+      "shiny_ore": 2600,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 8
+    },
+    {
+      "level": 18,
+      "shiny_ore": 2700,
+      "glowy_ore": 600,
+      "starry_ore": 0,
+      "blacksmith_required": 8
+    }
+  ]
+}

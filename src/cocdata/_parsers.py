@@ -160,6 +160,17 @@ _TROOP_KEYS = frozenset(
     {
         "id",
         "name",
+        "name_de",
+        "name_de_verified",
+        "name_de_source",
+        "troop_kind",
+        "is_super",
+        "base_troop",
+        "min_base_level",
+        "boost_cost",
+        "boost_resource",
+        "unlock_town_hall",
+        "dark_barracks_required",
         "housing_space",
         "movement_speed",
         "favorite_target",
@@ -183,6 +194,7 @@ _TROOP_LEVEL_KEYS = frozenset(
         "research_resource",
         "research_time_seconds",
         "laboratory_required",
+        "healing_per_second",
     }
 )
 _BUILDING_LIMIT_KEYS = frozenset({"max_count", "max_level"})
@@ -405,13 +417,28 @@ def parse_troop(raw: dict[str, Any], filename: str) -> TroopType:
                 research_resource=require_str(entry, "research_resource", ctx),  # type: ignore[arg-type]
                 research_time_seconds=require_int(entry, "research_time_seconds", ctx),
                 laboratory_required=require_int(entry, "laboratory_required", ctx),
+                healing_per_second=optional_number(entry, "healing_per_second", ctx),
             )
         )
     mult = optional_number(raw, "damage_multiplier_vs_favorite", filename, default=1.0)
     assert mult is not None
+    troop_kind = optional_str(raw, "troop_kind", filename) or "elixir"
+    is_super = optional_bool(raw, "is_super", filename, default=(troop_kind == "super"))
+    unlock_th = optional_int(raw, "unlock_town_hall", filename)
     troop = TroopType(
         id=require_str(raw, "id", filename),
         name=require_str(raw, "name", filename),
+        name_de=optional_str(raw, "name_de", filename) or "",
+        name_de_verified=optional_bool(raw, "name_de_verified", filename, default=False),
+        name_de_source=optional_str(raw, "name_de_source", filename),
+        troop_kind=troop_kind,  # type: ignore[arg-type]
+        is_super=is_super,
+        base_troop=optional_str(raw, "base_troop", filename),
+        min_base_level=optional_int(raw, "min_base_level", filename),
+        boost_cost=optional_int(raw, "boost_cost", filename),
+        boost_resource=optional_str(raw, "boost_resource", filename),  # type: ignore[arg-type]
+        unlock_town_hall=1 if unlock_th is None else unlock_th,
+        dark_barracks_required=optional_int(raw, "dark_barracks_required", filename),
         housing_space=require_int(raw, "housing_space", filename),
         movement_speed=require_int(raw, "movement_speed", filename),
         favorite_target=require_str(raw, "favorite_target", filename),  # type: ignore[arg-type]

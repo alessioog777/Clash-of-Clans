@@ -1,0 +1,71 @@
+{
+  "id": "log_launcher",
+  "name": "Log Launcher",
+  "name_de": "Kampfholzwerfer",
+  "name_de_verified": true,
+  "housing_space": 1,
+  "movement_speed": 5,
+  "favorite_target": "walls",
+  "target_type": "ground",
+  "workshop_required": 5,
+  "unlock_town_hall": 13,
+  "source": "https://clashofclans.fandom.com/wiki/Log_Launcher",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "hitpoints": 4000,
+      "dps": 140.0,
+      "research_cost": 0,
+      "research_resource": "elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 2,
+      "hitpoints": 4400,
+      "dps": 160.0,
+      "research_cost": 3200000,
+      "research_resource": "elixir",
+      "research_time_seconds": 259200,
+      "laboratory_required": 10
+    },
+    {
+      "level": 3,
+      "hitpoints": 4800,
+      "dps": 180.0,
+      "research_cost": 4500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 345600,
+      "laboratory_required": 10
+    },
+    {
+      "level": 4,
+      "hitpoints": 5200,
+      "dps": 200.0,
+      "research_cost": 7500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 604800,
+      "laboratory_required": 11
+    },
+    {
+      "level": 5,
+      "hitpoints": 5500,
+      "dps": 220.0,
+      "research_cost": 14500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 734400,
+      "laboratory_required": 14
+    },
+    {
+      "level": 6,
+      "hitpoints": 5800,
+      "dps": 230.0,
+      "research_cost": 21500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 1036800,
+      "laboratory_required": 16
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Kampfholzwerfer"
+}

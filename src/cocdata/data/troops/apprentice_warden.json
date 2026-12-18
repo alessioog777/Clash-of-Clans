@@ -1,0 +1,60 @@
+{
+  "id": "apprentice_warden",
+  "name": "Apprentice Warden",
+  "name_de": "Wächterlehrling",
+  "name_de_verified": true,
+  "troop_kind": "dark_elixir",
+  "is_super": false,
+  "housing_space": 20,
+  "movement_speed": 20,
+  "favorite_target": "any",
+  "damage_multiplier_vs_favorite": 1.0,
+  "range_tiles": 5.0,
+  "target_type": "ground_and_air",
+  "splash_damage": false,
+  "attack_speed_seconds": 0.9,
+  "barracks_required": 0,
+  "unlock_town_hall": 13,
+  "source": "https://clashofclans.fandom.com/wiki/Apprentice_Warden",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "hitpoints": 1500,
+      "dps": 170.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 2,
+      "hitpoints": 1650,
+      "dps": 185.0,
+      "research_cost": 75000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 432000,
+      "laboratory_required": 11
+    },
+    {
+      "level": 3,
+      "hitpoints": 1800,
+      "dps": 200.0,
+      "research_cost": 125000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 604800,
+      "laboratory_required": 12
+    },
+    {
+      "level": 4,
+      "hitpoints": 1950,
+      "dps": 215.0,
+      "research_cost": 150000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 648000,
+      "laboratory_required": 13
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Wächterlehrling",
+  "dark_barracks_required": 10
+}

@@ -1,6 +1,10 @@
 {
   "id": "barbarian",
   "name": "Barbarian",
+  "name_de": "Barbar",
+  "name_de_verified": true,
+  "troop_kind": "elixir",
+  "is_super": false,
   "housing_space": 1,
   "movement_speed": 18,
   "favorite_target": "any",
@@ -10,8 +14,9 @@
   "splash_damage": false,
   "attack_speed_seconds": 1.0,
   "barracks_required": 1,
+  "unlock_town_hall": 1,
   "source": "https://clashofclans.fandom.com/wiki/Barbarian/Home_Village",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-18",
   "levels": [
     {
       "level": 1,
@@ -57,6 +62,88 @@
       "research_resource": "elixir",
       "research_time_seconds": 14400,
       "laboratory_required": 6
+    },
+    {
+      "level": 6,
+      "hitpoints": 125,
+      "dps": 26.0,
+      "research_cost": 800000,
+      "research_resource": "elixir",
+      "research_time_seconds": 28800,
+      "laboratory_required": 7
+    },
+    {
+      "level": 7,
+      "hitpoints": 160,
+      "dps": 30.0,
+      "research_cost": 1000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 43200,
+      "laboratory_required": 8
+    },
+    {
+      "level": 8,
+      "hitpoints": 205,
+      "dps": 34.0,
+      "research_cost": 1500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 86400,
+      "laboratory_required": 9
+    },
+    {
+      "level": 9,
+      "hitpoints": 230,
+      "dps": 38.0,
+      "research_cost": 2500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 129600,
+      "laboratory_required": 10
+    },
+    {
+      "level": 10,
+      "hitpoints": 250,
+      "dps": 42.0,
+      "research_cost": 4300000,
+      "research_resource": "elixir",
+      "research_time_seconds": 172800,
+      "laboratory_required": 12
+    },
+    {
+      "level": 11,
+      "hitpoints": 270,
+      "dps": 45.0,
+      "research_cost": 5000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 216000,
+      "laboratory_required": 13
+    },
+    {
+      "level": 12,
+      "hitpoints": 290,
+      "dps": 48.0,
+      "research_cost": 6000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 259200,
+      "laboratory_required": 14
+    },
+    {
+      "level": 13,
+      "hitpoints": 310,
+      "dps": 51.0,
+      "research_cost": 18000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 777600,
+      "laboratory_required": 16
+    },
+    {
+      "level": 14,
+      "hitpoints": 330,
+      "dps": 54.0,
+      "research_cost": 30000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 1166400,
+      "laboratory_required": 17
     }
-  ]
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Barbar"
 }

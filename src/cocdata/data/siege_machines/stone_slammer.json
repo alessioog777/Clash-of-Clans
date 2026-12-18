@@ -1,0 +1,77 @@
+{
+  "id": "stone_slammer",
+  "name": "Stone Slammer",
+  "name_de": "Felsenwerfer",
+  "name_de_verified": true,
+  "housing_space": 1,
+  "movement_speed": 16,
+  "favorite_target": "defenses",
+  "target_type": "ground",
+  "workshop_required": 3,
+  "unlock_town_hall": 12,
+  "source": "https://clashofclans.fandom.com/wiki/Stone_Slammer",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "hitpoints": 500,
+      "dps": 400.0,
+      "research_cost": 0,
+      "research_resource": "elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0,
+      "death_damage": 100
+    },
+    {
+      "level": 2,
+      "hitpoints": 500,
+      "dps": 500.0,
+      "research_cost": 2500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 172800,
+      "laboratory_required": 10,
+      "death_damage": 150
+    },
+    {
+      "level": 3,
+      "hitpoints": 500,
+      "dps": 600.0,
+      "research_cost": 3500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 259200,
+      "laboratory_required": 10,
+      "death_damage": 200
+    },
+    {
+      "level": 4,
+      "hitpoints": 500,
+      "dps": 700.0,
+      "research_cost": 6500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 604800,
+      "laboratory_required": 11,
+      "death_damage": 250
+    },
+    {
+      "level": 5,
+      "hitpoints": 500,
+      "dps": 750.0,
+      "research_cost": 10000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 777600,
+      "laboratory_required": 13,
+      "death_damage": 300
+    },
+    {
+      "level": 6,
+      "hitpoints": 500,
+      "dps": 820.0,
+      "research_cost": 19500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 950400,
+      "laboratory_required": 16,
+      "death_damage": 350
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Felsenwerfer"
+}

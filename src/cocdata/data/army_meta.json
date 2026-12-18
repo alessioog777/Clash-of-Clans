@@ -1,0 +1,1436 @@
+{
+  "disclaimer": "Community meta strategy recommendations (not official game rules). Verify your troop, spell, siege, and equipment levels before deploying in battle.",
+  "armies": [
+    {
+      "id": "th12_farm_sneaky_goblins",
+      "name": "TH12 Sneaky Goblin Snipe",
+      "town_hall_level": 12,
+      "purpose": "farming",
+      "is_community_recommendation": true,
+      "troops": {
+        "sneaky_goblin": 80,
+        "super_wall_breaker": 5
+      },
+      "spells": {
+        "jump_spell": 3,
+        "haste_spell": 3,
+        "invisibility_spell": 2
+      },
+      "siege_machine": "battle_blimp",
+      "heroes": {
+        "barbarian_king": [
+          "earthquake_boots",
+          "spiky_ball"
+        ],
+        "archer_queen": [
+          "giant_arrow",
+          "healer_puppet"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "rage_gem"
+        ]
+      },
+      "notes": "Fast loot sniping with heroes optional; target collectors, storages, and TH.",
+      "source": "https://trophycoach.com/clash-of-clans/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th12_farm_super_barbarians",
+      "name": "TH12 Super Barbarian Perimeter",
+      "town_hall_level": 12,
+      "purpose": "farming",
+      "is_community_recommendation": true,
+      "troops": {
+        "super_barbarian": 48,
+        "super_wall_breaker": 5
+      },
+      "spells": {
+        "earthquake_spell": 4,
+        "rage_spell": 2,
+        "healing_spell": 1,
+        "freeze_spell": 1
+      },
+      "siege_machine": "wall_wrecker",
+      "heroes": {
+        "barbarian_king": [
+          "rage_vial",
+          "vampstache"
+        ],
+        "archer_queen": [
+          "giant_arrow",
+          "invisibility_vial"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "life_gem"
+        ]
+      },
+      "notes": "Reliable 50% one-star perimeter loot farming without heavy spell timing.",
+      "source": "https://clashguideswithdusk.net/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th12_farm_baby_dragons_zap",
+      "name": "TH12 Baby Dragon Zap Farming",
+      "town_hall_level": 12,
+      "purpose": "farming",
+      "is_community_recommendation": true,
+      "troops": {
+        "baby_dragon": 24,
+        "balloon": 8
+      },
+      "spells": {
+        "lightning_spell": 9,
+        "freeze_spell": 2
+      },
+      "siege_machine": "stone_slammer",
+      "heroes": {
+        "archer_queen": [
+          "giant_arrow",
+          "healer_puppet"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "rage_gem"
+        ],
+        "minion_prince": [
+          "dark_orb",
+          "henchmen_puppet"
+        ]
+      },
+      "notes": "Deploy Baby Dragons spaced apart to keep tantrum bonus active on dead bases.",
+      "source": "https://trophycoach.com/clash-of-clans/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th12_war_qc_hybrid",
+      "name": "TH12 Queen Charge Hybrid",
+      "town_hall_level": 12,
+      "purpose": "war",
+      "is_community_recommendation": true,
+      "troops": {
+        "healer": 5,
+        "miner": 14,
+        "hog_rider": 12,
+        "balloon": 4,
+        "baby_dragon": 1,
+        "super_wall_breaker": 3,
+        "wizard": 2,
+        "archer": 4
+      },
+      "spells": {
+        "healing_spell": 2,
+        "rage_spell": 2,
+        "freeze_spell": 2,
+        "poison_spell": 1
+      },
+      "siege_machine": "wall_wrecker",
+      "heroes": {
+        "barbarian_king": [
+          "giant_gauntlet",
+          "rage_vial"
+        ],
+        "archer_queen": [
+          "frozen_arrow",
+          "invisibility_vial"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "healing_tome"
+        ]
+      },
+      "notes": "Queen Charge carves one side while King + Siege Barracks funnel Miners and Hogs.",
+      "source": "https://trophycoach.com/clash-of-clans/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th12_war_zap_witches",
+      "name": "TH12 Zap Golem Witches",
+      "town_hall_level": 12,
+      "purpose": "war",
+      "is_community_recommendation": true,
+      "troops": {
+        "golem": 3,
+        "witch": 13,
+        "ice_golem": 1,
+        "wall_breaker": 4,
+        "wizard": 2,
+        "archer": 3
+      },
+      "spells": {
+        "lightning_spell": 8,
+        "earthquake_spell": 2,
+        "poison_spell": 1
+      },
+      "siege_machine": "wall_wrecker",
+      "heroes": {
+        "barbarian_king": [
+          "earthquake_boots",
+          "spiky_ball"
+        ],
+        "archer_queen": [
+          "giant_arrow",
+          "healer_puppet"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "life_gem"
+        ]
+      },
+      "notes": "Zap-quake two Multi-Infernos, then send Golems, Witches, and Wall Wrecker across.",
+      "source": "https://www.clash.ninja/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th12_war_zap_dragons",
+      "name": "TH12 Zap Dragons",
+      "town_hall_level": 12,
+      "purpose": "war",
+      "is_community_recommendation": true,
+      "troops": {
+        "dragon": 11,
+        "balloon": 10,
+        "baby_dragon": 1
+      },
+      "spells": {
+        "lightning_spell": 9,
+        "earthquake_spell": 1,
+        "freeze_spell": 1
+      },
+      "siege_machine": "stone_slammer",
+      "heroes": {
+        "archer_queen": [
+          "giant_arrow",
+          "healer_puppet"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "rage_gem"
+        ],
+        "minion_prince": [
+          "dark_orb",
+          "metal_pants"
+        ]
+      },
+      "notes": "Snipe Air Defenses with Giant Arrow + Lightning, then sweep with Dragons.",
+      "source": "https://www.blueprintcoc.com/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th13_farm_sneaky_goblins",
+      "name": "TH13 Sneaky Goblin Core Dive",
+      "town_hall_level": 13,
+      "purpose": "farming",
+      "is_community_recommendation": true,
+      "troops": {
+        "sneaky_goblin": 84,
+        "super_wall_breaker": 6
+      },
+      "spells": {
+        "jump_spell": 3,
+        "haste_spell": 3,
+        "invisibility_spell": 2
+      },
+      "siege_machine": "battle_blimp",
+      "heroes": {
+        "barbarian_king": [
+          "earthquake_boots",
+          "spiky_ball"
+        ],
+        "archer_queen": [
+          "giant_arrow",
+          "invisibility_vial"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "rage_gem"
+        ],
+        "royal_champion": [
+          "seeking_shield",
+          "royal_gem"
+        ]
+      },
+      "notes": "Top Dark Elixir farming army for keeping all four TH13 heroes upgrading.",
+      "source": "https://trophycoach.com/clash-of-clans/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th13_farm_super_barbarians",
+      "name": "TH13 Super Barbarian Raid",
+      "town_hall_level": 13,
+      "purpose": "farming",
+      "is_community_recommendation": true,
+      "troops": {
+        "super_barbarian": 52,
+        "super_wall_breaker": 5
+      },
+      "spells": {
+        "earthquake_spell": 4,
+        "rage_spell": 2,
+        "freeze_spell": 3
+      },
+      "siege_machine": "log_launcher",
+      "heroes": {
+        "barbarian_king": [
+          "vampstache",
+          "rage_vial"
+        ],
+        "archer_queen": [
+          "giant_arrow",
+          "healer_puppet"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "life_gem"
+        ],
+        "royal_champion": [
+          "royal_gem",
+          "haste_vial"
+        ]
+      },
+      "notes": "High-tempo 1-2 star trophy-safe farming across Crystal/Master/Champion leagues.",
+      "source": "https://clashguideswithdusk.net/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th13_farm_baby_dragons",
+      "name": "TH13 Baby Dragon & Sneaky Hybrid",
+      "town_hall_level": 13,
+      "purpose": "farming",
+      "is_community_recommendation": true,
+      "troops": {
+        "baby_dragon": 20,
+        "sneaky_goblin": 20,
+        "super_wall_breaker": 5
+      },
+      "spells": {
+        "lightning_spell": 8,
+        "freeze_spell": 3
+      },
+      "siege_machine": "stone_slammer",
+      "heroes": {
+        "archer_queen": [
+          "giant_arrow",
+          "healer_puppet"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "rage_gem"
+        ],
+        "royal_champion": [
+          "seeking_shield",
+          "electro_boots"
+        ]
+      },
+      "notes": "Baby Dragons clear outer collectors while Sneaky Goblins snipe interior storages.",
+      "source": "https://trophycoach.com/clash-of-clans/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th13_war_qc_lalo",
+      "name": "TH13 Queen Charge LaLo",
+      "town_hall_level": 13,
+      "purpose": "war",
+      "is_community_recommendation": true,
+      "troops": {
+        "healer": 5,
+        "lava_hound": 2,
+        "balloon": 20,
+        "super_wall_breaker": 3,
+        "baby_dragon": 1,
+        "headhunter": 2,
+        "minion": 10,
+        "archer": 4
+      },
+      "spells": {
+        "rage_spell": 3,
+        "haste_spell": 3,
+        "freeze_spell": 2
+      },
+      "siege_machine": "stone_slammer",
+      "heroes": {
+        "barbarian_king": [
+          "giant_gauntlet",
+          "rage_vial"
+        ],
+        "archer_queen": [
+          "frozen_arrow",
+          "invisibility_vial"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "life_gem"
+        ],
+        "royal_champion": [
+          "royal_gem",
+          "haste_vial"
+        ]
+      },
+      "notes": "Queen Charge removes Town Hall or Scattershot; LaLo + Warden Tome sweeps backend.",
+      "source": "https://trophycoach.com/clash-of-clans/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th13_war_hydra_blimp",
+      "name": "TH13 Hydra (Dragons + Dragon Riders)",
+      "town_hall_level": 13,
+      "purpose": "war",
+      "is_community_recommendation": true,
+      "troops": {
+        "dragon": 8,
+        "dragon_rider": 4,
+        "balloon": 8
+      },
+      "spells": {
+        "clone_spell": 1,
+        "rage_spell": 2,
+        "freeze_spell": 4
+      },
+      "siege_machine": "battle_blimp",
+      "heroes": {
+        "barbarian_king": [
+          "spiky_ball",
+          "earthquake_boots"
+        ],
+        "archer_queen": [
+          "giant_arrow",
+          "healer_puppet"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "rage_gem"
+        ],
+        "royal_champion": [
+          "electro_boots",
+          "rocket_spear"
+        ]
+      },
+      "notes": "Dragon Riders target Scattershots/Air Defenses while Clone Blimp takes core.",
+      "source": "https://www.blueprintcoc.com/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th13_war_qc_hybrid",
+      "name": "TH13 Queen Charge Hybrid",
+      "town_hall_level": 13,
+      "purpose": "war",
+      "is_community_recommendation": true,
+      "troops": {
+        "healer": 5,
+        "miner": 16,
+        "hog_rider": 14,
+        "super_wall_breaker": 3,
+        "balloon": 4,
+        "baby_dragon": 1,
+        "wizard": 2,
+        "archer": 2
+      },
+      "spells": {
+        "healing_spell": 2,
+        "rage_spell": 2,
+        "freeze_spell": 2,
+        "poison_spell": 1
+      },
+      "siege_machine": "siege_barracks",
+      "heroes": {
+        "barbarian_king": [
+          "giant_gauntlet",
+          "rage_vial"
+        ],
+        "archer_queen": [
+          "magic_mirror",
+          "healer_puppet"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "healing_tome"
+        ],
+        "royal_champion": [
+          "hog_rider_puppet",
+          "haste_vial"
+        ]
+      },
+      "notes": "Royal Champion joins the Miner/Hog core push for fast backend cleanup.",
+      "source": "https://www.clash.ninja/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th14_farm_sneaky_goblins",
+      "name": "TH14 Sneaky Goblin Blimp",
+      "town_hall_level": 14,
+      "purpose": "farming",
+      "is_community_recommendation": true,
+      "troops": {
+        "sneaky_goblin": 84,
+        "super_wall_breaker": 6
+      },
+      "spells": {
+        "jump_spell": 3,
+        "invisibility_spell": 3,
+        "haste_spell": 2
+      },
+      "siege_machine": "battle_blimp",
+      "heroes": {
+        "barbarian_king": [
+          "earthquake_boots",
+          "spiky_ball"
+        ],
+        "archer_queen": [
+          "giant_arrow",
+          "healer_puppet"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "rage_gem"
+        ],
+        "royal_champion": [
+          "electro_boots",
+          "rocket_spear"
+        ]
+      },
+      "notes": "Snipes storages and TH14 Giga Inferno safely under invisibility cloak.",
+      "source": "https://trophycoach.com/clash-of-clans/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th14_farm_super_barbarians",
+      "name": "TH14 Super Barbarian Loot Push",
+      "town_hall_level": 14,
+      "purpose": "farming",
+      "is_community_recommendation": true,
+      "troops": {
+        "super_barbarian": 50,
+        "super_wall_breaker": 5,
+        "sneaky_goblin": 3
+      },
+      "spells": {
+        "earthquake_spell": 4,
+        "rage_spell": 2,
+        "freeze_spell": 3
+      },
+      "siege_machine": "log_launcher",
+      "heroes": {
+        "barbarian_king": [
+          "vampstache",
+          "spiky_ball"
+        ],
+        "archer_queen": [
+          "giant_arrow",
+          "invisibility_vial"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "healing_tome"
+        ],
+        "royal_champion": [
+          "electro_boots",
+          "haste_vial"
+        ]
+      },
+      "notes": "Clears perimeter buildings fast to maintain league bonus while farming DE for Pets.",
+      "source": "https://clashguideswithdusk.net/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th14_farm_mass_edrags",
+      "name": "TH14 Electro Dragon Loot Sweep",
+      "town_hall_level": 14,
+      "purpose": "farming",
+      "is_community_recommendation": true,
+      "troops": {
+        "electro_dragon": 8,
+        "balloon": 12
+      },
+      "spells": {
+        "rage_spell": 3,
+        "freeze_spell": 5
+      },
+      "siege_machine": "stone_slammer",
+      "heroes": {
+        "archer_queen": [
+          "giant_arrow",
+          "healer_puppet"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "rage_gem"
+        ],
+        "minion_prince": [
+          "dark_orb",
+          "metal_pants"
+        ],
+        "royal_champion": [
+          "electro_boots",
+          "rocket_spear"
+        ]
+      },
+      "notes": "Low-effort high-loot sweep against compact bases with instant training.",
+      "source": "https://www.clash.ninja/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th14_war_sarch_blimp_hydra",
+      "name": "TH14 Super Archer Blimp Hydra",
+      "town_hall_level": 14,
+      "purpose": "war",
+      "is_community_recommendation": true,
+      "troops": {
+        "dragon": 8,
+        "dragon_rider": 4,
+        "balloon": 8
+      },
+      "spells": {
+        "invisibility_spell": 5,
+        "clone_spell": 1,
+        "rage_spell": 1,
+        "freeze_spell": 1
+      },
+      "siege_machine": "battle_blimp",
+      "heroes": {
+        "barbarian_king": [
+          "spiky_ball",
+          "earthquake_boots"
+        ],
+        "archer_queen": [
+          "giant_arrow",
+          "healer_puppet"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "rage_gem"
+        ],
+        "royal_champion": [
+          "electro_boots",
+          "haste_vial"
+        ]
+      },
+      "notes": "Super Archers from Battle Blimp gut core under Invisibility + Clone before Hydra sweep.",
+      "source": "https://trophycoach.com/clash-of-clans/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th14_war_super_bowler_smash",
+      "name": "TH14 Super Bowler Smash",
+      "town_hall_level": 14,
+      "purpose": "war",
+      "is_community_recommendation": true,
+      "troops": {
+        "super_bowler": 4,
+        "healer": 5,
+        "yeti": 2,
+        "super_wall_breaker": 3,
+        "balloon": 4,
+        "wizard": 4,
+        "headhunter": 2,
+        "archer": 2
+      },
+      "spells": {
+        "rage_spell": 3,
+        "jump_spell": 1,
+        "freeze_spell": 2,
+        "poison_spell": 1
+      },
+      "siege_machine": "flame_flinger",
+      "heroes": {
+        "barbarian_king": [
+          "giant_gauntlet",
+          "rage_vial"
+        ],
+        "archer_queen": [
+          "magic_mirror",
+          "healer_puppet"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "rage_gem"
+        ],
+        "royal_champion": [
+          "hog_rider_puppet",
+          "haste_vial"
+        ]
+      },
+      "notes": "Warden walk funnel into Super Bowler core smash; Flame Flinger clears opposite corner.",
+      "source": "https://www.blueprintcoc.com/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th14_war_rc_charge_dragons",
+      "name": "TH14 RC Charge Mass Dragons",
+      "town_hall_level": 14,
+      "purpose": "war",
+      "is_community_recommendation": true,
+      "troops": {
+        "dragon": 12,
+        "balloon": 10,
+        "baby_dragon": 1
+      },
+      "spells": {
+        "invisibility_spell": 7,
+        "rage_spell": 1,
+        "freeze_spell": 2
+      },
+      "siege_machine": "battle_blimp",
+      "heroes": {
+        "barbarian_king": [
+          "spiky_ball",
+          "earthquake_boots"
+        ],
+        "archer_queen": [
+          "giant_arrow",
+          "healer_puppet"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "rage_gem"
+        ],
+        "royal_champion": [
+          "electro_boots",
+          "rocket_spear"
+        ]
+      },
+      "notes": "Electro Boots RC invisible dive clears a quadrant, then Dragons sweep straight across.",
+      "source": "https://www.blueprintcoc.com/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th15_farm_sneaky_goblins",
+      "name": "TH15 Sneaky Goblin Log Launcher",
+      "town_hall_level": 15,
+      "purpose": "farming",
+      "is_community_recommendation": true,
+      "troops": {
+        "sneaky_goblin": 90,
+        "super_wall_breaker": 6
+      },
+      "spells": {
+        "jump_spell": 3,
+        "invisibility_spell": 3,
+        "haste_spell": 2
+      },
+      "siege_machine": "log_launcher",
+      "heroes": {
+        "barbarian_king": [
+          "earthquake_boots",
+          "spiky_ball"
+        ],
+        "archer_queen": [
+          "giant_arrow",
+          "healer_puppet"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "rage_gem"
+        ],
+        "royal_champion": [
+          "electro_boots",
+          "rocket_spear"
+        ]
+      },
+      "notes": "Consistent DE farming through TH15 Spell Towers and Monolith.",
+      "source": "https://trophycoach.com/clash-of-clans/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th15_farm_super_barbarians",
+      "name": "TH15 Super Barbarian Titan Farming",
+      "town_hall_level": 15,
+      "purpose": "farming",
+      "is_community_recommendation": true,
+      "troops": {
+        "super_barbarian": 54,
+        "super_wall_breaker": 6
+      },
+      "spells": {
+        "earthquake_spell": 4,
+        "rage_spell": 2,
+        "freeze_spell": 3
+      },
+      "siege_machine": "log_launcher",
+      "heroes": {
+        "barbarian_king": [
+          "spiky_ball",
+          "earthquake_boots"
+        ],
+        "archer_queen": [
+          "giant_arrow",
+          "magic_mirror"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "healing_tome"
+        ],
+        "royal_champion": [
+          "electro_boots",
+          "haste_vial"
+        ]
+      },
+      "notes": "Farms loot plus daily Star Bonus ores reliably in high Titan leagues.",
+      "source": "https://clashguideswithdusk.net/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th15_farm_root_rider_valks",
+      "name": "TH15 Root Rider Valkyrie Loot Smash",
+      "town_hall_level": 15,
+      "purpose": "farming",
+      "is_community_recommendation": true,
+      "troops": {
+        "root_rider": 8,
+        "valkyrie": 14,
+        "apprentice_warden": 1,
+        "wizard": 7
+      },
+      "spells": {
+        "rage_spell": 2,
+        "healing_spell": 2,
+        "freeze_spell": 2,
+        "poison_spell": 1
+      },
+      "siege_machine": "siege_barracks",
+      "heroes": {
+        "barbarian_king": [
+          "spiky_ball",
+          "earthquake_boots"
+        ],
+        "archer_queen": [
+          "magic_mirror",
+          "healer_puppet"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "healing_tome"
+        ],
+        "royal_champion": [
+          "electro_boots",
+          "haste_vial"
+        ]
+      },
+      "notes": "Zero wall breakers needed; plows straight into storages with instant training.",
+      "source": "https://trophycoach.com/clash-of-clans/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th15_war_root_rider_valk_smash",
+      "name": "TH15 Root Rider Valkyrie Smash",
+      "town_hall_level": 15,
+      "purpose": "war",
+      "is_community_recommendation": true,
+      "troops": {
+        "root_rider": 8,
+        "valkyrie": 10,
+        "healer": 3,
+        "apprentice_warden": 1,
+        "headhunter": 2,
+        "wizard": 1,
+        "archer": 2
+      },
+      "spells": {
+        "overgrowth_spell": 1,
+        "rage_spell": 2,
+        "healing_spell": 1,
+        "freeze_spell": 2,
+        "poison_spell": 1
+      },
+      "siege_machine": "siege_barracks",
+      "heroes": {
+        "barbarian_king": [
+          "spiky_ball",
+          "earthquake_boots"
+        ],
+        "archer_queen": [
+          "magic_mirror",
+          "healer_puppet"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "healing_tome"
+        ],
+        "royal_champion": [
+          "electro_boots",
+          "haste_vial"
+        ]
+      },
+      "notes": "Overgrowth isolates Monolith or high-DPS compartment while Root Riders crush core.",
+      "source": "https://trophycoach.com/clash-of-clans/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th15_war_rc_charge_dragons",
+      "name": "TH15 RC Charge Dragons",
+      "town_hall_level": 15,
+      "purpose": "war",
+      "is_community_recommendation": true,
+      "troops": {
+        "dragon": 13,
+        "balloon": 10,
+        "baby_dragon": 1
+      },
+      "spells": {
+        "invisibility_spell": 8,
+        "recall_spell": 1,
+        "freeze_spell": 1
+      },
+      "siege_machine": "battle_blimp",
+      "heroes": {
+        "barbarian_king": [
+          "spiky_ball",
+          "earthquake_boots"
+        ],
+        "archer_queen": [
+          "giant_arrow",
+          "healer_puppet"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "rage_gem"
+        ],
+        "royal_champion": [
+          "electro_boots",
+          "rocket_spear"
+        ]
+      },
+      "notes": "RC invisible walk removes Monolith/Scattershot, recalled, then Dragons + Blimp clear.",
+      "source": "https://www.blueprintcoc.com/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th15_war_fireball_super_witches",
+      "name": "TH15 Fireball Super Witches",
+      "town_hall_level": 15,
+      "purpose": "war",
+      "is_community_recommendation": true,
+      "troops": {
+        "super_witch": 4,
+        "healer": 5,
+        "super_wall_breaker": 3,
+        "balloon": 6,
+        "ice_golem": 1,
+        "headhunter": 2,
+        "wizard": 2,
+        "archer": 1
+      },
+      "spells": {
+        "earthquake_spell": 2,
+        "invisibility_spell": 3,
+        "rage_spell": 2,
+        "poison_spell": 1,
+        "freeze_spell": 1
+      },
+      "siege_machine": "flame_flinger",
+      "heroes": {
+        "barbarian_king": [
+          "spiky_ball",
+          "earthquake_boots"
+        ],
+        "archer_queen": [
+          "magic_mirror",
+          "action_figure"
+        ],
+        "grand_warden": [
+          "fireball",
+          "rage_gem"
+        ],
+        "royal_champion": [
+          "electro_boots",
+          "rocket_spear"
+        ]
+      },
+      "notes": "Warden Fireball + 2 Earthquakes erases a high-value core compartment before Super Witches push.",
+      "source": "https://www.blueprintcoc.com/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th16_farm_sneaky_goblins",
+      "name": "TH16 Sneaky Goblin Storage Snipe",
+      "town_hall_level": 16,
+      "purpose": "farming",
+      "is_community_recommendation": true,
+      "troops": {
+        "sneaky_goblin": 90,
+        "super_wall_breaker": 6
+      },
+      "spells": {
+        "jump_spell": 3,
+        "invisibility_spell": 3,
+        "haste_spell": 2
+      },
+      "siege_machine": "battle_blimp",
+      "heroes": {
+        "barbarian_king": [
+          "earthquake_boots",
+          "spiky_ball"
+        ],
+        "archer_queen": [
+          "giant_arrow",
+          "healer_puppet"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "rage_gem"
+        ],
+        "royal_champion": [
+          "electro_boots",
+          "rocket_spear"
+        ]
+      },
+      "notes": "High-efficiency loot and Town Hall 1-star sniping in Champion/Titan leagues.",
+      "source": "https://trophycoach.com/clash-of-clans/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th16_farm_super_barbarians",
+      "name": "TH16 Super Barbarian Fast Raid",
+      "town_hall_level": 16,
+      "purpose": "farming",
+      "is_community_recommendation": true,
+      "troops": {
+        "super_barbarian": 54,
+        "super_wall_breaker": 6
+      },
+      "spells": {
+        "earthquake_spell": 4,
+        "rage_spell": 2,
+        "freeze_spell": 3
+      },
+      "siege_machine": "log_launcher",
+      "heroes": {
+        "barbarian_king": [
+          "spiky_ball",
+          "earthquake_boots"
+        ],
+        "archer_queen": [
+          "giant_arrow",
+          "magic_mirror"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "healing_tome"
+        ],
+        "royal_champion": [
+          "electro_boots",
+          "haste_vial"
+        ]
+      },
+      "notes": "Reliable 50%+ loot farming with minimal spell micro.",
+      "source": "https://clashguideswithdusk.net/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th16_farm_dragons_instant",
+      "name": "TH16 Mass Dragons Loot Push",
+      "town_hall_level": 16,
+      "purpose": "farming",
+      "is_community_recommendation": true,
+      "troops": {
+        "dragon": 14,
+        "balloon": 8
+      },
+      "spells": {
+        "rage_spell": 3,
+        "freeze_spell": 5
+      },
+      "siege_machine": "stone_slammer",
+      "heroes": {
+        "archer_queen": [
+          "giant_arrow",
+          "healer_puppet"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "rage_gem"
+        ],
+        "minion_prince": [
+          "dark_orb",
+          "metal_pants"
+        ],
+        "royal_champion": [
+          "electro_boots",
+          "rocket_spear"
+        ]
+      },
+      "notes": "Fast multi-star farming army leveraging instant training for full Star Bonus.",
+      "source": "https://www.clash.ninja/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th16_war_rc_charge_root_riders",
+      "name": "TH16 RC Charge Root Riders",
+      "town_hall_level": 16,
+      "purpose": "war",
+      "is_community_recommendation": true,
+      "troops": {
+        "root_rider": 7,
+        "valkyrie": 8,
+        "healer": 4,
+        "apprentice_warden": 1,
+        "ice_golem": 1,
+        "headhunter": 2,
+        "wizard": 2,
+        "archer": 1
+      },
+      "spells": {
+        "invisibility_spell": 5,
+        "overgrowth_spell": 1,
+        "rage_spell": 1,
+        "freeze_spell": 1,
+        "poison_spell": 1
+      },
+      "siege_machine": "siege_barracks",
+      "heroes": {
+        "barbarian_king": [
+          "spiky_ball",
+          "earthquake_boots"
+        ],
+        "archer_queen": [
+          "magic_mirror",
+          "action_figure"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "healing_tome"
+        ],
+        "royal_champion": [
+          "electro_boots",
+          "haste_vial"
+        ]
+      },
+      "notes": "Electro Boots RC opens a flank before Root Riders + Siege Barracks plow merged defenses.",
+      "source": "https://trophycoach.com/clash-of-clans/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th16_war_root_rider_titan_smash",
+      "name": "TH16 Root Rider Electro Titan Smash",
+      "town_hall_level": 16,
+      "purpose": "war",
+      "is_community_recommendation": true,
+      "troops": {
+        "root_rider": 6,
+        "electro_titan": 3,
+        "ice_golem": 2,
+        "valkyrie": 4,
+        "apprentice_warden": 1,
+        "headhunter": 2,
+        "wizard": 2
+      },
+      "spells": {
+        "overgrowth_spell": 1,
+        "rage_spell": 2,
+        "freeze_spell": 3,
+        "poison_spell": 1,
+        "skeleton_spell": 1
+      },
+      "siege_machine": "log_launcher",
+      "heroes": {
+        "barbarian_king": [
+          "spiky_ball",
+          "earthquake_boots"
+        ],
+        "archer_queen": [
+          "magic_mirror",
+          "healer_puppet"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "healing_tome"
+        ],
+        "royal_champion": [
+          "electro_boots",
+          "rocket_spear"
+        ]
+      },
+      "notes": "Electro Titans melt defending CC skeletons and ground troops while Root Riders open walls.",
+      "source": "https://trophycoach.com/clash-of-clans/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th16_war_fireball_rocket_loons",
+      "name": "TH16 Fireball Rocket Balloons",
+      "town_hall_level": 16,
+      "purpose": "war",
+      "is_community_recommendation": true,
+      "troops": {
+        "healer": 5,
+        "rocket_balloon": 19,
+        "super_wall_breaker": 3,
+        "ice_golem": 2,
+        "headhunter": 2,
+        "balloon": 4,
+        "wizard": 2,
+        "archer": 4
+      },
+      "spells": {
+        "earthquake_spell": 2,
+        "invisibility_spell": 4,
+        "rage_spell": 2,
+        "freeze_spell": 1
+      },
+      "siege_machine": "flame_flinger",
+      "heroes": {
+        "barbarian_king": [
+          "spiky_ball",
+          "earthquake_boots"
+        ],
+        "archer_queen": [
+          "magic_mirror",
+          "healer_puppet"
+        ],
+        "grand_warden": [
+          "fireball",
+          "rage_gem"
+        ],
+        "royal_champion": [
+          "electro_boots",
+          "rocket_spear"
+        ]
+      },
+      "notes": "Surgical Fireball opener deletes merged-defense clusters; Rocket Loons snipe remaining pockets.",
+      "source": "https://www.blueprintcoc.com/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th17_farm_sneaky_goblins",
+      "name": "TH17 Sneaky Goblin Loot Snipe",
+      "town_hall_level": 17,
+      "purpose": "farming",
+      "is_community_recommendation": true,
+      "troops": {
+        "sneaky_goblin": 96,
+        "super_wall_breaker": 6
+      },
+      "spells": {
+        "jump_spell": 3,
+        "invisibility_spell": 3,
+        "haste_spell": 2
+      },
+      "siege_machine": "battle_blimp",
+      "heroes": {
+        "barbarian_king": [
+          "earthquake_boots",
+          "spiky_ball"
+        ],
+        "archer_queen": [
+          "giant_arrow",
+          "healer_puppet"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "rage_gem"
+        ],
+        "royal_champion": [
+          "electro_boots",
+          "rocket_spear"
+        ]
+      },
+      "notes": "Maximizes gold/elixir/DE per hour for TH17 20M+ upgrades.",
+      "source": "https://trophycoach.com/clash-of-clans/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th17_farm_super_barbarians",
+      "name": "TH17 Super Barbarian Titan/Legend Farm",
+      "town_hall_level": 17,
+      "purpose": "farming",
+      "is_community_recommendation": true,
+      "troops": {
+        "super_barbarian": 58,
+        "super_wall_breaker": 6
+      },
+      "spells": {
+        "earthquake_spell": 4,
+        "rage_spell": 2,
+        "freeze_spell": 3
+      },
+      "siege_machine": "troop_launcher",
+      "heroes": {
+        "barbarian_king": [
+          "spiky_ball",
+          "earthquake_boots"
+        ],
+        "archer_queen": [
+          "giant_arrow",
+          "magic_mirror"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "healing_tome"
+        ],
+        "royal_champion": [
+          "electro_boots",
+          "haste_vial"
+        ]
+      },
+      "notes": "Steady 2-star farming to collect high league bonuses and daily Star Bonus ores.",
+      "source": "https://clashguideswithdusk.net/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th17_farm_mass_dragons",
+      "name": "TH17 Mass Dragons Hero-Down Farm",
+      "town_hall_level": 17,
+      "purpose": "farming",
+      "is_community_recommendation": true,
+      "troops": {
+        "dragon": 15,
+        "balloon": 8
+      },
+      "spells": {
+        "rage_spell": 3,
+        "freeze_spell": 5
+      },
+      "siege_machine": "battle_blimp",
+      "heroes": {
+        "archer_queen": [
+          "giant_arrow",
+          "healer_puppet"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "rage_gem"
+        ],
+        "minion_prince": [
+          "dark_orb",
+          "dark_crown"
+        ],
+        "royal_champion": [
+          "electro_boots",
+          "rocket_spear"
+        ]
+      },
+      "notes": "Easy spam farming when King is upgrading; Minion Prince fills the 4th hero slot.",
+      "source": "https://www.clash.ninja/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th17_war_rc_charge_dragons",
+      "name": "TH17 RC Charge Mass Dragons",
+      "town_hall_level": 17,
+      "purpose": "war",
+      "is_community_recommendation": true,
+      "troops": {
+        "dragon": 13,
+        "dragon_rider": 2,
+        "balloon": 6
+      },
+      "spells": {
+        "invisibility_spell": 8,
+        "recall_spell": 1,
+        "freeze_spell": 1
+      },
+      "siege_machine": "battle_blimp",
+      "heroes": {
+        "archer_queen": [
+          "giant_arrow",
+          "healer_puppet"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "rage_gem"
+        ],
+        "minion_prince": [
+          "dark_orb",
+          "dark_crown"
+        ],
+        "royal_champion": [
+          "electro_boots",
+          "rocket_spear"
+        ]
+      },
+      "notes": "Electro Boots RC invisible dive clears Firespitter/Monolith; Dragons + Dark Orb sweep TH17.",
+      "source": "https://www.blueprintcoc.com/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th17_war_rc_charge_root_riders",
+      "name": "TH17 RC Charge Root Riders + Troop Launcher",
+      "town_hall_level": 17,
+      "purpose": "war",
+      "is_community_recommendation": true,
+      "troops": {
+        "root_rider": 7,
+        "valkyrie": 8,
+        "healer": 4,
+        "ice_golem": 2,
+        "apprentice_warden": 1,
+        "headhunter": 2,
+        "wizard": 3,
+        "archer": 2
+      },
+      "spells": {
+        "invisibility_spell": 6,
+        "overgrowth_spell": 1,
+        "rage_spell": 1,
+        "poison_spell": 1
+      },
+      "siege_machine": "troop_launcher",
+      "heroes": {
+        "barbarian_king": [
+          "spiky_ball",
+          "earthquake_boots"
+        ],
+        "archer_queen": [
+          "magic_mirror",
+          "action_figure"
+        ],
+        "grand_warden": [
+          "eternal_tome",
+          "healing_tome"
+        ],
+        "royal_champion": [
+          "electro_boots",
+          "haste_vial"
+        ]
+      },
+      "notes": "RC charge sets funnel; Root Riders + Troop Launcher sustain push through TH17 Firespitters.",
+      "source": "https://www.blueprintcoc.com/",
+      "fetched_at": "2026-12-18"
+    },
+    {
+      "id": "th17_war_fireball_super_yetis",
+      "name": "TH17 Fireball Super Yeti Smash",
+      "town_hall_level": 17,
+      "purpose": "war",
+      "is_community_recommendation": true,
+      "troops": {
+        "super_yeti": 5,
+        "healer": 5,
+        "super_wall_breaker": 3,
+        "balloon": 6,
+        "ice_golem": 1,
+        "headhunter": 2,
+        "wizard": 3,
+        "archer": 2
+      },
+      "spells": {
+        "earthquake_spell": 2,
+        "invisibility_spell": 3,
+        "rage_spell": 2,
+        "freeze_spell": 1,
+        "poison_spell": 1
+      },
+      "siege_machine": "troop_launcher",
+      "heroes": {
+        "barbarian_king": [
+          "spiky_ball",
+          "earthquake_boots"
+        ],
+        "archer_queen": [
+          "magic_mirror",
+          "action_figure"
+        ],
+        "grand_warden": [
+          "fireball",
+          "rage_gem"
+        ],
+        "royal_champion": [
+          "electro_boots",
+          "rocket_spear"
+        ]
+      },
+      "notes": "Warden Fireball opens core; Super Yetis and Electromites overwhelm TH17 merged defenses.",
+      "source": "https://trophycoach.com/clash-of-clans/",
+      "fetched_at": "2026-12-18"
+    }
+  ]
+}

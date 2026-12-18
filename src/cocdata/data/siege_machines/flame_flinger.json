@@ -1,0 +1,71 @@
+{
+  "id": "flame_flinger",
+  "name": "Flame Flinger",
+  "name_de": "Flammenschleuder",
+  "name_de_verified": true,
+  "housing_space": 1,
+  "movement_speed": 6,
+  "favorite_target": "defenses",
+  "target_type": "ground",
+  "workshop_required": 6,
+  "unlock_town_hall": 14,
+  "source": "https://clashofclans.fandom.com/wiki/Flame_Flinger",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "hitpoints": 1700,
+      "dps": 126.0,
+      "research_cost": 0,
+      "research_resource": "elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 2,
+      "hitpoints": 1800,
+      "dps": 140.0,
+      "research_cost": 5500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 259200,
+      "laboratory_required": 10
+    },
+    {
+      "level": 3,
+      "hitpoints": 1900,
+      "dps": 154.0,
+      "research_cost": 8000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 345600,
+      "laboratory_required": 10
+    },
+    {
+      "level": 4,
+      "hitpoints": 2000,
+      "dps": 168.0,
+      "research_cost": 10000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 604800,
+      "laboratory_required": 11
+    },
+    {
+      "level": 5,
+      "hitpoints": 2100,
+      "dps": 183.0,
+      "research_cost": 14500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 734400,
+      "laboratory_required": 14
+    },
+    {
+      "level": 6,
+      "hitpoints": 2200,
+      "dps": 210.0,
+      "research_cost": 31000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 1296000,
+      "laboratory_required": 17
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Flammenschleuder"
+}

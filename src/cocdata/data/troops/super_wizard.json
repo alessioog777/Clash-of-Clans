@@ -1,0 +1,90 @@
+{
+  "id": "super_wizard",
+  "name": "Super Wizard",
+  "name_de": "Supermagier",
+  "name_de_verified": true,
+  "troop_kind": "super",
+  "is_super": true,
+  "housing_space": 10,
+  "movement_speed": 20,
+  "favorite_target": "any",
+  "damage_multiplier_vs_favorite": 1.0,
+  "range_tiles": 3.0,
+  "target_type": "ground",
+  "splash_damage": false,
+  "attack_speed_seconds": 2.0,
+  "barracks_required": 0,
+  "unlock_town_hall": 11,
+  "source": "https://clashofclans.fandom.com/wiki/Super_Wizard/Home_Village",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 9,
+      "hitpoints": 545,
+      "dps": 220.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 10,
+      "hitpoints": 705,
+      "dps": 240.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 11,
+      "hitpoints": 760,
+      "dps": 265.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 12,
+      "hitpoints": 815,
+      "dps": 285.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 13,
+      "hitpoints": 870,
+      "dps": 305.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 14,
+      "hitpoints": 925,
+      "dps": 335.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 15,
+      "hitpoints": 980,
+      "dps": 365.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Supermagier",
+  "base_troop": "wizard",
+  "min_base_level": 9,
+  "boost_cost": 25000,
+  "boost_resource": "dark_elixir"
+}

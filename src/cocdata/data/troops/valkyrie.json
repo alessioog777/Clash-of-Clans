@@ -1,0 +1,141 @@
+{
+  "id": "valkyrie",
+  "name": "Valkyrie",
+  "name_de": "Walküre",
+  "name_de_verified": true,
+  "troop_kind": "dark_elixir",
+  "is_super": false,
+  "housing_space": 8,
+  "movement_speed": 24,
+  "favorite_target": "any",
+  "damage_multiplier_vs_favorite": 1.0,
+  "range_tiles": 0.5,
+  "target_type": "ground",
+  "splash_damage": true,
+  "attack_speed_seconds": 1.8,
+  "barracks_required": 0,
+  "unlock_town_hall": 8,
+  "source": "https://clashofclans.fandom.com/wiki/Valkyrie",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "hitpoints": 750,
+      "dps": 94.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 2,
+      "hitpoints": 850,
+      "dps": 106.0,
+      "research_cost": 3000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 28800,
+      "laboratory_required": 6
+    },
+    {
+      "level": 3,
+      "hitpoints": 950,
+      "dps": 119.0,
+      "research_cost": 5000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 86400,
+      "laboratory_required": 7
+    },
+    {
+      "level": 4,
+      "hitpoints": 1050,
+      "dps": 133.0,
+      "research_cost": 10000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 129600,
+      "laboratory_required": 7
+    },
+    {
+      "level": 5,
+      "hitpoints": 1300,
+      "dps": 148.0,
+      "research_cost": 16000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 151200,
+      "laboratory_required": 8
+    },
+    {
+      "level": 6,
+      "hitpoints": 1500,
+      "dps": 167.0,
+      "research_cost": 31500,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 172800,
+      "laboratory_required": 9
+    },
+    {
+      "level": 7,
+      "hitpoints": 1650,
+      "dps": 185.0,
+      "research_cost": 55000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 194400,
+      "laboratory_required": 10
+    },
+    {
+      "level": 8,
+      "hitpoints": 1800,
+      "dps": 196.0,
+      "research_cost": 70000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 237600,
+      "laboratory_required": 11
+    },
+    {
+      "level": 9,
+      "hitpoints": 2000,
+      "dps": 208.0,
+      "research_cost": 95000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 345600,
+      "laboratory_required": 12
+    },
+    {
+      "level": 10,
+      "hitpoints": 2400,
+      "dps": 223.0,
+      "research_cost": 110000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 388800,
+      "laboratory_required": 13
+    },
+    {
+      "level": 11,
+      "hitpoints": 2600,
+      "dps": 238.0,
+      "research_cost": 140000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 432000,
+      "laboratory_required": 14
+    },
+    {
+      "level": 12,
+      "hitpoints": 2900,
+      "dps": 255.0,
+      "research_cost": 235000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 820800,
+      "laboratory_required": 15
+    },
+    {
+      "level": 13,
+      "hitpoints": 3400,
+      "dps": 272.0,
+      "research_cost": 370000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 907200,
+      "laboratory_required": 17
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Walküre",
+  "dark_barracks_required": 3
+}
