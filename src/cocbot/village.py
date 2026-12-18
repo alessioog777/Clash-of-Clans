@@ -7,7 +7,7 @@ configuration.
 
 import logging
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -27,6 +27,7 @@ from cocbot.counters import CounterSpec, load_digit_templates, read_counters
 from cocbot.device import sends_input
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Region, Size
+from cocbot.hud_zoom import HudZoom
 from cocbot.state import Resources, Screen
 from cocbot.supervisor import TickContext, format_event
 from cocbot.vision import (
@@ -274,11 +275,23 @@ class VillageRoutine:
         classifier: ScreenClassifier,
         *,
         sleep: Callable[[float], None] = time.sleep,
+        needed: Sequence[str] = (),
     ) -> None:
         self._cfg = cfg
         self._layout = layout
         self._classifier = classifier
         self._sleep = sleep
+        # Zooms out when a counter of ``needed`` (what the farm and the upgrade read) is
+        # unreadable; without ``needed`` the HUD is only read.
+        self._hud = HudZoom(
+            needed,
+            cfg.hud_zoom_interval_s,
+            cfg.settle_s,
+            cfg.after_tap_s,
+            classifier,
+            layout.collect,
+            sleep=sleep,
+        )
         # The last single read of every counter; a value counts once it was read twice.
         self._last_read: dict[str, int | None] = {}
         self._last_pass: float | None = None
@@ -286,12 +299,19 @@ class VillageRoutine:
         self._backoff_until: dict[str, float] = {}
 
     def run(self, ctx: TickContext) -> None:
-        self._update_resources(ctx)
+        current = self._update_resources(ctx, ctx.frame)
+        zoom = self._hud.check(ctx, current)
+        if zoom.sent:
+            # The frame of the tick is stale: read the fresh one, collect on the next tick.
+            if zoom.frame is not None:
+                self._update_resources(ctx, zoom.frame)
+            return
         if self._collect_due(ctx):
             self._collect(ctx)
 
-    def _update_resources(self, ctx: TickContext) -> None:
-        current = read_resources(ctx.frame, self._layout.counters)
+    def _update_resources(self, ctx: TickContext, frame: Frame) -> dict[str, int | None]:
+        """Read the counters of ``frame``; returns this single read."""
+        current = read_resources(frame, self._layout.counters)
         confirmed = {
             name: value
             for name, value in current.items()
@@ -299,11 +319,11 @@ class VillageRoutine:
         }
         self._last_read = current
         resources = replace(ctx.state.resources, **confirmed)
-        if resources == ctx.state.resources:
-            return
-        ctx.state.resources = resources
-        ctx.state.resources_at = ctx.now
-        log.info(format_event("resources", **_resource_fields(resources)))
+        if resources != ctx.state.resources:
+            ctx.state.resources = resources
+            ctx.state.resources_at = ctx.now
+            log.info(format_event("resources", **_resource_fields(resources)))
+        return current
 
     def _collect_due(self, ctx: TickContext) -> bool:
         if not self._cfg.collect_enabled:

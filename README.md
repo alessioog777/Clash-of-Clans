@@ -127,7 +127,12 @@ Village routine:
   left alone for `village.no_effect_backoff_s`. Collecting neither pans nor zooms: the
   bubbles are matched at the size of the default view (after loading) and 5 % smaller
   (the village `cocbot upgrade` leaves zoomed out); `village.collect_enabled = false`
-  turns collecting off.
+  turns collecting off. The HUD bars are semi-transparent: on a zoomed-in village bright
+  scenery behind them can hide digits. When a counter that `--attack` or `--upgrade`
+  waits for is unreadable, the village is zoomed out with one wheel turn (the turn of the
+  upgrade routine, after two looks at the plain lit village) and read again on a fresh
+  frame (`event=hud_zoom_out reason=unreadable:...`), at most once per
+  `village.hud_zoom_interval_s` (0 = never); a dry run only logs `hud_would_zoom_out`.
 
 Language: the village, loading and popup anchors are icons, the counters are digits and
 the dialog shape is geometry, so they do not depend on the game language. Only the title text
