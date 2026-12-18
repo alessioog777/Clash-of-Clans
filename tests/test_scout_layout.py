@@ -124,6 +124,13 @@ def test_check_button_rejects_a_tap_outside_the_button():
         ("max_left_slack = 10", "max_left_slack = 100", "max_left_slack"),
         ('digits_dir = "digits"', 'digits_dir = "../digits"', "leaves the templates directory"),
         ("icon_tolerance = 30", "", "missing key 'icon_tolerance'"),
+        ("tint = [102, 255, 255]", "tint = [90, 255, 255]", "boost tint.*at least 96"),
+        ("min_score = 0.65", "min_score = 0.4", "boost min_score.*at least 0.5"),
+        ("min_score = 0.65", "min_score = 1.5", "boost min_score"),
+        ("min_score = 0.65\n", "min_score = 0.65\nwidth = 3\n", "unknown key 'width'"),
+        ('"loot/boost_cake.png"', '"../loot/boost_cake.png"', "leaves the templates directory"),
+        ('"loot/boost_cake.png"', '"loot/none.png"', "cannot read template"),
+        ('"loot/boost_cake.png"', '"village/build_hammer.png"', "larger than the band"),
     ],
 )
 def test_an_invalid_layout_is_rejected(tmp_path, text, old, new, message):
@@ -191,6 +198,14 @@ def test_a_missing_button_is_rejected(tmp_path, text):
 def test_another_frame_size_gets_no_layout(tmp_path, text, caplog):
     assert load_text(tmp_path, text, Size(1280, 720)) is None
     assert "is not used" in caplog.text
+
+
+def test_a_layout_without_the_boost_reads_without_it(tmp_path, text):
+    start = text.index("[loot.boost]")
+    end = text.index("tint = [102, 255, 255]") + len("tint = [102, 255, 255]")
+    layout = load_text(tmp_path, text[:start] + text[end:])
+    assert layout is not None
+    assert layout.loot.boost is None
 
 
 def test_the_loot_rows_of_the_shipped_layout():

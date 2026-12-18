@@ -242,7 +242,7 @@ def test_an_empty_strip_reads_none(digits):
     assert read(np.full((24, 150, 3), 255, np.uint8), digits, "gold") is None
 
 
-@pytest.mark.parametrize("tint", [(255, 255), (255, 255, 100), (255, 255, 256), (1.0, 255, 255)])
+@pytest.mark.parametrize("tint", [(255, 255), (255, 255, 90), (255, 255, 256), (1.0, 255, 255)])
 def test_an_invalid_tint_is_rejected(digits, tint):
     with pytest.raises(VisionError, match="tint"):
         read_left_number(frames.loot_strip("gold_53853_e4"), digits, tint=tint)
