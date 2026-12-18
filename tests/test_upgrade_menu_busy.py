@@ -20,6 +20,7 @@ from test_upgrade_menu_tap import sent, tapper
 
 from cocbot import upgrade_menu_listing as listing_mod
 from cocbot import upgrade_menu_names as names
+from cocbot import upgrade_menu_rows as rows_mod
 from cocbot import upgrade_menu_vision as vision
 from cocbot.upgrade_layout import CONFIRM_POINT
 from cocbot.upgrade_menu_layout import LIST_BOTTOM, LIST_TOP, PANEL, RowKind
@@ -95,7 +96,7 @@ def test_both_rows_in_progress_are_whole_busy_rows():
 
 def test_the_dark_lower_half_of_a_busy_row_is_no_border(monkeypatch):
     # Not joined again, the queen's row is cut in two and the stack is no top.
-    monkeypatch.setattr(vision, "BUSY_SPLIT", 0)
+    monkeypatch.setattr(rows_mod, "BUSY_SPLIT", 0)
     rows = read_page(busy2()).rows
     assert [(row.top, row.bottom) for row in rows[:3]] == [(55, 62), (65, 98), (110, 129)]
     assert rows[2].partial and not at_top(rows)
