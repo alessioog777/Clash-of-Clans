@@ -88,7 +88,7 @@ def test_the_title_gives_its_level_and_names_only_its_own_name(frame, level, own
 
 
 def test_a_name_without_a_mask_never_fits():
-    assert name_score(read_title(tower()), "cannon") == 0.0
+    assert name_score(read_title(tower()), "inferno_tower") == 0.0
 
 
 def test_letters_left_of_the_name_make_it_another_name():

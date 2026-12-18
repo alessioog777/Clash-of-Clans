@@ -15,9 +15,13 @@ reference scale (``normalize``).
   number read must be the same one).
 * The name: the soft white-letter mask of "Upgrade <Name> to" (``menu/title_<id>.png``,
   cut at the reference scale) must end NAME_GAP_REF (+-SHIFT) columns left of "Level"
-  and fit with a correlation of at least the spec's minimum. No letter may lie left of
-  it (the title starts with "Upgrade"; LEFT_SLACK columns for the scale's rounding):
-  "Upgrade Multi-Archer Tower to" is no "Upgrade Archer Tower to".
+  and fit with a correlation of at least the spec's minimum. The title's first letter
+  must start where the mask starts (LEFT_SLACK columns for the scale's rounding), so a
+  name of another width never fits: "Upgrade Multi-Archer Tower to" is no "Upgrade
+  Archer Tower to", "Upgrade Bomb to" no "Upgrade Air Bomb to" and the reverse.
+  Masks are cut from the English captures (18.12.): archer_tower, barbarian_king,
+  minion_prince, grand_warden, cannon, seeking_air_mine, skeleton_trap, spring_trap,
+  giant_bomb, air_bomb, bomb.
 * Nothing white follows the question mark.
 
 A missing mask gives the score 0.0: a name never captured never passes.
@@ -237,6 +241,8 @@ def name_score(title: Title, name_id: str) -> float:
     window = band[:, left : right + SHIFT]
     score, column = best_fit(window, tpl)
     start = left + column
-    if (band[:, : max(start - LEFT_SLACK, 0)] >= INK).any():
+    inked = np.nonzero((band >= INK).any(axis=0))[0]
+    # The title's first letter (the "U" of "Upgrade") starts where the mask starts.
+    if not len(inked) or abs(int(inked[0]) - start) > LEFT_SLACK:
         return 0.0
     return score

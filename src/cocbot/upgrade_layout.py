@@ -66,7 +66,8 @@ BAR_ROW = Region(120, 550, 960, 110)
 BANNER_BAND = Region(200, 512, 800, 50)
 # The green price above the crossed-out old price of the dialog's confirm. Every captured
 # dialog showed such a discount; an undiscounted price is not read (price_unreadable).
-PRICE_STRIP = Region(790, 638, 120, 26)
+# From the button's left edge to the icon (COIN_SPOT): "3 700 000" (d_warden) fits.
+PRICE_STRIP = Region(770, 638, 155, 26)
 # "Upgrade time" and the time below it ("None" for walls).
 TIME_BOX = Region(985, 615, 150, 75)
 # The title line of the dialog ("Upgrade Wall to Level 11?").

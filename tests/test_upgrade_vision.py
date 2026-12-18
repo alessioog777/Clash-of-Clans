@@ -51,7 +51,14 @@ def test_a_builder_strip_with_its_digits_shifted_apart_reads_nothing():
 
 
 @pytest.mark.parametrize(
-    ("lower", "price"), [("dialog_lower_e08", 250_000), ("dialog_lower_e03", 650_000)]
+    ("lower", "price"),
+    [
+        ("dialog_lower_e08", 250_000),
+        ("dialog_lower_e03", 650_000),
+        # A narrow "1" and a price as wide as seven digits.
+        ("dialog_lower_d_prince", 21_000),
+        ("dialog_lower_d_warden", 3_700_000),
+    ],
 )
 def test_the_green_price_of_the_confirm_is_read(lower, price):
     assert read_green_number(rig.dialog(lower=lower), PRICE_STRIP) == price

@@ -10,6 +10,7 @@
 Both prefer no answer to a wrong one, as ``counters.read_number`` does.
 """
 
+from dataclasses import replace
 from functools import cache
 
 import cv2
@@ -139,7 +140,9 @@ def read_green_number(frame: Frame, region: Region) -> int | None:
     # White glyphs on black: the font's black shadow below every stroke is given.
     strip = np.zeros((scaled.shape[0] + 2 * _PAD, scaled.shape[1] + 2 * _PAD, 3), np.uint8)
     strip[_PAD:-_PAD, _PAD:-_PAD] = (np.clip(scaled, 0, 1) * 255).astype(np.uint8)[:, :, None]
-    glyphs = _candidates(strip)
+    # The soft rim of a narrow "1" (its foot scaled to grey below the white core) would
+    # read as a missing shadow: on the black strip every column has it.
+    glyphs = [replace(glyph, shadow=glyph.w) for glyph in _candidates(strip)]
     if not glyphs:
         return None
     text = _digits_of(glyphs, _digits(), MIN_SCORE, MIN_MARGIN)
