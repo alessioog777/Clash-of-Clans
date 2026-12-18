@@ -20,13 +20,15 @@ from cocbot import upgrade_menu_listing as listing_mod
 from cocbot import upgrade_menu_names as names
 from cocbot import upgrade_menu_vision as vision
 from cocbot.upgrade_layout import CONFIRM_POINT
-from cocbot.upgrade_menu_layout import LIST_BOTTOM, PANEL, RowKind
+from cocbot.upgrade_menu_layout import LIST_BOTTOM, LIST_TOP, PANEL, RowKind
 from cocbot.upgrade_menu_listing import COMPLETE, at_top, union_pages
 from cocbot.upgrade_menu_points import (
     SWIPE_BACK,
+    SWIPE_BACK_BOTTOM,
     SWIPE_BACK_HIGH,
     SWIPE_BACK_LOW,
     SWIPE_FORWARD,
+    SWIPE_FORWARD_BOTTOM,
     SWIPE_FORWARD_HIGH,
     SWIPE_FORWARD_LOW,
 )
@@ -138,8 +140,29 @@ def test_a_busy_row_missing_from_the_stack_is_no_top(monkeypatch):
     rows = read_page(blackened(busy2(), QUEEN_STRIP)).rows
     assert [rig.as_expected(row) for row in rows[:3]] == [CUT, CANNON, HEADER]
     assert not at_top(rows)
-    monkeypatch.setattr(listing_mod, "STACK_GAP", 50)
+    monkeypatch.setattr(listing_mod, "HEADER_GAP", (0, 50))
     assert at_top(rows)
+
+
+def moved_up(frame, dy):
+    """``frame`` with its list moved up by ``dy`` px (as by a swipe), black below."""
+    out = frame.copy()
+    out[LIST_TOP : LIST_BOTTOM - dy] = frame[LIST_TOP + dy : LIST_BOTTOM]
+    out[LIST_BOTTOM - dy : LIST_BOTTOM] = 0
+    return out
+
+
+def test_a_list_moved_up_is_no_top_even_with_a_busy_row_and_the_header():
+    # Moved up by 40..50 px, the cannon's busy row lies hidden above the list and the page
+    # still shows a busy row and the header (by 70: the header alone); on e01 by 32..53
+    # the queen is hidden. Only the strip at 55..62 proves that nothing lies above.
+    for name in (BUSY2, "menu_e01_p1"):
+        frame = rig.panel(name)
+        assert at_top(read_page(frame).rows)
+        for dy in range(2, 120, 2):
+            assert not at_top(read_page(moved_up(frame, dy)).rows), (name, dy)
+    hidden = read_page(moved_up(busy2(), 45)).rows
+    assert [rig.as_expected(row) for row in hidden[:2]] == [rig.QUEEN, HEADER]
 
 
 def test_busy2_is_paged_on_the_low_path_off_the_new_rows():
@@ -193,3 +216,33 @@ def test_the_flow_pages_busy2_on_the_low_path_and_buys_nothing_from_one_page(win
     # Every swipe of the pass (the flow tries again while the list stays) is the low one.
     assert swipes(game) and set(swipes(game)) == {SWIPE_FORWARD_LOW}
     assert CONFIRM_POINT not in game.taps and (game.state, game.strays) == ("home", [])
+
+
+def test_three_busy_rows_are_paged_on_the_bottom_path_off_the_new_rows():
+    # The "New" rows lie at 289..352 and 354..412: the low path crosses the second.
+    rows = read_page(stacked(busy2(), QUEEN_STRIP[1], QUEEN_STRIP)).rows
+    assert at_top(rows) and sum(row.in_progress for row in rows) == 3
+    assert "new" in swipe_problem(*SWIPE_FORWARD_LOW, rows)
+    assert swipe_problem(*SWIPE_FORWARD_BOTTOM, rows) == ""
+    low, high = SWIPE_FORWARD_BOTTOM[1].y, SWIPE_FORWARD_BOTTOM[0].y
+    assert high - low == 210
+    for row in rows:
+        if row.kind is RowKind.NEW or row.partial or row.in_progress:
+            assert row.bottom < low or row.top > high
+    frame = stacked(mf.menu_frame(BUSY2), QUEEN_STRIP[1], QUEEN_STRIP)
+    t, device = tapper([frame])
+    assert t.page(forward=True).sent and t.page(forward=False).sent
+    assert sent(device) == [
+        ("swipe", *SWIPE_FORWARD_BOTTOM, 300),
+        ("swipe", *SWIPE_BACK_BOTTOM, 300),
+    ]
+
+
+def test_four_busy_rows_leave_no_free_path_and_nothing_is_swiped():
+    # The "New" rows at 334..397 and 399..457, the cut row at 622: no band of 210 px.
+    frame = stacked(mf.menu_frame(BUSY2), QUEEN_STRIP[1], QUEEN_STRIP, times=2)
+    rows = read_page(frame).rows
+    assert at_top(rows) and sum(row.in_progress for row in rows) == 4
+    t, device = tapper([frame])
+    outcome = t.page(forward=True)
+    assert not outcome.sent and "new" in outcome.why and sent(device) == []

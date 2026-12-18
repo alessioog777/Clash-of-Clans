@@ -84,7 +84,10 @@ NEW_INFO_BOX = (874, 24, 24, 30)
 # (``*_HIGH``); a page is swiped on the first path that keeps off every row not plain.
 # With two rows in progress on top (p1_busy2, 18.12.) the "New" rows lie at 244..307 and
 # 309..367 and both paths cross one: the lower path 380..590 (``*_LOW``, a move of about
-# 210 px) keeps off them and off the wall row at 597..654 below.
+# 210 px) keeps off them and off the wall row at 597..654 below. With three rows in
+# progress the "New" rows lie at 289..352 and 354..412 and the low path crosses the
+# second: the bottom path 420..630 (``*_BOTTOM``, also 210 px) keeps off them and off the
+# cut row at 642 and lower. Four or five rows in progress leave no band of 210 px free.
 SWIPE_X = 950
 SWIPE_FORWARD = (Point(SWIPE_X, 596), Point(SWIPE_X, 336))
 SWIPE_BACK = (Point(SWIPE_X, 336), Point(SWIPE_X, 596))
@@ -92,6 +95,8 @@ SWIPE_FORWARD_HIGH = (Point(SWIPE_X, 520), Point(SWIPE_X, 260))
 SWIPE_BACK_HIGH = (Point(SWIPE_X, 260), Point(SWIPE_X, 520))
 SWIPE_FORWARD_LOW = (Point(SWIPE_X, 590), Point(SWIPE_X, 380))
 SWIPE_BACK_LOW = (Point(SWIPE_X, 380), Point(SWIPE_X, 590))
+SWIPE_FORWARD_BOTTOM = (Point(SWIPE_X, 630), Point(SWIPE_X, 420))
+SWIPE_BACK_BOTTOM = (Point(SWIPE_X, 420), Point(SWIPE_X, 630))
 SWIPE_MS = 300
 # A swipe's start, end and path keep this distance to a row that must not be touched.
 SWIPE_MARGIN = 4

@@ -29,14 +29,24 @@ NO_END_PROOF = "no end proof"  # no page that did not move after the last move
 NO_TOWN_HALL = "no town hall at the end"
 NOT_AT_TOP = "first page not at the top"
 REASONS = (COMPLETE, NO_PAGES, GAP, NEVER_MOVED, NO_END_PROOF, NO_TOWN_HALL, NOT_AT_TOP)
-# The strip of the panel above the first row at the top of the list (55..62 on e01 p1,
-# e02, e04, e11): a cut box no higher than this, right at the list's top.
-TOP_STRIP = 12
+# The strip of the panel above the first row at the top of the list: a cut box at
+# 55..62 on every captured top (e01 p1, e02, e04, e11, 163455 p1, p1_busy2), its bottom
+# within STRIP_SLACK of 62. It scrolls with the list: moved up by a few px it is shorter
+# or gone, so it proves that nothing lies hidden above the first row.
+TOP_STRIP_BOTTOM = 62
+STRIP_SLACK = 1
+# The dark rows between the strip and the first box (a busy row or the header): 2 on
+# every captured top. A busy row cut to 8 px with the header below it leaves 0 or 1.
+STRIP_GAP = 2
 # The most rows of upgrades in progress above the header (one per builder).
 MAX_BUSY = 5
-# The dark rows between two boxes of the top: 2 on e01 (strip, queen, header), 11 between
-# the two busy rows of p1_busy2. A box missing from the stack leaves 34 and more.
-STACK_GAP = 14
+# A busy row is 34 px high (65..98, 110..143 on p1_busy2).
+BUSY_HEIGHT = (32, 36)
+# The dark rows between two busy rows: 11 on p1_busy2.
+BUSY_GAP = (9, 13)
+# The dark rows between the last busy row and the header: 1 on e01, 0 on p1_busy2. A box
+# missing from the stack leaves 34 and more.
+HEADER_GAP = (0, 3)
 
 
 @dataclass(frozen=True)
@@ -54,27 +64,37 @@ def full_rows(page: Sequence[MenuRow]) -> list[MenuRow]:
 
 
 def at_top(page: Sequence[MenuRow]) -> bool:
-    """Whether ``page`` is the top of the list: at most the top strip, then at most
-    MAX_BUSY full rows of upgrades in progress, then the header "Suggested upgrades",
-    each box at most STACK_GAP pixel rows below the one before (a row that was not read
-    as a box leaves a gap of a whole row: such a stack is never the top)."""
-    above = LIST_TOP - 1
-    busy = 0
-    for index, row in enumerate(page):
-        if row.top - above - 1 > STACK_GAP:
-            return False
+    """Whether ``page`` is the top of the list: the top strip where it lies on the top
+    (a list moved up by even a few px has it shorter or not at all, and a busy row may
+    then lie hidden above), then at most MAX_BUSY full busy rows of a busy row's height,
+    then the header "Suggested upgrades", each box at its gap below the one before (a
+    row that was not read as a box leaves a gap of a whole row: never the top)."""
+    if not page:
+        return False
+    strip = page[0]
+    if not (
+        strip.partial
+        and strip.kind is not RowKind.HEADER
+        and strip.top == LIST_TOP
+        and abs(strip.bottom - TOP_STRIP_BOTTOM) <= STRIP_SLACK
+    ):
+        return False
+    above, busy = strip.bottom, 0
+    for row in page[1:]:
+        gap = row.top - above - 1
         above = row.bottom
         if row.kind is RowKind.HEADER:
-            return row.name_id == SUGGESTED
-        if row.partial:
-            if index or row.top != LIST_TOP or row.bottom - row.top + 1 > TOP_STRIP:
-                return False
-        elif not row.in_progress:
+            low, high = HEADER_GAP if busy else (STRIP_GAP, STRIP_GAP)
+            return low <= gap <= high and row.name_id == SUGGESTED
+        low, high = BUSY_GAP if busy else (STRIP_GAP, STRIP_GAP)
+        height = row.bottom - row.top + 1
+        if row.partial or not row.in_progress or not low <= gap <= high:
             return False
-        else:
-            busy += 1
-            if busy > MAX_BUSY:
-                return False
+        if not BUSY_HEIGHT[0] <= height <= BUSY_HEIGHT[1]:
+            return False
+        busy += 1
+        if busy > MAX_BUSY:
+            return False
     return False
 
 
