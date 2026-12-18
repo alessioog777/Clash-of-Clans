@@ -5,7 +5,7 @@ knows nothing else, so the richer engine of ``cocplan`` can take this one's plac
 ``PriorityChooser`` ranks the rows by ``config/upgrade_priority.toml`` (``load_priority``)
 and takes the first row that may be bought now:
 
-* only a complete list (read to its proven end) and a free builder;
+* only a complete list (read to its proven end); a free builder (a wall needs none);
 * a row of the town hall whose level is not the configured one + 1 stops everything
   (``disable``: the menu path waits for the configuration to change);
 * a candidate is an idle row (busy and locked proven False) whose name the game data
@@ -157,8 +157,7 @@ class PriorityChooser:
                     f"configured level is {snapshot.town_hall_level}",
                     disable=True,
                 )
-        if snapshot.free_builders is None or snapshot.free_builders < 1:
-            return MenuDecision(None, None, "no free builder")
+        idle = snapshot.free_builders is not None and snapshot.free_builders >= 1
         hero_busy = sum(1 for row in snapshot.rows if row.kind == "hero" and row.busy is not False)
         ranked: list[tuple[tuple[float, ...], int, str, str | None]] = []
         rejected: list[tuple[int, str]] = []
@@ -167,6 +166,8 @@ class PriorityChooser:
                 continue
             if row.kind == "wall" and self._cfg.menu_walls:
                 key, item, why, pay = self._wall(row, index, snapshot)
+            elif not idle:
+                key, item, why, pay = None, None, "no free builder", None
             else:
                 (key, item, why), pay = self._candidate(row, index, snapshot, hero_busy), None
             if why:
@@ -181,7 +182,8 @@ class PriorityChooser:
             rejected.append((index, why))
         rejected.sort()
         if not ranked:
-            return MenuDecision(None, None, "nothing eligible", tuple(rejected))
+            why = "nothing eligible" if idle else "no free builder"
+            return MenuDecision(None, None, why, tuple(rejected))
         key, index, item, pay = min(ranked)
         others = tuple(
             sorted(rejected + [(i, "lower priority") for _, i, _, _ in ranked if i != index])

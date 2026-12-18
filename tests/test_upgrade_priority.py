@@ -267,6 +267,16 @@ def test_nothing_is_chosen_on_an_incomplete_list_or_without_a_free_builder():
     assert choose(live(builders=None)).reason == "no free builder"
 
 
+def test_a_wall_needs_no_free_builder():
+    # Every builder busy: only a wall may be chosen (a wall takes no builder).
+    decision = choose(live(builders=(0, 5)), menu_walls=True)
+    assert (decision.index, decision.item) == (18, "wall")
+    assert dict(decision.rejected)[0] == "no free builder"
+    assert choose(live(builders=None), menu_walls=True).item == "wall"
+    poor = {"gold": 0, "elixir": 0, "dark_elixir": 0}
+    assert choose(live(poor, builders=(0, 5)), menu_walls=True).reason == "no free builder"
+
+
 def test_another_town_hall_level_stops_the_menu_path():
     decision = choose(live(town_hall_level=11))
     assert decision.index is None and decision.disable

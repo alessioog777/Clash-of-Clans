@@ -114,6 +114,34 @@ def test_the_wall_limits_keep_the_menu_from_buying_a_wall(window_config):
     assert_home(game)
 
 
+def test_without_menu_walls_a_wall_decision_is_never_bought(window_config):
+    # Defence in depth: a chooser other than PriorityChooser picks a wall anyway.
+    config = menu_config(window_config, menu_walls=False, heroes=False)
+    game = wg.WallGame()
+    result = flow(config, game, chooser=WallPick()).run()
+    assert result.status is UpgradeStatus.NOTHING_ELIGIBLE and "walls are off" in result.reason
+    assert not [t for t in game.taps if t.x == 940] and CONFIRM_POINT not in game.taps
+    assert game.gold == mg.GOLD
+    assert_home(game)
+
+
+def test_a_wall_is_bought_while_every_builder_is_busy(window_config):
+    game = wg.WallGame(free=0)
+    result = flow(walls_config(window_config), game, chooser=WallPick()).run()
+    assert (result.status, result.spent) == (UpgradeStatus.DONE, PRICE)
+    assert (game.gold, game.free) == (mg.GOLD - PRICE, 0)
+    assert_home(game)
+
+
+def test_without_walls_no_free_builder_opens_no_menu(window_config):
+    game = wg.WallGame(free=0)
+    upgrade = flow(walls_config(window_config), game, chooser=WallPick())
+    upgrade._walls = False
+    result = upgrade.run()
+    assert (result.status, result.reason) == (UpgradeStatus.SKIPPED, "no free builder")
+    assert game.taps == []
+
+
 # -- what the bar must show --------------------------------------------------------------
 
 

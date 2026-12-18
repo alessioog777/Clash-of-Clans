@@ -3,7 +3,7 @@
 Every input goes through ``MenuTapper`` (the menu, the dialog) or, to get home, through
 ``MenuHome`` (``UpgradeTapper``: wheel and grass). One call buys at most one thing:
 
-M1  two looks at the plain village: a free builder and the counters read alike.
+M1  two looks at the plain village: the counters read alike, a free builder (walls: none).
 M2  open the menu at the builder face; two looks must show the lit menu (builders tab).
 M3  the builders tab reads what the village showed.
 M4  read the list page by page (two equal looks each), swiping down until its end is
@@ -23,7 +23,7 @@ M10 close: the dialog's X, the menu's X, the zoom-out and the grass (``MenuHome`
 
 "Neu" rows (placement) and the town hall are not bought here: a decision for one of them
 ends the call and stops the menu path for the run. A wall is bought only while ``walls``
-(the wall path's limits leave room).
+and ``menu_walls`` (the wall path's limits leave room), even with no free builder.
 """
 
 import logging
@@ -121,7 +121,7 @@ class MenuUpgrade:
         self._sleep = sleep
         self._clock = clock
         self._capture = capture
-        self._walls = walls
+        self._walls = walls and cfg.menu_walls
         self._row: MenuRow | None = None
         self._decision: MenuDecision | None = None
         self._listing: MenuListing | None = None
@@ -206,7 +206,7 @@ class MenuUpgrade:
         if plan.kind not in BOUGHT:
             return UpgradeStatus.SKIPPED, f"menu_not_bought: {plan.kind} rows are not bought yet"
         if plan.kind == "wall" and not self._walls:
-            return UpgradeStatus.NOTHING_ELIGIBLE, "a wall, but the wall limits are reached"
+            return UpgradeStatus.NOTHING_ELIGIBLE, "a wall, but walls are off or at the wall limits"
         row = listing.rows[decision.index]
         if sum(1 for other in listing.rows if other.signature() == row.signature()) != 1:
             return UpgradeStatus.NOTHING_ELIGIBLE, "the chosen row looks like another row"
@@ -249,7 +249,7 @@ class MenuUpgrade:
         (builders, values), (builders_b, values_b) = reads
         if builders is None or builders != builders_b:
             raise _End(UpgradeStatus.SKIPPED, "the builder counter was not read twice alike")
-        if builders[0] < 1:
+        if builders[0] < 1 and not self._walls:
             raise _End(UpgradeStatus.SKIPPED, "no free builder")
         alike = {name: v if v == values_b.get(name) else None for name, v in values.items()}
         return Village(builders, alike)
