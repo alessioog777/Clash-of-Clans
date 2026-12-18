@@ -2,15 +2,16 @@
 
 Tapping a wall row of the menu opens no dialog: the game selects one wall of that level
 and shows its bar left of the still open menu, a little smaller than on the village
-(captures/menu/*_c9_wall_row: "Mauer (Level 10)" over "Info", "Reihe wählen", "Mehr
-verbessern" and, below, the beige "Verbessern" 250 000 gold (coin), the beige
-"Verbessern" 250 000 elixir (drop) and the blue wall-ring "Verbessern" with its count).
+(captures/en e07: "Wall (Level 10)" over "Info", "Select Row", "Upgrade More" and,
+below, the beige "Upgrade" 250 000 gold (coin), the beige "Upgrade" 250 000 elixir (drop)
+and the blue wall-ring "Upgrade" with its count).
 
-* The banner: the letter mask of "Mauer (L" (``upgrade_vision.find_banner``) in
+* The banner: the letter mask of "Wall (Lev" (``upgrade_vision.find_banner``) in
   MENU_BANNER_BAND; the level is the cream number after "Level", the run of letters
-  after the first gap, with the closing bracket (its last glyph) left out. The cream
-  digits are read by the counters' digit reader at BANNER_DIGIT_SCALE (0.65 reads the
-  levels 10, 11, 12 and 13 of five recorded banners; no other digit was ever seen).
+  after the first gap ("el" comes before it), with the closing bracket (its last glyph)
+  left out. Only the letters' rows (BANNER_ROWS) count, so a spark of the map above
+  the banner bridges no gap. The cream digits are read by the counters' digit reader at
+  BANNER_DIGIT_SCALE (0.65 reads the level 10 of e07, e09 and e11).
 * The buttons: the bar's hammer (``menu/wall_bar_hammer.png``, cut from c9; 0.93 on the
   elixir button, 0.24 at most elsewhere) gives each beige button; its body must be beige
   around the hammer, the icon right of its price is told by colour (coin yellow, elixir
@@ -47,8 +48,8 @@ from cocbot.upgrade_vision import (
 from cocbot.vision import TEMPLATES_DIR
 
 # Where the banner and the lower row of the bar are searched while the menu is open: the
-# view left of the panel is narrower, so the bar is centred near x 400 (c9: banner at
-# (278, 472), beige buttons at x 256..336 and 364..444, the ring at 466..550).
+# view left of the panel is narrower, so the bar is centred near x 400 (e07: banner at
+# (296, 473), beige buttons centred at x 296 and 403, the ring at 466..550).
 MENU_BANNER_BAND = Region(150, 450, 520, 70)
 MENU_BAR_ROW = Region(236, 600, 330, 115)
 HAMMER = "menu/wall_bar_hammer.png"
@@ -66,8 +67,10 @@ PRICE_SCALE = 1.4
 # The blue wall-ring button: a blue body at least this big right of the beige ones.
 RING_MIN_AREA = 2000
 RING_MIN_SIDE = 60
-# The banner's number: after "Mauer (L" the rest of "Level", a gap, then "NN)".
+# The banner's number: after "Wall (Lev" the rest of "Level", a gap, then "NN)".
 BANNER_TEXT_H = 32
+# The rows of the letters below the banner match's top (the map above them is noise).
+BANNER_ROWS = (3, 26)
 BANNER_NUMBER_W = 150
 WORD_GAP = 5
 NUMBER_GAP = (8, 20)
@@ -151,6 +154,8 @@ def banner_level(frame: Frame, band: Region = MENU_BANNER_BAND) -> tuple[bool, i
     right = min(left + BANNER_NUMBER_W, frame.shape[1])
     text = frame[corner.y : corner.y + BANNER_TEXT_H, left:right]
     mask = _text_mask(text) > 0
+    mask[: BANNER_ROWS[0]] = False
+    mask[BANNER_ROWS[1] :] = False
     runs = _runs(mask.any(axis=0))
     if len(runs) < 2 or not NUMBER_GAP[0] <= runs[1][0] - runs[0][1] <= NUMBER_GAP[1]:
         return True, None

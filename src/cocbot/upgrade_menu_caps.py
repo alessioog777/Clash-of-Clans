@@ -1,7 +1,7 @@
 """What an upgrade may cost: the game data's price of exactly the level a row upgrades to.
 
 The level badge of a list row is the level the upgrade reaches (the queen's badge 49 is
-"auf Level 49"); its cost in ``cocdata`` is the only price a row may show. A running
+"to Level 49"); its cost in ``cocdata`` is the only price a row may show. A running
 event halves every price (17.12.: all 20 rows of the list at exactly half): the list
 price must then be exactly the half, never merely below the full cost. A row whose name
 or level the game data does not know has no cap and is never bought.
@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from functools import cache
 
-# The resources of the game data; "free" is a GRATIS row.
+# The resources of the game data; "free" is a FREE row.
 PAID = ("gold", "elixir", "dark_elixir")
 FREE = "free"
 
@@ -30,11 +30,11 @@ class Item:
 @dataclass(frozen=True)
 class CapTable:
     items: Mapping[str, Item]
-    by_name_de: Mapping[str, str]
+    by_name: Mapping[str, str]
 
-    def resolve(self, name_de: str) -> str | None:
-        """The game data id of the German list name; None when unknown."""
-        return self.by_name_de.get(name_de)
+    def resolve(self, name: str) -> str | None:
+        """The game data id of the (English) list name; None when unknown."""
+        return self.by_name.get(name)
 
     def collection(self, item_id: str) -> str | None:
         item = self.items.get(item_id)
@@ -66,8 +66,8 @@ def game_caps() -> CapTable:
     by_name = {}
     for collection in (data.buildings, data.traps, data.heroes):
         for item_id, item in collection.items():
-            if item.name_de:
-                by_name[item.name_de] = item_id
+            if item.name:
+                by_name[item.name] = item_id
     return CapTable(items, by_name)
 
 

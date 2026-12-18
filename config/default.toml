@@ -215,8 +215,8 @@ after_tap_s = 1.0
 verify_s = 6.0
 
 [upgrade.menu]
-# Upgrades chosen from the builder menu ("Gebäude und Helden"), opened at the builder face
-# above "5/5". OFF by default; walls keep their own path either way (they run after a
+# Upgrades chosen from the builder menu ("Builders & Heroes", English game), opened at the
+# builder face above "4/5". OFF by default; walls keep their own path either way (they run after a
 # menu call that bought nothing). `cocbot upgrade --menu [--decide-only]` runs one call;
 # with enabled = false that explicit call still opens, scrolls and closes the menu on the
 # device but only decides (never buys); `cocbot run` sends the menu no input at all.
@@ -235,8 +235,8 @@ menu_retry_s = 21600
 # Heroes; one is a candidate only while fewer hero rows than this are busy or unknown.
 heroes = true
 heroes_max_busy = 1
-# "Neu" rows of the list (placed and confirmed with the green check), and the free
-# (GRATIS) ones among them: off until one placement was watched. Not built yet: switched
+# "New" rows of the list (placed and confirmed with the green check), and the free
+# (FREE) ones among them: off until one placement was watched. Not built yet: switched
 # off with a warning (`menu_not_implemented`) whatever is set here.
 new_buildings = false
 new_free = false

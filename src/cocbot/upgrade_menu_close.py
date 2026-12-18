@@ -4,7 +4,7 @@ The builder-menu flow runs inside one village tick and leaves the village behind
 Should a crash, a restart of the routine or a passing frame leave one of its screens
 open, ``cocbot run`` meets it as a screen of its own. ``StrayCloser`` closes it the only
 safe way: the menu by its red X, the placement by its red X (nothing is paid), the
-"Verbesserung nicht möglich" popup by its X, never "Okay" and never the green check. Every
+"Upgrade Locked" popup by its X, never "Okay" and never the green check. Every
 tap goes through ``MenuTapper`` (frames A and B, the forbidden areas, the budgets). Each
 screen is closed at most once per run; a screen that stays is left to the watchdog.
 """

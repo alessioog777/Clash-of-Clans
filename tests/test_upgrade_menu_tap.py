@@ -217,7 +217,7 @@ def test_a_point_outside_its_band_is_refused():
 # -- rows --------------------------------------------------------------------------------
 
 
-def _row(page="menu_c1_top", name="kanone"):
+def _row(page="menu_e01_p1", name="cannon"):
     return next(r for r in read_page(rig.panel(page)).rows if r.name_id == name)
 
 
@@ -233,20 +233,20 @@ FLAGS = {
 
 @pytest.mark.parametrize("field", sorted(FLAGS))
 def test_a_swipe_keeps_off_every_row_that_is_not_plain(field):
-    page = list(read_page(rig.panel("menu_c1_top")).rows)
+    page = list(read_page(rig.panel("menu_e01_p1")).rows)
     assert swipe_problem(*SWIPE_FORWARD, page) == ""
-    index = next(i for i, r in enumerate(page) if r.name_id == "lakaienprinz")
+    index = next(i for i, r in enumerate(page) if r.name_id == "minion_prince")
     page[index] = replace(page[index], **{field: FLAGS[field]})
     assert untouchable(page[index])
     assert swipe_problem(*SWIPE_FORWARD, page) != ""
     assert swipe_problem(*SWIPE_BACK, page) != ""
 
 
-def test_new_rows_and_the_selected_row_of_c9_block_a_swipe(monkeypatch):
-    rows = read_page(rig.panel("menu_c1_top")).rows
-    near = (Point(950, 250), Point(950, 500))  # over the GRATIS "Neu" row
+def test_new_rows_and_the_selected_row_of_e07_block_a_swipe(monkeypatch):
+    rows = read_page(rig.panel("menu_e01_p1")).rows
+    near = (Point(950, 250), Point(950, 500))  # over the FREE "New" row
     assert "new" in swipe_problem(*near, rows)
-    page = read_page(rig.panel("menu_c9_wall_sel")).rows
+    page = read_page(rig.panel("menu_e07_wall_sel")).rows
     assert "selected" in swipe_problem(*SWIPE_FORWARD, page)
     monkeypatch.setattr(tap, "untouchable", lambda row: "")
     assert swipe_problem(*SWIPE_FORWARD, page) == ""
@@ -254,7 +254,7 @@ def test_new_rows_and_the_selected_row_of_c9_block_a_swipe(monkeypatch):
 
 
 def test_a_swipe_stays_in_the_name_column_and_off_the_list_edges():
-    rows = read_page(rig.panel("menu_c1_top")).rows
+    rows = read_page(rig.panel("menu_e01_p1")).rows
     assert "column" in swipe_problem(Point(1100, 560), Point(1100, 300), rows)
     assert "column" in swipe_problem(Point(950, 560), Point(960, 300), rows)
     assert "edge" in swipe_problem(Point(950, 650), Point(950, 300), rows)
@@ -263,23 +263,28 @@ def test_a_swipe_stays_in_the_name_column_and_off_the_list_edges():
 
 def test_which_rows_an_entry_may_tap():
     assert entry_problem(_row()) == ""
-    assert entry_problem(_row(name="squad_kaserne")) == ""
-    page = read_page(rig.panel("menu_c9_wall_sel")).rows
+    assert entry_problem(_row(name="squad_barracks")) == ""
+    page = read_page(rig.panel("menu_e07_wall_sel")).rows
     assert entry_problem(page[6]) == "selected"
-    assert "edge" in entry_problem(page[-1])  # the town hall at the bottom of the band
+    assert entry_problem(page[-1]) == "cut"  # the empty end below the town hall
+    assert entry_problem(replace(page[-2], bottom=650)) != ""  # too near the list's end
+    # The busy queen (her upgrade in progress) and the headers are never tapped.
+    top = read_page(rig.panel("menu_e01_p1")).rows
+    assert entry_problem(top[1]) == "not proven idle"
+    assert entry_problem(top[2]) == "a header"
     for field, value in FLAGS.items():
         assert entry_problem(replace(_row(), **{field: value})) != ""
-    assert entry_problem(replace(_row(name="squad_kaserne"), has_gem=True)) != ""
+    assert entry_problem(replace(_row(name="squad_barracks"), has_gem=True)) != ""
 
 
 def test_an_entry_point_lies_on_the_name_and_off_the_new_info():
-    rows = read_page(rig.panel("menu_c1_top")).rows
-    squad = next(r for r in rows if r.name_id == "squad_kaserne")
+    rows = read_page(rig.panel("menu_e01_p1")).rows
+    squad = next(r for r in rows if r.name_id == "squad_barracks")
     assert point_on_rows(Point(940, squad.top + 18), rows, squad) == ""
     assert "i of a new row" in point_on_rows(Point(882, squad.top + 26), rows, squad)
     assert "name line" in point_on_rows(Point(940, squad.top + 40), rows, squad)
     # A row found overlapping the target (a misread border) blocks the tap.
-    other = replace(next(r for r in rows if r.name_id == "kanone"), top=squad.top + 10)
+    other = replace(next(r for r in rows if r.name_id == "cannon"), top=squad.top + 10)
     assert "another row" in point_on_rows(Point(940, squad.top + 18), [*rows, other], squad)
 
 
@@ -327,9 +332,9 @@ def test_a_page_swipe_after_two_looks_and_only_on_plain_rows():
         ("swipe", *SWIPE_FORWARD, 300),
         ("swipe", *SWIPE_BACK, 300),
     ]
-    t, device = tapper([mf.menu_frame("menu_c9_wall_sel")])
+    t, device = tapper([mf.menu_frame("menu_e07_wall_sel")])
     assert not t.page(forward=True).sent and sent(device) == []
-    t, device = tapper([mf.menu_frame(), mf.menu_frame("menu_c9_wall_sel")])
+    t, device = tapper([mf.menu_frame(), mf.menu_frame("menu_e07_wall_sel")])
     assert t.page(forward=True).withheld and sent(device) == []
 
 
@@ -340,24 +345,24 @@ def test_a_page_needs_the_lit_builders_tab(monkeypatch):
 
 
 def test_an_entry_is_tapped_on_its_name():
-    kanone = _row()
+    cannon = _row()
     t, device = tapper([mf.menu_frame()])
-    assert t.entry(kanone.signature()).sent
-    assert sent(device) == [("tap", Point(940, kanone.top + 18))]
-    squad = _row(name="squad_kaserne")
+    assert t.entry(cannon.signature()).sent
+    assert sent(device) == [("tap", Point(940, cannon.top + 18))]
+    squad = _row(name="squad_barracks")
     t, device = tapper([mf.menu_frame()])
     assert t.entry(squad.signature()).sent
     assert sent(device) == [("tap", Point(940, squad.top + 18))]
 
 
 def test_an_entry_is_refused_when_absent_selected_or_moved():
-    kanone = _row()
-    wall = read_page(rig.panel("menu_c9_wall_sel")).rows[6]
+    cannon = _row()
+    wall = read_page(rig.panel("menu_e07_wall_sel")).rows[6]
     for frames_, signature in [
-        ([mf.menu_frame("menu_c4_p3")], kanone.signature()),
-        ([mf.menu_frame("menu_c9_wall_sel")], wall.signature()),
-        ([mf.menu_frame(), mf.menu_frame("menu_c4_p1")], kanone.signature()),
-        ([mf.menu_frame(), mf.placement_frame()], kanone.signature()),
+        ([mf.menu_frame("menu_e01_p5")], cannon.signature()),
+        ([mf.menu_frame("menu_e07_wall_sel")], wall.signature()),
+        ([mf.menu_frame(), mf.menu_frame("menu_e01_p2")], cannon.signature()),
+        ([mf.menu_frame(), mf.placement_frame()], cannon.signature()),
     ]:
         t, device = tapper(frames_)
         assert not t.entry(signature).sent and sent(device) == []

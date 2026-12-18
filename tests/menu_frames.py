@@ -7,10 +7,13 @@
 - ``place_c8`` / ``place_c8_cancelled``: Region(400, 190, 220, 100) of c8_new_squad (the
   red X and the green check of the placement) and of c8_new_cancelled (the same spot after
   the X);
-- ``th_blocked_c6``: Region(205, 70, 603, 600) of c6_townhall, the part of the "Verbesserung
-  nicht möglich" popup left of the panel (the rest is ``neg_c6_th_popup``);
+- ``th_locked_e10``: Region(205, 70, 603, 600) of ``captures/en`` e10, the part of the
+  "Upgrade Locked" popup left of the panel (the rest is ``neg_e10_th_popup``);
 - ``face_c1_village``: Region(1060, 555, 140, 65) of c1_village, the builder and
   apprentice faces with "5/5" and "1/1".
+
+The HUD, placement and face crops hold icons and digits only (no text of the game's
+language); the menu panels are those of ``menu_rig``.
 
 Every crop was checked by eye: no player name is in any of them.
 """
@@ -25,7 +28,7 @@ HUD_AT = Point(550, 10)
 PLACE_AT = Point(400, 190)
 TH_AT = Point(205, 70)
 FACE_AT = Point(1060, 555)
-# Where c8 shows the two placement buttons (centres) and c6 the popup's X and "Okay".
+# Where c8 shows the two placement buttons (centres) and e10 the popup's X and "Okay".
 PLACE_CANCEL = Point(466, 243)
 PLACE_CONFIRM = Point(556, 243)
 TH_X = Point(963, 99)
@@ -38,7 +41,7 @@ HUD_VALUES = {
 }
 
 
-def menu_frame(name: str = "menu_c1_top", hud: str | None = "hud_c1") -> Frame:
+def menu_frame(name: str = "menu_e01_p1", hud: str | None = "hud_c1") -> Frame:
     """An open menu (panel ``name``) with the moved HUD counters left of it."""
     frame = rig.panel(name)
     if hud is not None:
@@ -68,7 +71,7 @@ def placement_frame(shift: Point = NO_SHIFT, cancelled: bool = False, dim: float
 
 
 def th_blocked_frame() -> Frame:
-    """The popup "Verbesserung nicht möglich" over the dimmed menu (c6)."""
-    frame = rig.panel("neg_c6_th_popup")
-    frames.put(frame, frames.data("menu/th_blocked_c6.png"), TH_AT)
+    """The popup "Upgrade Locked" over the dimmed menu (e10)."""
+    frame = rig.panel("neg_e10_th_popup")
+    frames.put(frame, frames.data("menu/th_locked_e10.png"), TH_AT)
     return frame

@@ -1,14 +1,15 @@
 """The builder menu as the input of a decision engine: ``MenuRow`` and ``MenuSnapshot``.
 
 The field names are those of the richer engine being built in ``cocplan`` (MenuRow:
-name_de, kind, count, target_level, price, resource, busy, locked; MenuSnapshot: rows,
+name, kind, count, target_level, price, resource, busy, locked; MenuSnapshot: rows,
 complete, resources, storage_caps, free_builders, total_builders, town_hall_level,
 event_discount), so that engine can replace ``upgrade_priority`` behind ``choose``.
 ``snapshot`` turns the reader's union of pages into one, row for row: the n-th row of
 the snapshot is the n-th row of the listing (the flow finds the chosen row by it).
 
 Words: kind "building", "hero", "new", "wall", "town_hall", "unknown"; resource "gold",
-"elixir", "dark_elixir" (the game data's names), "free" (GRATIS), "gem", "unknown".
+"elixir", "dark_elixir" (the game data's names), "free" (FREE), "gem", "unknown". A row
+of an upgrade in progress is busy (``busy`` True) whatever its name.
 """
 
 from collections.abc import Mapping
@@ -34,14 +35,15 @@ RESOURCES = {
     Resource.FREE: "free",
     Resource.UNKNOWN: "unknown",
 }
-TOWN_HALL_NAME = "Rathaus"
+TOWN_HALL_NAME = "Town Hall"
 # The discount of a running event: every priced row carries the green sale tag.
 EVENT_DISCOUNT = 0.5
 
 
 @dataclass(frozen=True)
 class MenuRow:
-    name_de: str
+    # The English list name (the game data's ``name``); "" when not read.
+    name: str
     kind: str
     count: int | None
     # The level the upgrade reaches (the badge; 1 for a new building; the town hall's
@@ -70,7 +72,7 @@ class MenuSnapshot:
     event_discount: float | None
 
 
-def name_de(row: ReadRow) -> str:
+def list_name(row: ReadRow) -> str:
     if row.kind is RowKind.TOWN_HALL:
         return TOWN_HALL_NAME
     if row.name_id is None or row.name_id not in NAMES:
@@ -88,7 +90,7 @@ def plan_row(row: ReadRow) -> MenuRow:
     else:
         level = row.badge
     return MenuRow(
-        name_de=name_de(row) if kind != "unknown" else "",
+        name=list_name(row) if kind != "unknown" else "",
         kind=kind,
         count=row.count,
         target_level=level,

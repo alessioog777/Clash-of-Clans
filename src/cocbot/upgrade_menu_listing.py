@@ -3,8 +3,8 @@
 The list is read page by page, swiping up between pages. Consecutive pages overlap: the
 last full rows of one page are the first full rows of the next. ``union_pages`` merges
 them by the longest such overlap of row signatures (kind, name, count, badge, price,
-resource), so two rows that look alike but differ in their badge ("Kanone x 6" level 15
-and "Kanone" level 14) stay two rows.
+resource), so two rows that look alike but differ in their badge ("Cannon x 6" level 15
+and "Cannon" level 14) stay two rows.
 
 The listing is complete only when the end is proven: the list moved at least once, then
 a swipe did not move it (a page equal to the one before), and its last full row is the

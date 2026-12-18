@@ -3,7 +3,7 @@
 Off by default and safe by default: ``enabled = false``; ``decide_only = true`` reads the
 list and logs its choice but never taps an entry; at most MAX_TOTAL_UNSUPERVISED
 purchases per run until ``supervised = true`` says a purchase through the menu was
-watched to its end; new buildings, the free (GRATIS) ones, walls from the menu and the
+watched to its end; new buildings, the free (FREE) ones, walls from the menu and the
 town hall are off. The town hall needs a price ceiling and the supervised milestone.
 The open point of the menu is no setting (``upgrade_menu_points.OPEN_POINT``).
 """
@@ -38,7 +38,7 @@ class MenuConfig:
     heroes: bool
     # A hero is a candidate only while fewer hero rows are busy or not known idle.
     heroes_max_busy: int
-    # "Neu" rows of the list (placement + green check), and the free ones among them.
+    # "New" rows of the list (placement + green check), and the free ones among them.
     new_buildings: bool
     new_free: bool
     menu_walls: bool

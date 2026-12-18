@@ -10,8 +10,10 @@ and takes the first row that may be bought now:
   (``disable``: the menu path waits for the configuration to change);
 * a candidate is an idle row (busy and locked proven False) whose name the game data
   knows, of a group of the table (walls: only with menu_walls, after every group;
-  heroes: only with heroes and fewer busy-or-unknown hero rows than heroes_max_busy;
-  "Neu": only with new_buildings, GRATIS only with new_free), with a price that is
+  heroes: only with heroes and fewer busy-or-unknown hero rows than heroes_max_busy (a
+  busy row whose name is not read counts as a hero: the upgrades in progress at the top
+  of the list may be a hero's);
+  "New": only with new_buildings, FREE only with new_free), with a price that is
   exactly the game data's price of its level (``upgrade_menu_caps``) and fits in its
   storage above the reserve;
 * the town hall only by ``town_hall_problem`` (``upgrade_priority_th``);
@@ -73,6 +75,13 @@ class MenuDecision:
 
 class UpgradeChooser(Protocol):
     def choose(self, snapshot: MenuSnapshot) -> MenuDecision: ...
+
+
+def _maybe_busy_hero(row: MenuRow) -> bool:
+    """A hero row not proven idle, or a busy row that may be a hero's (name unread)."""
+    if row.kind == "hero":
+        return row.busy is not False
+    return row.kind == "unknown" and row.busy is True
 
 
 def _fail(path: Path, message: str) -> UpgradeConfigError:
@@ -158,7 +167,7 @@ class PriorityChooser:
                     disable=True,
                 )
         idle = snapshot.free_builders is not None and snapshot.free_builders >= 1
-        hero_busy = sum(1 for row in snapshot.rows if row.kind == "hero" and row.busy is not False)
+        hero_busy = sum(1 for row in snapshot.rows if _maybe_busy_hero(row))
         ranked: list[tuple[tuple[float, ...], int, str, str | None]] = []
         rejected: list[tuple[int, str]] = []
         for index, row in enumerate(snapshot.rows):
@@ -210,7 +219,7 @@ class PriorityChooser:
             return *none, "heroes_busy"
         if row.kind == "new" and not cfg.new_buildings:
             return *none, "new_off"
-        item = self._caps.resolve(row.name_de)
+        item = self._caps.resolve(row.name)
         if item is None:
             return *none, "not_in_game_data"
         if row.kind == "wall":
@@ -250,7 +259,7 @@ class PriorityChooser:
         """(rank key, "wall", "", the resource that pays) of a wall row that may be
         bought now; (None, None, why, None) otherwise."""
         none: tuple[None, None] = (None, None)
-        item = self._caps.resolve(row.name_de)
+        item = self._caps.resolve(row.name)
         if item is None:
             return *none, "not_in_game_data", None
         if row.busy is not False or row.locked is not False:

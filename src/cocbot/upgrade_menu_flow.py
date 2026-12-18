@@ -21,7 +21,7 @@ M9  verify: on the menu or the village (either HUD layout) the counter of the re
 M10 close: the dialog's X, the menu's X, the zoom-out and the grass (``MenuHome``).
     Not the plain village at the end: ``not_home`` (no blind tap).
 
-"Neu" rows (placement) and the town hall are not bought here: a decision for one of them
+"New" rows (placement) and the town hall are not bought here: a decision for one of them
 ends the call and stops the menu path for the run. A wall is bought only while ``walls``
 and ``menu_walls`` (the wall path's limits leave room), even with no free builder.
 """

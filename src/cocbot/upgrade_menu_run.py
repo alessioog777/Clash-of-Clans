@@ -21,7 +21,7 @@ only while the wall path's own limits (``max_upgrades``, ``max_upgrades_per_hour
 room (``walls``, set by the caller before each ``step``); ``upgrade_run`` counts a
 confirmed menu wall toward them as well.
 
-Not built yet, refused by configuration: "Neu" rows (``new_buildings``, ``new_free``)
+Not built yet, refused by configuration: "New" rows (``new_buildings``, ``new_free``)
 and the town hall (``town_hall``) are switched off with a warning
 (``menu_not_implemented``) whatever the file says.
 """

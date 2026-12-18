@@ -51,7 +51,7 @@ _FATAL = (
 # Screens that must not last: an endless loading screen, a reload that does not work, a
 # popup or an upgrade dialog that does not close (without --upgrade nothing taps the
 # latter: the game is restarted when it stays). The placement of a new building and the
-# "Verbesserung nicht möglich" popup of the town hall are left only through the
+# "Upgrade Locked" popup of the town hall are left only through the
 # builder-menu feature (its stray closers): when they stay, the game is restarted, which
 # drops an unpaid placement.
 _TRANSIENT_SCREENS = (

@@ -12,9 +12,9 @@ from cocbot.upgrade_priority import PriorityChooser, load_priority
 from cocbot.upgrade_priority_th import town_hall_problem
 
 READY = replace(DEFAULTS, town_hall=True, supervised=True, town_hall_max_price=5_000_000)
-HALL = MenuRow("Rathaus", "town_hall", 1, 13, 4_500_000, "gold", False, False)
-WALL = MenuRow("Mauer", "wall", 278, 11, 250_000, "gold", False, False)
-BUSY = MenuRow("Kanone", "building", 6, 15, 600_000, "gold", True, True)
+HALL = MenuRow("Town Hall", "town_hall", 1, 13, 4_500_000, "gold", False, False)
+WALL = MenuRow("Wall", "wall", 278, 11, 250_000, "gold", False, False)
+BUSY = MenuRow("Cannon", "building", 6, 15, 600_000, "gold", True, True)
 ROWS = (BUSY, WALL, HALL)
 
 
@@ -52,11 +52,11 @@ def test_the_town_hall_is_bought_when_only_walls_and_busy_buildings_are_left():
 @pytest.mark.parametrize(
     ("row", "by"),
     [
-        (MenuRow("Bogenschützen-Königin", "hero", 1, 49, 41000, "dark_elixir", True, True), "Bog"),
-        (MenuRow("Squad-Kaserne", "new", 1, 1, 850000, "elixir", False, False), "Squad"),
+        (MenuRow("Archer Queen", "hero", 1, 49, 41000, "dark_elixir", True, True), "Arc"),
+        (MenuRow("Squad Barracks", "new", 1, 1, 850000, "elixir", False, False), "Squad"),
         (MenuRow("", "unknown", None, None, None, "unknown", None, None), "unknown"),
-        (replace(BUSY, busy=None), "Kanone"),
-        (replace(BUSY, busy=False), "Kanone"),
+        (replace(BUSY, busy=None), "Cannon"),
+        (replace(BUSY, busy=False), "Cannon"),
     ],
 )
 def test_anything_but_a_wall_or_a_busy_building_blocks_it(row, by):

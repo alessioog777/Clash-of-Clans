@@ -22,7 +22,7 @@ groups = [
 ]
 
 [group]
-# "Neu" rows of the list (only with new_buildings = true). The free "Fertigungsstation"
+# "New" rows of the list (only with new_buildings = true). The free "Crafting Station"
 # (crafting_station) only after one watched placement, with new_free = true.
 new = ["squad_barracks"]
 heroes = ["archer_queen", "barbarian_king", "minion_prince", "grand_warden"]

@@ -4,7 +4,7 @@
   the builders "F/T" (the village's strip, the menu's builders tab);
 - the builder face that opens the menu;
 - the red X of the open menu;
-- the "Verbesserung nicht möglich" popup of the town hall and its X;
+- the "Upgrade Locked" popup of the town hall and its X;
 - the placement of a new building: the red X and the green check over it.
 
 Each locator answers with the centre of the button it found, or None. A match needs the
@@ -148,7 +148,7 @@ def menu_x(frame: Frame) -> Point | None:
 
 
 def th_blocked_x(frame: Frame) -> Point | None:
-    """The centre of the X of "Verbesserung nicht möglich", or None when the title or the
+    """The centre of the X of "Upgrade Locked", or None when the title or the
     X is not found lit."""
     if locate(frame, TH_BLOCKED_TITLE_TEMPLATE, TH_BLOCKED_TITLE_AREA) is None:
         return None

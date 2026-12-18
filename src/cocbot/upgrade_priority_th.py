@@ -1,12 +1,12 @@
 """When the town hall row of the builder menu may be bought. Pure.
 
 Only when nothing else is left (the user's rule): every other row is a wall or a
-building proven busy; a hero, a "Neu" row, an unknown row or a building not proven busy
+building proven busy; a hero, a "New" row, an unknown row or a building not proven busy
 blocks it, whatever the other settings say. And only with ``town_hall = true``, a list
 read to its end, the row's level the configured one + 1, gold only, a price that is
 exactly the game data's (``upgrade_menu_caps``), at most the user's ceiling and within
 the gold above its reserve. Once bought it is never bought again (the persistent latch
-and the game's "Verbesserung nicht möglich" popup are the flow's part).
+and the game's "Upgrade Locked" popup are the flow's part).
 """
 
 from cocbot.upgrade_menu_caps import CapTable, price_problem
@@ -31,7 +31,7 @@ def town_hall_problem(snapshot: MenuSnapshot, index: int, cfg: MenuConfig, caps:
         return "the list was not read to its end"
     for other, entry in enumerate(snapshot.rows):
         if other != index and _blocks(entry):
-            return f"menu_town_hall_blocked by={entry.name_de or entry.kind}"
+            return f"menu_town_hall_blocked by={entry.name or entry.kind}"
     if row.target_level is None:
         return "the town hall level was not read"
     if row.target_level != snapshot.town_hall_level + 1:

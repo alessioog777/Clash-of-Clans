@@ -73,24 +73,25 @@ def test_wrong_combinations_are_refused(window_config, values):
 def test_a_menu_that_is_not_enabled_only_decides(window_config, capsys, stamps):
     game = mg.MenuGame()
     code, out, lock = run(config(window_config, enabled=False, decide_only=False), game, capsys)
-    assert code == 0 and out.startswith("skipped: item=archer_queen kind=hero")
+    assert code == 0 and out.startswith("skipped: item=cannon kind=building")
     assert "decide_only" in out and CONFIRM_POINT not in game.taps
     assert (game.state, lock.held) == ("home", ["upgrading"])
 
 
 def test_menu_buys_when_enabled_and_decide_only_forces_a_decision(window_config, capsys, stamps):
-    cfg = config(window_config, enabled=True, decide_only=False)
+    # A second busy hero allowed: the king (the game's hero dialog, e05) comes first.
+    cfg = config(window_config, enabled=True, decide_only=False, heroes_max_busy=2)
     game = mg.MenuGame()
     code, out, _ = run(cfg, game, capsys, decide_only=True)
     assert code == 0 and out.startswith("skipped:") and CONFIRM_POINT not in game.taps
     game = mg.MenuGame()
     code, out, _ = run(cfg, game, capsys)
-    assert code == 0 and out.startswith("done: item=archer_queen kind=hero price=41000")
+    assert code == 0 and out.startswith("done: item=barbarian_king kind=hero price=29000")
     assert game.taps.count(CONFIRM_POINT) == 1 and game.state == "home"
 
 
 def test_menu_exit_code_and_dry_run(window_config, capsys, stamps):
-    cfg = config(window_config, enabled=True, decide_only=False)
+    cfg = config(window_config, enabled=True, decide_only=False, heroes_max_busy=2)
     code, out, _ = run(cfg, mg.MenuGame(after="unpaid"), capsys)
     assert code == 3 and out.startswith("unverified:")
     game = mg.MenuGame()

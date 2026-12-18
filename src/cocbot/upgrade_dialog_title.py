@@ -1,26 +1,29 @@
-"""The title of an upgrade dialog: "<Name> auf Level <N> verbessern?". Pure, no input.
+"""The title of an upgrade dialog: "Upgrade <Name> to Level <N>?". Pure, no input.
 
-The game shrinks the whole title to fit its bar, so nothing is compared at the size it
-is drawn: the yellow word "Level" gives the scale (its width over REF_LEVEL_W, the
-width in the widest captured title, s5x_12), and every part is compared at the reference
-scale (``normalize``). Measured on three captured titles (s5x_12 "Mauer", s5x_17
-"Bogenschützenturm", c5_hero_queen "Bogenschützen-Königin"): scales 1.0, 0.92, 0.87.
+The game runs in English. The game shrinks the whole title to fit its bar, so nothing
+is compared at the size it is drawn: the yellow word "Level" gives the scale (its width
+over REF_LEVEL_W, measured on the three captured English titles, e03 "Archer Tower",
+e05 "Barbarian King", e08 "Wall": 87, 87 and 88 px), and every part is compared at the
+reference scale (``normalize``).
 
-* "Level" and the number are the only yellow words of the title (yellow: red 200+,
-  green 150+, blue 120 or less; the digits are 51,204,255 BGR).
+* "Level" and "<N>?" are the only yellow words of the title (yellow: red 200+, green
+  150+, blue 120 or less). The question mark is the last run of yellow columns of the
+  number word (a gap of two columns before it on every capture) and must fit
+  ``menu/title_question_en.png``; the digits are the columns before it.
 * The number is read by the counters' digit reader: yellow kept, scaled to white, the
-  strip shrunk to the counters' size (0.6 reads all three captured sizes; each factor of
-  DIGIT_SCALES is tried and every number read must be the same one).
-* The name: the soft white-letter mask of "<Name> auf" (``menu/title_<id>.png``, cut at
-  the reference scale) must end NAME_GAP_REF (+-SHIFT) columns left of "Level" and fit
-  with a correlation of at least the spec's minimum. No letter may lie left of it (the
-  name starts the title; LEFT_SLACK columns for the scale's rounding):
-  "Multi-Bogenschützenturm" is no "Bogenschützenturm".
-* "verbessern?" (``menu/title_suffix_de.png``) follows the number, and nothing after it.
+  strip shrunk to the counters' size (each factor of DIGIT_SCALES is tried and every
+  number read must be the same one).
+* The name: the soft white-letter mask of "Upgrade <Name> to" (``menu/title_<id>.png``,
+  cut at the reference scale) must end NAME_GAP_REF (+-SHIFT) columns left of "Level"
+  and fit with a correlation of at least the spec's minimum. No letter may lie left of
+  it (the title starts with "Upgrade"; LEFT_SLACK columns for the scale's rounding):
+  "Upgrade Multi-Archer Tower to" is no "Upgrade Archer Tower to".
+* Nothing white follows the question mark.
 
 A missing mask gives the score 0.0: a name never captured never passes.
 """
 
+import os
 from dataclasses import dataclass
 from functools import cache
 
@@ -33,14 +36,14 @@ from cocbot.geometry import Frame
 from cocbot.upgrade_layout import TITLE_BAND
 from cocbot.vision import TEMPLATES_DIR
 
-REF_LEVEL_W = 86
-# "Level" is this wide in a frame (the game draws it 75..86 px wide in the captures).
+REF_LEVEL_W = 87
+# "Level" is this wide in a frame (87..88 px in the English captures; a long name shrinks it).
 LEVEL_W = (60, 100)
 # Columns of one word are at most WORD_GAP apart; words are further apart.
 WORD_GAP = 5
 # Rows of the compared band around "Level", at the reference scale.
 BAND_ABOVE, BAND_BELOW = 8, 8
-# Normalized columns between the end of "auf" and "Level" (12.6, 12.0, 13 measured).
+# Normalized columns between the end of "to" and "Level" (13, 13, 12 measured).
 NAME_GAP_REF = 13
 SHIFT = 5
 LEFT_SLACK = 6
@@ -51,10 +54,9 @@ DIGIT_SCALES = (0.55, 0.6, 0.65)
 DIGIT_MARGIN = 6
 DIGIT_MAX_BLUE = 150
 DIGIT_TINT = (204, 204, 204)
-# The suffix starts this many normalized columns after the number (16, 14, 16 measured).
-SUFFIX_GAP_REF = (8, 26)
-# "Level" (a hard mask) and "verbessern?" are compared after scaling: 0.82..1.0 on
-# the three titles.
+# The question mark: its width (15..17 normalized columns measured).
+QUESTION_W = (10, 22)
+# "Level" and "?" (hard masks) are compared after scaling.
 MIN_SHAPE_SCORE = 0.75
 MAX_LEVEL = 120
 
@@ -108,6 +110,8 @@ def normalize(image: np.ndarray, scale: float) -> np.ndarray:
 
 @cache
 def _load_mask(path: str) -> np.ndarray | None:
+    if not os.path.isfile(path):
+        return None
     image = cv2.imread(path, cv2.IMREAD_GRAYSCALE)
     if image is None:
         return None
@@ -134,9 +138,9 @@ def best_fit(band: np.ndarray, tpl: np.ndarray) -> tuple[float, int]:
 
 
 def _read_level(band: Frame, start: int, end: int) -> int | None:
-    """The yellow number between ``start`` and ``end``: read at each of DIGIT_SCALES;
-    the reads that give a number must all give the same one."""
-    x0, x1 = max(start - DIGIT_MARGIN, 0), min(end + DIGIT_MARGIN, band.shape[1])
+    """The yellow number between ``start`` and ``end`` (the question mark excluded): read
+    at each of DIGIT_SCALES; the reads that give a number must all give the same one."""
+    x0, x1 = max(start - DIGIT_MARGIN, 0), min(end, band.shape[1])
     strip = band[:, x0:x1]
     # White letters (blue 150+) go; the yellow digits and their dark outline stay.
     kept = np.where(strip[:, :, 0] <= DIGIT_MAX_BLUE, strip[:, :, 1], 0).astype(np.uint8)
@@ -157,9 +161,38 @@ def _fail(reason: str) -> Title:
     return Title(1.0, None, np.zeros((1, 1), np.float32), reason)
 
 
+def _question(gold: np.ndarray, start: int, end: int, scale: float) -> int | None:
+    """Where the question mark of the number word ``start``..``end`` starts (in ``gold``),
+    or None when its last run of columns is not one."""
+    runs = words_strict(gold[:, start:end].any(axis=0))
+    if len(runs) < 2:
+        return None
+    q0, q1 = runs[-1]
+    tpl = mask("title_question_en")
+    if tpl is None or not QUESTION_W[0] <= (q1 - q0) / scale <= QUESTION_W[1]:
+        return None
+    word = normalize(gold[:, start + q0 - 2 : start + q1 + 2].astype(np.float32), scale)
+    if best_fit(word, tpl)[0] < MIN_SHAPE_SCORE:
+        return None
+    return start + q0
+
+
+def words_strict(columns: np.ndarray) -> list[tuple[int, int]]:
+    """Runs of True columns as (start, end); any gap ends a run."""
+    found: list[tuple[int, int]] = []
+    start = None
+    for x, on in enumerate([*columns.tolist(), False]):
+        if on and start is None:
+            start = x
+        if not on and start is not None:
+            found.append((start, x))
+            start = None
+    return found
+
+
 def read_title(frame: Frame) -> Title:
     """The scale, the level and the name band of the dialog title; ``reason`` says why
-    not when the title does not have the shape "<...> Level <N> verbessern?"."""
+    not when the title does not have the shape "<...> Level <N>?"."""
     if not isinstance(frame, np.ndarray) or frame.ndim != 3 or frame.dtype != np.uint8:
         raise VisionError("a dialog frame must be a uint8 BGR image")
     band = TITLE_BAND.crop(frame)
@@ -175,23 +208,16 @@ def read_title(frame: Frame) -> Title:
     top = max(int(round(rows[0] - BAND_ABOVE * scale)), 0)
     bottom = min(int(round(rows[-1] + 1 + BAND_BELOW * scale)), band.shape[0])
     white = soft_white(band[top:bottom])
-    level_tpl = mask("title_level_de")
+    level_tpl = mask("title_level_en")
     word = normalize(gold[top:bottom, max(lx0 - 2, 0) : lx1 + 2].astype(np.float32), scale)
     if level_tpl is None or best_fit(word, level_tpl)[0] < MIN_SHAPE_SCORE:
         return _fail("no Level word")
-    level = _read_level(band[top:bottom], dx0, dx1)
-    after = normalize(white[:, dx1:], scale)
-    suffix = mask("title_suffix_de")
-    columns = (after >= INK).any(axis=0)
-    rest = words(columns)
-    if suffix is None or len(rest) != 1:
-        return _fail("no verbessern? after the level")
-    start, end = rest[0]
-    if not SUFFIX_GAP_REF[0] <= start <= SUFFIX_GAP_REF[1]:
-        return _fail("no verbessern? after the level")
-    score, _ = best_fit(after[:, max(start - SHIFT, 0) : end + SHIFT], suffix)
-    if score < MIN_SHAPE_SCORE:
-        return _fail("no verbessern? after the level")
+    question = _question(gold[top:bottom], dx0, dx1, scale)
+    if question is None:
+        return _fail("no ? after the level")
+    if (normalize(white[:, dx1:], scale) >= INK).any():
+        return _fail("text after the level")
+    level = _read_level(band[top:bottom], dx0, question)
     name_band = normalize(white[:, :lx0], scale)
     reason = "" if level is not None else "level not read"
     return Title(scale, level, name_band, reason)

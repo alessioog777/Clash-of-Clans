@@ -1,9 +1,10 @@
-"""The dialog specs of the builder menu on crops of captured dialogs (no names).
+"""The dialog specs of the builder menu on crops of captured English dialogs (no names).
 
-title_c5_queen / dialog_lower_c5_queen: "Bogenschützen-Königin auf Level 49", 41 000 dark
-elixir (green, over 82 000), 3d, no blue button. title_s5x17 / dialog_lower_s5x17:
-"Bogenschützenturm auf Level 15", 650 000 gold, 12H, the blue "Hammer des Bauens".
-title_s5x12 / dialog_lower_s5x12: the wall dialog "Mauer auf Level 11", 250 000 gold.
+title_e05 / dialog_lower_e05: "Upgrade Barbarian King to Level 41?", 29 000 dark elixir
+(green, over 58 000), a build time, no blue button. title_e03 / dialog_lower_e03:
+"Upgrade Archer Tower to Level 15?", 650 000 gold, a build time, the blue "Hammer of
+Building" beside the green "Confirm" (never a target). title_e08 / dialog_lower_e08: the
+wall dialog "Upgrade Wall to Level 11?", 250 000 gold, "None".
 """
 
 import frames
@@ -24,29 +25,36 @@ from cocbot.upgrade_dialog import (
     id_allowed,
 )
 from cocbot.upgrade_dialog_title import name_score, read_title
-from cocbot.upgrade_layout import DIALOG_FORBIDDEN, HALL_HINT_BOX
-from cocbot.upgrade_vision import COIN_SPOT, DIALOG_REASONS, dialog_verdict, template
+from cocbot.upgrade_layout import CONFIRM_AREA, CONFIRM_POINT, DIALOG_FORBIDDEN, HALL_HINT_BOX
+from cocbot.upgrade_vision import (
+    COIN_SPOT,
+    DIALOG_REASONS,
+    MAX_BLUE_SHARE,
+    blue_share,
+    dialog_verdict,
+    template,
+)
 
-QUEEN = "bogenschuetzen_koenigin"
-TOWER = "bogenschuetzenturm"
+KING = "barbarian_king"
+TOWER = "archer_tower"
 STORE = 10_000_000
 
 
-def queen():
-    return rig.dialog(lower="dialog_lower_c5_queen", title="title_c5_queen")
+def king():
+    return rig.dialog(lower="dialog_lower_e05", title="title_e05")
 
 
 def tower():
-    return rig.dialog(lower="dialog_lower_s5x17", title="title_s5x17")
+    return rig.dialog(lower="dialog_lower_e03", title="title_e03")
 
 
 def hero(frame, **kwargs):
     args = dict(
         resource="dark_elixir",
         storage=100_000,
-        name_id=QUEEN,
-        level=49,
-        list_price=41_000,
+        name_id=KING,
+        level=41,
+        list_price=29_000,
         sale=True,
     )
     return check_dialog(frame, HERO_SPEC, **{**args, **kwargs})
@@ -69,24 +77,24 @@ def paint(frame, region, color):
 
 @pytest.mark.parametrize(
     ("frame", "level", "own"),
-    [(queen, 49, QUEEN), (tower, 15, TOWER), (rig.dialog, 11, None)],
+    [(king, 41, KING), (tower, 15, TOWER), (rig.dialog, 11, None)],
 )
 def test_the_title_gives_its_level_and_names_only_its_own_name(frame, level, own):
     title = read_title(frame())
     assert (title.level, title.reason) == (level, "")
-    for name_id in (QUEEN, TOWER):
+    for name_id in (KING, TOWER):
         score = name_score(title, name_id)
         assert score >= 0.99 if name_id == own else score < 0.5
 
 
 def test_a_name_without_a_mask_never_fits():
-    assert name_score(read_title(tower()), "kanone") == 0.0
+    assert name_score(read_title(tower()), "cannon") == 0.0
 
 
 def test_letters_left_of_the_name_make_it_another_name():
-    # "Multi-Bogenschützenturm": the tower's name with more text in front of it.
+    # The tower's title with more text in front of "Upgrade" (it starts at x 292).
     frame = tower()
-    paint(frame, Region(195, 45, 30, 15), (255, 255, 255))
+    paint(frame, Region(250, 45, 25, 15), (255, 255, 255))
     assert name_score(read_title(frame), TOWER) == 0.0
 
 
@@ -98,8 +106,8 @@ def test_a_frame_without_a_title_has_no_name_band():
 # -- hero dialog -------------------------------------------------------------------------
 
 
-def test_the_queen_dialog_passes_the_hero_spec_with_the_list_price():
-    assert hero(queen()) == hero(queen()).__class__(True, "", 41_000)
+def test_the_king_dialog_passes_the_hero_spec_with_the_list_price():
+    assert hero(king()) == hero(king()).__class__(True, "", 29_000)
 
 
 @pytest.mark.parametrize(
@@ -107,26 +115,26 @@ def test_the_queen_dialog_passes_the_hero_spec_with_the_list_price():
     [
         ({"resource": "elixir"}, "resource"),
         ({"resource": "gold"}, "resource"),
-        ({"name_id": "barbarenkoenig"}, "title"),
+        ({"name_id": "archer_queen"}, "title"),
         ({"name_id": TOWER}, "title"),
-        ({"level": 48}, "level"),
+        ({"level": 40}, "level"),
         ({"level": None}, "level"),
         ({"sale": False}, "sale"),
-        ({"list_price": 82_000}, "price_mismatch"),
-        ({"storage": 40_999}, "price_over_storage"),
+        ({"list_price": 58_000}, "price_mismatch"),
+        ({"storage": 28_999}, "price_over_storage"),
         ({"storage": None}, "price_over_storage"),
     ],
 )
 def test_the_hero_dialog_refuses_what_differs_from_the_row(kwargs, reason):
-    assert hero(queen(), **kwargs).reason == reason
+    assert hero(king(), **kwargs).reason == reason
 
 
 def test_the_grand_warden_pays_elixir_only():
-    assert hero(queen(), name_id="grosser_waechter", resource="dark_elixir").reason == "resource"
+    assert hero(king(), name_id="grand_warden", resource="dark_elixir").reason == "resource"
 
 
 def test_any_blue_button_refuses_a_hero_dialog():
-    frame = paint(queen(), DIALOG_FORBIDDEN["blue_confirm"], (219, 148, 27))
+    frame = paint(king(), DIALOG_FORBIDDEN["blue_confirm"], (219, 148, 27))
     assert hero(frame).reason == "blue_confirm"
 
 
@@ -141,13 +149,20 @@ def test_the_building_dialog_is_no_hero_dialog():
 def test_the_tower_dialog_passes_the_menu_spec_beside_its_blue_hammer_button():
     verdict = building(tower())
     assert (verdict.ok, verdict.reason, verdict.price) == (True, "", 650_000)
+    # The blue "Hammer of Building" is there, in its slot only.
+    assert blue_share(tower(), DIALOG_FORBIDDEN["blue_confirm"]) >= MAX_BLUE_SHARE
+    assert blue_share(tower(), BLUE_ELSEWHERE) < MAX_BLUE_SHARE
+    # The one point that is tapped lies on the green confirm, off the blue slot.
+    slot = DIALOG_FORBIDDEN["blue_confirm"]
+    assert not slot.x <= CONFIRM_POINT.x < slot.x + slot.w
+    assert CONFIRM_AREA.x <= CONFIRM_POINT.x < CONFIRM_AREA.x + CONFIRM_AREA.w
 
 
 @pytest.mark.parametrize(
     ("kwargs", "reason"),
     [
-        ({"name_id": QUEEN}, "title"),
-        ({"name_id": "mauer"}, "title"),
+        ({"name_id": KING}, "title"),
+        ({"name_id": "wall"}, "title"),
         ({"name_id": None}, "title"),
         ({"level": 14}, "level"),
         ({"resource": "elixir"}, "confirm_icon"),
@@ -163,7 +178,7 @@ def test_the_building_dialog_refuses_what_differs_from_the_row(kwargs, reason):
 
 
 def test_the_hero_dialog_is_no_building_dialog():
-    assert building(queen(), name_id=QUEEN, resource="dark_elixir").reason == "title"
+    assert building(king(), name_id=KING, resource="dark_elixir").reason == "title"
 
 
 def test_blue_outside_the_hammer_slot_refuses_the_building_dialog():
@@ -188,15 +203,15 @@ def test_a_gem_in_the_dialog_refuses_it():
 
 def test_the_icon_at_the_coin_spot_is_one_resource_or_none():
     assert icon_at_coin_spot(tower()) == "gold"
-    assert icon_at_coin_spot(queen()) == "dark_elixir"
+    assert icon_at_coin_spot(king()) == "dark_elixir"
     assert icon_at_coin_spot(rig.elixir_dialog()) in (None, "elixir")
-    frame = paint(queen(), COIN_SPOT, (60, 200, 90))
+    frame = paint(king(), COIN_SPOT, (60, 200, 90))
     assert icon_at_coin_spot(frame) is None
 
 
 def test_the_town_hall_spec_refuses_until_its_title_is_cut():
     frame = tower()
-    verdict = building(frame, TH_SPEC, name_id="rathaus", level=15)
+    verdict = building(frame, TH_SPEC, name_id="town_hall", level=15)
     assert verdict.reason == "title"
     assert TH_SPEC.looks == 3 and TH_SPEC.min_title_score >= 0.92
 
@@ -204,10 +219,10 @@ def test_the_town_hall_spec_refuses_until_its_title_is_cut():
 @pytest.mark.parametrize(
     ("spec", "allowed", "refused"),
     [
-        (MENU_SPEC, (TOWER, "kanone", "squad_kaserne"), (QUEEN, "mauer", "rathaus", None)),
-        (HERO_SPEC, (QUEEN, "grosser_waechter"), (TOWER, "mauer", "rathaus")),
-        (TH_SPEC, ("rathaus",), (TOWER, QUEEN, "mauer")),
-        (WALL_SPEC, ("mauer",), (TOWER, QUEEN, "rathaus")),
+        (MENU_SPEC, (TOWER, "cannon", "squad_barracks"), (KING, "wall", "town_hall", None)),
+        (HERO_SPEC, (KING, "archer_queen", "grand_warden"), (TOWER, "wall", "town_hall")),
+        (TH_SPEC, ("town_hall",), (TOWER, KING, "wall")),
+        (WALL_SPEC, ("wall",), (TOWER, KING, "town_hall")),
     ],
 )
 def test_each_spec_names_only_its_own_kind(spec, allowed, refused):
@@ -235,9 +250,9 @@ def _blue(frame):
 WALL_FRAMES = {
     "wall": rig.dialog,
     "tower": tower,
-    "queen": queen,
+    "king": king,
     "hall13": lambda: rig.dialog(lower="dialog_lower_hall13"),
-    "tower_lower": lambda: rig.dialog(lower="dialog_lower_s5x17"),
+    "tower_lower": lambda: rig.dialog(lower="dialog_lower_e03"),
     "gem": lambda: _gem(rig.dialog()),
     "blue": lambda: _blue(rig.dialog()),
     "elixir": rig.elixir_dialog,

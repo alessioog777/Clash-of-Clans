@@ -14,16 +14,16 @@ gates, in this order:
    before the send and checked again, the target at the same place.
 3. Rows: an entry is tapped only on an idle row (``busy`` and ``locked`` proven False, no
    gem, not cut, not selected) that is fully visible with a margin to both list edges,
-   and never on the "i" of a "Neu" row. A swipe's start, end and whole path keep off every
+   and never on the "i" of a "New" row. A swipe's start, end and whole path keep off every
    row that is not plain (new, unknown, busy, locked, selected, cut, with a gem).
 4. The budget of the kind and of the call (``MENU_BUDGETS``, ``MENU_MAX_INPUTS``) and the
    limiter (one input per target every ``KEY_INTERVAL_S``).
 
 ``confirm`` taps the green button of a dialog opened from the menu, once per call, after
 the caller's full dialog check passed on frames A and B. ``wall_bar`` taps the beige
-"Verbessern" of a wall selected from the menu, where the caller's locator (the whole bar
+"Upgrade" of a wall selected from the menu, where the caller's locator (the whole bar
 checked, ``upgrade_menu_wall.wall_button``) finds it on frames A and B; the blue ring
-button, "Info", "Reihe wählen" and "Mehr verbessern" are forbidden areas. ``place_confirm``
+button, "Info", "Select Row" and "Upgrade More" are forbidden areas. ``place_confirm``
 is in the table so its point is already bound; its target comes with the placement.
 """
 
@@ -208,7 +208,7 @@ def entry_point(row: MenuRow) -> Point:
 
 def point_on_rows(point: Point, rows: Sequence[MenuRow], target: MenuRow) -> str:
     """Why ``point`` must not be tapped on this page ("" when it lies on ``target``'s
-    name, away from every other row and from the "i" of a "Neu" row)."""
+    name, away from every other row and from the "i" of a "New" row)."""
     if not target.top + ENTRY_DY[0] <= point.y < target.top + ENTRY_DY[1]:
         return "the point is off the row's name line"
     for row in rows:
@@ -406,7 +406,7 @@ class MenuTapper:
         return self._located("menu_x", Screen.BUILDER_MENU, menu_x, MENU_X_POINT)
 
     def close_th_blocked(self) -> Outcome:
-        """Tap the X of "Verbesserung nicht möglich" (never "Okay")."""
+        """Tap the X of "Upgrade Locked" (never "Okay")."""
         return self._located("th_x", Screen.TH_BLOCKED, th_blocked_x, TH_BLOCKED_X_POINT)
 
     def close_dialog(self) -> Outcome:
@@ -416,7 +416,7 @@ class MenuTapper:
         )
 
     def wall_bar(self, locate: Callable[[Frame], Point | None], target: str) -> Outcome:
-        """Tap the beige "Verbessern" of the wall selected from the menu where ``locate``
+        """Tap the beige "Upgrade" of the wall selected from the menu where ``locate``
         finds it (None: the bar fails a check) on frames A and B at the same place."""
         return self._located("wall_bar", Screen.BUILDER_MENU, locate, None, target)
 

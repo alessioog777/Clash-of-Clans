@@ -4,14 +4,13 @@ import frames
 import numpy as np
 import pytest
 import upgrade_rig as rig
-from banner_glyphs import put_banner
 
 from cocbot.errors import VisionError
 from cocbot.geometry import Point, Region
 from cocbot.glyphs import read_fraction, read_green_number
 from cocbot.state import Screen
 from cocbot.upgrade_layout import BUILDER_STRIP, PRICE_STRIP
-from cocbot.upgrade_view import VIEW_SAME_PX, VIEW_SCALES, ViewFit, view_fit
+from cocbot.upgrade_view import VIEW_SAME_PX, VIEW_SCALES, ViewFit, is_grass, view_fit
 from cocbot.upgrade_vision import (
     BANNER_MIN_SCORE,
     body_color,
@@ -19,7 +18,6 @@ from cocbot.upgrade_vision import (
     eligible_button,
     find_bar_buttons,
     hall_required,
-    is_grass,
     selection,
     wall_banner,
 )
@@ -53,7 +51,7 @@ def test_a_builder_strip_with_its_digits_shifted_apart_reads_nothing():
 
 
 @pytest.mark.parametrize(
-    ("lower", "price"), [("dialog_lower_s5x12", 250_000), ("dialog_lower_s5x17", 650_000)]
+    ("lower", "price"), [("dialog_lower_e08", 250_000), ("dialog_lower_e03", 650_000)]
 )
 def test_the_green_price_of_the_confirm_is_read(lower, price):
     assert read_green_number(rig.dialog(lower=lower), PRICE_STRIP) == price
@@ -155,37 +153,25 @@ def test_the_wall_banner_is_seen_on_a_wall_bar_only():
     assert not wall_banner(rig.selected(bar="bar_s5x18")).ok
 
 
-def test_the_banner_of_a_level_12_wall_over_other_map_is_seen():
-    # Recorded live: "Mauer (Level 12)" with the buttons "Reihe wählen" and "Mehr
-    # verbessern"; the map between the letters differs from the template's.
-    frame = rig.home()
-    frames.put(frame, frames.data("upgrade/bar_live12.png"), Point(280, 515))
-    assert wall_banner(frame).ok
-    assert selection(frame) == "wall"
+def test_the_wall_banner_over_other_map_is_seen():
     # The letters alone decide: other map behind them changes nothing.
     noisy = rig.home(seed=7)
-    frames.put(noisy, frames.data("upgrade/bar_s5x10.png"), Point(280, 515))
+    rig.put_bar(noisy, "bar_s5x10", Point(280, 515))
     assert wall_banner(noisy).ok
+    assert selection(noisy) == "wall"
 
 
-def test_a_wall_banner_set_from_its_letters_is_seen():
-    for text in ("Mauer (Level 12)", "Mauer (Level 13)", "Mauer (Level 6)"):
-        verdict = wall_banner(put_banner(rig.home(), text))
-        assert verdict.ok, text
-        assert verdict.score > 0.99
-
-
-@pytest.mark.parametrize(
-    "text", ["Elixierlager (Level 12)", "Goldlager (Level 16)", "Armeelager (Level 12)"]
-)
-def test_a_storage_banner_is_no_wall(text):
-    # "rl", "el", "dl" look like the M and "ager (L" like "auer (L": the letters alone
-    # pass the score, but they run on to the left of the "M".
+@pytest.mark.parametrize("banner", ["banner_e04_tower", "banner_e06_hall"])
+def test_the_banner_of_another_building_is_no_wall(banner):
+    # Captured: "Archer Tower (Level 14)" (e04) and "Hero Hall (Level 6)" (e06); "Hall (Lev"
+    # is the closest any banner came to "Wall (Lev" (0.776).
     for seed in (0, 7):
-        verdict = wall_banner(put_banner(rig.home(seed=seed), text))
-        assert verdict.score >= BANNER_MIN_SCORE
-        assert (verdict.ok, verdict.reason) == (False, "letters left of the wall banner's M")
-    assert selection(put_banner(rig.home(), text)) != "wall"
+        frame = rig.home(seed=seed)
+        frames.put(frame, frames.data(f"upgrade/{banner}.png"), Point(300, 514))
+        verdict = wall_banner(frame)
+        assert not verdict.ok
+        assert verdict.score < BANNER_MIN_SCORE
+        assert selection(frame) != "wall"
 
 
 def test_a_banner_without_its_letters_is_no_wall():
@@ -212,7 +198,7 @@ def test_the_bar_of_a_wall_selected_on_the_zoomed_out_village_is_the_same():
     # Recorded live after a reload, the village zoomed out (scale 1.045): bar and banner
     # are drawn at the size of the default zoom, at the same place.
     frame = rig.home(view="zr")
-    frames.put(frame, frames.data("upgrade/bar_zr.png"), Point(280, 515))
+    rig.put_bar(frame, "bar_zr", Point(280, 515))
     assert wall_banner(frame).ok
     choice, why = eligible_button(frame, "gold")
     assert (choice.centre, why) == (rig.GOLD_BUTTON, "")
@@ -279,12 +265,12 @@ def test_the_gold_dialog_is_no_elixir_dialog():
 
 
 def test_the_dialog_of_another_building_fails_on_the_title():
-    frame = rig.dialog(lower="dialog_lower_s5x17", title="title_s5x17")
+    frame = rig.dialog(lower="dialog_lower_e03", title="title_e03")
     assert dialog_verdict(frame, "gold", cost_cap=CAP, storage=rig.CAPACITY).reason == "title"
 
 
 def test_a_dialog_with_build_time_and_a_magic_item_confirm_is_refused():
-    frame = rig.dialog(lower="dialog_lower_s5x17")
+    frame = rig.dialog(lower="dialog_lower_e03")
     verdict = dialog_verdict(frame, "gold", cost_cap=CAP, storage=rig.CAPACITY)
     assert not verdict.ok
     assert verdict.reason == "time"
@@ -292,8 +278,8 @@ def test_a_dialog_with_build_time_and_a_magic_item_confirm_is_refused():
 
 def test_a_blue_confirm_beside_the_green_one_is_refused():
     frame = rig.dialog()
-    lower = frames.data("upgrade/dialog_lower_s5x17.png")
-    # The blue "Hammer des Bauens" confirm of s5x_17, at its place in the s5x_12 dialog.
+    lower = frames.data("upgrade/dialog_lower_e03.png")
+    # The blue "Hammer of Building" confirm of e03, at its place in the e08 dialog.
     frame[605:700, 558:753] = lower[100:195, 3:198]
     verdict = dialog_verdict(frame, "gold", cost_cap=CAP, storage=rig.CAPACITY)
     assert verdict.reason == "blue_confirm"
@@ -317,7 +303,7 @@ def test_a_missing_coin_is_refused():
 
 @pytest.mark.parametrize(
     "frame",
-    [rig.dialog(), rig.dialog(lower="dialog_lower_s5x17", title="title_s5x17")],
+    [rig.dialog(), rig.dialog(lower="dialog_lower_e03", title="title_e03")],
     ids=["wall", "archer_tower"],
 )
 def test_an_upgrade_dialog_is_classified_as_such(frame):
@@ -370,10 +356,11 @@ def test_the_view_probes_on_the_recorded_frames_when_the_captures_are_there():
 
 
 def test_the_dialog_of_a_wall_at_its_town_halls_last_level_is_recognised():
-    # Live 17.12.: "Du musst dein Rathaus auf Level 13 verbessern!", grey confirm.
+    # Live 17.12. (German, its texts covered with English ones): the town hall must be
+    # upgraded first, grey confirm.
     assert hall_required(rig.dialog(lower="dialog_lower_hall13"))
     assert not hall_required(rig.dialog())
-    assert not hall_required(rig.dialog(lower="dialog_lower_s5x17"))
+    assert not hall_required(rig.dialog(lower="dialog_lower_e03"))
     verdict = dialog_verdict(
         rig.dialog(lower="dialog_lower_hall13"), "gold", cost_cap=CAP, storage=rig.CAPACITY
     )

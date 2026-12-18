@@ -38,7 +38,7 @@ from cocbot.upgrade_layout import (
     check_point,
     map_point_problem,
 )
-from cocbot.upgrade_view import ViewFit, view_fit
+from cocbot.upgrade_view import ViewFit, is_grass, view_fit
 from cocbot.upgrade_vision import (
     GEM_LIMIT,
     BarButton,
@@ -48,7 +48,6 @@ from cocbot.upgrade_vision import (
     eligible_button,
     find_bar_buttons,
     gem_anywhere,
-    is_grass,
     selection,
     single_confirm,
 )
@@ -294,7 +293,7 @@ class UpgradeTapper:
         return button, why, none, other
 
     def upgrade_button(self, resource: str, others: tuple[str, ...] = ()) -> Outcome:
-        """Tap the one beige "Verbessern" button that pays with ``resource`` (gold: the
+        """Tap the one beige "Upgrade" button that pays with ``resource`` (gold: the
         coin, elixir: the drop) of the selected wall's bar. ``others``: the resources
         whose buttons tell a wall that can still be upgraded (``Outcome.other_button``)."""
         first, why, none, _ = self._button(self.shot(), resource, others)

@@ -176,26 +176,31 @@ def test_read_of_a_missing_file_is_an_input_error(cfg, tmp_path):
 
 def test_read_menu_prints_the_rows_and_the_union_without_a_device(cfg, tmp_path, capsys):
     paths = []
-    for name in ("menu_c1_top", "menu_c4_p1", "menu_c4_p2", "menu_c4_p3", "menu_c4_p4"):
+    for name in ("menu_e01_p1", "menu_e01_p2", "menu_e01_p3", "menu_e01_p5", "menu_e01_p6"):
         paths.append(tmp_path / f"{name}.png")
         cv2.imwrite(str(paths[-1]), menu_rig.panel(name))
     code, connected = call(cfg, args(read_menu=paths))
     assert (code, connected) == (0, [])
     out = capsys.readouterr().out.splitlines()
-    assert out[:4] == [
-        "== menu_c1_top.png",
+    assert out[:5] == [
+        "== menu_e01_p1.png",
         "screen: builder_menu",
-        "builders: 5/5",
-        " 55- 87 header",
+        "builders: 4/5",
+        " 55- 62 cut",
+        " 65- 98 hero archer_queen count=1 badge=- price=- unknown "
+        "sale=no busy=True locked=- gem=no",
     ]
     assert (
-        " 89-146 hero bogenschuetzen_koenigin count=1 badge=49 price=41000 dark "
+        "134-191 hero barbarian_king count=1 badge=41 price=29000 dark "
         "sale=yes busy=False locked=False gem=no"
+    ) in out
+    assert (
+        "265-322 new crafting_station count=1 badge=- price=- free sale=no busy=- locked=- gem=no"
     ) in out
     union = out.index("== union of 5 pages: complete")
     assert len(out) - union - 1 == 20
     assert out[-1].endswith(
-        "town_hall rathaus count=1 badge=- price=4500000 coin "
+        "town_hall town_hall count=1 badge=- price=4500000 coin "
         "sale=yes busy=False locked=False gem=no th_level=13"
     )
 

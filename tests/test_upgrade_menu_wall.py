@@ -1,5 +1,5 @@
 """Walls from the builder menu, without input: the bar of a wall selected from the menu
-(c9), the level of a wall banner, the wall dialog's spec and the choice of the wall row."""
+(e07), the level of a wall banner, the wall dialog's spec and the choice of the wall row."""
 
 from dataclasses import replace
 
@@ -21,7 +21,7 @@ from cocbot.upgrade_priority import PriorityChooser
 # -- the bar ---------------------------------------------------------------------------
 
 
-def test_the_bar_of_c9_is_read_whole():
+def test_the_bar_of_e07_is_read_whole():
     bar = read_wall_bar(wg.wall_frame())
     assert (bar.banner, bar.level, bar.ring, bar.gem) == (True, 10, True, False)
     assert [(b.centre, b.beige, b.resource, b.price) for b in bar.buttons] == [
@@ -36,9 +36,9 @@ def test_the_bar_of_c9_is_read_whole():
 @pytest.mark.parametrize(
     ("bar", "level", "price", "why"),
     [
-        ("c9", 9, 250_000, "banner_level 10 not 9"),
-        ("c9", 11, 250_000, "banner_level 10 not 11"),
-        ("c9", 10, 100_000, "price 250000 not 100000"),
+        ("e07", 9, 250_000, "banner_level 10 not 9"),
+        ("e07", 11, 250_000, "banner_level 10 not 11"),
+        ("e07", 10, 100_000, "price 250000 not 100000"),
         ("smudged", 10, 250_000, "price None not 250000"),
         ("no_ring", 10, 250_000, "no_ring"),
     ],
@@ -50,18 +50,31 @@ def test_a_bar_that_is_not_the_expected_one_gives_no_button(bar, level, price, w
 
 
 def test_without_a_selected_wall_there_is_no_bar():
-    bar = read_wall_bar(wg.mf.menu_frame("menu_c4_p3"))
+    bar = read_wall_bar(wg.mf.menu_frame("menu_e01_p5"))
     assert (bar.banner, bar.level, bar.buttons, bar.ring) == (False, None, (), False)
     assert bar_problem(bar, level=10, resource="gold", price=250_000) == "no_banner"
 
 
-@pytest.mark.parametrize("level", [11, 12, 13])
-def test_the_level_of_recorded_wall_banners_is_read(level):
-    frame = frames.village_frame(0)
-    frames.put(frame, frames.data(f"menu/banner_l{level}.png"), wg.BANNER_AT)
-    assert banner_level(frame, BANNER_BAND) == (True, level)
-    # The village bar's banner lies below the band searched while the menu is open.
-    assert banner_level(frame) == (False, None)
+@pytest.mark.parametrize("panel", ["menu_e07_wall_sel", "menu_e09_wall_sel", "menu_e11_top2"])
+def test_the_level_of_recorded_wall_banners_is_read(panel):
+    # e07, e09 and e11 keep the wall of the "Wall x 273" row selected: "Wall (Level 10)".
+    frame = wg.wall_frame(panel)
+    assert banner_level(frame) == (True, 10)
+    # The menu's banner lies above the band searched on the village.
+    assert banner_level(frame, BANNER_BAND) == (False, None)
+
+
+def test_the_hero_halls_bar_gives_no_wall_button():
+    # e06: "Hero Hall (Level 6)" with "Boost Heroes" and "Boost Builders" (blue) over
+    # WALL_BAR_BAND; its upgrade button pays elixir. Nothing of it is a wall's bar.
+    frame = wg.mf.menu_frame("menu_e06_hero_hall")
+    frames.put(frame, frames.data("menu/hero_hall_bar_e06.png"), wg.BAR_AT)
+    bar = read_wall_bar(frame)
+    assert (bar.banner, bar.level) == (False, None)
+    for resource in ("gold", "elixir"):
+        assert bar_problem(bar, level=10, resource=resource, price=250_000) == "no_banner"
+        assert wall_button(frame, level=10, resource=resource, price=250_000) is None
+        assert wall_button(frame, level=6, resource=resource, price=4_250_000) is None
 
 
 def test_only_the_beige_buttons_may_be_tapped_on_the_bar():
@@ -96,7 +109,7 @@ def test_the_wall_dialog_must_name_the_badge_and_the_list_price():
     assert wall_verdict(ur.dialog(), cost_cap=200_000).reason == "price_over_cap"
     assert wall_verdict(ur.dialog(), storage=100_000).reason == "price_over_storage"
     assert wall_verdict(ur.dialog(), resource="elixir").reason == "confirm_icon"
-    assert wall_verdict(ur.dialog(lower="dialog_lower_s5x17")).reason == "time"
+    assert wall_verdict(ur.dialog(lower="dialog_lower_e03")).reason == "time"
     # The wall path's own spec is unchanged: no level, no list price.
     assert check_dialog(ur.dialog(), WALL_SPEC, resource="gold", storage=10**7, cost_cap=10**6).ok
 

@@ -2,7 +2,7 @@
 
 The tap on a wall row opens no dialog: the game selects one wall of that level and
 shows its bar left of the still open menu. ``tap_wall_button`` waits for that bar and
-taps its beige "Verbessern" of the paying resource, never anything else of it:
+taps its beige "Upgrade" of the paying resource, never anything else of it:
 
 1. within ``wait_s`` two looks in a row show the lit menu with exactly the tapped row
    selected, and the bar of a wall one level below the row's badge with a beige gold

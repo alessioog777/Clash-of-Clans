@@ -1,9 +1,11 @@
-"""Where things are in the builder menu ("Gebäude und Helden"). Pure data, no logic.
+"""Where things are in the builder menu ("Buildings & Heroes"). Pure data, no logic.
 
 The menu is a panel at the right edge of the frame (x >= 808) with a list of upgrades.
-Every number was measured on the read-only captures of 16.12. (``*_s5x_03..07``) and of
-17.12. (``captures/menu/*_c1_*`` .. ``*_c10_*``) at 1200x750. Row offsets are relative to
-the top of a row's box (``top``): the first pixel row below its dark upper border.
+The game runs in English: every text template is English, cut from the read-only
+captures of 18.12. (``captures/en/*_e01_menu_p1..p6``, ``e02`` .. ``e11``) at 1200x750;
+the geometry is the one measured on the earlier captures (16./17.12.), unchanged there.
+Row offsets are relative to the top of a row's box (``top``): the first pixel row below
+its dark upper border.
 """
 
 from enum import StrEnum
@@ -26,6 +28,13 @@ MIN_SPAN = 20
 # town hall row 84..86 (78 visible when it is the last row of a full page).
 ROW_HEIGHT = (54, 66)
 TOWN_HALL_MIN_HEIGHT = 76
+# An upgrade in progress: a low row at the top of the list (e01: "Archer Queen", 34 px,
+# "2d 22h" right, a green progress fill from the left edge), never priced or tapped.
+BUSY_HEIGHT = (30, 40)
+# Its name, in a smaller font: first letter at x 824, the time right of x 1100.
+BUSY_NAME_BAND = (3, 26)
+BUSY_NAME_X = (816, 1100)
+BUSY_NAME_ANCHOR = 824
 # A white border line (selected row): this share of WHITE_LINE_X is white.
 WHITE_LINE_X = (880, 1100)
 WHITE_LINE_MIN = 230
@@ -38,7 +47,7 @@ NAME_X = (866, 1140)
 NAME_ANCHOR = 875
 NEW_NAME_ANCHOR = 872
 ANCHOR_TOLERANCE = 3
-# Left of the name's first column (icon glitter reaches x 864 on "Neu" rows).
+# Left of the name's first column (icon glitter reaches x 864 on "New" rows).
 LEFT_GAP = 6
 # After the name: at least this many empty columns before " x N" (7 seen) or the end.
 NAME_END_GAP = 5
@@ -49,13 +58,14 @@ PRICE_AREA = (1040, 27, 128, 23)
 ICON_PROBE = (1176, 34, 10, 10)
 # Share of the probe that must fit the colour of one resource (highlights do not).
 ICON_MIN_SHARE = 0.6
-GRATIS_AREA = (1080, 24, 92, 30)
+# "FREE" in place of a price (e01: the new Crafting Station).
+FREE_AREA = (1080, 24, 92, 30)
 # The level badge on the icon (target level), small grey digits in a dark box.
 BADGE_AREA = (819, 38, 15, 11)
 # The green sale tag sits on the row's upper left corner.
 SALE_AREA = (806, -8, 28, 18)
 SALE_MIN_PIXELS = 40
-# "Neu" rows: the blue body and the yellow "Neu" label under the name.
+# "New" rows: the blue body and the yellow "New" label under the name (right of an "i").
 NEW_LABEL_AREA = (888, 24, 60, 28)
 BLUE_BODY = (960, 40, 100, 14)
 BLUE_MIN_SHARE = 0.7
@@ -63,7 +73,7 @@ BLUE_MIN_SHARE = 0.7
 GEM_AREA = (1040, 0, 156, 54)
 GEM_MIN_PIXELS = 12
 
-# The town hall row: "Rathaus" centred, a yellow "Level N" below, time and price right.
+# The town hall row: "Town Hall" centred, a yellow "Level N" below, time and price right.
 TOWN_HALL_NAME_AREA = (890, 14, 110, 32)
 TOWN_HALL_LEVEL_WORD = (895, 38, 70, 26)
 TOWN_HALL_LEVEL_DIGITS = (956, 38, 50, 26)
@@ -73,12 +83,12 @@ TOWN_HALL_PRICE = (1040, 40, 128, 24)
 TOWN_HALL_ICON = (1176, 47, 10, 10)
 TOWN_HALL_CONTENT = 64  # the price line ends above top+64
 
-# Section headers ("Vorgeschlagene/Weitere Verbesserungen"), searched over the list.
+# Section headers ("Suggested upgrades", "Other upgrades"), searched over the list.
 HEADER_AREA = Region(840, LIST_TOP, 340, LIST_BOTTOM - LIST_TOP)
 # A header's box around its text (the text's upper edge at y): y-8 .. y+24.
 HEADER_ABOVE, HEADER_BELOW = 8, 24
 
-# The builders tab ("5/5") at the bottom left of the panel. Its digits are 12 px high:
+# The builders tab ("4/5") at the bottom left of the panel. Its digits are 12 px high:
 # 1.1 brings them to the size of the counter templates (score 0.90..0.91 on c1, c4).
 BUILDERS_TAB = Region(830, 702, 52, 30)
 BUILDERS_TAB_SCALE = 1.1
@@ -93,7 +103,7 @@ ACTIVE_TAB_MIN_RATIO = 1.1
 # With a popup over the menu (c6) the panel is dimmed and differs by 60 and more.
 MENU_ANCHORS = (
     ("menu/close_x.png", Region(1150, 3, 50, 48)),
-    ("menu/title_de.png", Region(893, 7, 218, 40)),
+    ("menu/title_en.png", Region(893, 7, 218, 40)),
     ("menu/filter.png", Region(826, 6, 46, 40)),
     ("menu/tab_builders.png", Region(830, 660, 47, 50)),
 )

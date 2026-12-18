@@ -1,11 +1,11 @@
 """Where the builder-menu feature may look and tap, around the menu. Pure data, no logic.
 
-The screens next to the menu (the placement of a new building, the "Verbesserung nicht
-möglich" popup of the town hall), the HUD while the menu is open, the one point that opens
+The screens next to the menu (the placement of a new building, the "Upgrade Locked" popup
+of the town hall), the HUD while the menu is open, the one point that opens
 the menu and every point and band the ``MenuTapper`` may use. Everything that keeps a tap
 away from gems, shops and magic items is a constant here, not configuration. Measured on
 the captures of 16.12. (``*_s5x_*``) and 17.12. (``captures/menu/*_c1_*`` .. ``*_c10_*``)
-at 1200x750.
+at 1200x750, and checked again on the English captures of 18.12. (``captures/en``).
 """
 
 from collections.abc import Mapping
@@ -25,17 +25,19 @@ MENU_HUD_FORBIDDEN: Mapping[str, Region] = {
     "apprentice_bubble": Region(660, 235, 148, 55),
     "edit_layout": Region(710, 580, 98, 80),
     "box_and_shop": Region(620, 665, 188, 85),
-    # A selected wall's bar (c9): "Info", "Reihe wählen", "Mehr verbessern" above, the
-    # blue "wall ring" button right of the two beige "Verbessern".
+    # A selected wall's bar (c9, e07): "Info", "Select Row", "Upgrade More" above, the
+    # blue "wall ring" button right of the two beige "Upgrade".
     "bar_upper_row": Region(240, 530, 320, 77),
     "wall_ring": Region(458, 605, 100, 105),
 }
-# The two beige "Verbessern" (gold, elixir) of a selected wall's bar while the menu is
-# open (c9): the only band left of the panel that is ever tapped.
+# The two beige "Upgrade" (gold, elixir) of a selected wall's bar while the menu is open
+# (c9, e07): the only band left of the panel that is ever tapped. The Hero Hall's bar puts
+# its blue "Boost Builders" at (305..390, 615..700) inside this band (e06): only the
+# content checks of the wall bar (a wall banner, beige bodies, no blue) keep a tap off it.
 WALL_BAR_BAND = Region(248, 612, 200, 90)
 
 # -- Opening the menu (village, nothing selected) ----------------------------------------
-# The builder face above "5/5". "Bauen" right below it is the shop and never the open point.
+# The builder face above "4/5". "Build" right below it is the shop and never the open point.
 OPEN_POINT = Point(1097, 584)
 FACE_TEMPLATE = "menu/builder_face.png"
 # Where the face template is searched, and the box its match must lie in.
@@ -70,23 +72,26 @@ ENTRY_TAP_DY = 18
 ENTRY_DY = (10, 28)
 # A row is tapped only when its whole box keeps this margin to both list edges.
 ENTRY_MARGIN = 10
-# The "i" of a "Neu" row (lower half, left of "Neu"), relative to the row: x, dy, w, h.
+# The "i" of a "New" row (lower half, left of "New"), relative to the row: x, dy, w, h.
 NEW_INFO_BOX = (874, 24, 24, 30)
-# Paging: one swipe moves the list by about 260 px. Forward shows rows further down.
+# Paging: one swipe moves the list by about 260 px. Forward shows rows further down. The
+# path 336..596 keeps off the two "New" rows of the English top page (265..322 on e01 p1,
+# below the shorter row of a hero in progress) and off the cut rows at the bottom of every
+# captured page (612 and lower); 300..560 crossed the free "Crafting Station" there.
 SWIPE_X = 950
-SWIPE_FORWARD = (Point(SWIPE_X, 560), Point(SWIPE_X, 300))
-SWIPE_BACK = (Point(SWIPE_X, 300), Point(SWIPE_X, 560))
+SWIPE_FORWARD = (Point(SWIPE_X, 596), Point(SWIPE_X, 336))
+SWIPE_BACK = (Point(SWIPE_X, 336), Point(SWIPE_X, 596))
 SWIPE_MS = 300
 # A swipe's start, end and path keep this distance to a row that must not be touched.
 SWIPE_MARGIN = 4
 
 # -- Dialogs opened from the menu ----------------------------------------------------------
 # Building and hero dialogs: upgrade_layout.CONFIRM_POINT and DIALOG_X_POINT.
-# "Verbesserung nicht möglich" (town hall, c6): its X and its "Okay" (never tapped).
+# "Upgrade Locked" (town hall, e10): its X and its green "Okay" (never tapped).
 TH_BLOCKED_X_POINT = Point(963, 99)
 TH_BLOCKED_X_TEMPLATE = "menu/th_blocked_x.png"
 TH_BLOCKED_X_AREA = Region(915, 60, 95, 80)
-TH_BLOCKED_TITLE_TEMPLATE = "menu/th_blocked_title_de.png"
+TH_BLOCKED_TITLE_TEMPLATE = "menu/th_locked_title_en.png"
 TH_BLOCKED_TITLE_AREA = Region(300, 60, 600, 75)
 TH_BLOCKED_FORBIDDEN: Mapping[str, Region] = {"okay": Region(505, 558, 192, 95)}
 

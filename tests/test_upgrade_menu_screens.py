@@ -43,7 +43,7 @@ def test_every_menu_crop_stays_the_menu(name):
 
 @pytest.mark.parametrize("name", rig.NEGATIVES)
 def test_no_negative_crop_is_a_new_screen(name):
-    # The c6 panel alone is the dimmed menu: without the popup's left part it is nothing.
+    # The e10 panel alone is the dimmed menu: without the popup's left part it is nothing.
     assert classify(rig.panel(name)) not in NEW_SCREENS
 
 
@@ -110,6 +110,16 @@ def test_the_town_hall_popup_is_its_own_screen():
     assert classify(frame) is Screen.TH_BLOCKED
     assert th_blocked_x(frame) == mf.TH_X
     assert menu_x(frame) is None
+
+
+def test_the_english_placement_with_a_grey_check_offers_only_its_cancel():
+    # e12: "Squad Barracks" placed where it does not fit; the check is grey.
+    frame = mf.village()
+    frames.put(frame, frames.data("menu/place_e12_grey.png"), Point(480, 200))
+    assert classify(frame) is Screen.PLACEMENT
+    placement = find_placement(frame)
+    assert placement is not None
+    assert (placement.cancel, placement.confirm) == (Point(548, 264), None)
 
 
 def test_the_popup_x_needs_the_title():
@@ -244,15 +254,15 @@ def test_the_closers_are_registered_only_when_given(window_config):
 
 @pytest.mark.parametrize(
     ("lower", "title"),
-    [("dialog_lower_c5_queen", "title_c5_queen"), ("dialog_lower_s5x17", "title_s5x17")],
+    [("dialog_lower_e05", "title_e05"), ("dialog_lower_e03", "title_e03")],
 )
 def test_the_hero_and_the_building_dialog_are_upgrade_dialogs(lower, title):
-    # The hero's long name shrinks the title most (c5: 0.87 of the wall dialog's size).
+    # The titles of the English captures: the king (e05) and the archer tower (e03).
     assert classify(upgrade_rig.dialog(lower=lower, title=title)) is Screen.UPGRADE_DIALOG
 
 
 def test_the_builders_are_read_in_the_layout_of_each_screen():
     assert screens.read_builders(mf.village(), Screen.VILLAGE) == (5, 5)
-    assert screens.read_builders(mf.menu_frame(), Screen.BUILDER_MENU) == (5, 5)
+    assert screens.read_builders(mf.menu_frame(), Screen.BUILDER_MENU) == (4, 5)
     assert screens.read_builders(mf.menu_frame(), Screen.VILLAGE) is None
     assert screens.read_builders(mf.village(), Screen.UPGRADE_DIALOG) is None

@@ -24,7 +24,7 @@ from cocbot.upgrade_run import load_upgrade_files
 from cocbot.upgrade_tap import UpgradeTapper
 
 PRIORITY = frames.REPO_ROOT / "config" / "upgrade_priority.toml"
-QUEEN_PRICE, TOWER_PRICE = 41_000, 650_000
+KING_PRICE, TOWER_PRICE = 29_000, 650_000
 
 
 def menu_config(window_config, **menu):
@@ -33,6 +33,12 @@ def menu_config(window_config, **menu):
     return replace(
         config, upgrade=replace(config.upgrade, menu=replace(config.upgrade.menu, **settings))
     )
+
+
+def king_config(window_config, **menu):
+    """The queen is busy on the captured list: with a second busy hero allowed the king is
+    the first candidate (the only hero dialog of the game, e05)."""
+    return menu_config(window_config, heroes_max_busy=2, **menu)
 
 
 def tower_chooser(config):
@@ -84,16 +90,17 @@ def swipes(game):
 # -- decide only -------------------------------------------------------------------------
 
 
-def test_decide_only_reads_the_whole_list_chooses_the_queen_and_closes_the_menu(window_config):
+def test_decide_only_reads_the_whole_list_chooses_the_cannon_and_closes_the_menu(window_config):
+    # The queen is busy (no other hero), the New rows are off: the cheaper cannon row.
     game = mg.MenuGame()
     result = flow(menu_config(window_config), game, decide_only=True).run()
     assert (result.status, result.item, result.kind) == (
         UpgradeStatus.SKIPPED,
-        "archer_queen",
-        "hero",
+        "cannon",
+        "building",
     )
     assert result.decided and result.complete and result.reason.startswith("decide_only")
-    assert (result.price, result.resource) == (None, "dark_elixir")
+    assert (result.price, result.resource) == (None, "gold")
     # Four swipes down (the last one proves the end), no entry, no confirm, the X.
     assert game.taps[0] == OPEN_POINT and len(game.taps) == 2
     assert swipes(game) == [SWIPE_FORWARD] * 4
@@ -105,7 +112,7 @@ def test_the_decision_is_logged(window_config, caplog):
     caplog.set_level("INFO", logger="cocbot.upgrade")
     flow(menu_config(window_config), mg.MenuGame(), decide_only=True).run()
     decision = next(r.getMessage() for r in caplog.records if "menu_decision" in r.getMessage())
-    assert "item=archer_queen" in decision and "price=41000" in decision
+    assert "item=cannon" in decision and "price=500000" in decision and "level=14" in decision
     assert "complete=True" in decision and "decide_only=True" in decision
 
 
@@ -114,11 +121,11 @@ def test_the_decision_is_logged(window_config, caplog):
 
 def test_a_hero_is_bought_verified_on_the_menu_and_the_village_left_plain(window_config):
     game = mg.MenuGame()
-    result = flow(menu_config(window_config), game).run()
+    result = flow(king_config(window_config), game).run()
     assert (result.status, result.reason) == (UpgradeStatus.DONE, "")
-    assert (result.item, result.price, result.spent) == ("archer_queen", QUEEN_PRICE, QUEEN_PRICE)
-    assert (game.dark, game.free) == (mg.DARK - QUEEN_PRICE, 4)
-    # Down to the end, back up to the queen on the first page.
+    assert (result.item, result.price, result.spent) == ("barbarian_king", KING_PRICE, KING_PRICE)
+    assert (game.dark, game.free) == (mg.DARK - KING_PRICE, 4)
+    # Down to the end, back up to the king on the first page.
     assert swipes(game) == [SWIPE_FORWARD] * 4 + [SWIPE_BACK] * 3
     assert game.taps.count(CONFIRM_POINT) == 1
     assert result.taps.count("menu_confirm") == 1
@@ -152,7 +159,7 @@ def test_a_building_is_bought_and_verified_on_the_village(window_config):
 
 def test_an_unknown_screen_after_the_confirm_stops_supervised_and_gets_home(window_config):
     game = mg.MenuGame(after="unknown")
-    result = flow(menu_config(window_config), game).run()
+    result = flow(king_config(window_config), game).run()
     assert result.status is UpgradeStatus.STOP_SUPERVISED
     assert "unknown" in result.reason and result.spent == 0
     assert captures(game) == ["menu_after_confirm"]
@@ -164,7 +171,7 @@ def test_an_unknown_screen_after_the_confirm_stops_supervised_and_gets_home(wind
 @pytest.mark.parametrize("after", ["unpaid", "stays"])
 def test_a_counter_that_does_not_drop_is_unverified_and_never_confirmed_again(window_config, after):
     game = mg.MenuGame(after=after)
-    result = flow(menu_config(window_config), game).run()
+    result = flow(king_config(window_config), game).run()
     assert result.status is UpgradeStatus.UNVERIFIED and result.spent == 0
     assert game.taps.count(CONFIRM_POINT) == 1
     assert (game.dark, game.state, game.strays) == (mg.DARK, "home", [])
@@ -173,11 +180,11 @@ def test_a_counter_that_does_not_drop_is_unverified_and_never_confirmed_again(wi
 
 
 def test_a_dialog_that_fails_its_spec_is_closed_unconfirmed(window_config):
-    game = mg.MenuGame(dark=30_000)
-    # The dark storage holds less than the queen costs: the chooser passes her over.
-    result = flow(menu_config(window_config), game).run()
-    assert result.item != "archer_queen"
-    config = menu_config(window_config, reserve_dark=0)
+    game = mg.MenuGame(dark=20_000)
+    # The dark storage holds less than the king costs: the chooser passes him over.
+    result = flow(king_config(window_config), game).run()
+    assert result.item != "barbarian_king"
+    config = king_config(window_config, reserve_dark=0)
     game = mg.MenuGame()
     upgrade = flow(config, game)
     # The storage changes between the choice and the dialog: the dialog check refuses.
@@ -207,7 +214,7 @@ def test_a_spent_page_budget_leaves_the_list_incomplete(window_config, monkeypat
 
 
 def test_a_list_without_its_end_is_never_bought_from(window_config):
-    game = mg.MenuGame(pages=("menu_c1_top", "menu_c4_p1"))
+    game = mg.MenuGame(pages=("menu_e01_p1", "menu_e01_p2"))
     result = flow(menu_config(window_config), game).run()
     assert (result.status, result.complete) == (UpgradeStatus.NOTHING_ELIGIBLE, False)
     assert result.reason == "list no town hall at the end"
@@ -257,8 +264,8 @@ class Fixed:
 
 def test_a_row_this_version_does_not_buy_stops_the_menu_path(window_config):
     game = mg.MenuGame()
-    # Row 1 of the list is the "Neu" Squad-Kaserne: placement is not built yet.
-    result = flow(menu_config(window_config), game, chooser=Fixed(1)).run()
+    # Row 2 of the list is the "New" Squad Barracks: placement is not built yet.
+    result = flow(menu_config(window_config), game, chooser=Fixed(2)).run()
     assert result.status is UpgradeStatus.SKIPPED and result.disable
     assert result.reason.startswith("menu_not_bought")
     assert CONFIRM_POINT not in game.taps and not [t for t in game.taps if t.x == 940]

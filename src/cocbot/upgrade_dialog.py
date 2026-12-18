@@ -4,19 +4,19 @@ A ``DialogSpec`` is data; ``check_dialog`` makes every check of a spec on one fr
 the order of ``SPEC_REASONS``, and returns the first that fails. Pure, no input.
 
 * WALL_SPEC: the wall dialog of the wall bar, exactly as ``upgrade_vision.dialog_verdict``
-  checks it (wall title, "Keine", no blue button, a green price at most the cost cap).
-* MENU_SPEC: a building opened from the builder menu (s5x_17): the title names the row's
-  building and its level is the row's badge, a build time, the blue "Hammer des Bauens"
+  checks it (wall title, "None", no blue button, a green price at most the cost cap).
+* MENU_SPEC: a building opened from the builder menu (e03): the title names the row's
+  building and its level is the row's badge, a build time, the blue "Hammer of Building"
   allowed in its slot only (it is never a tap target), the icon of the row's resource at
-  the coin's place, no "Rathaus nötig" hint, the green (sale) price exactly the list
+  the coin's place, no "Town Hall required" hint, the green (sale) price exactly the list
   price.
 * MENU_WALL_SPEC: the wall dialog of a wall's bar opened from the builder menu: as
   WALL_SPEC, but its title's yellow level must be the row's badge and its price exactly
   the list price (at most the game data's price of that level).
-* HERO_SPEC: a hero (c5_hero_queen): as MENU_SPEC, but no blue button at all, and only
+* HERO_SPEC: a hero (e05, the Barbarian King): as MENU_SPEC, but no blue button at all, and only
   the hero's own resource (dark elixir; the Grand Warden elixir).
 * TH_SPEC: the town hall: as MENU_SPEC, gold only, a stricter title score on three looks.
-  Its title mask (``menu/title_rathaus.png``) is not cut yet: no TH dialog was captured,
+  Its title mask (``menu/title_town_hall.png``) is not cut yet: no TH dialog was captured,
   so every TH dialog fails on the title until it is.
 
 Sale gating: a row with the sale tag must show the green price, a row without it must
@@ -38,7 +38,6 @@ from cocbot.upgrade_layout import (
     HALL_HINT_BOX,
     PRICE_STRIP,
     TIME_BOX,
-    TITLE_BAND,
 )
 from cocbot.upgrade_vision import (
     COIN_SPOT,
@@ -54,10 +53,11 @@ from cocbot.upgrade_vision import (
     green_share,
     red_share,
     template,
+    wall_title,
 )
 from cocbot.vision import match_in_region
 
-TIME_NONE = "none"  # "Keine": a wall
+TIME_NONE = "none"  # "None": a wall
 TIME_SOME = "some"  # a build time ("12H", "3d")
 BLUE_NEVER = "never"
 BLUE_SLOT = "slot"  # only in DIALOG_FORBIDDEN["blue_confirm"], never tapped
@@ -69,11 +69,9 @@ CONFIRM_ICONS = {
     "dark_elixir": "upgrade/confirm_dark.png",
 }
 # Reader ids (``upgrade_menu_names``) of the heroes, and the resource each one costs.
-HERO_IDS = frozenset(
-    {"bogenschuetzen_koenigin", "barbarenkoenig", "lakaienprinz", "grosser_waechter"}
-)
-HERO_RESOURCE = {"grosser_waechter": "elixir"}
-WALL_ID, TOWN_HALL_ID = "mauer", "rathaus"
+HERO_IDS = frozenset({"archer_queen", "barbarian_king", "minion_prince", "grand_warden"})
+HERO_RESOURCE = {"grand_warden": "elixir"}
+WALL_ID, TOWN_HALL_ID = "wall", "town_hall"
 
 SPEC_REASONS = (
     "resource",
@@ -168,10 +166,7 @@ def icon_at_coin_spot(frame: Frame) -> str | None:
 def _title(frame: Frame, spec: DialogSpec, name_id: str | None, level: int | None) -> str | None:
     """The reason the title fails ("title", "level"), or None."""
     if not spec.named:
-        ok = _found(frame, "upgrade/dialog_suffix_de.png", TITLE_BAND) and _found(
-            frame, "upgrade/dialog_wall_title_de.png", TITLE_BAND
-        )
-        if not ok:
+        if not wall_title(frame):
             return "title"
         if not spec.exact_price:
             return None
@@ -190,10 +185,10 @@ def _title(frame: Frame, spec: DialogSpec, name_id: str | None, level: int | Non
 
 
 def _time_ok(frame: Frame, spec: DialogSpec) -> bool:
-    none = _found(frame, "upgrade/time_none_de.png", TIME_BOX)
+    none = _found(frame, "upgrade/time_none_en.png", TIME_BOX)
     if spec.time == TIME_NONE:
         return none
-    return not none and _found(frame, "upgrade/time_label_de.png", TIME_BOX)
+    return not none and _found(frame, "upgrade/time_label_en.png", TIME_BOX)
 
 
 def _blue_ok(frame: Frame, spec: DialogSpec) -> bool:
@@ -232,7 +227,7 @@ def check_dialog(
     if not _time_ok(frame, spec):
         return DialogVerdict(False, "time")
     if not (
-        _found(frame, "upgrade/confirm_label_de.png", CONFIRM_AREA)
+        _found(frame, "upgrade/confirm_label_en.png", CONFIRM_AREA)
         and green_share(frame, CONFIRM_AREA) >= MIN_GREEN_SHARE
     ):
         return DialogVerdict(False, "confirm_label")
@@ -242,7 +237,7 @@ def check_dialog(
         return DialogVerdict(False, "gem")
     if not _blue_ok(frame, spec):
         return DialogVerdict(False, "blue_confirm")
-    # The red "Rathaus nötig" hint (its "Los" button jumps to the town hall).
+    # The red "Town Hall required" hint (its button jumps to the town hall).
     if spec.hall_hint and red_share(frame, HALL_HINT_BOX) >= MIN_HINT_RED_SHARE:
         return DialogVerdict(False, "hall_required")
     price = read_green_number(frame, PRICE_STRIP)

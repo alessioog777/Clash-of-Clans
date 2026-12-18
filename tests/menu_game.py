@@ -1,13 +1,13 @@
 """An offline game for the builder-menu routine, rebuilt from committed crops (no names).
 
 ``MenuGame`` serves the frame of the state the game would be in and changes state on the
-inputs the game would react to, as recorded on 16./17.12.:
+inputs the game would react to, as recorded on 16./17.12. and in English on 18.12.:
 
 - home: the zoomed-out village (``upgrade_rig.home``) with the builder face above "5/5";
 - menu: the panel of one page (``menu_rig``) with the HUD counters left of it; a swipe
   moves one page, the end of the list does not move;
-- dialog: the dialog of the row whose name was tapped (the queen of c5, the archer tower
-  of s5x_17; another row opens nothing);
+- dialog: the dialog of the row whose name was tapped (the Barbarian King of e05, the
+  archer tower of e03; another row opens nothing);
 - after the confirm (``after``): the menu (``menu``), the zoomed-in village with the
   building selected (``village``), a screen never seen (``unknown``, for ``unknown_looks``
   frames, then the menu), the dialog again with nothing paid (``stays``), or the menu with
@@ -33,13 +33,13 @@ from cocbot.upgrade_layout import CONFIRM_POINT, DIALOG_X_POINT
 from cocbot.upgrade_menu_points import MENU_X_POINT, OPEN_POINT, SWIPE_BACK, SWIPE_FORWARD
 from cocbot.upgrade_menu_vision import read_page
 
-PAGES = ("menu_c1_top", "menu_c4_p1", "menu_c4_p2", "menu_c4_p3")
+PAGES = ("menu_e01_p1", "menu_e01_p2", "menu_e01_p3", "menu_e01_p5")  # p4 was in motion
 _MARK = (1, 2, 3)
 _COLUMN = {"gold": 0, "elixir": 4, "dark_elixir": 8, "builders": 12}
 # The dialog each tapped row opens: (lower crop, title crop, resource, price).
 DIALOGS = {
-    "bogenschuetzen_koenigin": ("dialog_lower_c5_queen", "title_c5_queen", "dark_elixir", 41_000),
-    "bogenschuetzenturm": ("dialog_lower_s5x17", "title_s5x17", "gold", 650_000),
+    "barbarian_king": ("dialog_lower_e05", "title_e05", "dark_elixir", 29_000),
+    "archer_tower": ("dialog_lower_e03", "title_e03", "gold", 650_000),
 }
 GOLD, ELIXIR, DARK = 13_500_000, 13_500_000, 240_000
 CAPACITY = 14_000_000
