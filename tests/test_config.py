@@ -3,6 +3,7 @@ import shutil
 import tomllib
 from pathlib import Path
 
+import frames
 import pytest
 from conftest import DEFAULT_TOML, REPO_ROOT, SCREENS_TOML
 
@@ -52,20 +53,16 @@ def test_committed_screens_file_is_for_the_window_backend_only(default_data):
         "popup",
         "upgrade_dialog",
         "system_dialog",
-        "disconnected",
         "attack_menu",
         "army_window",
         "attack_search",
         "battle",
         "scout",
-        "battle_active",
-        "reward_popup",
-        "battle_result",
-        "notification_popup",
-        "star_bonus",
-        "bonus_chest",
-        "chest_reward",
     ]
+    # Not defined until an English capture exists (tests/data/stand_in/screens.toml).
+    stand_ins = ["disconnected", "battle_active", "reward_popup", "battle_result"]
+    stand_ins += ["notification_popup", "star_bonus", "bonus_chest", "chest_reward"]
+    assert [d.screen.value for d in frames.stand_in_definitions()] == stand_ins
     default_data["bot"]["backend"] = "emulator"
     emulator = parse_config(default_data, REPO_ROOT)
     assert load_screens(SCREENS_TOML, TEMPLATES_DIR, emulator.vision, emulator.size) == []

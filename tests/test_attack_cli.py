@@ -4,6 +4,7 @@ import logging
 import shutil
 from pathlib import Path
 
+import frames
 import pytest
 from attack_rig import AttackSim
 from conftest import ATTACK_TOML, DEFAULT_TOML, SCOUT_TOML, SCREENS_TOML, VILLAGE_TOML
@@ -93,6 +94,8 @@ def game(monkeypatch):
     # The classifier is the one the command builds from the copied files; it only
     # remembers its answers. The model shows the same few frames thousands of times, and
     # the stamp of the troop bar is not on the grid of the key (see attack_rig).
+    # No English capture of the battle screens exists: the command gets the stand-ins.
+    monkeypatch.setattr(cli, "_build_classifier", frames.classifier_with_stand_ins)
     for name in ("classify", "shows"):
         monkeypatch.setattr(ScreenClassifier, name, _remembering(getattr(ScreenClassifier, name)))
     return clock, GameWindowApi(sim)

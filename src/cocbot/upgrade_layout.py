@@ -50,7 +50,7 @@ FORBIDDEN: Mapping[str, Region] = {
 DIALOG_FORBIDDEN: Mapping[str, Region] = {
     # "Mit dem Goldpass sparst du ...": may lead to the gold pass shop.
     "goldpass_banner": Region(558, 512, 582, 90),
-    # "Bestätigen / Hammer des Bauens": spends a magic item (seen on a list-entry dialog).
+    # "Confirm / Hammer of Building": spends a magic item (seen on a list-entry dialog).
     "blue_confirm": Region(558, 605, 195, 95),
 }
 # The green resource confirm of the dialog and the one point of it that is tapped.
@@ -64,9 +64,9 @@ BANNER_BAND = Region(200, 512, 800, 50)
 # The green price above the crossed-out old price of the dialog's confirm. Every captured
 # dialog showed such a discount; an undiscounted price is not read (price_unreadable).
 PRICE_STRIP = Region(790, 638, 120, 26)
-# "Benötigte Zeit" and the time below it ("Keine" for walls).
+# "Upgrade time" and the time below it ("None" for walls).
 TIME_BOX = Region(985, 615, 150, 75)
-# The title line of the dialog ("Mauer auf Level 11 verbessern?").
+# The title line of the dialog ("Upgrade Wall to Level 11?").
 TITLE_BAND = Region(60, 28, 1020, 50)
 # The builder counter "F/T" above the "Bauen" button (read, never tapped).
 BUILDER_STRIP = Region(1072, 594, 52, 26)

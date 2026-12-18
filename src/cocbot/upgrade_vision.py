@@ -4,7 +4,9 @@ Every test returns a small verdict with a reason, so a refusal can be logged and
 exactly. All numbers were measured on the captures of the read-only exploration
 (``captures/20261216-*_s5x_NN_*.png``): s5x_10 (a wall selected, its button bar), s5x_12
 (the wall upgrade dialog), s5x_17 (a list-entry dialog with the blue magic-item confirm).
-Where the view stands is ``upgrade_view``'s question.
+Where the view stands is ``upgrade_view``'s question. The text crops ("Wall (Lev", "Wall to
+Level", "to Level", "None", "Confirm") are English, cut from ``captures/en`` e07 and e08;
+the dialog geometry above was measured again there and is the same.
 """
 
 from collections.abc import Sequence
@@ -50,7 +52,7 @@ BLUE = (219, 148, 27)
 COLOR_TOLERANCE = 30
 # The hammer template's top-left corner lies this far from the button's centre.
 HAMMER_TO_CENTRE = Point(32, 21)
-# Below the "Verbessern" label of a button: its plain body (beige or blue).
+# Below the "Upgrade" label of a button: its plain body (beige or blue).
 BODY_BAND = Region(-15, 31, 30, 14)
 # The 30x30 patch around the tap point (it holds the hammer icon).
 TAP_PATCH = Region(-15, -15, 30, 30)
@@ -171,8 +173,8 @@ def blue_share(frame: Frame, region: Region) -> float:
 
 
 def wall_banner(frame: Frame) -> Verdict:
-    """ "Mauer (Level" above the bar: a wall is selected."""
-    score, _ = _score(frame, template("upgrade/wall_banner_de.png"), BANNER_BAND, BANNER_MAX_DIFF)
+    """ "Wall (Lev" above the bar: a wall is selected."""
+    score, _ = _score(frame, template("upgrade/wall_banner_en.png"), BANNER_BAND, BANNER_MAX_DIFF)
     if score < BANNER_MIN_SCORE:
         return Verdict(False, "no wall banner", score)
     return Verdict(True, "", score)
@@ -311,20 +313,20 @@ def dialog_verdict(
     frame: Frame, resource: str, *, cost_cap: int, storage: int | None
 ) -> DialogVerdict:
     """All checks of the wall upgrade dialog before its confirm may be tapped, in order:
-    the title (a wall), "Keine" (no build time: a wall), the green confirm label and its
+    the title ("Wall to Level"), "None" (no build time: a wall), the green "Confirm" and its
     green body, the coin at its place, no gem, no blue (magic item) confirm, and a price
     that is read, at most ``cost_cap`` and at most ``storage``."""
     if resource not in SUPPORTED_RESOURCES:
         return DialogVerdict(False, "resource")
     if not (
-        _found(frame, "upgrade/dialog_suffix_de.png", TITLE_BAND)
-        and _found(frame, "upgrade/dialog_wall_title_de.png", TITLE_BAND)
+        _found(frame, "upgrade/dialog_to_level_en.png", TITLE_BAND)
+        and _found(frame, "upgrade/dialog_wall_title_en.png", TITLE_BAND)
     ):
         return DialogVerdict(False, "title")
-    if not _found(frame, "upgrade/time_none_de.png", TIME_BOX):
+    if not _found(frame, "upgrade/time_none_en.png", TIME_BOX):
         return DialogVerdict(False, "time")
     if not (
-        _found(frame, "upgrade/confirm_label_de.png", CONFIRM_AREA)
+        _found(frame, "upgrade/confirm_label_en.png", CONFIRM_AREA)
         and green_share(frame, CONFIRM_AREA) >= MIN_GREEN_SHARE
     ):
         return DialogVerdict(False, "confirm_label")

@@ -20,16 +20,14 @@ from cocbot.handlers import (
 )
 from cocbot.state import Resources, Screen
 from cocbot.supervisor import handle_unknown
-from cocbot.vision import TEMPLATES_DIR, ScreenClassifier, load_screens
 from cocbot.watchdog import Action
 
 GOLD_AT = Point(450, 260)
 
 
-def shipped_classifier(config) -> ScreenClassifier:
-    vision = config.vision
-    definitions = load_screens(vision.screens_file, TEMPLATES_DIR, vision, config.size)
-    return ScreenClassifier(definitions, config.vision.min_score, config.vision.ambiguity_margin)
+# The screens file of the config plus the stand-in "disconnected" screen: the handlers of
+# the inactivity dialog stay tested until an English capture of it exists.
+shipped_classifier = frames.classifier_with_stand_ins
 
 
 @pytest.fixture

@@ -30,7 +30,7 @@ def dimmed(frame: Frame, share: float = DIM) -> Frame:
 def battle_active_frame(seed: int = 0) -> Frame:
     """A battle with troops on the map: the red button says "surrender"."""
     frame = frames.texture(seed + 300)
-    frames.put(frame, frames.template("battle/surrender_de.png"), SURRENDER_AT)
+    frames.put(frame, frames.stand_in("surrender_de.png"), SURRENDER_AT)
     return frame
 
 
@@ -38,9 +38,9 @@ def reward_popup_frame(seed: int = 0, *, end: bool = False) -> Frame:
     """ "Choose a reward" over the dimmed battle; ``end``: its form after the battle."""
     frame = dimmed(battle_active_frame(seed))
     if end:
-        frames.put(frame, frames.template("battle/reward_banner_end_de.png"), BANNER_END_AT)
+        frames.put(frame, frames.stand_in("reward_banner_end_de.png"), BANNER_END_AT)
     else:
-        frames.put(frame, frames.template("battle/reward_banner_de.png"), BANNER_AT)
+        frames.put(frame, frames.stand_in("reward_banner_de.png"), BANNER_AT)
     return frame
 
 
@@ -48,7 +48,7 @@ def result_frame(seed: int = 0, *, button: bool = True) -> Frame:
     frame = dimmed(frames.texture(seed + 310))
     frames.put(frame, frames.data("battle/result_won.png"), RESULT_AT)
     if button:
-        frames.put(frame, frames.template("battle/go_home_de.png"), GO_HOME_AT)
+        frames.put(frame, frames.stand_in("go_home_de.png"), GO_HOME_AT)
     return frame
 
 
@@ -56,25 +56,25 @@ def notification_frame(seed: int = 0) -> Frame:
     """The window that asks for notifications, over the dimmed village."""
     frame = frames.village_frame(seed, dim=DIM)
     frames.put(frame, frames.template("popup/build_hammer_dim.png"), frames.HAMMER_AT)
-    frames.put(frame, frames.template("battle/notifications_title_de.png"), NOTIFICATION_TITLE_AT)
+    frames.put(frame, frames.stand_in("notifications_title_de.png"), NOTIFICATION_TITLE_AT)
     return frame
 
 
 def star_bonus_frame(seed: int = 0) -> Frame:
     """The window "star bonus earned", over the dimmed village."""
     frame = frames.village_frame(seed, dim=DIM)
-    frames.put(frame, frames.template("battle/star_bonus_title_de.png"), Point(362, 140))
-    frames.put(frame, frames.template("battle/star_bonus_claim_de.png"), Point(570, 575))
+    frames.put(frame, frames.stand_in("star_bonus_title_de.png"), Point(362, 140))
+    frames.put(frame, frames.stand_in("star_bonus_claim_de.png"), Point(570, 575))
     return frame
 
 
 def chest_frame(seed: int = 0) -> Frame:
     frame = dimmed(frames.texture(seed + 320), 0.5)
-    frames.put(frame, frames.template("battle/chest_tap_de.png"), CHEST_TAP_AT)
+    frames.put(frame, frames.stand_in("chest_tap_de.png"), CHEST_TAP_AT)
     return frame
 
 
 def chest_reward_frame(seed: int = 0) -> Frame:
     frame = dimmed(frames.texture(seed + 330), 0.5)
-    frames.put(frame, frames.template("battle/chest_continue_de.png"), CHEST_CONTINUE_AT)
+    frames.put(frame, frames.stand_in("chest_continue_de.png"), CHEST_CONTINUE_AT)
     return frame

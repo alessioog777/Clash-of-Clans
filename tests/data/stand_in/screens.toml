@@ -1,0 +1,154 @@
+# Test-only stand-ins for the screens that config/screens.toml cannot define yet: no
+# English capture of them exists. The crops are those of the German game the bot was
+# first built for; they let the tests drive the routines through these screens (whose
+# logic does not depend on the language). The shipped classifier never loads this file.
+# Template paths are relative to the repository root.
+frame_size = [1200, 750]
+
+# "Disconnected because of inactivity": the same box with one line of body text and a
+# single button on the left. Only the title text tells it from other dialogs of that
+# shape (for example "another device is connecting", which must not be answered with a
+# reload), so the title is matched as an image. 
+[[screen]]
+id = "disconnected"
+priority = 20
+tap = [400, 427]
+
+  [[screen.anchor]]
+  name = "pad_left"
+  color = [30, 28, 25]
+  region = [352, 312, 16, 128]
+  threshold = 0.98
+
+  [[screen.anchor]]
+  name = "pad_right"
+  color = [30, 28, 25]
+  region = [834, 312, 14, 128]
+  threshold = 0.98
+
+  [[screen.anchor]]
+  name = "body_gap"
+  color = [30, 28, 25]
+  region = [372, 372, 460, 40]
+  threshold = 0.98
+
+  # Empty space right of the button: there is exactly one button and it is on the left.
+  [[screen.anchor]]
+  name = "button_row_right"
+  color = [30, 28, 25]
+  region = [520, 415, 320, 30]
+  threshold = 0.98
+
+  [[screen.anchor]]
+  name = "title"
+  template = ["tests/data/stand_in/disconnected_title_de.png"]
+  region = [366, 308, 124, 30]
+  threshold = 0.9
+  max_diff = 10
+
+# --- Battle and what follows it (stage 3b). None of these screens has a `tap`: only
+# --- `cocbot attack` acts on them, by its own layout (config/battle.toml), and `cocbot
+# --- run` only waits and treats a game that stays on one like an unknown screen. Their
+# --- anchors are labels, so every other game language needs its own crops in the
+# --- `template` lists.
+
+# A battle in which something is deployed and no star is won yet: the red button now says
+# "surrender". With the first star it says "end battle" again (screen "battle").
+[[screen]]
+id = "battle_active"
+
+  [[screen.anchor]]
+  name = "surrender"
+  template = ["tests/data/stand_in/surrender_de.png"]
+  region = [14, 568, 132, 46]
+  threshold = 0.9
+  max_diff = 12
+
+# "Choose a reward": a red banner over three cards, everything else dimmed. It appears
+# during a battle (banner high, a countdown bar below it) and once more when the battle
+# is over (banner lower and a little smaller, hence two crops). It closes by itself. The
+# cards are never tapped.
+[[screen]]
+id = "reward_popup"
+priority = 2
+
+  [[screen.anchor]]
+  name = "banner"
+  template = ["tests/data/stand_in/reward_banner_de.png", "tests/data/stand_in/reward_banner_end_de.png"]
+  region = [430, 100, 345, 135]
+  threshold = 0.9
+  max_diff = 12
+
+# Result of a battle: the label of the green button that leads home.
+[[screen]]
+id = "battle_result"
+
+  [[screen.anchor]]
+  name = "go_home"
+  template = ["tests/data/stand_in/go_home_de.png"]
+  region = [520, 618, 165, 48]
+  threshold = 0.9
+  max_diff = 12
+
+# The game asks to turn on notifications: a window over the dimmed village, seen after a
+# battle. Its close button is smaller than that of "popup"; it wins over "popup" all the
+# same, so that it is never closed by a tap that was meant for another window.
+[[screen]]
+id = "notification_popup"
+priority = 7
+
+  [[screen.anchor]]
+  name = "build_hammer_dimmed"
+  template = "src/cocbot/assets/templates/popup/build_hammer_dim.png"
+  region = [1078, 626, 102, 92]
+  threshold = 0.9
+  max_diff = 6
+
+  [[screen.anchor]]
+  name = "title"
+  template = ["tests/data/stand_in/notifications_title_de.png"]
+  region = [458, 178, 296, 50]
+  threshold = 0.9
+  max_diff = 12
+
+# "Star bonus earned": a window over the dimmed village after the battle that won the
+# fifth star. Its title and the label of its one button, which claims the bonus.
+[[screen]]
+id = "star_bonus"
+priority = 7
+
+  [[screen.anchor]]
+  name = "title"
+  template = ["tests/data/stand_in/star_bonus_title_de.png"]
+  region = [350, 130, 505, 60]
+  threshold = 0.9
+  max_diff = 12
+
+  [[screen.anchor]]
+  name = "claim"
+  template = ["tests/data/stand_in/star_bonus_claim_de.png"]
+  region = [555, 565, 145, 48]
+  threshold = 0.9
+  max_diff = 12
+
+# Star bonus chest on its table: the word "tap!" above it.
+[[screen]]
+id = "bonus_chest"
+
+  [[screen.anchor]]
+  name = "tap_hint"
+  template = ["tests/data/stand_in/chest_tap_de.png"]
+  region = [500, 140, 160, 76]
+  threshold = 0.9
+  max_diff = 12
+
+# What the chest held: the label of the green button that continues.
+[[screen]]
+id = "chest_reward"
+
+  [[screen.anchor]]
+  name = "continue"
+  template = ["tests/data/stand_in/chest_continue_de.png"]
+  region = [520, 584, 136, 58]
+  threshold = 0.9
+  max_diff = 12

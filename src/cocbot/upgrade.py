@@ -1,7 +1,7 @@
 """``cocbot upgrade``: spend a full gold storage on ONE wall upgrade per call.
 
 The path is the one the read-only exploration saw end to end: tap a wall segment on the
-map, tap the beige gold "Verbessern" button of its bar, check the confirmation dialog,
+map, tap the beige gold "Upgrade" button of its bar, check the confirmation dialog,
 tap its green confirm, prove the payment by the gold counter, deselect the wall. First
 the village is zoomed out with the mouse wheel, and it stays zoomed out afterwards.
 

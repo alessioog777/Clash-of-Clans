@@ -63,12 +63,13 @@ def shipped_attack_layout() -> AttackLayout:
 
 
 class QuickClassifier:
-    """The shipped classifier with a memory keyed on every 16th pixel: the model shows
+    """The shipped classifier with the stand-in battle screens (``frames.rig_classifier``)
+    and a memory keyed on every 16th pixel: the model shows
     the same few frames thousands of times (the stamp of the troop bar is not on that
     grid, so it does not make a new frame)."""
 
     def __init__(self) -> None:
-        self._inner = frames.shipped_classifier()
+        self._inner = frames.rig_classifier()
         self._seen: dict[bytes, Classification] = {}
         self._shown: dict[tuple[bytes, frozenset[Screen]], bool] = {}
         self.has_definitions = True
@@ -126,7 +127,7 @@ def _enemy(enemy: str, label: str, view: int) -> Frame:
         blank = frames.texture(int(enemy[1:]) + 200)
         box = Region(0, 560, 200, 70)
         frame[box.y : box.y + box.h, box.x : box.x + box.w] = box.crop(blank)
-        frames.put(frame, frames.template("battle/surrender_de.png"), battle_frames.SURRENDER_AT)
+        frames.put(frame, frames.stand_in("surrender_de.png"), battle_frames.SURRENDER_AT)
     else:
         frame = frames.enemy_frame(int(enemy[1:]), strips, battle=label == "battle")
     frame[VIEW.y : VIEW.y + VIEW.h, VIEW.x : VIEW.x + VIEW.w] = VIEW.crop(
@@ -146,10 +147,10 @@ def _stamped(enemy: str, label: str, view: int, serial: int) -> Frame:
 @cache
 def _popup(enemy: str, label: str, view: int, end: bool) -> Frame:
     frame = battle_frames.dimmed(_enemy(enemy, label, view))
-    banner = "battle/reward_banner_end_de.png" if end else "battle/reward_banner_de.png"
+    banner = "reward_banner_end_de.png" if end else "reward_banner_de.png"
     frames.put(
         frame,
-        frames.template(banner),
+        frames.stand_in(banner),
         battle_frames.BANNER_END_AT if end else battle_frames.BANNER_AT,
     )
     return frame

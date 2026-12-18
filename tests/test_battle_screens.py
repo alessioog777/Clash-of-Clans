@@ -1,4 +1,8 @@
-"""The screens of a battle and after it: recognised, told apart, and never tapped."""
+"""The screens of a battle and after it: recognised, told apart, and never tapped.
+
+No English capture of these screens exists yet: the shipped file does not define them
+(test_english_screens checks that they stay unknown). Here they are defined by the
+test-only stand-ins (``frames.rig_classifier``), to keep the logic around them tested."""
 
 from dataclasses import replace
 
@@ -11,7 +15,6 @@ from supervisor_rig import Rig, events
 from cocbot.handlers import build_registry
 from cocbot.state import Screen
 from cocbot.supervisor import handle_unknown
-from cocbot.vision import TEMPLATES_DIR, ScreenClassifier, load_screens
 from cocbot.watchdog import Action
 
 BUILDERS = {
@@ -39,13 +42,10 @@ OLD_BUILDERS = {
 
 @pytest.fixture(scope="module")
 def classifier():
-    return frames.shipped_classifier()
+    return frames.rig_classifier()
 
 
-def shipped_classifier(config) -> ScreenClassifier:
-    vision = config.vision
-    definitions = load_screens(vision.screens_file, TEMPLATES_DIR, vision, config.size)
-    return ScreenClassifier(definitions, vision.min_score, vision.ambiguity_margin)
+shipped_classifier = frames.classifier_with_stand_ins
 
 
 @pytest.mark.parametrize("screen", list(BUILDERS))
@@ -69,7 +69,7 @@ def test_the_reward_popup_after_the_battle_is_the_same_screen(classifier):
 def test_the_reward_popup_wins_over_the_battle_behind_it(classifier):
     # Seen: the surrender button stays readable for a moment while the popup fades in.
     frame = battle_frames.battle_active_frame()
-    frames.put(frame, frames.template("battle/reward_banner_de.png"), battle_frames.BANNER_AT)
+    frames.put(frame, frames.stand_in("reward_banner_de.png"), battle_frames.BANNER_AT)
     assert classifier.classify(frame).screen is Screen.REWARD_POPUP
 
 
@@ -77,7 +77,7 @@ def test_with_the_first_star_the_battle_is_the_screen_known_before(classifier):
     # The red button says "end battle" again: the same template as before any deployment.
     frame = frames.enemy_frame(battle=True)
     assert classifier.classify(frame).screen is Screen.BATTLE
-    frames.put(frame, frames.template("battle/surrender_de.png"), battle_frames.SURRENDER_AT)
+    frames.put(frame, frames.stand_in("surrender_de.png"), battle_frames.SURRENDER_AT)
     assert classifier.classify(frame).screen is Screen.BATTLE_ACTIVE
 
 

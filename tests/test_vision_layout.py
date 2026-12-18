@@ -242,37 +242,49 @@ def shipped():
     return frames.shipped_classifier()
 
 
+@pytest.fixture(scope="module")
+def stand_ins():
+    """The shipped classifier plus the test-only "disconnected" stand-in (German title):
+    the logic of that definition stays tested until an English capture exists."""
+    return frames.rig_classifier()
+
+
 @pytest.mark.parametrize("seed", [1, 2, 3])
 def test_shipped_definitions_recognise_the_synthetic_screens(shipped, seed):
     village_result = shipped.classify(frames.village_frame(seed))
     assert (village_result.screen, village_result.tap) == (Screen.VILLAGE, None)
     assert village_result.score > 0.99
     assert shipped.classify(frames.loading_frame(seed)).screen is Screen.LOADING
+    # No English capture of the inactivity dialog: a plain dialog, never tapped.
     dialog_result = shipped.classify(frames.dialog_frame(seed))
-    assert dialog_result.screen is Screen.DISCONNECTED
-    assert dialog_result.tap == frames.DIALOG_TAP
+    assert (dialog_result.screen, dialog_result.tap) == (Screen.SYSTEM_DIALOG, None)
     assert shipped.classify(frames.texture(seed)).screen is Screen.UNKNOWN
 
 
-def test_the_dialog_frame_also_matches_the_village_below_it(shipped):
-    result = shipped.classify(frames.dialog_frame(1))
+def test_the_stand_in_dialog_is_disconnected_with_its_reload_tap(stand_ins):
+    result = stand_ins.classify(frames.dialog_frame(2))
+    assert (result.screen, result.tap) == (Screen.DISCONNECTED, frames.DIALOG_TAP)
+
+
+def test_the_dialog_frame_also_matches_the_village_below_it(stand_ins):
+    result = stand_ins.classify(frames.dialog_frame(1))
     matched = {detail.screen for detail in result.details if detail.matched}
     assert matched == {Screen.VILLAGE, Screen.SYSTEM_DIALOG, Screen.DISCONNECTED}
 
 
-def test_a_dialog_with_another_title_is_only_a_system_dialog(shipped):
-    result = shipped.classify(frames.dialog_frame(1, title=False))
+def test_a_dialog_with_another_title_is_only_a_system_dialog(stand_ins):
+    result = stand_ins.classify(frames.dialog_frame(1, title=False))
     assert (result.screen, result.tap) == (Screen.SYSTEM_DIALOG, None)
     # Other text where the title was: still not the inactivity dialog.
     frame = frames.dialog_frame(1, title=False)
     frames.put(frame, frames.counter_strip("gold_5374895_1")[:, 40:], Point(372, 312))
-    assert shipped.classify(frame).screen is Screen.SYSTEM_DIALOG
+    assert stand_ins.classify(frame).screen is Screen.SYSTEM_DIALOG
 
 
-def test_a_second_button_is_not_the_inactivity_dialog(shipped):
+def test_a_second_button_is_not_the_inactivity_dialog(stand_ins):
     frame = frames.dialog_frame(1)
     frame[420:436, 600:700] = (230, 230, 230)
-    assert shipped.classify(frame).screen is Screen.SYSTEM_DIALOG
+    assert stand_ins.classify(frame).screen is Screen.SYSTEM_DIALOG
 
 
 def test_a_dimmed_village_is_not_the_village(shipped):
@@ -286,7 +298,7 @@ def test_bubbles_and_counters_do_not_disturb_the_village(shipped):
 
 
 def test_the_dialog_tap_point_is_on_the_button_text():
-    crop = frames.data("dialog_inactivity_de.png")
+    crop = frames.stand_in("dialog_inactivity_de.png")
     x, y = frames.DIALOG_TAP.x - frames.DIALOG_AT.x, frames.DIALOG_TAP.y - frames.DIALOG_AT.y
     around = crop[y - 6 : y + 7, x - 30 : x + 31]
     # Bright button text around the tap point, dark padding right of the button.
@@ -345,7 +357,7 @@ def test_a_popup_needs_the_dimmed_village_and_the_close_button(shipped):
 
 def test_a_system_dialog_over_a_popup_wins(shipped):
     frame = frames.popup_frame(1)
-    frames.put(frame, frames.data("dialog_inactivity_de.png"), frames.DIALOG_AT)
+    frames.put(frame, frames.stand_in("dialog_inactivity_de.png"), frames.DIALOG_AT)
     region = frames.DIALOG_TITLE
     frame[region.y : region.y + region.h, region.x : region.x + region.w] = frames.DIALOG_FILL
     result = shipped.classify(frame)
