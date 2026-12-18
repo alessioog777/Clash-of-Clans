@@ -47,6 +47,13 @@ from cocplan.attack_models import (
 )
 from cocplan.attack_planner import is_outside_red_line, plan_attack
 from cocplan.attack_sim import simulate_attack
+from cocplan.bot_chooser import (
+    BotChooserConfig,
+    BotMenuRowProtocol,
+    BotMenuSnapshotProtocol,
+    ChooserDecision,
+    CocplanChooser,
+)
 from cocplan.builder_base import (
     DEFAULT_BUILDER_BASE_CONFIG,
     BuilderBaseAdvice,
@@ -158,6 +165,9 @@ __all__ = [
     "AttackPlan",
     "AttackRole",
     "AttackStep",
+    "BotChooserConfig",
+    "BotMenuRowProtocol",
+    "BotMenuSnapshotProtocol",
     "BuilderBaseAdvice",
     "BuilderBaseConfig",
     "BuilderBasePriority",
@@ -165,6 +175,8 @@ __all__ = [
     "BuilderBaseUpgrade",
     "BuildersState",
     "BuildingInstance",
+    "ChooserDecision",
+    "CocplanChooser",
     "DiscountWarning",
     "EnemyBase",
     "EntityKind",
