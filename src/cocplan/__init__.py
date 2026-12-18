@@ -83,6 +83,15 @@ from cocplan.menu_models import (
     UpgradeDecision,
 )
 from cocplan.menu_resolver import normalize_german_name, resolve_menu_name
+from cocplan.menu_scan import (
+    MenuScanResult,
+    MenuScanWarning,
+    merge_profile,
+    parse_duration_seconds,
+    profile_from_menu,
+    resolve_scan_entity,
+    scan_menu,
+)
 from cocplan.models import ActiveUpgrade, BuildingInstance, UpgradeChoice, VillageState
 from cocplan.planner import next_upgrades, plan_upgrades
 
@@ -125,6 +134,8 @@ __all__ = [
     "MenuResource",
     "MenuRow",
     "MenuRowKind",
+    "MenuScanResult",
+    "MenuScanWarning",
     "MenuSnapshot",
     "NextExpensiveUpgrade",
     "NoDecision",
@@ -150,13 +161,18 @@ __all__ = [
     "decide_menu_upgrade",
     "is_outside_red_line",
     "load_account_profile",
+    "merge_profile",
     "next_upgrades",
     "normalize_german_name",
+    "parse_duration_seconds",
     "plan_attack",
     "plan_upgrades",
+    "profile_from_menu",
     "resolve_menu_name",
     "resolve_profile_path",
+    "resolve_scan_entity",
     "save_account_profile",
+    "scan_menu",
     "simulate_attack",
     "validate_account_profile",
     "validate_builder_base_profile",

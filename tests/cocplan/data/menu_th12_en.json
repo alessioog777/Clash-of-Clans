@@ -1,0 +1,230 @@
+{
+  "source": "In-game Builder Menu 'Buildings & Heroes' (English UI, TH12)",
+  "captured_at": "2026-12-18",
+  "town_hall": 12,
+  "builders": {
+    "free": 4,
+    "total": 5
+  },
+  "storages": {
+    "gold": {
+      "amount": 14000000,
+      "capacity": 14000000
+    },
+    "elixir": {
+      "amount": 14000000,
+      "capacity": 14000000
+    },
+    "dark_elixir": {
+      "amount": 240000,
+      "capacity": 240000
+    }
+  },
+  "notes": [
+    "Badge number is the target level (e.g. Archer Tower badge 15 means current level 14 -> 15).",
+    "Active 50% discount event (crossed-out prices in upgrade dialog).",
+    "Town Hall 13 is locked until Squad Barracks is built (popup 'Upgrade Locked')."
+  ],
+  "rows": [
+    {
+      "name": "Archer Queen",
+      "count": 1,
+      "target_level": null,
+      "time": "2d 22h",
+      "price": null,
+      "resource": null,
+      "section": "in_progress",
+      "in_progress": true
+    },
+    {
+      "name": "Barbarian King",
+      "count": 1,
+      "target_level": 41,
+      "time": "3d",
+      "price": 29000,
+      "resource": "dark_elixir",
+      "section": "suggested",
+      "in_progress": false
+    },
+    {
+      "name": "Squad Barracks",
+      "count": 1,
+      "target_level": "new",
+      "time": "2d",
+      "price": 850000,
+      "resource": "elixir",
+      "section": "suggested",
+      "in_progress": false
+    },
+    {
+      "name": "Crafting Station",
+      "count": 1,
+      "target_level": "new",
+      "time": null,
+      "price": "FREE",
+      "resource": null,
+      "section": "suggested",
+      "in_progress": false
+    },
+    {
+      "name": "Minion Prince",
+      "count": 1,
+      "target_level": 37,
+      "time": "2d",
+      "price": 21000,
+      "resource": "dark_elixir",
+      "section": "other",
+      "in_progress": false
+    },
+    {
+      "name": "Grand Warden",
+      "count": 1,
+      "target_level": 34,
+      "time": "2d",
+      "price": 3700000,
+      "resource": "elixir",
+      "section": "other",
+      "in_progress": false
+    },
+    {
+      "name": "Archer Tower",
+      "count": 7,
+      "target_level": 15,
+      "time": "12h",
+      "price": 650000,
+      "resource": "gold",
+      "section": "other",
+      "in_progress": false
+    },
+    {
+      "name": "Cannon",
+      "count": 6,
+      "target_level": 15,
+      "time": "10h",
+      "price": 600000,
+      "resource": "gold",
+      "section": "other",
+      "in_progress": false
+    },
+    {
+      "name": "Cannon",
+      "count": 1,
+      "target_level": 14,
+      "time": "8h",
+      "price": 500000,
+      "resource": "gold",
+      "section": "other",
+      "in_progress": false
+    },
+    {
+      "name": "Seeking Air Mine",
+      "count": 6,
+      "target_level": 3,
+      "time": "12h",
+      "price": 600000,
+      "resource": "gold",
+      "section": "other",
+      "in_progress": false
+    },
+    {
+      "name": "Skeleton Trap",
+      "count": 3,
+      "target_level": 4,
+      "time": "12h",
+      "price": 500000,
+      "resource": "gold",
+      "section": "other",
+      "in_progress": false
+    },
+    {
+      "name": "Spring Trap",
+      "count": 8,
+      "target_level": 6,
+      "time": "6h",
+      "price": 500000,
+      "resource": "gold",
+      "section": "other",
+      "in_progress": false
+    },
+    {
+      "name": "Giant Bomb",
+      "count": 6,
+      "target_level": 4,
+      "time": "4h",
+      "price": 375000,
+      "resource": "gold",
+      "section": "other",
+      "in_progress": false
+    },
+    {
+      "name": "Air Bomb",
+      "count": 6,
+      "target_level": 5,
+      "time": "8h",
+      "price": 275000,
+      "resource": "gold",
+      "section": "other",
+      "in_progress": false
+    },
+    {
+      "name": "Bomb",
+      "count": 6,
+      "target_level": 8,
+      "time": "4h",
+      "price": 250000,
+      "resource": "gold",
+      "section": "other",
+      "in_progress": false
+    },
+    {
+      "name": "Wall",
+      "count": 6,
+      "target_level": 13,
+      "time": null,
+      "price": 750000,
+      "resource": "gold",
+      "section": "other",
+      "in_progress": false
+    },
+    {
+      "name": "Wall",
+      "count": 1,
+      "target_level": 12,
+      "time": null,
+      "price": 500000,
+      "resource": "gold",
+      "section": "other",
+      "in_progress": false
+    },
+    {
+      "name": "Wall",
+      "count": 273,
+      "target_level": 11,
+      "time": null,
+      "price": 250000,
+      "resource": "gold",
+      "section": "other",
+      "in_progress": false
+    },
+    {
+      "name": "Wall",
+      "count": 2,
+      "target_level": 10,
+      "time": null,
+      "price": 100000,
+      "resource": "gold",
+      "section": "other",
+      "in_progress": false
+    },
+    {
+      "name": "Town Hall",
+      "count": 1,
+      "target_level": 13,
+      "time": "6d 12h",
+      "price": 4500000,
+      "resource": "gold",
+      "section": "other",
+      "in_progress": false
+    }
+  ]
+}
