@@ -1,0 +1,225 @@
+{
+  "town_hall_level": 12,
+  "buildings": {
+    "air_defense": [9, 9, 9, 9],
+    "air_sweeper": [6, 6],
+    "archer_tower": [15, 15, 15, 15, 15, 14, 14, 14],
+    "army_camp": [10, 10, 9, 9],
+    "barracks": [14],
+    "blacksmith": [5],
+    "bomb_tower": [6, 6],
+    "builder_hut": [1, 1, 1, 1, 1],
+    "cannon": [15, 15, 15, 15, 14, 14, 14],
+    "clan_castle": [8],
+    "crafting_station": [1],
+    "dark_barracks": [8],
+    "dark_elixir_drill": [8, 8, 7],
+    "dark_elixir_storage": [7],
+    "dark_spell_factory": [5],
+    "eagle_artillery": [2],
+    "elixir_collector": [14, 14, 14, 14, 13, 13, 13],
+    "elixir_storage": [13, 13, 13, 13],
+    "gold_mine": [14, 14, 14, 14, 13, 13, 13],
+    "gold_storage": [13, 13, 13, 13],
+    "helper_hut": [1],
+    "hero_hall": [6],
+    "hidden_tesla": [9, 9, 9, 9, 8],
+    "inferno_tower": [5, 5, 5],
+    "laboratory": [10],
+    "mortar": [11, 11, 10, 10],
+    "spell_factory": [6],
+    "squad_barracks": [4],
+    "wizard_tower": [10, 10, 10, 10, 9],
+    "workshop": [2],
+    "x_bow": [5, 5, 5, 5]
+  },
+  "traps": {
+    "air_bomb": [5, 5, 5, 5, 5, 5],
+    "bomb": [7, 7, 7, 7, 7, 7],
+    "giant_bomb": [4, 4, 4, 4, 4, 4],
+    "seeking_air_mine": [2, 2, 2, 2, 2, 2],
+    "skeleton_trap": [3, 3, 3],
+    "spring_trap": [5, 5, 5, 5, 5, 5, 5, 5],
+    "tornado_trap": [2]
+  },
+  "walls": {
+    "9": 2,
+    "10": 278,
+    "11": 10,
+    "12": 3
+  },
+  "heroes": {
+    "archer_queen": {
+      "level": 49,
+      "status": "upgrading"
+    },
+    "barbarian_king": {
+      "level": 41,
+      "status": "ready"
+    },
+    "grand_warden": {
+      "level": 34,
+      "status": "ready"
+    },
+    "minion_prince": {
+      "level": 37,
+      "status": "ready"
+    }
+  },
+  "troops": {
+    "archer": 8,
+    "baby_dragon": 6,
+    "balloon": 8,
+    "barbarian": 8,
+    "bowler": 4,
+    "dragon": 7,
+    "electro_dragon": 3,
+    "giant": 8,
+    "goblin": 8,
+    "golem": 8,
+    "healer": 5,
+    "hog_rider": 8,
+    "ice_golem": 4,
+    "lava_hound": 5,
+    "miner": 6,
+    "minion": 7,
+    "pekka": 7,
+    "valkyrie": 6,
+    "wall_breaker": 7,
+    "witch": 5,
+    "wizard": 8,
+    "yeti": 1
+  },
+  "spells": {
+    "bat_spell": 4,
+    "clone_spell": 4,
+    "earthquake_spell": 5,
+    "freeze_spell": 6,
+    "haste_spell": 4,
+    "healing_spell": 7,
+    "invisibility_spell": 2,
+    "jump_spell": 3,
+    "lightning_spell": 9,
+    "poison_spell": 5,
+    "rage_spell": 6,
+    "skeleton_spell": 4
+  },
+  "siege_machines": {
+    "battle_blimp": 2,
+    "wall_wrecker": 2
+  },
+  "equipment": {
+    "archer_puppet": 12,
+    "barbarian_puppet": 12,
+    "dark_orb": 12,
+    "earthquake_boots": 12,
+    "eternal_tome": 12,
+    "giant_arrow": 12,
+    "healer_puppet": 12,
+    "healing_tome": 12,
+    "henchmen_puppet": 12,
+    "invisibility_vial": 12,
+    "life_gem": 12,
+    "rage_gem": 12,
+    "rage_vial": 12,
+    "spiky_ball": 12
+  },
+  "storages": {
+    "dark_elixir": {
+      "amount": 233900,
+      "capacity": 240000
+    },
+    "elixir": {
+      "amount": 14000000,
+      "capacity": 14000000
+    },
+    "gold": {
+      "amount": 14000000,
+      "capacity": 14000000
+    }
+  },
+  "builders": {
+    "free": 4,
+    "total": 5
+  },
+  "builder_base": {
+    "builder_hall_level": 6,
+    "buildings": {
+      "air_bombs": [5],
+      "archer_tower": [5, 5, 5],
+      "army_camp": [1, 1, 1, 1, 1],
+      "battle_machine_altar": [1],
+      "builder_barracks": [7],
+      "cannon": [5, 5],
+      "clock_tower": [5],
+      "crusher": [5, 4],
+      "double_cannon": [5, 5],
+      "elixir_collector": [5, 5],
+      "elixir_storage": [5, 5],
+      "firecrackers": [5, 5],
+      "gem_mine": [5],
+      "gold_mine": [5, 5],
+      "gold_storage": [5, 5],
+      "guard_post": [5],
+      "healing_hut": [1],
+      "hidden_tesla": [5, 4],
+      "multi_mortar": [5],
+      "ottos_outpost": [5],
+      "reinforcement_camp": [1],
+      "roaster": [5],
+      "star_laboratory": [5]
+    },
+    "traps": {
+      "mega_mine": [4, 4],
+      "mine": [4, 4, 4, 4, 4],
+      "push_trap": [4, 4, 4, 4],
+      "spring_trap": [2, 2, 2]
+    },
+    "walls": {
+      "4": 80,
+      "5": 40
+    },
+    "heroes": {
+      "battle_machine": {
+        "level": 7,
+        "status": "ready"
+      }
+    },
+    "troops": {
+      "baby_dragon": 10,
+      "beta_minion": 10,
+      "bomber": 8,
+      "boxer_giant": 10,
+      "cannon_cart": 10,
+      "raged_barbarian": 10,
+      "sneaky_archer": 10
+    },
+    "storages": {
+      "builder_elixir": {
+        "amount": 1350000,
+        "capacity": 2100000
+      },
+      "builder_gold": {
+        "amount": 1500000,
+        "capacity": 2100000
+      }
+    },
+    "builders": {
+      "free": 2,
+      "total": 2
+    },
+    "estimated": {
+      "builder_base": "geschätzt: gesamter Builder-Base-Stand (BH6) geschätzt, nicht aus dem Spiel ausgelesen"
+    }
+  },
+  "estimated": {
+    "buildings": "geschätzt: Gebäudelevel für typisches Mid-TH12 (Lager-Level passend zu 14 Mio Gold/Elixier und 240k DE)",
+    "traps": "geschätzt: Fallenlevel für Mid-TH12",
+    "troops": "geschätzt: typische TH12-Laborlevel (Sneaky Goblin & War-Truppen freigeschaltet)",
+    "spells": "geschätzt: typische TH12-Zauberlevel",
+    "siege_machines": "geschätzt: Workshop Level 2 (Wall Wrecker & Battle Blimp)",
+    "equipment": "geschätzt: typische TH12-Ausrüstungslevel",
+    "storages.dark_elixir.capacity": "geschätzt: aus cocdata berechnet (DE-Lager L7 220k + TH12 20k = 240 000)",
+    "builder_base": "geschätzt: gesamter Builder-Base-Stand (BH6) geschätzt"
+  }
+}
