@@ -349,6 +349,25 @@ def validate_account_profile(
         if lvl > max_eq_lvl:
             errors.append(f"equipment[{eqid!r}]: level {lvl} exceeds max level {max_eq_lvl}")
 
+    # Pets
+    ph_lim = limits.buildings.get("pet_house")
+    max_ph = 0 if ph_lim is None else ph_lim.max_level
+    for pid, lvl in sorted(profile.pets.items()):
+        if pid not in gd.pets:
+            errors.append(f"pets[{pid!r}]: unknown pet ID")
+            continue
+        pet = gd.pets[pid]
+        if pet.pet_house_required > max_ph:
+            errors.append(
+                f"pets[{pid!r}]: requires Pet House {pet.pet_house_required}, "
+                f"TH{th} max is {max_ph}"
+            )
+            continue
+        allowed = [lv.level for lv in pet.levels if lv.pet_house_required <= max_ph]
+        max_pet_lvl = max(allowed) if allowed else 1
+        if lvl > max_pet_lvl:
+            errors.append(f"pets[{pid!r}]: level {lvl} exceeds TH{th} max level {max_pet_lvl}")
+
     # Storages
     for res in HV_RESOURCES:
         if res not in profile.storages:
