@@ -67,6 +67,8 @@ KIND_OF = {name_id: kind for name_id, (_, kind) in NAMES.items()}
 # Letters: the min channel of a white letter's core (the rows' bodies stay below 190).
 LETTER_MIN = 200
 MIN_SCORE = 0.85
+# White specks this small are no letter (see _without_specks).
+SPECK_MAX = 3
 MIN_MARGIN = 0.05
 # The mask is compared at the anchor shifted by up to this many pixels.
 SHIFT = 2
@@ -121,6 +123,17 @@ def _sign() -> np.ndarray:
     return load_glyph_template(TEMPLATES_DIR / "troop_bar" / "times.png", "times template")
 
 
+def _without_specks(band: np.ndarray) -> np.ndarray:
+    """``band`` without white specks of SPECK_MAX pixels or fewer: the sparkle of a Neu
+    row's glowing icon reaches into the name line (live 18.12.: 1..3 px at its left edge
+    on every third frame). The smallest part of a letter in the masks has 4 pixels."""
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(band.astype(np.uint8), 8)
+    specks = [i for i in range(1, count) if stats[i, cv2.CC_STAT_AREA] <= SPECK_MAX]
+    if not specks:
+        return band
+    return np.where(np.isin(labels, specks), 0.0, band).astype(band.dtype)
+
+
 def _band(frame: Frame, top: int) -> np.ndarray:
     """The letter mask of the name line with SHIFT extra rows above and below."""
     y0, y1 = top + NAME_BAND[0] - SHIFT, top + NAME_BAND[1] + SHIFT
@@ -156,7 +169,7 @@ def match_name(frame: Frame, top: int, anchor: int) -> NameMatch:
     its first letter must be (x in the frame)."""
     band = _band(frame, top)
     # Columns are judged on the name line itself, matching may shift into the margins.
-    columns = band[SHIFT : band.shape[0] - SHIFT].any(axis=0)
+    columns = _without_specks(band)[SHIFT : band.shape[0] - SHIFT].any(axis=0)
     if not columns.any():
         return NameMatch(None, 0.0, reason="no name")
     first = int(np.argmax(columns))

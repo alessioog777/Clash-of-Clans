@@ -1,11 +1,12 @@
 """The name whitelist of the builder menu: every mask against every other, prefixes, and
 the rules that keep a name from being guessed."""
 
+import menu_rig as rig
 import numpy as np
 import pytest
 
 from cocbot import upgrade_menu_names as names
-from cocbot.upgrade_menu_layout import NAME_ANCHOR, NAME_BAND
+from cocbot.upgrade_menu_layout import NAME_ANCHOR, NAME_BAND, NEW_NAME_ANCHOR
 from cocbot.upgrade_menu_names import NAMES, match_name, name_mask
 
 TOP = 200
@@ -100,3 +101,15 @@ def test_every_mask_starts_and_ends_with_letters():
         mask = name_mask(name_id)
         assert mask.shape[0] == NAME_BAND[1] - NAME_BAND[0]
         assert mask[:, 0].any() and mask[:, -1].any()
+
+
+@pytest.mark.parametrize("name", ["menu_live_sparkle_a", "menu_live_sparkle_b"])
+def test_the_sparkle_of_a_glowing_neu_icon_is_no_letter(name, monkeypatch):
+    # Live 18.12.: on every third frame the sparkle of the Neu icons puts 1..3 white
+    # pixels at the left edge of the name line; the two looks of a page then differed.
+    frame = rig.panel(name)
+    reads = [names.match_name(frame, top, NEW_NAME_ANCHOR).name_id for top in (155, 220)]
+    assert reads == ["squad_kaserne", "fertigungsstation"]
+    monkeypatch.setattr(names, "SPECK_MAX", 0)
+    reads = [names.match_name(frame, top, NEW_NAME_ANCHOR).name_id for top in (155, 220)]
+    assert None in reads
