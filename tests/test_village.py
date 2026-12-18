@@ -171,8 +171,7 @@ def test_another_screen_after_a_tap_aborts_the_pass(bench, supervisor_logs):
     assert b.taps == [frames.bubble_tap_point(GOLD_AT)]
     (aborted,) = events(supervisor_logs, "collect_aborted")
     assert aborted.levelno == logging.WARNING
-    # The inactivity dialog: a plain dialog for the shipped file (no English capture yet).
-    assert aborted.getMessage() == "event=collect_aborted screen=system_dialog"
+    assert aborted.getMessage() == "event=collect_aborted screen=disconnected"
 
 
 def test_an_unknown_screen_after_a_tap_aborts_the_pass(bench, supervisor_logs):

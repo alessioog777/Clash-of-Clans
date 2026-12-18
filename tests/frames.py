@@ -37,10 +37,12 @@ SHIELD_AT_RIGHT = Point(1030, 84)
 POPUP_BOX = Region(150, 85, 900, 573)
 POPUP_X_AT = Point(992, 108)
 POPUP_X_SIZE = Size(34, 36)
-DIALOG_AT = Point(347, 291)
+DIALOG_AT = Point(350, 294)
 DIALOG_FILL = (30, 28, 25)
-DIALOG_TITLE = Region(366, 308, 124, 30)
-DIALOG_TAP = Point(400, 427)
+DIALOG_TITLE = Region(368, 311, 138, 28)
+DIALOG_TAP = Point(419, 427)
+# The inactivity dialog of the English game ("Anyone there?"), as captured (atk2 f01).
+INACTIVITY_DIALOG = "en/dialog_inactivity_f01.png"
 
 # Offset of the 38x36 bubble box inside a 64x64 bubble crop.
 BUBBLE_OFFSET = Point(13, 14)
@@ -226,7 +228,7 @@ def village_frame(
 def dialog_frame(seed: int = 0, *, title: bool = True, **village: object) -> Frame:
     """The inactivity dialog over a village; ``title=False`` blanks the title text."""
     frame = village_frame(seed, **village)
-    put(frame, stand_in("dialog_inactivity_de.png"), DIALOG_AT)
+    put(frame, data(INACTIVITY_DIALOG), DIALOG_AT)
     if not title:
         region = DIALOG_TITLE
         frame[region.y : region.y + region.h, region.x : region.x + region.w] = DIALOG_FILL

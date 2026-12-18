@@ -1,7 +1,7 @@
 """Saving frames of screens the classifier does not know, to cut templates from later.
 
 The game now runs in English, and some of its screens were never captured in English (the
-inactivity dialog, the screens after a battle). Such a screen is "unknown" (or a plain
+notification question, the star bonus window, a lost battle). Such a screen is "unknown" (or a plain
 "system_dialog"): nothing is tapped, the watchdog decides. To collect them during a live
 run, the supervisor hands every classified frame to ``UnknownDump``, which writes a few of
 them to ``captures/unknown/`` (gitignored: full frames show player names).

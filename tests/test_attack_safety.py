@@ -329,7 +329,7 @@ def test_every_battle_input_follows_a_last_look_after_the_troop_bar_was_read():
 def dialog_over(frame):
     """The inactivity dialog over ``frame``: the anchors outside it stay visible."""
     frame = frame.copy()
-    frames.put(frame, frames.stand_in("dialog_inactivity_de.png"), frames.DIALOG_AT)
+    frames.put(frame, frames.data(frames.INACTIVITY_DIALOG), frames.DIALOG_AT)
     return frame
 
 

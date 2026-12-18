@@ -61,13 +61,6 @@ def api() -> FakeWindowApi:
     return FakeWindowApi([FakeWindow()])
 
 
-@pytest.fixture
-def stand_ins(monkeypatch) -> None:
-    """The command's classifier also knows the stand-in "disconnected" screen (German
-    title, tests/data/stand_in): no English capture of the inactivity dialog exists yet."""
-    monkeypatch.setattr(cli, "_build_classifier", frames.classifier_with_stand_ins)
-
-
 def run(argv, runner, api, **kwargs) -> int:
     kwargs.setdefault("sleep", lambda _: None)
     return cli.main(argv, runner=runner, window_api=api, **kwargs)
@@ -219,7 +212,7 @@ def write_image(window_project, frame) -> str:
     return str(path)
 
 
-def test_screen_recognises_the_inactivity_dialog(window_project, runner, api, capsys, stand_ins):
+def test_screen_recognises_the_inactivity_dialog(window_project, runner, api, capsys):
     api.frames = [frames.dialog_frame(1)]
     assert run(["screen"], runner, api) == 0
     out = capsys.readouterr().out
@@ -229,10 +222,10 @@ def test_screen_recognises_the_inactivity_dialog(window_project, runner, api, ca
     assert api.posted() == []
 
 
-def test_the_shipped_files_leave_the_inactivity_dialog_alone(window_project, runner, api, capsys):
-    # No English capture of it yet: a plain dialog, never tapped, and its frame is kept
-    # in captures/unknown to cut the English title from.
-    api.frames = [frames.dialog_frame(seed) for seed in range(3)]
+def test_a_dialog_with_another_title_is_left_alone(window_project, runner, api, capsys):
+    # The box of the inactivity dialog without its title: a plain dialog, never tapped,
+    # and its frame is kept in captures/unknown to cut the title from.
+    api.frames = [frames.dialog_frame(seed, title=False) for seed in range(3)]
     clock = FakeClock()
     assert run(["run", "--max-ticks", "3"], runner, api, sleep=clock.sleep, clock=clock) == 0
     assert mouse_downs(api) == []
@@ -295,22 +288,20 @@ def test_bubbles_on_a_frame_without_bubbles(window_project, runner, capsys):
     assert capsys.readouterr().out.splitlines() == ["0 bubble(s) found, a pass would tap 0:"]
 
 
-def test_run_taps_the_reload_button_of_the_inactivity_dialog(
-    window_project, runner, api, capsys, stand_ins
-):
+def test_run_taps_the_reload_button_of_the_inactivity_dialog(window_project, runner, api, capsys):
     api.frames = [frames.dialog_frame(1), frames.loading_frame(1), frames.village_frame(1)]
     clock = FakeClock()
     assert run(["run", "--max-ticks", "3"], runner, api, sleep=clock.sleep, clock=clock) == 0
     assert mouse_downs(api) == [frames.DIALOG_TAP]
     err = capsys.readouterr().err
     assert "event=screen screen=disconnected" in err
-    assert "event=dialog_tap screen=disconnected x=400 y=427" in err
+    assert "event=dialog_tap screen=disconnected x=419 y=427" in err
     assert "event=screen screen=loading" in err
     assert "event=screen screen=village" in err
     assert "unknown_check_disabled" not in err
 
 
-def test_run_dry_run_logs_the_taps_and_sends_none(window_project, runner, api, capsys, stand_ins):
+def test_run_dry_run_logs_the_taps_and_sends_none(window_project, runner, api, capsys):
     bubble = frames.village_frame(1, bubbles=[("pos_gold_a", GOLD_AT)])
     api.frames = [frames.dialog_frame(1), bubble, bubble, bubble]
     clock = FakeClock()
@@ -318,7 +309,7 @@ def test_run_dry_run_logs_the_taps_and_sends_none(window_project, runner, api, c
     assert run(argv, runner, api, sleep=clock.sleep, clock=clock) == 0
     assert api.posted() == []
     err = capsys.readouterr().err
-    assert "event=dry_tap x=400 y=427" in err
+    assert "event=dry_tap x=419 y=427" in err
     assert "event=dry_tap x=469 y=277" in err
     assert "event=collect_would_tap kind=gold x=469 y=277" in err
     # Records of sent taps and conclusions drawn from them have no place in a dry run.
@@ -328,7 +319,7 @@ def test_run_dry_run_logs_the_taps_and_sends_none(window_project, runner, api, c
 
 
 def test_a_long_dry_run_on_the_inactivity_dialog_never_restarts_the_game(
-    window_project, runner, api, capsys, stand_ins
+    window_project, runner, api, capsys
 ):
     # The dry tap cannot dismiss the dialog: after watchdog.stuck_screen_s (120 s) a real
     # run restarts the game. A dry run must only say so.
@@ -343,7 +334,7 @@ def test_a_long_dry_run_on_the_inactivity_dialog_never_restarts_the_game(
     assert "event=escalation symptom=stuck_screen duration_s=120.0 action=restart_game" in err
     assert "event=dry_recovery action=restart_game" in err
     assert "event=recovered" not in err
-    assert err.count("event=dry_tap x=400 y=427") == 7  # t = 0, 20, .. 120
+    assert err.count("event=dry_tap x=419 y=427") == 7  # t = 0, 20, .. 120
 
 
 def test_run_closes_a_news_popup(window_project, runner, api, capsys):

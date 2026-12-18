@@ -1,8 +1,8 @@
 """The screens of a battle and after it: recognised, told apart, and never tapped.
 
-No English capture of these screens exists yet: the shipped file does not define them
-(test_english_screens checks that they stay unknown). Here they are defined by the
-test-only stand-ins (``frames.rig_classifier``), to keep the logic around them tested."""
+Built from crops of English captures; the notification question and the star bonus
+window, of which no English capture exists, come from the test-only stand-ins
+(``frames.rig_classifier``), to keep the logic around them tested."""
 
 from dataclasses import replace
 
@@ -69,7 +69,7 @@ def test_the_reward_popup_after_the_battle_is_the_same_screen(classifier):
 def test_the_reward_popup_wins_over_the_battle_behind_it(classifier):
     # Seen: the surrender button stays readable for a moment while the popup fades in.
     frame = battle_frames.battle_active_frame()
-    frames.put(frame, frames.stand_in("reward_banner_de.png"), battle_frames.BANNER_AT)
+    frames.put(frame, frames.data(battle_frames.BANNER), battle_frames.BANNER_AT)
     assert classifier.classify(frame).screen is Screen.REWARD_POPUP
 
 
@@ -77,7 +77,7 @@ def test_with_the_first_star_the_battle_is_the_screen_known_before(classifier):
     # The red button says "end battle" again: the same template as before any deployment.
     frame = frames.enemy_frame(battle=True)
     assert classifier.classify(frame).screen is Screen.BATTLE
-    frames.put(frame, frames.stand_in("surrender_de.png"), battle_frames.SURRENDER_AT)
+    frames.put(frame, frames.data(battle_frames.SURRENDER), battle_frames.SURRENDER_AT)
     assert classifier.classify(frame).screen is Screen.BATTLE_ACTIVE
 
 

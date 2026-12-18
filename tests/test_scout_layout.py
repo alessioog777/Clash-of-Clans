@@ -220,8 +220,9 @@ def test_the_loot_rows_of_the_shipped_layout():
         (frames.clouds_frame(2, white=0.8), Screen.UNKNOWN),
         (frames.village_frame(2), Screen.VILLAGE),
         (frames.popup_frame(2), Screen.POPUP),
-        # No English capture of the inactivity dialog: a plain dialog, never tapped.
-        (frames.dialog_frame(2), Screen.SYSTEM_DIALOG),
+        (frames.dialog_frame(2), Screen.DISCONNECTED),
+        # A dialog of that shape with another title: a plain dialog, never tapped.
+        (frames.dialog_frame(2, title=False), Screen.SYSTEM_DIALOG),
         (frames.loading_frame(2), Screen.LOADING),
     ],
 )
@@ -250,9 +251,8 @@ def test_the_army_window_wins_over_a_popup_with_the_same_close_button():
 
 def test_a_dialog_over_an_enemy_village_wins():
     frame = frames.enemy_frame(2)
-    frames.put(frame, frames.stand_in("dialog_inactivity_de.png"), frames.DIALOG_AT)
-    assert frames.rig_classifier().classify(frame).screen is Screen.DISCONNECTED
-    assert frames.shipped_classifier().classify(frame).screen is Screen.SYSTEM_DIALOG
+    frames.put(frame, frames.data(frames.INACTIVITY_DIALOG), frames.DIALOG_AT)
+    assert frames.shipped_classifier().classify(frame).screen is Screen.DISCONNECTED
     region = frames.DIALOG_TITLE
     frame[region.y : region.y + region.h, region.x : region.x + region.w] = frames.DIALOG_FILL
     assert frames.shipped_classifier().classify(frame).screen is Screen.SYSTEM_DIALOG

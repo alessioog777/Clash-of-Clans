@@ -132,13 +132,11 @@ Village routine:
 Language: the game runs in English (decision of 18.12.); German is no longer supported.
 The village, loading and popup anchors are icons, the counters are digits and the dialog
 shape is geometry, so they do not depend on the language. Only the title text tells the
-inactivity dialog from other dialogs, and no English capture of it exists yet: the
-`disconnected` screen is not defined, an inactivity dialog is a `system_dialog` and the
-bot waits and logs (the watchdog decides). To add it, cut the title line of the dialog out
-of a screenshot (the region `[370, 312, 116, 22]` of a 1200x750 frame, text left-aligned
-at x = 372), save it as `src/cocbot/assets/templates/disconnected/title_en.png` and copy
-the `disconnected` screen of `tests/data/stand_in/screens.toml` into `config/screens.toml`
-with that template.
+inactivity dialog from other dialogs: `disconnected` matches the title "Anyone there?"
+(`dialog/disconnected_title_en.png`) and the button "RELOAD GAME"
+(`dialog/reload_game_en.png`), and taps the middle of the button where it was found
+(419, 427 on the capture). A dialog of that shape with another title stays a
+`system_dialog`: the bot waits and logs (the watchdog decides).
 
 Unknown screens are collected live: `cocbot run` saves a frame of an `unknown` or
 `system_dialog` screen that stays for 2 s to `captures/unknown/` (gitignored, full frames
@@ -150,13 +148,13 @@ refuse to start (exit code 3) while another one holds it. Stop `cocbot run` befo
 scouting. `cocbot doctor` also checks the scout layout file.
 
 The only labels the attack search matches as text are English: the "End Battle" button
-(`attack/end_battle_en.png`, `battle` and `scout` screens). The gold coin of "Find a Match"
-was cut again from the English menu, where it is drawn smaller.
+(`attack/end_battle_en.png`, `battle` and `scout` screens). The "Find a Match" button was
+seen in two looks (pale and lit), so its gold coin has two crops.
 
 `cocbot attack` and `cocbot run --attack` refuse to start (exit code 1) while the screens
 config defines no `battle_active` ("Surrender" button) or `battle_result` ("Return Home")
-screen. Neither is captured in the English game yet; without them every frame after the
-first deploy is `unknown`, so an attack would put down one unit, wait and lose the battle.
+screen: without them every frame after the first deploy is `unknown`, so an attack would
+put down one unit, wait and lose the battle. The shipped config defines both.
 
 ## Stage 3b
 
@@ -241,11 +239,15 @@ starts the same routine between its village chores.
 - New screens: `battle_active` (troops out, the red button says "surrender"; with the
   first star it says "end battle" again and the screen is `battle`), `reward_popup` (the
   event window that dims and stops a battle), `battle_result`, `notification_popup`,
-  `star_bonus`, `bonus_chest` and `chest_reward`. Their anchors are labels and were cut
-  from the German game; no English capture of them exists yet, so they are NOT defined in
-  `config/screens.toml` (their frames are `unknown`, nothing is tapped, and `cocbot attack`
-  cannot finish its way home by itself). The German crops live on as test-only stand-ins
-  (`tests/data/stand_in`) that keep the logic tested. Only `cocbot attack` acts on them. `cocbot run` taps on none of them and restarts the
+  `star_bonus`, `bonus_chest` and `chest_reward`. Their anchors are labels. `battle_active`
+  ("Surrender"), `reward_popup` ("Pick a Reward!", two sizes), `battle_result` ("Return
+  Home", the button only, so a lost battle should match too; only a victory was seen),
+  `bonus_chest` ("Tap!") and `chest_reward` ("Continue") are cut from one English battle
+  (captures/en/atk2) and matched on every frame of it only where they belong.
+  `notification_popup` and `star_bonus` (and a defeat result, a surrender confirmation)
+  have no English capture yet: they are NOT defined (their frames are `unknown`, nothing
+  is tapped); their German crops live on as test-only stand-ins (`tests/data/stand_in`)
+  that keep the logic tested. Only `cocbot attack` acts on them. `cocbot run` taps on none of them and restarts the
   game when one of them stays, as for an unknown screen. While a star bonus waits a flame
   circles the attack button of the village, so the `village` screen accepts a weaker
   match of that one icon (score 0.8 instead of 0.9, difference 22 instead of 10).

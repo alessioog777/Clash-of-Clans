@@ -76,7 +76,7 @@ def test_the_inactivity_dialog_is_tapped_once_per_cooldown(rig, supervisor_logs)
     assert len(taps(r.device)) == 2
     records = events(supervisor_logs, "dialog_tap")
     assert [record.levelno for record in records] == [logging.INFO] * 2
-    assert records[0].getMessage() == "event=dialog_tap screen=disconnected x=400 y=427"
+    assert records[0].getMessage() == "event=dialog_tap screen=disconnected x=419 y=427"
     assert r.supervisor.state.screen is Screen.DISCONNECTED
 
 

@@ -130,7 +130,7 @@ def _enemy(enemy: str, label: str, view: int) -> Frame:
         blank = frames.texture(int(enemy[1:]) + 200)
         box = Region(0, 560, 200, 70)
         frame[box.y : box.y + box.h, box.x : box.x + box.w] = box.crop(blank)
-        frames.put(frame, frames.stand_in("surrender_de.png"), battle_frames.SURRENDER_AT)
+        frames.put(frame, frames.data(battle_frames.SURRENDER), battle_frames.SURRENDER_AT)
     else:
         frame = frames.enemy_frame(int(enemy[1:]), strips, battle=label == "battle")
     frame[VIEW.y : VIEW.y + VIEW.h, VIEW.x : VIEW.x + VIEW.w] = VIEW.crop(
@@ -150,10 +150,10 @@ def _stamped(enemy: str, label: str, view: int, serial: int) -> Frame:
 @cache
 def _popup(enemy: str, label: str, view: int, end: bool) -> Frame:
     frame = battle_frames.dimmed(_enemy(enemy, label, view))
-    banner = "reward_banner_end_de.png" if end else "reward_banner_de.png"
+    banner = battle_frames.BANNER_END if end else battle_frames.BANNER
     frames.put(
         frame,
-        frames.stand_in(banner),
+        frames.data(banner),
         battle_frames.BANNER_END_AT if end else battle_frames.BANNER_AT,
     )
     return frame

@@ -15,6 +15,7 @@ from cocbot.attack_cli import loot_rule
 from cocbot.geometry import Frame, Point
 from cocbot.lock import InputLock
 from cocbot.loot import Loot
+from cocbot.state import Screen
 from cocbot.vision import ScreenClassifier
 
 CONFIG = DEFAULT_TOML.parent
@@ -214,8 +215,14 @@ def test_attack_rejects_a_limit_outside_the_cap(project, runner, capsys, value):
 
 
 def test_attack_is_refused_without_the_screens_after_the_first_deploy(project, runner, capsys):
-    # The shipped English config has no "Surrender" battle and no result screen yet: an
-    # attack would deploy one unit, see only unknown frames and lose the battle.
+    # A screens file without the "Surrender" battle and the result screen: an attack would
+    # deploy one unit, see only unknown frames and lose the battle.
+    screens = project / "config" / "screens.toml"
+    chunks = screens.read_text(encoding="utf-8").split("[[screen]]")
+    needed = ('id = "battle_active"', 'id = "battle_result"')
+    kept = [chunk for chunk in chunks if not any(screen in chunk for screen in needed)]
+    assert len(kept) == len(chunks) - 2
+    screens.write_text("[[screen]]".join(kept), encoding="utf-8")
     api = FakeWindowApi([FakeWindow()])
     assert run(["attack"], runner, api) == 1
     err = capsys.readouterr().err
@@ -271,6 +278,9 @@ def test_run_attack_is_refused_without_the_battle_screens(window_config):
     from cocbot.errors import VisionError
     from cocbot.farm import make_farm
 
-    # The shipped English config: no "Surrender" battle, no result screen (not captured).
+    # The shipped definitions without the "Surrender" battle and the result screen.
+    needed = {Screen.BATTLE_ACTIVE, Screen.BATTLE_RESULT}
+    shipped = frames.shipped_classifier()
+    kept = [d for d in shipped._definitions if d.screen not in needed]
     with pytest.raises(VisionError, match="battle_active, battle_result"):
-        make_farm(window_config, frames.shipped_classifier())
+        make_farm(window_config, ScreenClassifier(kept))
