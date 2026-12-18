@@ -14,6 +14,11 @@ from cocplan.advisor import (
     AdvisorMode,
     advise,
 )
+from cocplan.builder_base import (
+    BuilderBaseAdvice,
+    BuilderBasePriority,
+    advise_builder_base,
+)
 
 _RESOURCE_DE: dict[str, str] = {
     "gold": "Gold",
@@ -56,7 +61,11 @@ def _safe_display(entity_id: str) -> str:
         return entity_id
 
 
-def format_advice_de(profile: AccountProfile, advice: Advice) -> str:
+def format_advice_de(
+    profile: AccountProfile,
+    advice: Advice,
+    bb_advice: BuilderBaseAdvice | None = None,
+) -> str:
     """Render a German human-readable report (with English in-game entity names)."""
     lines: list[str] = []
     mode_label = _MODE_DE.get(advice.mode, advice.mode)
@@ -181,6 +190,31 @@ def format_advice_de(profile: AccountProfile, advice: Advice) -> str:
         if len(ap.steps) > 6:
             lines.append(f"  ... (+{len(ap.steps) - 6} weitere Schritte)")
 
+    if bb_advice is not None:
+        prio_de = (
+            "Angriff vor Verteidigung"
+            if bb_advice.priority == "offense_first"
+            else "Verteidigung vor Angriff"
+        )
+        lines.append("")
+        lines.append(
+            f"--- Builder Base — Builder Hall {bb_advice.builder_hall_level} "
+            f"({bb_advice.free_builders}/{bb_advice.total_builders} Bauarbeiter frei, "
+            f"{prio_de}) ---"
+        )
+        lines.append(f"  O.T.T.O./B.O.B.: {bb_advice.otto_status.summary_de}")
+        if not bb_advice.upgrades:
+            lines.append("  Keine sofort startbaren Builder-Base-Upgrades.")
+        else:
+            for idx, bupg in enumerate(bb_advice.upgrades, start=1):
+                res_de = _RESOURCE_DE.get(bupg.resource, bupg.resource)
+                lines.append(
+                    f"  {idx}. {bupg.display_name}: Level {bupg.from_level} -> {bupg.to_level} | "
+                    f"{_fmt_num(bupg.cost)} {res_de} | "
+                    f"Dauer: {_fmt_duration(bupg.build_time_seconds)}"
+                )
+                lines.append(f"     Grund: {bupg.reason} [{bupg.priority_tier}]")
+
     return "\n".join(lines)
 
 
@@ -215,6 +249,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Farm-Rate in Dunklem Elixier pro Stunde (Standard: 8000)",
     )
     adv.add_argument(
+        "--bb-priority",
+        choices=("offense_first", "defense_first"),
+        default="offense_first",
+        help="Builder-Base-Priorität (Standard: offense_first)",
+    )
+    adv.add_argument(
         "--json",
         dest="as_json",
         action="store_true",
@@ -236,10 +276,18 @@ def main(argv: Sequence[str] | None = None) -> int:
             farm_rate_per_hour=args.farm_rate,
             dark_elixir_rate_per_hour=args.de_rate,
         )
+        bb_priority: BuilderBasePriority = args.bb_priority
+        bb_result = (
+            advise_builder_base(profile, priority=bb_priority)
+            if profile.builder_base is not None
+            else None
+        )
         if args.as_json:
-            print(json.dumps(result.to_dict(), indent=2, ensure_ascii=False))
+            payload = result.to_dict()
+            payload["builder_base"] = None if bb_result is None else bb_result.to_dict()
+            print(json.dumps(payload, indent=2, ensure_ascii=False))
         else:
-            print(format_advice_de(profile, result))
+            print(format_advice_de(profile, result, bb_result))
         return 0
     return 1
 

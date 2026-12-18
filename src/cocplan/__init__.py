@@ -47,6 +47,15 @@ from cocplan.attack_models import (
 )
 from cocplan.attack_planner import is_outside_red_line, plan_attack
 from cocplan.attack_sim import simulate_attack
+from cocplan.builder_base import (
+    DEFAULT_BUILDER_BASE_CONFIG,
+    BuilderBaseAdvice,
+    BuilderBaseConfig,
+    BuilderBasePriority,
+    BuilderBaseUpgrade,
+    OttoStatus,
+    advise_builder_base,
+)
 from cocplan.config import (
     DEFAULT_PLANNER_CONFIG,
     DEFAULT_PRIORITY_GROUPS,
@@ -78,6 +87,7 @@ from cocplan.models import ActiveUpgrade, BuildingInstance, UpgradeChoice, Villa
 from cocplan.planner import next_upgrades, plan_upgrades
 
 __all__ = [
+    "DEFAULT_BUILDER_BASE_CONFIG",
     "DEFAULT_DARK_ELIXIR_RATE_PER_HOUR",
     "DEFAULT_DECO_ONLY_IDS",
     "DEFAULT_FARM_RATE_PER_HOUR",
@@ -98,7 +108,11 @@ __all__ = [
     "AttackMode",
     "AttackPlan",
     "AttackStep",
+    "BuilderBaseAdvice",
+    "BuilderBaseConfig",
+    "BuilderBasePriority",
     "BuilderBaseProfile",
+    "BuilderBaseUpgrade",
     "BuildersState",
     "BuildingInstance",
     "EnemyBase",
@@ -114,6 +128,7 @@ __all__ = [
     "MenuSnapshot",
     "NextExpensiveUpgrade",
     "NoDecision",
+    "OttoStatus",
     "OverflowRecommendation",
     "PlannedUpgrade",
     "PlannerConfig",
@@ -129,6 +144,7 @@ __all__ = [
     "UpgradeDecision",
     "VillageState",
     "advise",
+    "advise_builder_base",
     "assert_valid_account_profile",
     "choose_army",
     "decide_menu_upgrade",
