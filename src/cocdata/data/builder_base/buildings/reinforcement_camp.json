@@ -1,0 +1,23 @@
+{
+  "id": "reinforcement_camp",
+  "name": "Reinforcement Camp",
+  "name_de": "Verstärkungslager",
+  "name_de_verified": false,
+  "category": "army",
+  "footprint": [
+    4,
+    4
+  ],
+  "source": "https://clashofclans.fandom.com/wiki/Reinforcement_Camp",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 0,
+      "resource": "builder_elixir",
+      "build_time_seconds": 0,
+      "hitpoints": 300,
+      "builder_hall_required": 6
+    }
+  ]
+}

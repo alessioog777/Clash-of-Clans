@@ -1,0 +1,61 @@
+{
+  "id": "x_bow",
+  "name": "X-Bow",
+  "name_de": "X-Bogen",
+  "name_de_verified": true,
+  "category": "defense",
+  "footprint": [
+    3,
+    3
+  ],
+  "source": "https://clashofclans.fandom.com/wiki/X-Bow/Builder_Base",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 4400000,
+      "resource": "builder_gold",
+      "build_time_seconds": 604800,
+      "hitpoints": 1700,
+      "builder_hall_required": 10,
+      "dps": 80.0
+    },
+    {
+      "level": 2,
+      "cost": 4800000,
+      "resource": "builder_gold",
+      "build_time_seconds": 691200,
+      "hitpoints": 1900,
+      "builder_hall_required": 10,
+      "dps": 88.0
+    },
+    {
+      "level": 3,
+      "cost": 5200000,
+      "resource": "builder_gold",
+      "build_time_seconds": 864000,
+      "hitpoints": 2100,
+      "builder_hall_required": 10,
+      "dps": 96.0
+    },
+    {
+      "level": 4,
+      "cost": 5600000,
+      "resource": "builder_gold",
+      "build_time_seconds": 950400,
+      "hitpoints": 2350,
+      "builder_hall_required": 10,
+      "dps": 106.0
+    },
+    {
+      "level": 5,
+      "cost": 6000000,
+      "resource": "builder_gold",
+      "build_time_seconds": 1036800,
+      "hitpoints": 2600,
+      "builder_hall_required": 10,
+      "dps": 116.0
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/X-Bogen"
+}

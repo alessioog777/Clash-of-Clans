@@ -1,0 +1,106 @@
+{
+  "id": "gold_storage",
+  "name": "Gold Storage",
+  "name_de": "Goldlager",
+  "name_de_verified": true,
+  "category": "resource",
+  "footprint": [
+    3,
+    3
+  ],
+  "source": "https://clashofclans.fandom.com/wiki/Gold_Storage/Builder_Base",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 20000,
+      "resource": "builder_elixir",
+      "build_time_seconds": 1800,
+      "hitpoints": 650,
+      "builder_hall_required": 3,
+      "storage_capacity": 70000
+    },
+    {
+      "level": 2,
+      "cost": 80000,
+      "resource": "builder_elixir",
+      "build_time_seconds": 3600,
+      "hitpoints": 800,
+      "builder_hall_required": 3,
+      "storage_capacity": 150000
+    },
+    {
+      "level": 3,
+      "cost": 200000,
+      "resource": "builder_elixir",
+      "build_time_seconds": 10800,
+      "hitpoints": 975,
+      "builder_hall_required": 3,
+      "storage_capacity": 250000
+    },
+    {
+      "level": 4,
+      "cost": 300000,
+      "resource": "builder_elixir",
+      "build_time_seconds": 21600,
+      "hitpoints": 1150,
+      "builder_hall_required": 4,
+      "storage_capacity": 350000
+    },
+    {
+      "level": 5,
+      "cost": 600000,
+      "resource": "builder_elixir",
+      "build_time_seconds": 43200,
+      "hitpoints": 1350,
+      "builder_hall_required": 5,
+      "storage_capacity": 600000
+    },
+    {
+      "level": 6,
+      "cost": 1000000,
+      "resource": "builder_elixir",
+      "build_time_seconds": 86400,
+      "hitpoints": 1600,
+      "builder_hall_required": 6,
+      "storage_capacity": 800000
+    },
+    {
+      "level": 7,
+      "cost": 1500000,
+      "resource": "builder_elixir",
+      "build_time_seconds": 172800,
+      "hitpoints": 1850,
+      "builder_hall_required": 7,
+      "storage_capacity": 1200000
+    },
+    {
+      "level": 8,
+      "cost": 2000000,
+      "resource": "builder_elixir",
+      "build_time_seconds": 259200,
+      "hitpoints": 2150,
+      "builder_hall_required": 8,
+      "storage_capacity": 1600000
+    },
+    {
+      "level": 9,
+      "cost": 2500000,
+      "resource": "builder_elixir",
+      "build_time_seconds": 345600,
+      "hitpoints": 2450,
+      "builder_hall_required": 9,
+      "storage_capacity": 2000000
+    },
+    {
+      "level": 10,
+      "cost": 3200000,
+      "resource": "builder_elixir",
+      "build_time_seconds": 432000,
+      "hitpoints": 2750,
+      "builder_hall_required": 10,
+      "storage_capacity": 2500000
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Goldlager"
+}

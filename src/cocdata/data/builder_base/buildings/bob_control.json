@@ -1,0 +1,56 @@
+{
+  "id": "bob_control",
+  "name": "B.O.B Control",
+  "name_de": "O.T.T.O.-Hütte",
+  "name_de_verified": true,
+  "category": "other",
+  "footprint": [
+    3,
+    3
+  ],
+  "source": "https://clashofclans.fandom.com/wiki/B.O.B_Control",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 100000,
+      "resource": "builder_gold",
+      "build_time_seconds": 0,
+      "hitpoints": 250,
+      "builder_hall_required": 9
+    },
+    {
+      "level": 2,
+      "cost": 0,
+      "resource": "builder_gold",
+      "build_time_seconds": 0,
+      "hitpoints": 250,
+      "builder_hall_required": 9
+    },
+    {
+      "level": 3,
+      "cost": 0,
+      "resource": "builder_gold",
+      "build_time_seconds": 0,
+      "hitpoints": 250,
+      "builder_hall_required": 9
+    },
+    {
+      "level": 4,
+      "cost": 0,
+      "resource": "builder_gold",
+      "build_time_seconds": 0,
+      "hitpoints": 250,
+      "builder_hall_required": 9
+    },
+    {
+      "level": 5,
+      "cost": 0,
+      "resource": "builder_gold",
+      "build_time_seconds": 0,
+      "hitpoints": 250,
+      "builder_hall_required": 9
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/O.T.T.O.-Hütte"
+}

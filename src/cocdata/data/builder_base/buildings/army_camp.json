@@ -1,0 +1,24 @@
+{
+  "id": "army_camp",
+  "name": "Army Camp",
+  "name_de": "Armeelager",
+  "name_de_verified": true,
+  "category": "army",
+  "footprint": [
+    4,
+    4
+  ],
+  "source": "https://clashofclans.fandom.com/wiki/Army_Camp/Builder_Base",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 0,
+      "resource": "builder_elixir",
+      "build_time_seconds": 0,
+      "hitpoints": 300,
+      "builder_hall_required": 1
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Armeelager_(Bauarbeiterbasis)"
+}

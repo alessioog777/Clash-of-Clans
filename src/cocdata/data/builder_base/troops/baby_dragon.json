@@ -1,0 +1,178 @@
+{
+  "id": "baby_dragon",
+  "name": "Baby Dragon",
+  "name_de": "Drachenbaby",
+  "name_de_verified": true,
+  "spring_weight": 4,
+  "movement_speed": 24,
+  "range_tiles": 2.5,
+  "target_type": "ground",
+  "attack_speed_seconds": 1.0,
+  "builder_barracks_required": 6,
+  "unlock_level": 5,
+  "source": "https://clashofclans.fandom.com/wiki/Baby_Dragon/Builder_Base",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 5,
+      "hitpoints": 1331,
+      "dps": 62.0,
+      "units_per_camp": 1,
+      "research_cost": 0,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 0,
+      "star_laboratory_required": 0
+    },
+    {
+      "level": 6,
+      "hitpoints": 1331,
+      "dps": 62.0,
+      "units_per_camp": 1,
+      "research_cost": 360000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 57600,
+      "star_laboratory_required": 4
+    },
+    {
+      "level": 7,
+      "hitpoints": 1464,
+      "dps": 68.0,
+      "units_per_camp": 1,
+      "research_cost": 380000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 72000,
+      "star_laboratory_required": 4
+    },
+    {
+      "level": 8,
+      "hitpoints": 1464,
+      "dps": 68.0,
+      "units_per_camp": 1,
+      "research_cost": 400000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 86400,
+      "star_laboratory_required": 4
+    },
+    {
+      "level": 9,
+      "hitpoints": 1611,
+      "dps": 75.0,
+      "units_per_camp": 1,
+      "research_cost": 1000000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 129600,
+      "star_laboratory_required": 5
+    },
+    {
+      "level": 10,
+      "hitpoints": 1611,
+      "dps": 75.0,
+      "units_per_camp": 1,
+      "research_cost": 1200000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 172800,
+      "star_laboratory_required": 5
+    },
+    {
+      "level": 11,
+      "hitpoints": 1772,
+      "dps": 83.0,
+      "units_per_camp": 1,
+      "research_cost": 1400000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 172800,
+      "star_laboratory_required": 6
+    },
+    {
+      "level": 12,
+      "hitpoints": 1772,
+      "dps": 83.0,
+      "units_per_camp": 1,
+      "research_cost": 1600000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 216000,
+      "star_laboratory_required": 6
+    },
+    {
+      "level": 13,
+      "hitpoints": 1949,
+      "dps": 91.0,
+      "units_per_camp": 1,
+      "research_cost": 2400000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 302400,
+      "star_laboratory_required": 7
+    },
+    {
+      "level": 14,
+      "hitpoints": 1949,
+      "dps": 91.0,
+      "units_per_camp": 1,
+      "research_cost": 2600000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 388800,
+      "star_laboratory_required": 7
+    },
+    {
+      "level": 15,
+      "hitpoints": 2144,
+      "dps": 100.0,
+      "units_per_camp": 1,
+      "research_cost": 3400000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 475200,
+      "star_laboratory_required": 8
+    },
+    {
+      "level": 16,
+      "hitpoints": 2144,
+      "dps": 100.0,
+      "units_per_camp": 1,
+      "research_cost": 3600000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 475200,
+      "star_laboratory_required": 8
+    },
+    {
+      "level": 17,
+      "hitpoints": 2358,
+      "dps": 110.0,
+      "units_per_camp": 1,
+      "research_cost": 4100000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 518400,
+      "star_laboratory_required": 9
+    },
+    {
+      "level": 18,
+      "hitpoints": 2358,
+      "dps": 110.0,
+      "units_per_camp": 1,
+      "research_cost": 4300000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 518400,
+      "star_laboratory_required": 9
+    },
+    {
+      "level": 19,
+      "hitpoints": 2358,
+      "dps": 120.0,
+      "units_per_camp": 1,
+      "research_cost": 5100000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 561600,
+      "star_laboratory_required": 10
+    },
+    {
+      "level": 20,
+      "hitpoints": 2358,
+      "dps": 120.0,
+      "units_per_camp": 1,
+      "research_cost": 5500000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 561600,
+      "star_laboratory_required": 10
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Drachenbaby_(Bauarbeiterbasis)"
+}
