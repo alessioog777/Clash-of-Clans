@@ -1,5 +1,6 @@
 """Data models for the unified Home Village advisor."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -8,6 +9,8 @@ from coclayout import Layout, ScoreBreakdown
 from cocplan.account import HV_RESOURCES, AccountProfile
 from cocplan.army_models import ArmyChoice
 from cocplan.attack_models import AttackPlan
+from cocplan.menu_config import MenuDecisionConfig
+from cocplan.pricing import resolve_effective_cost
 
 AdvisorMode = Literal["farm", "war"]
 VALID_ADVISOR_MODES: frozenset[str] = frozenset({"farm", "war"})
@@ -15,6 +18,75 @@ VALID_ADVISOR_MODES: frozenset[str] = frozenset({"farm", "war"})
 DEFAULT_FARM_RATE_PER_HOUR = 800_000
 DEFAULT_DARK_ELIXIR_RATE_PER_HOUR = 8_000
 DEFAULT_FULL_STORAGE_THRESHOLD = 0.90
+
+_WAR_TIER_ORDER: tuple[str, ...] = (
+    "core_offense",
+    "heroes",
+    "offense_buildings",
+    "key_defenses",
+    "other_defenses",
+    "resource_buildings",
+    "traps",
+)
+
+TIER_REASON_DE: dict[str, str] = {
+    "new_building": "Neues Gebäude/Falle — Pflicht für das aktuelle Rathaus und hoher Mehrwert",
+    "core_offense": "Kern-Offensive (Truppen-, Helden- oder Ausrüstungskapazität)",
+    "heroes": "Helden-Ausbau (hoher Dauerwert für Farm und Krieg)",
+    "storage_bottleneck": "Lager-Engpass: Kapazität reicht nicht für anstehende Upgrades",
+    "offense_buildings": "Offensiv-Gebäude (schaltet Truppen, Zauber oder Belagerung frei)",
+    "resource_buildings": "Ressourcen-Gebäude (Lager & Sammler)",
+    "key_defenses": "Schlüssel-Verteidigung mit höchstem Schutz pro Bautag",
+    "other_defenses": "Standard-Verteidigung",
+    "other_buildings": "Sonstiges Gebäude",
+    "traps": "Falle (geringe Bauzeit, nach Verteidigungen)",
+    "wall": "Mauer-Fallback: kein reguläres Upgrade bezahlbar",
+    "town_hall": "Alle regulären Gebäude, Fallen, Helden und Mauern sind max (nur Deko übrig)",
+}
+
+
+def config_for_mode(mode: AdvisorMode, base: MenuDecisionConfig) -> MenuDecisionConfig:
+    """Return a mode-adjusted ``MenuDecisionConfig`` (war mode raises defenses above resources)."""
+    if mode == "farm":
+        return base
+    tier_map = dict(base.priority_tiers)
+    reordered: list[tuple[str, tuple[str, ...]]] = []
+    for name in _WAR_TIER_ORDER:
+        if name in tier_map:
+            reordered.append((name, tier_map.pop(name)))
+    for name, _members in base.priority_tiers:
+        if name in tier_map:
+            reordered.append((name, tier_map.pop(name)))
+    return MenuDecisionConfig(
+        allow_town_hall_upgrade=base.allow_town_hall_upgrade,
+        town_hall_max_price=base.town_hall_max_price,
+        keep_one_hero_for_attacks=base.keep_one_hero_for_attacks,
+        promote_storage_bottlenecks=base.promote_storage_bottlenecks,
+        resource_reserves=base.resource_reserves,
+        known_event_discounts=base.known_event_discounts,
+        price_rounding_tolerance=base.price_rounding_tolerance,
+        deco_only_ids=base.deco_only_ids,
+        priority_tiers=tuple(reordered),
+    )
+
+
+def tier_sort_key(
+    entity_id: str,
+    is_new: bool,
+    bottleneck_storages: frozenset[str],
+    cfg: MenuDecisionConfig,
+) -> tuple[int, int, str]:
+    """Return ``(tier_idx, pos_in_tier, tier_name)`` for an upgrade candidate."""
+    if is_new:
+        return (-1, 0, "new_building")
+    tier_idx, pos_in_tier, tier_name = cfg.tier_rank(entity_id)
+    if cfg.promote_storage_bottlenecks and entity_id in bottleneck_storages:
+        heroes_idx = next(
+            (i for i, (name, _) in enumerate(cfg.priority_tiers) if name == "heroes"),
+            1,
+        )
+        return (heroes_idx, 1000 + pos_in_tier, "storage_bottleneck")
+    return (tier_idx, pos_in_tier, tier_name)
 
 
 @dataclass(frozen=True, slots=True)
@@ -220,6 +292,9 @@ def build_resource_plan(
     de_rate_per_hour: int,
     full_threshold: float,
     gd: GameData,
+    *,
+    price_overrides: Mapping[tuple[str, int], int] | None = None,
+    discount_factor: float | None = None,
 ) -> ResourcePlan:
     """Compute farming ETA for the next expensive upgrade and full-storage overflow advice."""
     next_exp: NextExpensiveUpgrade | None = None
@@ -268,22 +343,29 @@ def build_resource_plan(
         fill_pct = round(st.fill_ratio * 100.0, 1)
         if res in ("gold", "elixir") and low_wall_lvl is not None:
             w_nxt = wdef.get_level(low_wall_lvl + 1)
-            can_pay = res in (w_nxt.resource, w_nxt.alt_resource) and w_nxt.cost > 0
+            wall_cost = resolve_effective_cost(
+                "wall",
+                low_wall_lvl + 1,
+                w_nxt.cost,
+                price_overrides=price_overrides,
+                discount_factor=discount_factor,
+            )
+            can_pay = res in (w_nxt.resource, w_nxt.alt_resource) and wall_cost > 0
             if can_pay:
                 budget = max(0, remaining_res.get(res, 0))
-                pieces = min(profile.walls[low_wall_lvl], budget // w_nxt.cost)
+                pieces = min(profile.walls[low_wall_lvl], budget // wall_cost)
                 if profile.builders.free == 0:
                     action = (
                         f"Lager zu {fill_pct:.0f}% voll, aber kein freier Bauarbeiter — "
                         f"sobald ein Bauarbeiter frei wird, Überschuss in Wall "
-                        f"({low_wall_lvl}→{low_wall_lvl + 1}, {w_nxt.cost:,} pro Stück) "
+                        f"({low_wall_lvl}→{low_wall_lvl + 1}, {wall_cost:,} pro Stück) "
                         f"investieren, damit nichts verfällt."
                     )
                 elif pieces > 0:
                     res_label = "Gold" if res == "gold" else "Elixier"
                     action = (
                         f"Lager zu {fill_pct:.0f}% voll: {pieces}× Wall "
-                        f"({low_wall_lvl}→{low_wall_lvl + 1}, je {w_nxt.cost:,} {res_label}) "
+                        f"({low_wall_lvl}→{low_wall_lvl + 1}, je {wall_cost:,} {res_label}) "
                         f"aus dem Restbudget abbauen, damit beim Farmen kein Loot verfällt."
                     )
                 else:
@@ -299,7 +381,7 @@ def build_resource_plan(
                         wall_pieces_possible=pieces,
                         wall_from_level=low_wall_lvl,
                         wall_to_level=low_wall_lvl + 1,
-                        wall_unit_cost=w_nxt.cost,
+                        wall_unit_cost=wall_cost,
                     )
                 )
                 continue
