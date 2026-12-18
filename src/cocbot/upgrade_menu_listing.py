@@ -35,9 +35,12 @@ REASONS = (COMPLETE, NO_PAGES, GAP, NEVER_MOVED, NO_END_PROOF, NO_TOWN_HALL, NOT
 # or gone, so it proves that nothing lies hidden above the first row.
 TOP_STRIP_BOTTOM = 62
 STRIP_SLACK = 1
-# The dark rows between the strip and the first box (a busy row or the header): 2 on
-# every captured top. A busy row cut to 8 px with the header below it leaves 0 or 1.
+# The dark rows between the strip and the first box: 2 on every captured top with the
+# header or the queen first. A busy row cut to 8 px with the header below it leaves 0 or
+# 1, so a header keeps exactly 2. A busy row first leaves 1 or 2 (the cannon's row at 64
+# live on 18.12.); a cut busy row taken for the strip leaves a busy gap (9 and more).
 STRIP_GAP = 2
+STRIP_GAP_BUSY = (1, 2)
 # The most rows of upgrades in progress above the header (one per builder).
 MAX_BUSY = 5
 # A busy row is 34 px high (65..98, 110..143 on p1_busy2).
@@ -86,7 +89,7 @@ def at_top(page: Sequence[MenuRow]) -> bool:
         if row.kind is RowKind.HEADER:
             low, high = HEADER_GAP if busy else (STRIP_GAP, STRIP_GAP)
             return low <= gap <= high and row.name_id == SUGGESTED
-        low, high = BUSY_GAP if busy else (STRIP_GAP, STRIP_GAP)
+        low, high = BUSY_GAP if busy else STRIP_GAP_BUSY
         height = row.bottom - row.top + 1
         if row.partial or not row.in_progress or not low <= gap <= high:
             return False

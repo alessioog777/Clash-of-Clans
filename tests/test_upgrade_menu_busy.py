@@ -8,6 +8,8 @@ from its real pixel rows: the strip of one busy row with the gap below it is rep
 blanked out, everything below is moved down with it.
 """
 
+from dataclasses import replace
+
 import menu_frames as mf
 import menu_game as mg
 import menu_rig as rig
@@ -246,3 +248,27 @@ def test_four_busy_rows_leave_no_free_path_and_nothing_is_swiped():
     t, device = tapper([frame])
     outcome = t.page(forward=True)
     assert not outcome.sent and "new" in outcome.why and sent(device) == []
+
+
+def test_the_live_top_with_the_cannon_row_one_px_higher_is_the_top():
+    # menu_busy2_live: the same top live at 18:33 (18.12.), the cannon's row at 64..98,
+    # one px closer to the strip than on p1_busy2; it was refused as "not at the top".
+    page = read_page(rig.panel("menu_busy2_live"))
+    assert page is not None
+    assert [(r.top, r.bottom) for r in page.rows[:4]] == [
+        (55, 62),
+        (64, 98),
+        (109, 143),
+        (144, 176),
+    ]
+    assert at_top(page.rows)
+
+
+def test_a_header_right_below_the_strip_still_needs_its_exact_gap():
+    page = read_page(busy2())
+    assert page is not None
+    strip, header = page.rows[0], next(r for r in page.rows if r.kind is RowKind.HEADER)
+    for gap in (0, 1, 3):
+        moved = replace(header, top=strip.bottom + 1 + gap, bottom=strip.bottom + 33 + gap)
+        assert not at_top([strip, moved])
+    assert at_top([strip, replace(header, top=strip.bottom + 3, bottom=strip.bottom + 35)])
