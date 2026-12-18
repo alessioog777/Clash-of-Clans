@@ -1,0 +1,129 @@
+{
+  "id": "bomb",
+  "name": "Bomb",
+  "name_de": "Bombe",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Bombe",
+  "footprint": [
+    1,
+    1
+  ],
+  "target_type": "ground",
+  "trigger_radius_tiles": 1.5,
+  "source": "https://clashofclans.fandom.com/wiki/Bomb",
+  "fetched_at": "2026-12-17",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 400,
+      "resource": "gold",
+      "build_time_seconds": 0,
+      "town_hall_required": 3,
+      "damage": 20
+    },
+    {
+      "level": 2,
+      "cost": 1000,
+      "resource": "gold",
+      "build_time_seconds": 60,
+      "town_hall_required": 3,
+      "damage": 24
+    },
+    {
+      "level": 3,
+      "cost": 10000,
+      "resource": "gold",
+      "build_time_seconds": 300,
+      "town_hall_required": 5,
+      "damage": 29
+    },
+    {
+      "level": 4,
+      "cost": 40000,
+      "resource": "gold",
+      "build_time_seconds": 2400,
+      "town_hall_required": 7,
+      "damage": 35
+    },
+    {
+      "level": 5,
+      "cost": 100000,
+      "resource": "gold",
+      "build_time_seconds": 3600,
+      "town_hall_required": 8,
+      "damage": 42
+    },
+    {
+      "level": 6,
+      "cost": 230000,
+      "resource": "gold",
+      "build_time_seconds": 7200,
+      "town_hall_required": 9,
+      "damage": 54
+    },
+    {
+      "level": 7,
+      "cost": 330000,
+      "resource": "gold",
+      "build_time_seconds": 10800,
+      "town_hall_required": 10,
+      "damage": 72
+    },
+    {
+      "level": 8,
+      "cost": 500000,
+      "resource": "gold",
+      "build_time_seconds": 14400,
+      "town_hall_required": 11,
+      "damage": 92
+    },
+    {
+      "level": 9,
+      "cost": 750000,
+      "resource": "gold",
+      "build_time_seconds": 21600,
+      "town_hall_required": 13,
+      "damage": 125
+    },
+    {
+      "level": 10,
+      "cost": 1300000,
+      "resource": "gold",
+      "build_time_seconds": 43200,
+      "town_hall_required": 14,
+      "damage": 140
+    },
+    {
+      "level": 11,
+      "cost": 2500000,
+      "resource": "gold",
+      "build_time_seconds": 64800,
+      "town_hall_required": 15,
+      "damage": 155
+    },
+    {
+      "level": 12,
+      "cost": 4000000,
+      "resource": "gold",
+      "build_time_seconds": 86400,
+      "town_hall_required": 16,
+      "damage": 170
+    },
+    {
+      "level": 13,
+      "cost": 6500000,
+      "resource": "gold",
+      "build_time_seconds": 172800,
+      "town_hall_required": 17,
+      "damage": 185
+    },
+    {
+      "level": 14,
+      "cost": 9000000,
+      "resource": "gold",
+      "build_time_seconds": 432000,
+      "town_hall_required": 18,
+      "damage": 200
+    }
+  ]
+}

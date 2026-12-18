@@ -1,0 +1,616 @@
+{
+  "id": "royal_champion",
+  "name": "Royal Champion",
+  "name_de": "Königliche Gladiatorin",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Königliche_Gladiatorin",
+  "resource": "dark_elixir",
+  "target_type": "ground_and_air",
+  "range_tiles": 3.0,
+  "movement_speed": 24,
+  "attack_speed_seconds": 1.2,
+  "source": "https://clashofclans.fandom.com/wiki/Royal_Champion",
+  "fetched_at": "2026-12-17",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 0,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 0,
+      "hitpoints": 2508,
+      "dps": 340.0,
+      "hero_hall_required": 7,
+      "town_hall_required": 13
+    },
+    {
+      "level": 2,
+      "cost": 10000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 14400,
+      "hitpoints": 2550,
+      "dps": 350.0,
+      "hero_hall_required": 7,
+      "town_hall_required": 13
+    },
+    {
+      "level": 3,
+      "cost": 15000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 36000,
+      "hitpoints": 2593,
+      "dps": 360.0,
+      "hero_hall_required": 7,
+      "town_hall_required": 13
+    },
+    {
+      "level": 4,
+      "cost": 20000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 43200,
+      "hitpoints": 2635,
+      "dps": 370.0,
+      "hero_hall_required": 7,
+      "town_hall_required": 13
+    },
+    {
+      "level": 5,
+      "cost": 25000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 72000,
+      "hitpoints": 2678,
+      "dps": 375.0,
+      "hero_hall_required": 7,
+      "town_hall_required": 13
+    },
+    {
+      "level": 6,
+      "cost": 30000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 86400,
+      "hitpoints": 2720,
+      "dps": 380.0,
+      "hero_hall_required": 7,
+      "town_hall_required": 13
+    },
+    {
+      "level": 7,
+      "cost": 35000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 86400,
+      "hitpoints": 2763,
+      "dps": 385.0,
+      "hero_hall_required": 7,
+      "town_hall_required": 13
+    },
+    {
+      "level": 8,
+      "cost": 40000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 86400,
+      "hitpoints": 2805,
+      "dps": 390.0,
+      "hero_hall_required": 7,
+      "town_hall_required": 13
+    },
+    {
+      "level": 9,
+      "cost": 45000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 86400,
+      "hitpoints": 2848,
+      "dps": 396.0,
+      "hero_hall_required": 7,
+      "town_hall_required": 13
+    },
+    {
+      "level": 10,
+      "cost": 50000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 86400,
+      "hitpoints": 2890,
+      "dps": 402.0,
+      "hero_hall_required": 7,
+      "town_hall_required": 13
+    },
+    {
+      "level": 11,
+      "cost": 53000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 86400,
+      "hitpoints": 2933,
+      "dps": 408.0,
+      "hero_hall_required": 7,
+      "town_hall_required": 13
+    },
+    {
+      "level": 12,
+      "cost": 56000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 86400,
+      "hitpoints": 2975,
+      "dps": 414.0,
+      "hero_hall_required": 7,
+      "town_hall_required": 13
+    },
+    {
+      "level": 13,
+      "cost": 59000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 86400,
+      "hitpoints": 3018,
+      "dps": 420.0,
+      "hero_hall_required": 7,
+      "town_hall_required": 13
+    },
+    {
+      "level": 14,
+      "cost": 62000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 86400,
+      "hitpoints": 3060,
+      "dps": 426.0,
+      "hero_hall_required": 7,
+      "town_hall_required": 13
+    },
+    {
+      "level": 15,
+      "cost": 65000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 86400,
+      "hitpoints": 3103,
+      "dps": 432.0,
+      "hero_hall_required": 7,
+      "town_hall_required": 13
+    },
+    {
+      "level": 16,
+      "cost": 70000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 129600,
+      "hitpoints": 3145,
+      "dps": 438.0,
+      "hero_hall_required": 7,
+      "town_hall_required": 13
+    },
+    {
+      "level": 17,
+      "cost": 75000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 129600,
+      "hitpoints": 3188,
+      "dps": 444.0,
+      "hero_hall_required": 7,
+      "town_hall_required": 13
+    },
+    {
+      "level": 18,
+      "cost": 80000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 129600,
+      "hitpoints": 3230,
+      "dps": 448.0,
+      "hero_hall_required": 7,
+      "town_hall_required": 13
+    },
+    {
+      "level": 19,
+      "cost": 85000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 129600,
+      "hitpoints": 3273,
+      "dps": 452.0,
+      "hero_hall_required": 7,
+      "town_hall_required": 13
+    },
+    {
+      "level": 20,
+      "cost": 90000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 129600,
+      "hitpoints": 3315,
+      "dps": 456.0,
+      "hero_hall_required": 7,
+      "town_hall_required": 13
+    },
+    {
+      "level": 21,
+      "cost": 95000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 172800,
+      "hitpoints": 3349,
+      "dps": 460.0,
+      "hero_hall_required": 7,
+      "town_hall_required": 13
+    },
+    {
+      "level": 22,
+      "cost": 100000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 172800,
+      "hitpoints": 3383,
+      "dps": 465.0,
+      "hero_hall_required": 7,
+      "town_hall_required": 13
+    },
+    {
+      "level": 23,
+      "cost": 105000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 172800,
+      "hitpoints": 3417,
+      "dps": 470.0,
+      "hero_hall_required": 7,
+      "town_hall_required": 13
+    },
+    {
+      "level": 24,
+      "cost": 110000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 172800,
+      "hitpoints": 3451,
+      "dps": 474.0,
+      "hero_hall_required": 7,
+      "town_hall_required": 13
+    },
+    {
+      "level": 25,
+      "cost": 115000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 172800,
+      "hitpoints": 3485,
+      "dps": 477.0,
+      "hero_hall_required": 7,
+      "town_hall_required": 13
+    },
+    {
+      "level": 26,
+      "cost": 120000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 259200,
+      "hitpoints": 3519,
+      "dps": 480.0,
+      "hero_hall_required": 8,
+      "town_hall_required": 14
+    },
+    {
+      "level": 27,
+      "cost": 125000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 259200,
+      "hitpoints": 3553,
+      "dps": 483.0,
+      "hero_hall_required": 8,
+      "town_hall_required": 14
+    },
+    {
+      "level": 28,
+      "cost": 130000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 259200,
+      "hitpoints": 3587,
+      "dps": 486.0,
+      "hero_hall_required": 8,
+      "town_hall_required": 14
+    },
+    {
+      "level": 29,
+      "cost": 135000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 259200,
+      "hitpoints": 3621,
+      "dps": 489.0,
+      "hero_hall_required": 8,
+      "town_hall_required": 14
+    },
+    {
+      "level": 30,
+      "cost": 140000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 259200,
+      "hitpoints": 3655,
+      "dps": 492.0,
+      "hero_hall_required": 8,
+      "town_hall_required": 14
+    },
+    {
+      "level": 31,
+      "cost": 145000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 345600,
+      "hitpoints": 3681,
+      "dps": 495.0,
+      "hero_hall_required": 9,
+      "town_hall_required": 15
+    },
+    {
+      "level": 32,
+      "cost": 150000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 345600,
+      "hitpoints": 3706,
+      "dps": 498.0,
+      "hero_hall_required": 9,
+      "town_hall_required": 15
+    },
+    {
+      "level": 33,
+      "cost": 155000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 345600,
+      "hitpoints": 3732,
+      "dps": 502.0,
+      "hero_hall_required": 9,
+      "town_hall_required": 15
+    },
+    {
+      "level": 34,
+      "cost": 160000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 345600,
+      "hitpoints": 3757,
+      "dps": 506.0,
+      "hero_hall_required": 9,
+      "town_hall_required": 15
+    },
+    {
+      "level": 35,
+      "cost": 165000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 345600,
+      "hitpoints": 3783,
+      "dps": 510.0,
+      "hero_hall_required": 9,
+      "town_hall_required": 15
+    },
+    {
+      "level": 36,
+      "cost": 170000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 432000,
+      "hitpoints": 3808,
+      "dps": 514.0,
+      "hero_hall_required": 9,
+      "town_hall_required": 15
+    },
+    {
+      "level": 37,
+      "cost": 175000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 432000,
+      "hitpoints": 3834,
+      "dps": 518.0,
+      "hero_hall_required": 9,
+      "town_hall_required": 15
+    },
+    {
+      "level": 38,
+      "cost": 180000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 432000,
+      "hitpoints": 3859,
+      "dps": 522.0,
+      "hero_hall_required": 9,
+      "town_hall_required": 15
+    },
+    {
+      "level": 39,
+      "cost": 200000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 432000,
+      "hitpoints": 3885,
+      "dps": 526.0,
+      "hero_hall_required": 9,
+      "town_hall_required": 15
+    },
+    {
+      "level": 40,
+      "cost": 220000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 432000,
+      "hitpoints": 3910,
+      "dps": 530.0,
+      "hero_hall_required": 9,
+      "town_hall_required": 15
+    },
+    {
+      "level": 41,
+      "cost": 240000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 432000,
+      "hitpoints": 3936,
+      "dps": 533.0,
+      "hero_hall_required": 10,
+      "town_hall_required": 16
+    },
+    {
+      "level": 42,
+      "cost": 260000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 518400,
+      "hitpoints": 3961,
+      "dps": 536.0,
+      "hero_hall_required": 10,
+      "town_hall_required": 16
+    },
+    {
+      "level": 43,
+      "cost": 280000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 561600,
+      "hitpoints": 3987,
+      "dps": 539.0,
+      "hero_hall_required": 10,
+      "town_hall_required": 16
+    },
+    {
+      "level": 44,
+      "cost": 300000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 604800,
+      "hitpoints": 4012,
+      "dps": 542.0,
+      "hero_hall_required": 10,
+      "town_hall_required": 16
+    },
+    {
+      "level": 45,
+      "cost": 320000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 604800,
+      "hitpoints": 4038,
+      "dps": 545.0,
+      "hero_hall_required": 10,
+      "town_hall_required": 16
+    },
+    {
+      "level": 46,
+      "cost": 340000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 604800,
+      "hitpoints": 4064,
+      "dps": 548.0,
+      "hero_hall_required": 11,
+      "town_hall_required": 17
+    },
+    {
+      "level": 47,
+      "cost": 350000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 604800,
+      "hitpoints": 4090,
+      "dps": 551.0,
+      "hero_hall_required": 11,
+      "town_hall_required": 17
+    },
+    {
+      "level": 48,
+      "cost": 360000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 604800,
+      "hitpoints": 4116,
+      "dps": 554.0,
+      "hero_hall_required": 11,
+      "town_hall_required": 17
+    },
+    {
+      "level": 49,
+      "cost": 370000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 604800,
+      "hitpoints": 4142,
+      "dps": 557.0,
+      "hero_hall_required": 11,
+      "town_hall_required": 17
+    },
+    {
+      "level": 50,
+      "cost": 380000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 604800,
+      "hitpoints": 4168,
+      "dps": 560.0,
+      "hero_hall_required": 11,
+      "town_hall_required": 17
+    },
+    {
+      "level": 51,
+      "cost": 400000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 691200,
+      "hitpoints": 4194,
+      "dps": 563.0,
+      "hero_hall_required": 12,
+      "town_hall_required": 18
+    },
+    {
+      "level": 52,
+      "cost": 410000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 691200,
+      "hitpoints": 4220,
+      "dps": 566.0,
+      "hero_hall_required": 12,
+      "town_hall_required": 18
+    },
+    {
+      "level": 53,
+      "cost": 420000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 691200,
+      "hitpoints": 4246,
+      "dps": 569.0,
+      "hero_hall_required": 12,
+      "town_hall_required": 18
+    },
+    {
+      "level": 54,
+      "cost": 430000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 691200,
+      "hitpoints": 4272,
+      "dps": 572.0,
+      "hero_hall_required": 12,
+      "town_hall_required": 18
+    },
+    {
+      "level": 55,
+      "cost": 450000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 691200,
+      "hitpoints": 4298,
+      "dps": 575.0,
+      "hero_hall_required": 12,
+      "town_hall_required": 18
+    },
+    {
+      "level": 56,
+      "cost": 500000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 691200,
+      "hitpoints": 4324,
+      "dps": 578.0,
+      "hero_hall_required": 13,
+      "town_hall_required": 19
+    },
+    {
+      "level": 57,
+      "cost": 505000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 691200,
+      "hitpoints": 4350,
+      "dps": 581.0,
+      "hero_hall_required": 13,
+      "town_hall_required": 19
+    },
+    {
+      "level": 58,
+      "cost": 510000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 691200,
+      "hitpoints": 4376,
+      "dps": 584.0,
+      "hero_hall_required": 13,
+      "town_hall_required": 19
+    },
+    {
+      "level": 59,
+      "cost": 515000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 691200,
+      "hitpoints": 4402,
+      "dps": 587.0,
+      "hero_hall_required": 13,
+      "town_hall_required": 19
+    },
+    {
+      "level": 60,
+      "cost": 520000,
+      "resource": "dark_elixir",
+      "upgrade_time_seconds": 691200,
+      "hitpoints": 4428,
+      "dps": 590.0,
+      "hero_hall_required": 13,
+      "town_hall_required": 19
+    }
+  ]
+}

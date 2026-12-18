@@ -1,0 +1,25 @@
+{
+  "id": "crafting_station",
+  "name": "Crafting Station",
+  "name_de": "Fertigungsstation",
+  "name_de_verified": true,
+  "name_de_source": "live German client (2026-12-17)",
+  "category": "defense",
+  "footprint": [
+    3,
+    3
+  ],
+  "defense": null,
+  "source": "https://clashofclans.fandom.com/wiki/Crafting_Station",
+  "fetched_at": "2026-12-17",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 0,
+      "resource": "gold",
+      "build_time_seconds": 0,
+      "hitpoints": 1000,
+      "town_hall_required": 11
+    }
+  ]
+}

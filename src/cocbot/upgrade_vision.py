@@ -42,9 +42,15 @@ from cocbot.vision import TEMPLATES_DIR, Template, load_template, match_in_regio
 # Text and icons of the bar and the dialog: 1.0 where they are, below 0.6 elsewhere.
 TEXT_MIN_SCORE = 0.9
 TEXT_MAX_DIFF = 20.0
-# The banner is drawn over the map, whose texture shows through its outline.
-BANNER_MIN_SCORE = 0.85
-BANNER_MAX_DIFF = 25.0
+# Correlation of the banner's letter mask ("Wall (Lev"): 0.996..1.0 on the wall banners of
+# e07, e09 and e11; "Hall (Lev" of "Hero Hall (Level 6)" reaches 0.776 (e06), "Archer
+# Tower (Level 14)" 0.759 (e04).
+BANNER_MIN_SCORE = 0.8
+# So the W must start the text: left of it (rows of the letters, relative to the matched
+# template's corner) at most this share of letter pixels. 0.0 on the captured wall
+# banners, 0.45 on "Hero Hall" and "Archer Tower" (their letters run on to the left).
+BANNER_LEFT_GAP = Region(-20, 3, 21, 21)
+BANNER_LEFT_MAX_SHARE = 0.1
 HAMMER_MIN_SCORE = 0.85
 HAMMER_MAX_DIFF = 25.0
 ICON_MIN_SCORE = 0.85
@@ -76,14 +82,6 @@ MIN_WHITE_PIXELS = 30
 MAX_RED_PIXELS = 12
 # The confirm button is at least half green (s5x_12: 0.66, a village: 0.27 at most).
 MIN_GREEN_SHARE = 0.5
-# Grass at the deselect point: s5x_15 has hue 38..41 (OpenCV, 0..180), saturation 156,
-# channel deviation 20; buildings and the zoomed view are far off.
-GRASS_HUE = (30, 50)
-GRASS_MIN_SATURATION = 80
-GRASS_MIN_VALUE = 80
-GRASS_MAX_STD = 30.0
-GRASS_MIN_SHARE = 0.95
-GRASS_HALF = 20
 # "Upgrade Wall to" starts at x 378 on e08 ("Level 11?"); the title is centred, so another
 # level number moves it by half a digit. "Town Hall" would move it 50 pixels left.
 WALL_TITLE_X = (358, 398)
@@ -230,14 +228,48 @@ def blue_share(frame: Frame, region: Region) -> float:
     return float(((blue >= 150) & (blue >= red + 80) & (blue >= green + 30)).mean())
 
 
+def _text_mask(image: Frame) -> np.ndarray:
+    """1.0 where ``image`` has the cream colour of the banner's letters, else 0.0."""
+    pixels = image.astype(np.int16)
+    blue, green, red = pixels[:, :, 0], pixels[:, :, 1], pixels[:, :, 2]
+    cream = (green >= 210) & (red >= 220) & (blue >= 120) & (blue <= 220)
+    return cream.astype(np.float32)
+
+
+@cache
+def _banner_mask() -> np.ndarray:
+    return _text_mask(template("upgrade/wall_banner_en.png").image)
+
+
 def wall_banner(frame: Frame) -> Verdict:
-    """ "Wall (Lev" above the bar, with no word in front of it: a wall is selected."""
-    score, loc = _score(frame, template("upgrade/wall_banner_en.png"), BANNER_BAND, BANNER_MAX_DIFF)
+    """ "Wall (Level" above the bar: a wall is selected.
+
+    Only the letters are compared: the map shows through between them and differs from
+    wall to wall. The W must start the text: no letters directly left of it (see
+    BANNER_LEFT_GAP) and no word in front of it (``word_in_front``).
+    """
+    return find_banner(frame, BANNER_BAND)[0]
+
+
+def find_banner(frame: Frame, band: Region) -> tuple[Verdict, Point | None]:
+    """``wall_banner`` searched in ``band``, and the top-left corner of the matched
+    "Wall (Lev" in the frame (None when no banner is found)."""
+    crop = _text_mask(band.crop(frame))
+    if not crop.any():
+        return Verdict(False, "no wall banner", 0.0), None
+    result = cv2.matchTemplate(crop, _banner_mask(), cv2.TM_CCOEFF_NORMED)
+    result = np.nan_to_num(result, nan=0.0, posinf=0.0, neginf=0.0)
+    _, score, _, (x, y) = cv2.minMaxLoc(result)
     if score < BANNER_MIN_SCORE:
-        return Verdict(False, "no wall banner", score)
-    if word_in_front(frame, loc):
-        return Verdict(False, "a word in front of the banner", score)
-    return Verdict(True, "", score)
+        return Verdict(False, "no wall banner", score), None
+    corner = Point(band.x + int(x), band.y + int(y))
+    if word_in_front(frame, corner):
+        return Verdict(False, "a word in front of the banner", score), None
+    gap = BANNER_LEFT_GAP
+    left = crop[y + gap.y : y + gap.y + gap.h, max(x + gap.x, 0) : x + gap.x + gap.w]
+    if float(left.mean()) > BANNER_LEFT_MAX_SHARE:
+        return Verdict(False, "letters left of the wall banner's W", score), None
+    return Verdict(True, "", score), corner
 
 
 def word_in_front(frame: Frame, loc: Point) -> bool:
@@ -403,8 +435,8 @@ def dialog_verdict(
     """All checks of the wall upgrade dialog before its confirm may be tapped, in order:
     the title ("Upgrade Wall to" at its place, then "to Level"), "None" (no build time: a
     wall), the green "Confirm" and its green body, the icon of ``resource`` at its place
-    (coin, elixir drop), no gem, no blue (magic item) confirm, and a price that is read, at
-    most ``cost_cap`` and at most ``storage`` (of that resource)."""
+    (coin, elixir drop), no gem, no blue (magic item) confirm, and a price that is read,
+    at most ``cost_cap`` and at most ``storage`` (of that resource)."""
     if resource not in SUPPORTED_RESOURCES:
         return DialogVerdict(False, "resource")
     if not wall_title(frame):
@@ -433,7 +465,7 @@ def dialog_verdict(
 
 
 # The coin of the confirm, cut from s5x_12 at (928, 643); searched within 3 pixels. The
-# elixir drop is expected at the same place (not captured yet).
+# elixir drop and the dark elixir drop sit at the same place (17.12., e05).
 COIN_SPOT = Region(925, 640, 46, 51)
 
 
@@ -453,25 +485,3 @@ def confirm_icon_ok(frame: Frame, resource: str) -> bool:
 
 def single_confirm(frame: Frame) -> bool:
     return blue_share(frame, DIALOG_FORBIDDEN["blue_confirm"]) < MAX_BLUE_SHARE
-
-
-def is_grass(frame: Frame, point: Point) -> Verdict:
-    """A 40x40 patch of plain grass around ``point``: green hue, little variation."""
-    region = Region(point.x - GRASS_HALF, point.y - GRASS_HALF, 2 * GRASS_HALF, 2 * GRASS_HALF)
-    clipped = clip(region)
-    if clipped != region:
-        return Verdict(False, "the grass patch leaves the frame")
-    patch = np.ascontiguousarray(region.crop(frame))
-    hsv = cv2.cvtColor(patch, cv2.COLOR_BGR2HSV)
-    hue, sat, val = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
-    green = (
-        (hue >= GRASS_HUE[0])
-        & (hue <= GRASS_HUE[1])
-        & (sat >= GRASS_MIN_SATURATION)
-        & (val >= GRASS_MIN_VALUE)
-    )
-    share = float(green.mean())
-    spread = float(patch.reshape(-1, 3).std(axis=0).max())
-    if share < GRASS_MIN_SHARE or spread > GRASS_MAX_STD:
-        return Verdict(False, f"not plain grass (share {share:.2f}, spread {spread:.1f})", share)
-    return Verdict(True, "", share)

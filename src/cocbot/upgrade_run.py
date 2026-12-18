@@ -24,6 +24,17 @@ upgrade, attack.
 
 An ``upgrade_dialog`` the supervisor meets is closed through ``UpgradeTapper.dialog_close``
 (its budget: once per run); without ``--upgrade`` it gets no input at all.
+
+With ``[upgrade.menu] enabled`` a menu call (``upgrade_menu_run.MenuScheduler``, its own
+limits and accounting) comes first in a tick, under the same common gates (village,
+settled, no collect tap, not stopped, town hall level set). When it sent any input, the
+tick ends there (the next tick classifies and settles again before a wall call); when it
+sent nothing and offered nothing or skipped, the wall path runs in the same tick under its
+own rules: walls stay the sink. Its taps (``menu_*``) never count as wall upgrades or idle
+zooms, but a wall bought from the menu (``menu_walls``) does: it counts toward
+``max_upgrades`` and ``max_upgrades_per_hour``, and the menu may buy a wall only while
+they leave room. A screen other than the village after a menu call that sent input stops upgrading
+as after a wall call; a call that sent nothing does not look again.
 """
 
 import logging
@@ -45,6 +56,7 @@ from cocbot.supervisor import Handler, TickContext, format_event
 from cocbot.upgrade import GOES_ON, Upgrade, UpgradeResult, UpgradeStatus, WallCursor
 from cocbot.upgrade_config import wall_cost_cap
 from cocbot.upgrade_layout import UpgradeLayout, load_layout
+from cocbot.upgrade_menu_run import MenuScheduler, make_menu_scheduler
 from cocbot.upgrade_storage import storage_problem
 from cocbot.upgrade_vision import confirm_icon_exists
 from cocbot.village import VillageLayout, load_village_layout, read_resources
@@ -70,6 +82,7 @@ class Upgrader:
         *,
         cost_cap: int | None,
         close_dialog: DialogCloser | None = None,
+        menu: MenuScheduler | None = None,
     ) -> None:
         self._cfg = config.upgrade
         self._farm = config.farm
@@ -86,6 +99,9 @@ class Upgrader:
         # Skipped calls in a row that turned the wheel and tapped no wall.
         self.idle_zooms = 0
         self._waiting: str | None = None
+        # The builder menu (None: off, the wall path exactly as without it).
+        self.menu = menu
+        self._menu_waiting: str | None = None
 
     def wrap(self, village: Handler) -> Handler:
         def handle(ctx: TickContext) -> None:
@@ -95,6 +111,8 @@ class Upgrader:
         return handle
 
     def handle(self, ctx: TickContext) -> None:
+        if self.menu is not None and self._menu_step(ctx):
+            return
         why = self.not_now(ctx)
         if why is not None:
             if why != self._waiting:
@@ -106,6 +124,21 @@ class Upgrader:
 
     def not_now(self, ctx: TickContext) -> str | None:
         """Why no upgrade starts in this tick; None when one is due."""
+        why = self._common(ctx)
+        if why is not None:
+            return why
+        assert self._cost_cap is not None
+        cfg = self._cfg
+        if len(self.upgraded) >= cfg.max_upgrades:
+            return "run_limit"
+        if sum(1 for at in self.upgraded if ctx.now - at < HOUR_S) >= cfg.max_upgrades_per_hour:
+            return "hour_limit"
+        if self.started and ctx.now - self.started[-1] < cfg.min_interval_s:
+            return "interval"
+        return self._storage_wait(ctx)
+
+    def _common(self, ctx: TickContext) -> str | None:
+        """The gates of the wall path and the menu alike."""
         if ctx.classification.screen is not Screen.VILLAGE:
             return "not_village"
         if ctx.state.screen_age(ctx.now) < self._settle_s:
@@ -116,14 +149,52 @@ class Upgrader:
             return "stopped"
         if self._cost_cap is None:
             return "town_hall_unset"
+        return None
+
+    def _menu_step(self, ctx: TickContext) -> bool:
+        """A menu call when one is due; True when it used the tick (no wall call now)."""
+        assert self.menu is not None
+        why = self._common(ctx)
+        if why is None:
+            why = self.menu.not_now(ctx)
+        if why is not None:
+            if why != self._menu_waiting:
+                log.info(format_event("menu_wait", why=why))
+            self._menu_waiting = why
+            return False
+        self._menu_waiting = None
+        self.menu.walls = self._wall_room(ctx)
+        result = self.menu.step(ctx)
+        if result.kind == "wall" and "menu_confirm" in result.taps:
+            self.upgraded.append(ctx.now)
+        if "menu_confirm" in result.taps:
+            # Something was paid (or may have been): the counters are stale.
+            ctx.state.resources = replace(ctx.state.resources, **dict.fromkeys(STORAGE_NAMES, None))
+            ctx.state.resources_at = ctx.now
+        if not result.taps:
+            # No input sent: the tick's frame still holds, the walls may run on it.
+            return result.status not in (UpgradeStatus.NOTHING_ELIGIBLE, UpgradeStatus.SKIPPED)
+        # Input was sent: the next tick classifies and settles again before any wall call.
+        self._at_village(ctx, "the menu call")
+        return True
+
+    def _wall_room(self, ctx: TickContext) -> bool:
+        """The wall limits of the run and of the hour leave room for one more wall."""
         cfg = self._cfg
-        if len(self.upgraded) >= cfg.max_upgrades:
-            return "run_limit"
-        if sum(1 for at in self.upgraded if ctx.now - at < HOUR_S) >= cfg.max_upgrades_per_hour:
-            return "hour_limit"
-        if self.started and ctx.now - self.started[-1] < cfg.min_interval_s:
-            return "interval"
-        return self._storage_wait(ctx)
+        hour = sum(1 for at in self.upgraded if ctx.now - at < HOUR_S)
+        return len(self.upgraded) < cfg.max_upgrades and hour < cfg.max_upgrades_per_hour
+
+    def _at_village(self, ctx: TickContext, what: str) -> bool:
+        """Whether a fresh frame shows the village; stops upgrading when not."""
+        try:
+            screen = self._classifier.classify(ctx.device.screenshot()).screen
+        except BotError as exc:
+            self._stop(f"the village could not be verified: {' '.join(str(exc).split())}")
+            return False
+        if screen is not Screen.VILLAGE:
+            self._stop(f"the screen after {what} is {screen.value}, not the village")
+            return False
+        return True
 
     def _storage_wait(self, ctx: TickContext) -> str | None:
         """None when a configured resource is known, full and at least the cost cap;
@@ -179,13 +250,7 @@ class Upgrader:
                     f" (last: {result.reason or '-'})"
                 )
                 return
-        try:
-            screen = self._classifier.classify(ctx.device.screenshot()).screen
-        except BotError as exc:
-            self._stop(f"the village could not be verified: {' '.join(str(exc).split())}")
-            return
-        if screen is not Screen.VILLAGE:
-            self._stop(f"the screen after the upgrade is {screen.value}, not the village")
+        self._at_village(ctx, "the upgrade")
 
     def handle_dialog(self, ctx: TickContext) -> None:
         """Handler of ``upgrade_dialog`` in ``cocbot run --upgrade``: close it (budgeted)."""
@@ -307,6 +372,14 @@ def make_upgrader(
     """For ``cocbot run --upgrade``: every file is loaded and checked before the run."""
     files = load_upgrade_files(config, templates_dir)
     warn_missing_confirm_icons(config.upgrade.resources)
+    menu = make_menu_scheduler(
+        config,
+        classifier,
+        files,
+        sleep=sleep,
+        clock=clock,
+        capture=capture_saver(config.capture.dir),
+    )
     cursor = WallCursor(tuple(wall.name for wall in files.layout.walls))
     closes: list[bool] = []
 
@@ -326,4 +399,6 @@ def make_upgrader(
             closes.append(True)
         return sent
 
-    return Upgrader(config, start, classifier, cost_cap=files.cost_cap, close_dialog=close)
+    return Upgrader(
+        config, start, classifier, cost_cap=files.cost_cap, close_dialog=close, menu=menu
+    )

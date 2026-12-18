@@ -1,0 +1,113 @@
+{
+  "id": "pet_house",
+  "name": "Pet House",
+  "name_de": "Begleiterhaus",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Begleiterhaus",
+  "category": "army",
+  "footprint": [
+    3,
+    3
+  ],
+  "defense": null,
+  "source": "https://clashofclans.fandom.com/wiki/Pet_House",
+  "fetched_at": "2026-12-17",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 3000000,
+      "resource": "elixir",
+      "build_time_seconds": 86400,
+      "hitpoints": 700,
+      "town_hall_required": 14
+    },
+    {
+      "level": 2,
+      "cost": 4000000,
+      "resource": "elixir",
+      "build_time_seconds": 172800,
+      "hitpoints": 800,
+      "town_hall_required": 14
+    },
+    {
+      "level": 3,
+      "cost": 5000000,
+      "resource": "elixir",
+      "build_time_seconds": 259200,
+      "hitpoints": 900,
+      "town_hall_required": 14
+    },
+    {
+      "level": 4,
+      "cost": 6000000,
+      "resource": "elixir",
+      "build_time_seconds": 302400,
+      "hitpoints": 1000,
+      "town_hall_required": 14
+    },
+    {
+      "level": 5,
+      "cost": 7000000,
+      "resource": "elixir",
+      "build_time_seconds": 345600,
+      "hitpoints": 1050,
+      "town_hall_required": 15
+    },
+    {
+      "level": 6,
+      "cost": 8000000,
+      "resource": "elixir",
+      "build_time_seconds": 388800,
+      "hitpoints": 1100,
+      "town_hall_required": 15
+    },
+    {
+      "level": 7,
+      "cost": 9000000,
+      "resource": "elixir",
+      "build_time_seconds": 432000,
+      "hitpoints": 1150,
+      "town_hall_required": 15
+    },
+    {
+      "level": 8,
+      "cost": 10000000,
+      "resource": "elixir",
+      "build_time_seconds": 475200,
+      "hitpoints": 1200,
+      "town_hall_required": 15
+    },
+    {
+      "level": 9,
+      "cost": 11000000,
+      "resource": "elixir",
+      "build_time_seconds": 518400,
+      "hitpoints": 1250,
+      "town_hall_required": 16
+    },
+    {
+      "level": 10,
+      "cost": 12000000,
+      "resource": "elixir",
+      "build_time_seconds": 604800,
+      "hitpoints": 1300,
+      "town_hall_required": 16
+    },
+    {
+      "level": 11,
+      "cost": 15000000,
+      "resource": "elixir",
+      "build_time_seconds": 691200,
+      "hitpoints": 1350,
+      "town_hall_required": 17
+    },
+    {
+      "level": 12,
+      "cost": 23000000,
+      "resource": "elixir",
+      "build_time_seconds": 1080000,
+      "hitpoints": 1400,
+      "town_hall_required": 18
+    }
+  ]
+}

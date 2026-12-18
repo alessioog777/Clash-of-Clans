@@ -1,0 +1,310 @@
+"""Which row of the builder menu to upgrade: a simple, swappable priority. Pure.
+
+``UpgradeChooser.choose(snapshot) -> MenuDecision`` is the whole interface; the flow
+knows nothing else, so the richer engine of ``cocplan`` can take this one's place.
+``PriorityChooser`` ranks the rows by ``config/upgrade_priority.toml`` (``load_priority``)
+and takes the first row that may be bought now:
+
+* only a complete list (read to its proven end); a free builder (a wall needs none);
+* a row of the town hall whose level is not the configured one + 1 stops everything
+  (``disable``: the menu path waits for the configuration to change);
+* a candidate is an idle row (busy and locked proven False) whose name the game data
+  knows, of a group of the table (walls: only with menu_walls, after every group;
+  heroes: only with heroes and fewer busy-or-unknown hero rows than heroes_max_busy (a
+  busy row whose name is not read counts as a hero: the upgrades in progress at the top
+  of the list may be a hero's);
+  "New": only with new_buildings, FREE only with new_free), with a price that is
+  exactly the game data's price of its level (``upgrade_menu_caps``) and fits in its
+  storage above the reserve;
+* the town hall only by ``town_hall_problem`` (``upgrade_priority_th``);
+* a wall row (``_wall``): after every other row, the LOWEST level first; its price is
+  exactly the game data's price of its badge, a level the town hall allows
+  (``wall_cost_cap``); it is paid from the fullest of ``wall_resources`` (gold, elixir:
+  ``[upgrade] resources``) that holds the price above its reserve and is at least
+  ``wall_min_fill`` full (``farm.full_fraction``); the decision names it (``pay``).
+"""
+
+import tomllib
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Protocol
+
+from cocbot.errors import UpgradeConfigError
+from cocbot.upgrade_config import wall_cost_cap
+from cocbot.upgrade_menu_caps import FREE, PAID, CapTable, price_problem
+from cocbot.upgrade_menu_config import MenuConfig
+from cocbot.upgrade_menu_snapshot import MenuRow, MenuSnapshot
+from cocbot.upgrade_priority_th import town_hall_problem
+
+NEW, HEROES = "new", "heroes"
+# What a wall from the menu may be paid with (its row shows the coin).
+WALL_PAY = ("gold", "elixir")
+# Ids that belong to no group: they have rules of their own.
+NEVER_IN_GROUPS = frozenset({"wall", "town_hall"})
+
+
+@dataclass(frozen=True)
+class PriorityTable:
+    groups: tuple[str, ...]
+    members: Mapping[str, tuple[str, ...]]
+
+    def rank(self, kind: str, item_id: str) -> tuple[int, int] | None:
+        """(group position, position in the group) of a row; None: in no group."""
+        for position, group in enumerate(self.groups):
+            if (group == NEW) != (kind == "new"):
+                continue
+            if item_id in self.members[group]:
+                return position, self.members[group].index(item_id)
+        return None
+
+
+@dataclass(frozen=True)
+class MenuDecision:
+    """The row to upgrade (its index in the snapshot) or None, and why; ``rejected``
+    gives every other row's reason, ``disable`` stops the menu path for the run."""
+
+    index: int | None
+    item: str | None
+    reason: str
+    rejected: tuple[tuple[int, str], ...] = ()
+    disable: bool = False
+    # The resource that pays (None: the row's own; a wall: gold or elixir).
+    pay: str | None = None
+
+
+class UpgradeChooser(Protocol):
+    def choose(self, snapshot: MenuSnapshot) -> MenuDecision: ...
+
+
+def _maybe_busy_hero(row: MenuRow) -> bool:
+    """A hero row not proven idle, or a busy row that may be a hero's (name unread)."""
+    if row.kind == "hero":
+        return row.busy is not False
+    return row.kind == "unknown" and row.busy is True
+
+
+def _fail(path: Path, message: str) -> UpgradeConfigError:
+    return UpgradeConfigError(f"{path}: {message}")
+
+
+def parse_priority(data: Mapping[str, object], caps: CapTable, path: Path) -> PriorityTable:
+    """The table of already-parsed TOML ``data``; every id is checked against ``caps``."""
+    if set(data) != {"groups", "group"}:
+        raise _fail(path, "must have exactly the keys groups and group")
+    groups, table = data["groups"], data["group"]
+    if not isinstance(groups, list) or not groups or any(type(g) is not str for g in groups):
+        raise _fail(path, "groups: must be a non-empty list of group names")
+    if not isinstance(table, Mapping):
+        raise _fail(path, "group: must be a table")
+    if len(set(groups)) != len(groups) or set(groups) != set(table):
+        raise _fail(path, "groups: must name every group of [group] exactly once")
+    members: dict[str, tuple[str, ...]] = {}
+    seen: dict[str, str] = {}
+    for group in groups:
+        ids = table[group]
+        if not isinstance(ids, list) or not ids or any(type(i) is not str for i in ids):
+            raise _fail(path, f"group.{group}: must be a non-empty list of ids")
+        if len(set(ids)) != len(ids):
+            raise _fail(path, f"group.{group}: an id stands twice")
+        for item_id in ids:
+            collection = caps.collection(item_id)
+            if collection is None:
+                raise _fail(path, f"group.{group}: unknown id {item_id!r}")
+            if item_id in NEVER_IN_GROUPS:
+                raise _fail(path, f"group.{group}: {item_id!r} belongs to no group")
+            if (collection == "hero") != (group == HEROES):
+                raise _fail(path, f"group.{group}: heroes only in {HEROES!r} ({item_id!r})")
+            if group != NEW and item_id in seen:
+                raise _fail(path, f"group.{group}: {item_id!r} is in {seen[item_id]!r} too")
+            if group != NEW:
+                seen[item_id] = group
+        members[group] = tuple(ids)
+    return PriorityTable(tuple(groups), members)
+
+
+def load_priority(path: Path, caps: CapTable) -> PriorityTable:
+    try:
+        with path.open("rb") as handle:
+            data = tomllib.load(handle)
+    except OSError as exc:
+        raise _fail(path, f"cannot be read: {exc}") from exc
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
+        raise _fail(path, f"invalid TOML: {exc}") from exc
+    return parse_priority(data, caps, path)
+
+
+class PriorityChooser:
+    def __init__(
+        self,
+        table: PriorityTable,
+        cfg: MenuConfig,
+        caps: CapTable,
+        *,
+        wall_resources: tuple[str, ...] = ("gold",),
+        wall_min_fill: float = 0.0,
+    ) -> None:
+        self._table = table
+        self._cfg = cfg
+        self._caps = caps
+        self._wall_pay = tuple(name for name in wall_resources if name in WALL_PAY)
+        self._wall_min_fill = wall_min_fill
+
+    def choose(self, snapshot: MenuSnapshot) -> MenuDecision:
+        if not snapshot.complete:
+            return MenuDecision(None, None, "the list was not read to its end")
+        halls = [i for i, row in enumerate(snapshot.rows) if row.kind == "town_hall"]
+        if len(halls) > 1:
+            return MenuDecision(None, None, "more than one town hall row")
+        for index in halls:
+            level = snapshot.rows[index].target_level
+            if level is not None and level != snapshot.town_hall_level + 1:
+                return MenuDecision(
+                    None,
+                    None,
+                    f"menu_th_mismatch: the list offers town hall level {level}, the "
+                    f"configured level is {snapshot.town_hall_level}",
+                    disable=True,
+                )
+        idle = snapshot.free_builders is not None and snapshot.free_builders >= 1
+        hero_busy = sum(1 for row in snapshot.rows if _maybe_busy_hero(row))
+        ranked: list[tuple[tuple[float, ...], int, str, str | None]] = []
+        rejected: list[tuple[int, str]] = []
+        for index, row in enumerate(snapshot.rows):
+            if row.kind == "town_hall":
+                continue
+            if row.kind == "wall" and self._cfg.menu_walls:
+                key, item, why, pay = self._wall(row, index, snapshot)
+            elif not idle:
+                key, item, why, pay = None, None, "no free builder", None
+            else:
+                (key, item, why), pay = self._candidate(row, index, snapshot, hero_busy), None
+            if why:
+                rejected.append((index, why))
+            else:
+                assert key is not None and item is not None
+                ranked.append((key, index, item, pay))
+        for index in halls:
+            why = town_hall_problem(snapshot, index, self._cfg, self._caps)
+            if not why:
+                return MenuDecision(index, "town_hall", "town hall", tuple(rejected))
+            rejected.append((index, why))
+        rejected.sort()
+        if not ranked:
+            why = "nothing eligible" if idle else "no free builder"
+            return MenuDecision(None, None, why, tuple(rejected))
+        key, index, item, pay = min(ranked)
+        others = tuple(
+            sorted(rejected + [(i, "lower priority") for _, i, _, _ in ranked if i != index])
+        )
+        group = self._group_of(snapshot.rows[index], int(key[0]))
+        return MenuDecision(index, item, f"priority {group}/{item}", others, pay=pay)
+
+    def _group_of(self, row: MenuRow, position: int) -> str:
+        return "walls" if position >= len(self._table.groups) else self._table.groups[position]
+
+    def _candidate(
+        self, row: MenuRow, index: int, snapshot: MenuSnapshot, hero_busy: int
+    ) -> tuple[tuple[float, ...] | None, str | None, str]:
+        """(rank key, game data id, "") of a candidate; (None, None, why) otherwise."""
+        cfg = self._cfg
+        none: tuple[None, None] = (None, None)
+        if row.kind not in ("building", "hero", "new", "wall"):
+            return *none, row.kind
+        if row.kind == "wall" and not cfg.menu_walls:
+            return *none, "walls_off"
+        if row.kind == "hero" and not cfg.heroes:
+            return *none, "heroes_off"
+        if row.kind == "hero" and hero_busy >= cfg.heroes_max_busy:
+            return *none, "heroes_busy"
+        if row.kind == "new" and not cfg.new_buildings:
+            return *none, "new_off"
+        item = self._caps.resolve(row.name)
+        if item is None:
+            return *none, "not_in_game_data"
+        if row.kind == "wall":
+            rank: tuple[int, int] | None = (len(self._table.groups), 0)
+        else:
+            rank = self._table.rank(row.kind, item)
+        if rank is None:
+            return *none, "not_in_priority"
+        if row.busy is not False or row.locked is not False:
+            return *none, "busy"
+        if row.resource == FREE and not (row.kind == "new" and cfg.new_free):
+            return *none, "free_off"
+        if row.resource not in (*PAID, FREE):
+            return *none, f"resource_{row.resource}"
+        if row.target_level is None:
+            return *none, "no_level"
+        why = price_problem(
+            self._caps, item, row.target_level, row.price, row.resource, snapshot.event_discount
+        )
+        if why:
+            return *none, why
+        fill = 0.0
+        if row.resource != FREE:
+            assert row.price is not None
+            held = snapshot.resources.get(row.resource)
+            if held is None:
+                return *none, "storage_unknown"
+            if row.price > held - cfg.reserve(row.resource):
+                return *none, "too_expensive"
+            capacity = snapshot.storage_caps.get(row.resource)
+            fill = held / capacity if capacity else 0.0
+        return (rank[0], rank[1], -fill, row.price or 0, index), item, ""
+
+    def _wall(
+        self, row: MenuRow, index: int, snapshot: MenuSnapshot
+    ) -> tuple[tuple[float, ...] | None, str | None, str, str | None]:
+        """(rank key, "wall", "", the resource that pays) of a wall row that may be
+        bought now; (None, None, why, None) otherwise."""
+        none: tuple[None, None] = (None, None)
+        item = self._caps.resolve(row.name)
+        if item is None:
+            return *none, "not_in_game_data", None
+        if row.busy is not False or row.locked is not False:
+            return *none, "busy", None
+        if row.resource != "gold" or row.price is None:
+            return *none, f"resource_{row.resource}", None
+        if row.target_level is None:
+            return *none, "no_level", None
+        why = price_problem(
+            self._caps, item, row.target_level, row.price, row.resource, snapshot.event_discount
+        )
+        if why:
+            return *none, why, None
+        try:
+            allowed = wall_cost_cap(snapshot.town_hall_level)
+        except UpgradeConfigError:
+            return *none, "town_hall_unset", None
+        cost = self._caps.cost(item, row.target_level)
+        if cost is None or cost[0] > allowed:
+            return *none, "wall_over_town_hall", None
+        fills: list[tuple[float, int, str]] = []
+        unknown = False
+        for order, name in enumerate(self._wall_pay):
+            held, capacity = snapshot.resources.get(name), snapshot.storage_caps.get(name)
+            if held is None or not capacity:
+                unknown = True
+                continue
+            fill = held / capacity
+            if row.price <= held - self._cfg.reserve(name) and fill >= self._wall_min_fill:
+                fills.append((-fill, order, name))
+        if not fills:
+            return *none, "storage_unknown" if unknown else "too_expensive", None
+        fill, _, pay = min(fills)
+        key = (len(self._table.groups), row.target_level, fill, row.price, index)
+        return key, item, "", pay
+
+
+def too_expensive(snapshot: MenuSnapshot | None, decision: MenuDecision | None) -> dict[str, int]:
+    """The cheapest price of each resource among the rows that were too expensive, when
+    nothing was chosen (the list is worth reading again once a storage holds it)."""
+    cheapest: dict[str, int] = {}
+    if snapshot is None or decision is None or decision.index is not None:
+        return cheapest
+    for index, why in decision.rejected:
+        row = snapshot.rows[index]
+        if why == "too_expensive" and row.price is not None:
+            cheapest[row.resource] = min(row.price, cheapest.get(row.resource, row.price))
+    return cheapest

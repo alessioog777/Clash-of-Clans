@@ -1,0 +1,329 @@
+"""The builder menu in ``cocbot run --upgrade``: when a menu call starts, its own limits
+and accounting beside the wall path, when it stops, and the switches that refuse."""
+
+import logging
+from dataclasses import replace
+
+import frames
+import pytest
+from fakes import FakeDevice
+from test_upgrade_run import Calls, Screens, cfg
+
+from cocbot.errors import ScreenshotError
+from cocbot.state import GameState, Resources, Screen
+from cocbot.supervisor import TickContext
+from cocbot.upgrade import UpgradeResult, UpgradeStatus
+from cocbot.upgrade_menu_run import (
+    INCOMPLETE_RETRY_S,
+    MenuScheduler,
+    implemented,
+    make_menu_scheduler,
+)
+from cocbot.upgrade_result import MenuResult
+from cocbot.upgrade_run import Upgrader, load_upgrade_files, make_upgrader
+from cocbot.vision import Classification
+
+FULL = 14_000_000
+PRIORITY = frames.REPO_ROOT / "config" / "upgrade_priority.toml"
+BOUGHT = ("menu_open", "menu_page", "menu_entry", "menu_confirm", "menu_x", "menu_deselect")
+DONE = MenuResult(UpgradeStatus.DONE, item="cannon", price=5, spent=5, taps=BOUGHT, complete=True)
+NOTHING = MenuResult(UpgradeStatus.NOTHING_ELIGIBLE, taps=("menu_open", "menu_x"), complete=True)
+
+
+class MenuCalls:
+    def __init__(self, *results) -> None:
+        self.results = list(results) or [DONE]
+        self.devices: list[object] = []
+        self.walls: list[bool] = []
+
+    def __call__(self, device, walls) -> MenuResult:
+        item = self.results[min(len(self.devices), len(self.results) - 1)]
+        self.devices.append(device)
+        self.walls.append(walls)
+        if isinstance(item, BaseException):
+            raise item
+        return item
+
+
+def menu_cfg(config, **menu):
+    return replace(
+        config.upgrade.menu, **{"enabled": True, "decide_only": False, "menu_retry_s": 3600, **menu}
+    )
+
+
+class Rig:
+    def __init__(self, window_config, *results, screens=None, walls=None, **menu):
+        config = cfg(window_config)
+        self.menu_calls = MenuCalls(*results)
+        self.walls = walls or Calls()
+        self.scheduler = MenuScheduler(menu_cfg(config, **menu), self.menu_calls, min_interval_s=60)
+        self.state = GameState(resources=Resources(gold=FULL))
+        self.device = FakeDevice([frames.village_frame(1)], frames.SIZE)
+        self.upgrader = Upgrader(
+            config, self.walls, screens or Screens(), cost_cap=1_500_000, menu=self.scheduler
+        )
+
+    def tick(self, now, screen=Screen.VILLAGE):
+        if self.state.screen_since is None or self.state.screen is not screen:
+            self.state.update_screen(screen, 1.0, now - 10.0)
+        self.state.update_screen(screen, 1.0, now)
+        ctx = TickContext(
+            self.device,
+            None,
+            self.state,
+            frames.village_frame(1),
+            Classification(screen, 1.0, ()),
+            now,
+        )
+        self.upgrader.handle(ctx)
+
+    def refill(self):
+        self.state.resources = Resources(gold=FULL)
+
+
+@pytest.fixture
+def logs(caplog, monkeypatch):
+    monkeypatch.setattr(logging.getLogger("cocbot"), "propagate", True)
+    caplog.set_level(logging.INFO, logger="cocbot.upgrade")
+    return caplog
+
+
+def test_a_purchase_uses_the_tick_and_forgets_the_storages(window_config):
+    rig = Rig(window_config)
+    rig.tick(100.0)
+    assert len(rig.menu_calls.devices) == 1 and rig.walls.devices == []
+    assert rig.state.resources.gold is None
+    assert (rig.scheduler.purchases, rig.scheduler.verified) == ([100.0], [100.0])
+    # The menu's taps are no wall upgrades.
+    assert rig.upgrader.upgraded == [] and rig.upgrader.idle_zooms == 0
+
+
+def test_a_menu_call_that_sent_input_ends_the_tick_and_the_walls_run_next(window_config):
+    rig = Rig(window_config, NOTHING)
+    rig.tick(100.0)
+    # The menu opened and closed: no wall call on the stale frame, no settle bypass.
+    assert len(rig.menu_calls.devices) == 1 and rig.walls.devices == []
+    assert rig.scheduler.purchases == [] and rig.upgrader.stopped is None
+    rig.tick(110.0)
+    assert len(rig.menu_calls.devices) == 1 and len(rig.walls.devices) == 1
+
+
+def test_a_menu_call_that_sent_nothing_lets_the_walls_run_without_a_second_look(window_config):
+    quiet = MenuResult(UpgradeStatus.SKIPPED, reason="village dimmed")
+    screens = Screens(Screen.POPUP)
+    rig = Rig(window_config, quiet, screens=screens)
+    rig.tick(100.0)
+    # No input was sent: a passing popup on a fresh frame must not stop the walls before
+    # their call; the only look is the wall call's own one afterwards.
+    assert len(rig.menu_calls.devices) == 1 and len(rig.walls.devices) == 1
+    assert screens.calls == 1 and "the menu call" not in (rig.upgrader.stopped or "")
+
+
+def test_a_decision_without_purchase_lets_the_walls_run_next_and_waits_the_retry(window_config):
+    decided = MenuResult(UpgradeStatus.SKIPPED, decided=True, complete=True, taps=("menu_open",))
+    rig = Rig(window_config, decided, menu_retry_s=3600)
+    rig.tick(100.0)
+    assert rig.walls.devices == []
+    rig.tick(110.0)
+    assert len(rig.walls.devices) == 1
+    rig.refill()
+    rig.tick(1000.0)
+    assert len(rig.menu_calls.devices) == 1  # menu_retry
+    rig.tick(100.0 + 3600)
+    assert len(rig.menu_calls.devices) == 2
+
+
+def test_the_run_and_hour_limits_count_confirms(window_config, logs):
+    rig = Rig(window_config, menu_max_total=2, menu_max_per_hour=3)
+    for now in (100.0, 200.0, 300.0):
+        rig.tick(now)
+    assert len(rig.menu_calls.devices) == 2
+    assert "menu_wait why=menu_run_limit" in logs.text
+    rig = Rig(window_config, menu_max_total=2, menu_max_per_hour=1)
+    rig.tick(100.0)
+    rig.tick(200.0)
+    assert len(rig.menu_calls.devices) == 1 and "why=menu_hour_limit" in logs.text
+    rig.tick(100.0 + 3600)
+    assert len(rig.menu_calls.devices) == 2
+
+
+def test_the_interval_between_menu_calls(window_config):
+    rig = Rig(window_config, MenuResult(UpgradeStatus.SKIPPED, reason="no free builder"))
+    rig.tick(100.0)
+    rig.tick(130.0)
+    assert len(rig.menu_calls.devices) == 1
+    rig.tick(161.0)
+    assert len(rig.menu_calls.devices) == 2
+
+
+def test_an_incomplete_list_is_read_again_sooner_and_a_full_storage_reopens(window_config):
+    incomplete = replace(NOTHING, complete=False)
+    rig = Rig(window_config, incomplete, NOTHING, menu_retry_s=21600)
+    rig.tick(100.0)
+    rig.tick(100.0 + INCOMPLETE_RETRY_S)
+    assert len(rig.menu_calls.devices) == 2
+    # The second list found the queen too expensive: more dark elixir reopens it at once.
+    rig.scheduler._reopen = {"dark_elixir": 41_000}
+    rig.state.resources = Resources(gold=FULL, dark_elixir=40_000)
+    rig.tick(100.0 + INCOMPLETE_RETRY_S + 100)
+    assert len(rig.menu_calls.devices) == 2
+    rig.state.resources = Resources(gold=FULL, dark_elixir=41_000)
+    rig.tick(100.0 + INCOMPLETE_RETRY_S + 200)
+    assert len(rig.menu_calls.devices) == 3
+
+
+def test_the_cheapest_too_expensive_price_is_kept_for_the_reopen(window_config):
+    result = replace(NOTHING, cheapest={"gold": 5_000_000})
+    rig = Rig(window_config, result)
+    rig.tick(100.0)
+    assert rig.scheduler._reopen == {"gold": 5_000_000}
+
+
+@pytest.mark.parametrize(
+    "status",
+    [
+        UpgradeStatus.STOP_SUPERVISED,
+        UpgradeStatus.UNVERIFIED,
+        UpgradeStatus.ABORTED,
+        UpgradeStatus.NOT_HOME,
+        UpgradeStatus.STUCK,
+    ],
+)
+def test_a_call_that_went_wrong_stops_the_menu_and_not_the_walls(window_config, logs, status):
+    taps = ("menu_open", "menu_confirm") if status is UpgradeStatus.UNVERIFIED else ("menu_open",)
+    rig = Rig(window_config, MenuResult(status, reason="x", taps=taps))
+    rig.tick(100.0)
+    assert rig.scheduler.stopped is not None and "menu_stopped" in logs.text
+    assert rig.walls.devices == []  # this tick was the menu's
+    rig.refill()
+    rig.tick(1000.0)
+    assert len(rig.menu_calls.devices) == 1 and len(rig.walls.devices) == 1
+    assert rig.upgrader.stopped is None
+
+
+def test_a_disabling_decision_and_a_dry_run_end_the_menu(window_config):
+    rig = Rig(
+        window_config, MenuResult(UpgradeStatus.SKIPPED, reason="menu_th_mismatch", disable=True)
+    )
+    rig.tick(100.0)
+    assert rig.scheduler.stopped == "menu_th_mismatch"
+    rig = Rig(window_config, MenuResult(UpgradeStatus.DRY_RUN, taps=("menu_open",)))
+    rig.tick(100.0)
+    assert rig.scheduler.stopped == "dry run" and rig.walls.devices == []
+
+
+def test_another_screen_after_the_menu_stops_all_upgrading(window_config):
+    rig = Rig(window_config, NOTHING, screens=Screens(Screen.BUILDER_MENU))
+    rig.tick(100.0)
+    assert rig.upgrader.stopped is not None and "builder_menu" in rig.upgrader.stopped
+    assert rig.walls.devices == []
+    rig = Rig(window_config, NOTHING)
+    rig.device = FakeDevice([ScreenshotError("gone")], frames.SIZE)
+    rig.tick(100.0)
+    assert rig.upgrader.stopped is not None and rig.walls.devices == []
+
+
+def test_the_common_gates_hold_the_menu_too(window_config):
+    rig = Rig(window_config)
+    rig.tick(100.0, Screen.POPUP)
+    rig.upgrader.stopped = "x"
+    rig.tick(200.0)
+    assert rig.menu_calls.devices == []
+
+
+def test_wall_results_still_count_idle_zooms_with_the_menu_on(window_config):
+    zoomed = UpgradeResult(UpgradeStatus.SKIPPED, reason="view", taps=("zoom",) * 4)
+    rig = Rig(window_config, NOTHING, walls=Calls(zoomed), menu_retry_s=3600)
+    for now in (100.0, 200.0, 300.0, 400.0):
+        rig.refill()
+        rig.tick(now)
+    assert len(rig.menu_calls.devices) == 1 and rig.upgrader.idle_zooms == 3
+    assert rig.upgrader.stopped is not None
+
+
+# -- configuration -----------------------------------------------------------------------
+
+
+def test_off_by_default_and_safe_defaults(window_config):
+    menu = window_config.upgrade.menu
+    assert (menu.enabled, menu.decide_only, menu.menu_max_total, menu.supervised) == (
+        False,
+        True,
+        2,
+        False,
+    )
+    assert not (menu.new_buildings or menu.new_free or menu.menu_walls or menu.town_hall)
+    files = load_upgrade_files(cfg(window_config))
+    assert make_menu_scheduler(cfg(window_config), Screens(), files) is None
+    assert make_upgrader(cfg(window_config), frames.shipped_classifier()).menu is None
+
+
+def test_an_enabled_menu_loads_its_priority_before_the_run(window_config):
+    config = cfg(window_config)
+    menu = replace(config.upgrade.menu, enabled=True, priority_file=PRIORITY)
+    config = replace(config, upgrade=replace(config.upgrade, menu=menu))
+    upgrader = make_upgrader(config, frames.shipped_classifier())
+    assert isinstance(upgrader.menu, MenuScheduler)
+    broken = replace(menu, priority_file=PRIORITY.with_name("missing.toml"))
+    with pytest.raises(Exception, match="missing.toml"):
+        make_upgrader(
+            replace(config, upgrade=replace(config.upgrade, menu=broken)),
+            frames.shipped_classifier(),
+        )
+
+
+def test_the_features_not_built_yet_are_switched_off_with_a_warning(window_config, logs):
+    # Walls from the menu are built: menu_walls stays as configured.
+    menu = replace(
+        window_config.upgrade.menu,
+        new_buildings=True,
+        new_free=True,
+        menu_walls=True,
+        town_hall=True,
+        town_hall_max_price=1,
+        supervised=True,
+    )
+    off = implemented(menu)
+    assert not (off.new_buildings or off.new_free or off.town_hall) and off.menu_walls
+    assert logs.text.count("menu_not_implemented") == 3
+    assert implemented(window_config.upgrade.menu) is window_config.upgrade.menu
+
+
+def test_without_the_menu_a_tick_is_exactly_the_wall_path(window_config):
+    config = cfg(window_config)
+    walls = Calls()
+    upgrader = Upgrader(config, walls, Screens(), cost_cap=1_500_000)
+    assert upgrader.menu is None
+    state = GameState(resources=Resources(gold=FULL))
+    state.update_screen(Screen.VILLAGE, 1.0, 90.0)
+    state.update_screen(Screen.VILLAGE, 1.0, 100.0)
+    device = FakeDevice([frames.village_frame(1)], frames.SIZE)
+    upgrader.handle(
+        TickContext(
+            device,
+            None,
+            state,
+            frames.village_frame(1),
+            Classification(Screen.VILLAGE, 1.0, ()),
+            100.0,
+        )
+    )
+    assert len(walls.devices) == 1 and device.actions == [("screenshot",)]
+
+
+def test_a_wall_from_the_menu_counts_as_a_wall_and_respects_the_wall_limits(window_config):
+    wall = replace(DONE, item="wall", kind="wall")
+    rig = Rig(window_config, wall, menu_max_total=2, menu_max_per_hour=3)
+    rig.upgrader._cfg = replace(rig.upgrader._cfg, max_upgrades_per_hour=1)
+    rig.tick(100.0)
+    # The menu bought a wall: it counts toward the wall limits (and the menu's own).
+    assert rig.upgrader.upgraded == [100.0] and rig.scheduler.purchases == [100.0]
+    assert rig.menu_calls.walls == [True]
+    rig.refill()
+    rig.tick(200.0)
+    # The wall hour limit is reached: the next menu call may not buy a wall.
+    assert rig.menu_calls.walls == [True, False]
+    # A building from the menu never counts as a wall.
+    rig = Rig(window_config)
+    rig.tick(100.0)
+    assert rig.upgrader.upgraded == [] and rig.menu_calls.walls == [True]

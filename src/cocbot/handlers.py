@@ -2,7 +2,7 @@
 
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Protocol
 
@@ -180,13 +180,16 @@ def build_registry(
     templates_dir: Path = TEMPLATES_DIR,
     farm: Callable[[Handler], Handler] | None = None,
     upgrade: UpgradeHook | None = None,
+    closers: Mapping[Screen, Handler] | None = None,
 ) -> HandlerRegistry:
     """The handlers of ``cocbot run``: one per screen the bot acts on or waits at.
 
     ``farm`` (``cocbot run --attack``, see ``farm.make_farm``) wraps the village handler;
     ``upgrade`` (``cocbot run --upgrade``, see ``upgrade_run.make_upgrader``) wraps it
     inside the farm (chores, upgrade, attack) and closes a stray upgrade dialog. Without it
-    nothing acts on ``upgrade_dialog``.
+    nothing acts on ``upgrade_dialog``. ``closers`` (``upgrade_menu_close.StrayCloser``)
+    close a stray builder menu, placement or town-hall popup; without them nothing acts on
+    those screens.
     """
     registry = HandlerRegistry()
     registry.register(Screen.UNKNOWN, handle_unknown)
@@ -204,4 +207,6 @@ def build_registry(
         village = upgrade.wrap(village)
         registry.register(Screen.UPGRADE_DIALOG, upgrade.handle_dialog)
     registry.register(Screen.VILLAGE, village if farm is None else farm(village))
+    for screen, handler in (closers or {}).items():
+        registry.register(screen, handler)
     return registry

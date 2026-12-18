@@ -1,6 +1,9 @@
 {
   "id": "archer_tower",
   "name": "Archer Tower",
+  "name_de": "Bogenschützenturm",
+  "name_de_verified": true,
+  "name_de_source": "live German client (2026-12-17)",
   "category": "defense",
   "footprint": [
     3,
@@ -15,7 +18,7 @@
     "attack_speed_seconds": 0.5
   },
   "source": "https://clashofclans.fandom.com/wiki/Archer_Tower/Home_Village",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-17",
   "levels": [
     {
       "level": 1,
@@ -169,6 +172,42 @@
       "hitpoints": 1390,
       "town_hall_required": 12,
       "dps": 100.0
+    },
+    {
+      "level": 18,
+      "cost": 2000000,
+      "resource": "gold",
+      "build_time_seconds": 86400,
+      "hitpoints": 1510,
+      "town_hall_required": 13,
+      "dps": 110.0
+    },
+    {
+      "level": 19,
+      "cost": 2200000,
+      "resource": "gold",
+      "build_time_seconds": 108000,
+      "hitpoints": 1600,
+      "town_hall_required": 13,
+      "dps": 120.0
+    },
+    {
+      "level": 20,
+      "cost": 3000000,
+      "resource": "gold",
+      "build_time_seconds": 129600,
+      "hitpoints": 1700,
+      "town_hall_required": 14,
+      "dps": 135.0
+    },
+    {
+      "level": 21,
+      "cost": 4000000,
+      "resource": "gold",
+      "build_time_seconds": 172800,
+      "hitpoints": 1800,
+      "town_hall_required": 15,
+      "dps": 145.0
     }
   ]
 }

@@ -18,9 +18,14 @@ dialog crops (e08: wall, e03: archer tower) are English.
 
 The gold and elixir values are written into the last pixels of a frame (``read_storage``
 reads them back): no two committed counter strips differ by a wall's price. The elixir
-button of the bar leads to ``elixir_dialog``: the English dialog e08 with a synthetic drop
-painted over the confirm's coin (no English elixir dialog was captured); ``drop_template``
-cuts that drop as a stand-in for ``upgrade/confirm_drop.png``.
+button of the bar leads to ``elixir_dialog``: the recorded dialog with a synthetic drop
+painted over the confirm's coin (no elixir dialog was captured); ``drop_template`` cuts
+that drop as a stand-in for ``upgrade/confirm_drop.png``.
+
+The bars were recorded in the German game; their banner ("Mauer (Level 10)") is covered
+with the English one of ``captures/en`` e07 (``banner_e07``: "Wall (Level 10)" over the
+map, a gold bubble on its last letters as recorded), at the place of the old banner. The
+dialog crops (e08: wall, e03: archer tower) are English.
 """
 
 import shutil
@@ -166,13 +171,27 @@ def at(view: str, point: Point) -> Point:
     return fit.map(point)
 
 
+# Lower parts recorded in the German game (a wall at its town hall's last level, the live
+# elixir dialog): their texts are covered with the English ones of e08 at the same place.
+GERMAN_LOWERS = ("dialog_lower_hall13", "dialog_lower_elixir")
+# Inside a lower crop: "Upgrade time" and "None", and the row of the "Confirm" label.
+LOWER_TIME = (slice(110, 185), slice(430, 580))
+LOWER_LABEL = (slice(105, 133), slice(210, 417))
+
+
 def dialog(seed: int = 0, *, lower: str = "dialog_lower_e08", title: str = "title_e08") -> Frame:
     """The wall upgrade dialog over the village (the HUD counters are hidden by it)."""
     frame = village_frame(seed)
     frame[20:110, 1000:1200] = (60, 60, 60)
     put(frame, data(f"upgrade/{title}.png"), Point(60, 28))
     put(frame, template("upgrade/dialog_close_x.png"), Point(1083, 30))
-    put(frame, data(f"upgrade/{lower}.png"), Point(555, 505))
+    part = data(f"upgrade/{lower}.png")
+    if lower in GERMAN_LOWERS:
+        english = data("upgrade/dialog_lower_e08.png")
+        part = part.copy()
+        for area in (LOWER_TIME, LOWER_LABEL):
+            part[area] = english[area]
+    put(frame, part, Point(555, 505))
     return frame
 
 

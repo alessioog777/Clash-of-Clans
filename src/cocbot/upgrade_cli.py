@@ -1,5 +1,6 @@
-"""The command ``cocbot upgrade``: one wall upgrade with gold or elixir, or ``--read`` a
-saved frame."""
+"""The command ``cocbot upgrade``: one wall upgrade with gold or elixir, ``--read`` a
+saved frame, ``--read-menu`` saved frames of the builder menu, or ``--menu`` one call
+of the builder-menu routine (``--decide-only``: read and decide, never buy)."""
 
 import argparse
 import contextlib
@@ -15,6 +16,7 @@ from cocbot.handlers import DryRunDevice
 from cocbot.screencap import decode_frame
 from cocbot.upgrade import GOES_ON, UpgradeStatus
 from cocbot.upgrade_layout import BUILDER_STRIP, SUPPORTED_RESOURCES
+from cocbot.upgrade_menu_cli import format_result, read_menu_files, run_menu_once
 from cocbot.upgrade_run import (
     UpgradeFiles,
     load_upgrade_files,
@@ -57,6 +59,25 @@ def add_parsers(commands: argparse._SubParsersAction) -> None:
         type=Path,
         metavar="IMAGE",
         help="print the checks of a saved frame (view, banner, bar, dialog); sends nothing",
+    )
+    upgrade.add_argument(
+        "--read-menu",
+        type=Path,
+        nargs="+",
+        metavar="IMAGE",
+        help="print the rows of saved builder-menu frames and their union; sends nothing",
+    )
+    upgrade.add_argument(
+        "--menu",
+        action="store_true",
+        help="one upgrade chosen from the builder menu (buys only with [upgrade.menu]"
+        " enabled = true and decide_only = false; otherwise it still opens, scrolls and"
+        " closes the menu on the device, deciding only)",
+    )
+    upgrade.add_argument(
+        "--decide-only",
+        action="store_true",
+        help="with --menu: read the list, log the decision and close the menu; buy nothing",
     )
 
 
@@ -128,6 +149,10 @@ def cmd_upgrade(
     sleep: Callable[[float], None],
     clock: Callable[[], float],
 ) -> int:
+    read_menu = getattr(args, "read_menu", None)
+    if read_menu:
+        print("\n".join(read_menu_files(read_menu, config.size, classifier)))
+        return 0
     files = load_upgrade_files(config)
     if args.read is not None:
         try:
@@ -141,6 +166,13 @@ def cmd_upgrade(
         raise UpgradeConfigError(
             "upgrade.town_hall_level: must be set (1..20) before cocbot upgrade can run"
         )
+    menu = getattr(args, "menu", False)
+    if getattr(args, "decide_only", False) and not menu:
+        raise InputError("--decide-only: only with --menu")
+    if menu and (args.wall is not None or getattr(args, "resource", None)):
+        raise InputError("--menu: --wall and --resource are for the wall path")
+    if menu:
+        return _menu(args, config, classifier, files, connect, locked, sleep, clock)
     if args.wall is not None:
         try:
             files.layout.wall(args.wall)
@@ -175,3 +207,34 @@ def cmd_upgrade(
             failed = result.status not in _FINE
             print(result.reason, file=sys.stderr if failed else sys.stdout)
     return 0 if result.status in _FINE else EXIT_UPGRADE_FAILED
+
+
+def _menu(
+    args: argparse.Namespace,
+    config: Config,
+    classifier: ScreenClassifier,
+    files: UpgradeFiles,
+    connect: Callable[[], object],
+    locked: Callable[[str], contextlib.AbstractContextManager],
+    sleep: Callable[[float], None],
+    clock: Callable[[], float],
+) -> int:
+    if not classifier.has_definitions:
+        raise VisionError(f"no screen definitions for {config.size} frames: nothing can be tapped")
+    result = run_menu_once(
+        config,
+        classifier,
+        files,
+        connect,
+        locked,
+        decide_only=args.decide_only,
+        dry_run=args.dry_run,
+        sleep=sleep,
+        clock=clock,
+    )
+    fine = result.status in _FINE
+    with contextlib.suppress(OSError):
+        print(format_result(result))
+        if result.reason:
+            print(result.reason, file=sys.stdout if fine else sys.stderr)
+    return 0 if fine else EXIT_UPGRADE_FAILED

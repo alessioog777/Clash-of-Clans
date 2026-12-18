@@ -10,14 +10,14 @@ from cocbot.geometry import Point, Region
 from cocbot.glyphs import read_fraction, read_green_number
 from cocbot.state import Screen
 from cocbot.upgrade_layout import BUILDER_STRIP, PRICE_STRIP
-from cocbot.upgrade_view import VIEW_SAME_PX, VIEW_SCALES, ViewFit, view_fit
+from cocbot.upgrade_view import VIEW_SAME_PX, VIEW_SCALES, ViewFit, is_grass, view_fit
 from cocbot.upgrade_vision import (
+    BANNER_MIN_SCORE,
     body_color,
     dialog_verdict,
     eligible_button,
     find_bar_buttons,
     hall_required,
-    is_grass,
     selection,
     wall_banner,
 )
@@ -51,7 +51,14 @@ def test_a_builder_strip_with_its_digits_shifted_apart_reads_nothing():
 
 
 @pytest.mark.parametrize(
-    ("lower", "price"), [("dialog_lower_e08", 250_000), ("dialog_lower_e03", 650_000)]
+    ("lower", "price"),
+    [
+        ("dialog_lower_e08", 250_000),
+        ("dialog_lower_e03", 650_000),
+        # A narrow "1" and a price as wide as seven digits.
+        ("dialog_lower_d_prince", 21_000),
+        ("dialog_lower_d_warden", 3_700_000),
+    ],
 )
 def test_the_green_price_of_the_confirm_is_read(lower, price):
     assert read_green_number(rig.dialog(lower=lower), PRICE_STRIP) == price
@@ -161,6 +168,27 @@ def test_the_live_level_12_wall_bar_is_a_wall():
     assert selection(frame) == "wall"
 
 
+def test_the_wall_banner_over_other_map_is_seen():
+    # The letters alone decide: other map behind them changes nothing.
+    noisy = rig.home(seed=7)
+    rig.put_bar(noisy, "bar_s5x10", Point(280, 515))
+    assert wall_banner(noisy).ok
+    assert selection(noisy) == "wall"
+
+
+@pytest.mark.parametrize("banner", ["banner_e04_tower", "banner_e06_hall"])
+def test_the_banner_of_another_building_is_no_wall(banner):
+    # Captured: "Archer Tower (Level 14)" (e04) and "Hero Hall (Level 6)" (e06); "Hall (Lev"
+    # is the closest any banner came to "Wall (Lev" (0.776).
+    for seed in (0, 7):
+        frame = rig.home(seed=seed)
+        frames.put(frame, frames.data(f"upgrade/{banner}.png"), Point(300, 514))
+        verdict = wall_banner(frame)
+        assert not verdict.ok
+        assert verdict.score < BANNER_MIN_SCORE
+        assert selection(frame) != "wall"
+
+
 def test_a_banner_without_its_letters_is_no_wall():
     frame = rig.selected()
     band = frame[512:562, 200:1000]
@@ -266,7 +294,7 @@ def test_a_dialog_with_build_time_and_a_magic_item_confirm_is_refused():
 def test_a_blue_confirm_beside_the_green_one_is_refused():
     frame = rig.dialog()
     lower = frames.data("upgrade/dialog_lower_e03.png")
-    # The blue "Hammer des Bauens" confirm of s5x_17, at its place in the s5x_12 dialog.
+    # The blue "Hammer of Building" confirm of e03, at its place in the e08 dialog.
     frame[605:700, 558:753] = lower[100:195, 3:198]
     verdict = dialog_verdict(frame, "gold", cost_cap=CAP, storage=rig.CAPACITY)
     assert verdict.reason == "blue_confirm"
@@ -343,10 +371,11 @@ def test_the_view_probes_on_the_recorded_frames_when_the_captures_are_there():
 
 
 def test_the_dialog_of_a_wall_at_its_town_halls_last_level_is_recognised():
-    # Live 17.12.: the red hint box (town hall level 13 needed), grey confirm. No English
-    # one was captured: the German text is wiped, "Confirm" (greyed) and the time box of
-    # e08 are put in. The check is by colour only.
+    # Live 17.12.: the red hint box (town hall level 13 needed), grey confirm. The check
+    # is by colour only: the pre-made English lower and the German one with its texts
+    # covered by the rig are both recognised.
     assert hall_required(rig.dialog(lower="dialog_lower_hall13_en"))
+    assert hall_required(rig.dialog(lower="dialog_lower_hall13"))
     assert not hall_required(rig.dialog())
     assert not hall_required(rig.dialog(lower="dialog_lower_e03", title="title_e03"))
     verdict = dialog_verdict(

@@ -250,6 +250,10 @@ class _Section:
                 raise self._fail(key, "must contain only non-empty strings")
         return tuple(value)
 
+    def table(self, key: str, cls: type) -> "_Section":
+        """The nested table ``key``, read with the keys of ``cls``."""
+        return _Section(f"{self._name}.{key}", self._table[key], cls, self._root)
+
 
 def _parse_bot(section: _Section) -> BotConfig:
     backend = section.string("backend")
@@ -487,10 +491,8 @@ def load_config(config_path: Path | None = None, *, root: Path | None = None) ->
     """
     root = root if root is not None else find_root()
     data = _read_toml(root / "config" / "default.toml")
-    if config_path is not None:
-        data = _deep_merge(data, _read_toml(Path(config_path)))
-    else:
-        local = root / "config" / "local.toml"
-        if local.is_file():
-            data = _deep_merge(data, _read_toml(local))
+    local = root / "config" / "local.toml"
+    override = Path(config_path) if config_path is not None else local
+    if config_path is not None or local.is_file():
+        data = _deep_merge(data, _read_toml(override))
     return parse_config(data, root)

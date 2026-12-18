@@ -40,6 +40,7 @@ from cocbot.troops_cli import cmd_troops
 from cocbot.unknown_dump import unknown_dump_for
 from cocbot.upgrade_cli import add_parsers as add_upgrade_parsers
 from cocbot.upgrade_cli import cmd_upgrade
+from cocbot.upgrade_menu_close import StrayCloser
 from cocbot.upgrade_run import make_upgrader
 from cocbot.village import VillageLayout, format_resources, load_village_layout, read_resources
 from cocbot.vision import TEMPLATES_DIR, ScreenClassifier, load_screens
@@ -200,7 +201,10 @@ def _cmd_run(
     classifier = _build_classifier(config)
     farm = make_farm(config, classifier, sleep=sleep, clock=clock) if args.attack else None
     upgrade = make_upgrader(config, classifier, sleep=sleep, clock=clock) if args.upgrade else None
-    extra = {} if upgrade is None else {"upgrade": upgrade}  # without it: built as before
+    extra: dict[str, object] = {} if upgrade is None else {"upgrade": upgrade}
+    if upgrade is not None and upgrade.menu is not None:
+        # The builder menu is on: a menu, placement or popup it left open is closed.
+        extra["closers"] = StrayCloser(classifier, clock).handlers()
     registry = build_registry(config, classifier, sleep=sleep, farm=farm, **extra)
     session = session_factory()
     if args.dry_run:

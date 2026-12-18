@@ -35,7 +35,7 @@ FORBIDDEN: Mapping[str, Region] = {
     "bauen_shop": Region(1060, 615, 140, 135),
     # The builder and apprentice counters right above it (open the builder list).
     "builder_counters": Region(1060, 555, 140, 65),
-    # The free offer button.
+    # The free offer button of the shop.
     "gratis": Region(1085, 325, 115, 100),
     # The gem counter and its green plus buttons (shop).
     "gem_and_plus": Region(995, 135, 205, 95),
@@ -50,11 +50,11 @@ FORBIDDEN: Mapping[str, Region] = {
 DIALOG_FORBIDDEN: Mapping[str, Region] = {
     # The gold pass banner: may lead to the gold pass shop.
     "goldpass_banner": Region(558, 512, 582, 90),
-    # "Confirm / Hammer of Building": spends a magic item (seen on a list-entry dialog).
+    # "Confirm" with the "Hammer of Building": spends a magic item (a list-entry dialog).
     "blue_confirm": Region(558, 605, 195, 95),
 }
-# The red "Hinweis! Du musst dein Rathaus auf Level N verbessern!" box of a wall level the
-# town hall does not allow yet (its "Los" button lies in "goldpass_banner" above).
+# The red hint box of a wall level the town hall does not allow yet (the town hall must
+# be upgraded first; its button lies in "goldpass_banner" above).
 HALL_HINT_BOX = Region(560, 515, 578, 85)
 # The green resource confirm of the dialog and the one point of it that is tapped.
 CONFIRM_AREA = Region(765, 610, 207, 88)
@@ -66,12 +66,13 @@ BAR_ROW = Region(120, 550, 960, 110)
 BANNER_BAND = Region(200, 512, 800, 50)
 # The green price above the crossed-out old price of the dialog's confirm. Every captured
 # dialog showed such a discount; an undiscounted price is not read (price_unreadable).
-PRICE_STRIP = Region(790, 638, 120, 26)
+# From the button's left edge to the icon (COIN_SPOT): "3 700 000" (d_warden) fits.
+PRICE_STRIP = Region(770, 638, 155, 26)
 # "Upgrade time" and the time below it ("None" for walls).
 TIME_BOX = Region(985, 615, 150, 75)
 # The title line of the dialog ("Upgrade Wall to Level 11?").
 TITLE_BAND = Region(60, 28, 1020, 50)
-# The builder counter "F/T" above the hammer button (read, never tapped).
+# The builder counter "F/T" above the "Build" button (read, never tapped).
 BUILDER_STRIP = Region(1072, 594, 52, 26)
 # Where a gem may hide in the dialog's lower right part.
 DIALOG_GEM_AREA = Region(555, 600, 585, 105)

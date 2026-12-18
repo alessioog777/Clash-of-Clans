@@ -34,8 +34,6 @@ An unknown screen anywhere gets no input: a capture is saved and the call ends a
 import logging
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
-from enum import StrEnum
 
 import numpy as np
 
@@ -56,10 +54,19 @@ from cocbot.upgrade_layout import (
     ZOOM_TEST_NOTCHES,
     UpgradeLayout,
 )
+from cocbot.upgrade_result import GOES_ON, UpgradeResult, UpgradeStatus
 from cocbot.upgrade_storage import StorageChoice, choose_storage
 from cocbot.upgrade_tap import ANY, KEY_INTERVAL_S, NOTHING, TOO_SOON, WALL, UpgradeTapper
 from cocbot.upgrade_vision import dialog_verdict, hall_required, selection, wall_banner
 from cocbot.vision import ScreenClassifier
+
+__all__ = [
+    "GOES_ON",
+    "Upgrade",
+    "UpgradeResult",
+    "UpgradeStatus",
+    "WallCursor",
+]
 
 log = logging.getLogger("cocbot.upgrade")
 
@@ -79,31 +86,6 @@ ZOOM_SEQUENCE = (ZOOM_OUT_NOTCHES, ZOOM_IN_NOTCHES, ZOOM_TEST_NOTCHES, ZOOM_TEST
 StorageReader = Callable[[Frame, str], int | None]
 # Saves a frame the routine did not expect (``label`` names the moment).
 Capture = Callable[[Frame, str], None]
-
-
-class UpgradeStatus(StrEnum):
-    DONE = "done"
-    SKIPPED = "skipped"
-    DRY_RUN = "dry_run"
-    ABORTED = "aborted"
-    STUCK = "stuck"
-    UNVERIFIED = "unverified"
-    NOT_HOME = "not_home"
-
-
-# Outcomes after which upgrading may go on (also the exit code 0 ones, with dry_run).
-GOES_ON = frozenset({UpgradeStatus.DONE, UpgradeStatus.SKIPPED})
-
-
-@dataclass(frozen=True)
-class UpgradeResult:
-    status: UpgradeStatus
-    resource: str = "gold"
-    price: int | None = None
-    spent: int = 0
-    wall: str | None = None
-    reason: str = ""
-    taps: tuple[str, ...] = ()
 
 
 class _Stuck(Exception):

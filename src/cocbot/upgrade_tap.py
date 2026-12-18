@@ -38,7 +38,7 @@ from cocbot.upgrade_layout import (
     check_point,
     map_point_problem,
 )
-from cocbot.upgrade_view import ViewFit, view_fit
+from cocbot.upgrade_view import ViewFit, is_grass, view_fit
 from cocbot.upgrade_vision import (
     GEM_LIMIT,
     BarButton,
@@ -48,7 +48,6 @@ from cocbot.upgrade_vision import (
     eligible_button,
     find_bar_buttons,
     gem_anywhere,
-    is_grass,
     selection,
     single_confirm,
 )
@@ -235,15 +234,16 @@ class UpgradeTapper:
 
     # -- the targets -----------------------------------------------------------------
 
-    def zoom(self, notches: int) -> Outcome:
-        """Turn the wheel by ``notches`` over the plain village (any zoom)."""
+    def zoom(self, notches: int, *, selected: str = NOTHING) -> Outcome:
+        """Turn the wheel by ``notches`` over the plain village (any zoom) with
+        ``selected`` selected (the builder menu leaves its building selected)."""
         if notches not in ZOOM_NOTCHES:
             raise UpgradeError(f"zoom: {notches} notches is not a turn of the zoom-out")
         point = check_point("zoom", ZOOM_POINT)
-        why = self.home(self.shot(), selected=NOTHING, view=False)
+        why = self.home(self.shot(), selected=selected, view=False)
         if why:
             return Outcome(False, why)
-        why = self.home(self.shot(), selected=NOTHING, view=False)
+        why = self.home(self.shot(), selected=selected, view=False)
         if why:
             return self._withheld("zoom", why)
         return self._send("zoom", f"{notches:+d}", point, Screen.VILLAGE)

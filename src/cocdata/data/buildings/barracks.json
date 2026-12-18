@@ -1,13 +1,17 @@
 {
   "id": "barracks",
   "name": "Barracks",
+  "name_de": "Kaserne",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Kaserne",
   "category": "army",
   "footprint": [
     3,
     3
   ],
+  "defense": null,
   "source": "https://clashofclans.fandom.com/wiki/Barracks",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-17",
   "levels": [
     {
       "level": 1,
@@ -120,6 +124,46 @@
       "build_time_seconds": 518400,
       "hitpoints": 1050,
       "town_hall_required": 12
+    },
+    {
+      "level": 15,
+      "cost": 9000000,
+      "resource": "elixir",
+      "build_time_seconds": 604800,
+      "hitpoints": 1150,
+      "town_hall_required": 13
+    },
+    {
+      "level": 16,
+      "cost": 11000000,
+      "resource": "elixir",
+      "build_time_seconds": 648000,
+      "hitpoints": 1250,
+      "town_hall_required": 14
+    },
+    {
+      "level": 17,
+      "cost": 12600000,
+      "resource": "elixir",
+      "build_time_seconds": 691200,
+      "hitpoints": 1350,
+      "town_hall_required": 15
+    },
+    {
+      "level": 18,
+      "cost": 15000000,
+      "resource": "elixir",
+      "build_time_seconds": 777600,
+      "hitpoints": 1450,
+      "town_hall_required": 16
+    },
+    {
+      "level": 19,
+      "cost": 18000000,
+      "resource": "elixir",
+      "build_time_seconds": 907200,
+      "hitpoints": 1520,
+      "town_hall_required": 17
     }
   ]
 }
