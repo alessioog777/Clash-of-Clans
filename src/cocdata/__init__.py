@@ -1,4 +1,4 @@
-"""Validated Clash of Clans Home Village game data tables and loader."""
+"""Validated Clash of Clans Home Village and Builder Base game data tables and loaders."""
 
 from cocdata._army_validation import (
     validate_army_meta,
@@ -23,6 +23,37 @@ from cocdata.army_models import (
     SpellKind,
     SpellLevel,
     SpellType,
+)
+from cocdata.builder_base_loader import (
+    DEFAULT_BUILDER_BASE_DATA_DIR,
+    load_builder_base_data,
+    load_builder_buildings,
+    load_builder_hall_limits,
+    load_builder_heroes,
+    load_builder_traps,
+    load_builder_troops,
+)
+from cocdata.builder_base_models import (
+    BuilderBaseData,
+    BuilderBuildingCategory,
+    BuilderBuildingLevel,
+    BuilderBuildingType,
+    BuilderHallLimits,
+    BuilderHeroLevel,
+    BuilderHeroType,
+    BuilderResourceType,
+    BuilderTrapLevel,
+    BuilderTrapType,
+    BuilderTroopLevel,
+    BuilderTroopType,
+)
+from cocdata.builder_base_validation import (
+    validate_builder_building,
+    validate_builder_hall_limits,
+    validate_builder_hero,
+    validate_builder_trap,
+    validate_builder_troop,
+    validate_unique_builder_german_names,
 )
 from cocdata.loader import (
     DEFAULT_DATA_DIR,
@@ -58,6 +89,15 @@ from cocdata.models import (
     TroopLevel,
     TroopType,
 )
+from cocdata.names import (
+    DEFAULT_NAMES_EN_PATH,
+    NameEntry,
+    display_name,
+    id_for_name,
+    load_names_en,
+    name_entry,
+    normalize_english_name,
+)
 from cocdata.validation import (
     DataValidationError,
     validate_building,
@@ -69,10 +109,24 @@ from cocdata.validation import (
 )
 
 __all__ = [
+    "DEFAULT_BUILDER_BASE_DATA_DIR",
     "DEFAULT_DATA_DIR",
+    "DEFAULT_NAMES_EN_PATH",
     "ArmyMetaCatalog",
     "ArmyMetaComposition",
     "ArmyPurpose",
+    "BuilderBaseData",
+    "BuilderBuildingCategory",
+    "BuilderBuildingLevel",
+    "BuilderBuildingType",
+    "BuilderHallLimits",
+    "BuilderHeroLevel",
+    "BuilderHeroType",
+    "BuilderResourceType",
+    "BuilderTrapLevel",
+    "BuilderTrapType",
+    "BuilderTroopLevel",
+    "BuilderTroopType",
     "BuildingCategory",
     "BuildingLevel",
     "BuildingLimit",
@@ -87,6 +141,7 @@ __all__ = [
     "HeroEquipmentType",
     "HeroLevel",
     "HeroType",
+    "NameEntry",
     "PetLevel",
     "PetType",
     "ResourceType",
@@ -103,18 +158,34 @@ __all__ = [
     "TroopKind",
     "TroopLevel",
     "TroopType",
+    "display_name",
+    "id_for_name",
     "load_army_meta",
+    "load_builder_base_data",
+    "load_builder_buildings",
+    "load_builder_hall_limits",
+    "load_builder_heroes",
+    "load_builder_traps",
+    "load_builder_troops",
     "load_buildings",
     "load_game_data",
     "load_hero_equipment",
     "load_heroes",
+    "load_names_en",
     "load_pets",
     "load_siege_machines",
     "load_spells",
     "load_town_hall_limits",
     "load_traps",
     "load_troops",
+    "name_entry",
+    "normalize_english_name",
     "validate_army_meta",
+    "validate_builder_building",
+    "validate_builder_hall_limits",
+    "validate_builder_hero",
+    "validate_builder_trap",
+    "validate_builder_troop",
     "validate_building",
     "validate_hero",
     "validate_hero_equipment",
@@ -125,5 +196,6 @@ __all__ = [
     "validate_town_hall_limits",
     "validate_trap",
     "validate_troop",
+    "validate_unique_builder_german_names",
     "validate_unique_german_names",
 ]

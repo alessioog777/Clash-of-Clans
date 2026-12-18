@@ -1,0 +1,106 @@
+{
+  "id": "air_bombs",
+  "name": "Air Bombs",
+  "name_de": "Luftbomben",
+  "name_de_verified": true,
+  "category": "defense",
+  "footprint": [
+    3,
+    3
+  ],
+  "source": "https://clashofclans.fandom.com/wiki/Air_Bombs/Builder_Base",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 300000,
+      "resource": "builder_gold",
+      "build_time_seconds": 21600,
+      "hitpoints": 1000,
+      "builder_hall_required": 4,
+      "dps": 90.0
+    },
+    {
+      "level": 2,
+      "cost": 320000,
+      "resource": "builder_gold",
+      "build_time_seconds": 43200,
+      "hitpoints": 1100,
+      "builder_hall_required": 4,
+      "dps": 99.0
+    },
+    {
+      "level": 3,
+      "cost": 340000,
+      "resource": "builder_gold",
+      "build_time_seconds": 86400,
+      "hitpoints": 1250,
+      "builder_hall_required": 4,
+      "dps": 109.0
+    },
+    {
+      "level": 4,
+      "cost": 360000,
+      "resource": "builder_gold",
+      "build_time_seconds": 172800,
+      "hitpoints": 1400,
+      "builder_hall_required": 4,
+      "dps": 119.0
+    },
+    {
+      "level": 5,
+      "cost": 1200000,
+      "resource": "builder_gold",
+      "build_time_seconds": 259200,
+      "hitpoints": 1600,
+      "builder_hall_required": 5,
+      "dps": 131.0
+    },
+    {
+      "level": 6,
+      "cost": 1500000,
+      "resource": "builder_gold",
+      "build_time_seconds": 432000,
+      "hitpoints": 1850,
+      "builder_hall_required": 6,
+      "dps": 145.0
+    },
+    {
+      "level": 7,
+      "cost": 2400000,
+      "resource": "builder_gold",
+      "build_time_seconds": 604800,
+      "hitpoints": 2100,
+      "builder_hall_required": 7,
+      "dps": 159.0
+    },
+    {
+      "level": 8,
+      "cost": 3400000,
+      "resource": "builder_gold",
+      "build_time_seconds": 691200,
+      "hitpoints": 2350,
+      "builder_hall_required": 8,
+      "dps": 175.0
+    },
+    {
+      "level": 9,
+      "cost": 4400000,
+      "resource": "builder_gold",
+      "build_time_seconds": 864000,
+      "hitpoints": 2600,
+      "builder_hall_required": 9,
+      "dps": 193.0
+    },
+    {
+      "level": 10,
+      "cost": 5400000,
+      "resource": "builder_gold",
+      "build_time_seconds": 1036800,
+      "hitpoints": 2900,
+      "builder_hall_required": 10,
+      "dps": 212.0
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Luftbomben"
+}

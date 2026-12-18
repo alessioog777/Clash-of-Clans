@@ -1,0 +1,3756 @@
+{
+  "schema_version": 1,
+  "language": "en",
+  "fetched_at": "2026-12-18",
+  "source": "https://clashofclans.fandom.com/wiki/Clash_of_Clans_Wiki",
+  "width_model": "Proportional uppercase Latin units (narrow I/1/./apostrophe/- = 0.5, space = 0.45, wide M/W = 1.35, standard = 1.0); exact char_count and letter_count also stored.",
+  "entities": [
+    {
+      "id": "action_figure",
+      "display_name": "Action Figure",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "ACTION FIGURE",
+      "char_count": 13,
+      "letter_count": 12,
+      "uppercase_width_units": 11.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Action_Figure"
+      ]
+    },
+    {
+      "id": "air_bomb",
+      "display_name": "Air Bomb",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "trap",
+      "uppercase": "AIR BOMB",
+      "char_count": 8,
+      "letter_count": 7,
+      "uppercase_width_units": 7.3,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Air_Bomb"
+      ]
+    },
+    {
+      "id": "air_bombs",
+      "display_name": "Air Bombs",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "AIR BOMBS",
+      "char_count": 9,
+      "letter_count": 8,
+      "uppercase_width_units": 8.3,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Air_Bombs/Builder_Base"
+      ]
+    },
+    {
+      "id": "air_defense",
+      "display_name": "Air Defense",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "AIR DEFENSE",
+      "char_count": 11,
+      "letter_count": 10,
+      "uppercase_width_units": 9.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Air_Defense/Home_Village"
+      ]
+    },
+    {
+      "id": "air_sweeper",
+      "display_name": "Air Sweeper",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "AIR SWEEPER",
+      "char_count": 11,
+      "letter_count": 10,
+      "uppercase_width_units": 10.3,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Air_Sweeper"
+      ]
+    },
+    {
+      "id": "angry_jelly",
+      "display_name": "Angry Jelly",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "pet",
+      "uppercase": "ANGRY JELLY",
+      "char_count": 11,
+      "letter_count": 10,
+      "uppercase_width_units": 10.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Angry_Jelly"
+      ]
+    },
+    {
+      "id": "angry_spell",
+      "display_name": "Angry Spell",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "spell",
+      "uppercase": "ANGRY SPELL",
+      "char_count": 11,
+      "letter_count": 10,
+      "uppercase_width_units": 10.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Angry_Spell"
+      ]
+    },
+    {
+      "id": "apprentice_warden",
+      "display_name": "Apprentice Warden",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "APPRENTICE WARDEN",
+      "char_count": 17,
+      "letter_count": 16,
+      "uppercase_width_units": 16.3,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Apprentice_Warden"
+      ]
+    },
+    {
+      "id": "archer",
+      "display_name": "Archer",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "ARCHER",
+      "char_count": 6,
+      "letter_count": 6,
+      "uppercase_width_units": 6.0,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Archer"
+      ]
+    },
+    {
+      "id": "archer_puppet",
+      "display_name": "Archer Puppet",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "ARCHER PUPPET",
+      "char_count": 13,
+      "letter_count": 12,
+      "uppercase_width_units": 12.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Archer_Puppet"
+      ]
+    },
+    {
+      "id": "archer_queen",
+      "display_name": "Archer Queen",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero",
+      "uppercase": "ARCHER QUEEN",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 11.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Archer_Queen"
+      ]
+    },
+    {
+      "id": "archer_tower",
+      "display_name": "Archer Tower",
+      "aliases": [],
+      "villages": [
+        "home_village",
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "ARCHER TOWER",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 11.8,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Archer_Tower/Home_Village",
+        "https://clashofclans.fandom.com/wiki/Archer_Tower/Builder_Base"
+      ]
+    },
+    {
+      "id": "army_camp",
+      "display_name": "Army Camp",
+      "aliases": [],
+      "villages": [
+        "home_village",
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "ARMY CAMP",
+      "char_count": 9,
+      "letter_count": 8,
+      "uppercase_width_units": 9.15,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Army_Camp/Home_Village",
+        "https://clashofclans.fandom.com/wiki/Army_Camp/Builder_Base"
+      ]
+    },
+    {
+      "id": "baby_dragon",
+      "display_name": "Baby Dragon",
+      "aliases": [],
+      "villages": [
+        "home_village",
+        "builder_base"
+      ],
+      "category": "troop",
+      "uppercase": "BABY DRAGON",
+      "char_count": 11,
+      "letter_count": 10,
+      "uppercase_width_units": 10.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Baby_Dragon/Home_Village",
+        "https://clashofclans.fandom.com/wiki/Baby_Dragon/Builder_Base"
+      ]
+    },
+    {
+      "id": "balloon",
+      "display_name": "Balloon",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "BALLOON",
+      "char_count": 7,
+      "letter_count": 7,
+      "uppercase_width_units": 7.0,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Balloon"
+      ]
+    },
+    {
+      "id": "barbarian",
+      "display_name": "Barbarian",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "BARBARIAN",
+      "char_count": 9,
+      "letter_count": 9,
+      "uppercase_width_units": 8.5,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Barbarian/Home_Village"
+      ]
+    },
+    {
+      "id": "barbarian_king",
+      "display_name": "Barbarian King",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero",
+      "uppercase": "BARBARIAN KING",
+      "char_count": 14,
+      "letter_count": 13,
+      "uppercase_width_units": 12.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Barbarian_King"
+      ]
+    },
+    {
+      "id": "barbarian_puppet",
+      "display_name": "Barbarian Puppet",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "BARBARIAN PUPPET",
+      "char_count": 16,
+      "letter_count": 15,
+      "uppercase_width_units": 14.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Barbarian_Puppet"
+      ]
+    },
+    {
+      "id": "barracks",
+      "display_name": "Barracks",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "BARRACKS",
+      "char_count": 8,
+      "letter_count": 8,
+      "uppercase_width_units": 8.0,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Barracks"
+      ]
+    },
+    {
+      "id": "bat_spell",
+      "display_name": "Bat Spell",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "spell",
+      "uppercase": "BAT SPELL",
+      "char_count": 9,
+      "letter_count": 8,
+      "uppercase_width_units": 8.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Bat_Spell"
+      ]
+    },
+    {
+      "id": "battle_blimp",
+      "display_name": "Battle Blimp",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "siege_machine",
+      "uppercase": "BATTLE BLIMP",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 11.3,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Battle_Blimp"
+      ]
+    },
+    {
+      "id": "battle_copter",
+      "display_name": "Battle Copter",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "hero",
+      "uppercase": "BATTLE COPTER",
+      "char_count": 13,
+      "letter_count": 12,
+      "uppercase_width_units": 12.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Battle_Copter"
+      ]
+    },
+    {
+      "id": "battle_copter_altar",
+      "display_name": "Battle Copter Altar",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "BATTLE COPTER ALTAR",
+      "char_count": 19,
+      "letter_count": 17,
+      "uppercase_width_units": 17.9,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Battle_Copter_Altar"
+      ]
+    },
+    {
+      "id": "battle_drill",
+      "display_name": "Battle Drill",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "siege_machine",
+      "uppercase": "BATTLE DRILL",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 10.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Battle_Drill"
+      ]
+    },
+    {
+      "id": "battle_machine",
+      "display_name": "Battle Machine",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "hero",
+      "uppercase": "BATTLE MACHINE",
+      "char_count": 14,
+      "letter_count": 13,
+      "uppercase_width_units": 13.3,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Battle_Machine"
+      ]
+    },
+    {
+      "id": "battle_machine_altar",
+      "display_name": "Battle Machine Altar",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "BATTLE MACHINE ALTAR",
+      "char_count": 20,
+      "letter_count": 18,
+      "uppercase_width_units": 18.75,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Battle_Machine_Altar"
+      ]
+    },
+    {
+      "id": "beta_minion",
+      "display_name": "Beta Minion",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "troop",
+      "uppercase": "BETA MINION",
+      "char_count": 11,
+      "letter_count": 10,
+      "uppercase_width_units": 9.8,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Beta_Minion"
+      ]
+    },
+    {
+      "id": "blacksmith",
+      "display_name": "Blacksmith",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "BLACKSMITH",
+      "char_count": 10,
+      "letter_count": 10,
+      "uppercase_width_units": 9.85,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Blacksmith"
+      ]
+    },
+    {
+      "id": "blizzard_axe",
+      "display_name": "Blizzard Axe",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "BLIZZARD AXE",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 10.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Blizzard_Axe"
+      ]
+    },
+    {
+      "id": "bob_control",
+      "display_name": "B.O.B Control",
+      "aliases": [
+        "BOB Control"
+      ],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "B.O.B CONTROL",
+      "char_count": 13,
+      "letter_count": 10,
+      "uppercase_width_units": 11.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/B.O.B_Control"
+      ]
+    },
+    {
+      "id": "bobs_hut",
+      "display_name": "B.O.B's Hut",
+      "aliases": [
+        "BOB's Hut",
+        "B.O.B Hut",
+        "BOB Hut"
+      ],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "B.O.B'S HUT",
+      "char_count": 11,
+      "letter_count": 7,
+      "uppercase_width_units": 8.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/B.O.B's_Hut"
+      ]
+    },
+    {
+      "id": "bomb",
+      "display_name": "Bomb",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "trap",
+      "uppercase": "BOMB",
+      "char_count": 4,
+      "letter_count": 4,
+      "uppercase_width_units": 4.35,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Bomb"
+      ]
+    },
+    {
+      "id": "bomb_tower",
+      "display_name": "Bomb Tower",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "BOMB TOWER",
+      "char_count": 10,
+      "letter_count": 9,
+      "uppercase_width_units": 10.15,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Bomb_Tower/Home_Village"
+      ]
+    },
+    {
+      "id": "bomber",
+      "display_name": "Bomber",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "troop",
+      "uppercase": "BOMBER",
+      "char_count": 6,
+      "letter_count": 6,
+      "uppercase_width_units": 6.35,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Bomber"
+      ]
+    },
+    {
+      "id": "bowler",
+      "display_name": "Bowler",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "BOWLER",
+      "char_count": 6,
+      "letter_count": 6,
+      "uppercase_width_units": 6.35,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Bowler"
+      ]
+    },
+    {
+      "id": "boxer_giant",
+      "display_name": "Boxer Giant",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "troop",
+      "uppercase": "BOXER GIANT",
+      "char_count": 11,
+      "letter_count": 10,
+      "uppercase_width_units": 9.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Boxer_Giant"
+      ]
+    },
+    {
+      "id": "builder_barracks",
+      "display_name": "Builder Barracks",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "BUILDER BARRACKS",
+      "char_count": 16,
+      "letter_count": 15,
+      "uppercase_width_units": 14.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Builder_Barracks"
+      ]
+    },
+    {
+      "id": "builder_hall",
+      "display_name": "Builder Hall",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "BUILDER HALL",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 10.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Builder_Hall"
+      ]
+    },
+    {
+      "id": "builder_hut",
+      "display_name": "Builder's Hut",
+      "aliases": [
+        "Builder Hut"
+      ],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "BUILDER'S HUT",
+      "char_count": 13,
+      "letter_count": 11,
+      "uppercase_width_units": 11.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Builder's_Hut"
+      ]
+    },
+    {
+      "id": "cannon",
+      "display_name": "Cannon",
+      "aliases": [],
+      "villages": [
+        "home_village",
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "CANNON",
+      "char_count": 6,
+      "letter_count": 6,
+      "uppercase_width_units": 6.0,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Cannon/Home_Village",
+        "https://clashofclans.fandom.com/wiki/Cannon/Builder_Base"
+      ]
+    },
+    {
+      "id": "cannon_cart",
+      "display_name": "Cannon Cart",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "troop",
+      "uppercase": "CANNON CART",
+      "char_count": 11,
+      "letter_count": 10,
+      "uppercase_width_units": 10.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Cannon_Cart"
+      ]
+    },
+    {
+      "id": "clan_castle",
+      "display_name": "Clan Castle",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "CLAN CASTLE",
+      "char_count": 11,
+      "letter_count": 10,
+      "uppercase_width_units": 10.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Clan_Castle"
+      ]
+    },
+    {
+      "id": "clock_tower",
+      "display_name": "Clock Tower",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "CLOCK TOWER",
+      "char_count": 11,
+      "letter_count": 10,
+      "uppercase_width_units": 10.8,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Clock_Tower"
+      ]
+    },
+    {
+      "id": "clone_spell",
+      "display_name": "Clone Spell",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "spell",
+      "uppercase": "CLONE SPELL",
+      "char_count": 11,
+      "letter_count": 10,
+      "uppercase_width_units": 10.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Clone_Spell"
+      ]
+    },
+    {
+      "id": "crafting_station",
+      "display_name": "Crafting Station",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "CRAFTING STATION",
+      "char_count": 16,
+      "letter_count": 15,
+      "uppercase_width_units": 14.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Crafting_Station"
+      ]
+    },
+    {
+      "id": "crusher",
+      "display_name": "Crusher",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "CRUSHER",
+      "char_count": 7,
+      "letter_count": 7,
+      "uppercase_width_units": 7.0,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Crusher/Builder_Base"
+      ]
+    },
+    {
+      "id": "dark_barracks",
+      "display_name": "Dark Barracks",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "DARK BARRACKS",
+      "char_count": 13,
+      "letter_count": 12,
+      "uppercase_width_units": 12.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Dark_Barracks"
+      ]
+    },
+    {
+      "id": "dark_crown",
+      "display_name": "Dark Crown",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "DARK CROWN",
+      "char_count": 10,
+      "letter_count": 9,
+      "uppercase_width_units": 9.8,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Dark_Crown"
+      ]
+    },
+    {
+      "id": "dark_elixir_drill",
+      "display_name": "Dark Elixir Drill",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "DARK ELIXIR DRILL",
+      "char_count": 17,
+      "letter_count": 15,
+      "uppercase_width_units": 14.4,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Dark_Elixir_Drill"
+      ]
+    },
+    {
+      "id": "dark_elixir_storage",
+      "display_name": "Dark Elixir Storage",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "DARK ELIXIR STORAGE",
+      "char_count": 19,
+      "letter_count": 17,
+      "uppercase_width_units": 16.9,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Dark_Elixir_Storage"
+      ]
+    },
+    {
+      "id": "dark_orb",
+      "display_name": "Dark Orb",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "DARK ORB",
+      "char_count": 8,
+      "letter_count": 7,
+      "uppercase_width_units": 7.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Dark_Orb"
+      ]
+    },
+    {
+      "id": "dark_spell_factory",
+      "display_name": "Dark Spell Factory",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "DARK SPELL FACTORY",
+      "char_count": 18,
+      "letter_count": 16,
+      "uppercase_width_units": 16.9,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Dark_Spell_Factory"
+      ]
+    },
+    {
+      "id": "diggy",
+      "display_name": "Diggy",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "pet",
+      "uppercase": "DIGGY",
+      "char_count": 5,
+      "letter_count": 5,
+      "uppercase_width_units": 4.5,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Diggy"
+      ]
+    },
+    {
+      "id": "double_cannon",
+      "display_name": "Double Cannon",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "DOUBLE CANNON",
+      "char_count": 13,
+      "letter_count": 12,
+      "uppercase_width_units": 12.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Double_Cannon"
+      ]
+    },
+    {
+      "id": "dragon",
+      "display_name": "Dragon",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "DRAGON",
+      "char_count": 6,
+      "letter_count": 6,
+      "uppercase_width_units": 6.0,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Dragon"
+      ]
+    },
+    {
+      "id": "dragon_duke",
+      "display_name": "Dragon Duke",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero",
+      "uppercase": "DRAGON DUKE",
+      "char_count": 11,
+      "letter_count": 10,
+      "uppercase_width_units": 10.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Dragon_Duke"
+      ]
+    },
+    {
+      "id": "dragon_rider",
+      "display_name": "Dragon Rider",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "DRAGON RIDER",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 10.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Dragon_Rider"
+      ]
+    },
+    {
+      "id": "drop_ship",
+      "display_name": "Drop Ship",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "troop",
+      "uppercase": "DROP SHIP",
+      "char_count": 9,
+      "letter_count": 8,
+      "uppercase_width_units": 7.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Drop_Ship"
+      ]
+    },
+    {
+      "id": "druid",
+      "display_name": "Druid",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "DRUID",
+      "char_count": 5,
+      "letter_count": 5,
+      "uppercase_width_units": 4.5,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Druid"
+      ]
+    },
+    {
+      "id": "eagle_artillery",
+      "display_name": "Eagle Artillery",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "EAGLE ARTILLERY",
+      "char_count": 15,
+      "letter_count": 14,
+      "uppercase_width_units": 13.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Eagle_Artillery"
+      ]
+    },
+    {
+      "id": "earthquake_boots",
+      "display_name": "Earthquake Boots",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "EARTHQUAKE BOOTS",
+      "char_count": 16,
+      "letter_count": 15,
+      "uppercase_width_units": 15.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Earthquake_Boots"
+      ]
+    },
+    {
+      "id": "earthquake_spell",
+      "display_name": "Earthquake Spell",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "spell",
+      "uppercase": "EARTHQUAKE SPELL",
+      "char_count": 16,
+      "letter_count": 15,
+      "uppercase_width_units": 15.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Earthquake_Spell"
+      ]
+    },
+    {
+      "id": "electro_boots",
+      "display_name": "Electro Boots",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "ELECTRO BOOTS",
+      "char_count": 13,
+      "letter_count": 12,
+      "uppercase_width_units": 12.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Electro_Boots"
+      ]
+    },
+    {
+      "id": "electro_dragon",
+      "display_name": "Electro Dragon",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "ELECTRO DRAGON",
+      "char_count": 14,
+      "letter_count": 13,
+      "uppercase_width_units": 13.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Electro_Dragon"
+      ]
+    },
+    {
+      "id": "electro_fangs",
+      "display_name": "Electro Fangs",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "ELECTRO FANGS",
+      "char_count": 13,
+      "letter_count": 12,
+      "uppercase_width_units": 12.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Electro_Fangs"
+      ]
+    },
+    {
+      "id": "electro_owl",
+      "display_name": "Electro Owl",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "pet",
+      "uppercase": "ELECTRO OWL",
+      "char_count": 11,
+      "letter_count": 10,
+      "uppercase_width_units": 10.8,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Electro_Owl"
+      ]
+    },
+    {
+      "id": "electro_titan",
+      "display_name": "Electro Titan",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "ELECTRO TITAN",
+      "char_count": 13,
+      "letter_count": 12,
+      "uppercase_width_units": 11.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Electro_Titan"
+      ]
+    },
+    {
+      "id": "electrofire_wizard",
+      "display_name": "Electrofire Wizard",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "troop",
+      "uppercase": "ELECTROFIRE WIZARD",
+      "char_count": 18,
+      "letter_count": 17,
+      "uppercase_width_units": 16.8,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Electrofire_Wizard"
+      ]
+    },
+    {
+      "id": "elixir_collector",
+      "display_name": "Elixir Collector",
+      "aliases": [],
+      "villages": [
+        "home_village",
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "ELIXIR COLLECTOR",
+      "char_count": 16,
+      "letter_count": 15,
+      "uppercase_width_units": 14.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Elixir_Collector/Home_Village",
+        "https://clashofclans.fandom.com/wiki/Elixir_Collector/Builder_Base"
+      ]
+    },
+    {
+      "id": "elixir_storage",
+      "display_name": "Elixir Storage",
+      "aliases": [],
+      "villages": [
+        "home_village",
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "ELIXIR STORAGE",
+      "char_count": 14,
+      "letter_count": 13,
+      "uppercase_width_units": 12.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Elixir_Storage/Home_Village",
+        "https://clashofclans.fandom.com/wiki/Elixir_Storage/Builder_Base"
+      ]
+    },
+    {
+      "id": "eternal_tome",
+      "display_name": "Eternal Tome",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "ETERNAL TOME",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 11.8,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Eternal_Tome"
+      ]
+    },
+    {
+      "id": "fire_heart",
+      "display_name": "Fire Heart",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "FIRE HEART",
+      "char_count": 10,
+      "letter_count": 9,
+      "uppercase_width_units": 8.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Fire_Heart"
+      ]
+    },
+    {
+      "id": "fireball",
+      "display_name": "Fireball",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "FIREBALL",
+      "char_count": 8,
+      "letter_count": 8,
+      "uppercase_width_units": 7.5,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Fireball"
+      ]
+    },
+    {
+      "id": "firecracker_tower",
+      "display_name": "Firecracker Tower",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "FIRECRACKER TOWER",
+      "char_count": 17,
+      "letter_count": 16,
+      "uppercase_width_units": 16.3,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Firecracker_Tower"
+      ]
+    },
+    {
+      "id": "firecrackers",
+      "display_name": "Firecrackers",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "FIRECRACKERS",
+      "char_count": 12,
+      "letter_count": 12,
+      "uppercase_width_units": 11.5,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Firecrackers"
+      ]
+    },
+    {
+      "id": "firespitter",
+      "display_name": "Firespitter",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "FIRESPITTER",
+      "char_count": 11,
+      "letter_count": 11,
+      "uppercase_width_units": 10.0,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Firespitter"
+      ]
+    },
+    {
+      "id": "flame_blower",
+      "display_name": "Flame Blower",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "FLAME BLOWER",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 12.15,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Flame_Blower"
+      ]
+    },
+    {
+      "id": "flame_flinger",
+      "display_name": "Flame Flinger",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "siege_machine",
+      "uppercase": "FLAME FLINGER",
+      "char_count": 13,
+      "letter_count": 12,
+      "uppercase_width_units": 12.3,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Flame_Flinger"
+      ]
+    },
+    {
+      "id": "freeze_spell",
+      "display_name": "Freeze Spell",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "spell",
+      "uppercase": "FREEZE SPELL",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 11.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Freeze_Spell"
+      ]
+    },
+    {
+      "id": "frost_flake",
+      "display_name": "Frost Flake",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "FROST FLAKE",
+      "char_count": 11,
+      "letter_count": 10,
+      "uppercase_width_units": 10.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Frost_Flake"
+      ]
+    },
+    {
+      "id": "frosty",
+      "display_name": "Frosty",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "pet",
+      "uppercase": "FROSTY",
+      "char_count": 6,
+      "letter_count": 6,
+      "uppercase_width_units": 6.0,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Frosty"
+      ]
+    },
+    {
+      "id": "frozen_arrow",
+      "display_name": "Frozen Arrow",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "FROZEN ARROW",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 11.8,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Frozen_Arrow"
+      ]
+    },
+    {
+      "id": "furnace",
+      "display_name": "Furnace",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "FURNACE",
+      "char_count": 7,
+      "letter_count": 7,
+      "uppercase_width_units": 7.0,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Furnace"
+      ]
+    },
+    {
+      "id": "gem_mine",
+      "display_name": "Gem Mine",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "GEM MINE",
+      "char_count": 8,
+      "letter_count": 7,
+      "uppercase_width_units": 7.65,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Gem_Mine"
+      ]
+    },
+    {
+      "id": "giant",
+      "display_name": "Giant",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "GIANT",
+      "char_count": 5,
+      "letter_count": 5,
+      "uppercase_width_units": 4.5,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Giant"
+      ]
+    },
+    {
+      "id": "giant_arrow",
+      "display_name": "Giant Arrow",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "GIANT ARROW",
+      "char_count": 11,
+      "letter_count": 10,
+      "uppercase_width_units": 10.3,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Giant_Arrow"
+      ]
+    },
+    {
+      "id": "giant_bomb",
+      "display_name": "Giant Bomb",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "trap",
+      "uppercase": "GIANT BOMB",
+      "char_count": 10,
+      "letter_count": 9,
+      "uppercase_width_units": 9.3,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Giant_Bomb"
+      ]
+    },
+    {
+      "id": "giant_cannon",
+      "display_name": "Giant Cannon",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "GIANT CANNON",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 10.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Giant_Cannon/Builder_Base"
+      ]
+    },
+    {
+      "id": "giant_gauntlet",
+      "display_name": "Giant Gauntlet",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "GIANT GAUNTLET",
+      "char_count": 14,
+      "letter_count": 13,
+      "uppercase_width_units": 12.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Giant_Gauntlet"
+      ]
+    },
+    {
+      "id": "giga_bomb",
+      "display_name": "Giga Bomb",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "trap",
+      "uppercase": "GIGA BOMB",
+      "char_count": 9,
+      "letter_count": 8,
+      "uppercase_width_units": 8.3,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Giga_Bomb"
+      ]
+    },
+    {
+      "id": "goblin",
+      "display_name": "Goblin",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "GOBLIN",
+      "char_count": 6,
+      "letter_count": 6,
+      "uppercase_width_units": 5.5,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Goblin"
+      ]
+    },
+    {
+      "id": "gold_mine",
+      "display_name": "Gold Mine",
+      "aliases": [],
+      "villages": [
+        "home_village",
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "GOLD MINE",
+      "char_count": 9,
+      "letter_count": 8,
+      "uppercase_width_units": 8.3,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Gold_Mine/Home_Village",
+        "https://clashofclans.fandom.com/wiki/Gold_Mine/Builder_Base"
+      ]
+    },
+    {
+      "id": "gold_storage",
+      "display_name": "Gold Storage",
+      "aliases": [],
+      "villages": [
+        "home_village",
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "GOLD STORAGE",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 11.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Gold_Storage/Home_Village",
+        "https://clashofclans.fandom.com/wiki/Gold_Storage/Builder_Base"
+      ]
+    },
+    {
+      "id": "golem",
+      "display_name": "Golem",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "GOLEM",
+      "char_count": 5,
+      "letter_count": 5,
+      "uppercase_width_units": 5.35,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Golem"
+      ]
+    },
+    {
+      "id": "grand_warden",
+      "display_name": "Grand Warden",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero",
+      "uppercase": "GRAND WARDEN",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 11.8,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Grand_Warden"
+      ]
+    },
+    {
+      "id": "greedy_raven",
+      "display_name": "Greedy Raven",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "pet",
+      "uppercase": "GREEDY RAVEN",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 11.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Greedy_Raven"
+      ]
+    },
+    {
+      "id": "guard_post",
+      "display_name": "Guard Post",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "GUARD POST",
+      "char_count": 10,
+      "letter_count": 9,
+      "uppercase_width_units": 9.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Guard_Post"
+      ]
+    },
+    {
+      "id": "guardian_shrine",
+      "display_name": "Guardian Shrine",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "GUARDIAN SHRINE",
+      "char_count": 15,
+      "letter_count": 14,
+      "uppercase_width_units": 13.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Guardian_Shrine"
+      ]
+    },
+    {
+      "id": "haste_spell",
+      "display_name": "Haste Spell",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "spell",
+      "uppercase": "HASTE SPELL",
+      "char_count": 11,
+      "letter_count": 10,
+      "uppercase_width_units": 10.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Haste_Spell"
+      ]
+    },
+    {
+      "id": "haste_vial",
+      "display_name": "Haste Vial",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "HASTE VIAL",
+      "char_count": 10,
+      "letter_count": 9,
+      "uppercase_width_units": 8.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Haste_Vial"
+      ]
+    },
+    {
+      "id": "headhunter",
+      "display_name": "Headhunter",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "HEADHUNTER",
+      "char_count": 10,
+      "letter_count": 10,
+      "uppercase_width_units": 10.0,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Headhunter"
+      ]
+    },
+    {
+      "id": "healer",
+      "display_name": "Healer",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "HEALER",
+      "char_count": 6,
+      "letter_count": 6,
+      "uppercase_width_units": 6.0,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Healer"
+      ]
+    },
+    {
+      "id": "healer_puppet",
+      "display_name": "Healer Puppet",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "HEALER PUPPET",
+      "char_count": 13,
+      "letter_count": 12,
+      "uppercase_width_units": 12.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Healer_Puppet"
+      ]
+    },
+    {
+      "id": "healing_hut",
+      "display_name": "Healing Hut",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "HEALING HUT",
+      "char_count": 11,
+      "letter_count": 10,
+      "uppercase_width_units": 9.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Healing_Hut"
+      ]
+    },
+    {
+      "id": "healing_spell",
+      "display_name": "Healing Spell",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "spell",
+      "uppercase": "HEALING SPELL",
+      "char_count": 13,
+      "letter_count": 12,
+      "uppercase_width_units": 11.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Healing_Spell/Home_Village"
+      ]
+    },
+    {
+      "id": "healing_tome",
+      "display_name": "Healing Tome",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "HEALING TOME",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 11.3,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Healing_Tome"
+      ]
+    },
+    {
+      "id": "helper_hut",
+      "display_name": "Helper Hut",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "HELPER HUT",
+      "char_count": 10,
+      "letter_count": 9,
+      "uppercase_width_units": 9.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Helper_Hut"
+      ]
+    },
+    {
+      "id": "henchmen_puppet",
+      "display_name": "Henchmen Puppet",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "HENCHMEN PUPPET",
+      "char_count": 15,
+      "letter_count": 14,
+      "uppercase_width_units": 14.8,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Henchmen_Puppet"
+      ]
+    },
+    {
+      "id": "hero_hall",
+      "display_name": "Hero Hall",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "HERO HALL",
+      "char_count": 9,
+      "letter_count": 8,
+      "uppercase_width_units": 8.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Hero_Hall"
+      ]
+    },
+    {
+      "id": "heroic_spell",
+      "display_name": "Heroic Spell",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "spell",
+      "uppercase": "HEROIC SPELL",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 10.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Heroic_Spell"
+      ]
+    },
+    {
+      "id": "heroic_torch",
+      "display_name": "Heroic Torch",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "HEROIC TORCH",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 10.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Heroic_Torch"
+      ]
+    },
+    {
+      "id": "hidden_tesla",
+      "display_name": "Hidden Tesla",
+      "aliases": [],
+      "villages": [
+        "home_village",
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "HIDDEN TESLA",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 10.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Hidden_Tesla/Home_Village",
+        "https://clashofclans.fandom.com/wiki/Hidden_Tesla/Builder_Base"
+      ]
+    },
+    {
+      "id": "hog_glider",
+      "display_name": "Hog Glider",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "troop",
+      "uppercase": "HOG GLIDER",
+      "char_count": 10,
+      "letter_count": 9,
+      "uppercase_width_units": 8.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Hog_Glider"
+      ]
+    },
+    {
+      "id": "hog_rider",
+      "display_name": "Hog Rider",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "HOG RIDER",
+      "char_count": 9,
+      "letter_count": 8,
+      "uppercase_width_units": 7.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Hog_Rider"
+      ]
+    },
+    {
+      "id": "hog_rider_puppet",
+      "display_name": "Hog Rider Puppet",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "HOG RIDER PUPPET",
+      "char_count": 16,
+      "letter_count": 14,
+      "uppercase_width_units": 14.4,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Hog_Rider_Puppet"
+      ]
+    },
+    {
+      "id": "ice_block_spell",
+      "display_name": "Ice Block Spell",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "spell",
+      "uppercase": "ICE BLOCK SPELL",
+      "char_count": 15,
+      "letter_count": 13,
+      "uppercase_width_units": 13.4,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Ice_Block_Spell"
+      ]
+    },
+    {
+      "id": "ice_golem",
+      "display_name": "Ice Golem",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "ICE GOLEM",
+      "char_count": 9,
+      "letter_count": 8,
+      "uppercase_width_units": 8.3,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Ice_Golem"
+      ]
+    },
+    {
+      "id": "ice_hound",
+      "display_name": "Ice Hound",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "super_troop",
+      "uppercase": "ICE HOUND",
+      "char_count": 9,
+      "letter_count": 8,
+      "uppercase_width_units": 7.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Ice_Hound"
+      ]
+    },
+    {
+      "id": "inferno_dragon",
+      "display_name": "Inferno Dragon",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "super_troop",
+      "uppercase": "INFERNO DRAGON",
+      "char_count": 14,
+      "letter_count": 13,
+      "uppercase_width_units": 12.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Inferno_Dragon/Home_Village"
+      ]
+    },
+    {
+      "id": "inferno_tower",
+      "display_name": "Inferno Tower",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "INFERNO TOWER",
+      "char_count": 13,
+      "letter_count": 12,
+      "uppercase_width_units": 12.3,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Inferno_Tower/Home_Village"
+      ]
+    },
+    {
+      "id": "invisibility_spell",
+      "display_name": "Invisibility Spell",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "spell",
+      "uppercase": "INVISIBILITY SPELL",
+      "char_count": 18,
+      "letter_count": 17,
+      "uppercase_width_units": 14.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Invisibility_Spell"
+      ]
+    },
+    {
+      "id": "invisibility_vial",
+      "display_name": "Invisibility Vial",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "INVISIBILITY VIAL",
+      "char_count": 17,
+      "letter_count": 16,
+      "uppercase_width_units": 13.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Invisibility_Vial"
+      ]
+    },
+    {
+      "id": "jump_spell",
+      "display_name": "Jump Spell",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "spell",
+      "uppercase": "JUMP SPELL",
+      "char_count": 10,
+      "letter_count": 9,
+      "uppercase_width_units": 9.8,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Jump_Spell/Home_Village"
+      ]
+    },
+    {
+      "id": "laboratory",
+      "display_name": "Laboratory",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "LABORATORY",
+      "char_count": 10,
+      "letter_count": 10,
+      "uppercase_width_units": 10.0,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Laboratory"
+      ]
+    },
+    {
+      "id": "lassi",
+      "display_name": "L.A.S.S.I",
+      "aliases": [
+        "LASSI",
+        "L.A.S.S.I."
+      ],
+      "villages": [
+        "home_village"
+      ],
+      "category": "pet",
+      "uppercase": "L.A.S.S.I",
+      "char_count": 9,
+      "letter_count": 5,
+      "uppercase_width_units": 6.5,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/L.A.S.S.I"
+      ]
+    },
+    {
+      "id": "lava_hound",
+      "display_name": "Lava Hound",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "LAVA HOUND",
+      "char_count": 10,
+      "letter_count": 9,
+      "uppercase_width_units": 9.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Lava_Hound"
+      ]
+    },
+    {
+      "id": "lava_launcher",
+      "display_name": "Lava Launcher",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "LAVA LAUNCHER",
+      "char_count": 13,
+      "letter_count": 12,
+      "uppercase_width_units": 12.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Lava_Launcher/Builder_Base"
+      ]
+    },
+    {
+      "id": "lavaloon_puppet",
+      "display_name": "Lavaloon Puppet",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "LAVALOON PUPPET",
+      "char_count": 15,
+      "letter_count": 14,
+      "uppercase_width_units": 14.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Lavaloon_Puppet"
+      ]
+    },
+    {
+      "id": "life_gem",
+      "display_name": "Life Gem",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "LIFE GEM",
+      "char_count": 8,
+      "letter_count": 7,
+      "uppercase_width_units": 7.3,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Life_Gem"
+      ]
+    },
+    {
+      "id": "lightning_spell",
+      "display_name": "Lightning Spell",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "spell",
+      "uppercase": "LIGHTNING SPELL",
+      "char_count": 15,
+      "letter_count": 14,
+      "uppercase_width_units": 13.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Lightning_Spell/Home_Village"
+      ]
+    },
+    {
+      "id": "log_launcher",
+      "display_name": "Log Launcher",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "siege_machine",
+      "uppercase": "LOG LAUNCHER",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 11.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Log_Launcher"
+      ]
+    },
+    {
+      "id": "magic_mirror",
+      "display_name": "Magic Mirror",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "MAGIC MIRROR",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 11.15,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Magic_Mirror"
+      ]
+    },
+    {
+      "id": "mega_mine",
+      "display_name": "Mega Mine",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "trap",
+      "uppercase": "MEGA MINE",
+      "char_count": 9,
+      "letter_count": 8,
+      "uppercase_width_units": 8.65,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Mega_Mine/Builder_Base"
+      ]
+    },
+    {
+      "id": "mega_tesla",
+      "display_name": "Mega Tesla",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "MEGA TESLA",
+      "char_count": 10,
+      "letter_count": 9,
+      "uppercase_width_units": 9.8,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Mega_Tesla"
+      ]
+    },
+    {
+      "id": "metal_pants",
+      "display_name": "Metal Pants",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "METAL PANTS",
+      "char_count": 11,
+      "letter_count": 10,
+      "uppercase_width_units": 10.8,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Metal_Pants"
+      ]
+    },
+    {
+      "id": "meteor_golem",
+      "display_name": "Meteor Golem",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "METEOR GOLEM",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 12.15,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Meteor_Golem"
+      ]
+    },
+    {
+      "id": "meteor_staff",
+      "display_name": "Meteor Staff",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "METEOR STAFF",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 11.8,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Meteor_Staff"
+      ]
+    },
+    {
+      "id": "mighty_yak",
+      "display_name": "Mighty Yak",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "pet",
+      "uppercase": "MIGHTY YAK",
+      "char_count": 10,
+      "letter_count": 9,
+      "uppercase_width_units": 9.3,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Mighty_Yak"
+      ]
+    },
+    {
+      "id": "mine",
+      "display_name": "Mine",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "trap",
+      "uppercase": "MINE",
+      "char_count": 4,
+      "letter_count": 4,
+      "uppercase_width_units": 3.85,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Mine/Builder_Base"
+      ]
+    },
+    {
+      "id": "miner",
+      "display_name": "Miner",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "MINER",
+      "char_count": 5,
+      "letter_count": 5,
+      "uppercase_width_units": 4.85,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Miner"
+      ]
+    },
+    {
+      "id": "minion",
+      "display_name": "Minion",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "MINION",
+      "char_count": 6,
+      "letter_count": 6,
+      "uppercase_width_units": 5.35,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Minion"
+      ]
+    },
+    {
+      "id": "minion_prince",
+      "display_name": "Minion Prince",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero",
+      "uppercase": "MINION PRINCE",
+      "char_count": 13,
+      "letter_count": 12,
+      "uppercase_width_units": 11.3,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Minion_Prince"
+      ]
+    },
+    {
+      "id": "monolith",
+      "display_name": "Monolith",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "MONOLITH",
+      "char_count": 8,
+      "letter_count": 8,
+      "uppercase_width_units": 7.85,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Monolith"
+      ]
+    },
+    {
+      "id": "monolith_arrow",
+      "display_name": "Monolith Arrow",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "MONOLITH ARROW",
+      "char_count": 14,
+      "letter_count": 13,
+      "uppercase_width_units": 13.65,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Monolith_Arrow"
+      ]
+    },
+    {
+      "id": "mortar",
+      "display_name": "Mortar",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "MORTAR",
+      "char_count": 6,
+      "letter_count": 6,
+      "uppercase_width_units": 6.35,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Mortar"
+      ]
+    },
+    {
+      "id": "multi_archer_tower",
+      "display_name": "Multi-Archer Tower",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "MULTI-ARCHER TOWER",
+      "char_count": 18,
+      "letter_count": 16,
+      "uppercase_width_units": 17.15,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Multi-Archer_Tower"
+      ]
+    },
+    {
+      "id": "multi_gear_tower",
+      "display_name": "Multi-Gear Tower",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "MULTI-GEAR TOWER",
+      "char_count": 16,
+      "letter_count": 14,
+      "uppercase_width_units": 15.15,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Multi-Gear_Tower"
+      ]
+    },
+    {
+      "id": "multi_mortar",
+      "display_name": "Multi Mortar",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "MULTI MORTAR",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 11.65,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Multi_Mortar/Builder_Base"
+      ]
+    },
+    {
+      "id": "night_witch",
+      "display_name": "Night Witch",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "troop",
+      "uppercase": "NIGHT WITCH",
+      "char_count": 11,
+      "letter_count": 10,
+      "uppercase_width_units": 9.8,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Night_Witch"
+      ]
+    },
+    {
+      "id": "noble_iron",
+      "display_name": "Noble Iron",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "NOBLE IRON",
+      "char_count": 10,
+      "letter_count": 9,
+      "uppercase_width_units": 8.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Noble_Iron"
+      ]
+    },
+    {
+      "id": "ottos_outpost",
+      "display_name": "O.T.T.O's Outpost",
+      "aliases": [
+        "OTTO's Outpost",
+        "O.T.T.O Outpost",
+        "OTTO Outpost"
+      ],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "O.T.T.O'S OUTPOST",
+      "char_count": 17,
+      "letter_count": 12,
+      "uppercase_width_units": 14.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/O.T.T.O%27s_Outpost"
+      ]
+    },
+    {
+      "id": "overgrowth_spell",
+      "display_name": "Overgrowth Spell",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "spell",
+      "uppercase": "OVERGROWTH SPELL",
+      "char_count": 16,
+      "letter_count": 15,
+      "uppercase_width_units": 15.8,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Overgrowth_Spell"
+      ]
+    },
+    {
+      "id": "pekka",
+      "display_name": "P.E.K.K.A",
+      "aliases": [
+        "PEKKA",
+        "P.E.K.K.A."
+      ],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "P.E.K.K.A",
+      "char_count": 9,
+      "letter_count": 5,
+      "uppercase_width_units": 7.0,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/P.E.K.K.A"
+      ]
+    },
+    {
+      "id": "pet_house",
+      "display_name": "Pet House",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "PET HOUSE",
+      "char_count": 9,
+      "letter_count": 8,
+      "uppercase_width_units": 8.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Pet_House"
+      ]
+    },
+    {
+      "id": "phoenix",
+      "display_name": "Phoenix",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "pet",
+      "uppercase": "PHOENIX",
+      "char_count": 7,
+      "letter_count": 7,
+      "uppercase_width_units": 6.5,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Phoenix"
+      ]
+    },
+    {
+      "id": "poison_lizard",
+      "display_name": "Poison Lizard",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "pet",
+      "uppercase": "POISON LIZARD",
+      "char_count": 13,
+      "letter_count": 12,
+      "uppercase_width_units": 11.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Poison_Lizard"
+      ]
+    },
+    {
+      "id": "poison_spell",
+      "display_name": "Poison Spell",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "spell",
+      "uppercase": "POISON SPELL",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 10.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Poison_Spell"
+      ]
+    },
+    {
+      "id": "portal_pendant",
+      "display_name": "Portal Pendant",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "PORTAL PENDANT",
+      "char_count": 14,
+      "letter_count": 13,
+      "uppercase_width_units": 13.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Portal_Pendant"
+      ]
+    },
+    {
+      "id": "power_pekka",
+      "display_name": "Power P.E.K.K.A",
+      "aliases": [
+        "Power PEKKA",
+        "Power P.E.K.K.A."
+      ],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "troop",
+      "uppercase": "POWER P.E.K.K.A",
+      "char_count": 15,
+      "letter_count": 10,
+      "uppercase_width_units": 12.8,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Power_P.E.K.K.A/Builder_Base"
+      ]
+    },
+    {
+      "id": "push_trap",
+      "display_name": "Push Trap",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "trap",
+      "uppercase": "PUSH TRAP",
+      "char_count": 9,
+      "letter_count": 8,
+      "uppercase_width_units": 8.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Push_Trap"
+      ]
+    },
+    {
+      "id": "rage_gem",
+      "display_name": "Rage Gem",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "RAGE GEM",
+      "char_count": 8,
+      "letter_count": 7,
+      "uppercase_width_units": 7.8,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Rage_Gem"
+      ]
+    },
+    {
+      "id": "rage_spell",
+      "display_name": "Rage Spell",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "spell",
+      "uppercase": "RAGE SPELL",
+      "char_count": 10,
+      "letter_count": 9,
+      "uppercase_width_units": 9.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Rage_Spell/Home_Village"
+      ]
+    },
+    {
+      "id": "rage_vial",
+      "display_name": "Rage Vial",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "RAGE VIAL",
+      "char_count": 9,
+      "letter_count": 8,
+      "uppercase_width_units": 7.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Rage_Vial"
+      ]
+    },
+    {
+      "id": "raged_barbarian",
+      "display_name": "Raged Barbarian",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "troop",
+      "uppercase": "RAGED BARBARIAN",
+      "char_count": 15,
+      "letter_count": 14,
+      "uppercase_width_units": 13.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Raged_Barbarian"
+      ]
+    },
+    {
+      "id": "recall_spell",
+      "display_name": "Recall Spell",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "spell",
+      "uppercase": "RECALL SPELL",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 11.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Recall_Spell"
+      ]
+    },
+    {
+      "id": "reinforcement_camp",
+      "display_name": "Reinforcement Camp",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "REINFORCEMENT CAMP",
+      "char_count": 18,
+      "letter_count": 17,
+      "uppercase_width_units": 17.65,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Reinforcement_Camp"
+      ]
+    },
+    {
+      "id": "revenge_deck",
+      "display_name": "Revenge Deck",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "REVENGE DECK",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 11.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Revenge_Deck"
+      ]
+    },
+    {
+      "id": "revenge_tower",
+      "display_name": "Revenge Tower",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "REVENGE TOWER",
+      "char_count": 13,
+      "letter_count": 12,
+      "uppercase_width_units": 12.8,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Revenge_Tower"
+      ]
+    },
+    {
+      "id": "revive_spell",
+      "display_name": "Revive Spell",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "spell",
+      "uppercase": "REVIVE SPELL",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 10.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Revive_Spell"
+      ]
+    },
+    {
+      "id": "ricochet_cannon",
+      "display_name": "Ricochet Cannon",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "RICOCHET CANNON",
+      "char_count": 15,
+      "letter_count": 14,
+      "uppercase_width_units": 13.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Ricochet_Cannon"
+      ]
+    },
+    {
+      "id": "roaster",
+      "display_name": "Roaster",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "ROASTER",
+      "char_count": 7,
+      "letter_count": 7,
+      "uppercase_width_units": 7.0,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Roaster/Builder_Base"
+      ]
+    },
+    {
+      "id": "rocket_backpack",
+      "display_name": "Rocket Backpack",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "ROCKET BACKPACK",
+      "char_count": 15,
+      "letter_count": 14,
+      "uppercase_width_units": 14.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Rocket_Backpack"
+      ]
+    },
+    {
+      "id": "rocket_balloon",
+      "display_name": "Rocket Balloon",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "super_troop",
+      "uppercase": "ROCKET BALLOON",
+      "char_count": 14,
+      "letter_count": 13,
+      "uppercase_width_units": 13.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Rocket_Balloon/Home_Village"
+      ]
+    },
+    {
+      "id": "rocket_spear",
+      "display_name": "Rocket Spear",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "ROCKET SPEAR",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 11.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Rocket_Spear"
+      ]
+    },
+    {
+      "id": "root_rider",
+      "display_name": "Root Rider",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "ROOT RIDER",
+      "char_count": 10,
+      "letter_count": 9,
+      "uppercase_width_units": 8.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Root_Rider"
+      ]
+    },
+    {
+      "id": "royal_champion",
+      "display_name": "Royal Champion",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero",
+      "uppercase": "ROYAL CHAMPION",
+      "char_count": 14,
+      "letter_count": 13,
+      "uppercase_width_units": 13.3,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Royal_Champion"
+      ]
+    },
+    {
+      "id": "royal_gem",
+      "display_name": "Royal Gem",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "ROYAL GEM",
+      "char_count": 9,
+      "letter_count": 8,
+      "uppercase_width_units": 8.8,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Royal_Gem"
+      ]
+    },
+    {
+      "id": "ruin_witch",
+      "display_name": "Ruin Witch",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "RUIN WITCH",
+      "char_count": 10,
+      "letter_count": 9,
+      "uppercase_width_units": 8.8,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Ruin_Witch"
+      ]
+    },
+    {
+      "id": "scattershot",
+      "display_name": "Scattershot",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "SCATTERSHOT",
+      "char_count": 11,
+      "letter_count": 11,
+      "uppercase_width_units": 11.0,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Scattershot"
+      ]
+    },
+    {
+      "id": "seeking_air_mine",
+      "display_name": "Seeking Air Mine",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "trap",
+      "uppercase": "SEEKING AIR MINE",
+      "char_count": 16,
+      "letter_count": 14,
+      "uppercase_width_units": 13.75,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Seeking_Air_Mine"
+      ]
+    },
+    {
+      "id": "seeking_shield",
+      "display_name": "Seeking Shield",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "SEEKING SHIELD",
+      "char_count": 14,
+      "letter_count": 13,
+      "uppercase_width_units": 12.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Seeking_Shield"
+      ]
+    },
+    {
+      "id": "siege_barracks",
+      "display_name": "Siege Barracks",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "siege_machine",
+      "uppercase": "SIEGE BARRACKS",
+      "char_count": 14,
+      "letter_count": 13,
+      "uppercase_width_units": 12.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Siege_Barracks"
+      ]
+    },
+    {
+      "id": "skeleton_spell",
+      "display_name": "Skeleton Spell",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "spell",
+      "uppercase": "SKELETON SPELL",
+      "char_count": 14,
+      "letter_count": 13,
+      "uppercase_width_units": 13.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Skeleton_Spell"
+      ]
+    },
+    {
+      "id": "skeleton_trap",
+      "display_name": "Skeleton Trap",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "trap",
+      "uppercase": "SKELETON TRAP",
+      "char_count": 13,
+      "letter_count": 12,
+      "uppercase_width_units": 12.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Skeleton_Trap"
+      ]
+    },
+    {
+      "id": "sky_wagon",
+      "display_name": "Sky Wagon",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "siege_machine",
+      "uppercase": "SKY WAGON",
+      "char_count": 9,
+      "letter_count": 8,
+      "uppercase_width_units": 8.8,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Sky_Wagon"
+      ]
+    },
+    {
+      "id": "snake_bracelet",
+      "display_name": "Snake Bracelet",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "SNAKE BRACELET",
+      "char_count": 14,
+      "letter_count": 13,
+      "uppercase_width_units": 13.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Snake_Bracelet"
+      ]
+    },
+    {
+      "id": "sneaky_archer",
+      "display_name": "Sneaky Archer",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "troop",
+      "uppercase": "SNEAKY ARCHER",
+      "char_count": 13,
+      "letter_count": 12,
+      "uppercase_width_units": 12.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Sneaky_Archer/Builder_Base"
+      ]
+    },
+    {
+      "id": "sneaky_goblin",
+      "display_name": "Sneaky Goblin",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "super_troop",
+      "uppercase": "SNEAKY GOBLIN",
+      "char_count": 13,
+      "letter_count": 12,
+      "uppercase_width_units": 11.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Sneaky_Goblin"
+      ]
+    },
+    {
+      "id": "sneezy",
+      "display_name": "Sneezy",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "pet",
+      "uppercase": "SNEEZY",
+      "char_count": 6,
+      "letter_count": 6,
+      "uppercase_width_units": 6.0,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Sneezy"
+      ]
+    },
+    {
+      "id": "spell_factory",
+      "display_name": "Spell Factory",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "SPELL FACTORY",
+      "char_count": 13,
+      "letter_count": 12,
+      "uppercase_width_units": 12.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Spell_Factory"
+      ]
+    },
+    {
+      "id": "spell_tower",
+      "display_name": "Spell Tower",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "SPELL TOWER",
+      "char_count": 11,
+      "letter_count": 10,
+      "uppercase_width_units": 10.8,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Spell_Tower"
+      ]
+    },
+    {
+      "id": "spiky_ball",
+      "display_name": "Spiky Ball",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "SPIKY BALL",
+      "char_count": 10,
+      "letter_count": 9,
+      "uppercase_width_units": 8.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Spiky_Ball"
+      ]
+    },
+    {
+      "id": "spiky_tower",
+      "display_name": "Spiky Tower",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "SPIKY TOWER",
+      "char_count": 11,
+      "letter_count": 10,
+      "uppercase_width_units": 10.3,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Spiky_Tower"
+      ]
+    },
+    {
+      "id": "spirit_fox",
+      "display_name": "Spirit Fox",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "pet",
+      "uppercase": "SPIRIT FOX",
+      "char_count": 10,
+      "letter_count": 9,
+      "uppercase_width_units": 8.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Spirit_Fox"
+      ]
+    },
+    {
+      "id": "spring_trap",
+      "display_name": "Spring Trap",
+      "aliases": [],
+      "villages": [
+        "home_village",
+        "builder_base"
+      ],
+      "category": "trap",
+      "uppercase": "SPRING TRAP",
+      "char_count": 11,
+      "letter_count": 10,
+      "uppercase_width_units": 9.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Spring_Trap/Home_Village",
+        "https://clashofclans.fandom.com/wiki/Spring_Trap/Builder_Base"
+      ]
+    },
+    {
+      "id": "squad_barracks",
+      "display_name": "Squad Barracks",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "SQUAD BARRACKS",
+      "char_count": 14,
+      "letter_count": 13,
+      "uppercase_width_units": 13.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Squad_Barracks"
+      ]
+    },
+    {
+      "id": "star_laboratory",
+      "display_name": "Star Laboratory",
+      "aliases": [],
+      "villages": [
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "STAR LABORATORY",
+      "char_count": 15,
+      "letter_count": 14,
+      "uppercase_width_units": 14.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Star_Laboratory"
+      ]
+    },
+    {
+      "id": "stick_horse",
+      "display_name": "Stick Horse",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "STICK HORSE",
+      "char_count": 11,
+      "letter_count": 10,
+      "uppercase_width_units": 9.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Stick_Horse"
+      ]
+    },
+    {
+      "id": "stone_slammer",
+      "display_name": "Stone Slammer",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "siege_machine",
+      "uppercase": "STONE SLAMMER",
+      "char_count": 13,
+      "letter_count": 12,
+      "uppercase_width_units": 13.15,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Stone_Slammer"
+      ]
+    },
+    {
+      "id": "stun_blaster",
+      "display_name": "Stun Blaster",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "STUN BLASTER",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 11.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Stun_Blaster"
+      ]
+    },
+    {
+      "id": "super_archer",
+      "display_name": "Super Archer",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "super_troop",
+      "uppercase": "SUPER ARCHER",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 11.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Super_Archer"
+      ]
+    },
+    {
+      "id": "super_barbarian",
+      "display_name": "Super Barbarian",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "super_troop",
+      "uppercase": "SUPER BARBARIAN",
+      "char_count": 15,
+      "letter_count": 14,
+      "uppercase_width_units": 13.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Super_Barbarian/Home_Village"
+      ]
+    },
+    {
+      "id": "super_bowler",
+      "display_name": "Super Bowler",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "super_troop",
+      "uppercase": "SUPER BOWLER",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 11.8,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Super_Bowler"
+      ]
+    },
+    {
+      "id": "super_dragon",
+      "display_name": "Super Dragon",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "super_troop",
+      "uppercase": "SUPER DRAGON",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 11.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Super_Dragon/Home_Village"
+      ]
+    },
+    {
+      "id": "super_giant",
+      "display_name": "Super Giant",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "super_troop",
+      "uppercase": "SUPER GIANT",
+      "char_count": 11,
+      "letter_count": 10,
+      "uppercase_width_units": 9.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Super_Giant/Home_Village"
+      ]
+    },
+    {
+      "id": "super_hog_rider",
+      "display_name": "Super Hog Rider",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "super_troop",
+      "uppercase": "SUPER HOG RIDER",
+      "char_count": 15,
+      "letter_count": 13,
+      "uppercase_width_units": 13.4,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Super_Hog_Rider"
+      ]
+    },
+    {
+      "id": "super_miner",
+      "display_name": "Super Miner",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "super_troop",
+      "uppercase": "SUPER MINER",
+      "char_count": 11,
+      "letter_count": 10,
+      "uppercase_width_units": 10.3,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Super_Miner/Home_Village"
+      ]
+    },
+    {
+      "id": "super_minion",
+      "display_name": "Super Minion",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "super_troop",
+      "uppercase": "SUPER MINION",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 10.8,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Super_Minion"
+      ]
+    },
+    {
+      "id": "super_valkyrie",
+      "display_name": "Super Valkyrie",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "super_troop",
+      "uppercase": "SUPER VALKYRIE",
+      "char_count": 14,
+      "letter_count": 13,
+      "uppercase_width_units": 12.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Super_Valkyrie"
+      ]
+    },
+    {
+      "id": "super_wall_breaker",
+      "display_name": "Super Wall Breaker",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "super_troop",
+      "uppercase": "SUPER WALL BREAKER",
+      "char_count": 18,
+      "letter_count": 16,
+      "uppercase_width_units": 17.25,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Super_Wall_Breaker"
+      ]
+    },
+    {
+      "id": "super_witch",
+      "display_name": "Super Witch",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "super_troop",
+      "uppercase": "SUPER WITCH",
+      "char_count": 11,
+      "letter_count": 10,
+      "uppercase_width_units": 10.3,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Super_Witch"
+      ]
+    },
+    {
+      "id": "super_wizard",
+      "display_name": "Super Wizard",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "super_troop",
+      "uppercase": "SUPER WIZARD",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 11.3,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Super_Wizard/Home_Village"
+      ]
+    },
+    {
+      "id": "super_wizard_tower",
+      "display_name": "Super Wizard Tower",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "SUPER WIZARD TOWER",
+      "char_count": 18,
+      "letter_count": 16,
+      "uppercase_width_units": 17.1,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Super_Wizard_Tower/Home_Village"
+      ]
+    },
+    {
+      "id": "super_yeti",
+      "display_name": "Super Yeti",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "super_troop",
+      "uppercase": "SUPER YETI",
+      "char_count": 10,
+      "letter_count": 9,
+      "uppercase_width_units": 8.95,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Super_Yeti"
+      ]
+    },
+    {
+      "id": "thrower",
+      "display_name": "Thrower",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "THROWER",
+      "char_count": 7,
+      "letter_count": 7,
+      "uppercase_width_units": 7.35,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Thrower"
+      ]
+    },
+    {
+      "id": "tornado_trap",
+      "display_name": "Tornado Trap",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "trap",
+      "uppercase": "TORNADO TRAP",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 11.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Tornado_Trap"
+      ]
+    },
+    {
+      "id": "totem_spell",
+      "display_name": "Totem Spell",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "spell",
+      "uppercase": "TOTEM SPELL",
+      "char_count": 11,
+      "letter_count": 10,
+      "uppercase_width_units": 10.8,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Totem_Spell"
+      ]
+    },
+    {
+      "id": "town_hall",
+      "display_name": "Town Hall",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "TOWN HALL",
+      "char_count": 9,
+      "letter_count": 8,
+      "uppercase_width_units": 8.8,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Town_Hall"
+      ]
+    },
+    {
+      "id": "troop_launcher",
+      "display_name": "Troop Launcher",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "siege_machine",
+      "uppercase": "TROOP LAUNCHER",
+      "char_count": 14,
+      "letter_count": 13,
+      "uppercase_width_units": 13.45,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Troop_Launcher"
+      ]
+    },
+    {
+      "id": "unicorn",
+      "display_name": "Unicorn",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "pet",
+      "uppercase": "UNICORN",
+      "char_count": 7,
+      "letter_count": 7,
+      "uppercase_width_units": 6.5,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Unicorn"
+      ]
+    },
+    {
+      "id": "valkyrie",
+      "display_name": "Valkyrie",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "VALKYRIE",
+      "char_count": 8,
+      "letter_count": 8,
+      "uppercase_width_units": 7.5,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Valkyrie"
+      ]
+    },
+    {
+      "id": "vampstache",
+      "display_name": "Vampstache",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "hero_equipment",
+      "uppercase": "VAMPSTACHE",
+      "char_count": 10,
+      "letter_count": 10,
+      "uppercase_width_units": 10.35,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Vampstache"
+      ]
+    },
+    {
+      "id": "wall",
+      "display_name": "Wall",
+      "aliases": [
+        "Walls"
+      ],
+      "villages": [
+        "home_village",
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "WALL",
+      "char_count": 4,
+      "letter_count": 4,
+      "uppercase_width_units": 4.35,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Wall/Home_Village",
+        "https://clashofclans.fandom.com/wiki/Wall/Builder_Base"
+      ]
+    },
+    {
+      "id": "wall_breaker",
+      "display_name": "Wall Breaker",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "WALL BREAKER",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 11.8,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Wall_Breaker"
+      ]
+    },
+    {
+      "id": "wall_wrecker",
+      "display_name": "Wall Wrecker",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "siege_machine",
+      "uppercase": "WALL WRECKER",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 12.15,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Wall_Wrecker"
+      ]
+    },
+    {
+      "id": "witch",
+      "display_name": "Witch",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "WITCH",
+      "char_count": 5,
+      "letter_count": 5,
+      "uppercase_width_units": 4.85,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Witch"
+      ]
+    },
+    {
+      "id": "wizard",
+      "display_name": "Wizard",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "WIZARD",
+      "char_count": 6,
+      "letter_count": 6,
+      "uppercase_width_units": 5.85,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Wizard"
+      ]
+    },
+    {
+      "id": "wizard_tower",
+      "display_name": "Wizard Tower",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "WIZARD TOWER",
+      "char_count": 12,
+      "letter_count": 11,
+      "uppercase_width_units": 11.65,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Wizard_Tower"
+      ]
+    },
+    {
+      "id": "workshop",
+      "display_name": "Workshop",
+      "aliases": [
+        "Siege Workshop"
+      ],
+      "villages": [
+        "home_village"
+      ],
+      "category": "building",
+      "uppercase": "WORKSHOP",
+      "char_count": 8,
+      "letter_count": 8,
+      "uppercase_width_units": 8.35,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Workshop"
+      ]
+    },
+    {
+      "id": "x_bow",
+      "display_name": "X-Bow",
+      "aliases": [
+        "XBow"
+      ],
+      "villages": [
+        "home_village",
+        "builder_base"
+      ],
+      "category": "building",
+      "uppercase": "X-BOW",
+      "char_count": 5,
+      "letter_count": 4,
+      "uppercase_width_units": 4.85,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/X-Bow/Home_Village",
+        "https://clashofclans.fandom.com/wiki/X-Bow/Builder_Base"
+      ]
+    },
+    {
+      "id": "yeti",
+      "display_name": "Yeti",
+      "aliases": [],
+      "villages": [
+        "home_village"
+      ],
+      "category": "troop",
+      "uppercase": "YETI",
+      "char_count": 4,
+      "letter_count": 4,
+      "uppercase_width_units": 3.5,
+      "sources": [
+        "https://clashofclans.fandom.com/wiki/Yeti"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "id": "mega_tesla",
+  "name": "Mega Tesla",
+  "name_de": "Megatesla",
+  "name_de_verified": true,
+  "category": "defense",
+  "footprint": [
+    3,
+    3
+  ],
+  "source": "https://clashofclans.fandom.com/wiki/Mega_Tesla",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 3000000,
+      "resource": "builder_gold",
+      "build_time_seconds": 172800,
+      "hitpoints": 700,
+      "builder_hall_required": 8,
+      "dps": 95.0
+    },
+    {
+      "level": 2,
+      "cost": 3100000,
+      "resource": "builder_gold",
+      "build_time_seconds": 259200,
+      "hitpoints": 800,
+      "builder_hall_required": 8,
+      "dps": 104.0
+    },
+    {
+      "level": 3,
+      "cost": 3200000,
+      "resource": "builder_gold",
+      "build_time_seconds": 345600,
+      "hitpoints": 950,
+      "builder_hall_required": 8,
+      "dps": 115.0
+    },
+    {
+      "level": 4,
+      "cost": 3300000,
+      "resource": "builder_gold",
+      "build_time_seconds": 432000,
+      "hitpoints": 1100,
+      "builder_hall_required": 8,
+      "dps": 126.0
+    },
+    {
+      "level": 5,
+      "cost": 3400000,
+      "resource": "builder_gold",
+      "build_time_seconds": 518400,
+      "hitpoints": 1300,
+      "builder_hall_required": 8,
+      "dps": 139.0
+    },
+    {
+      "level": 6,
+      "cost": 3600000,
+      "resource": "builder_gold",
+      "build_time_seconds": 604800,
+      "hitpoints": 1500,
+      "builder_hall_required": 8,
+      "dps": 153.0
+    },
+    {
+      "level": 7,
+      "cost": 3800000,
+      "resource": "builder_gold",
+      "build_time_seconds": 691200,
+      "hitpoints": 1700,
+      "builder_hall_required": 8,
+      "dps": 168.0
+    },
+    {
+      "level": 8,
+      "cost": 4000000,
+      "resource": "builder_gold",
+      "build_time_seconds": 864000,
+      "hitpoints": 1900,
+      "builder_hall_required": 8,
+      "dps": 185.0
+    },
+    {
+      "level": 9,
+      "cost": 4800000,
+      "resource": "builder_gold",
+      "build_time_seconds": 950400,
+      "hitpoints": 2150,
+      "builder_hall_required": 9,
+      "dps": 204.0
+    },
+    {
+      "level": 10,
+      "cost": 5800000,
+      "resource": "builder_gold",
+      "build_time_seconds": 1036800,
+      "hitpoints": 2400,
+      "builder_hall_required": 10,
+      "dps": 224.0
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Megatesla"
+}

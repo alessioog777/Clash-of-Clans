@@ -1,0 +1,105 @@
+{
+  "id": "multi_mortar",
+  "name": "Multi Mortar",
+  "name_de": "Multiminenwerfer",
+  "name_de_verified": false,
+  "category": "defense",
+  "footprint": [
+    3,
+    3
+  ],
+  "source": "https://clashofclans.fandom.com/wiki/Multi_Mortar/Builder_Base",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 600000,
+      "resource": "builder_gold",
+      "build_time_seconds": 28800,
+      "hitpoints": 500,
+      "builder_hall_required": 5,
+      "dps": 22.0
+    },
+    {
+      "level": 2,
+      "cost": 700000,
+      "resource": "builder_gold",
+      "build_time_seconds": 43200,
+      "hitpoints": 575,
+      "builder_hall_required": 5,
+      "dps": 27.0
+    },
+    {
+      "level": 3,
+      "cost": 800000,
+      "resource": "builder_gold",
+      "build_time_seconds": 86400,
+      "hitpoints": 660,
+      "builder_hall_required": 5,
+      "dps": 30.0
+    },
+    {
+      "level": 4,
+      "cost": 1000000,
+      "resource": "builder_gold",
+      "build_time_seconds": 172800,
+      "hitpoints": 760,
+      "builder_hall_required": 5,
+      "dps": 33.0
+    },
+    {
+      "level": 5,
+      "cost": 1200000,
+      "resource": "builder_gold",
+      "build_time_seconds": 259200,
+      "hitpoints": 875,
+      "builder_hall_required": 5,
+      "dps": 36.0
+    },
+    {
+      "level": 6,
+      "cost": 1600000,
+      "resource": "builder_gold",
+      "build_time_seconds": 432000,
+      "hitpoints": 1050,
+      "builder_hall_required": 6,
+      "dps": 40.0
+    },
+    {
+      "level": 7,
+      "cost": 2500000,
+      "resource": "builder_gold",
+      "build_time_seconds": 604800,
+      "hitpoints": 1250,
+      "builder_hall_required": 7,
+      "dps": 44.0
+    },
+    {
+      "level": 8,
+      "cost": 3500000,
+      "resource": "builder_gold",
+      "build_time_seconds": 777600,
+      "hitpoints": 1450,
+      "builder_hall_required": 8,
+      "dps": 49.0
+    },
+    {
+      "level": 9,
+      "cost": 4500000,
+      "resource": "builder_gold",
+      "build_time_seconds": 950400,
+      "hitpoints": 1650,
+      "builder_hall_required": 9,
+      "dps": 53.0
+    },
+    {
+      "level": 10,
+      "cost": 5500000,
+      "resource": "builder_gold",
+      "build_time_seconds": 1036800,
+      "hitpoints": 1850,
+      "builder_hall_required": 10,
+      "dps": 62.0
+    }
+  ]
+}
