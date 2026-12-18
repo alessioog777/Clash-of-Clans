@@ -21,6 +21,11 @@ LIST_TOP, LIST_BOTTOM = 55, 656
 SEPARATOR_X = (820, 1190)
 SEPARATOR_MAX = 75
 SEPARATOR_SHARE = 0.9
+# The light shimmer over the blue "New" rows (top_burst, 18.12.) lights the left end of a
+# border (x up to 870) and may drop it below SEPARATOR_SHARE: 238..307 or 238..367 read as
+# one box. Such a box is split again where SHEEN_X is wholly dark (``upgrade_menu_rows``).
+SHEEN_X = (880, 1190)
+SHEEN_SHARE = 0.98
 # A span between two borders shorter than this is the inside of a section header (its
 # text lies between two dark bands): it is no row.
 MIN_SPAN = 20
