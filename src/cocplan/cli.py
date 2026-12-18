@@ -4,8 +4,9 @@ import argparse
 import json
 import sys
 from collections.abc import Sequence
+from pathlib import Path
 
-from cocplan.account import load_account_profile
+from cocplan.account import AccountProfile, load_account_profile, resolve_profile_path
 from cocplan.advisor import (
     DEFAULT_DARK_ELIXIR_RATE_PER_HOUR,
     DEFAULT_FARM_RATE_PER_HOUR,
@@ -21,7 +22,9 @@ from cocplan.daily_report import (
     report_by_day_from_logs,
     report_from_logs,
 )
+from cocplan.menu_scan import merge_profile, profile_from_menu
 from cocplan.research import next_equipment, next_pet, next_research
+from cocplan.th_readiness import format_readiness_de, th_readiness
 
 __all__ = ["build_parser", "format_advice_de", "main"]
 
@@ -131,7 +134,79 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Maschinenlesbare JSON-Ausgabe",
     )
+
+    ready = sub.add_parser("th-ready", help="Rathaus-Reife prüfen (alles außer Deko max)")
+    ready.add_argument(
+        "profile",
+        nargs="?",
+        default="example_th12.json",
+        help="Pfad zu AccountProfile-JSON oder Bauarbeiter-Menü-Scan-JSON",
+    )
+    ready.add_argument(
+        "--base-profile",
+        default=None,
+        help="Optionales Basis-Profil für merge_profile bei Menü-Scan-Eingabe",
+    )
+    ready.add_argument(
+        "--builders",
+        type=int,
+        default=None,
+        help="Anzahl paralleler Bauarbeiter (Standard: Profilwert)",
+    )
+    ready.add_argument(
+        "--loot-per-hour",
+        default=None,
+        help="Beute/h als 'gold,elixir,de' (z. B. '800000,800000,8000')",
+    )
+    ready.add_argument(
+        "--log",
+        dest="log_path",
+        default=None,
+        help="Bot-Logdatei für automatische Beute/h aus Teil 1",
+    )
+    ready.add_argument(
+        "--discount",
+        type=float,
+        default=None,
+        help="Optionaler Event-Preisfaktor in (0, 1] (z. B. 0.5)",
+    )
+    ready.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Maschinenlesbare JSON-Ausgabe",
+    )
     return parser
+
+
+def _load_profile_or_menu(path_str: str, base_profile: str | None) -> AccountProfile:
+    resolved = resolve_profile_path(path_str)
+    raw = json.loads(resolved.read_text(encoding="utf-8"))
+    if isinstance(raw, dict) and "rows" in raw and "town_hall" in raw:
+        scanned = profile_from_menu(
+            raw["rows"],
+            town_hall=raw["town_hall"],
+            storages=raw["storages"],
+            builders=raw["builders"],
+        )
+        if base_profile is not None:
+            return merge_profile(load_account_profile(base_profile), scanned)
+        return scanned
+    return load_account_profile(Path(resolved))
+
+
+def _parse_loot_per_hour(spec: str) -> dict[str, float]:
+    parts = [p.strip() for p in spec.split(",") if p.strip()]
+    if len(parts) == 1:
+        val = float(parts[0])
+        return {"gold": val, "elixir": val, "dark_elixir": val / 100.0}
+    if len(parts) == 3:
+        return {
+            "gold": float(parts[0]),
+            "elixir": float(parts[1]),
+            "dark_elixir": float(parts[2]),
+        }
+    raise ValueError(f"--loot-per-hour expects 1 or 3 comma-separated numbers, got {spec!r}")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -210,6 +285,25 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print(report.to_json())
             else:
                 print(format_daily_report_de(report, title=args.day))
+        return 0
+
+    if args.command == "th-ready":
+        profile = _load_profile_or_menu(args.profile, args.base_profile)
+        lph: dict[str, float] | None = None
+        if args.loot_per_hour is not None:
+            lph = _parse_loot_per_hour(args.loot_per_hour)
+        elif args.log_path is not None:
+            lph = report_from_logs(args.log_path).effective_loot_per_hour()
+        readiness = th_readiness(
+            profile,
+            builders=args.builders,
+            loot_per_hour=lph,
+            discount_factor=args.discount,
+        )
+        if args.as_json:
+            print(readiness.to_json())
+        else:
+            print(format_readiness_de(readiness))
         return 0
 
     return 1
