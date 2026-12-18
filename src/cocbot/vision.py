@@ -235,6 +235,10 @@ class ScreenClassifier:
         """False when no screen is defined, i.e. every frame is classified as unknown."""
         return bool(self._definitions)
 
+    def defines(self, screen: Screen) -> bool:
+        """Whether ``screen`` has a definition; one without is never recognised."""
+        return any(definition.screen is screen for definition in self._definitions)
+
     def _score(self, frame: Frame, definition: ScreenDefinition) -> ScreenScore:
         anchor_scores: list[tuple[str, float]] = []
         matched = True

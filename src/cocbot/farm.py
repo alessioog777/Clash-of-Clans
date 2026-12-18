@@ -30,7 +30,7 @@ import time
 from collections.abc import Callable
 from dataclasses import replace
 
-from cocbot.attack import Attack, AttackResult, AttackStatus
+from cocbot.attack import Attack, AttackResult, AttackStatus, require_attack_screens
 from cocbot.config import Config
 from cocbot.device import Device
 from cocbot.errors import BotError
@@ -195,6 +195,7 @@ def make_farm(
     from cocbot.scout_layout import load_scout_layout
     from cocbot.vision import TEMPLATES_DIR
 
+    require_attack_screens(classifier)
     templates = TEMPLATES_DIR if templates_dir is None else templates_dir
     layout = load_attack_layout(config, templates)
     scout = load_scout_layout(config.scout.layout_file, templates, config.size)

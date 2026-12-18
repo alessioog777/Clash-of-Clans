@@ -74,6 +74,9 @@ class QuickClassifier:
         self._shown: dict[tuple[bytes, frozenset[Screen]], bool] = {}
         self.has_definitions = True
 
+    def defines(self, screen: Screen) -> bool:
+        return self._inner.defines(screen)
+
     def classify(self, frame: Frame) -> Classification:
         key = frame[::16, ::16].tobytes()
         if key not in self._seen:

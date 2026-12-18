@@ -153,6 +153,11 @@ The only labels the attack search matches as text are English: the "End Battle" 
 (`attack/end_battle_en.png`, `battle` and `scout` screens). The gold coin of "Find a Match"
 was cut again from the English menu, where it is drawn smaller.
 
+`cocbot attack` and `cocbot run --attack` refuse to start (exit code 1) while the screens
+config defines no `battle_active` ("Surrender" button) or `battle_result` ("Return Home")
+screen. Neither is captured in the English game yet; without them every frame after the
+first deploy is `unknown`, so an attack would put down one unit, wait and lose the battle.
+
 ## Stage 3b
 
 `cocbot troops [--image PATH]` reads the row of cards at the bottom of an enemy village
@@ -297,7 +302,7 @@ Not verified live: everything of this stage is tested offline only (models of th
 ## Stage 5: `cocbot upgrade` (walls with gold)
 
 `cocbot upgrade` spends a full gold storage on ONE wall upgrade per call: zoom the village
-out, tap a wall segment, tap the beige gold "Verbessern" button of its bar, check the
+out, tap a wall segment, tap the beige gold "Upgrade" button of its bar, check the
 confirmation dialog, tap its green confirm, prove the payment by the gold counter, tap
 grass to deselect. Off by default in `cocbot run`; `cocbot run --upgrade` does one call
 between the village chores (with `--attack`: chores, upgrade, attack).
@@ -322,9 +327,9 @@ Every input: frame A, frame B right before the send, the limiter (2 s per target
 budget of the call (wheel 4, wall 2, gold button 1, confirm 1, dialog X 1, deselect 2, 11
 in all). Checked: the village (lit, zoomed out, nothing covering it or selected, a free
 builder and the gold counter each read twice alike, gold full and at least the cap); the
-bar (the wall banner "Mauer (Level n)", exactly one beige button with the coin icon and a
+bar (the wall banner "Wall (Level n)" with no word in front of it, so "Town Hall" never passes, exactly one beige button with the coin icon and a
 white price, no gem; frame B finds it within 3 pixels); the dialog (`upgrade_dialog`, no
-popup or system dialog over it, a wall title, build time "Keine", the green "Bestätigen"
+popup or system dialog over it, the title "Upgrade Wall to" where a centred wall title starts and "to Level" right after it, build time "None", the green "Confirm"
 with its coin, no gem, no blue magic-item confirm, a green price at most the cap and the
 gold; frames A and B show the same price, frame C right before the send repeats the quick
 checks; the confirm is sent at most once and never retried); the payment (the gold counter

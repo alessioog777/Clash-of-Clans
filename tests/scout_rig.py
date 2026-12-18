@@ -68,6 +68,9 @@ class CachedClassifier:
         self._shown: dict[tuple[bytes, frozenset[Screen]], bool] = {}
         self.has_definitions = inner.has_definitions
 
+    def defines(self, screen: Screen) -> bool:
+        return self._inner.defines(screen)
+
     def classify(self, frame: Frame) -> Classification:
         key = frame_key(frame)
         if key not in self._seen:
@@ -261,6 +264,9 @@ class SlowClassifier:
         self._clock = clock
         self._seconds = seconds
         self.has_definitions = inner.has_definitions
+
+    def defines(self, screen: Screen) -> bool:
+        return self._inner.defines(screen)
 
     def classify(self, frame: Frame) -> Classification:
         self._clock.advance(self._seconds)

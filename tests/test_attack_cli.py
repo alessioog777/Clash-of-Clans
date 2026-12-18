@@ -213,7 +213,18 @@ def test_attack_rejects_a_limit_outside_the_cap(project, runner, capsys, value):
     assert api.calls == []
 
 
-def test_attack_does_not_start_the_game(project, runner, capsys):
+def test_attack_is_refused_without_the_screens_after_the_first_deploy(project, runner, capsys):
+    # The shipped English config has no "Surrender" battle and no result screen yet: an
+    # attack would deploy one unit, see only unknown frames and lose the battle.
+    api = FakeWindowApi([FakeWindow()])
+    assert run(["attack"], runner, api) == 1
+    err = capsys.readouterr().err
+    assert "battle_active" in err and "battle_result" in err
+    assert api.calls == []
+
+
+def test_attack_does_not_start_the_game(project, runner, capsys, monkeypatch):
+    monkeypatch.setattr(cli, "_build_classifier", frames.classifier_with_stand_ins)
     api = FakeWindowApi([])
     assert run(["attack"], runner, api) == 3
     assert "cocbot start" in capsys.readouterr().err
@@ -253,3 +264,13 @@ def test_a_refused_first_edge_falls_back_to_the_plans_order(project, runner, cap
     assert "event=attack_next_edge edge=sw" in captured.err
     assert "event=attack_commit edge=sw" in captured.err
     assert api.sim.bad == [] and api.sim.state == "village"
+
+
+def test_run_attack_is_refused_without_the_battle_screens(window_config):
+    # make_farm builds the farm of `cocbot run --attack` before the run starts.
+    from cocbot.errors import VisionError
+    from cocbot.farm import make_farm
+
+    # The shipped English config: no "Surrender" battle, no result screen (not captured).
+    with pytest.raises(VisionError, match="battle_active, battle_result"):
+        make_farm(window_config, frames.shipped_classifier())

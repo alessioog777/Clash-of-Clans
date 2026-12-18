@@ -31,11 +31,11 @@ FRAME = Size(1200, 750)
 
 # Never tapped by this feature, whatever screen is shown (x, y, w, h).
 FORBIDDEN: Mapping[str, Region] = {
-    # The "Bauen" hammer button: the shop.
+    # The hammer button: the shop.
     "bauen_shop": Region(1060, 615, 140, 135),
     # The builder and apprentice counters right above it (open the builder list).
     "builder_counters": Region(1060, 555, 140, 65),
-    # The "Gratis!" offer button.
+    # The free offer button.
     "gratis": Region(1085, 325, 115, 100),
     # The gem counter and its green plus buttons (shop).
     "gem_and_plus": Region(995, 135, 205, 95),
@@ -48,7 +48,7 @@ FORBIDDEN: Mapping[str, Region] = {
 }
 # Never tapped while the upgrade dialog is open.
 DIALOG_FORBIDDEN: Mapping[str, Region] = {
-    # "Mit dem Goldpass sparst du ...": may lead to the gold pass shop.
+    # The gold pass banner: may lead to the gold pass shop.
     "goldpass_banner": Region(558, 512, 582, 90),
     # "Confirm / Hammer of Building": spends a magic item (seen on a list-entry dialog).
     "blue_confirm": Region(558, 605, 195, 95),
@@ -68,7 +68,7 @@ PRICE_STRIP = Region(790, 638, 120, 26)
 TIME_BOX = Region(985, 615, 150, 75)
 # The title line of the dialog ("Upgrade Wall to Level 11?").
 TITLE_BAND = Region(60, 28, 1020, 50)
-# The builder counter "F/T" above the "Bauen" button (read, never tapped).
+# The builder counter "F/T" above the hammer button (read, never tapped).
 BUILDER_STRIP = Region(1072, 594, 52, 26)
 # Where a gem may hide in the dialog's lower right part.
 DIALOG_GEM_AREA = Region(555, 600, 585, 105)
