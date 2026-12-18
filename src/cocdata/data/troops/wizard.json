@@ -1,6 +1,10 @@
 {
   "id": "wizard",
   "name": "Wizard",
+  "name_de": "Magier",
+  "name_de_verified": true,
+  "troop_kind": "elixir",
+  "is_super": false,
   "housing_space": 4,
   "movement_speed": 16,
   "favorite_target": "any",
@@ -10,8 +14,9 @@
   "splash_damage": true,
   "attack_speed_seconds": 1.5,
   "barracks_required": 7,
+  "unlock_town_hall": 5,
   "source": "https://clashofclans.fandom.com/wiki/Wizard",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-18",
   "levels": [
     {
       "level": 1,
@@ -57,6 +62,97 @@
       "research_resource": "elixir",
       "research_time_seconds": 64800,
       "laboratory_required": 6
+    },
+    {
+      "level": 6,
+      "hitpoints": 180,
+      "dps": 185.0,
+      "research_cost": 2000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 129600,
+      "laboratory_required": 7
+    },
+    {
+      "level": 7,
+      "hitpoints": 195,
+      "dps": 200.0,
+      "research_cost": 2500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 172800,
+      "laboratory_required": 8
+    },
+    {
+      "level": 8,
+      "hitpoints": 210,
+      "dps": 215.0,
+      "research_cost": 3100000,
+      "research_resource": "elixir",
+      "research_time_seconds": 194400,
+      "laboratory_required": 9
+    },
+    {
+      "level": 9,
+      "hitpoints": 230,
+      "dps": 230.0,
+      "research_cost": 4000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 216000,
+      "laboratory_required": 10
+    },
+    {
+      "level": 10,
+      "hitpoints": 250,
+      "dps": 245.0,
+      "research_cost": 4700000,
+      "research_resource": "elixir",
+      "research_time_seconds": 259200,
+      "laboratory_required": 11
+    },
+    {
+      "level": 11,
+      "hitpoints": 270,
+      "dps": 260.0,
+      "research_cost": 7000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 388800,
+      "laboratory_required": 13
+    },
+    {
+      "level": 12,
+      "hitpoints": 290,
+      "dps": 275.0,
+      "research_cost": 9000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 604800,
+      "laboratory_required": 14
+    },
+    {
+      "level": 13,
+      "hitpoints": 310,
+      "dps": 290.0,
+      "research_cost": 11500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 648000,
+      "laboratory_required": 15
+    },
+    {
+      "level": 14,
+      "hitpoints": 330,
+      "dps": 310.0,
+      "research_cost": 21000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 777600,
+      "laboratory_required": 16
+    },
+    {
+      "level": 15,
+      "hitpoints": 350,
+      "dps": 330.0,
+      "research_cost": 32000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 1252800,
+      "laboratory_required": 17
     }
-  ]
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Magier"
 }

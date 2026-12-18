@@ -1,6 +1,10 @@
 {
   "id": "giant",
   "name": "Giant",
+  "name_de": "Riese",
+  "name_de_verified": true,
+  "troop_kind": "elixir",
+  "is_super": false,
   "housing_space": 5,
   "movement_speed": 12,
   "favorite_target": "defenses",
@@ -10,8 +14,9 @@
   "splash_damage": false,
   "attack_speed_seconds": 2.0,
   "barracks_required": 3,
+  "unlock_town_hall": 1,
   "source": "https://clashofclans.fandom.com/wiki/Giant",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-18",
   "levels": [
     {
       "level": 1,
@@ -57,6 +62,97 @@
       "research_resource": "elixir",
       "research_time_seconds": 43200,
       "laboratory_required": 6
+    },
+    {
+      "level": 6,
+      "hitpoints": 1100,
+      "dps": 43.0,
+      "research_cost": 1500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 86400,
+      "laboratory_required": 7
+    },
+    {
+      "level": 7,
+      "hitpoints": 1300,
+      "dps": 55.0,
+      "research_cost": 2300000,
+      "research_resource": "elixir",
+      "research_time_seconds": 129600,
+      "laboratory_required": 8
+    },
+    {
+      "level": 8,
+      "hitpoints": 1500,
+      "dps": 62.0,
+      "research_cost": 2600000,
+      "research_resource": "elixir",
+      "research_time_seconds": 172800,
+      "laboratory_required": 9
+    },
+    {
+      "level": 9,
+      "hitpoints": 1850,
+      "dps": 70.0,
+      "research_cost": 3400000,
+      "research_resource": "elixir",
+      "research_time_seconds": 194400,
+      "laboratory_required": 10
+    },
+    {
+      "level": 10,
+      "hitpoints": 2000,
+      "dps": 78.0,
+      "research_cost": 4600000,
+      "research_resource": "elixir",
+      "research_time_seconds": 237600,
+      "laboratory_required": 11
+    },
+    {
+      "level": 11,
+      "hitpoints": 2200,
+      "dps": 86.0,
+      "research_cost": 6500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 302400,
+      "laboratory_required": 13
+    },
+    {
+      "level": 12,
+      "hitpoints": 2400,
+      "dps": 94.0,
+      "research_cost": 8000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 345600,
+      "laboratory_required": 14
+    },
+    {
+      "level": 13,
+      "hitpoints": 2700,
+      "dps": 104.0,
+      "research_cost": 10500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 561600,
+      "laboratory_required": 15
+    },
+    {
+      "level": 14,
+      "hitpoints": 3000,
+      "dps": 114.0,
+      "research_cost": 20000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 691200,
+      "laboratory_required": 16
+    },
+    {
+      "level": 15,
+      "hitpoints": 3600,
+      "dps": 124.0,
+      "research_cost": 29500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 1123200,
+      "laboratory_required": 17
     }
-  ]
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Riese"
 }

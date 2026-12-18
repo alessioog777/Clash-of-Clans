@@ -1,0 +1,106 @@
+{
+  "id": "greedy_raven",
+  "name": "Greedy Raven",
+  "name_de": "Gieriger Rabe",
+  "name_de_verified": false,
+  "movement_speed": 28,
+  "target_type": "ground",
+  "range_tiles": 8.0,
+  "attack_speed_seconds": 0.42,
+  "pet_house_required": 12,
+  "unlock_town_hall": 18,
+  "source": "https://clashofclans.fandom.com/wiki/Greedy_Raven",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "hitpoints": 2150,
+      "dps": 110.0,
+      "upgrade_cost": 0,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 0,
+      "pet_house_required": 12
+    },
+    {
+      "level": 2,
+      "hitpoints": 2300,
+      "dps": 115.0,
+      "upgrade_cost": 260000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 691200,
+      "pet_house_required": 12
+    },
+    {
+      "level": 3,
+      "hitpoints": 2450,
+      "dps": 120.0,
+      "upgrade_cost": 280000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 691200,
+      "pet_house_required": 12
+    },
+    {
+      "level": 4,
+      "hitpoints": 2600,
+      "dps": 125.0,
+      "upgrade_cost": 300000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 691200,
+      "pet_house_required": 12
+    },
+    {
+      "level": 5,
+      "hitpoints": 2750,
+      "dps": 130.0,
+      "upgrade_cost": 320000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 691200,
+      "pet_house_required": 12
+    },
+    {
+      "level": 6,
+      "hitpoints": 2900,
+      "dps": 135.0,
+      "upgrade_cost": 340000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 691200,
+      "pet_house_required": 12
+    },
+    {
+      "level": 7,
+      "hitpoints": 3050,
+      "dps": 140.0,
+      "upgrade_cost": 360000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 691200,
+      "pet_house_required": 12
+    },
+    {
+      "level": 8,
+      "hitpoints": 3200,
+      "dps": 145.0,
+      "upgrade_cost": 380000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 691200,
+      "pet_house_required": 12
+    },
+    {
+      "level": 9,
+      "hitpoints": 3350,
+      "dps": 150.0,
+      "upgrade_cost": 400000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 691200,
+      "pet_house_required": 12
+    },
+    {
+      "level": 10,
+      "hitpoints": 3500,
+      "dps": 155.0,
+      "upgrade_cost": 420000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 691200,
+      "pet_house_required": 12
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "id": "furnace",
+  "name": "Furnace",
+  "name_de": "Schmelzofen",
+  "name_de_verified": false,
+  "troop_kind": "dark_elixir",
+  "is_super": false,
+  "housing_space": 18,
+  "movement_speed": 0,
+  "favorite_target": "any",
+  "damage_multiplier_vs_favorite": 1.0,
+  "range_tiles": 0.4,
+  "target_type": "ground",
+  "splash_damage": false,
+  "attack_speed_seconds": 1.0,
+  "barracks_required": 0,
+  "unlock_town_hall": 15,
+  "source": "https://clashofclans.fandom.com/wiki/Furnace",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "hitpoints": 1530,
+      "dps": 0.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 2,
+      "hitpoints": 1620,
+      "dps": 0.0,
+      "research_cost": 175000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 734400,
+      "laboratory_required": 13
+    },
+    {
+      "level": 3,
+      "hitpoints": 1710,
+      "dps": 0.0,
+      "research_cost": 200000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 777600,
+      "laboratory_required": 14
+    },
+    {
+      "level": 4,
+      "hitpoints": 1800,
+      "dps": 0.0,
+      "research_cost": 265000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 993600,
+      "laboratory_required": 15
+    }
+  ],
+  "dark_barracks_required": 12
+}

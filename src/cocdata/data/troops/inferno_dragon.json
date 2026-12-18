@@ -1,0 +1,99 @@
+{
+  "id": "inferno_dragon",
+  "name": "Inferno Dragon",
+  "name_de": "Infernodrache",
+  "name_de_verified": true,
+  "troop_kind": "super",
+  "is_super": true,
+  "housing_space": 15,
+  "movement_speed": 18,
+  "favorite_target": "any",
+  "damage_multiplier_vs_favorite": 1.0,
+  "range_tiles": 4.0,
+  "target_type": "ground",
+  "splash_damage": false,
+  "attack_speed_seconds": 0.128,
+  "barracks_required": 0,
+  "unlock_town_hall": 11,
+  "source": "https://clashofclans.fandom.com/wiki/Inferno_Dragon/Home_Village",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 6,
+      "hitpoints": 150,
+      "dps": 75.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 7,
+      "hitpoints": 158,
+      "dps": 79.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 8,
+      "hitpoints": 166,
+      "dps": 83.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 9,
+      "hitpoints": 170,
+      "dps": 85.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 10,
+      "hitpoints": 174,
+      "dps": 86.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 11,
+      "hitpoints": 178,
+      "dps": 88.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 12,
+      "hitpoints": 182,
+      "dps": 90.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 13,
+      "hitpoints": 186,
+      "dps": 92.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Infernodrache",
+  "base_troop": "baby_dragon",
+  "min_base_level": 6,
+  "boost_cost": 25000,
+  "boost_resource": "dark_elixir"
+}

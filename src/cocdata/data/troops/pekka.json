@@ -1,0 +1,149 @@
+{
+  "id": "pekka",
+  "name": "P.E.K.K.A",
+  "name_de": "P.E.K.K.A.",
+  "name_de_verified": true,
+  "troop_kind": "elixir",
+  "is_super": false,
+  "housing_space": 25,
+  "movement_speed": 16,
+  "favorite_target": "any",
+  "damage_multiplier_vs_favorite": 1.0,
+  "range_tiles": 0.8,
+  "target_type": "ground",
+  "splash_damage": false,
+  "attack_speed_seconds": 1.8,
+  "barracks_required": 10,
+  "unlock_town_hall": 8,
+  "source": "https://clashofclans.fandom.com/wiki/P.E.K.K.A",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "hitpoints": 3000,
+      "dps": 260.0,
+      "research_cost": 0,
+      "research_resource": "elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 2,
+      "hitpoints": 3500,
+      "dps": 290.0,
+      "research_cost": 600000,
+      "research_resource": "elixir",
+      "research_time_seconds": 43200,
+      "laboratory_required": 6
+    },
+    {
+      "level": 3,
+      "hitpoints": 4000,
+      "dps": 320.0,
+      "research_cost": 1300000,
+      "research_resource": "elixir",
+      "research_time_seconds": 64800,
+      "laboratory_required": 6
+    },
+    {
+      "level": 4,
+      "hitpoints": 4500,
+      "dps": 360.0,
+      "research_cost": 2000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 86400,
+      "laboratory_required": 7
+    },
+    {
+      "level": 5,
+      "hitpoints": 5000,
+      "dps": 410.0,
+      "research_cost": 2100000,
+      "research_resource": "elixir",
+      "research_time_seconds": 129600,
+      "laboratory_required": 8
+    },
+    {
+      "level": 6,
+      "hitpoints": 5500,
+      "dps": 470.0,
+      "research_cost": 2500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 172800,
+      "laboratory_required": 8
+    },
+    {
+      "level": 7,
+      "hitpoints": 5900,
+      "dps": 540.0,
+      "research_cost": 4500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 259200,
+      "laboratory_required": 9
+    },
+    {
+      "level": 8,
+      "hitpoints": 6300,
+      "dps": 660.0,
+      "research_cost": 5000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 302400,
+      "laboratory_required": 10
+    },
+    {
+      "level": 9,
+      "hitpoints": 6700,
+      "dps": 735.0,
+      "research_cost": 5800000,
+      "research_resource": "elixir",
+      "research_time_seconds": 345600,
+      "laboratory_required": 11
+    },
+    {
+      "level": 10,
+      "hitpoints": 7200,
+      "dps": 810.0,
+      "research_cost": 7500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 432000,
+      "laboratory_required": 13
+    },
+    {
+      "level": 11,
+      "hitpoints": 7700,
+      "dps": 875.0,
+      "research_cost": 9500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 604800,
+      "laboratory_required": 14
+    },
+    {
+      "level": 12,
+      "hitpoints": 8200,
+      "dps": 940.0,
+      "research_cost": 12000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 648000,
+      "laboratory_required": 15
+    },
+    {
+      "level": 13,
+      "hitpoints": 8800,
+      "dps": 1015.0,
+      "research_cost": 21000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 864000,
+      "laboratory_required": 16
+    },
+    {
+      "level": 14,
+      "hitpoints": 10000,
+      "dps": 1100.0,
+      "research_cost": 28000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 993600,
+      "laboratory_required": 17
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/P.E.K.K.A."
+}

@@ -1,0 +1,77 @@
+{
+  "id": "battle_blimp",
+  "name": "Battle Blimp",
+  "name_de": "Kampfzeppelin",
+  "name_de_verified": true,
+  "housing_space": 1,
+  "movement_speed": 18,
+  "favorite_target": "any",
+  "target_type": "ground",
+  "workshop_required": 2,
+  "unlock_town_hall": 12,
+  "source": "https://clashofclans.fandom.com/wiki/Battle_Blimp",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "hitpoints": 3000,
+      "dps": 100.0,
+      "research_cost": 0,
+      "research_resource": "elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0,
+      "death_damage": 700
+    },
+    {
+      "level": 2,
+      "hitpoints": 3500,
+      "dps": 140.0,
+      "research_cost": 2500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 172800,
+      "laboratory_required": 10,
+      "death_damage": 800
+    },
+    {
+      "level": 3,
+      "hitpoints": 4000,
+      "dps": 180.0,
+      "research_cost": 3500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 259200,
+      "laboratory_required": 10,
+      "death_damage": 900
+    },
+    {
+      "level": 4,
+      "hitpoints": 4500,
+      "dps": 220.0,
+      "research_cost": 6500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 604800,
+      "laboratory_required": 11,
+      "death_damage": 1000
+    },
+    {
+      "level": 5,
+      "hitpoints": 5000,
+      "dps": 260.0,
+      "research_cost": 10000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 777600,
+      "laboratory_required": 13,
+      "death_damage": 1100
+    },
+    {
+      "level": 6,
+      "hitpoints": 5500,
+      "dps": 300.0,
+      "research_cost": 18500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 907200,
+      "laboratory_required": 16,
+      "death_damage": 1200
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Kampfzeppelin"
+}

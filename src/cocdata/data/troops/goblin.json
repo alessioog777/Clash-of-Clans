@@ -1,6 +1,10 @@
 {
   "id": "goblin",
   "name": "Goblin",
+  "name_de": "Kobold",
+  "name_de_verified": true,
+  "troop_kind": "elixir",
+  "is_super": false,
   "housing_space": 1,
   "movement_speed": 32,
   "favorite_target": "resources",
@@ -10,8 +14,9 @@
   "splash_damage": false,
   "attack_speed_seconds": 1.0,
   "barracks_required": 4,
+  "unlock_town_hall": 2,
   "source": "https://clashofclans.fandom.com/wiki/Goblin",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-18",
   "levels": [
     {
       "level": 1,
@@ -57,6 +62,61 @@
       "research_resource": "elixir",
       "research_time_seconds": 43200,
       "laboratory_required": 6
+    },
+    {
+      "level": 6,
+      "hitpoints": 80,
+      "dps": 42.0,
+      "research_cost": 1600000,
+      "research_resource": "elixir",
+      "research_time_seconds": 86400,
+      "laboratory_required": 7
+    },
+    {
+      "level": 7,
+      "hitpoints": 105,
+      "dps": 52.0,
+      "research_cost": 2200000,
+      "research_resource": "elixir",
+      "research_time_seconds": 129600,
+      "laboratory_required": 8
+    },
+    {
+      "level": 8,
+      "hitpoints": 126,
+      "dps": 62.0,
+      "research_cost": 3300000,
+      "research_resource": "elixir",
+      "research_time_seconds": 172800,
+      "laboratory_required": 10
+    },
+    {
+      "level": 9,
+      "hitpoints": 146,
+      "dps": 72.0,
+      "research_cost": 5500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 302400,
+      "laboratory_required": 13
+    },
+    {
+      "level": 10,
+      "hitpoints": 166,
+      "dps": 82.0,
+      "research_cost": 15000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 734400,
+      "laboratory_required": 16
+    },
+    {
+      "level": 11,
+      "hitpoints": 186,
+      "dps": 92.0,
+      "research_cost": 22000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 907200,
+      "laboratory_required": 17
     }
-  ]
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Kobold"
 }

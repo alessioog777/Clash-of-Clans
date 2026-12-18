@@ -1,0 +1,152 @@
+{
+  "id": "diggy",
+  "name": "Diggy",
+  "name_de": "Diggy",
+  "name_de_verified": true,
+  "movement_speed": 32,
+  "target_type": "ground",
+  "range_tiles": 0.8,
+  "attack_speed_seconds": 1.1,
+  "pet_house_required": 6,
+  "unlock_town_hall": 15,
+  "source": "https://clashofclans.fandom.com/wiki/Diggy",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "hitpoints": 3650,
+      "dps": 105.0,
+      "upgrade_cost": 0,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 0,
+      "pet_house_required": 6
+    },
+    {
+      "level": 2,
+      "hitpoints": 3800,
+      "dps": 110.0,
+      "upgrade_cost": 90000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 129600,
+      "pet_house_required": 6
+    },
+    {
+      "level": 3,
+      "hitpoints": 3950,
+      "dps": 115.0,
+      "upgrade_cost": 105000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 172800,
+      "pet_house_required": 6
+    },
+    {
+      "level": 4,
+      "hitpoints": 4100,
+      "dps": 120.0,
+      "upgrade_cost": 120000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 259200,
+      "pet_house_required": 6
+    },
+    {
+      "level": 5,
+      "hitpoints": 4250,
+      "dps": 125.0,
+      "upgrade_cost": 130000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 345600,
+      "pet_house_required": 6
+    },
+    {
+      "level": 6,
+      "hitpoints": 4400,
+      "dps": 130.0,
+      "upgrade_cost": 140000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 388800,
+      "pet_house_required": 6
+    },
+    {
+      "level": 7,
+      "hitpoints": 4550,
+      "dps": 135.0,
+      "upgrade_cost": 150000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 432000,
+      "pet_house_required": 6
+    },
+    {
+      "level": 8,
+      "hitpoints": 4700,
+      "dps": 140.0,
+      "upgrade_cost": 160000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 475200,
+      "pet_house_required": 6
+    },
+    {
+      "level": 9,
+      "hitpoints": 4850,
+      "dps": 145.0,
+      "upgrade_cost": 170000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 518400,
+      "pet_house_required": 6
+    },
+    {
+      "level": 10,
+      "hitpoints": 5000,
+      "dps": 150.0,
+      "upgrade_cost": 180000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 561600,
+      "pet_house_required": 6
+    },
+    {
+      "level": 11,
+      "hitpoints": 5150,
+      "dps": 155.0,
+      "upgrade_cost": 220000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 604800,
+      "pet_house_required": 12
+    },
+    {
+      "level": 12,
+      "hitpoints": 5300,
+      "dps": 160.0,
+      "upgrade_cost": 250000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 648000,
+      "pet_house_required": 12
+    },
+    {
+      "level": 13,
+      "hitpoints": 5450,
+      "dps": 165.0,
+      "upgrade_cost": 280000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 691200,
+      "pet_house_required": 12
+    },
+    {
+      "level": 14,
+      "hitpoints": 5600,
+      "dps": 170.0,
+      "upgrade_cost": 310000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 691200,
+      "pet_house_required": 12
+    },
+    {
+      "level": 15,
+      "hitpoints": 5750,
+      "dps": 175.0,
+      "upgrade_cost": 350000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 691200,
+      "pet_house_required": 12
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Diggy"
+}

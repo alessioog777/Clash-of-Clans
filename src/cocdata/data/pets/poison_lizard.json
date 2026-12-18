@@ -1,0 +1,152 @@
+{
+  "id": "poison_lizard",
+  "name": "Poison Lizard",
+  "name_de": "Giftechse",
+  "name_de_verified": true,
+  "movement_speed": 36,
+  "target_type": "ground",
+  "range_tiles": 4.5,
+  "attack_speed_seconds": 0.35,
+  "pet_house_required": 7,
+  "unlock_town_hall": 15,
+  "source": "https://clashofclans.fandom.com/wiki/Poison_Lizard",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "hitpoints": 1400,
+      "dps": 181.0,
+      "upgrade_cost": 0,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 0,
+      "pet_house_required": 7
+    },
+    {
+      "level": 2,
+      "hitpoints": 1450,
+      "dps": 192.0,
+      "upgrade_cost": 60000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 86400,
+      "pet_house_required": 7
+    },
+    {
+      "level": 3,
+      "hitpoints": 1500,
+      "dps": 203.0,
+      "upgrade_cost": 75000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 129600,
+      "pet_house_required": 7
+    },
+    {
+      "level": 4,
+      "hitpoints": 1550,
+      "dps": 214.0,
+      "upgrade_cost": 90000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 172800,
+      "pet_house_required": 7
+    },
+    {
+      "level": 5,
+      "hitpoints": 1600,
+      "dps": 225.0,
+      "upgrade_cost": 100000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 216000,
+      "pet_house_required": 7
+    },
+    {
+      "level": 6,
+      "hitpoints": 1650,
+      "dps": 236.0,
+      "upgrade_cost": 110000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 259200,
+      "pet_house_required": 7
+    },
+    {
+      "level": 7,
+      "hitpoints": 1700,
+      "dps": 247.0,
+      "upgrade_cost": 120000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 302400,
+      "pet_house_required": 7
+    },
+    {
+      "level": 8,
+      "hitpoints": 1800,
+      "dps": 258.0,
+      "upgrade_cost": 130000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 345600,
+      "pet_house_required": 7
+    },
+    {
+      "level": 9,
+      "hitpoints": 1900,
+      "dps": 269.0,
+      "upgrade_cost": 140000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 388800,
+      "pet_house_required": 7
+    },
+    {
+      "level": 10,
+      "hitpoints": 2050,
+      "dps": 280.0,
+      "upgrade_cost": 150000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 432000,
+      "pet_house_required": 7
+    },
+    {
+      "level": 11,
+      "hitpoints": 2100,
+      "dps": 291.0,
+      "upgrade_cost": 180000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 518400,
+      "pet_house_required": 11
+    },
+    {
+      "level": 12,
+      "hitpoints": 2150,
+      "dps": 302.0,
+      "upgrade_cost": 200000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 604800,
+      "pet_house_required": 11
+    },
+    {
+      "level": 13,
+      "hitpoints": 2200,
+      "dps": 313.0,
+      "upgrade_cost": 220000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 648000,
+      "pet_house_required": 11
+    },
+    {
+      "level": 14,
+      "hitpoints": 2250,
+      "dps": 324.0,
+      "upgrade_cost": 240000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 648000,
+      "pet_house_required": 11
+    },
+    {
+      "level": 15,
+      "hitpoints": 2300,
+      "dps": 335.0,
+      "upgrade_cost": 260000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 648000,
+      "pet_house_required": 11
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Giftechse"
+}

@@ -4,6 +4,18 @@ import re
 from pathlib import Path
 from typing import Any
 
+from cocdata._army_parsers import (
+    parse_army_meta,
+    parse_hero_equipment,
+    parse_pet,
+    parse_siege_machine,
+    parse_spell,
+)
+from cocdata._army_validation import (
+    validate_army_meta,
+    validate_hero_equipment,
+    validate_super_troop_links,
+)
 from cocdata._json_utils import (
     read_json,
     reject_unknown_keys,
@@ -17,6 +29,13 @@ from cocdata._parsers import (
     parse_limit_map,
     parse_trap,
     parse_troop,
+)
+from cocdata.army_models import (
+    ArmyMetaCatalog,
+    HeroEquipmentType,
+    PetType,
+    SiegeMachineType,
+    SpellType,
 )
 from cocdata.models import (
     BuildingType,
@@ -72,7 +91,63 @@ def load_heroes(data_dir: Path | None = None) -> dict[str, HeroType]:
 
 def load_troops(data_dir: Path | None = None) -> dict[str, TroopType]:
     """Load and validate all troop definitions from ``troops/*.json``."""
-    return _load_collection(data_dir, "troops", "Troops", parse_troop)
+    troops = _load_collection(data_dir, "troops", "Troops", parse_troop)
+    validate_super_troop_links(troops)
+    return troops
+
+
+def load_siege_machines(data_dir: Path | None = None) -> dict[str, SiegeMachineType]:
+    """Load and validate all Siege Machine definitions from ``siege_machines/*.json``."""
+    return _load_collection(data_dir, "siege_machines", "Siege machines", parse_siege_machine)
+
+
+def load_spells(data_dir: Path | None = None) -> dict[str, SpellType]:
+    """Load and validate all Spell definitions from ``spells/*.json``."""
+    return _load_collection(data_dir, "spells", "Spells", parse_spell)
+
+
+def load_pets(data_dir: Path | None = None) -> dict[str, PetType]:
+    """Load and validate all Hero Pet definitions from ``pets/*.json``."""
+    return _load_collection(data_dir, "pets", "Pets", parse_pet)
+
+
+def load_hero_equipment(
+    data_dir: Path | None = None,
+    *,
+    heroes: dict[str, HeroType] | None = None,
+) -> dict[str, HeroEquipmentType]:
+    """Load and validate all Hero Equipment definitions from ``hero_equipment/*.json``."""
+    equipment = _load_collection(data_dir, "hero_equipment", "Hero equipment", parse_hero_equipment)
+    if heroes is not None:
+        for item in equipment.values():
+            validate_hero_equipment(item, heroes=heroes)
+    return equipment
+
+
+def load_army_meta(
+    data_dir: Path | None = None,
+    *,
+    troops: dict[str, TroopType] | None = None,
+    spells: dict[str, SpellType] | None = None,
+    siege_machines: dict[str, SiegeMachineType] | None = None,
+    heroes: dict[str, HeroType] | None = None,
+    hero_equipment: dict[str, HeroEquipmentType] | None = None,
+) -> ArmyMetaCatalog:
+    """Load and validate community-recommended meta armies from ``army_meta.json``."""
+    base_dir = DEFAULT_DATA_DIR if data_dir is None else data_dir
+    meta_path = base_dir / "army_meta.json"
+    if not meta_path.is_file():
+        raise DataValidationError(f"Army meta file not found: {meta_path}")
+    catalog = parse_army_meta(read_json(meta_path), meta_path.name)
+    validate_army_meta(
+        catalog,
+        troops=troops,
+        spells=spells,
+        siege_machines=siege_machines,
+        heroes=heroes,
+        hero_equipment=hero_equipment,
+    )
+    return catalog
 
 
 def load_town_hall_limits(
@@ -139,14 +214,66 @@ def load_town_hall_limits(
     return limits
 
 
+def _validate_unique_army_german_names(
+    troops: dict[str, TroopType],
+    siege_machines: dict[str, SiegeMachineType],
+    spells: dict[str, SpellType],
+    pets: dict[str, PetType],
+    hero_equipment: dict[str, HeroEquipmentType],
+) -> None:
+    seen: dict[str, str] = {}
+    for kind, catalog in (
+        ("troop", troops),
+        ("siege_machine", siege_machines),
+        ("spell", spells),
+        ("pet", pets),
+        ("hero_equipment", hero_equipment),
+    ):
+        for eid, entity in catalog.items():
+            name_de = getattr(entity, "name_de", "")
+            if not name_de:
+                continue
+            key = name_de.casefold()
+            if key in seen:
+                raise DataValidationError(
+                    f"duplicate army name_de {name_de!r} shared by {seen[key]} and {kind}:{eid}"
+                )
+            seen[key] = f"{kind}:{eid}"
+
+
 def load_game_data(data_dir: Path | None = None) -> GameData:
-    """Load and cross-validate all buildings, traps, heroes, troops, and Town Hall limits."""
+    """Load and cross-validate all Home Village game data tables."""
     base_dir = DEFAULT_DATA_DIR if data_dir is None else data_dir
     buildings = load_buildings(base_dir)
     troops = load_troops(base_dir)
     traps = load_traps(base_dir) if (data_dir is None or (base_dir / "traps").is_dir()) else {}
     heroes = load_heroes(base_dir) if (data_dir is None or (base_dir / "heroes").is_dir()) else {}
+    siege_machines = (
+        load_siege_machines(base_dir)
+        if (data_dir is None or (base_dir / "siege_machines").is_dir())
+        else {}
+    )
+    spells = load_spells(base_dir) if (data_dir is None or (base_dir / "spells").is_dir()) else {}
+    pets = load_pets(base_dir) if (data_dir is None or (base_dir / "pets").is_dir()) else {}
+    hero_equipment = (
+        load_hero_equipment(base_dir, heroes=heroes or None)
+        if (data_dir is None or (base_dir / "hero_equipment").is_dir())
+        else {}
+    )
+    army_meta = (
+        load_army_meta(
+            base_dir,
+            troops=troops,
+            spells=spells or None,
+            siege_machines=siege_machines or None,
+            heroes=heroes or None,
+            hero_equipment=hero_equipment or None,
+        )
+        if (data_dir is None or (base_dir / "army_meta.json").is_file())
+        else None
+    )
     validate_unique_german_names(buildings, traps=traps, heroes=heroes)
+    _validate_unique_army_german_names(troops, siege_machines, spells, pets, hero_equipment)
     limits = load_town_hall_limits(
         base_dir, buildings=buildings, traps=traps or None, heroes=heroes or None
     )
@@ -156,4 +283,9 @@ def load_game_data(data_dir: Path | None = None) -> GameData:
         town_hall_limits=limits,
         traps=traps,
         heroes=heroes,
+        siege_machines=siege_machines,
+        spells=spells,
+        pets=pets,
+        hero_equipment=hero_equipment,
+        army_meta=army_meta,
     )

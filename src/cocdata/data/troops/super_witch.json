@@ -1,0 +1,108 @@
+{
+  "id": "super_witch",
+  "name": "Super Witch",
+  "name_de": "Superhexe",
+  "name_de_verified": true,
+  "troop_kind": "super",
+  "is_super": true,
+  "housing_space": 40,
+  "movement_speed": 12,
+  "favorite_target": "any",
+  "damage_multiplier_vs_favorite": 1.0,
+  "range_tiles": 4.0,
+  "target_type": "ground",
+  "splash_damage": true,
+  "attack_speed_seconds": 0.7,
+  "barracks_required": 0,
+  "unlock_town_hall": 11,
+  "source": "https://clashofclans.fandom.com/wiki/Super_Witch",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "hitpoints": 2400,
+      "dps": 240.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 2,
+      "hitpoints": 2600,
+      "dps": 270.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 3,
+      "hitpoints": 2800,
+      "dps": 300.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 4,
+      "hitpoints": 3000,
+      "dps": 330.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 5,
+      "hitpoints": 3200,
+      "dps": 360.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 6,
+      "hitpoints": 3400,
+      "dps": 390.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 7,
+      "hitpoints": 3750,
+      "dps": 430.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 8,
+      "hitpoints": 4100,
+      "dps": 470.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 9,
+      "hitpoints": 4450,
+      "dps": 510.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Superhexe",
+  "base_troop": "witch",
+  "min_base_level": 5,
+  "boost_cost": 25000,
+  "boost_resource": "dark_elixir"
+}

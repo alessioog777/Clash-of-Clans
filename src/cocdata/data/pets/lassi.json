@@ -1,0 +1,152 @@
+{
+  "id": "lassi",
+  "name": "L.A.S.S.I",
+  "name_de": "L.A.S.S.I.",
+  "name_de_verified": true,
+  "movement_speed": 32,
+  "target_type": "ground",
+  "range_tiles": 0.6,
+  "attack_speed_seconds": 0.9,
+  "pet_house_required": 1,
+  "unlock_town_hall": 14,
+  "source": "https://clashofclans.fandom.com/wiki/L.A.S.S.I",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "hitpoints": 2800,
+      "dps": 160.0,
+      "upgrade_cost": 0,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 0,
+      "pet_house_required": 1
+    },
+    {
+      "level": 2,
+      "hitpoints": 2900,
+      "dps": 170.0,
+      "upgrade_cost": 20000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 86400,
+      "pet_house_required": 1
+    },
+    {
+      "level": 3,
+      "hitpoints": 3000,
+      "dps": 180.0,
+      "upgrade_cost": 30000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 129600,
+      "pet_house_required": 1
+    },
+    {
+      "level": 4,
+      "hitpoints": 3100,
+      "dps": 190.0,
+      "upgrade_cost": 40000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 172800,
+      "pet_house_required": 1
+    },
+    {
+      "level": 5,
+      "hitpoints": 3200,
+      "dps": 200.0,
+      "upgrade_cost": 50000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 216000,
+      "pet_house_required": 1
+    },
+    {
+      "level": 6,
+      "hitpoints": 3300,
+      "dps": 210.0,
+      "upgrade_cost": 60000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 259200,
+      "pet_house_required": 1
+    },
+    {
+      "level": 7,
+      "hitpoints": 3400,
+      "dps": 220.0,
+      "upgrade_cost": 70000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 302400,
+      "pet_house_required": 1
+    },
+    {
+      "level": 8,
+      "hitpoints": 3500,
+      "dps": 230.0,
+      "upgrade_cost": 80000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 345600,
+      "pet_house_required": 1
+    },
+    {
+      "level": 9,
+      "hitpoints": 3600,
+      "dps": 240.0,
+      "upgrade_cost": 90000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 388800,
+      "pet_house_required": 1
+    },
+    {
+      "level": 10,
+      "hitpoints": 3700,
+      "dps": 260.0,
+      "upgrade_cost": 100000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 432000,
+      "pet_house_required": 1
+    },
+    {
+      "level": 11,
+      "hitpoints": 3850,
+      "dps": 290.0,
+      "upgrade_cost": 110000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 475200,
+      "pet_house_required": 5
+    },
+    {
+      "level": 12,
+      "hitpoints": 3950,
+      "dps": 310.0,
+      "upgrade_cost": 120000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 518400,
+      "pet_house_required": 5
+    },
+    {
+      "level": 13,
+      "hitpoints": 4100,
+      "dps": 330.0,
+      "upgrade_cost": 130000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 561600,
+      "pet_house_required": 5
+    },
+    {
+      "level": 14,
+      "hitpoints": 4300,
+      "dps": 360.0,
+      "upgrade_cost": 140000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 604800,
+      "pet_house_required": 5
+    },
+    {
+      "level": 15,
+      "hitpoints": 4500,
+      "dps": 400.0,
+      "upgrade_cost": 150000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 648000,
+      "pet_house_required": 5
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/L.A.S.S.I."
+}
