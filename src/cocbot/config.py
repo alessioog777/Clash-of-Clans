@@ -103,6 +103,7 @@ class VillageConfig:
     max_taps_per_pass: int
     after_tap_s: float
     no_effect_backoff_s: float
+    hud_zoom_interval_s: float
 
 
 @dataclass(frozen=True)
@@ -368,6 +369,7 @@ def _parse_village(section: _Section) -> VillageConfig:
         max_taps_per_pass=section.integer("max_taps_per_pass", 1, 5),
         after_tap_s=section.number("after_tap_s", 0, 10, low_open=True),
         no_effect_backoff_s=section.number("no_effect_backoff_s", 0, 86400, low_open=True),
+        hud_zoom_interval_s=section.number("hud_zoom_interval_s", 0, 3600),
     )
 
 
