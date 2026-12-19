@@ -194,9 +194,14 @@ def union_pages(pages: Sequence[Sequence[MenuRow]]) -> MenuListing:
 
 
 def same_page(a: MenuPage, b: MenuPage) -> bool:
-    """Two reads of one page: the same full rows at the same places (±2 px)."""
+    """Two reads of one page: the same full rows at the same places (±2 px), each read
+    alike also in what decides a purchase (busy, locked, the town hall's level)."""
     rows_a, rows_b = full_rows(a.rows), full_rows(b.rows)
     return len(rows_a) == len(rows_b) and all(
-        x.signature() == y.signature() and abs(x.top - y.top) <= 2
+        _read(x) == _read(y) and abs(x.top - y.top) <= 2
         for x, y in zip(rows_a, rows_b, strict=True)
     )
+
+
+def _read(row: MenuRow) -> tuple[object, ...]:
+    return (*row.signature(), row.busy, row.locked, row.th_level)
