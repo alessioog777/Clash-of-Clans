@@ -23,8 +23,8 @@ from cocbot.errors import (
     WindowNotFound,
     WrongResolutionError,
 )
+from cocbot.events import format_event
 from cocbot.geometry import Frame, Point, Size, require_point
-from cocbot.supervisor import format_event
 from cocbot.win32 import WHEEL_DELTA, WindowApi
 
 log = logging.getLogger(__name__)

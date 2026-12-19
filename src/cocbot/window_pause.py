@@ -9,15 +9,9 @@ is sent, captured or restarted, and no symptom ages, until the window is back.
 import logging
 
 from cocbot.errors import BotError
+from cocbot.events import format_event
 
 log = logging.getLogger("cocbot.supervisor")
-
-
-def _event(event: str, **fields: object) -> str:
-    # Imported here: the supervisor imports this module.
-    from cocbot.supervisor import format_event
-
-    return format_event(event, **fields)
 
 
 class MinimizedPause:
@@ -37,7 +31,7 @@ class MinimizedPause:
         if self.since is None:
             self.since = now
             error = " ".join(str(exc).split())[:300]
-            log.warning(_event("window_minimized", error=error))
+            log.warning(format_event("window_minimized", error=error))
 
     def leave(self, now: float, restores: int) -> bool:
         """Note that the window is usable; return whether the observation starts afresh.
@@ -49,7 +43,7 @@ class MinimizedPause:
         restored = restores != self._restores
         self._restores = restores
         if self.since is not None:
-            log.info(_event("window_unminimized", minimized_s=float(now - self.since)))
+            log.info(format_event("window_unminimized", minimized_s=float(now - self.since)))
             self.since = None
             return True
         return restored

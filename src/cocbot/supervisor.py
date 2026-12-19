@@ -1,7 +1,6 @@
 """Main loop of the bot: screenshot -> classify -> dispatch, guarded by the watchdog."""
 
 import hashlib
-import json
 import logging
 import time
 from collections.abc import Callable
@@ -12,21 +11,16 @@ from cocbot.config import Config
 from cocbot.device import Device
 from cocbot.errors import (
     BotError,
-    ConfigError,
     DeviceNotFound,
-    DeviceUnauthorized,
     GameNotInstalled,
-    InputError,
-    InstanceNotFound,
-    ProtectedInstanceError,
     ScreenshotError,
     SessionLocked,
-    ToolNotFoundError,
-    VisionError,
     WatchdogGaveUp,
     WindowMinimized,
     WrongResolutionError,
 )
+from cocbot.events import error_text as _error_text
+from cocbot.events import format_event, is_fatal
 from cocbot.game import GameApp
 from cocbot.geometry import Frame
 from cocbot.session_lock import LockState
@@ -37,21 +31,6 @@ from cocbot.watchdog import Action, Decision, Symptom, Watchdog
 from cocbot.window_pause import MinimizedPause
 
 log = logging.getLogger("cocbot.supervisor")
-
-# Errors that no restart can cure: wrong setup, wrong input or a bug.
-_FATAL = (
-    ConfigError,
-    ToolNotFoundError,
-    ProtectedInstanceError,
-    InstanceNotFound,
-    WrongResolutionError,
-    DeviceUnauthorized,
-    GameNotInstalled,
-    VisionError,
-    InputError,
-    WatchdogGaveUp,
-)
-
 
 # Screens that must not last: an endless loading screen, a reload that does not work, a
 # popup or an upgrade dialog that does not close (without --upgrade nothing taps the
@@ -86,26 +65,6 @@ _UNATTENDED_SCREENS = (
     Screen.CHEST_REWARD,
     Screen.BUILDER_MENU,
 )
-
-
-def format_event(event: str, **fields: object) -> str:
-    """Format one structured log line: ``event=<name> key=value ...`` in keyword order."""
-    parts = [f"event={event}"]
-    for key, value in fields.items():
-        text = f"{value:.1f}" if isinstance(value, float) else str(value)
-        if text == "" or any(char.isspace() or char in '"=' for char in text):
-            text = json.dumps(text)
-        parts.append(f"{key}={text}")
-    return " ".join(parts)
-
-
-def is_fatal(exc: BotError) -> bool:
-    """Whether ``exc`` ends the run at once instead of being handed to the watchdog."""
-    return isinstance(exc, _FATAL)
-
-
-def _error_text(exc: BaseException) -> str:
-    return " ".join(str(exc).split())[:300]
 
 
 class EmulatorControl(Protocol):
