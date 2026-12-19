@@ -20,16 +20,14 @@ from cocbot.handlers import (
 )
 from cocbot.state import Resources, Screen
 from cocbot.supervisor import handle_unknown
-from cocbot.vision import TEMPLATES_DIR, ScreenClassifier, load_screens
 from cocbot.watchdog import Action
 
 GOLD_AT = Point(450, 260)
 
 
-def shipped_classifier(config) -> ScreenClassifier:
-    vision = config.vision
-    definitions = load_screens(vision.screens_file, TEMPLATES_DIR, vision, config.size)
-    return ScreenClassifier(definitions, config.vision.min_score, config.vision.ambiguity_margin)
+# The screens file of the config plus the stand-in "disconnected" screen: the handlers of
+# the inactivity dialog stay tested until an English capture of it exists.
+shipped_classifier = frames.classifier_with_stand_ins
 
 
 @pytest.fixture
@@ -78,7 +76,7 @@ def test_the_inactivity_dialog_is_tapped_once_per_cooldown(rig, supervisor_logs)
     assert len(taps(r.device)) == 2
     records = events(supervisor_logs, "dialog_tap")
     assert [record.levelno for record in records] == [logging.INFO] * 2
-    assert records[0].getMessage() == "event=dialog_tap screen=disconnected x=400 y=427"
+    assert records[0].getMessage() == "event=dialog_tap screen=disconnected x=419 y=427"
     assert r.supervisor.state.screen is Screen.DISCONNECTED
 
 

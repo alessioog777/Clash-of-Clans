@@ -6,7 +6,7 @@ import sys
 from collections.abc import Callable
 from dataclasses import replace
 
-from cocbot.attack import Attack, AttackStatus
+from cocbot.attack import Attack, AttackStatus, require_attack_screens
 from cocbot.attack_layout import load_attack_layout
 from cocbot.attack_plan import edge_first
 from cocbot.battle_layout import EDGES
@@ -69,6 +69,7 @@ def cmd_attack(
         layout = replace(layout, plan=edge_first(layout.plan, args.edge))
     if not classifier.has_definitions:
         raise VisionError(f"no screen definitions for {config.size} frames: nothing can be tapped")
+    require_attack_screens(classifier)
     device = connect()
     if args.dry_run:
         device = DryRunDevice(device)

@@ -12,13 +12,19 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from cocbot.counters import load_digit_templates
+from cocbot.counters import MIN_TINT, load_digit_templates
 from cocbot.errors import ScoutError, VisionError
 from cocbot.geometry import Point, Region, Size
-from cocbot.loot import LOOT_NAMES, LootLayout, LootRow
+from cocbot.loot import LOOT_NAMES, LootBoost, LootLayout, LootRow, boost_band
 from cocbot.state import Screen
 from cocbot.village import _fraction, _integer, _keys, _region, _table, _tables
-from cocbot.vision import parse_color, read_frame_size, read_layout_toml, resolve_template_path
+from cocbot.vision import (
+    load_template,
+    parse_color,
+    read_frame_size,
+    read_layout_toml,
+    resolve_template_path,
+)
 
 log = logging.getLogger("cocbot.scout")
 
@@ -113,11 +119,8 @@ def _parse_button(table: Mapping[str, object], size: Size, where: str) -> Button
 
 def _parse_loot(value: object, templates_dir: Path, size: Size, where: str) -> LootLayout:
     table = _table(value, where)
-    _keys(
-        table,
-        {"digits_dir", "min_score", "min_margin", "icon_tolerance", "max_left_slack", "row"},
-        where,
-    )
+    keys = {"digits_dir", "min_score", "min_margin", "icon_tolerance", "max_left_slack", "row"}
+    _keys(table, keys | {"boost"} if "boost" in table else keys, where)
     rows: list[LootRow] = []
     for entry in _tables(table["row"], f"{where} row"):
         _keys(entry, {"name", "region", "icon_probe", "icon_color", "tint"}, f"{where} row")
@@ -143,6 +146,18 @@ def _parse_loot(value: object, templates_dir: Path, size: Size, where: str) -> L
     if missing:
         raise VisionError(f"{where}: row {missing[0]!r} is missing")
     digits_dir = resolve_template_path(templates_dir, table["digits_dir"], f"{where} digits_dir")
+    boost = (
+        _parse_boost(table["boost"], templates_dir, f"{where} boost") if "boost" in table else None
+    )
+    for row in rows if boost is not None else ():
+        band = boost_band(row)
+        height, width = boost.template.image.shape[:2]
+        if width > band.w or height > band.h:
+            raise VisionError(f"{where} boost template: larger than the band of row {row.name!r}")
+        try:
+            band.require_inside(size)
+        except ValueError as exc:
+            raise VisionError(f"{where} boost: band of row {row.name!r}: {exc}") from exc
     return LootLayout(
         rows=tuple(sorted(rows, key=lambda row: LOOT_NAMES.index(row.name))),
         digits=load_digit_templates(digits_dir),
@@ -152,7 +167,22 @@ def _parse_loot(value: object, templates_dir: Path, size: Size, where: str) -> L
         max_left_slack=_integer(
             table["max_left_slack"], 0, MAX_LEFT_SLACK, f"{where} max_left_slack"
         ),
+        boost=boost,
     )
+
+
+def _parse_boost(value: object, templates_dir: Path, where: str) -> LootBoost:
+    table = _table(value, where)
+    _keys(table, {"template", "min_score", "tint"}, where)
+    tint = parse_color(table["tint"], f"{where} tint")
+    if min(tint) < MIN_TINT:
+        raise VisionError(f"{where} tint: every channel must be at least {MIN_TINT}")
+    path = resolve_template_path(templates_dir, table["template"], f"{where} template")
+    template = load_template(path)
+    min_score = _fraction(table["min_score"], f"{where} min_score")
+    if min_score < 0.5:
+        raise VisionError(f"{where} min_score: must be at least 0.5")
+    return LootBoost(template, min_score, tint)
 
 
 def load_scout_layout(path: Path, templates_dir: Path, size: Size) -> ScoutLayout | None:

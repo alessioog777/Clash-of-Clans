@@ -49,7 +49,7 @@ def test_a_builder_strip_with_its_digits_shifted_apart_reads_nothing():
 
 
 @pytest.mark.parametrize(
-    ("lower", "price"), [("dialog_lower_s5x12", 250_000), ("dialog_lower_s5x17", 650_000)]
+    ("lower", "price"), [("dialog_lower_e08", 250_000), ("dialog_lower_e03", 650_000)]
 )
 def test_the_green_price_of_the_confirm_is_read(lower, price):
     assert read_green_number(rig.dialog(lower=lower), PRICE_STRIP) == price
@@ -168,7 +168,7 @@ def test_the_bar_of_a_wall_selected_on_the_zoomed_out_village_is_the_same():
     # Recorded live after a reload, the village zoomed out (scale 1.045): bar and banner
     # are drawn at the size of the default zoom, at the same place.
     frame = rig.home(view="zr")
-    frames.put(frame, frames.data("upgrade/bar_zr.png"), Point(280, 515))
+    rig.put_bar(frame, "bar_zr", Point(280, 515))
     assert wall_banner(frame).ok
     choice, why = eligible_button(frame)
     assert (choice.centre, why) == (rig.GOLD_BUTTON, "")
@@ -230,12 +230,12 @@ def test_elixir_is_not_supported():
 
 
 def test_the_dialog_of_another_building_fails_on_the_title():
-    frame = rig.dialog(lower="dialog_lower_s5x17", title="title_s5x17")
+    frame = rig.dialog(lower="dialog_lower_e03", title="title_e03")
     assert dialog_verdict(frame, "gold", cost_cap=CAP, storage=rig.CAPACITY).reason == "title"
 
 
 def test_a_dialog_with_build_time_and_a_magic_item_confirm_is_refused():
-    frame = rig.dialog(lower="dialog_lower_s5x17")
+    frame = rig.dialog(lower="dialog_lower_e03")
     verdict = dialog_verdict(frame, "gold", cost_cap=CAP, storage=rig.CAPACITY)
     assert not verdict.ok
     assert verdict.reason == "time"
@@ -243,7 +243,7 @@ def test_a_dialog_with_build_time_and_a_magic_item_confirm_is_refused():
 
 def test_a_blue_confirm_beside_the_green_one_is_refused():
     frame = rig.dialog()
-    lower = frames.data("upgrade/dialog_lower_s5x17.png")
+    lower = frames.data("upgrade/dialog_lower_e03.png")
     # The blue "Hammer des Bauens" confirm of s5x_17, at its place in the s5x_12 dialog.
     frame[605:700, 558:753] = lower[100:195, 3:198]
     verdict = dialog_verdict(frame, "gold", cost_cap=CAP, storage=rig.CAPACITY)
@@ -268,7 +268,7 @@ def test_a_missing_coin_is_refused():
 
 @pytest.mark.parametrize(
     "frame",
-    [rig.dialog(), rig.dialog(lower="dialog_lower_s5x17", title="title_s5x17")],
+    [rig.dialog(), rig.dialog(lower="dialog_lower_e03", title="title_e03")],
     ids=["wall", "archer_tower"],
 )
 def test_an_upgrade_dialog_is_classified_as_such(frame):

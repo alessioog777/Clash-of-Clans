@@ -283,7 +283,7 @@ class UpgradeTapper:
         return button, why, button is None and not any(b.eligible for b in buttons)
 
     def upgrade_button(self) -> Outcome:
-        """Tap the one beige gold "Verbessern" button of the selected wall's bar."""
+        """Tap the one beige gold "Upgrade" button of the selected wall's bar."""
         first, why, none = self._button(self.shot())
         if first is None:
             # A second look tells a bar without a gold button from a passing frame.
