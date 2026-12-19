@@ -1,0 +1,25 @@
+{
+  "id": "helper_hut",
+  "name": "Helper Hut",
+  "name_de": "Helferhütte",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Spiel-Updates",
+  "category": "other",
+  "footprint": [
+    3,
+    3
+  ],
+  "defense": null,
+  "source": "https://clashofclans.fandom.com/wiki/Helper_Hut",
+  "fetched_at": "2026-12-17",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 1000000,
+      "resource": "elixir",
+      "build_time_seconds": 0,
+      "hitpoints": 500,
+      "town_hall_required": 9
+    }
+  ]
+}

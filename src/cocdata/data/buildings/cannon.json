@@ -1,6 +1,9 @@
 {
   "id": "cannon",
   "name": "Cannon",
+  "name_de": "Kanone",
+  "name_de_verified": true,
+  "name_de_source": "live German client (2026-12-17)",
   "category": "defense",
   "footprint": [
     3,
@@ -15,7 +18,7 @@
     "attack_speed_seconds": 0.8
   },
   "source": "https://clashofclans.fandom.com/wiki/Cannon/Home_Village",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-17",
   "levels": [
     {
       "level": 1,
@@ -169,6 +172,42 @@
       "hitpoints": 1740,
       "town_hall_required": 12,
       "dps": 115.0
+    },
+    {
+      "level": 18,
+      "cost": 1800000,
+      "resource": "gold",
+      "build_time_seconds": 57600,
+      "hitpoints": 1870,
+      "town_hall_required": 13,
+      "dps": 125.0
+    },
+    {
+      "level": 19,
+      "cost": 2000000,
+      "resource": "gold",
+      "build_time_seconds": 72000,
+      "hitpoints": 2000,
+      "town_hall_required": 13,
+      "dps": 135.0
+    },
+    {
+      "level": 20,
+      "cost": 2600000,
+      "resource": "gold",
+      "build_time_seconds": 86400,
+      "hitpoints": 2150,
+      "town_hall_required": 14,
+      "dps": 150.0
+    },
+    {
+      "level": 21,
+      "cost": 3000000,
+      "resource": "gold",
+      "build_time_seconds": 129600,
+      "hitpoints": 2250,
+      "town_hall_required": 15,
+      "dps": 160.0
     }
   ]
 }

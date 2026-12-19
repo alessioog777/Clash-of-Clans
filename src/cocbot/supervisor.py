@@ -50,8 +50,18 @@ _FATAL = (
 
 # Screens that must not last: an endless loading screen, a reload that does not work, a
 # popup or an upgrade dialog that does not close (without --upgrade nothing taps the
-# latter: the game is restarted when it stays).
-_TRANSIENT_SCREENS = (Screen.LOADING, Screen.DISCONNECTED, Screen.POPUP, Screen.UPGRADE_DIALOG)
+# latter: the game is restarted when it stays). The placement of a new building and the
+# "Upgrade Locked" popup of the town hall are left only through the
+# builder-menu feature (its stray closers): when they stay, the game is restarted, which
+# drops an unpaid placement.
+_TRANSIENT_SCREENS = (
+    Screen.LOADING,
+    Screen.DISCONNECTED,
+    Screen.POPUP,
+    Screen.UPGRADE_DIALOG,
+    Screen.PLACEMENT,
+    Screen.TH_BLOCKED,
+)
 # Screens of the attack search and of a battle. This loop has no routine for them (only
 # `cocbot scout` walks through the first five): a game that sits on one of them counts as
 # an unknown screen, and nothing on them is ever tapped from here. The builder menu is

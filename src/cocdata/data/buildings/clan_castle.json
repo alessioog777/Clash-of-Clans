@@ -1,13 +1,17 @@
 {
   "id": "clan_castle",
   "name": "Clan Castle",
+  "name_de": "Clanburg",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Clanburg",
   "category": "army",
   "footprint": [
     3,
     3
   ],
+  "defense": null,
   "source": "https://clashofclans.fandom.com/wiki/Clan_Castle",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-17",
   "levels": [
     {
       "level": 1,
@@ -80,6 +84,69 @@
       "hitpoints": 4400,
       "town_hall_required": 12,
       "housing_space": 40
+    },
+    {
+      "level": 9,
+      "cost": 8000000,
+      "resource": "elixir",
+      "build_time_seconds": 518400,
+      "hitpoints": 4800,
+      "town_hall_required": 13,
+      "housing_space": 45
+    },
+    {
+      "level": 10,
+      "cost": 10000000,
+      "resource": "elixir",
+      "build_time_seconds": 604800,
+      "hitpoints": 5200,
+      "town_hall_required": 14,
+      "housing_space": 45
+    },
+    {
+      "level": 11,
+      "cost": 12000000,
+      "resource": "elixir",
+      "build_time_seconds": 691200,
+      "hitpoints": 5400,
+      "town_hall_required": 15,
+      "housing_space": 50
+    },
+    {
+      "level": 12,
+      "cost": 14500000,
+      "resource": "elixir",
+      "build_time_seconds": 777600,
+      "hitpoints": 5600,
+      "town_hall_required": 16,
+      "housing_space": 50
+    },
+    {
+      "level": 13,
+      "cost": 17500000,
+      "resource": "elixir",
+      "build_time_seconds": 864000,
+      "hitpoints": 5800,
+      "town_hall_required": 17,
+      "housing_space": 55
+    },
+    {
+      "level": 14,
+      "cost": 25500000,
+      "resource": "elixir",
+      "build_time_seconds": 1123200,
+      "hitpoints": 6000,
+      "town_hall_required": 18,
+      "housing_space": 55
+    },
+    {
+      "level": 15,
+      "cost": 31500000,
+      "resource": "elixir",
+      "build_time_seconds": 1382400,
+      "hitpoints": 6200,
+      "town_hall_required": 19,
+      "housing_space": 60
     }
   ]
 }

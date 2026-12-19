@@ -1,6 +1,9 @@
 {
   "id": "wizard_tower",
   "name": "Wizard Tower",
+  "name_de": "Magierturm",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Magierturm",
   "category": "defense",
   "footprint": [
     3,
@@ -15,7 +18,7 @@
     "attack_speed_seconds": 1.3
   },
   "source": "https://clashofclans.fandom.com/wiki/Wizard_Tower",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-17",
   "levels": [
     {
       "level": 1,
@@ -115,6 +118,60 @@
       "hitpoints": 2120,
       "town_hall_required": 12,
       "dps": 70.0
+    },
+    {
+      "level": 12,
+      "cost": 2600000,
+      "resource": "gold",
+      "build_time_seconds": 151200,
+      "hitpoints": 2240,
+      "town_hall_required": 13,
+      "dps": 78.0
+    },
+    {
+      "level": 13,
+      "cost": 2800000,
+      "resource": "gold",
+      "build_time_seconds": 172800,
+      "hitpoints": 2500,
+      "town_hall_required": 13,
+      "dps": 84.0
+    },
+    {
+      "level": 14,
+      "cost": 3800000,
+      "resource": "gold",
+      "build_time_seconds": 216000,
+      "hitpoints": 2800,
+      "town_hall_required": 14,
+      "dps": 90.0
+    },
+    {
+      "level": 15,
+      "cost": 5500000,
+      "resource": "gold",
+      "build_time_seconds": 345600,
+      "hitpoints": 3000,
+      "town_hall_required": 15,
+      "dps": 95.0
+    },
+    {
+      "level": 16,
+      "cost": 8000000,
+      "resource": "gold",
+      "build_time_seconds": 388800,
+      "hitpoints": 3150,
+      "town_hall_required": 16,
+      "dps": 102.0
+    },
+    {
+      "level": 17,
+      "cost": 12000000,
+      "resource": "gold",
+      "build_time_seconds": 432000,
+      "hitpoints": 3300,
+      "town_hall_required": 17,
+      "dps": 110.0
     }
   ]
 }

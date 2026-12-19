@@ -1,13 +1,17 @@
 {
   "id": "gold_mine",
   "name": "Gold Mine",
+  "name_de": "Goldmine",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Goldmine",
   "category": "resource",
   "footprint": [
     3,
     3
   ],
+  "defense": null,
   "source": "https://clashofclans.fandom.com/wiki/Gold_Mine/Home_Village",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-17",
   "levels": [
     {
       "level": 1,
@@ -158,6 +162,36 @@
       "town_hall_required": 12,
       "production_per_hour": 6300,
       "storage_capacity": 350000
+    },
+    {
+      "level": 16,
+      "cost": 2000000,
+      "resource": "elixir",
+      "build_time_seconds": 86400,
+      "hitpoints": 1350,
+      "town_hall_required": 14,
+      "production_per_hour": 7000,
+      "storage_capacity": 385000
+    },
+    {
+      "level": 17,
+      "cost": 4200000,
+      "resource": "elixir",
+      "build_time_seconds": 172800,
+      "hitpoints": 1400,
+      "town_hall_required": 16,
+      "production_per_hour": 7560,
+      "storage_capacity": 420000
+    },
+    {
+      "level": 18,
+      "cost": 8500000,
+      "resource": "elixir",
+      "build_time_seconds": 259200,
+      "hitpoints": 1450,
+      "town_hall_required": 18,
+      "production_per_hour": 8190,
+      "storage_capacity": 455000
     }
   ]
 }

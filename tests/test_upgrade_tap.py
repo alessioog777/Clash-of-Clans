@@ -54,7 +54,7 @@ def test_the_committed_layout_loads():
         frames.shipped_layout().collect.safe_region,
         frames.shipped_layout().collect.exclusions,
     )
-    assert [wall.name for wall in layout.walls] == ["w1", "w2", "w3"]
+    assert [wall.name for wall in layout.walls] == [f"w{number}" for number in range(1, 19)]
     assert layout.walls[0].point == rig.WALL_POINT
     assert layout.deselect == rig.DESELECT_POINT
     assert [probe.at for probe in layout.view_probes] == [Point(195, 438), Point(905, 420)]

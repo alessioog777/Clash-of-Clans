@@ -1,0 +1,81 @@
+{
+  "id": "seeking_air_mine",
+  "name": "Seeking Air Mine",
+  "name_de": "Suchende Luftmine",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Suchende_Luftmine",
+  "footprint": [
+    1,
+    1
+  ],
+  "target_type": "air",
+  "trigger_radius_tiles": 4.0,
+  "source": "https://clashofclans.fandom.com/wiki/Seeking_Air_Mine",
+  "fetched_at": "2026-12-17",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 12000,
+      "resource": "gold",
+      "build_time_seconds": 0,
+      "town_hall_required": 7,
+      "damage": 1500
+    },
+    {
+      "level": 2,
+      "cost": 600000,
+      "resource": "gold",
+      "build_time_seconds": 21600,
+      "town_hall_required": 9,
+      "damage": 1800
+    },
+    {
+      "level": 3,
+      "cost": 1200000,
+      "resource": "gold",
+      "build_time_seconds": 86400,
+      "town_hall_required": 10,
+      "damage": 2100
+    },
+    {
+      "level": 4,
+      "cost": 2500000,
+      "resource": "gold",
+      "build_time_seconds": 129600,
+      "town_hall_required": 13,
+      "damage": 2500
+    },
+    {
+      "level": 5,
+      "cost": 5000000,
+      "resource": "gold",
+      "build_time_seconds": 172800,
+      "town_hall_required": 15,
+      "damage": 2800
+    },
+    {
+      "level": 6,
+      "cost": 6500000,
+      "resource": "gold",
+      "build_time_seconds": 259200,
+      "town_hall_required": 16,
+      "damage": 3000
+    },
+    {
+      "level": 7,
+      "cost": 7500000,
+      "resource": "gold",
+      "build_time_seconds": 345600,
+      "town_hall_required": 17,
+      "damage": 3200
+    },
+    {
+      "level": 8,
+      "cost": 11500000,
+      "resource": "gold",
+      "build_time_seconds": 604800,
+      "town_hall_required": 18,
+      "damage": 3350
+    }
+  ]
+}

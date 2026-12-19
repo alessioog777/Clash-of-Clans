@@ -1,0 +1,44 @@
+{
+  "id": "tornado_trap",
+  "name": "Tornado Trap",
+  "name_de": "Tornadofalle",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Tornadofalle",
+  "footprint": [
+    1,
+    1
+  ],
+  "target_type": "ground_and_air",
+  "trigger_radius_tiles": 3.0,
+  "source": "https://clashofclans.fandom.com/wiki/Tornado_Trap",
+  "fetched_at": "2026-12-17",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 1800000,
+      "resource": "gold",
+      "build_time_seconds": 0,
+      "town_hall_required": 11,
+      "damage": 39,
+      "duration_seconds": 5.0
+    },
+    {
+      "level": 2,
+      "cost": 2000000,
+      "resource": "gold",
+      "build_time_seconds": 86400,
+      "town_hall_required": 11,
+      "damage": 47,
+      "duration_seconds": 6.0
+    },
+    {
+      "level": 3,
+      "cost": 2500000,
+      "resource": "gold",
+      "build_time_seconds": 172800,
+      "town_hall_required": 12,
+      "damage": 55,
+      "duration_seconds": 7.0
+    }
+  ]
+}

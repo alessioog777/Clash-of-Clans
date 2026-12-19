@@ -1,6 +1,9 @@
 {
   "id": "hidden_tesla",
   "name": "Hidden Tesla",
+  "name_de": "Verborgener Tesla",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Verborgener_Tesla",
   "category": "defense",
   "footprint": [
     2,
@@ -15,7 +18,7 @@
     "attack_speed_seconds": 0.6
   },
   "source": "https://clashofclans.fandom.com/wiki/Hidden_Tesla/Home_Village",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-17",
   "levels": [
     {
       "level": 1,
@@ -106,6 +109,78 @@
       "hitpoints": 980,
       "town_hall_required": 12,
       "dps": 120.0
+    },
+    {
+      "level": 11,
+      "cost": 2800000,
+      "resource": "gold",
+      "build_time_seconds": 194400,
+      "hitpoints": 1100,
+      "town_hall_required": 13,
+      "dps": 130.0
+    },
+    {
+      "level": 12,
+      "cost": 3000000,
+      "resource": "gold",
+      "build_time_seconds": 216000,
+      "hitpoints": 1200,
+      "town_hall_required": 13,
+      "dps": 140.0
+    },
+    {
+      "level": 13,
+      "cost": 4400000,
+      "resource": "gold",
+      "build_time_seconds": 259200,
+      "hitpoints": 1350,
+      "town_hall_required": 14,
+      "dps": 150.0
+    },
+    {
+      "level": 14,
+      "cost": 6500000,
+      "resource": "gold",
+      "build_time_seconds": 345600,
+      "hitpoints": 1450,
+      "town_hall_required": 15,
+      "dps": 160.0
+    },
+    {
+      "level": 15,
+      "cost": 7000000,
+      "resource": "gold",
+      "build_time_seconds": 367200,
+      "hitpoints": 1550,
+      "town_hall_required": 16,
+      "dps": 170.0
+    },
+    {
+      "level": 16,
+      "cost": 13500000,
+      "resource": "gold",
+      "build_time_seconds": 604800,
+      "hitpoints": 1650,
+      "town_hall_required": 17,
+      "dps": 180.0
+    },
+    {
+      "level": 17,
+      "cost": 16500000,
+      "resource": "gold",
+      "build_time_seconds": 777600,
+      "hitpoints": 1750,
+      "town_hall_required": 18,
+      "dps": 190.0
+    },
+    {
+      "level": 18,
+      "cost": 27500000,
+      "resource": "gold",
+      "build_time_seconds": 1209600,
+      "hitpoints": 1950,
+      "town_hall_required": 19,
+      "dps": 210.0
     }
   ]
 }

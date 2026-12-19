@@ -201,7 +201,7 @@ def test_a_dimmed_dialog_gets_no_confirm(cfg):
 
 
 def test_a_dialog_of_another_building_is_closed_without_the_confirm(cfg):
-    other = {"dialog": lambda: rig.dialog(lower="dialog_lower_s5x17", title="title_s5x17")}
+    other = {"dialog": lambda: rig.dialog(lower="dialog_lower_e03", title="title_e03")}
     game = rig.Game(frames=other)
     _, result = run(cfg, game)
     assert result.status is UpgradeStatus.ABORTED

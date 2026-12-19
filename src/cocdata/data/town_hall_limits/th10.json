@@ -1,7 +1,7 @@
 {
   "town_hall_level": 10,
   "source": "https://clashofclans.fandom.com/wiki/Town_Hall",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-17",
   "buildings": {
     "town_hall": {
       "max_count": 1,
@@ -35,6 +35,18 @@
       "max_count": 1,
       "max_level": 6
     },
+    "helper_hut": {
+      "max_count": 1,
+      "max_level": 1
+    },
+    "bobs_hut": {
+      "max_count": 1,
+      "max_level": 1
+    },
+    "guardian_shrine": {
+      "max_count": 0,
+      "max_level": 0
+    },
     "army_camp": {
       "max_count": 4,
       "max_level": 8
@@ -59,9 +71,29 @@
       "max_count": 1,
       "max_level": 5
     },
+    "hero_hall": {
+      "max_count": 1,
+      "max_level": 4
+    },
+    "squad_barracks": {
+      "max_count": 1,
+      "max_level": 3
+    },
+    "blacksmith": {
+      "max_count": 1,
+      "max_level": 3
+    },
     "workshop": {
       "max_count": 0,
       "max_level": 0
+    },
+    "pet_house": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "wall": {
+      "max_count": 275,
+      "max_level": 11
     },
     "cannon": {
       "max_count": 6,
@@ -70,10 +102,6 @@
     "archer_tower": {
       "max_count": 7,
       "max_level": 13
-    },
-    "wall": {
-      "max_count": 275,
-      "max_level": 11
     },
     "mortar": {
       "max_count": 4,
@@ -86,6 +114,10 @@
     "wizard_tower": {
       "max_count": 4,
       "max_level": 9
+    },
+    "air_sweeper": {
+      "max_count": 2,
+      "max_level": 6
     },
     "hidden_tesla": {
       "max_count": 4,
@@ -104,6 +136,118 @@
       "max_level": 3
     },
     "eagle_artillery": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "scattershot": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "builder_hut": {
+      "max_count": 5,
+      "max_level": 1
+    },
+    "spell_tower": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "monolith": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "multi_archer_tower": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "ricochet_cannon": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "multi_gear_tower": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "firespitter": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "revenge_tower": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "super_wizard_tower": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "spiky_tower": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "firecracker_tower": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "crafting_station": {
+      "max_count": 0,
+      "max_level": 0
+    }
+  },
+  "traps": {
+    "bomb": {
+      "max_count": 6,
+      "max_level": 7
+    },
+    "spring_trap": {
+      "max_count": 6,
+      "max_level": 5
+    },
+    "giant_bomb": {
+      "max_count": 5,
+      "max_level": 4
+    },
+    "air_bomb": {
+      "max_count": 5,
+      "max_level": 4
+    },
+    "seeking_air_mine": {
+      "max_count": 5,
+      "max_level": 3
+    },
+    "skeleton_trap": {
+      "max_count": 3,
+      "max_level": 4
+    },
+    "tornado_trap": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "giga_bomb": {
+      "max_count": 0,
+      "max_level": 0
+    }
+  },
+  "heroes": {
+    "barbarian_king": {
+      "max_count": 1,
+      "max_level": 40
+    },
+    "archer_queen": {
+      "max_count": 1,
+      "max_level": 40
+    },
+    "minion_prince": {
+      "max_count": 1,
+      "max_level": 20
+    },
+    "grand_warden": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "royal_champion": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "dragon_duke": {
       "max_count": 0,
       "max_level": 0
     }

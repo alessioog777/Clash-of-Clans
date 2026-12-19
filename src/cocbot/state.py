@@ -43,10 +43,16 @@ class Screen(StrEnum):
     # "<Building> auf Level N verbessern?": the confirmation of an upgrade. Its green button
     # pays; only ``cocbot upgrade`` (and ``cocbot run --upgrade``) acts on it.
     UPGRADE_DIALOG = "upgrade_dialog"
-    # The builder menu ("Gebäude und Helden"): the panel at the right edge with the list
-    # of upgrades, opened from the builder face above "5/5". Read only (``cocbot upgrade
+    # The builder menu ("Builders & Heroes"): the panel at the right edge with the list
+    # of upgrades, opened from the builder face above "4/5". Read only (``cocbot upgrade
     # --read-menu``); nothing acts on it yet.
     BUILDER_MENU = "builder_menu"
+    # A new building being placed (tapped "New" row of the menu): the village with a red X
+    # and a green check over the building. Nothing is paid until the check is tapped.
+    PLACEMENT = "placement"
+    # "Upgrade Locked": the town hall needs a building first. Only its X is ever tapped,
+    # never "Okay".
+    TH_BLOCKED = "th_blocked"
 
 
 @dataclass(frozen=True)

@@ -1,0 +1,42 @@
+{
+  "id": "firecracker_tower",
+  "name": "Firecracker Tower",
+  "name_de": "Feuerwerkerin-Turm",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Spiel-Updates",
+  "category": "defense",
+  "footprint": [
+    3,
+    3
+  ],
+  "defense": {
+    "range_tiles": 10.0,
+    "min_range_tiles": 0.0,
+    "target_type": "ground_and_air",
+    "splash_damage": true,
+    "splash_radius_tiles": 5.0,
+    "attack_speed_seconds": 1.792
+  },
+  "source": "https://clashofclans.fandom.com/wiki/Firecracker_Tower",
+  "fetched_at": "2026-12-17",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 31000000,
+      "resource": "gold",
+      "build_time_seconds": 1252800,
+      "hitpoints": 6500,
+      "town_hall_required": 19,
+      "dps": 300.0
+    },
+    {
+      "level": 2,
+      "cost": 32000000,
+      "resource": "gold",
+      "build_time_seconds": 1296000,
+      "hitpoints": 6700,
+      "town_hall_required": 19,
+      "dps": 310.0
+    }
+  ]
+}

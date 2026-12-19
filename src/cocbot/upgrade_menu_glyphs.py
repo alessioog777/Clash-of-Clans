@@ -66,6 +66,25 @@ def _runs(columns: np.ndarray, weight: np.ndarray) -> list[tuple[int, int]]:
     return out
 
 
+def _glyph_band(core: np.ndarray) -> np.ndarray:
+    """``core`` with only its tallest run of rows that hold glyph pixels: the digits
+    stand side by side in one band. A bright speck of the icon below them (one pixel at
+    the area's bottom left corner, 161, on the king of the live 19.12. short swipe) lies
+    apart from it and is dropped, not taken for a digit cut by the area's edge."""
+    rows = [*core.any(axis=1).tolist(), False]
+    best, start = (0, 0), None
+    for y, on in enumerate(rows):
+        if on and start is None:
+            start = y
+        if not on and start is not None:
+            if y - start > best[1] - best[0]:
+                best = (start, y)
+            start = None
+    band = np.zeros_like(core)
+    band[best[0] : best[1]] = core[best[0] : best[1]]
+    return band
+
+
 def badge_patches(frame: Frame, top: int) -> list[np.ndarray] | None:
     """The soft patch (PATCH_H x PATCH_W, 0..1) of every badge glyph, left to right; None
     when the badge does not look like one or two digits."""
@@ -74,7 +93,7 @@ def badge_patches(frame: Frame, top: int) -> list[np.ndarray] | None:
     if region.y < 0 or region.y + region.h > frame.shape[0]:
         return None
     low = region.crop(frame).min(axis=2).astype(np.float32)
-    core = low >= BADGE_CORE
+    core = _glyph_band(low >= BADGE_CORE)
     soft = np.clip((low - BADGE_SOFT_LOW) / (255 - BADGE_SOFT_LOW), 0, 1)
     columns = core.any(axis=0)
     if not columns.any() or columns[0] or columns[-1]:

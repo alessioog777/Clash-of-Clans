@@ -1,13 +1,17 @@
 {
   "id": "wall",
   "name": "Wall",
+  "name_de": "Mauer",
+  "name_de_verified": true,
+  "name_de_source": "live German client (2026-12-17)",
   "category": "wall",
   "footprint": [
     1,
     1
   ],
+  "defense": null,
   "source": "https://clashofclans.fandom.com/wiki/Wall/Home_Village",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-17",
   "levels": [
     {
       "level": 1,
@@ -120,6 +124,69 @@
       "build_time_seconds": 0,
       "hitpoints": 8000,
       "town_hall_required": 12,
+      "alt_resource": "elixir"
+    },
+    {
+      "level": 14,
+      "cost": 2000000,
+      "resource": "gold",
+      "build_time_seconds": 0,
+      "hitpoints": 9000,
+      "town_hall_required": 13,
+      "alt_resource": "elixir"
+    },
+    {
+      "level": 15,
+      "cost": 3000000,
+      "resource": "gold",
+      "build_time_seconds": 0,
+      "hitpoints": 10000,
+      "town_hall_required": 14,
+      "alt_resource": "elixir"
+    },
+    {
+      "level": 16,
+      "cost": 4000000,
+      "resource": "gold",
+      "build_time_seconds": 0,
+      "hitpoints": 11000,
+      "town_hall_required": 15,
+      "alt_resource": "elixir"
+    },
+    {
+      "level": 17,
+      "cost": 5000000,
+      "resource": "gold",
+      "build_time_seconds": 0,
+      "hitpoints": 12000,
+      "town_hall_required": 16,
+      "alt_resource": "elixir"
+    },
+    {
+      "level": 18,
+      "cost": 6000000,
+      "resource": "gold",
+      "build_time_seconds": 0,
+      "hitpoints": 13000,
+      "town_hall_required": 17,
+      "alt_resource": "elixir"
+    },
+    {
+      "level": 19,
+      "cost": 8000000,
+      "resource": "gold",
+      "build_time_seconds": 0,
+      "hitpoints": 14000,
+      "town_hall_required": 18,
+      "alt_resource": "elixir"
+    },
+    {
+      "level": 20,
+      "cost": 10000000,
+      "resource": "gold",
+      "build_time_seconds": 0,
+      "hitpoints": 15000,
+      "town_hall_required": 19,
       "alt_resource": "elixir"
     }
   ]

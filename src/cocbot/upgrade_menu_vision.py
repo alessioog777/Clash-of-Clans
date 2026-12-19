@@ -1,13 +1,20 @@
-"""Reading the builder menu ("Gebäude und Helden") from one frame. Pure: no input, no state.
+"""Reading the builder menu ("Buildings & Heroes") from one frame. Pure: no input, no state.
 
-The menu is opened from the builder face above "5/5" in the village. This module only
-reads what a frame shows: whether the menu is open and lit, where its rows are, and what
-each row says (name, count, target level, price, resource and a few flags). It never
-guesses: a name that is not in the whitelist is reported as ``RowKind.UNKNOWN``, a
-number that is not clearly read is ``None``, and a flag that cannot be proven is ``None``.
+The menu is opened from the builder face above "4/5" in the village; the game runs in
+English. This module only reads what a frame shows: whether the menu is open and lit,
+where its rows are, and what each row says (name, count, target level, price, resource
+and a few flags). It never guesses: a name that is not in the whitelist is reported as
+``RowKind.UNKNOWN``, a number that is not clearly read is ``None``, and a flag that
+cannot be proven is ``None``.
 
-Positions are in ``upgrade_menu_layout``; the whitelist of names and the count reader are
-in ``upgrade_menu_names``, the small digit readers in ``upgrade_menu_glyphs``.
+The list (e01): the rows of upgrades in progress at the top (low rows: "Archer Queen
+2d 22h", a green progress fill, no price; read as busy, never as idle, whatever their
+name), the header "Suggested upgrades", rows, blue "New" rows ("i New", a price or
+"FREE"), the header "Other upgrades", rows, and the town hall row at the end.
+
+Positions are in ``upgrade_menu_layout``, the row boxes in ``upgrade_menu_rows``; the
+whitelist of names and the count reader are in ``upgrade_menu_names``, the small digit
+readers in ``upgrade_menu_glyphs``.
 """
 
 from dataclasses import dataclass, replace
@@ -29,21 +36,19 @@ from cocbot.upgrade_menu_layout import (
     BLUE_MIN_SHARE,
     BUILDERS_TAB,
     BUILDERS_TAB_SCALE,
+    BUSY_HEIGHT,
+    BUSY_NAME_ANCHOR,
     CLOCK_AREA,
     CLOCK_MAX_DIFF,
     CLOCK_MIN_SCORE,
+    FREE_AREA,
+    FREE_MIN_SCORE,
     GEM_AREA,
     GEM_MIN_PIXELS,
-    GRATIS_AREA,
-    HEADER_ABOVE,
-    HEADER_AREA,
-    HEADER_BELOW,
     ICON_MIN_SHARE,
     ICON_PROBE,
-    LIST_BOTTOM,
     LIST_TOP,
     MENU_ANCHORS,
-    MIN_SPAN,
     NAME_ANCHOR,
     NEW_LABEL_AREA,
     NEW_NAME_ANCHOR,
@@ -51,9 +56,6 @@ from cocbot.upgrade_menu_layout import (
     ROW_HEIGHT,
     SALE_AREA,
     SALE_MIN_PIXELS,
-    SEPARATOR_MAX,
-    SEPARATOR_SHARE,
-    SEPARATOR_X,
     TAB_BACKGROUNDS,
     TEXT_MAX_DIFF,
     TEXT_MIN_SCORE,
@@ -64,32 +66,21 @@ from cocbot.upgrade_menu_layout import (
     TOWN_HALL_MIN_HEIGHT,
     TOWN_HALL_NAME_AREA,
     TOWN_HALL_PRICE,
-    WHITE_LINE_DEPTH,
-    WHITE_LINE_MIN,
-    WHITE_LINE_SHARE,
-    WHITE_LINE_X,
     Resource,
     RowKind,
 )
 from cocbot.upgrade_menu_names import KIND_OF, match_name
+
+# OTHER and SUGGESTED (the header sections) are read from here by the listing and tests.
+from cocbot.upgrade_menu_rows import OTHER as OTHER
+from cocbot.upgrade_menu_rows import SUGGESTED as SUGGESTED
+from cocbot.upgrade_menu_rows import RowBox, row_boxes
 from cocbot.upgrade_vision import template
 from cocbot.vision import TEMPLATES_DIR, match_in_region
 
 FRAME = Size(1200, 750)
 # Resources a hero row may show: dark elixir, the Grand Warden elixir.
-HERO_RESOURCE = {"grosser_waechter": Resource.ELIXIR}
-
-
-@dataclass(frozen=True)
-class RowBox:
-    """A row's box between two borders. ``partial``: cut by an edge of the list (its
-    upper border is hidden under the title bar, or its lower one below the fade)."""
-
-    top: int
-    bottom: int
-    selected: bool = False
-    partial: bool = False
-    header: bool = False
+HERO_RESOURCE = {"grand_warden": Resource.ELIXIR}
 
 
 @dataclass(frozen=True)
@@ -112,10 +103,20 @@ class MenuRow:
     partial: bool = False
     th_level: int | None = None
     reason: str = ""
+    # A row of an upgrade in progress (the low rows at the top): busy, never tapped.
+    in_progress: bool = False
 
     def signature(self) -> tuple[object, ...]:
         """What identifies a row across pages (``upgrade_menu_listing``)."""
-        return (self.kind, self.name_id, self.count, self.badge, self.price, self.resource)
+        return (
+            self.kind,
+            self.name_id,
+            self.count,
+            self.badge,
+            self.price,
+            self.resource,
+            self.in_progress,
+        )
 
 
 @dataclass(frozen=True)
@@ -185,67 +186,9 @@ def _at(top: int, area: tuple[int, int, int, int]) -> Region:
     return Region(x, top + dy, w, h)
 
 
-def _headers(frame: Frame) -> list[int]:
-    """The upper y of every section header that is fully inside the list."""
-    tops = []
-    for name in ("menu/header_suggested_de.png", "menu/header_more_de.png"):
-        tpl = template(name)
-        result = cv2.matchTemplate(HEADER_AREA.crop(frame), tpl.image, cv2.TM_CCOEFF_NORMED)
-        for y, x in zip(*np.nonzero(result >= TEXT_MIN_SCORE), strict=True):
-            loc_y = HEADER_AREA.y + int(y)
-            patch = frame[loc_y : loc_y + tpl.image.shape[0], HEADER_AREA.x + int(x) :][
-                :, : tpl.image.shape[1]
-            ]
-            if float(cv2.absdiff(patch, tpl.image).mean()) <= TEXT_MAX_DIFF:
-                tops.append(loc_y)
-    merged: list[int] = []
-    for y in sorted(tops):
-        if not merged or y - merged[-1] > 4:
-            merged.append(y)
-    return merged
-
-
-def _white_rows(frame: Frame, top: int, bottom: int) -> list[int]:
-    band = frame[top : bottom + 1, WHITE_LINE_X[0] : WHITE_LINE_X[1]]
-    share = (band.min(axis=2) >= WHITE_LINE_MIN).mean(axis=1)
-    return [top + int(y) for y in np.nonzero(share >= WHITE_LINE_SHARE)[0]]
-
-
 def segment_rows(frame: Frame) -> list[RowBox]:
-    """The boxes of the list from top to bottom: rows, section headers and the cut rows at
-    both edges. A span between two dark borders that holds a header (or is the inside of
-    one) is no row; a selected row has a white border instead of the dark one."""
-    frame = _require(frame)
-    band = frame[:, SEPARATOR_X[0] : SEPARATOR_X[1]]
-    dark = (band.max(axis=2) < SEPARATOR_MAX).mean(axis=1) >= SEPARATOR_SHARE
-    spans: list[tuple[int, int]] = []
-    start = LIST_TOP
-    for y in range(LIST_TOP, LIST_BOTTOM):
-        if dark[y]:
-            if y > start:
-                spans.append((start, y - 1))
-            start = y + 1
-    if start < LIST_BOTTOM:
-        spans.append((start, LIST_BOTTOM - 1))
-    headers = _headers(frame)
-    boxes = [RowBox(y - HEADER_ABOVE, y + HEADER_BELOW, header=True) for y in headers]
-    for top, bottom in spans:
-        if bottom - top + 1 < ROW_HEIGHT[0] and any(
-            y - HEADER_ABOVE - 2 <= bottom and top <= y + HEADER_BELOW + 2 for y in headers
-        ):
-            continue
-        at_top, at_bottom = top == LIST_TOP, bottom == LIST_BOTTOM - 1
-        if bottom - top + 1 < MIN_SPAN and not (at_top or at_bottom):
-            continue
-        white = _white_rows(frame, top, bottom)
-        selected = bool(white) and white[0] - top < WHITE_LINE_DEPTH
-        if selected:
-            # The border lies on the row's upper edge: the content starts below it.
-            top = white[0] + 1
-            if bottom - white[-1] < WHITE_LINE_DEPTH and white[-1] - top > MIN_SPAN:
-                bottom = white[-1]
-        boxes.append(RowBox(top, bottom, selected, partial=at_top or at_bottom))
-    return sorted(boxes, key=lambda box: box.top)
+    """The boxes of the list from top to bottom (``upgrade_menu_rows``)."""
+    return row_boxes(_require(frame))
 
 
 def _clock(frame: Frame, region: Region) -> bool:
@@ -290,8 +233,19 @@ def _price(frame: Frame, region: Region) -> int | None:
     return read_number(np.ascontiguousarray(region.crop(frame)), _digits())
 
 
+def _free(frame: Frame, region: Region) -> bool:
+    """ "FREE" in ``region``, matched on the darkest channel (``FREE_MIN_SCORE``)."""
+    crop = region.crop(frame).min(axis=2)
+    tpl = template("menu/free_en.png").image.min(axis=2)
+    if int(crop.max()) == int(crop.min()):
+        return False
+    result = cv2.matchTemplate(crop, tpl, cv2.TM_CCOEFF_NORMED)
+    best = float(np.nan_to_num(result, nan=0.0, posinf=0.0, neginf=0.0).max())
+    return best >= FREE_MIN_SCORE
+
+
 def _idle(row: MenuRow, has_time: bool) -> bool | None:
-    """False when the row shows the layout of an idle entry: a price (or GRATIS) with a
+    """False when the row shows the layout of an idle entry: a price (or FREE) with a
     resource of the game, a time (walls: none), no gem. Else unknown (None): no busy
     or locked row was ever captured, so nothing else counts as proven idle."""
     paid = row.price is not None and row.resource in (
@@ -309,7 +263,7 @@ def _idle(row: MenuRow, has_time: bool) -> bool | None:
 def _check(row: MenuRow, has_time: bool, new_label: bool, blue: bool) -> str:
     """Why the row's parts contradict each other ("" when they do not)."""
     if new_label != blue:
-        return "Neu label and blue body disagree"
+        return "New label and blue body disagree"
     if row.kind is RowKind.HERO:
         wanted = HERO_RESOURCE.get(row.name_id or "", Resource.DARK)
         if row.resource is not wanted:
@@ -317,7 +271,7 @@ def _check(row: MenuRow, has_time: bool, new_label: bool, blue: bool) -> str:
     if row.kind is RowKind.WALL and has_time:
         return "wall with a time"
     if row.kind is not RowKind.NEW and row.resource is Resource.FREE:
-        return "GRATIS on a row that is not new"
+        return "FREE on a row that is not new"
     return ""
 
 
@@ -325,20 +279,20 @@ def _read_town_hall(frame: Frame, box: RowBox) -> MenuRow | None:
     top = box.top
     if box.bottom < top + TOWN_HALL_CONTENT - 1:
         return None
-    if not _found(frame, "menu/town_hall_name_de.png", _at(top, TOWN_HALL_NAME_AREA)):
+    if not _found(frame, "menu/town_hall_name_en.png", _at(top, TOWN_HALL_NAME_AREA)):
         return None
     has_time = _clock(frame, _at(top, TOWN_HALL_CLOCK))
     price = _price(frame, _at(top, TOWN_HALL_PRICE))
     resource = resource_at(frame, _at(top, TOWN_HALL_ICON))
     has_gem = _green_pixels(frame, _at(top, GEM_AREA)) >= GEM_MIN_PIXELS
     level = None
-    if _found(frame, "menu/level_de.png", _at(top, TOWN_HALL_LEVEL_WORD)):
+    if _found(frame, "menu/level_en.png", _at(top, TOWN_HALL_LEVEL_WORD)):
         level = read_town_hall_level(frame, top)
     row = MenuRow(
         top=box.top,
         bottom=box.bottom,
         kind=RowKind.TOWN_HALL,
-        name_id="rathaus",
+        name_id="town_hall",
         name_score=1.0,
         count=1,
         price=price,
@@ -353,12 +307,34 @@ def _read_town_hall(frame: Frame, box: RowBox) -> MenuRow | None:
     return replace(row, busy=idle, locked=idle, reason=reason)
 
 
+def _read_busy(frame: Frame, box: RowBox) -> MenuRow:
+    """A row of an upgrade in progress: busy whatever its name says (an unknown name is
+    an unknown busy row, which may be a hero's)."""
+    match = match_name(frame, box.top, BUSY_NAME_ANCHOR, busy=True)
+    kind = RowKind.UNKNOWN if match.name_id is None else KIND_OF[match.name_id]
+    return MenuRow(
+        top=box.top,
+        bottom=box.bottom,
+        kind=kind,
+        name_id=match.name_id,
+        name_score=round(match.score, 3),
+        count=match.count,
+        busy=True,
+        has_gem=_green_pixels(frame, _at(box.top, GEM_AREA)) >= GEM_MIN_PIXELS,
+        selected=box.selected,
+        reason=match.reason,
+        in_progress=True,
+    )
+
+
 def read_row(frame: Frame, box: RowBox) -> MenuRow:
     """Everything one row says. A cut row or a header is reported as such and not read."""
     frame = _require(frame)
     if box.header:
-        return MenuRow(box.top, box.bottom, RowKind.HEADER)
+        return MenuRow(box.top, box.bottom, RowKind.HEADER, name_id=box.section or None)
     height = box.bottom - box.top + 1
+    if not box.partial and BUSY_HEIGHT[0] <= height <= BUSY_HEIGHT[1]:
+        return _read_busy(frame, box)
     if height >= TOWN_HALL_MIN_HEIGHT or (box.partial and box.top > LIST_TOP):
         town_hall = _read_town_hall(frame, box)
         if town_hall is not None:
@@ -366,13 +342,13 @@ def read_row(frame: Frame, box: RowBox) -> MenuRow:
     if box.partial or not ROW_HEIGHT[0] <= height <= ROW_HEIGHT[1]:
         return MenuRow(box.top, box.bottom, RowKind.UNKNOWN, partial=True, reason="cut")
     top = box.top
-    new_label = _found(frame, "menu/new_label_de.png", _at(top, NEW_LABEL_AREA))
+    new_label = _found(frame, "menu/new_label_en.png", _at(top, NEW_LABEL_AREA))
     blue = _blue_share(frame, _at(top, BLUE_BODY)) >= BLUE_MIN_SHARE
     match = match_name(frame, top, NEW_NAME_ANCHOR if new_label else NAME_ANCHOR)
     has_time = _clock(frame, _at(top, CLOCK_AREA))
     price = _price(frame, _at(top, PRICE_AREA))
     resource = resource_at(frame, _at(top, ICON_PROBE))
-    if price is None and _found(frame, "menu/gratis_de.png", _at(top, GRATIS_AREA)):
+    if price is None and _free(frame, _at(top, FREE_AREA)):
         resource = Resource.FREE
     if match.name_id is None:
         kind = RowKind.UNKNOWN

@@ -1,10 +1,10 @@
 """Typed models for Clash of Clans Home Village game data."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
-ResourceType = Literal["gold", "elixir", "dark_elixir"]
-BuildingCategory = Literal["town_hall", "resource", "defense", "army", "wall"]
+ResourceType = Literal["gold", "elixir", "dark_elixir", "gems"]
+BuildingCategory = Literal["town_hall", "resource", "defense", "army", "wall", "other"]
 TargetType = Literal["ground", "air", "ground_and_air"]
 FavoriteTarget = Literal["any", "defenses", "resources", "walls"]
 
@@ -18,7 +18,26 @@ class DefenseStats:
     target_type: TargetType
     splash_damage: bool
     splash_radius_tiles: float | None
-    attack_speed_seconds: float
+    attack_speed_seconds: float | None
+
+
+@dataclass(frozen=True, slots=True)
+class TownHallWeapon:
+    """Built-in Town Hall weapon (Giga Tesla, Giga Inferno, Inferno Artillery)."""
+
+    town_hall_level: int
+    id: str
+    name: str
+    name_de: str
+    name_de_verified: bool
+    dps: float
+    range_tiles: float
+    target_type: TargetType
+    targets: int
+    death_damage: int
+    source: str
+    fetched_at: str
+    name_de_source: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,6 +56,9 @@ class BuildingLevel:
     production_per_hour: int | None = None
     housing_space: int | None = None
     alt_resource: ResourceType | None = None
+    unlocked_hero: str | None = None
+    hero_slots: int | None = None
+    hero_level_caps: dict[str, int] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,11 +73,93 @@ class BuildingType:
     source: str
     fetched_at: str
     defense: DefenseStats | None = None
+    name_de: str = ""
+    name_de_verified: bool = False
+    name_de_source: str | None = None
+    gem_priced: bool = False
+    weapons: tuple[TownHallWeapon, ...] = ()
 
     def get_level(self, level: int) -> BuildingLevel:
         """Return stats for a 1-based building level."""
         if level < 1 or level > len(self.levels):
             raise KeyError(f"Building '{self.id}' has no level {level}")
+        return self.levels[level - 1]
+
+
+@dataclass(frozen=True, slots=True)
+class TrapLevel:
+    """Stats and upgrade requirements for a single Home Village trap level."""
+
+    level: int
+    cost: int
+    resource: ResourceType
+    build_time_seconds: int
+    town_hall_required: int
+    damage: int | None = None
+    spring_capacity: int | None = None
+    spawned_units: int | None = None
+    duration_seconds: float | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class TrapType:
+    """Complete definition of a Home Village trap type."""
+
+    id: str
+    name: str
+    name_de: str
+    name_de_verified: bool
+    footprint: tuple[int, int]
+    target_type: TargetType
+    trigger_radius_tiles: float
+    levels: tuple[TrapLevel, ...]
+    source: str
+    fetched_at: str
+    name_de_source: str | None = None
+
+    def get_level(self, level: int) -> TrapLevel:
+        """Return stats for a 1-based trap level."""
+        if level < 1 or level > len(self.levels):
+            raise KeyError(f"Trap '{self.id}' has no level {level}")
+        return self.levels[level - 1]
+
+
+@dataclass(frozen=True, slots=True)
+class HeroLevel:
+    """Stats and upgrade requirements for a single Home Village hero level."""
+
+    level: int
+    cost: int
+    resource: ResourceType
+    upgrade_time_seconds: int
+    hitpoints: int
+    dps: float
+    hero_hall_required: int
+    town_hall_required: int
+
+
+@dataclass(frozen=True, slots=True)
+class HeroType:
+    """Complete definition of a Home Village hero."""
+
+    id: str
+    name: str
+    name_de: str
+    name_de_verified: bool
+    resource: ResourceType
+    target_type: TargetType
+    range_tiles: float
+    movement_speed: int
+    attack_speed_seconds: float
+    levels: tuple[HeroLevel, ...]
+    source: str
+    fetched_at: str
+    name_de_source: str | None = None
+
+    def get_level(self, level: int) -> HeroLevel:
+        """Return stats for a 1-based hero level."""
+        if level < 1 or level > len(self.levels):
+            raise KeyError(f"Hero '{self.id}' has no level {level}")
         return self.levels[level - 1]
 
 
@@ -100,7 +204,7 @@ class TroopType:
 
 @dataclass(frozen=True, slots=True)
 class BuildingLimit:
-    """Allowed building count and maximum level at a given Town Hall level."""
+    """Allowed count and maximum level at a given Town Hall level."""
 
     max_count: int
     max_level: int
@@ -108,12 +212,14 @@ class BuildingLimit:
 
 @dataclass(frozen=True, slots=True)
 class TownHallLimits:
-    """Per-building unlock counts and level caps for a single Town Hall level."""
+    """Per-entity unlock counts and level caps for a single Town Hall level."""
 
     town_hall_level: int
     buildings: dict[str, BuildingLimit]
     source: str
     fetched_at: str
+    traps: dict[str, BuildingLimit] = field(default_factory=dict)
+    heroes: dict[str, BuildingLimit] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,3 +229,5 @@ class GameData:
     buildings: dict[str, BuildingType]
     troops: dict[str, TroopType]
     town_hall_limits: dict[int, TownHallLimits]
+    traps: dict[str, TrapType] = field(default_factory=dict)
+    heroes: dict[str, HeroType] = field(default_factory=dict)

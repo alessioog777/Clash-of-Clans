@@ -14,7 +14,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
-from cocbot.geometry import Frame, Point
+from cocbot.geometry import Frame, Point, Region
 from cocbot.upgrade_layout import FRAME, ZOOM_POINT, ViewProbe
 
 # The scales of a view the routine works on, relative to the reference view: zoomed out
@@ -166,3 +166,47 @@ def view_fit(frame: Frame, probes: Sequence[ViewProbe]) -> ViewFit:
     if best is None:
         return ViewFit(False, "the view is not the zoomed-out village")
     return best
+
+
+# Grass at the deselect point: s5x_15 has hue 38..41 (OpenCV, 0..180), saturation 156,
+# channel deviation 20; buildings and the zoomed view are far off.
+GRASS_HUE = (30, 50)
+GRASS_MIN_SATURATION = 80
+GRASS_MIN_VALUE = 80
+GRASS_MAX_STD = 30.0
+GRASS_MIN_SHARE = 0.95
+GRASS_HALF = 20
+
+
+@dataclass(frozen=True)
+class GrassVerdict:
+    ok: bool
+    reason: str = ""
+    score: float = 0.0
+
+
+def is_grass(frame: Frame, point: Point) -> GrassVerdict:
+    """A 40x40 patch of plain grass around ``point``: green hue, little variation."""
+    region = Region(point.x - GRASS_HALF, point.y - GRASS_HALF, 2 * GRASS_HALF, 2 * GRASS_HALF)
+    if not (
+        region.x >= 0
+        and region.y >= 0
+        and region.x + region.w <= FRAME.width
+        and region.y + region.h <= FRAME.height
+    ):
+        return GrassVerdict(False, "the grass patch leaves the frame")
+    patch = np.ascontiguousarray(region.crop(frame))
+    hsv = cv2.cvtColor(patch, cv2.COLOR_BGR2HSV)
+    hue, sat, val = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
+    green = (
+        (hue >= GRASS_HUE[0])
+        & (hue <= GRASS_HUE[1])
+        & (sat >= GRASS_MIN_SATURATION)
+        & (val >= GRASS_MIN_VALUE)
+    )
+    share = float(green.mean())
+    spread = float(patch.reshape(-1, 3).std(axis=0).max())
+    if share < GRASS_MIN_SHARE or spread > GRASS_MAX_STD:
+        why = f"not plain grass (share {share:.2f}, spread {spread:.1f})"
+        return GrassVerdict(False, why, share)
+    return GrassVerdict(True, "", share)
