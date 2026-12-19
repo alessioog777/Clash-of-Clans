@@ -29,10 +29,11 @@ def format_daily_report_de(report: DailyReport, *, title: str | None = None) -> 
     header = "=== Bot-Tagesbericht ===" if title is None else f"=== Bot-Tagesbericht ({title}) ==="
     lines: list[str] = [header]
     rt_txt = _fmt_runtime(report.runtime_seconds)
+    act_txt = _fmt_runtime(report.active_seconds)
     if report.start_time and report.end_time:
         t0 = report.start_time.strftime("%Y-%m-%d %H:%M:%S")
         t1 = report.end_time.strftime("%Y-%m-%d %H:%M:%S")
-        lines.append(f"Laufzeit: {rt_txt} ({t0} bis {t1})")
+        lines.append(f"Laufzeit: {rt_txt} (aktiv: {act_txt}) | {t0} bis {t1}")
     else:
         lines.append(f"Laufzeit: {rt_txt}")
     lines.append(
@@ -49,13 +50,19 @@ def format_daily_report_de(report: DailyReport, *, title: str | None = None) -> 
     )
     if ar.count > 0:
         sd = ar.stars_distribution
-        pct_txt = f" | Ø {ar.avg_percent:.1f}%" if ar.avg_percent is not None else ""
+        pct_txt = (
+            f" | Ø {ar.avg_percent:.1f}% (aus {ar.percent_count}/{ar.count})"
+            if ar.avg_percent is not None
+            else f" | Ø ?% (aus 0/{ar.count})"
+        )
         lines.append(
-            f"  Ergebnisse ({ar.count}): 3★={sd[3]} | 2★={sd[2]} | 1★={sd[1]} | 0★={sd[0]}{pct_txt}"
+            f"  Ergebnisse ({ar.count}): 3★={sd[3]} | 2★={sd[2]} | 1★={sd[1]} | "
+            f"0★={sd[0]} | ?★={ar.unknown_stars}{pct_txt}"
         )
         tl = ar.total_loot
         al = ar.avg_loot
         lph = ar.loot_per_hour
+        alph = ar.active_loot_per_hour
         lines.append(
             f"  Beute Summe (attack_result): {_fmt_num(tl['gold'])} Gold | "
             f"{_fmt_num(tl['elixir'])} Elixier | {_fmt_num(tl['dark_elixir'])} DE"
@@ -65,8 +72,12 @@ def format_daily_report_de(report: DailyReport, *, title: str | None = None) -> 
             f"{_fmt_num(al['elixir'])} Elixier | {_fmt_num(al['dark_elixir'])} DE"
         )
         lines.append(
-            f"  Beute pro Stunde: {_fmt_num(lph['gold'])} Gold/h | "
+            f"  Beute pro Stunde (gesamt): {_fmt_num(lph['gold'])} Gold/h | "
             f"{_fmt_num(lph['elixir'])} Elixier/h | {_fmt_num(lph['dark_elixir'])} DE/h"
+        )
+        lines.append(
+            f"  Beute pro Stunde (aktiv):  {_fmt_num(alph['gold'])} Gold/h | "
+            f"{_fmt_num(alph['elixir'])} Elixier/h | {_fmt_num(alph['dark_elixir'])} DE/h"
         )
     lt = report.looted_resources
     lines.append(
@@ -98,19 +109,28 @@ def format_daily_report_de(report: DailyReport, *, title: str | None = None) -> 
     )
     for p in u.purchases[:10]:
         ts_txt = p.timestamp.strftime("%H:%M:%S") if p.timestamp else "--:--:--"
-        item_txt = p.item or p.kind
-        res_txt = p.resource or "-"
-        lines.append(f"    - [{ts_txt}] {p.kind}: {item_txt} ({_fmt_num(p.price)} {res_txt})")
+        lines.append(
+            f"    - [{ts_txt}] {p.kind}: {p.item or p.kind} "
+            f"({_fmt_num(p.price)} {p.resource or '-'})"
+        )
 
     lines.extend(["", "--- Sammeln ---"])
     lines.append(f"  collect_pass: {report.collect_passes} Durchläufe ({report.collect_taps} Taps)")
 
+    disc_total_s = sum(d.duration_seconds for d in report.disconnect_incidents)
     lines.extend(["", "--- Neustarts & Inaktivität ---"])
     lines.append(
         f"  Eskalationen: {len(report.escalations)} | "
         f"Wiederherstellungen: {len(report.recoveries)} | "
-        f"Inaktivitäts-Reloads (disconnected): {report.disconnect_reloads}"
+        f"Inaktivitäts-Vorfälle (disconnected): {len(report.disconnect_incidents)} "
+        f"(gesamt {_fmt_runtime(disc_total_s)})"
     )
+    for d in report.disconnect_incidents[:10]:
+        ts_txt = d.start.strftime("%H:%M:%S") if d.start else "--:--:--"
+        lines.append(
+            f"    - [{ts_txt}] disconnected: Dauer {_fmt_runtime(d.duration_seconds)} "
+            f"({d.tick_count} Ticks)"
+        )
     for esc in report.escalations[:10]:
         ts_txt = esc.timestamp.strftime("%H:%M:%S") if esc.timestamp else "--:--:--"
         dur_txt = f" ({esc.duration_s:.1f}s)" if esc.duration_s is not None else ""
@@ -119,6 +139,22 @@ def format_daily_report_de(report: DailyReport, *, title: str | None = None) -> 
         ts_txt = rec.timestamp.strftime("%H:%M:%S") if rec.timestamp else "--:--:--"
         took_txt = f" in {rec.took_s:.1f}s" if rec.took_s is not None else ""
         lines.append(f"    - [{ts_txt}] recovered: {rec.action}{took_txt}")
+
+    ws = report.window_session
+    lines.extend(["", "--- Fenster & Sperre ---"])
+    lines.append(
+        f"  Sperrzeit (session_locked): {ws.session_locks}× "
+        f"(gesamt {_fmt_runtime(ws.locked_seconds)})"
+    )
+    lines.append(
+        f"  Minimiert (window_minimized): {ws.window_minimized_count}× "
+        f"(gesamt {_fmt_runtime(ws.minimized_seconds)}) | "
+        f"window_restored: {ws.window_restored_count}×"
+    )
+    lines.append(
+        f"  farm_backoff: {ws.farm_backoff_count}× "
+        f"(Wartezeit {_fmt_runtime(ws.farm_backoff_wait_seconds)})"
+    )
 
     lines.extend(["", "--- Wartegründe ---"])
     if not report.wait_reasons:
@@ -157,5 +193,4 @@ def format_multi_day_report_de(by_day: Mapping[str, DailyReport]) -> str:
     """Render one German daily report per calendar day (``--all``)."""
     if not by_day:
         return "=== Bot-Tagesbericht ===\nKeine Logeinträge im gewählten Zeitraum."
-    blocks = [format_daily_report_de(rep, title=day) for day, rep in by_day.items()]
-    return "\n\n".join(blocks)
+    return "\n\n".join(format_daily_report_de(rep, title=day) for day, rep in by_day.items())

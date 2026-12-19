@@ -5,6 +5,7 @@ from collections.abc import Iterable, Iterator
 from datetime import date, datetime
 from pathlib import Path
 
+from cocplan._daily_report_purchases import PurchaseState, handle_purchase_event
 from cocplan.daily_report_models import (
     DEFAULT_HANG_THRESHOLD_SECONDS,
     DEFAULT_LOG_PATH,
@@ -13,13 +14,14 @@ from cocplan.daily_report_models import (
     AttackResultStats,
     AttackSummary,
     DailyReport,
+    DisconnectIncident,
     EscalationRecord,
     IdleGap,
     LogEntry,
-    PurchaseRecord,
     RecoveryRecord,
     ScoutSummary,
     UpgradeSummary,
+    WindowSessionSummary,
 )
 
 __all__ = [
@@ -145,7 +147,7 @@ def filter_entries(
 
 
 def _parse_int(val: str | None) -> int | None:
-    if val is None or val in ("", "-"):
+    if val is None or val in ("", "-", "?"):
         return None
     try:
         return int(val)
@@ -154,7 +156,7 @@ def _parse_int(val: str | None) -> int | None:
 
 
 def _parse_float(val: str | None) -> float | None:
-    if val is None or val in ("", "-"):
+    if val is None or val in ("", "-", "?"):
         return None
     try:
         return float(val)
@@ -184,31 +186,31 @@ def analyze_log_entries(
         raise ValueError(f"hang_threshold_seconds must be > 0, got {hang_threshold_seconds!r}")
 
     total_lines = lines_without_ts = atk_done = atk_aborted = atk_no_home = 0
-    res_count = pct_sum = pct_count = scout_seen = scout_acc = scout_rej = 0
-    wall_done = wall_skipped = menu_done = collect_passes = collect_taps = disconnects = 0
+    res_count = unknown_stars = pct_sum = pct_count = scout_seen = scout_acc = scout_rej = 0
+    collect_passes = collect_taps = 0
+    sess_locks = win_min_cnt = win_restored = win_stays_min = farm_bo_cnt = routine_int = 0
+    locked_s = minimized_s = farm_bo_wait_s = 0.0
+    lock_open_ts: datetime | None = None
+    min_open_ts: datetime | None = None
+    disc_open: tuple[datetime | None, datetime | None, int] | None = None
     first_ts: datetime | None = None
     last_ts: datetime | None = None
     last_atk_end: tuple[datetime | None, str] | None = None
-    last_paid_wall: tuple[datetime | None, int] | None = None
-    last_menu_paid: tuple[datetime | None, int, str | None] | None = None
     stars_dist = {0: 0, 1: 0, 2: 0, 3: 0}
     atk_loot = {r: 0 for r in RESOURCES}
-    wall_spent = {r: 0 for r in RESOURCES}
-    menu_spent = {r: 0 for r in RESOURCES}
-    pending_spent = {r: 0 for r in RESOURCES}
     delta_loot = {r: 0 for r in RESOURCES}
     drops = {r: 0 for r in RESOURCES}
-    last_resources: dict[str, int] = {}
     wait_reasons: dict[str, int] = {}
     event_counts: dict[str, int] = {}
     unknown_events: dict[str, int] = {}
     idle_gaps: list[IdleGap] = []
     escalations: list[EscalationRecord] = []
     recoveries: list[RecoveryRecord] = []
-    purchases: list[PurchaseRecord] = []
+    disc_incidents: list[DisconnectIncident] = []
     stuck_reasons: list[str] = []
     warnings_list: list[str] = []
     errors_list: list[str] = []
+    pst = PurchaseState()
 
     for entry in entries:
         total_lines += 1
@@ -243,20 +245,22 @@ def analyze_log_entries(
                 val = _parse_int(f.get(res))
                 if val is None:
                     continue
-                if res in last_resources:
-                    delta = val - (last_resources[res] - pending_spent[res])
+                if res in pst.last_resources:
+                    delta = val - (pst.last_resources[res] - pst.pending_spent[res])
                     if delta > 0:
                         delta_loot[res] += delta
                     elif delta < 0:
                         drops[res] += -delta
-                pending_spent[res] = 0
-                last_resources[res] = val
+                pst.pending_spent[res] = 0
+                pst.last_resources[res] = val
 
         elif ev == "attack_result":
             res_count += 1
             st = _parse_int(f.get("stars"))
             if st is not None and st in stars_dist:
                 stars_dist[st] += 1
+            else:
+                unknown_stars += 1
             pct = _parse_int(f.get("percent"))
             if pct is not None:
                 pct_sum += pct
@@ -285,19 +289,30 @@ def analyze_log_entries(
             scout_acc += int(_is_true_flag(f.get("accepted")))
             scout_rej += int(_is_false_flag(f.get("accepted")))
 
-        elif ev in ("farm_wait", "upgrade_wait"):
-            why = f.get("why", "unknown")
+        elif ev in ("farm_wait", "upgrade_wait", "menu_wait"):
+            why = f.get("why", "?")
             wait_reasons[why] = wait_reasons.get(why, 0) + 1
 
-        elif ev == "screen" and f.get("screen") == "disconnected":
-            disconnects += 1
+        elif ev == "screen":
+            scr = f.get("screen", "")
+            if scr == "disconnected":
+                if disc_open is None:
+                    disc_open = (entry.timestamp, entry.timestamp, 1)
+                else:
+                    disc_open = (disc_open[0], entry.timestamp or disc_open[1], disc_open[2] + 1)
+            elif disc_open is not None:
+                start_d, last_d, ticks = disc_open
+                end_d = entry.timestamp or last_d
+                dur = max(0.0, (end_d - start_d).total_seconds()) if (start_d and end_d) else 0.0
+                disc_incidents.append(DisconnectIncident(start_d, end_d, dur, ticks))
+                disc_open = None
 
         elif ev == "escalation":
             escalations.append(
                 EscalationRecord(
                     entry.timestamp,
-                    f.get("symptom", "unknown"),
-                    f.get("action", "unknown"),
+                    f.get("symptom", "?"),
+                    f.get("action", "?"),
                     _parse_float(f.get("duration_s")),
                     f.get("game_restarts"),
                     f.get("emulator_restarts"),
@@ -306,9 +321,7 @@ def analyze_log_entries(
 
         elif ev == "recovered":
             recoveries.append(
-                RecoveryRecord(
-                    entry.timestamp, f.get("action", "unknown"), _parse_float(f.get("took_s"))
-                )
+                RecoveryRecord(entry.timestamp, f.get("action", "?"), _parse_float(f.get("took_s")))
             )
 
         elif ev == "upgrade_stuck":
@@ -318,108 +331,64 @@ def analyze_log_entries(
             collect_passes += 1
             collect_taps += _parse_int(f.get("taps")) or 0
 
-        elif ev == "upgrade_paid":
-            price = _parse_int(f.get("price")) or 0
-            res = (
-                f.get("resource")
-                if f.get("resource") in RESOURCES
-                else next((r for r in RESOURCES if r in f), None)
-            )
-            wall_done += 1
-            if res in wall_spent and price > 0:
-                wall_spent[res] += price
-            if res in RESOURCES and (after := _parse_int(f.get(res))) is not None:
-                last_resources[res] = after
-                pending_spent[res] = 0
-            elif res in pending_spent and price > 0:
-                pending_spent[res] += price
-            purchases.append(PurchaseRecord(entry.timestamp, "wall", f.get("wall"), res, price))
-            last_paid_wall = (entry.timestamp, price)
+        elif ev in ("upgrade_paid", "upgrade_end", "menu_paid", "menu_end"):
+            handle_purchase_event(ev, entry, pst)
 
-        elif ev == "upgrade_end":
-            status = f.get("status", "")
-            res = f.get("resource", "")
-            spent = _parse_int(f.get("spent"))
-            if spent is None:
-                spent = _parse_int(f.get("price")) or 0
-            if status == "done":
-                already = (
-                    last_paid_wall is not None
-                    and last_paid_wall[1] == spent
-                    and _within_seconds(last_paid_wall[0], entry.timestamp, 15.0)
-                )
-                last_paid_wall = None
-                if not already:
-                    wall_done += 1
-                    if res in wall_spent and spent > 0:
-                        wall_spent[res] += spent
-                        pending_spent[res] += spent
-                    purchases.append(
-                        PurchaseRecord(entry.timestamp, "wall", f.get("wall"), res or None, spent)
-                    )
-            elif status == "skipped":
-                wall_skipped += 1
+        elif ev == "session_locked":
+            sess_locks += 1
+            lock_open_ts = entry.timestamp
 
-        elif ev == "menu_paid":
-            menu_done += 1
-            price = _parse_int(f.get("spent")) or _parse_int(f.get("price"))
-            res = f.get("resource") if f.get("resource") in RESOURCES else None
-            if res is None:
-                res = next((r for r in RESOURCES if r in f), None)
-            recorded_cost = 0
-            if res in menu_spent and price is not None and price > 0:
-                menu_spent[res] += price
-                recorded_cost = price
-                if (after := _parse_int(f.get(res))) is not None:
-                    last_resources[res] = after
-                    pending_spent[res] = 0
-                else:
-                    pending_spent[res] += price
-            else:
-                for r in RESOURCES:
-                    after = _parse_int(f.get(r))
-                    if after is None:
-                        continue
-                    if r in last_resources and after < last_resources[r]:
-                        cost = last_resources[r] - after
-                        menu_spent[r] += cost
-                        recorded_cost = cost
-                        res = r
-                    last_resources[r] = after
-                    pending_spent[r] = 0
-            purchases.append(
-                PurchaseRecord(entry.timestamp, "menu", f.get("item"), res, recorded_cost)
-            )
-            last_menu_paid = (entry.timestamp, recorded_cost, res)
+        elif ev == "session_unlocked":
+            dur_val = _parse_float(f.get("locked_s"))
+            if dur_val is None and lock_open_ts and entry.timestamp:
+                dur_val = max(0.0, (entry.timestamp - lock_open_ts).total_seconds())
+            if sess_locks == 0:
+                sess_locks = 1
+            locked_s += max(0.0, dur_val or 0.0)
+            lock_open_ts = None
 
-        elif ev == "menu_end" and f.get("status") == "done":
-            spent = _parse_int(f.get("spent")) or _parse_int(f.get("price")) or 0
-            item = f.get("item")
-            res = f.get("resource") if f.get("resource") in RESOURCES else None
-            paired_paid = (
-                last_menu_paid is not None
-                and last_menu_paid[1] == spent
-                and _within_seconds(last_menu_paid[0], entry.timestamp, 15.0)
-            )
-            if paired_paid and purchases and purchases[-1].kind == "menu":
-                prev_p = purchases[-1]
-                purchases[-1] = PurchaseRecord(
-                    prev_p.timestamp, "menu", item or prev_p.item, res or prev_p.resource, spent
-                )
-            else:
-                menu_done += 1
-                if res in menu_spent and spent > 0:
-                    menu_spent[res] += spent
-                    pending_spent[res] += spent
-                purchases.append(PurchaseRecord(entry.timestamp, "menu", item, res, spent))
-            last_menu_paid = None
+        elif ev == "window_minimized":
+            win_min_cnt += 1
+            min_open_ts = entry.timestamp
+
+        elif ev == "window_unminimized":
+            dur_val = _parse_float(f.get("minimized_s"))
+            if dur_val is None and min_open_ts and entry.timestamp:
+                dur_val = max(0.0, (entry.timestamp - min_open_ts).total_seconds())
+            if win_min_cnt == 0:
+                win_min_cnt = 1
+            minimized_s += max(0.0, dur_val or 0.0)
+            min_open_ts = None
+
+        elif ev == "window_restored":
+            win_restored += 1
+
+        elif ev == "window_stays_minimized":
+            win_stays_min += 1
+
+        elif ev == "farm_backoff":
+            farm_bo_cnt += 1
+            farm_bo_wait_s += max(0.0, _parse_float(f.get("wait_s")) or 0.0)
+
+        elif ev == "routine_interrupted":
+            routine_int += 1
+
+    # Close trailing open disconnect incident at last disconnected tick.
+    if disc_open is not None:
+        start_d, end_d, ticks = disc_open
+        dur = max(0.0, (end_d - start_d).total_seconds()) if (start_d and end_d) else 0.0
+        disc_incidents.append(DisconnectIncident(start_d, end_d, dur, ticks))
 
     runtime = (
         None if (first_ts is None or last_ts is None) else (last_ts - first_ts).total_seconds()
     )
-    hours = (runtime / 3_600.0) if (runtime is not None and runtime > 0.0) else 0.0
+    gap_sum = sum(g.duration_seconds for g in idle_gaps)
+    active_s = None if runtime is None else max(0.0, runtime - gap_sum)
+    total_h = (runtime / 3_600.0) if (runtime is not None and runtime > 0.0) else 0.0
+    active_h = (active_s / 3_600.0) if (active_s is not None and active_s > 0.0) else 0.0
     avg_loot = {r: (atk_loot[r] / res_count if res_count > 0 else 0.0) for r in RESOURCES}
-    loot_per_h = {r: (atk_loot[r] / hours if hours > 0.0 else 0.0) for r in RESOURCES}
+    loot_per_h = {r: (atk_loot[r] / total_h if total_h > 0.0 else 0.0) for r in RESOURCES}
+    active_lph = {r: (atk_loot[r] / active_h if active_h > 0.0 else 0.0) for r in RESOURCES}
 
     return DailyReport(
         total_lines=total_lines,
@@ -427,32 +396,48 @@ def analyze_log_entries(
         start_time=first_ts,
         end_time=last_ts,
         runtime_seconds=runtime,
+        active_seconds=active_s,
         attacks=AttackSummary(atk_done + atk_aborted, atk_done, atk_aborted, atk_no_home),
         attack_results=AttackResultStats(
             count=res_count,
             stars_distribution=stars_dist,
+            unknown_stars=unknown_stars,
             avg_percent=(pct_sum / pct_count if pct_count > 0 else None),
+            percent_count=pct_count,
             total_loot=atk_loot,
             avg_loot=avg_loot,
             loot_per_hour=loot_per_h,
+            active_loot_per_hour=active_lph,
         ),
         looted_resources=delta_loot,
         unexplained_drops=drops,
         scouting=ScoutSummary(scout_seen, scout_acc, scout_rej),
         upgrades=UpgradeSummary(
-            wall_done=wall_done,
-            wall_skipped=wall_skipped,
-            wall_spent=wall_spent,
-            menu_done=menu_done,
-            menu_spent=menu_spent,
-            total_spent={r: wall_spent[r] + menu_spent[r] for r in RESOURCES},
-            purchases=tuple(purchases),
+            wall_done=pst.wall_done,
+            wall_skipped=pst.wall_skipped,
+            wall_spent=pst.wall_spent,
+            menu_done=pst.menu_done,
+            menu_spent=pst.menu_spent,
+            total_spent={r: pst.wall_spent[r] + pst.menu_spent[r] for r in RESOURCES},
+            purchases=tuple(pst.purchases),
         ),
         collect_passes=collect_passes,
         collect_taps=collect_taps,
         escalations=tuple(escalations),
         recoveries=tuple(recoveries),
-        disconnect_reloads=disconnects,
+        disconnect_reloads=len(disc_incidents),
+        disconnect_incidents=tuple(disc_incidents),
+        window_session=WindowSessionSummary(
+            session_locks=sess_locks,
+            locked_seconds=locked_s,
+            window_minimized_count=win_min_cnt,
+            minimized_seconds=minimized_s,
+            window_restored_count=win_restored,
+            window_stays_minimized_count=win_stays_min,
+            farm_backoff_count=farm_bo_cnt,
+            farm_backoff_wait_seconds=farm_bo_wait_s,
+            routine_interrupted_count=routine_int,
+        ),
         upgrade_stuck_reasons=tuple(stuck_reasons),
         wait_reasons=dict(sorted(wait_reasons.items(), key=lambda kv: (-kv[1], kv[0]))),
         warnings=tuple(warnings_list),

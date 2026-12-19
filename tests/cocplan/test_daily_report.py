@@ -190,7 +190,8 @@ def test_cli_report_umlauts_date_since_until_all_and_json(tmp_path: Path, capsys
     assert "Käufe & Upgrades" in text
     assert "Wartegründe" in text
     assert "Hänger & Pausen" in text
-    assert "Beute pro Stunde:" in text
+    assert "Beute pro Stunde (gesamt):" in text
+    assert "Beute pro Stunde (aktiv):" in text
     assert "escalation: stuck_screen -> restart_game" in text
     assert "recovered: restart_game in 11.3s" in text
 
@@ -222,3 +223,84 @@ def test_cli_report_umlauts_date_since_until_all_and_json(tmp_path: Path, capsys
 
     with pytest.raises(ValueError, match="hang_threshold_seconds"):
         analyze_log_lines([], hang_threshold_seconds=0)
+
+
+def test_unknown_stars_disconnect_incidents_active_hours_and_window_session():
+    lines = [
+        # 1. stars=? and percent=? + stars=3 percent=100 + stars=? percent=58 (real 19.12. shapes)
+        "2026-12-19 08:00:00,000 INFO cocbot.attack: event=attack_result "
+        "stars=? percent=? gold=1000000 elixir=1000000 dark_elixir=5000",
+        "2026-12-19 08:10:00,000 INFO cocbot.attack: event=attack_result "
+        "stars=3 percent=100 gold=500000 elixir=500000 dark_elixir=3000",
+        "2026-12-19 08:20:00,000 INFO cocbot.attack: event=attack_result "
+        "stars=? percent=58 gold=500000 elixir=500000 dark_elixir=2000",
+        # 2. Multiple consecutive disconnected ticks -> 1 incident (08:21:00 -> 08:23:00 = 120s)
+        "2026-12-19 08:21:00,000 INFO cocbot.supervisor: event=screen "
+        "screen=disconnected score=1.0",
+        "2026-12-19 08:21:30,000 INFO cocbot.supervisor: event=screen "
+        "screen=disconnected score=1.0",
+        "2026-12-19 08:22:00,000 INFO cocbot.supervisor: event=screen "
+        "screen=disconnected score=1.0",
+        "2026-12-19 08:23:00,000 INFO cocbot.supervisor: event=screen screen=village score=0.98",
+        # 3. Window & session lock events (including one missing field to verify robustness)
+        '2026-12-19 08:24:00,000 WARNING cocbot.supervisor: event=session_locked detail="win+L"',
+        "2026-12-19 08:29:12,400 INFO cocbot.supervisor: event=session_unlocked locked_s=312.4",
+        "2026-12-19 08:30:00,000 INFO cocbot.window: event=window_minimized",
+        "2026-12-19 08:32:00,000 INFO cocbot.window: event=window_unminimized minimized_s=120.0",
+        "2026-12-19 08:32:01,000 INFO cocbot.window: event=window_restored restores=1",
+        "2026-12-19 08:33:00,000 INFO cocbot.farm: event=farm_backoff aborts=1 wait_s=600",
+        "2026-12-19 08:33:05,000 INFO cocbot.farm: event=farm_backoff",  # missing fields -> 0
+        "2026-12-19 08:33:10,000 INFO cocbot.supervisor: event=routine_interrupted",
+        # 4. 1h idle gap (08:33:10 -> 09:33:10) + active ticks until 10:00:00 (2h total, 1h active)
+        "2026-12-19 09:33:10,000 INFO cocbot.supervisor: event=menu_confirmed",
+        "2026-12-19 09:45:00,000 INFO cocbot.supervisor: event=upgrade_view_kept",
+        "2026-12-19 09:55:00,000 INFO cocbot.supervisor: event=attack_zoom_view",
+        "2026-12-19 10:00:00,000 INFO cocbot.supervisor: event=upgrade_wall_level",
+    ]
+    rep = analyze_log_lines(lines)
+
+    # All events are known (0 unknown!)
+    assert rep.unknown_events == {}
+
+    # a) Stars & percent handling
+    ar = rep.attack_results
+    assert ar.count == 3
+    assert ar.stars_distribution == {0: 0, 1: 0, 2: 0, 3: 1}
+    assert ar.unknown_stars == 2
+    assert ar.percent_count == 2
+    assert ar.avg_percent == pytest.approx(79.0)  # mean(100, 58) = 79.0, skipping percent=?
+
+    # b) 3 disconnected ticks -> 1 incident of 120s
+    assert rep.disconnect_reloads == 1
+    assert len(rep.disconnect_incidents) == 1
+    assert rep.disconnect_incidents[0].tick_count == 3
+    assert rep.disconnect_incidents[0].duration_seconds == pytest.approx(120.0)
+
+    # c) Total span = 2.0h, 1h idle gap -> active = 1.0h -> active loot/h = 2x total loot/h!
+    assert rep.runtime_seconds == pytest.approx(7200.0)
+    assert rep.active_seconds == pytest.approx(3600.0)
+    assert ar.loot_per_hour["gold"] == pytest.approx(1_000_000.0)
+    assert ar.active_loot_per_hour["gold"] == pytest.approx(2_000_000.0)
+    assert rep.effective_loot_per_hour(active=True)["gold"] == pytest.approx(2_000_000.0)
+
+    # d) Window & session summary
+    ws = rep.window_session
+    assert ws.session_locks == 1
+    assert ws.locked_seconds == pytest.approx(312.4)
+    assert ws.window_minimized_count == 1
+    assert ws.minimized_seconds == pytest.approx(120.0)
+    assert ws.window_restored_count == 1
+    assert ws.farm_backoff_count == 2
+    assert ws.farm_backoff_wait_seconds == pytest.approx(600.0)
+    assert ws.routine_interrupted_count == 1
+
+    # Rendered text contains all new sections & fields
+    text = format_daily_report_de(rep)
+    assert "?★=2" in text
+    assert "Ø 79.0% (aus 2/3)" in text
+    assert "Inaktivitäts-Vorfälle (disconnected): 1 (gesamt 2m 00s)" in text
+    assert "--- Fenster & Sperre ---" in text
+    assert "window_restored: 1×" in text
+    assert "farm_backoff: 2×" in text
+    assert "Beute pro Stunde (gesamt):" in text
+    assert "Beute pro Stunde (aktiv):" in text
