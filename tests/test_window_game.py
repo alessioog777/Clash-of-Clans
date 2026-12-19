@@ -11,6 +11,7 @@ from cocbot.errors import (
     GameLaunchTimeout,
     ToolNotFoundError,
     WatchdogGaveUp,
+    WindowMinimized,
     WindowNotFound,
     WrongResolutionError,
 )
@@ -83,10 +84,12 @@ def test_is_foreground_restores_a_minimized_window(window_config, clock):
     assert api.windows[0].minimized is False
 
 
-def test_is_foreground_is_false_when_the_restore_fails(window_config, clock):
+def test_is_foreground_raises_when_the_restore_fails(window_config, clock):
     api, _, _, game = build(window_config, clock, FakeWindow(minimized=True))
     api.restore_ignored = True
-    assert game.is_foreground() is False
+    with pytest.raises(WindowMinimized, match="cannot be restored") as info:
+        game.is_foreground()
+    assert info.value.transient is True
 
 
 def test_launch_with_an_existing_window_runs_no_command(window_config, clock):
@@ -104,7 +107,8 @@ def test_launch_runs_the_launcher_and_waits_for_the_window(window_config, clock)
     game.launch()
     assert runner.calls == [(launcher(window_config), URI)]
     assert runner.timeouts == [window_config.timeouts.command_s]
-    assert clock.sleeps == [2, 2]
+    # Two polls for the window, then one look whether it went back to minimized.
+    assert clock.sleeps == [2, 2, 2]
     assert api.count("resize_client") == 0
     assert game.is_running() is True
 
