@@ -1,8 +1,8 @@
 """The screens of a battle and after it: recognised, told apart, and never tapped.
 
-Built from crops of English captures; the notification question and the star bonus
-window, of which no English capture exists, come from the test-only stand-ins
-(``frames.rig_classifier``), to keep the logic around them tested."""
+Built from crops of English captures; the notification question, of which no English
+capture exists, comes from the test-only stand-in (``frames.rig_classifier``), to keep
+the logic around it tested."""
 
 from dataclasses import replace
 
@@ -103,9 +103,12 @@ def test_the_notification_window_is_not_the_news_popup(classifier):
 
 @pytest.mark.parametrize("screen", list(BUILDERS))
 def test_no_new_screen_has_a_tap(classifier, screen):
+    # Except the star bonus, whose tap anchor names its button ("Claim"); the run
+    # registry does not act on it all the same (below): only the attack routine does.
     seen = classifier.classify(BUILDERS[screen]())
     assert seen.screen is screen
-    assert seen.tap is None
+    expected = battle_frames.STAR_CLAIM_TAP if screen is Screen.STAR_BONUS else None
+    assert seen.tap == expected
 
 
 @pytest.mark.parametrize("screen", list(BUILDERS))
