@@ -40,6 +40,9 @@ class UpgradeResult:
     wall: str | None = None
     reason: str = ""
     taps: tuple[str, ...] = ()
+    # A selected wall showed no button of any configured resource (``Upgrader`` backs
+    # off and stops after a few such calls in a row).
+    no_button: bool = False
 
 
 @dataclass(frozen=True)

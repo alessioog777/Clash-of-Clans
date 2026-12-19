@@ -31,13 +31,12 @@ import numpy as np
 
 from cocbot.counters import _candidates, _digits_of, _evenly_spaced, load_digit_templates
 from cocbot.geometry import Frame, Point, Region
+from cocbot.upgrade_bar import HAMMER_MAX_DIFF, HAMMER_MIN_SCORE
 from cocbot.upgrade_vision import (
     BEIGE,
     BLUE,
     COLOR_TOLERANCE,
     GEM_LIMIT,
-    HAMMER_MAX_DIFF,
-    HAMMER_MIN_SCORE,
     _banner_mask,
     _text_mask,
     color_share,

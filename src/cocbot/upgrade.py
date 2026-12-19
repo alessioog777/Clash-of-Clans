@@ -19,14 +19,15 @@ S1  two looks at the village: lit, zoomed out (both view probes found at one sca
     pays (``upgrade_storage``).
 I1  wall(name)                      (with --dry-run: logged, and the call ends here)
 S2  the bar: the wall banner and exactly one beige button of that resource (coin, drop)
-    with a white price, no gem.
+    with a white price not read over the cost cap, no gem. None of any resource: the
+    bar is saved (``upgrade_no_button``), the wall deselected, the next point tried.
 I2  upgrade_button(resource)
 S3  the dialog: all checks of ``upgrade_vision.dialog_verdict`` for that resource (a
     failed one saves the dialog frame as ``upgrade_dialog_<reason>``).
 I3  confirm(price, storage, resource)   (once, never retried)
 S4  that counter drops by exactly the price (two equal reads) within ``verify_s``.
 S5  dialog_close() when a dialog check failed or the dialog stayed.
-S6  deselect() on checked grass.
+S6  deselect() on checked grass (on the wall tap's view while the probes stand there).
 
 An unknown screen anywhere gets no input: a capture is saved and the call ends as stuck.
 """
@@ -140,6 +141,7 @@ class Upgrade:
         self._price: int | None = None
         self._spent = 0
         self._wall: str | None = None
+        self._no_button = False
 
     # -- the call --------------------------------------------------------------------
 
@@ -163,7 +165,9 @@ class Upgrade:
     def _end(self, status: UpgradeStatus, reason: str) -> UpgradeResult:
         taps = tuple(record.kind for record in self.tapper.taps)
         resource = self._resource or "-"
-        result = UpgradeResult(status, resource, self._price, self._spent, self._wall, reason, taps)
+        result = UpgradeResult(
+            status, resource, self._price, self._spent, self._wall, reason, taps, self._no_button
+        )
         log.info(
             format_event(
                 "upgrade_end",
@@ -352,7 +356,10 @@ class Upgrade:
             if outcome.other_button:
                 # Another configured resource can still pay for this wall: keep the point.
                 return UpgradeStatus.SKIPPED, f"wall {name} shows no {resource} button"
-            self.cursor.dead.add(name)
+            if self._capture is not None:
+                self._capture(frame, "upgrade_no_button")
+            self._no_button = True
+            self.cursor.no_button(name)
             return None
         self._sleep(self._cfg.after_tap_s)
         return self._on_dialog(name, resource, choice.value)

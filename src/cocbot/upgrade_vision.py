@@ -25,6 +25,7 @@ import numpy as np
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Point, Region, Size
 from cocbot.glyphs import read_green_number
+from cocbot.upgrade_bar import BEIGE, hammer_peaks
 from cocbot.upgrade_layout import (
     BANNER_BAND,
     BAR_ROW,
@@ -51,17 +52,14 @@ BANNER_MIN_SCORE = 0.8
 # banners, 0.45 on "Hero Hall" and "Archer Tower" (their letters run on to the left).
 BANNER_LEFT_GAP = Region(-20, 3, 21, 21)
 BANNER_LEFT_MAX_SHARE = 0.1
-HAMMER_MIN_SCORE = 0.85
-HAMMER_MAX_DIFF = 25.0
 ICON_MIN_SCORE = 0.85
 ICON_MAX_DIFF = 25.0
 # A gem counts from this correlation on, but only where its colours fit as well: random
 # map texture reaches 0.7 with a mean difference of 40 and more, a real gem about 0.
 GEM_LIMIT = 0.6
 GEM_MAX_DIFF = 25.0
-# Colours (BGR), measured on s5x_10: the beige body of a bar button at (652, 640) and
-# the blue body of the wall-ring button at (866, 640).
-BEIGE = (155, 198, 215)
+# The blue body of the wall-ring button (BGR), measured on s5x_10 at (866, 640); the
+# beige body of a bar button is ``upgrade_bar.BEIGE``.
 BLUE = (219, 148, 27)
 COLOR_TOLERANCE = 30
 # The hammer template's top-left corner lies this far from the button's centre.
@@ -312,25 +310,6 @@ def gem_anywhere(frame: Frame, region: Region) -> float:
     return best
 
 
-def _peaks(frame: Frame) -> list[Point]:
-    """Top-left corners of the hammer icons in the bar row, strongest first."""
-    tpl = template("upgrade/bar_hammer.png")
-    crop = BAR_ROW.crop(frame)
-    result = np.nan_to_num(cv2.matchTemplate(crop, tpl.image, cv2.TM_CCOEFF_NORMED))
-    height, width = tpl.image.shape[:2]
-    found: list[Point] = []
-    for y, x in sorted(
-        zip(*np.nonzero(result >= HAMMER_MIN_SCORE), strict=True), key=lambda p: -result[p]
-    ):
-        point = Point(BAR_ROW.x + int(x), BAR_ROW.y + int(y))
-        if any(abs(point.x - p.x) < width and abs(point.y - p.y) < height for p in found):
-            continue
-        patch = frame[point.y : point.y + height, point.x : point.x + width]
-        if float(cv2.absdiff(patch, tpl.image).mean()) <= HAMMER_MAX_DIFF:
-            found.append(point)
-    return found
-
-
 def _icon(frame: Frame, centre: Point) -> str | None:
     area = clip(_at(centre, ICON_AREA))
     if area is None:
@@ -393,7 +372,7 @@ def find_bar_buttons(frame: Frame) -> list[BarButton]:
     """Every button of the bar that is found by its hammer icon or by a blue body, left to
     right. Positions are never assumed: the bar re-centres with its number of buttons."""
     buttons: list[BarButton] = []
-    for corner in _peaks(frame):
+    for corner in hammer_peaks(frame, BAR_ROW):
         centre = Point(corner.x + HAMMER_TO_CENTRE.x, corner.y + HAMMER_TO_CENTRE.y)
         buttons.append(
             BarButton(

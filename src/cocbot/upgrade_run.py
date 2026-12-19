@@ -23,6 +23,9 @@ A call that a locked Windows session interrupts (``SessionLocked``) does not sto
 upgrading; it counts as started. So does a call that ends aborted, stuck or not_home
 while the session is locked now (a tap the game swallowed as Windows locked): it is
 raised as ``SessionLocked`` instead of stopping upgrading; ``unverified`` stands.
+A call whose selected wall showed no button of any configured resource (``no_button``)
+and that ended back home goes on, but the next call waits ``NO_BUTTON_BACKOFF_S``
+(doubled for each such call in a row); ``MAX_NO_BUTTON_CALLS`` in a row stop upgrading.
 With ``--attack`` too the composition is ``farm.wrap(upgrader.wrap(village))``: chores,
 upgrade, attack.
 
@@ -78,6 +81,10 @@ DialogCloser = Callable[[Device], bool]
 
 # Skipped calls in a row that sent wheel turns and no wall tap before upgrading stops.
 MAX_IDLE_ZOOMS = 3
+# Calls in a row whose wall showed no button: the wait before the next one (doubled for
+# each), and how many stop upgrading.
+NO_BUTTON_BACKOFF_S = 600.0
+MAX_NO_BUTTON_CALLS = 3
 
 
 class Upgrader:
@@ -107,6 +114,8 @@ class Upgrader:
         self.stopped: str | None = None
         # Skipped calls in a row that turned the wheel and tapped no wall.
         self.idle_zooms = 0
+        # Calls in a row whose selected wall showed no button (and that went on).
+        self.no_button_calls = 0
         self._waiting: str | None = None
         # The builder menu (None: off, the wall path exactly as without it).
         self.menu = menu
@@ -144,7 +153,15 @@ class Upgrader:
             return "hour_limit"
         if self.started and ctx.now - self.started[-1] < cfg.min_interval_s:
             return "interval"
+        if self.started and ctx.now - self.started[-1] < self.backoff_s():
+            return "no_button_backoff"
         return self._storage_wait(ctx)
+
+    def backoff_s(self) -> float:
+        """The wait after the last call while walls showed no button (0: none)."""
+        if not self.no_button_calls:
+            return 0.0
+        return NO_BUTTON_BACKOFF_S * 2 ** (self.no_button_calls - 1)
 
     def _common(self, ctx: TickContext) -> str | None:
         """The gates of the wall path and the menu alike."""
@@ -287,6 +304,8 @@ class Upgrader:
                 self._lock_check(ctx, why)
             self._stop(why)
             return
+        if not self._count_no_button(result):
+            return
         if "wall" in result.taps:
             self.idle_zooms = 0
         elif "zoom" in result.taps:
@@ -298,6 +317,25 @@ class Upgrader:
                 )
                 return
         self._at_village(ctx, "the upgrade")
+
+    def _count_no_button(self, result: UpgradeResult) -> bool:
+        """Count a call whose wall showed no button; False once upgrading stopped."""
+        if "upgrade_button" in result.taps or not result.no_button:
+            self.no_button_calls = 0
+            return True
+        self.no_button_calls += 1
+        if self.no_button_calls >= MAX_NO_BUTTON_CALLS:
+            self._stop(f"{self.no_button_calls} calls in a row found no upgrade button")
+            return False
+        log.warning(
+            format_event(
+                "upgrade_no_button_backoff",
+                calls=self.no_button_calls,
+                wait_s=round(self.backoff_s()),
+                reason=result.reason or "-",
+            )
+        )
+        return True
 
     def handle_dialog(self, ctx: TickContext) -> None:
         """Handler of ``upgrade_dialog`` in ``cocbot run --upgrade``: close it (budgeted)."""
