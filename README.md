@@ -79,6 +79,17 @@ Every escalation is logged as one `event=escalation symptom=... action=...` line
 Timings and limits live in the `[game]`, `[supervisor]` and `[watchdog]` sections of
 `config/default.toml`.
 
+A locked Windows session (lock screen) pauses the window backend: the game then ignores
+every posted input although screenshots still arrive. Every tap, swipe and wheel turn is
+refused before it is sent (`cocbot tap`/`swipe` exit with code 6), `cocbot run` logs
+`event=session_locked` once, sends nothing, restarts nothing and checks again every
+`supervisor.lock_poll_s` seconds; the watchdog sees no tick meanwhile. A step that the lock
+interrupts (an attack, an upgrade) ends without stopping its routine. After the unlock
+(`event=session_unlocked locked_s=...`) the screen is looked at afresh. `cocbot doctor`
+shows the lock in its `session` row. The lock is read from the input desktop (`Default`
+while the user works, `Winlogon` on the lock screen), with the lock flag of the session
+as the second opinion when the desktop gives no answer.
+
 ## Stage 2b
 
 First real screens and the first game logic, for the window backend (1200x750 frames).
@@ -474,7 +485,8 @@ stops cleanly on Ctrl+C (exit code 0) and leaves the game (and the emulator) run
 Exit codes: 0 ok, 1 invalid input, 2 configuration error,
 3 tool/window/emulator/adb/screenshot/game error (also an incomplete `capture` and an
 `upgrade` that ended `aborted`, `stuck`, `unverified` or `not_home`),
-4 failed `doctor` check, 5 the watchdog gave up. Logs are written to `logs/`.
+4 failed `doctor` check, 5 the watchdog gave up, 6 input refused because the Windows
+session is locked. Logs are written to `logs/`.
 
 ## Development
 

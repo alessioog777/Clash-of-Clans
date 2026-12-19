@@ -22,7 +22,9 @@ other attack; ``MAX_NO_TARGETS`` of them in a row stop farming (every search cos
 and a loot reader that reads nothing would search forever). Any other outcome than
 ``done``, ``skipped`` or ``no_target`` stops farming for the rest of the run. After an
 attack a fresh frame must show the village; otherwise farming stops too and the
-supervisor deals with the screen on its next tick as with any other.
+supervisor deals with the screen on its next tick as with any other. An attack that a
+locked Windows session interrupts (``SessionLocked``) counts as started but does not stop
+farming: the supervisor waits for the unlock and looks at the screen afresh.
 """
 
 import logging
@@ -33,7 +35,7 @@ from dataclasses import replace
 from cocbot.attack import Attack, AttackResult, AttackStatus, require_attack_screens
 from cocbot.config import Config
 from cocbot.device import Device
-from cocbot.errors import BotError
+from cocbot.errors import BotError, SessionLocked
 from cocbot.farm_config import STORAGE_NAMES, FarmConfig
 from cocbot.state import Resources, Screen
 from cocbot.supervisor import Handler, TickContext, format_event
@@ -129,6 +131,11 @@ class Farm:
         self._forget_storages(ctx)
         try:
             result = self._start_attack(ctx.device)
+        except SessionLocked:
+            # Not a failure of farming: the attack counts as started (it may have spent
+            # gold), farming goes on after the unlock.
+            log.warning(format_event("farm_attack_interrupted", reason="session_locked"))
+            raise
         except BotError as exc:
             self._stop(f"the attack failed: {' '.join(str(exc).split())}")
             raise

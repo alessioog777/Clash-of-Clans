@@ -211,11 +211,15 @@ def _cmd_run(
         session = DryRunSession(session)
         log.info("dry run: taps, swipes and watchdog restarts are logged, not carried out")
 
+    lock_state = None
     if config.bot.backend == "window":
         # The window backend has one game object for the whole run: it is not tied to a
         # device connection.
         def game_factory(_device):
             return session.game
+
+        # Input is ignored while the Windows session is locked: the loop pauses then.
+        lock_state = session.lock_state
     else:
 
         def game_factory(device):
@@ -237,6 +241,7 @@ def _cmd_run(
         clock=clock,
         dry_run=args.dry_run,
         unknown_dump=unknown_dump_for(config.capture.dir),
+        lock_state=lock_state,
     )
     try:
         supervisor.run(args.max_ticks)

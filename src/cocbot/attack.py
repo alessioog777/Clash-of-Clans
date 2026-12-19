@@ -24,7 +24,7 @@ from cocbot.attack_tap import AttackTapper, BarReader, TapRecord
 from cocbot.battle_result import BattleResult
 from cocbot.config import ScoutConfig
 from cocbot.device import Device, sends_input
-from cocbot.errors import BotError, VisionError
+from cocbot.errors import BotError, SessionLocked, VisionError
 from cocbot.scout import Decision, Scout, ScoutedEnemy, ScoutResult, ScoutStatus, always_skip
 from cocbot.scout_layout import ScoutLayout
 from cocbot.state import Screen
@@ -153,6 +153,8 @@ class Attack:
             except PlanStopped as stop:
                 result.reason = str(stop)
                 too_few = isinstance(stop, TooFewTroops)
+            except SessionLocked:
+                raise
             except BotError as exc:
                 # A device or vision error, or an input the tapper refused for good.
                 result.reason = " ".join(str(exc).split())
@@ -161,6 +163,11 @@ class Attack:
             if result.reason:
                 log.warning(format_event("attack_plan_stopped") + f" - {result.reason}")
             result.home, result.left_on = home.go()
+        except SessionLocked:
+            # Not even the way home can be sent while the session is locked: the
+            # supervisor waits for the unlock and then looks at the screen afresh.
+            log.warning(format_event("attack_interrupted", error="SessionLocked"))
+            raise
         except BaseException as exc:
             # Ctrl+C or a bug, in the battle or on the way home: the game is not left in
             # a battle for that.

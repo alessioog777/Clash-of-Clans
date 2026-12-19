@@ -73,6 +73,7 @@ class GameConfig:
 class SupervisorConfig:
     tick_interval_s: float
     tap_cooldown_s: float
+    lock_poll_s: float
 
 
 @dataclass(frozen=True)
@@ -337,6 +338,7 @@ def _parse_supervisor(section: _Section) -> SupervisorConfig:
     return SupervisorConfig(
         tick_interval_s=section.number("tick_interval_s", 0, 60, low_open=True),
         tap_cooldown_s=section.number("tap_cooldown_s", 0, 600, low_open=True),
+        lock_poll_s=section.number("lock_poll_s", 0, 600, low_open=True),
     )
 
 

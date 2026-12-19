@@ -29,7 +29,7 @@ from cocbot.battle_result import (
     format_result,
     read_battle_result,
 )
-from cocbot.errors import BotError
+from cocbot.errors import BotError, SessionLocked
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
 
@@ -99,6 +99,8 @@ class WayHome:
                     village_since = None
                 if self._act:
                     self._step(sight)
+            except SessionLocked:
+                raise
             except BotError as exc:
                 log.warning(format_event("attack_home_error", error=" ".join(str(exc).split())))
             now = self._clock()

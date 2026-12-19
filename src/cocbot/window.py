@@ -17,6 +17,7 @@ from cocbot.device import require_swipe, require_wheel
 from cocbot.errors import (
     BotError,
     ScreenshotError,
+    SessionLocked,
     WindowError,
     WindowNotFound,
     WrongResolutionError,
@@ -131,9 +132,26 @@ class GameWindow:
     def close(self, hwnd: int) -> None:
         self._api.close(hwnd)
 
+    def require_unlocked(self) -> None:
+        """Raise ``SessionLocked`` while the Windows session is locked.
+
+        The game ignores posted input then (frames still arrive), so input sent now would
+        be lost without any sign of it.
+        """
+        state = self._api.lock_state()
+        if state.locked:
+            raise SessionLocked(
+                f"the Windows session is locked ({state.detail}): the game ignores input "
+                "then, so none is sent; unlock the session"
+            )
+
 
 class WindowDevice:
-    """``Device`` implementation on top of the game window. Input is validated first."""
+    """``Device`` implementation on top of the game window. Input is validated first.
+
+    Every gesture (tap, swipe, wheel turn) is refused with ``SessionLocked`` before its
+    first message while the Windows session is locked.
+    """
 
     def __init__(
         self,
@@ -179,6 +197,7 @@ class WindowDevice:
     def tap(self, point: Point) -> None:
         """Tap exactly at ``point``. Never retried: the event may already be delivered."""
         require_point(point, self.size)
+        self._window.require_unlocked()
         hwnd = self._window.prepare()
         self._api.mouse_move(hwnd, point, pressed=False)
         self._sleep(TAP_SETTLE_S)
@@ -197,6 +216,7 @@ class WindowDevice:
         the last position that was posted, so the game is never left with a held pointer.
         """
         require_swipe(start, end, duration_ms, self.size)
+        self._window.require_unlocked()
         hwnd = self._window.prepare()
         steps = max(2, duration_ms // SWIPE_STEP_MS)
         step_s = duration_ms / 1000 / steps
@@ -225,6 +245,7 @@ class WindowDevice:
         pressed at any time, so an interruption leaves nothing to release.
         """
         require_wheel(point, notches, self.size)
+        self._window.require_unlocked()
         hwnd = self._window.prepare()
         delta = WHEEL_DELTA if notches > 0 else -WHEEL_DELTA
         for _ in range(abs(notches)):

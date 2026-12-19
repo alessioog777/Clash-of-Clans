@@ -52,6 +52,7 @@ class Rig:
         size=SIZE,
         dry_run=False,
         unknown_dump=None,
+        lock_state=None,
     ):
         self.clock = clock
         self.device = FakeDevice(frames if frames is not None else moving_frames(), size)
@@ -74,6 +75,7 @@ class Rig:
             clock=clock,
             dry_run=dry_run,
             unknown_dump=unknown_dump,
+            lock_state=lock_state,
         )
 
     def tick(self):

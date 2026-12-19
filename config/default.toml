@@ -67,6 +67,9 @@ stop_timeout_s = 10
 tick_interval_s = 2
 # Minimum time between two taps a dialog handler sends for the same screen, in seconds.
 tap_cooldown_s = 20
+# While the Windows session is locked the game ignores input: the bot sends none, pauses
+# the watchdog and checks the lock again after this many seconds.
+lock_poll_s = 10
 
 [watchdog]
 # Restart the game when the screen stays unrecognised this long, in seconds.

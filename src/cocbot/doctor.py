@@ -4,8 +4,9 @@ Emulator backend, commands issued: ``ldconsole list2``, ``adb version``, ``adb d
 and, for the dedicated instance only, ``wm size``, ``pm list packages`` and ``screencap``.
 
 Window backend, Win32 calls issued: enumerating windows, reading the state and the sizes
-of the game window and capturing its client area with ``PrintWindow``. The window is
-never restored, resized, sent input or launched here.
+of the game window, capturing its client area with ``PrintWindow`` and asking whether the
+Windows session is locked. The window is never restored, resized, sent input or launched
+here.
 """
 
 from dataclasses import dataclass
@@ -35,6 +36,7 @@ from cocbot.window import CLASS_PREFIX, GameWindow
 
 Status = Literal["ok", "warn", "fail", "skip"]
 START_HINT = "cocbot start"
+UNLOCK_HINT = "unlock the Windows session; the game ignores input while it is locked"
 LOCAL_CONFIG_HINT = "set the path in config/local.toml"
 # 'cocbot start' also runs 'adb connect', which doctor (read-only) never does.
 ADB_DEVICE_HINT = f"{START_HINT}; if that times out: {ADB_DEBUG_HINT}"
@@ -306,6 +308,16 @@ def _run_window_checks(
     results.append(_check_screens(config, templates_dir))
     results.append(_check_village(config, templates_dir))
     results.append(_check_scout(config, templates_dir))
+
+    # 8. the Windows session: while it is locked the game ignores every posted input.
+    if api is None:
+        results.append(_skip("session", "no Win32 API"))
+    else:
+        state = api.lock_state()
+        if state.locked:
+            results.append(CheckResult("session", "fail", f"locked: {state.detail}", UNLOCK_HINT))
+        else:
+            results.append(CheckResult("session", "ok", f"unlocked: {state.detail}"))
     return results
 
 
