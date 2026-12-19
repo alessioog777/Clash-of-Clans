@@ -73,6 +73,11 @@ ICON_PROBE = (1176, 34, 10, 10)
 ICON_MIN_SHARE = 0.6
 # "FREE" in place of a price (e01: the new Crafting Station).
 FREE_AREA = (1080, 24, 92, 30)
+# "FREE" is matched on the darkest channel only (white text, blue body): the body's
+# gradient and the list's fractional scroll took the colour match down to 0.899 (gap,
+# 19.12.) while the darkest channel scores 0.92..1.0 on every captured FREE and 0.48 at
+# most on a price ("850,000").
+FREE_MIN_SCORE = 0.75
 # The level badge on the icon (target level), small grey digits in a dark box.
 BADGE_AREA = (819, 38, 15, 11)
 # The green sale tag sits on the row's upper left corner.

@@ -42,6 +42,7 @@ from cocbot.upgrade_menu_layout import (
     CLOCK_MAX_DIFF,
     CLOCK_MIN_SCORE,
     FREE_AREA,
+    FREE_MIN_SCORE,
     GEM_AREA,
     GEM_MIN_PIXELS,
     ICON_MIN_SHARE,
@@ -232,6 +233,17 @@ def _price(frame: Frame, region: Region) -> int | None:
     return read_number(np.ascontiguousarray(region.crop(frame)), _digits())
 
 
+def _free(frame: Frame, region: Region) -> bool:
+    """ "FREE" in ``region``, matched on the darkest channel (``FREE_MIN_SCORE``)."""
+    crop = region.crop(frame).min(axis=2)
+    tpl = template("menu/free_en.png").image.min(axis=2)
+    if int(crop.max()) == int(crop.min()):
+        return False
+    result = cv2.matchTemplate(crop, tpl, cv2.TM_CCOEFF_NORMED)
+    best = float(np.nan_to_num(result, nan=0.0, posinf=0.0, neginf=0.0).max())
+    return best >= FREE_MIN_SCORE
+
+
 def _idle(row: MenuRow, has_time: bool) -> bool | None:
     """False when the row shows the layout of an idle entry: a price (or FREE) with a
     resource of the game, a time (walls: none), no gem. Else unknown (None): no busy
@@ -336,7 +348,7 @@ def read_row(frame: Frame, box: RowBox) -> MenuRow:
     has_time = _clock(frame, _at(top, CLOCK_AREA))
     price = _price(frame, _at(top, PRICE_AREA))
     resource = resource_at(frame, _at(top, ICON_PROBE))
-    if price is None and _found(frame, "menu/free_en.png", _at(top, FREE_AREA)):
+    if price is None and _free(frame, _at(top, FREE_AREA)):
         resource = Resource.FREE
     if match.name_id is None:
         kind = RowKind.UNKNOWN

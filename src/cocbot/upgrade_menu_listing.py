@@ -6,6 +6,13 @@ them by the longest such overlap of row signatures (kind, name, count, badge, pr
 resource), so two rows that look alike but differ in their badge ("Cannon x 6" level 15
 and "Cannon" level 14) stay two rows.
 
+A field read on one page and not on the other (a badge, a price, a resource: FREE under
+the moving sheen of a "New" row) does not refuse the overlap when nothing else can join
+the pages: the rows are then the same if every field read on both pages agrees, at least
+one row agrees in every field, and every row moved by the same distance (``OFFSET_SLACK``).
+A page that was skipped shares no such run of rows, so it is still a gap. The merged row
+keeps whichever read says more.
+
 The listing is complete only when the end is proven: the list moved at least once, then
 a swipe did not move it (a page equal to the one before), and its last full row is the
 town hall (on TH12/TH13 the list ends with it), and the first page is proven to be the
@@ -18,7 +25,7 @@ then must not act as if it knew every row.
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from cocbot.upgrade_menu_layout import LIST_TOP, RowKind
+from cocbot.upgrade_menu_layout import LIST_TOP, Resource, RowKind
 from cocbot.upgrade_menu_vision import SUGGESTED, MenuPage, MenuRow
 
 COMPLETE = "complete"
@@ -50,6 +57,9 @@ BUSY_GAP = (9, 13)
 # The dark rows between the last busy row and the header: 1 on e01, 0 on p1_busy2. A box
 # missing from the stack leaves 34 and more.
 HEADER_GAP = (0, 3)
+# Two pages that share rows moved every shared row by one distance: 101 or 102 px on the
+# short swipe of 19.12. (the list scrolls by fractions of a pixel).
+OFFSET_SLACK = 2
 
 
 @dataclass(frozen=True)
@@ -110,6 +120,37 @@ def _overlap(previous: list[MenuRow], page: list[MenuRow]) -> int:
     return 0
 
 
+def _unread(row: MenuRow) -> int:
+    return (row.badge is None) + (row.price is None) + (row.resource is Resource.UNKNOWN)
+
+
+def _alike(a: MenuRow, b: MenuRow) -> bool:
+    """Every field read on both rows agrees (an unread badge, price or resource is open)."""
+    if (a.kind, a.name_id, a.count, a.in_progress) != (b.kind, b.name_id, b.count, b.in_progress):
+        return False
+    if a.badge is not None and b.badge is not None and a.badge != b.badge:
+        return False
+    if a.price is not None and b.price is not None and a.price != b.price:
+        return False
+    known = Resource.UNKNOWN not in (a.resource, b.resource)
+    return not (known and a.resource is not b.resource)
+
+
+def _loose_overlap(previous: list[MenuRow], page: list[MenuRow]) -> int:
+    """The longest k whose rows are ``_alike`` pairwise, one pair equal in every field,
+    every pair moved by one distance (see the module); 0 when there is none."""
+    for k in range(min(len(previous), len(page)), 0, -1):
+        pairs = list(zip(previous[-k:], page[:k], strict=True))
+        if not all(_alike(a, b) for a, b in pairs):
+            continue
+        if not any(a.signature() == b.signature() for a, b in pairs):
+            continue
+        moves = [a.top - b.top for a, b in pairs]
+        if max(moves) - min(moves) <= OFFSET_SLACK:
+            return k
+    return 0
+
+
 def union_pages(pages: Sequence[Sequence[MenuRow]]) -> MenuListing:
     """Merge the pages of one pass from the top of the list to its end (see the module)."""
     rows_of = [full_rows(page) for page in pages]
@@ -125,7 +166,13 @@ def union_pages(pages: Sequence[Sequence[MenuRow]]) -> MenuListing:
             continue
         k = _overlap(previous, page)
         if k == 0:
-            return MenuListing(tuple(merged), False, GAP, moved)
+            k = _loose_overlap(previous, page)
+            if k == 0:
+                return MenuListing(tuple(merged), False, GAP, moved)
+            start = len(merged) - k
+            for i, row in enumerate(page[:k]):
+                if _unread(row) < _unread(merged[start + i]):
+                    merged[start + i] = row
         moved = True
         still_after_move = False
         merged.extend(page[k:])
