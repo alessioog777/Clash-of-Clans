@@ -149,7 +149,7 @@ def test_without_a_proven_zoom_the_battle_is_ended_for_free(cfg, sim, clock):
     assert_free_end(sim, result)
     assert "not known to be zoomed out" in result.reason
     assert sim.map_taps == [] and not result.committed
-    assert [w[2] for w in sim.wheels] == [1, -6, -2, -2]
+    assert [w[2] for w in sim.wheels] == [1, -6, -2, -2, -2, -2, -2]
 
 
 def test_a_view_that_never_rests_ends_the_battle_for_free(cfg, sim, clock):

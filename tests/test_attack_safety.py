@@ -265,14 +265,14 @@ def test_the_budgets_of_a_run():
     clock.advance(1)
     with pytest.raises(AttackError, match="budget"):
         tapper.zoom(-2)
-    assert len(device.sent) == BUDGETS["zoom"] == 4
+    assert len(device.sent) == BUDGETS["zoom"] == 7
     for _ in range(BUDGETS["card"]):
         clock.advance(1)
         assert tapper.card("pekka").sent
     clock.advance(1)
     with pytest.raises(AttackError, match="budget"):
         tapper.card("pekka")
-    assert len(device.sent) == 4 + BUDGETS["card"]
+    assert len(device.sent) == BUDGETS["zoom"] + BUDGETS["card"]
 
 
 def test_the_same_target_is_not_tapped_twice_at_once():

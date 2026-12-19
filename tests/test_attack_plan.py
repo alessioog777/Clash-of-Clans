@@ -234,7 +234,7 @@ def test_a_view_that_changed_is_told_from_one_that_rests():
     assert view_moved(first, view_signature(still, frames.SIZE)) is False
     assert view_moved(first, view_signature(noisy, frames.SIZE)) is False
     assert view_moved(first, view_signature(moved, frames.SIZE)) is True
-    assert ZOOM_MOVED == 5.0
+    assert ZOOM_MOVED == 3.0
     # Changes outside the map area (the HUD, the troop bar) do not count.
     hud = still.copy()
     hud[620:] = 0
