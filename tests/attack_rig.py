@@ -362,7 +362,8 @@ class AttackSim(GameSim):
         elif state == "notification":
             self._button(point, "notification_close", "village")
         elif state == "star_bonus":
-            self._button(point, "star_bonus_claim", "village")
+            # As in the game (captures/en/star): "Claim" opens the star bonus chest.
+            self._button(point, "star_bonus_claim", "chest")
         elif state == "news":
             if not contains(Region(frames.POPUP_X_AT.x, frames.POPUP_X_AT.y, 34, 36), point):
                 self.bad.append(("news", state, point))

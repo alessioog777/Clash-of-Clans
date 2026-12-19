@@ -291,10 +291,41 @@ tap_anchor = "reload"
   threshold = 0.9
   max_diff = 12
 
-# Not defined, because no English capture exists yet: the notification question, the star
-# bonus window and the surrender confirmation. Such a frame is "system_dialog" or
-# "unknown": nothing is tapped. The supervisor saves the first frames of unknown screens
-# to captures/unknown/ so that they can be cut.
+# "Star Bonus received!": a window over the village after the battle that won the
+# fifth star of the day (captures/en/star, captures/unknown 20261219-021651). Its title,
+# the label of its one button and the flat green of that button right of the label: the
+# button is tapped only while it is green. "Claim" is free and leads to the star bonus
+# chest ("bonus_chest"). Above the village, whose HUD stays visible beside the window,
+# and above "popup".
+[[screen]]
+id = "star_bonus"
+priority = 7
+tap_anchor = "claim"
+
+  [[screen.anchor]]
+  name = "title"
+  template = "dialog/star_bonus_title_en.png"
+  region = [340, 120, 520, 80]
+  threshold = 0.9
+  max_diff = 12
+
+  [[screen.anchor]]
+  name = "claim"
+  template = "dialog/star_bonus_claim_en.png"
+  region = [560, 555, 130, 65]
+  threshold = 0.9
+  max_diff = 12
+
+  [[screen.anchor]]
+  name = "claim_green"
+  color = [58, 212, 139]
+  region = [664, 584, 28, 28]
+  threshold = 0.9
+
+# Not defined, because no English capture exists yet: the notification question and the
+# surrender confirmation. Such a frame is "system_dialog" or "unknown": nothing is
+# tapped. The supervisor saves the first frames of unknown screens to captures/unknown/
+# so that they can be cut.
 
 # --- Attack search (stage 3a). Only `cocbot scout` acts on these screens. ---
 

@@ -1,14 +1,15 @@
 """Reading the result screen of a battle: stars, damage and loot. Pure, for logging only.
 
-The screen was seen once, after a battle won with three stars. Everything here is fixed
-to that look in a 1200x750 frame, and whatever looks different is ``None``:
+The screen was seen after battles won with three stars (German, then English). Everything
+here is fixed to that look in a 1200x750 frame, and whatever looks different is ``None``:
 
 * the three loot numbers are white digits of the counter font, drawn larger, each left of
   its resource icon. A row is read only while its icon has its full colour and the gold
   icon too: the screen fades in. That keeps a fading frame from being read; it does not
   wait for the numbers, which count up from 0 and go on doing so for about half a
   second after the screen is fully drawn;
-* the damage is green on the middle star ("100 %");
+* the damage is green on the middle star ("100 %" in German, "100%" in English:
+  captures/en/atk2 f06, whose stars sit where the German ones did);
 * a star that was won is silver. How a star that was not won looks was never seen, so the
   reader knows three stars or nothing.
 
@@ -57,16 +58,22 @@ _PERCENT_AREA = Region(540, 104, 120, 34)
 _GREEN_FULL = 60
 _PERCENT_SCALE = 0.70
 _SIGN_WIDTH, _SIGN_HEIGHT = (14, 22), (16, 22)
-_SIGN_GAP = (7, 15)
 _MIN_GLYPH_HEIGHT = 12
 _MIN_SIGN_SCORE = 0.85
 PERCENT_SIGN = "battle/percent_sign.png"
+PERCENT_SIGN_EN = "battle/percent_sign_en.png"
+# Per sign: its template and the gap between the last digit and it, in pixels. The
+# German game writes "100 %" (gap 7 to 15), the English one "100%" (captures/en/atk2 f06:
+# gap 2).
+_SIGNS = ((PERCENT_SIGN, (7, 15)), (PERCENT_SIGN_EN, (1, 4)))
 
 
 @dataclass(frozen=True)
 class ResultTemplates:
     digits: Mapping[str, np.ndarray]
-    percent_sign: np.ndarray  # uint8, white sign on black, as cut from the green mask
+    # Per look of the sign (see ``_SIGNS``): uint8, white sign on black, as cut from the
+    # green mask, and the gap before it.
+    percent_signs: tuple[tuple[np.ndarray, tuple[int, int]], ...]
 
 
 @dataclass(frozen=True)
@@ -85,10 +92,27 @@ class BattleResult:
 
 
 def load_result_templates(templates_dir: Path) -> ResultTemplates:
-    sign = cv2.imread(str(templates_dir / PERCENT_SIGN), cv2.IMREAD_GRAYSCALE)
-    if sign is None:
-        raise VisionError(f"percent sign template not found: {templates_dir / PERCENT_SIGN}")
-    return ResultTemplates(load_digit_templates(templates_dir / "digits"), sign)
+    signs = []
+    for relative, gap in _SIGNS:
+        sign = cv2.imread(str(templates_dir / relative), cv2.IMREAD_GRAYSCALE)
+        if sign is None:
+            raise VisionError(f"percent sign template not found: {templates_dir / relative}")
+        signs.append((sign, gap))
+    return ResultTemplates(load_digit_templates(templates_dir / "digits"), tuple(signs))
+
+
+def _is_sign(found: np.ndarray, gap: int, templates: ResultTemplates) -> bool:
+    """Whether ``found`` (a box of the green mask, ``gap`` pixels right of the last digit)
+    is a percent sign of one of the known looks."""
+    for sign, (low, high) in templates.percent_signs:
+        if not low <= gap <= high:
+            continue
+        if abs(sign.shape[0] - found.shape[0]) > 2 or abs(sign.shape[1] - found.shape[1]) > 2:
+            continue
+        resized = cv2.resize(found, (sign.shape[1], sign.shape[0]), interpolation=cv2.INTER_LINEAR)
+        if float(cv2.matchTemplate(resized, sign, cv2.TM_CCOEFF_NORMED)[0, 0]) >= _MIN_SIGN_SCORE:
+            return True
+    return False
 
 
 def _is_color(frame: Frame, probe: Region, color: tuple[int, int, int], tolerance: int) -> bool:
@@ -122,19 +146,9 @@ def _read_percent(frame: Frame, templates: ResultTemplates) -> int | None:
         return None
     (x, y, w, h), last_digit = boxes[-1], boxes[-2]
     gap = x - (last_digit[0] + last_digit[2])
-    if not (
-        _SIGN_WIDTH[0] <= w <= _SIGN_WIDTH[1]
-        and _SIGN_HEIGHT[0] <= h <= _SIGN_HEIGHT[1]
-        and _SIGN_GAP[0] <= gap <= _SIGN_GAP[1]
-    ):
+    if not (_SIGN_WIDTH[0] <= w <= _SIGN_WIDTH[1] and _SIGN_HEIGHT[0] <= h <= _SIGN_HEIGHT[1]):
         return None
-    sign = templates.percent_sign
-    found = mask[y : y + h, x : x + w]
-    if abs(sign.shape[0] - h) > 2 or abs(sign.shape[1] - w) > 2:
-        return None
-    found = cv2.resize(found, (sign.shape[1], sign.shape[0]), interpolation=cv2.INTER_LINEAR)
-    score = float(cv2.matchTemplate(found, sign, cv2.TM_CCOEFF_NORMED)[0, 0])
-    if score < _MIN_SIGN_SCORE:
+    if not _is_sign(mask[y : y + h, x : x + w], gap, templates):
         return None
     left = max(boxes[0][0] - 4, 0)
     digits = mask[:, left : last_digit[0] + last_digit[2] + 4]

@@ -57,6 +57,7 @@ def test_committed_screens_file_is_for_the_window_backend_only(default_data):
         "th_blocked",
         "system_dialog",
         "disconnected",
+        "star_bonus",
         "attack_menu",
         "army_window",
         "attack_search",
@@ -69,7 +70,7 @@ def test_committed_screens_file_is_for_the_window_backend_only(default_data):
         "chest_reward",
     ]
     # Not defined until an English capture exists (tests/data/stand_in/screens.toml).
-    stand_ins = ["notification_popup", "star_bonus"]
+    stand_ins = ["notification_popup"]
     assert [d.screen.value for d in frames.stand_in_definitions()] == stand_ins
     default_data["bot"]["backend"] = "emulator"
     emulator = parse_config(default_data, REPO_ROOT)

@@ -4,18 +4,22 @@ The positives are regions of English captures (``tests/data/en``, no names) past
 place the game showed them: the button row of an enemy village during the countdown and
 during the battle, the left panel of the attack menu (two looks of its button), the
 inactivity dialog, the surrender button, the reward banners, the result button and the
-chest scene of one won battle (captures/en/atk2), and the English upgrade dialog
-(``tests/data/upgrade/*_e08``, ``*_e03``). The screens without an English capture (the
-stand-ins of ``tests/data/stand_in``: notifications, star bonus) must stay unknown.
+chest scene of one won battle (captures/en/atk2), the star bonus window
+(captures/en/star) and the English upgrade dialog (``tests/data/upgrade/*_e08``,
+``*_e03``). The screen without an English capture (the stand-in of
+``tests/data/stand_in``: notifications) must stay unknown.
 """
 
 import battle_frames
+import cv2
 import frames
 import pytest
 import upgrade_rig as rig
+from attack_rig import shipped_attack_layout
 from frames import Point
 
 from cocbot.attack import require_attack_screens
+from cocbot.battle_layout import contains
 from cocbot.state import Screen
 
 SCOUT_ROW = "en/scout_buttons_atk06.png"
@@ -105,9 +109,8 @@ def test_the_shipped_file_lets_an_attack_run(shipped):
     require_attack_screens(shipped)
 
 
-@pytest.mark.parametrize("make", [battle_frames.notification_frame, battle_frames.star_bonus_frame])
-def test_screens_without_an_english_capture_are_never_recognised(shipped, make):
-    result = shipped.classify(make())
+def test_the_screen_without_an_english_capture_is_never_recognised(shipped):
+    result = shipped.classify(battle_frames.notification_frame())
     assert (result.screen, result.tap) == (Screen.UNKNOWN, None)
 
 
@@ -123,6 +126,48 @@ def test_a_dialog_of_that_shape_with_another_title_is_not_tapped(shipped):
 
 def test_the_stand_ins_drive_the_rig_classifier_only(shipped):
     rig_classifier = frames.rig_classifier()
-    frame = battle_frames.star_bonus_frame()
-    assert rig_classifier.classify(frame).screen is Screen.STAR_BONUS
+    frame = battle_frames.notification_frame()
+    assert rig_classifier.classify(frame).screen is Screen.NOTIFICATION_POPUP
     assert shipped.classify(frame).screen is Screen.UNKNOWN
+
+
+# --- "Star Bonus received!" (captures/en/star) ---
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_the_star_bonus_is_recognised_with_its_claim_button(shipped, seed):
+    # The village HUD beside the window still matches; the window wins.
+    result = shipped.classify(battle_frames.star_bonus_frame(seed))
+    assert (result.screen, result.tap) == (Screen.STAR_BONUS, battle_frames.STAR_CLAIM_TAP)
+
+
+def test_the_claim_taps_lie_on_the_button_of_the_battle_layout():
+    button = shipped_attack_layout().battle.buttons["star_bonus_claim"]
+    assert (button.screen, button.tap) == (Screen.STAR_BONUS, Point(600, 590))
+    assert contains(button.rect, button.tap)
+    assert contains(button.rect, battle_frames.STAR_CLAIM_TAP)
+
+
+def test_a_claim_button_that_is_not_green_is_not_the_star_bonus(shipped):
+    frame = battle_frames.star_bonus_frame()
+    button = frame[560:625, 500:700]
+    grey = cv2.cvtColor(cv2.cvtColor(button, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
+    frame[560:625, 500:700] = grey
+    result = shipped.classify(frame)
+    assert (result.screen, result.tap) == (Screen.VILLAGE, None)
+
+
+def test_the_green_beside_the_label_is_checked_too(shipped):
+    frame = battle_frames.star_bonus_frame()
+    frame[584:612, 664:692] = (60, 60, 200)
+    assert shipped.classify(frame).screen is Screen.VILLAGE
+
+
+@pytest.mark.parametrize(("rows", "cols"), [((130, 190), (340, 860)), ((570, 605), (580, 668))])
+def test_the_star_bonus_needs_its_title_and_its_label(shipped, rows, cols):
+    frame = battle_frames.star_bonus_frame()
+    frame[rows[0] : rows[1], cols[0] : cols[1]] = frames.texture(7)[
+        rows[0] : rows[1], cols[0] : cols[1]
+    ]
+    result = shipped.classify(frame)
+    assert (result.screen, result.tap) == (Screen.VILLAGE, None)

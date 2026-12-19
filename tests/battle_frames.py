@@ -16,6 +16,8 @@ BANNER_END = "en/reward_banner_end_b160.png"
 GO_HOME = "en/return_home_f06.png"
 CHEST_TAP = "en/chest_tap_f07.png"
 CHEST_CONTINUE = "en/chest_continue_f08.png"
+STAR_TITLE = "en/star_bonus_title_star.png"
+STAR_CLAIM = "en/star_bonus_claim_star.png"
 SURRENDER_AT = Point(10, 565)
 BANNER_AT = Point(440, 105)
 BANNER_END_AT = Point(450, 185)
@@ -23,6 +25,10 @@ GO_HOME_AT = Point(515, 608)
 NOTIFICATION_TITLE_AT = Point(468, 188)
 CHEST_TAP_AT = Point(500, 140)
 CHEST_CONTINUE_AT = Point(495, 585)
+STAR_TITLE_AT = Point(340, 120)
+STAR_CLAIM_AT = Point(490, 545)
+# Where the classifier taps "Claim": the middle of the label.
+STAR_CLAIM_TAP = Point(623, 587)
 RESULT_AT = Point(400, 60)
 # What result_won.png says.
 RESULT_VALUES = {"stars": 3, "percent": 100, "gold": 535150, "elixir": 513161, "dark_elixir": 3934}
@@ -68,10 +74,11 @@ def notification_frame(seed: int = 0) -> Frame:
 
 
 def star_bonus_frame(seed: int = 0) -> Frame:
-    """The window "star bonus earned", over the dimmed village."""
-    frame = frames.village_frame(seed, dim=DIM)
-    frames.put(frame, frames.stand_in("star_bonus_title_de.png"), Point(362, 140))
-    frames.put(frame, frames.stand_in("star_bonus_claim_de.png"), Point(570, 575))
+    """The window "Star Bonus received!" over the village, whose HUD stays lit beside it
+    (captures/en/star): its title row and its green "Claim" button."""
+    frame = frames.village_frame(seed)
+    frames.put(frame, frames.data(STAR_TITLE), STAR_TITLE_AT)
+    frames.put(frame, frames.data(STAR_CLAIM), STAR_CLAIM_AT)
     return frame
 
 

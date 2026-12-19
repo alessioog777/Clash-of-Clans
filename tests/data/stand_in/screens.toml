@@ -1,6 +1,6 @@
-# Test-only stand-ins for the screens that config/screens.toml cannot define yet: no
-# English capture of them exists. The crops are those of the German game the bot was
-# first built for; they let the tests drive the routines through these screens (whose
+# Test-only stand-in for the screen that config/screens.toml cannot define yet: no
+# English capture of it exists. The crops are those of the German game the bot was
+# first built for; they let the tests drive the routines through this screen (whose
 # logic does not depend on the language). The shipped classifier never loads this file.
 # Template paths are relative to the repository root.
 frame_size = [1200, 750]
@@ -23,25 +23,5 @@ priority = 7
   name = "title"
   template = ["tests/data/stand_in/notifications_title_de.png"]
   region = [458, 178, 296, 50]
-  threshold = 0.9
-  max_diff = 12
-
-# "Star bonus earned": a window over the dimmed village after the battle that won the
-# fifth star. Its title and the label of its one button, which claims the bonus.
-[[screen]]
-id = "star_bonus"
-priority = 7
-
-  [[screen.anchor]]
-  name = "title"
-  template = ["tests/data/stand_in/star_bonus_title_de.png"]
-  region = [350, 130, 505, 60]
-  threshold = 0.9
-  max_diff = 12
-
-  [[screen.anchor]]
-  name = "claim"
-  template = ["tests/data/stand_in/star_bonus_claim_de.png"]
-  region = [555, 565, 145, 48]
   threshold = 0.9
   max_diff = 12
