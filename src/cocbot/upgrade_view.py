@@ -168,6 +168,25 @@ def view_fit(frame: Frame, probes: Sequence[ViewProbe]) -> ViewFit:
     return best
 
 
+# A view found before (the wall tap's) still stands when each probe is found at its
+# scale within KEPT_PX of its offset and scores at least KEPT_MIN_SCORE. Snow over the
+# forest probe took the live wall bar of 19.12. to 0.76 (below VIEW_MIN_SCORE: no view
+# found, the wall stayed selected); the view had not moved (both probes 1-2 px off).
+KEPT_MIN_SCORE = 0.7
+KEPT_PX = 3.0
+
+
+def view_kept(frame: Frame, probes: Sequence[ViewProbe], fit: ViewFit) -> bool:
+    """Whether ``frame`` still shows the view ``fit`` found (the camera did not move)."""
+    if not fit.ok or frame.shape[:2] != (FRAME.height, FRAME.width):
+        return False
+    for probe in probes:
+        score, dx, dy = _probe_at(frame, probe, fit.scale, 1.0, (fit.score, fit.dx, fit.dy))
+        if score < KEPT_MIN_SCORE or abs(dx - fit.dx) > KEPT_PX or abs(dy - fit.dy) > KEPT_PX:
+            return False
+    return True
+
+
 # Grass at the deselect point: s5x_15 has hue 38..41 (OpenCV, 0..180), saturation 156,
 # channel deviation 20; buildings and the zoomed view are far off.
 GRASS_HUE = (30, 50)

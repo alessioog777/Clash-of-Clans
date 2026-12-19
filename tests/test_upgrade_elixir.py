@@ -149,7 +149,7 @@ def test_a_wall_without_an_elixir_button_but_with_a_gold_one_stays_usable(cfg):
     assert cursor.dead == set()
 
 
-def test_a_wall_without_a_button_of_any_configured_resource_is_dead(cfg):
+def test_a_wall_without_a_button_of_any_configured_resource_is_dead_the_second_time(cfg):
     red = _red(rig.ELIXIR_BUTTON, rig.GOLD_BUTTON)
     game = rig.Game(gold=LESS_FULL, elixir=FULLER, frames={"selected": red})
     upgrade, result = run(cfg, game, wall="w1")
@@ -157,6 +157,9 @@ def test_a_wall_without_a_button_of_any_configured_resource_is_dead(cfg):
         UpgradeStatus.SKIPPED,
         "wall w1 showed no elixir button",
     )
+    assert upgrade.cursor.dead == set()
+    game = rig.Game(gold=LESS_FULL, elixir=FULLER, frames={"selected": red})
+    run(cfg, game, wall="w1", cursor=upgrade.cursor)
     assert upgrade.cursor.dead == {"w1"}
 
 

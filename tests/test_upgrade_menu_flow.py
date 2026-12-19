@@ -135,6 +135,8 @@ def test_a_hero_is_bought_verified_on_the_menu_and_the_village_left_plain(window
     assert (result.status, result.reason) == (UpgradeStatus.DONE, "")
     assert (result.item, result.price, result.spent) == ("barbarian_king", KING_PRICE, KING_PRICE)
     assert (game.dark, game.free) == (mg.DARK - KING_PRICE, 4)
+    # The free builders read after the payment, for the next wall call.
+    assert result.builders == 4
     # Down to the end, back up to the king on the first page.
     assert swipes(game) == DOWN + [SWIPE_BACK_HIGH] + [SWIPE_BACK] * 2
     assert game.taps.count(CONFIRM_POINT) == 1
@@ -183,6 +185,7 @@ def test_a_counter_that_does_not_drop_is_unverified_and_never_confirmed_again(wi
     game = mg.MenuGame(after=after)
     result = flow(king_config(window_config), game).run()
     assert result.status is UpgradeStatus.UNVERIFIED and result.spent == 0
+    assert result.builders is None
     assert game.taps.count(CONFIRM_POINT) == 1
     assert (game.dark, game.state, game.strays) == (mg.DARK, "home", [])
     if after == "stays":

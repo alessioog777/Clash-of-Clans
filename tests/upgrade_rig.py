@@ -342,6 +342,7 @@ def make(
     cost_cap: int | None = 1_500_000,
     storage_reader=read_storage,
     resource: str | None = None,
+    free_builders: int | None = None,
 ) -> Upgrade:
     files = load_upgrade_files(config)
     return Upgrade(
@@ -359,4 +360,5 @@ def make(
         wall=wall,
         capture=lambda frame, label: game.actions.append(("capture", label)),
         resource=resource,
+        free_builders=free_builders,
     )
