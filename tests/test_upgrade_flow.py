@@ -286,9 +286,9 @@ def test_a_red_gold_price_gets_no_button_tap_the_wall_is_deselected_and_counted(
     )
     assert game.taps == [rig.WALL_POINT, rig.DESELECT_POINT]
     assert ("capture", "upgrade_no_button") in game.actions
-    # Once may be a bar that was not read: the point is dead only the second time.
     assert (upgrade.cursor.dead, upgrade.cursor.no_buttons) == (set(), {"w1": 1})
-    _, again = run(cfg, rig.Game(frames={"selected": no_button}), cursor=upgrade.cursor)
+    game = rig.Game(frames={"selected": no_button})
+    _, again = run(cfg, game, wall="w1", cursor=upgrade.cursor)
     assert again.no_button
     assert upgrade.cursor.dead == {"w1"}
 
