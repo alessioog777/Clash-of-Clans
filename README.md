@@ -88,7 +88,9 @@ interrupts (an attack, an upgrade, a builder-menu call, a HUD zoom) ends without
 its routine; a menu call that the lock ends (`event=menu_interrupted`) counts toward no
 limit unless its confirm went out before the lock, a confirm is never sent while locked,
 and a menu call that fails while the session is locked (a tap the game swallowed as it
-locked: "the menu did not open") is read as the lock, not as a failure. After the unlock
+locked: "the menu did not open") is read as the lock, not as a failure; so is a wall call
+that ends aborted, stuck or not_home, or a screen other than the village after a wall or
+menu call, while the session is locked (`event=upgrade_interrupted`). After the unlock
 (`event=session_unlocked locked_s=...`) the screen is looked at afresh. `cocbot doctor`
 shows the lock in its `session` row. The lock is read from the input desktop (`Default`
 while the user works, `Winlogon` on the lock screen), with the lock flag of the session

@@ -20,7 +20,9 @@ logged its first tap), anything else stops it with a warning (``upgrade_stopped`
 so do ``MAX_IDLE_ZOOMS`` skipped calls in a row that turned the wheel and tapped no wall
 (the zoomed-out view is not found, or a popup keeps coming between the turns).
 A call that a locked Windows session interrupts (``SessionLocked``) does not stop
-upgrading; it counts as started.
+upgrading; it counts as started. So does a call that ends aborted, stuck or not_home
+while the session is locked now (a tap the game swallowed as Windows locked): it is
+raised as ``SessionLocked`` instead of stopping upgrading; ``unverified`` stands.
 With ``--attack`` too the composition is ``farm.wrap(upgrader.wrap(village))``: chores,
 upgrade, attack.
 
@@ -38,6 +40,9 @@ zooms, but a wall bought from the menu (``menu_walls``) does: it counts toward
 they leave room. A screen other than the village after a menu call that sent input stops upgrading
 as after a wall call; a call that sent nothing does not look again. A menu call that a
 locked session ends (``MenuLocked``) stops nothing; its confirm, if it went out, counts.
+A screen other than the village (or no frame) after a call, while the session is locked
+now, is the lock too: ``SessionLocked`` is raised, upgrading is not stopped and the
+storage counters are forgotten.
 """
 
 import logging
@@ -48,7 +53,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from cocbot.config import Config
-from cocbot.device import Device
+from cocbot.device import Device, session_locked
 from cocbot.errors import BotError, SessionLocked, VisionError
 from cocbot.farm import HOUR_S
 from cocbot.farm_config import STORAGE_NAMES
@@ -59,7 +64,7 @@ from cocbot.supervisor import Handler, TickContext, format_event
 from cocbot.upgrade import GOES_ON, Upgrade, UpgradeResult, UpgradeStatus, WallCursor
 from cocbot.upgrade_config import wall_cost_cap
 from cocbot.upgrade_layout import UpgradeLayout, load_layout
-from cocbot.upgrade_menu_run import MenuScheduler, make_menu_scheduler
+from cocbot.upgrade_menu_run import KEPT_WHEN_LOCKED, MenuScheduler, make_menu_scheduler
 from cocbot.upgrade_result import MenuLocked, MenuResult
 from cocbot.upgrade_storage import storage_problem
 from cocbot.upgrade_vision import confirm_icon_exists
@@ -199,16 +204,37 @@ class Upgrader:
         return len(self.upgraded) < cfg.max_upgrades and hour < cfg.max_upgrades_per_hour
 
     def _at_village(self, ctx: TickContext, what: str) -> bool:
-        """Whether a fresh frame shows the village; stops upgrading when not."""
+        """Whether a fresh frame shows the village; stops upgrading when not.
+        ``SessionLocked`` instead when the session is locked now (nothing stops)."""
         try:
             screen = self._classifier.classify(ctx.device.screenshot()).screen
+        except SessionLocked:
+            self._locked(ctx, f"the frame after {what}")
+            raise
         except BotError as exc:
-            self._stop(f"the village could not be verified: {' '.join(str(exc).split())}")
+            why = f"the village could not be verified: {' '.join(str(exc).split())}"
+            self._lock_check(ctx, why)
+            self._stop(why)
             return False
         if screen is not Screen.VILLAGE:
-            self._stop(f"the screen after {what} is {screen.value}, not the village")
+            why = f"the screen after {what} is {screen.value}, not the village"
+            self._lock_check(ctx, why)
+            self._stop(why)
             return False
         return True
+
+    def _lock_check(self, ctx: TickContext, why: str) -> None:
+        """Raise ``SessionLocked`` for a failure while the session is locked now (a tap
+        the game swallowed as Windows locked): upgrading goes on after the unlock."""
+        if session_locked(ctx.device):
+            self._locked(ctx, why)
+            raise SessionLocked(f"the Windows session is locked: {why}")
+
+    def _locked(self, ctx: TickContext, why: str) -> None:
+        # Whatever was spent before the lock, the counters are confirmed afresh.
+        ctx.state.resources = replace(ctx.state.resources, **dict.fromkeys(STORAGE_NAMES, None))
+        ctx.state.resources_at = ctx.now
+        log.warning(format_event("upgrade_interrupted", reason="session_locked", why=why))
 
     def _storage_wait(self, ctx: TickContext) -> str | None:
         """None when a configured resource is known, full and at least the cost cap;
@@ -256,7 +282,10 @@ class Upgrader:
             log.info(format_event("upgrade_dry_run_done") + " - no more upgrades in this run")
             return
         if result.status not in GOES_ON:
-            self._stop(f"upgrade status {result.status.value}: {result.reason or '-'}")
+            why = f"upgrade status {result.status.value}: {result.reason or '-'}"
+            if result.status not in KEPT_WHEN_LOCKED:
+                self._lock_check(ctx, why)
+            self._stop(why)
             return
         if "wall" in result.taps:
             self.idle_zooms = 0
