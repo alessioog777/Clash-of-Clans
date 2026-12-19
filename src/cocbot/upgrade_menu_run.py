@@ -11,9 +11,13 @@ of its own beside the wall path (``upgrade_run.Upgrader``):
   ``menu_retry_s`` (an incomplete list: INCOMPLETE_RETRY_S), unless a storage now holds
   the cheapest price that was too expensive (plus its reserve).
 
-``done``, ``skipped`` and ``nothing_eligible`` go on; ``dry_run`` ends the menu quietly;
-anything else (and a decision that disables the menu) stops the menu path for the run
-(``menu_stopped``). The wall path is not stopped by it.
+``done``, ``skipped`` and ``nothing_eligible`` go on; ``dry_run`` ends the menu quietly.
+A call aborted before any confirm that found its way home (``MenuResult.free_abort``: a
+page not read twice alike, say) waits FREE_ABORT_WAITS_S (10 min after the first, 30 min
+after the second in a row; ``menu_backoff``), the third in a row stops the menu; any call
+that goes on starts that count again. Anything else (and a decision that disables the
+menu) stops the menu path for the run (``menu_stopped``). The wall path is not stopped
+by it.
 
 Walls from the menu (``menu_walls``, off by default) are chosen only when nothing else
 can be bought, paid from ``[upgrade] resources`` at least ``farm.full_fraction`` full, and
@@ -42,6 +46,7 @@ from cocbot.state import Screen
 from cocbot.supervisor import TickContext, format_event
 from cocbot.upgrade_menu_caps import game_caps
 from cocbot.upgrade_menu_config import MenuConfig
+from cocbot.upgrade_menu_dump import MenuDump, menu_dump_for
 from cocbot.upgrade_menu_flow import MenuUpgrade
 from cocbot.upgrade_menu_home import MenuHome
 from cocbot.upgrade_menu_screens import read_builders, read_hud
@@ -61,6 +66,9 @@ MenuStarter = Callable[[Device, bool], MenuResult]
 Capture = Callable[[Frame, str], None]
 # Wait before an incomplete list is read again (a passing state, not a verdict).
 INCOMPLETE_RETRY_S = 900
+# Waits after the first and the second call in a row aborted for free; the third stops.
+FREE_ABORT_WAITS_S = (600.0, 1800.0)
+MAX_FREE_ABORTS = len(FREE_ABORT_WAITS_S) + 1
 # Features of the design that this version does not carry out.
 NOT_IMPLEMENTED = ("new_buildings", "new_free", "town_hall")
 
@@ -92,6 +100,9 @@ class MenuScheduler:
         self._reopen: dict[str, int] = {}
         # Whether a wall may be bought in the next step (the wall path's limits).
         self.walls = True
+        # Calls in a row aborted for free, and until when the next one waits for that.
+        self.free_aborts = 0
+        self.resume_at: float | None = None
 
     def not_now(self, ctx: TickContext) -> str | None:
         """Why the menu does not run in this tick (the common gates are the caller's)."""
@@ -104,6 +115,8 @@ class MenuScheduler:
             return "menu_hour_limit"
         if self.started and ctx.now - self.started[-1] < self._min_interval_s:
             return "menu_interval"
+        if self.resume_at is not None and ctx.now < self.resume_at:
+            return "menu_backoff"
         if self._retry_at is not None and ctx.now < self._retry_at and not self._reopened(ctx):
             return "menu_retry"
         return None
@@ -133,11 +146,15 @@ class MenuScheduler:
         if result.status is UpgradeStatus.DONE:
             self.verified.append(ctx.now)
         self._retry_at, self._reopen = None, {}
+        if result.status in GOES_ON:
+            self.free_aborts, self.resume_at = 0, None
         if result.status is UpgradeStatus.DRY_RUN:
             self.stopped = "dry run"
             log.info(format_event("menu_dry_run_done") + " - no more menu calls in this run")
         elif result.disable:
             self.stop(result.reason or "the decision disabled the menu")
+        elif result.free_abort and result.status is UpgradeStatus.ABORTED:
+            self._back_off(ctx.now, result.reason)
         elif result.status not in GOES_ON:
             self.stop(f"menu status {result.status.value}: {result.reason or '-'}")
         elif result.status is UpgradeStatus.NOTHING_ELIGIBLE or result.decided:
@@ -145,6 +162,18 @@ class MenuScheduler:
             self._retry_at = ctx.now + wait
             self._reopen = {} if result.decided else dict(result.cheapest)
         return result
+
+    def _back_off(self, now: float, reason: str) -> None:
+        self.free_aborts += 1
+        if self.free_aborts >= MAX_FREE_ABORTS:
+            self.stop(f"{self.free_aborts} calls in a row aborted before any confirm: {reason}")
+            return
+        wait = FREE_ABORT_WAITS_S[self.free_aborts - 1]
+        self.resume_at = now + wait
+        log.warning(
+            format_event("menu_backoff", aborts=self.free_aborts, wait_s=wait)
+            + f" - nothing was bought: {reason or '-'}"
+        )
 
     def stop(self, why: str) -> None:
         self.stopped = why
@@ -181,6 +210,7 @@ def make_menu_upgrade(
     clock: Callable[[], float] = time.monotonic,
     capture: Capture | None = None,
     walls: bool = True,
+    dump: MenuDump | None = None,
 ) -> MenuUpgrade:
     """One call of the menu routine on ``device`` (``menu``: ``implemented`` already)."""
     counters = files.village.counters
@@ -219,6 +249,7 @@ def make_menu_upgrade(
         clock=clock,
         capture=capture,
         walls=walls,
+        dump=dump,
     )
 
 
@@ -239,6 +270,7 @@ def make_menu_scheduler(
     chooser = config_chooser(config, cfg)
     if cfg.decide_only:
         log.info(format_event("menu_decide_only") + " - the menu is read, nothing is bought")
+    dump = menu_dump_for(config.logging.dir)
 
     def start(device: Device, walls: bool) -> MenuResult:
         upgrade = make_menu_upgrade(
@@ -253,6 +285,7 @@ def make_menu_scheduler(
             clock=clock,
             capture=capture,
             walls=walls,
+            dump=dump,
         )
         return upgrade.run()
 

@@ -100,6 +100,12 @@ TOWN_HALL_CLOCK = (1164, 14, 32, 30)
 TOWN_HALL_PRICE = (1040, 40, 128, 24)
 TOWN_HALL_ICON = (1176, 47, 10, 10)
 TOWN_HALL_CONTENT = 64  # the price line ends above top+64
+# Above its box the town hall row has a light band (4 rows) and then its own dark border.
+# The glow of the town hall's icon (animated, x up to 875) may light that border's left
+# end so that it misses SEPARATOR_SHARE (live 19.12., p5_3 and p5_5: 0.86, 0.87): the box
+# then starts at the band, 5 px high. A row within this many rows of the box's top whose
+# SHEEN_X is wholly dark is that border: the row starts below it.
+TOWN_HALL_EDGE = 6
 
 # Section headers ("Suggested upgrades", "Other upgrades"), searched over the list.
 HEADER_AREA = Region(840, LIST_TOP, 340, LIST_BOTTOM - LIST_TOP)

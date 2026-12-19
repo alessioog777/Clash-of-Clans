@@ -56,11 +56,15 @@ from cocbot.upgrade_menu_layout import (
     ROW_HEIGHT,
     SALE_AREA,
     SALE_MIN_PIXELS,
+    SEPARATOR_MAX,
+    SHEEN_SHARE,
+    SHEEN_X,
     TAB_BACKGROUNDS,
     TEXT_MAX_DIFF,
     TEXT_MIN_SCORE,
     TOWN_HALL_CLOCK,
     TOWN_HALL_CONTENT,
+    TOWN_HALL_EDGE,
     TOWN_HALL_ICON,
     TOWN_HALL_LEVEL_WORD,
     TOWN_HALL_MIN_HEIGHT,
@@ -275,8 +279,21 @@ def _check(row: MenuRow, has_time: bool, new_label: bool, blue: bool) -> str:
     return ""
 
 
-def _read_town_hall(frame: Frame, box: RowBox) -> MenuRow | None:
+def _town_hall_top(frame: Frame, box: RowBox) -> int:
+    """The first row of the town hall's content: below its own border when the box
+    starts above it (see TOWN_HALL_EDGE)."""
     top = box.top
+    if top == LIST_TOP:
+        return top
+    band = frame[box.top : box.top + TOWN_HALL_EDGE, SHEEN_X[0] : SHEEN_X[1]].max(axis=2)
+    for y in range(len(band)):
+        if float((band[y] < SEPARATOR_MAX).mean()) >= SHEEN_SHARE:
+            top = box.top + y + 1
+    return top
+
+
+def _read_town_hall(frame: Frame, box: RowBox) -> MenuRow | None:
+    top = _town_hall_top(frame, box)
     if box.bottom < top + TOWN_HALL_CONTENT - 1:
         return None
     if not _found(frame, "menu/town_hall_name_en.png", _at(top, TOWN_HALL_NAME_AREA)):
@@ -289,7 +306,7 @@ def _read_town_hall(frame: Frame, box: RowBox) -> MenuRow | None:
     if _found(frame, "menu/level_en.png", _at(top, TOWN_HALL_LEVEL_WORD)):
         level = read_town_hall_level(frame, top)
     row = MenuRow(
-        top=box.top,
+        top=top,
         bottom=box.bottom,
         kind=RowKind.TOWN_HALL,
         name_id="town_hall",

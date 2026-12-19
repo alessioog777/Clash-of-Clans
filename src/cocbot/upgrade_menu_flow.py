@@ -6,8 +6,9 @@ Every input goes through ``MenuTapper`` (the menu, the dialog) or, to get home, 
 M1  two looks at the plain village: the counters read alike, a free builder (walls: none).
 M2  open the menu at the builder face; two looks must show the lit menu (builders tab).
 M3  the builders tab reads what the village showed.
-M4  read the list page by page (two equal looks each), swiping down until its end is
-    proven (``union_pages``) or PAGE_BUDGET pages were read.
+M4  read the list page by page (two looks in a row alike of at most PAGE_LOOKS; else
+    the looks go to ``dump``), swiping down until its end is proven (``union_pages``)
+    or PAGE_BUDGET pages were read.
 M5  ``UpgradeChooser.choose`` on the snapshot (``upgrade_menu_snapshot``): the decision
     is logged (``menu_decision``). With ``decide_only`` the call ends here. Nothing to
     buy (or an incomplete list): ``nothing_eligible``.
@@ -37,10 +38,12 @@ from cocbot.state import Screen
 from cocbot.supervisor import format_event
 from cocbot.upgrade_dialog import HERO_SPEC, MENU_SPEC, MENU_WALL_SPEC, check_dialog
 from cocbot.upgrade_menu_config import MenuConfig
+from cocbot.upgrade_menu_dump import MenuDump
 from cocbot.upgrade_menu_home import MenuHome
 from cocbot.upgrade_menu_listing import GAP, MenuListing, same_page, union_pages
 from cocbot.upgrade_menu_snapshot import MenuSnapshot, snapshot
 from cocbot.upgrade_menu_tap import MenuTapper, entry_problem
+from cocbot.upgrade_menu_verify import LOOK_S, BuilderReader, Capture, HudReader, verify_payment
 from cocbot.upgrade_menu_vision import MenuPage, MenuRow, is_builder_menu, read_page
 from cocbot.upgrade_menu_wall_flow import tap_wall_button, wall_cap
 from cocbot.upgrade_priority import MenuDecision, UpgradeChooser, too_expensive
@@ -50,24 +53,17 @@ from cocbot.upgrade_vision import selection
 
 log = logging.getLogger("cocbot.upgrade")
 
-# Pause between two looks that must agree.
-LOOK_S = 0.5
 # How long the menu or a dialog may take to show after its tap, in seconds.
 OPEN_S = 5.0
 # Pause after a swipe before the page is read (also the limiter's interval).
 PAGE_SETTLE_S = KEY_INTERVAL_S
 # Pages read to find the end of the list (the first one included).
 PAGE_BUDGET = 8
-# Looks at one page until two in a row agree.
-PAGE_LOOKS = 3
+# Looks at one page until two in a row agree (the town hall's glow, 19.12.: 2 of 8 looks
+# read its row apart, so three looks often held no two alike).
+PAGE_LOOKS = 5
 # The kinds this routine buys.
 BOUGHT = ("building", "hero", "wall")
-
-# Reads the HUD counters of a frame in the layout of its screen (``read_hud``).
-HudReader = Callable[[Frame, Screen], Mapping[str, int | None]]
-# Reads the builders "F/T" of a frame in the layout of its screen (``read_builders``).
-BuilderReader = Callable[[Frame, Screen], tuple[int, int] | None]
-Capture = Callable[[Frame, str], None]
 
 
 class _End(Exception):
@@ -105,6 +101,7 @@ class MenuUpgrade:
         clock: Callable[[], float],
         capture: Capture | None = None,
         walls: bool = True,
+        dump: MenuDump | None = None,
     ) -> None:
         self._cfg = cfg
         self._chooser = chooser
@@ -122,12 +119,14 @@ class MenuUpgrade:
         self._clock = clock
         self._capture = capture
         self._walls = walls and cfg.menu_walls
+        self._dump = dump
         self._row: MenuRow | None = None
         self._decision: MenuDecision | None = None
         self._listing: MenuListing | None = None
         self._snapshot: MenuSnapshot | None = None
         self._price: int | None = None
         self._spent = 0
+        self._error = False
 
     # -- the call --------------------------------------------------------------------
 
@@ -139,13 +138,16 @@ class MenuUpgrade:
         except UpgradeError as exc:
             # A budget or a forbidden point: nothing more of that kind, home as usual.
             status, reason = UpgradeStatus.ABORTED, " ".join(str(exc).split())
+            self._error = True
         # Home again only after the menu sent something: a call that sent nothing leaves
         # the village as it found it.
         if status not in (UpgradeStatus.STUCK, UpgradeStatus.DRY_RUN) and self.tapper.taps:
             status, reason = self._finish(status, reason)
-        return self._result(status, reason)
+        # Aborted at home (else not_home) with nothing bought or confirmed: a free abort.
+        free = status is UpgradeStatus.ABORTED and not self._error and not self._spent
+        return self._result(status, reason, free)
 
-    def _result(self, status: UpgradeStatus, reason: str) -> MenuResult:
+    def _result(self, status: UpgradeStatus, reason: str, free: bool) -> MenuResult:
         taps = tuple(f"menu_{r.kind.removeprefix('menu_')}" for r in self.tapper.taps)
         taps += tuple(f"menu_{r.kind}" for r in self.home.tapper.taps)
         snap, decision = self._snapshot, self._decision
@@ -165,6 +167,7 @@ class MenuUpgrade:
             decided=self._decide_only and plan is not None,
             disable=bool(decision and decision.disable) or reason.startswith("menu_not_bought"),
             cheapest=too_expensive(snap, decision),
+            free_abort=free and "menu_confirm" not in taps,
         )
         log.info(
             format_event(
@@ -272,12 +275,14 @@ class MenuUpgrade:
         raise AssertionError  # pragma: no cover - _stuck raises
 
     def _page(self) -> MenuPage:
-        """The page on screen, read alike on two looks in a row."""
+        """The page on screen, read alike on two looks in a row (else ``dump``)."""
         last: MenuPage | None = None
+        looks: list[tuple[str, Frame]] = []
         for index in range(PAGE_LOOKS):
             if index:
                 self._sleep(LOOK_S)
             frame = self.tapper.shot()
+            looks.append((f"menu_look{index + 1}", frame))
             page = read_page(frame)
             if page is None:
                 screen = self.tapper.screen(frame)
@@ -290,6 +295,8 @@ class MenuUpgrade:
             if last is not None and same_page(last, page):
                 return page
             last = page
+        if self._dump is not None:
+            self._dump(looks)
         raise _End(UpgradeStatus.ABORTED, "the page was not read twice alike")
 
     def _swipe(self, *, forward: bool) -> Outcome:
@@ -426,57 +433,17 @@ class MenuUpgrade:
         if not outcome.sent:
             return UpgradeStatus.ABORTED, f"the confirm was withheld: {outcome.why}"
         log.info(format_event("menu_confirmed", item=row.name_id, price=price, resource=resource))
-        return self._verify(resource, held, before.builders[0], price, int(kind != "wall"))
+        status, why = verify_payment(
+            self.tapper, self._read_hud, self._read_builders, self._sleep, self._clock,
+            self._verify_s, self._capture,
+            resource=resource, held=held, free=before.builders[0], price=price,
+            taken=int(kind != "wall"),
+        )  # fmt: skip
+        if status is UpgradeStatus.DONE:
+            self._spent = price
+        return status, why
 
     # -- M9 .. M10 -------------------------------------------------------------------
-
-    def _verify(
-        self, resource: str, held: int, free: int, price: int, taken: int
-    ) -> tuple[UpgradeStatus, str]:
-        """No input: the counter drops by exactly ``price`` and ``taken`` builders."""
-        deadline = self._clock() + self._verify_s
-        seen = "nothing"
-        while self._clock() < deadline:
-            self._sleep(LOOK_S)
-            frame = self.tapper.shot()
-            screen = self.tapper.screen(frame)
-            if screen is Screen.UPGRADE_DIALOG:
-                seen = "the dialog stayed"
-                continue
-            if screen not in (Screen.BUILDER_MENU, Screen.VILLAGE):
-                log.warning(format_event("menu_after_confirm", screen=screen.value))
-                if self._capture is not None:
-                    self._capture(frame, "menu_after_confirm")
-                why = f"after the confirm the screen is {screen.value}"
-                return UpgradeStatus.STOP_SUPERVISED, why
-            first = self._paid(frame, screen, resource)
-            self._sleep(LOOK_S)
-            frame = self.tapper.shot()
-            if self.tapper.screen(frame) is not screen:
-                continue
-            second = self._paid(frame, screen, resource)
-            if first[0] is None or first[1] is None or first != second:
-                seen = f"the {resource} counter or the builders were not read twice alike"
-                continue
-            value, builders = first
-            if held - value == price and free - builders == taken:
-                self._spent = price
-                log.info(
-                    format_event(
-                        "menu_paid",
-                        resource=resource,
-                        price=price,
-                        builders=builders,
-                        **{resource: value},
-                    )
-                )
-                return UpgradeStatus.DONE, ""
-            seen = f"{resource} dropped by {held - value}, free builders {free} -> {builders}"
-        return UpgradeStatus.UNVERIFIED, seen
-
-    def _paid(self, frame: Frame, screen: Screen, resource: str) -> tuple[int | None, int | None]:
-        builders = self._read_builders(frame, screen)
-        return self._read_hud(frame, screen).get(resource), builders[0] if builders else None
 
     def _finish(self, status: UpgradeStatus, reason: str) -> tuple[UpgradeStatus, str]:
         """M10: back to the plain village; not_home (or the worse status) when not."""

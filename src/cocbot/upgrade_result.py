@@ -62,3 +62,6 @@ class MenuResult:
     # The cheapest price of each resource that was too expensive: the list is worth
     # reading again once a storage holds it.
     cheapest: Mapping[str, int] = field(default_factory=dict)
+    # Aborted before any confirm, back home: the menu may be tried again later
+    # (``upgrade_menu_run``); an UpgradeError (a budget, a forbidden point) never is.
+    free_abort: bool = False

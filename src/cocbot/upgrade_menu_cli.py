@@ -17,6 +17,7 @@ from cocbot.geometry import Frame, Size
 from cocbot.handlers import DryRunDevice
 from cocbot.screencap import decode_frame
 from cocbot.supervisor import format_event
+from cocbot.upgrade_menu_dump import menu_dump_for
 from cocbot.upgrade_menu_layout import RowKind
 from cocbot.upgrade_menu_listing import union_pages
 from cocbot.upgrade_menu_run import config_chooser, implemented, make_menu_upgrade
@@ -123,6 +124,7 @@ def run_menu_once(
             sleep=sleep,
             clock=clock,
             capture=capture_saver(config.capture.dir),
+            dump=menu_dump_for(config.logging.dir),
         )
         return upgrade.run()
 
