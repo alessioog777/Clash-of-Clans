@@ -1,0 +1,329 @@
+"""Data models and known-event catalog for cocbot daily log reports."""
+
+import json
+from dataclasses import asdict, dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+__all__ = [
+    "DEFAULT_HANG_THRESHOLD_SECONDS",
+    "DEFAULT_LOG_PATH",
+    "KNOWN_EVENTS",
+    "RESOURCES",
+    "AttackResultStats",
+    "AttackSummary",
+    "DailyReport",
+    "EscalationRecord",
+    "IdleGap",
+    "LogEntry",
+    "PurchaseRecord",
+    "RecoveryRecord",
+    "ScoutSummary",
+    "UpgradeSummary",
+]
+
+DEFAULT_HANG_THRESHOLD_SECONDS = 15 * 60
+DEFAULT_LOG_PATH = Path("logs/cocbot.log")
+RESOURCES: tuple[str, str, str] = ("gold", "elixir", "dark_elixir")
+
+# Complete catalog of known cocbot log events (56 supervisor/farm/attack/upgrade + 8 menu events).
+KNOWN_EVENTS: frozenset[str] = frozenset(
+    {
+        "attack_bar",
+        "attack_commit",
+        "attack_end",
+        "attack_next_edge",
+        "attack_no_effect",
+        "attack_point_blocked",
+        "attack_result",
+        "attack_start",
+        "attack_step_ended",
+        "attack_step_skipped",
+        "attack_tap",
+        "attack_tap_withheld",
+        "attack_waiting",
+        "attack_zoomed_out",
+        "collect_pass",
+        "collect_tap",
+        "counters_reset",
+        "dialog_tap",
+        "dry_tap",
+        "dry_wheel",
+        "escalation",
+        "farm_attack",
+        "farm_attack_end",
+        "farm_home",
+        "farm_stopped",
+        "farm_wait",
+        "hud_zoom_out",
+        "menu_decision",
+        "menu_end",
+        "menu_listing",
+        "menu_page_refused",
+        "menu_paid",
+        "menu_swipe",
+        "menu_tap",
+        "recovered",
+        "resources",
+        "scout_end",
+        "scout_enemy",
+        "scout_start",
+        "scout_tap",
+        "scout_would_tap",
+        "screen",
+        "start",
+        "stop",
+        "system_dialog",
+        "unknown_check_disabled",
+        "upgrade_call",
+        "upgrade_capture",
+        "upgrade_confirm_icon_missing",
+        "upgrade_decision",
+        "upgrade_deselect_skipped",
+        "upgrade_end",
+        "upgrade_no_button",
+        "upgrade_paid",
+        "upgrade_stopped",
+        "upgrade_stuck",
+        "upgrade_tap",
+        "upgrade_tap_withheld",
+        "upgrade_wait",
+        "upgrade_wall_maxed",
+        "upgrade_wheel",
+        "upgrade_would_tap",
+        "upgrade_would_wheel",
+        "upgrade_zoomed_out",
+    }
+)
+
+
+def _iso(dt: datetime | None) -> str | None:
+    return None if dt is None else dt.isoformat(sep=" ", timespec="seconds")
+
+
+@dataclass(frozen=True, slots=True)
+class LogEntry:
+    """One parsed line from a cocbot log file."""
+
+    line_number: int
+    timestamp: datetime | None
+    level: str | None
+    logger: str | None
+    event: str | None
+    fields: dict[str, str]
+    raw: str
+
+
+@dataclass(frozen=True, slots=True)
+class AttackSummary:
+    """Aggregated attack end counts."""
+
+    total: int
+    done: int
+    aborted: int
+    without_home: int
+
+    def to_dict(self) -> dict[str, int]:
+        return asdict(self)
+
+
+@dataclass(frozen=True, slots=True)
+class AttackResultStats:
+    """Primary loot and star statistics parsed directly from ``event=attack_result``."""
+
+    count: int
+    stars_distribution: dict[int, int]
+    avg_percent: float | None
+    total_loot: dict[str, int]
+    avg_loot: dict[str, float]
+    loot_per_hour: dict[str, float]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "count": self.count,
+            "stars_distribution": {str(k): v for k, v in sorted(self.stars_distribution.items())},
+            "avg_percent": None if self.avg_percent is None else round(self.avg_percent, 1),
+            "total_loot": dict(self.total_loot),
+            "avg_loot": {k: round(v, 1) for k, v in self.avg_loot.items()},
+            "loot_per_hour": {k: round(v, 1) for k, v in self.loot_per_hour.items()},
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class ScoutSummary:
+    """Aggregated ``event=scout_enemy`` statistics."""
+
+    seen: int
+    accepted: int
+    rejected: int
+
+    def to_dict(self) -> dict[str, int]:
+        return asdict(self)
+
+
+@dataclass(frozen=True, slots=True)
+class EscalationRecord:
+    """One ``event=escalation`` occurrence."""
+
+    timestamp: datetime | None
+    symptom: str
+    action: str
+    duration_s: float | None
+    game_restarts: str | None
+    emulator_restarts: str | None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "timestamp": _iso(self.timestamp),
+            "symptom": self.symptom,
+            "action": self.action,
+            "duration_s": self.duration_s,
+            "game_restarts": self.game_restarts,
+            "emulator_restarts": self.emulator_restarts,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class RecoveryRecord:
+    """One ``event=recovered`` occurrence."""
+
+    timestamp: datetime | None
+    action: str
+    took_s: float | None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"timestamp": _iso(self.timestamp), "action": self.action, "took_s": self.took_s}
+
+
+@dataclass(frozen=True, slots=True)
+class PurchaseRecord:
+    """One recorded wall or menu upgrade purchase."""
+
+    timestamp: datetime | None
+    kind: str
+    item: str | None
+    resource: str | None
+    price: int
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "timestamp": _iso(self.timestamp),
+            "kind": self.kind,
+            "item": self.item,
+            "resource": self.resource,
+            "price": self.price,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class UpgradeSummary:
+    """Aggregated wall and builder-menu upgrade counts and costs."""
+
+    wall_done: int
+    wall_skipped: int
+    wall_spent: dict[str, int]
+    menu_done: int
+    menu_spent: dict[str, int]
+    total_spent: dict[str, int]
+    purchases: tuple[PurchaseRecord, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "wall_done": self.wall_done,
+            "wall_skipped": self.wall_skipped,
+            "wall_spent": dict(self.wall_spent),
+            "menu_done": self.menu_done,
+            "menu_spent": dict(self.menu_spent),
+            "total_spent": dict(self.total_spent),
+            "purchases": [p.to_dict() for p in self.purchases],
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class IdleGap:
+    """Gap between consecutive timestamped log lines exceeding the hang threshold."""
+
+    start: datetime
+    end: datetime
+    duration_seconds: float
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "start": _iso(self.start),
+            "end": _iso(self.end),
+            "duration_seconds": round(self.duration_seconds, 1),
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class DailyReport:
+    """Complete structured summary of a cocbot log run or calendar day."""
+
+    total_lines: int
+    lines_without_timestamp: int
+    start_time: datetime | None
+    end_time: datetime | None
+    runtime_seconds: float | None
+    attacks: AttackSummary
+    attack_results: AttackResultStats
+    looted_resources: dict[str, int]
+    unexplained_drops: dict[str, int]
+    scouting: ScoutSummary
+    upgrades: UpgradeSummary
+    collect_passes: int
+    collect_taps: int
+    escalations: tuple[EscalationRecord, ...]
+    recoveries: tuple[RecoveryRecord, ...]
+    disconnect_reloads: int
+    upgrade_stuck_reasons: tuple[str, ...]
+    wait_reasons: dict[str, int]
+    warnings: tuple[str, ...]
+    errors: tuple[str, ...]
+    idle_gaps: tuple[IdleGap, ...]
+    event_counts: dict[str, int]
+    unknown_events: dict[str, int]
+
+    def effective_loot_per_hour(self) -> dict[str, float]:
+        """Return ``attack_result`` loot/h when available, else storage-delta loot/h."""
+        if self.attack_results.count > 0:
+            return dict(self.attack_results.loot_per_hour)
+        if self.runtime_seconds and self.runtime_seconds > 0:
+            hours = self.runtime_seconds / 3_600.0
+            return {r: round(self.looted_resources[r] / hours, 1) for r in RESOURCES}
+        return {r: 0.0 for r in RESOURCES}
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "total_lines": self.total_lines,
+            "lines_without_timestamp": self.lines_without_timestamp,
+            "start_time": _iso(self.start_time),
+            "end_time": _iso(self.end_time),
+            "runtime_seconds": None
+            if self.runtime_seconds is None
+            else round(self.runtime_seconds, 1),
+            "attacks": self.attacks.to_dict(),
+            "attack_results": self.attack_results.to_dict(),
+            "storage_delta_loot": dict(self.looted_resources),
+            "looted_resources": dict(self.looted_resources),
+            "unexplained_drops": dict(self.unexplained_drops),
+            "scouting": self.scouting.to_dict(),
+            "upgrades": self.upgrades.to_dict(),
+            "collect_passes": self.collect_passes,
+            "collect_taps": self.collect_taps,
+            "escalations": [e.to_dict() for e in self.escalations],
+            "recoveries": [r.to_dict() for r in self.recoveries],
+            "disconnect_reloads": self.disconnect_reloads,
+            "upgrade_stuck_reasons": list(self.upgrade_stuck_reasons),
+            "wait_reasons": dict(self.wait_reasons),
+            "warnings_count": len(self.warnings),
+            "warnings": list(self.warnings),
+            "errors_count": len(self.errors),
+            "errors": list(self.errors),
+            "idle_gaps": [g.to_dict() for g in self.idle_gaps],
+            "event_counts": dict(self.event_counts),
+            "unknown_events": dict(self.unknown_events),
+        }
+
+    def to_json(self) -> str:
+        return json.dumps(self.to_dict(), indent=2, ensure_ascii=False)
