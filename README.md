@@ -380,7 +380,13 @@ between the village chores (with `--attack`: chores, upgrade, attack).
   Wall points (`[[wall]]`) outside the collect safe region or in a forbidden area are
   refused (loader and each tap). A point whose plain bar shows, on two looks, no button of
   the chosen resource is skipped for the rest of the run only when it shows no button of
-  any configured resource either; otherwise the call ends `skipped` and the point stays.
+  any configured resource either, the second time in a run (the bar is saved as
+  `upgrade_no_button`; once may be a bar that was not read); otherwise the call ends
+  `skipped` and the point stays. A bar price read over the cost cap counts as no button.
+  The buttons are found by the hammer alone (the map shows through their bodies: live
+  19.12., English "Wall (Level 13)", the elixir button was missed by the whole template),
+  and the deselect after a wall tap may use the view of that tap when snow keeps the view
+  probes from being found but both still stand where the tap found them.
   A wall tap after which the selection check sees nothing (no banner, hammer or blue
   button; live 17.12.: w5, a disconnect followed within seconds) ends the call
   `skipped` without a deselect tap and saves the frame (`upgrade_no_selection`,
@@ -422,14 +428,16 @@ drop of the counter not seen), `not_home` (a building still selected, or off the
 verdict per resource); `--wall NAME` uses one point. In `cocbot run --upgrade`, `max_upgrades` and
 `max_upgrades_per_hour` count calls that sent the confirm, `min_interval_s` spaces all
 calls; anything but `done` or `skipped`, or 3 skipped calls in a row that turned the wheel
-and tapped no wall, stops upgrading for the run (`upgrade_stopped`), with `--dry-run` the
+and tapped no wall, stops upgrading for the run (`upgrade_stopped`); a call whose walls
+showed no button and that got back home goes on after 600 s, doubled for each such call
+in a row (`upgrade_no_button_backoff`), and the third in a row stops; with `--dry-run` the
 first call ends it quietly (`upgrade_dry_run_done`). Every call forgets the storage
 counters; a call is due when at least one configured resource is known, full and at
 least the cap. An `upgrade_dialog` met by the supervisor is closed with its X (once per run)
 only with `--upgrade`. Log events: `upgrade_wait why=...`, `upgrade_call`, `upgrade_wheel`,
 `upgrade_would_wheel`, `upgrade_zoomed_out`, `upgrade_decision`, `upgrade_tap`,
 `upgrade_would_tap`, `upgrade_tap_withheld`, `upgrade_no_button`, `upgrade_wall_missed`,
-`upgrade_paid`,
+`upgrade_bar_button`, `upgrade_view_kept`, `upgrade_no_button_backoff`, `upgrade_paid`,
 `upgrade_end`, `upgrade_stopped`, `upgrade_stuck`, `upgrade_capture`,
 `upgrade_confirm_icon_missing` (`upgrade_decision`, `upgrade_paid` and `upgrade_end` carry
 `resource=`).

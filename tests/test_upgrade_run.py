@@ -15,7 +15,12 @@ from cocbot.handlers import build_registry
 from cocbot.state import GameState, Resources, Screen
 from cocbot.supervisor import _TRANSIENT_SCREENS, TickContext, handle_unknown
 from cocbot.upgrade import UpgradeResult, UpgradeStatus
-from cocbot.upgrade_run import Upgrader, make_upgrader
+from cocbot.upgrade_run import (
+    MAX_NO_BUTTON_CALLS,
+    NO_BUTTON_BACKOFF_S,
+    Upgrader,
+    make_upgrader,
+)
 from cocbot.vision import Classification
 
 SETTLE_S = 3.0
@@ -235,6 +240,51 @@ def test_three_skipped_calls_in_a_row_that_only_turned_the_wheel_stop_upgrading(
         "3 calls in a row turned the wheel and tapped no wall (last: the view is not ok)"
     )
     assert logs.text.count("upgrade_stopped") == 1
+
+
+NO_BUTTON = UpgradeResult(
+    UpgradeStatus.SKIPPED,
+    reason="wall w2 showed no elixir button",
+    taps=(*ZOOMED, "wall", "deselect", "wall", "deselect"),
+    no_button=True,
+)
+
+
+def test_a_wall_without_a_button_goes_on_after_a_growing_wait_and_stops_the_third_time(
+    window_config, logs
+):
+    rig = Harness(cfg(window_config), Calls(NO_BUTTON))
+    rig.tick(100.0)
+    # Back home with the wall deselected: upgrading goes on, after NO_BUTTON_BACKOFF_S.
+    assert (rig.upgrader.stopped, rig.upgrader.no_button_calls) == (None, 1)
+    assert "event=upgrade_no_button_backoff calls=1 wait_s=600" in logs.text
+    rig.refill()
+    assert rig.upgrader.not_now(rig.ctx(100.0 + NO_BUTTON_BACKOFF_S - 1)) == "no_button_backoff"
+    rig.tick(100.0 + NO_BUTTON_BACKOFF_S)
+    assert (len(rig.calls.devices), rig.upgrader.no_button_calls) == (2, 2)
+    second = rig.upgrader.started[-1]
+    rig.refill()
+    assert rig.upgrader.not_now(rig.ctx(second + 2 * NO_BUTTON_BACKOFF_S - 1)) is not None
+    rig.tick(second + 2 * NO_BUTTON_BACKOFF_S)
+    assert len(rig.calls.devices) == 3
+    assert rig.upgrader.stopped == f"{MAX_NO_BUTTON_CALLS} calls in a row found no upgrade button"
+
+
+def test_a_call_that_tapped_an_upgrade_button_ends_the_backoff(window_config):
+    paid = UpgradeResult(UpgradeStatus.DONE, price=1, spent=1, taps=PAID, no_button=True)
+    rig = Harness(cfg(window_config), Calls(NO_BUTTON, paid, NO_BUTTON))
+    for now in (100.0, 100.0 + NO_BUTTON_BACKOFF_S, 200.0 + NO_BUTTON_BACKOFF_S):
+        rig.refill()
+        rig.tick(now)
+    assert len(rig.calls.devices) == 3
+    assert (rig.upgrader.stopped, rig.upgrader.no_button_calls) == (None, 1)
+
+
+def test_a_wall_left_selected_still_stops_upgrading(window_config):
+    left = replace(NO_BUTTON, status=UpgradeStatus.NOT_HOME)
+    rig = Harness(cfg(window_config), Calls(left))
+    rig.tick(100.0)
+    assert rig.upgrader.stopped.startswith("upgrade status not_home")
 
 
 def test_a_skipped_call_goes_on_and_the_village_is_verified(window_config):
