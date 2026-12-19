@@ -12,8 +12,9 @@ from collections.abc import Callable
 from pathlib import Path
 
 from cocbot.config import Config, GameConfig
-from cocbot.errors import GameError, GameLaunchTimeout
+from cocbot.errors import GameError, GameLaunchTimeout, WindowMinimized
 from cocbot.proc import Runner, run_command
+from cocbot.session_lock import LockState
 from cocbot.win32 import Win32Api, WindowApi
 from cocbot.window import CLASS_PREFIX, GameWindow, WindowDevice
 
@@ -73,25 +74,39 @@ class WindowGame:
         """Whether the game window is usable: it exists and is not minimized.
 
         The window does not have to be the active one. A minimized window is restored
-        here without activating it; only when that fails is the game reported as lost.
+        here without activating it. When that fails ``WindowMinimized`` is raised: the
+        game is not lost (a restart would bring the window back minimized), the window
+        has to be restored first, and until then nothing may be sent to it.
         """
         hwnd = self._window.find()
         if hwnd is None:
             return False
-        api = self._window.api
-        if api.is_minimized(hwnd):
-            log.info("the game window is minimized: restoring it without activating it")
-            self._window.restore(hwnd)
-        return not api.is_minimized(hwnd)
+        if self._window.api.is_minimized(hwnd) and not self._window.restore(hwnd):
+            if self._window.api.is_minimized(hwnd):
+                raise WindowMinimized(
+                    "the game window is minimized and cannot be restored without "
+                    "activating it; restore it by hand (not with the focus)"
+                )
+        return True
+
+    @property
+    def window_restores(self) -> int:
+        """How often a minimized game window was brought back so far."""
+        return self._window.restores
 
     def launch(self) -> None:
         """Make the game window exist and usable, starting the game when needed. Idempotent.
 
-        The window is not resized here: the next device operation does that.
+        The window is not resized here: the next device operation does that. A window
+        that comes up minimized (Google Play Games keeps the state of the window it
+        reuses) is restored without activating it, and checked once more after a moment.
         """
         hwnd = self._window.find()
         if hwnd is not None:
+            minimized = self._window.api.is_minimized(hwnd)
             self._window.restore(hwnd)
+            if minimized:
+                self._restore_again(hwnd)
             return
         argv = [str(self._launcher_path), LAUNCH_URI.format(package=self.package)]
         result = self._runner(argv, self._command_timeout_s)
@@ -107,6 +122,7 @@ class WindowGame:
         while True:
             hwnd = self._window.find()
             if hwnd is not None and self._window.restore(hwnd):
+                self._restore_again(hwnd)
                 return
             if self._clock() >= deadline:
                 state = "is not usable" if hwnd is not None else "did not appear"
@@ -115,6 +131,15 @@ class WindowGame:
                     f"{self._window.title_prefix!r}) {state} within {timeout_s:g} s"
                 )
             self._sleep(self._poll_interval_s)
+
+    def _restore_again(self, hwnd: int) -> None:
+        """Restore the window once more if it went (back) to minimized after a moment."""
+        self._sleep(self._poll_interval_s)
+        if self._window.api.is_minimized(hwnd) and not self._window.restore(hwnd):
+            if self._window.api.is_minimized(hwnd):
+                raise WindowMinimized(
+                    "the game window came up minimized and cannot be restored without activating it"
+                )
 
     def force_stop(self) -> None:
         """Close the game window and wait until it is gone."""
@@ -169,6 +194,10 @@ class WindowSession:
     def stop(self) -> None:
         """Close the game window. Google Play Games itself keeps running."""
         self.game.force_stop()
+
+    def lock_state(self) -> LockState:
+        """Whether the Windows session is locked; the supervisor pauses while it is."""
+        return self._window.api.lock_state()
 
     def connect(self) -> WindowDevice:
         """Return a device for the existing game window. Never launches anything."""

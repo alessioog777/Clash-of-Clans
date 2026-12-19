@@ -41,9 +41,9 @@ def verify_payment(
     free: int,
     price: int,
     taken: int,
-) -> tuple[UpgradeStatus, str]:
-    """``done`` when the counter dropped by exactly ``price`` and the free builders by
-    ``taken`` within ``verify_s``; else why not."""
+) -> tuple[UpgradeStatus, str, int | None]:
+    """``done`` and the free builders read when the counter dropped by exactly ``price``
+    and the free builders by ``taken`` within ``verify_s``; else why not (and None)."""
 
     def paid(frame: Frame, screen: Screen) -> tuple[int | None, int | None]:
         builders = read_builders(frame, screen)
@@ -62,7 +62,8 @@ def verify_payment(
             log.warning(format_event("menu_after_confirm", screen=screen.value))
             if capture is not None:
                 capture(frame, "menu_after_confirm")
-            return UpgradeStatus.STOP_SUPERVISED, f"after the confirm the screen is {screen.value}"
+            why = f"after the confirm the screen is {screen.value}"
+            return UpgradeStatus.STOP_SUPERVISED, why, None
         first = paid(frame, screen)
         sleep(LOOK_S)
         frame = tapper.shot()
@@ -80,6 +81,6 @@ def verify_payment(
                     **{resource: value},
                 )
             )  # fmt: skip
-            return UpgradeStatus.DONE, ""
+            return UpgradeStatus.DONE, "", builders
         seen = f"{resource} dropped by {held - value}, free builders {free} -> {builders}"
-    return UpgradeStatus.UNVERIFIED, seen
+    return UpgradeStatus.UNVERIFIED, seen, None

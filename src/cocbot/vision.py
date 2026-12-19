@@ -45,7 +45,7 @@ class Anchor:
     """One piece of evidence for a screen: a template or a colour inside ``region``.
 
     A template anchor scores the best normalised correlation of ``template`` and of every
-    entry of ``alternatives`` (the same element in another language). With ``max_diff`` a
+    entry of ``alternatives`` (the same element in another size or look). With ``max_diff`` a
     template whose mean absolute difference to the frame at the best location is larger
     scores 0.0: correlation alone also accepts a dimmed copy. A colour anchor
     (``color`` set, ``template`` None) scores the share of region pixels whose every
@@ -234,6 +234,10 @@ class ScreenClassifier:
     def has_definitions(self) -> bool:
         """False when no screen is defined, i.e. every frame is classified as unknown."""
         return bool(self._definitions)
+
+    def defines(self, screen: Screen) -> bool:
+        """Whether ``screen`` has a definition; one without is never recognised."""
+        return any(definition.screen is screen for definition in self._definitions)
 
     def _score(self, frame: Frame, definition: ScreenDefinition) -> ScreenScore:
         anchor_scores: list[tuple[str, float]] = []

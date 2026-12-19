@@ -63,15 +63,19 @@ def shipped_attack_layout() -> AttackLayout:
 
 
 class QuickClassifier:
-    """The shipped classifier with a memory keyed on every 16th pixel: the model shows
+    """The shipped classifier with the stand-in battle screens (``frames.rig_classifier``)
+    and a memory keyed on every 16th pixel: the model shows
     the same few frames thousands of times (the stamp of the troop bar is not on that
     grid, so it does not make a new frame)."""
 
     def __init__(self) -> None:
-        self._inner = frames.shipped_classifier()
+        self._inner = frames.rig_classifier()
         self._seen: dict[bytes, Classification] = {}
         self._shown: dict[tuple[bytes, frozenset[Screen]], bool] = {}
         self.has_definitions = True
+
+    def defines(self, screen: Screen) -> bool:
+        return self._inner.defines(screen)
 
     def classify(self, frame: Frame) -> Classification:
         key = frame[::16, ::16].tobytes()
@@ -126,7 +130,7 @@ def _enemy(enemy: str, label: str, view: int) -> Frame:
         blank = frames.texture(int(enemy[1:]) + 200)
         box = Region(0, 560, 200, 70)
         frame[box.y : box.y + box.h, box.x : box.x + box.w] = box.crop(blank)
-        frames.put(frame, frames.template("battle/surrender_de.png"), battle_frames.SURRENDER_AT)
+        frames.put(frame, frames.data(battle_frames.SURRENDER), battle_frames.SURRENDER_AT)
     else:
         frame = frames.enemy_frame(int(enemy[1:]), strips, battle=label == "battle")
     frame[VIEW.y : VIEW.y + VIEW.h, VIEW.x : VIEW.x + VIEW.w] = VIEW.crop(
@@ -146,10 +150,10 @@ def _stamped(enemy: str, label: str, view: int, serial: int) -> Frame:
 @cache
 def _popup(enemy: str, label: str, view: int, end: bool) -> Frame:
     frame = battle_frames.dimmed(_enemy(enemy, label, view))
-    banner = "battle/reward_banner_end_de.png" if end else "battle/reward_banner_de.png"
+    banner = battle_frames.BANNER_END if end else battle_frames.BANNER
     frames.put(
         frame,
-        frames.template(banner),
+        frames.data(banner),
         battle_frames.BANNER_END_AT if end else battle_frames.BANNER_AT,
     )
     return frame
@@ -358,7 +362,8 @@ class AttackSim(GameSim):
         elif state == "notification":
             self._button(point, "notification_close", "village")
         elif state == "star_bonus":
-            self._button(point, "star_bonus_claim", "village")
+            # As in the game (captures/en/star): "Claim" opens the star bonus chest.
+            self._button(point, "star_bonus_claim", "chest")
         elif state == "news":
             if not contains(Region(frames.POPUP_X_AT.x, frames.POPUP_X_AT.y, 34, 36), point):
                 self.bad.append(("news", state, point))

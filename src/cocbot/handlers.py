@@ -8,6 +8,7 @@ from typing import Protocol
 
 from cocbot.config import Config
 from cocbot.device import Device, require_swipe, require_wheel, sends_input
+from cocbot.farm_config import STORAGE_NAMES
 from cocbot.geometry import Frame, Point, require_point
 from cocbot.state import Screen
 from cocbot.supervisor import (
@@ -162,6 +163,15 @@ def handle_village_without_layout(ctx: TickContext) -> None:
     log.debug(format_event("village_idle", age_s=ctx.state.screen_age(ctx.now)))
 
 
+def needed_counters(config: Config, *, farm: bool, upgrade: bool) -> tuple[str, ...]:
+    """The counters a routine of this run waits for: the farm the storages with a
+    configured capacity, the upgrade gold. ``hud_zoom.HudZoom`` zooms out for them."""
+    names = [n for n in STORAGE_NAMES if farm and config.farm.capacity(n) > 0]
+    if upgrade and "gold" not in names:
+        names.insert(0, "gold")
+    return tuple(names)
+
+
 def build_registry(
     config: Config,
     classifier: ScreenClassifier,
@@ -191,7 +201,8 @@ def build_registry(
     layout = load_village_layout(config.village.layout_file, templates_dir, config.size)
     village: Handler = handle_village_without_layout
     if layout is not None:
-        village = VillageRoutine(config.village, layout, classifier, sleep=sleep).run
+        needed = needed_counters(config, farm=farm is not None, upgrade=upgrade is not None)
+        village = VillageRoutine(config.village, layout, classifier, sleep=sleep, needed=needed).run
     if upgrade is not None:
         village = upgrade.wrap(village)
         registry.register(Screen.UPGRADE_DIALOG, upgrade.handle_dialog)

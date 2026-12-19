@@ -242,7 +242,7 @@ def test_an_empty_strip_reads_none(digits):
     assert read(np.full((24, 150, 3), 255, np.uint8), digits, "gold") is None
 
 
-@pytest.mark.parametrize("tint", [(255, 255), (255, 255, 100), (255, 255, 256), (1.0, 255, 255)])
+@pytest.mark.parametrize("tint", [(255, 255), (255, 255, 90), (255, 255, 256), (1.0, 255, 255)])
 def test_an_invalid_tint_is_rejected(digits, tint):
     with pytest.raises(VisionError, match="tint"):
         read_left_number(frames.loot_strip("gold_53853_e4"), digits, tint=tint)
@@ -306,3 +306,15 @@ def test_confirm_takes_a_value_two_reads_agree_on():
 
 def test_format_loot():
     assert format_loot(Loot(1, None, 3)) == "gold=1 elixir=unknown dark_elixir=3"
+    assert format_loot(Loot(1, 2, 3, boosted=True)) == (
+        "gold=1 elixir=2 dark_elixir=3 loot_event=yes"
+    )
+
+
+def test_boosted_is_no_value_and_sticks_while_confirming():
+    boosted = Loot(1, 2, 3, boosted=True)
+    assert boosted == Loot(1, 2, 3) and boosted.complete and not Loot(1, 2, None).complete
+    assert confirm(None, boosted, Loot()).boosted
+    assert confirm(Loot(1, 2, 3), Loot(1, 2, 3), Loot(boosted=True)) == Loot(1, 2, 3)
+    assert confirm(Loot(1, 2, 3), Loot(1, 2, 3), Loot(boosted=True)).boosted
+    assert not confirm(Loot(1, 2, 3), Loot(1, 2, 3), Loot()).boosted

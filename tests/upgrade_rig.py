@@ -11,6 +11,11 @@ would be in and changes state on the taps and wheel turns the game would react t
 whole call of the routine runs without the game. Any zoom above 0 shows a village
 without the probes (another texture for each step).
 
+The bars were recorded in the German game; their banner ("Mauer (Level 10)") is covered
+with the English one of ``captures/en`` e07 (``banner_e07``: "Wall (Level 10)" over the
+map, a gold bubble on its last letters as recorded), at the place of the old banner. The
+dialog crops (e08: wall, e03: archer tower) are English.
+
 The gold and elixir values are written into the last pixels of a frame (``read_storage``
 reads them back): no two committed counter strips differ by a wall's price. The elixir
 button of the bar leads to ``elixir_dialog``: the recorded dialog with a synthetic drop
@@ -83,7 +88,7 @@ def read_gold(frame: Frame) -> int | None:
 
 
 # Bars of a selected wall, and where their banner sits inside the bar crop.
-WALL_BARS = ("bar_s5x10", "bar_zr")
+WALL_BARS = ("bar_s5x10", "bar_zr", "bar_live12")
 BANNER_IN_BAR = Point(190, 3)
 
 
@@ -342,6 +347,7 @@ def make(
     cost_cap: int | None = 1_500_000,
     storage_reader=read_storage,
     resource: str | None = None,
+    free_builders: int | None = None,
 ) -> Upgrade:
     files = load_upgrade_files(config)
     return Upgrade(
@@ -359,4 +365,5 @@ def make(
         wall=wall,
         capture=lambda frame, label: game.actions.append(("capture", label)),
         resource=resource,
+        free_builders=free_builders,
     )

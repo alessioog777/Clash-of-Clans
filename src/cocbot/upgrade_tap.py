@@ -27,6 +27,7 @@ from cocbot.geometry import Frame, Point
 from cocbot.handlers import TapLimiter
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
+from cocbot.upgrade_bar_price import bar_price
 from cocbot.upgrade_layout import (
     CONFIRM_AREA,
     CONFIRM_POINT,
@@ -38,7 +39,7 @@ from cocbot.upgrade_layout import (
     check_point,
     map_point_problem,
 )
-from cocbot.upgrade_view import ViewFit, is_grass, view_fit
+from cocbot.upgrade_view import ViewFit, is_grass, view_fit, view_kept
 from cocbot.upgrade_vision import (
     GEM_LIMIT,
     BarButton,
@@ -127,6 +128,8 @@ class UpgradeTapper:
         # True once the confirm was sent: it is never sent again in this call.
         self.committed = False
         self._fit: tuple[Frame, ViewFit] | None = None
+        # The view of the last wall tap: selecting a wall does not move the camera.
+        self._wall_view: ViewFit | None = None
 
     # -- looking ---------------------------------------------------------------------
 
@@ -141,6 +144,20 @@ class UpgradeTapper:
         if self._fit is None or self._fit[0] is not frame:
             self._fit = (frame, view_fit(frame, self._layout.view_probes))
         return self._fit[1]
+
+    def _home_on_view(self, frame: Frame, selected: str) -> tuple[str, ViewFit]:
+        """``home`` with the view, and the view found. While a wall of this call is
+        selected, a view not found again (snow over a probe, live 19.12.) is the wall
+        tap's view when both probes still stand where it found them (``view_kept``)."""
+        why = self.home(frame, selected=selected, view=False)
+        fit = self.view(frame)
+        if why or fit.ok:
+            return why, fit
+        kept = self._wall_view
+        if kept is not None and view_kept(frame, self._layout.view_probes, kept):
+            log.info(format_event("upgrade_view_kept", scale=kept.scale))
+            return "", kept
+        return fit.reason, fit
 
     def home(self, frame: Frame, *, selected: str, view: bool = True) -> str:
         """ "" when ``frame`` is the lit village (with ``view``: the zoomed-out village the
@@ -275,7 +292,10 @@ class UpgradeTapper:
         point, why = self._mapped(f"wall {name}", reference, (first, second))
         if why:
             return self._withheld("wall", why)
-        return self._send("wall", name, point, Screen.VILLAGE)
+        outcome = self._send("wall", name, point, Screen.VILLAGE)
+        if outcome.sent:
+            self._wall_view = second
+        return outcome
 
     def _button(
         self, frame: Frame, resource: str, others: tuple[str, ...]
@@ -283,14 +303,27 @@ class UpgradeTapper:
         """The eligible button of ``resource``, or None, why not, whether the plain bar of
         the wall was seen without any eligible button of it, and whether it showed one of
         ``others``."""
-        why = self.home(frame, selected=WALL)
+        why, _ = self._home_on_view(frame, WALL)
         if why:
             return None, why, False, False
         buttons = find_bar_buttons(frame)
         button, why = eligible_button(frame, resource, buttons)
-        none = button is None and not any(b.eligible_for(resource) for b in buttons)
-        other = any(b.eligible_for(name) for b in buttons for name in others)
+        if button is not None and not self._affordable(frame, button):
+            price = bar_price(frame, button.centre)
+            button, why = None, f"the bar price {price} is over the cost cap {self._cost_cap}"
+        none = button is None and not any(
+            b.eligible_for(resource) and self._affordable(frame, b) for b in buttons
+        )
+        other = any(
+            b.eligible_for(name) and self._affordable(frame, b) for b in buttons for name in others
+        )
         return button, why, none, other
+
+    def _affordable(self, frame: Frame, button: BarButton) -> bool:
+        """The bar's price of ``button`` is not read over the cost cap (an unread price
+        is left to the dialog's checks)."""
+        price = bar_price(frame, button.centre)
+        return price is None or price <= self._cost_cap
 
     def upgrade_button(self, resource: str, others: tuple[str, ...] = ()) -> Outcome:
         """Tap the one beige "Upgrade" button that pays with ``resource`` (gold: the
@@ -315,6 +348,8 @@ class UpgradeTapper:
         if body_color(frame, second.centre) != "beige":
             return self._withheld("upgrade_button", "the button is not beige")
         point = check_point("upgrade_button", second.centre)
+        price = bar_price(frame, second.centre)
+        log.info(format_event("upgrade_bar_button", resource=resource, price=price or "-"))
         return self._send("upgrade_button", resource, point, Screen.VILLAGE)
 
     def confirm(self, price: int, storage: int, resource: str) -> Outcome:
@@ -354,17 +389,22 @@ class UpgradeTapper:
             return self._withheld("dialog_close", why)
         return self._send("dialog_close", "x", point, Screen.UPGRADE_DIALOG)
 
+    def _deselect_look(self, selected: str) -> tuple[Frame, str, ViewFit]:
+        frame = self.shot()
+        why, fit = self._home_on_view(frame, selected)
+        return frame, why, fit
+
     def deselect(self, *, selected: str = WALL) -> Outcome:
         """Tap the grass point of the layout, mapped onto the view, while a wall (``ANY``:
         any building) is selected; the mapped point must show grass on both looks."""
         reference = check_point("deselect", self._layout.deselect)
-        frame, why, first = self._look(selected)
+        frame, why, first = self._deselect_look(selected)
         if not why:
             grass = is_grass(frame, first.map(reference))
             why = "" if grass.ok else grass.reason
         if why:
             return Outcome(False, why)
-        frame, why, second = self._look(selected)
+        frame, why, second = self._deselect_look(selected)
         point = reference
         if not why:
             point, why = self._mapped("deselect", reference, (first, second))

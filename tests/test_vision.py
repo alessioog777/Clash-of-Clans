@@ -199,6 +199,13 @@ def test_has_definitions(definitions):
     assert ScreenClassifier([]).has_definitions is False
 
 
+def test_defines_names_only_screens_with_a_definition(definitions):
+    classifier = ScreenClassifier(definitions)
+    for screen in Screen:
+        assert classifier.defines(screen) is any(d.screen is screen for d in definitions)
+    assert ScreenClassifier([]).defines(Screen.VILLAGE) is False
+
+
 def test_empty_definitions_are_unknown_with_score_zero(background):
     result = ScreenClassifier([]).classify(background)
     assert result.screen is Screen.UNKNOWN

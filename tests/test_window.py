@@ -18,12 +18,14 @@ from cocbot.errors import (
     InputError,
     ScreenshotError,
     WindowError,
+    WindowMinimized,
     WindowNotFound,
     WrongResolutionError,
 )
 from cocbot.geometry import Point, Size
 from cocbot.window import (
     CLASS_PREFIX,
+    RESTORED_SETTLE_S,
     SWIPE_END_HOLD_S,
     TAP_HOLD_S,
     TAP_SETTLE_S,
@@ -104,7 +106,7 @@ def test_restore_of_a_minimized_window_takes_one_step(window_config, clock):
     api, window, _ = build(window_config, clock, FakeWindow(minimized=True))
     assert window.restore(HWND) is True
     assert api.count("show_no_activate") == 1
-    assert clock.sleeps == [0.5]
+    assert clock.sleeps == [0.5, RESTORED_SETTLE_S]
 
 
 def test_restore_of_a_minimized_maximized_window_takes_two_steps(window_config, clock):
@@ -151,7 +153,7 @@ def test_prepare_un_maximizes_and_then_checks_the_size(window_config, clock):
 def test_prepare_fails_when_the_window_stays_minimized(window_config, clock):
     api, window, _ = build(window_config, clock, FakeWindow(minimized=True))
     api.restore_ignored = True
-    with pytest.raises(WindowError, match="stays minimized or maximized"):
+    with pytest.raises(WindowMinimized, match="minimized and cannot be restored"):
         window.prepare()
     assert api.count("resize_client") == 0
 

@@ -67,6 +67,8 @@ FULL = {
     "archer": 5,
     "rage_spell": 1,
 }
+# What the attack routine taps before the battle is over.
+MAP_KINDS = frozenset({"zoom", "card", "deploy", "spell", "ability", "end_battle"})
 SW = [Point(271, 464), Point(183, 398), Point(227, 431), Point(315, 497), Point(358, 529)]
 
 
@@ -149,7 +151,7 @@ def test_without_a_proven_zoom_the_battle_is_ended_for_free(cfg, sim, clock):
     assert_free_end(sim, result)
     assert "not known to be zoomed out" in result.reason
     assert sim.map_taps == [] and not result.committed
-    assert [w[2] for w in sim.wheels] == [1, -6, -2, -2]
+    assert [w[2] for w in sim.wheels] == [1, -6, -2, -2, -2, -2, -2]
 
 
 def test_a_view_that_never_rests_ends_the_battle_for_free(cfg, sim, clock):
@@ -325,8 +327,8 @@ def test_a_slow_troop_bar_is_waited_for(cfg, sim, clock):
         (["chest"], ["go_home", "chest_continue"]),
         (["notification"], ["go_home", "notification_close"]),
         (["news", "chest"], ["go_home", "chest_continue"]),
-        # The battle that wins the fifth star: the bonus is claimed, then the chest opens.
-        (["star_bonus", "chest"], ["go_home", "star_bonus_claim", "chest_continue"]),
+        # The battle that wins the fifth star: the bonus is claimed, which opens the chest.
+        (["star_bonus"], ["go_home", "star_bonus_claim", "chest_continue"]),
     ],
 )
 def test_what_the_game_shows_after_a_battle_is_closed(cfg, sim, clock, homecoming, pressed):
@@ -335,6 +337,28 @@ def test_what_the_game_shows_after_a_battle_is_closed(cfg, sim, clock, homecomin
     assert result.status is AttackStatus.DONE
     assert_home_after_battle(sim, result)
     assert sim.pressed[-len(pressed) :] == pressed
+
+
+def test_the_way_home_through_the_star_bonus(cfg, sim, clock, logs):
+    # Live 19.12.: result, "Return Home", clouds, "Star Bonus received!" (English
+    # crops), "Claim", the chest tapped open, "Continue", the village.
+    sim.homecoming = ["star_bonus"]
+    result = make(cfg, sim, clock).run(0, accept)
+    assert result.status is AttackStatus.DONE
+    assert_home_after_battle(sim, result)
+    after = [(tap.kind, tap.screen) for tap in result.taps if tap.kind not in MAP_KINDS]
+    assert after == [
+        ("go_home", Screen.BATTLE_RESULT),
+        ("star_bonus_claim", Screen.STAR_BONUS),
+        *[("chest", Screen.BONUS_CHEST)] * sim.chest_needed,
+        ("chest_continue", Screen.CHEST_REWARD),
+    ]
+    claim = next(tap for tap in result.taps if tap.kind == "star_bonus_claim")
+    assert claim.point == Point(600, 590)
+    assert sim.pressed[-3:] == ["go_home", "star_bonus_claim", "chest_continue"]
+    assert events(logs, "attack_result") == [
+        "event=attack_result stars=3 percent=100 gold=535150 elixir=513161 dark_elixir=3934"
+    ]
 
 
 def test_a_chest_that_does_not_open_is_left_after_the_budget(cfg, sim, clock):

@@ -126,6 +126,7 @@ class MenuUpgrade:
         self._snapshot: MenuSnapshot | None = None
         self._price: int | None = None
         self._spent = 0
+        self._builders: int | None = None
         self._error = False
 
     # -- the call --------------------------------------------------------------------
@@ -145,9 +146,11 @@ class MenuUpgrade:
             status, reason = self._finish(status, reason)
         # Aborted at home (else not_home) with nothing bought or confirmed: a free abort.
         free = status is UpgradeStatus.ABORTED and not self._error and not self._spent
-        return self._result(status, reason, free)
+        return self.result(status, reason, free)
 
-    def _result(self, status: UpgradeStatus, reason: str, free: bool) -> MenuResult:
+    def result(self, status: UpgradeStatus, reason: str, free: bool = False) -> MenuResult:
+        """The result of this call as it stands (also for one a locked session ended);
+        ``free``: an abort at home that may be tried again later."""
         taps = tuple(f"menu_{r.kind.removeprefix('menu_')}" for r in self.tapper.taps)
         taps += tuple(f"menu_{r.kind}" for r in self.home.tapper.taps)
         snap, decision = self._snapshot, self._decision
@@ -161,6 +164,7 @@ class MenuUpgrade:
             resource=(decision.pay or plan.resource) if plan and decision else None,
             price=self._price,
             spent=self._spent,
+            builders=self._builders,
             reason=reason,
             taps=taps,
             complete=self._listing.complete if self._listing else None,
@@ -433,14 +437,14 @@ class MenuUpgrade:
         if not outcome.sent:
             return UpgradeStatus.ABORTED, f"the confirm was withheld: {outcome.why}"
         log.info(format_event("menu_confirmed", item=row.name_id, price=price, resource=resource))
-        status, why = verify_payment(
+        status, why, builders = verify_payment(
             self.tapper, self._read_hud, self._read_builders, self._sleep, self._clock,
             self._verify_s, self._capture,
             resource=resource, held=held, free=before.builders[0], price=price,
             taken=int(kind != "wall"),
         )  # fmt: skip
         if status is UpgradeStatus.DONE:
-            self._spent = price
+            self._spent, self._builders = price, builders
         return status, why
 
     # -- M9 .. M10 -------------------------------------------------------------------

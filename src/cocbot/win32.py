@@ -14,6 +14,12 @@ import numpy as np
 
 from cocbot.errors import ScreenshotError, WindowError
 from cocbot.geometry import Frame, Point, Size
+from cocbot.session_lock import (
+    WTS_SESSIONSTATE_LOCK,
+    WTS_SESSIONSTATE_UNLOCK,
+    LockState,
+    lock_state_from,
+)
 
 SURFACE_CLASS = "subWin"
 _CLASS_NAME_CHARS = 256
@@ -34,6 +40,13 @@ _WM_MOUSEWHEEL = 0x020A
 WHEEL_DELTA = 120
 _MK_LBUTTON = 0x0001
 _PROCESS_PER_MONITOR_DPI_AWARE = 2
+# Session lock detection, see ``cocbot.session_lock``.
+_DESKTOP_READOBJECTS = 0x0001
+_DESKTOP_SWITCHDESKTOP = 0x0100
+_UOI_NAME = 2
+_DESKTOP_NAME_CHARS = 256
+_WTS_CURRENT_SESSION = 0xFFFFFFFF
+_WTS_SESSION_INFO_EX = 25
 
 
 class WindowApi(Protocol):
@@ -64,6 +77,35 @@ class WindowApi(Protocol):
     def mouse_wheel(self, hwnd: int, point: Point, delta: int) -> None: ...
 
     def close(self, hwnd: int) -> None: ...
+
+    def lock_state(self) -> LockState: ...
+
+
+class _WtsInfoExLevel1(ctypes.Structure):
+    _fields_ = [
+        ("SessionId", wintypes.ULONG),
+        ("SessionState", ctypes.c_int),
+        ("SessionFlags", wintypes.LONG),
+        ("WinStationName", wintypes.WCHAR * 33),
+        ("UserName", wintypes.WCHAR * 21),
+        ("DomainName", wintypes.WCHAR * 18),
+        ("LogonTime", ctypes.c_longlong),
+        ("ConnectTime", ctypes.c_longlong),
+        ("DisconnectTime", ctypes.c_longlong),
+        ("LastInputTime", ctypes.c_longlong),
+        ("CurrentTime", ctypes.c_longlong),
+        ("IncomingBytes", wintypes.DWORD),
+        ("OutgoingBytes", wintypes.DWORD),
+        ("IncomingFrames", wintypes.DWORD),
+        ("OutgoingFrames", wintypes.DWORD),
+        ("IncomingCompressedBytes", wintypes.DWORD),
+        ("OutgoingCompressedBytes", wintypes.DWORD),
+    ]
+
+
+class _WtsInfoEx(ctypes.Structure):
+    # The union of WTSINFOEXW has this one member; its 64-bit fields align it to 8 bytes.
+    _fields_ = [("Level", wintypes.DWORD), ("Data", _WtsInfoExLevel1)]
 
 
 class _BitmapInfoHeader(ctypes.Structure):
@@ -112,6 +154,11 @@ class Win32Api:
             raise WindowError("the window backend needs Windows")
         self._user32 = ctypes.WinDLL("user32", use_last_error=True)
         self._gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
+        try:
+            self._wtsapi32 = ctypes.WinDLL("wtsapi32", use_last_error=True)
+        except OSError:
+            # Only the second opinion of the lock check is lost.
+            self._wtsapi32 = None
         self._enum_proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
         try:
             # A second call in the same process is refused, which is harmless: what counts
@@ -162,6 +209,12 @@ class Win32Api:
             "PrintWindow": (w.BOOL, [w.HWND, w.HDC, w.UINT]),
             "PostMessageW": (w.BOOL, [w.HWND, w.UINT, w.WPARAM, w.LPARAM]),
             "ClientToScreen": (w.BOOL, [w.HWND, ctypes.POINTER(w.POINT)]),
+            "OpenInputDesktop": (w.HANDLE, [w.DWORD, w.BOOL, w.DWORD]),
+            "GetUserObjectInformationW": (
+                w.BOOL,
+                [w.HANDLE, ctypes.c_int, w.LPWSTR, w.DWORD, ctypes.POINTER(w.DWORD)],
+            ),
+            "CloseDesktop": (w.BOOL, [w.HANDLE]),
         }
         gdi32 = {
             "CreateCompatibleDC": (w.HDC, [w.HDC]),
@@ -182,7 +235,23 @@ class Win32Api:
                 ],
             ),
         }
-        for library, functions in ((self._user32, user32), (self._gdi32, gdi32)):
+        wtsapi32 = {
+            "WTSQuerySessionInformationW": (
+                w.BOOL,
+                [
+                    w.HANDLE,
+                    w.DWORD,
+                    ctypes.c_int,
+                    ctypes.POINTER(ctypes.c_void_p),
+                    ctypes.POINTER(w.DWORD),
+                ],
+            ),
+            "WTSFreeMemory": (None, [ctypes.c_void_p]),
+        }
+        libraries = [(self._user32, user32), (self._gdi32, gdi32)]
+        if self._wtsapi32 is not None:
+            libraries.append((self._wtsapi32, wtsapi32))
+        for library, functions in libraries:
             for name, (restype, argtypes) in functions.items():
                 function = getattr(library, name)
                 function.restype = restype
@@ -340,3 +409,68 @@ class Win32Api:
     def close(self, hwnd: int) -> None:
         """Ask the window to close, as its close button does."""
         self._post(hwnd, _WM_CLOSE, 0, 0)
+
+    def lock_state(self) -> LockState:
+        """Whether the Windows session is locked; never raises (see ``lock_state_from``).
+
+        While it is locked the game ignores posted input although ``PrintWindow`` still
+        returns frames, so this is the only way to tell.
+        """
+        opened, desktop = self._input_desktop()
+        flags = None if opened and desktop is not None else self._wts_session_flags()
+        return lock_state_from(opened, desktop, flags)
+
+    def _input_desktop(self) -> tuple[bool, str | None]:
+        """Whether the input desktop can be opened, and its name when it can be read."""
+        user32 = self._user32
+        try:
+            handle = user32.OpenInputDesktop(
+                0, False, _DESKTOP_READOBJECTS | _DESKTOP_SWITCHDESKTOP
+            )
+        except OSError:
+            return False, None
+        if not handle:
+            return False, None
+        try:
+            name = ctypes.create_unicode_buffer(_DESKTOP_NAME_CHARS)
+            needed = wintypes.DWORD(0)
+            size = ctypes.sizeof(name)
+            if not user32.GetUserObjectInformationW(
+                handle, _UOI_NAME, name, size, ctypes.byref(needed)
+            ):
+                return True, None
+            return True, name.value
+        except OSError:
+            return True, None
+        finally:
+            user32.CloseDesktop(handle)
+
+    def _wts_session_flags(self) -> int | None:
+        """``SessionFlags`` of this session (0 locked, 1 unlocked); None when unknown."""
+        wts = self._wtsapi32
+        if wts is None:
+            return None
+        buffer = ctypes.c_void_p()
+        returned = wintypes.DWORD(0)
+        try:
+            if not wts.WTSQuerySessionInformationW(
+                None,
+                _WTS_CURRENT_SESSION,
+                _WTS_SESSION_INFO_EX,
+                ctypes.byref(buffer),
+                ctypes.byref(returned),
+            ):
+                return None
+        except OSError:
+            return None
+        try:
+            if not buffer.value or returned.value < ctypes.sizeof(_WtsInfoEx):
+                return None
+            info = _WtsInfoEx.from_address(buffer.value)
+            if info.Level != 1:
+                return None
+            flags = int(info.Data.SessionFlags)
+            return flags if flags in (WTS_SESSIONSTATE_LOCK, WTS_SESSIONSTATE_UNLOCK) else None
+        finally:
+            if buffer.value:
+                wts.WTSFreeMemory(buffer)

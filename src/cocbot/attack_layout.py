@@ -58,13 +58,23 @@ ZOOM_IN_NOTCHES = 1
 ZOOM_OUT_NOTCHES = -6
 ZOOM_TEST_NOTCHES = -2
 ZOOM_NOTCHES = (ZOOM_IN_NOTCHES, ZOOM_OUT_NOTCHES, ZOOM_TEST_NOTCHES)
-# The part of the map that tells whether the view moved (no HUD, no troop bar), the
-# factor it is shrunk by, and the mean difference of two such pictures (0..255) above
-# which the view has changed. Measured: 2 and less between frames of a resting view
-# during the countdown, 9.5 for a zoom step of 1 %.
+# Test turns after the turn out, at most. A village can arrive zoomed in further than the
+# six notches out take back (the home village was seen ten notches deep): the test turns
+# go on zooming out until one of them does not move the view.
+MAX_ZOOM_TESTS = 5
+# The part of the map that tells whether the view moved (no HUD, no troop bar) and the
+# factor it is shrunk by. The view moved when the median difference of the two pictures
+# (0..255) is above ``ZOOM_MOVED`` or more than ``ZOOM_MOVED_SHARE`` of their blocks
+# differ by more than ``ZOOM_BLOCK_CHANGED``. Measured on a recorded battle
+# (captures/en/zoomatk): a resting view 0.0 and 3 %, one notch 27 and 73 %; a zoom of
+# 0.5 % (a notch is 10 %) still 4.5. The median ignores animated parts of the map (an
+# event decoration, fireworks, a troop in a corner): a third of the map that changes
+# keeps both below the limits, where the mean used before rose to 21.
 ZOOM_PROBES: Mapping[Size, Region] = {Size(1200, 750): Region(280, 60, 720, 500)}
 ZOOM_SHRINK = 4
-ZOOM_MOVED = 5.0
+ZOOM_MOVED = 3.0
+ZOOM_BLOCK_CHANGED = 12.0
+ZOOM_MOVED_SHARE = 0.5
 # The red X of a news or offer window over the village.
 POPUP_CLOSE_AREAS: Mapping[Size, Region] = {Size(1200, 750): Region(640, 40, 500, 320)}
 
@@ -134,11 +144,21 @@ def view_signature(frame: Frame, size: Size) -> np.ndarray | None:
     return blocks.reshape(rows, ZOOM_SHRINK, cols, ZOOM_SHRINK).mean(axis=(1, 3))
 
 
-def view_moved(before: np.ndarray | None, after: np.ndarray | None) -> bool | None:
-    """Whether the view of the map changed between two signatures; None when unknown."""
+def view_change(before: np.ndarray | None, after: np.ndarray | None) -> tuple[float, float] | None:
+    """(median difference, share of changed blocks) of two signatures; None when unknown."""
     if before is None or after is None or before.shape != after.shape:
         return None
-    return float(np.abs(before - after).mean()) > ZOOM_MOVED
+    diff = np.abs(before - after)
+    return float(np.median(diff)), float((diff > ZOOM_BLOCK_CHANGED).mean())
+
+
+def view_moved(before: np.ndarray | None, after: np.ndarray | None) -> bool | None:
+    """Whether the view of the map changed between two signatures; None when unknown."""
+    change = view_change(before, after)
+    if change is None:
+        return None
+    median, share = change
+    return median > ZOOM_MOVED or share > ZOOM_MOVED_SHARE
 
 
 def _check_plan(plan: AttackPlan, battle: BattleLayout, bar: TroopBarLayout, where: Path) -> None:
