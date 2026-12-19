@@ -20,6 +20,7 @@ from cocbot.errors import (
     InstanceNotFound,
     ProtectedInstanceError,
     ScreenshotError,
+    SessionLocked,
     ToolNotFoundError,
     VisionError,
     WatchdogGaveUp,
@@ -27,6 +28,7 @@ from cocbot.errors import (
 )
 from cocbot.game import GameApp
 from cocbot.geometry import Frame
+from cocbot.session_lock import LockState
 from cocbot.state import GameState, Screen
 from cocbot.vision import Classification, ScreenClassifier
 from cocbot.watchdog import Action, Decision, Symptom, Watchdog
@@ -171,8 +173,13 @@ class Supervisor:
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
         dry_run: bool = False,
+        lock_state: Callable[[], LockState] | None = None,
     ) -> None:
         self._config = config
+        # Asks whether the Windows session is locked (window backend); None: never is.
+        self._lock_state = lock_state
+        # When the session was found locked; None while it is not.
+        self.locked_since: float | None = None
         # A dry run only logs what the watchdog would do: nothing is restarted or stopped.
         self._dry_run = dry_run
         self._session = session
@@ -248,6 +255,8 @@ class Supervisor:
     def tick(self) -> Decision:
         """Run one iteration of the loop and return what the watchdog decided."""
         now = self._clock()
+        if self._paused_by_lock(now):
+            return Decision(Action.NONE)
         symptoms: set[Symptom] = set()
         frame: Frame | None = None
         classification: Classification | None = None
@@ -316,6 +325,17 @@ class Supervisor:
         context = TickContext(self._device, self._game, self.state, frame, classification, now)
         try:
             handler(context)
+        except SessionLocked as exc:
+            # The lock came while a routine was on its way: its step ends here, its state
+            # stays, and the screen is looked at afresh after the unlock.
+            log.warning(
+                format_event(
+                    "routine_interrupted",
+                    screen=classification.screen.value,
+                    reason="session_locked",
+                )
+            )
+            self._enter_lock(self._clock(), _error_text(exc))
         except BotError as exc:
             if is_fatal(exc):
                 raise
@@ -324,6 +344,31 @@ class Supervisor:
                     "handler_error", screen=classification.screen.value, error=_error_text(exc)
                 )
             )
+
+    def _paused_by_lock(self, now: float) -> bool:
+        """Whether this tick is skipped because the Windows session is locked.
+
+        While it is locked nothing is captured, sent or restarted, and the watchdog sees
+        no tick, so no symptom ages: its observation starts afresh after the unlock.
+        """
+        state = None if self._lock_state is None else self._lock_state()
+        if state is not None and state.locked:
+            self._enter_lock(now, state.detail)
+            return True
+        if self.locked_since is not None:
+            log.info(format_event("session_unlocked", locked_s=float(now - self.locked_since)))
+            self.locked_since = None
+            # Nothing seen before the lock counts: frame, screen and its age, symptoms.
+            self._last_digest = None
+            self._last_screen = None
+            self.state.screen_since = None
+            self.watchdog.settle(now)
+        return False
+
+    def _enter_lock(self, now: float, detail: str) -> None:
+        if self.locked_since is None:
+            self.locked_since = now
+            log.warning(format_event("session_locked", detail=detail))
 
     def _mirror_counters(self) -> None:
         self.state.consecutive_game_restarts = self.watchdog.game_restarts
@@ -424,9 +469,9 @@ class Supervisor:
     def run(self, max_ticks: int | None = None) -> None:
         """Start up and loop until ``max_ticks`` is reached. Ctrl+C is left to the caller."""
         self.startup()
-        interval = self._config.supervisor.tick_interval_s
+        cfg = self._config.supervisor
         while max_ticks is None or self.ticks < max_ticks:
             self.tick()
             self.ticks += 1
-            self._sleep(interval)
+            self._sleep(cfg.tick_interval_s if self.locked_since is None else cfg.lock_poll_s)
         self.log_stop("max_ticks")

@@ -14,6 +14,7 @@ from pathlib import Path
 from cocbot.config import Config, GameConfig
 from cocbot.errors import GameError, GameLaunchTimeout
 from cocbot.proc import Runner, run_command
+from cocbot.session_lock import LockState
 from cocbot.win32 import Win32Api, WindowApi
 from cocbot.window import CLASS_PREFIX, GameWindow, WindowDevice
 
@@ -169,6 +170,10 @@ class WindowSession:
     def stop(self) -> None:
         """Close the game window. Google Play Games itself keeps running."""
         self.game.force_stop()
+
+    def lock_state(self) -> LockState:
+        """Whether the Windows session is locked; the supervisor pauses while it is."""
+        return self._window.api.lock_state()
 
     def connect(self) -> WindowDevice:
         """Return a device for the existing game window. Never launches anything."""

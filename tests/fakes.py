@@ -9,6 +9,7 @@ import numpy as np
 from cocbot.geometry import Frame, Point, Size
 from cocbot.proc import CommandResult
 from cocbot.screencap import encode_png
+from cocbot.session_lock import LockState
 
 REAL_LIST2_LINE = b"0,LDPlayer,0,0,0,-1,-1,1080,2272,420\r\n"
 
@@ -252,6 +253,9 @@ class FakeWindowApi:
         self.close_ignored = False
         self.resize_ignored = False
         self.restore_ignored = False
+        # The Windows session lock: not recorded in ``calls``, counted in ``lock_checks``.
+        self.locked = False
+        self.lock_checks = 0
         self._captures = 0
         self._hidden_finds: int | None = None
         self._appearing: FakeWindow | None = None
@@ -355,6 +359,12 @@ class FakeWindowApi:
 
     def mouse_wheel(self, hwnd: int, point: Point, delta: int) -> None:
         self.calls.append(("mouse_wheel", hwnd, point, delta))
+
+    def lock_state(self) -> LockState:
+        self.lock_checks += 1
+        if self.locked:
+            return LockState(True, "input desktop is 'Winlogon', not 'Default'")
+        return LockState(False, "input desktop 'Default'")
 
     def close(self, hwnd: int) -> None:
         self.calls.append(("close", hwnd))
