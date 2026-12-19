@@ -88,6 +88,11 @@ NEW_INFO_BOX = (874, 24, 24, 30)
 # progress the "New" rows lie at 289..352 and 354..412 and the low path crosses the
 # second: the bottom path 420..630 (``*_BOTTOM``, also 210 px) keeps off them and off the
 # cut row at 642 and lower. Four or five rows in progress leave no band of 210 px free.
+# With four rows in progress (busy4, live 19.12.) the "New" rows lie at 333..390 and
+# 398..456 and every path above crosses one; the only plain rows below them are the
+# Minion Prince (490..547) and the Grand Warden (556..613) under the header 456..488:
+# the short path 496..604 (``*_SHORT``, about 108 px) presses and releases on them and
+# crosses nothing else. It is tried last, so it never replaces a longer page.
 SWIPE_X = 950
 SWIPE_FORWARD = (Point(SWIPE_X, 596), Point(SWIPE_X, 336))
 SWIPE_BACK = (Point(SWIPE_X, 336), Point(SWIPE_X, 596))
@@ -97,6 +102,8 @@ SWIPE_FORWARD_LOW = (Point(SWIPE_X, 590), Point(SWIPE_X, 380))
 SWIPE_BACK_LOW = (Point(SWIPE_X, 380), Point(SWIPE_X, 590))
 SWIPE_FORWARD_BOTTOM = (Point(SWIPE_X, 630), Point(SWIPE_X, 420))
 SWIPE_BACK_BOTTOM = (Point(SWIPE_X, 420), Point(SWIPE_X, 630))
+SWIPE_FORWARD_SHORT = (Point(SWIPE_X, 604), Point(SWIPE_X, 496))
+SWIPE_BACK_SHORT = (Point(SWIPE_X, 496), Point(SWIPE_X, 604))
 SWIPE_MS = 300
 # A swipe's start, end and path keep this distance to a row that must not be touched.
 SWIPE_MARGIN = 4

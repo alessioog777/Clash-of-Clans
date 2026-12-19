@@ -34,6 +34,7 @@ from cocbot.upgrade_menu_points import (
     SWIPE_FORWARD_BOTTOM,
     SWIPE_FORWARD_HIGH,
     SWIPE_FORWARD_LOW,
+    SWIPE_FORWARD_SHORT,
 )
 from cocbot.upgrade_menu_tap import swipe_problem
 from cocbot.upgrade_menu_vision import SUGGESTED, read_page
@@ -241,11 +242,22 @@ def test_three_busy_rows_are_paged_on_the_bottom_path_off_the_new_rows():
     ]
 
 
-def test_four_busy_rows_leave_no_free_path_and_nothing_is_swiped():
-    # The "New" rows at 334..397 and 399..457, the cut row at 622: no band of 210 px.
+def test_four_busy_rows_are_paged_on_the_short_path():
+    # The "New" rows at 334..397 and 399..457, the cut row at 622: no band of 210 px,
+    # only the short path over the Minion Prince and the Grand Warden (busy4, live 19.12.).
     frame = stacked(mf.menu_frame(BUSY2), QUEEN_STRIP[1], QUEEN_STRIP, times=2)
     rows = read_page(frame).rows
     assert at_top(rows) and sum(row.in_progress for row in rows) == 4
+    t, device = tapper([frame])
+    assert t.page(forward=True).sent
+    assert sent(device) == [("swipe", *SWIPE_FORWARD_SHORT, 300)]
+
+
+def test_five_busy_rows_leave_no_free_path_and_nothing_is_swiped():
+    # The "New" rows at 379..442 and 444..502, the Minion Prince the last plain row.
+    frame = stacked(mf.menu_frame(BUSY2), QUEEN_STRIP[1], QUEEN_STRIP, times=3)
+    rows = read_page(frame).rows
+    assert at_top(rows) and sum(row.in_progress for row in rows) == 5
     t, device = tapper([frame])
     outcome = t.page(forward=True)
     assert not outcome.sent and "new" in outcome.why and sent(device) == []
