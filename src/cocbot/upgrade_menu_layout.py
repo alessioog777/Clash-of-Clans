@@ -36,13 +36,18 @@ TOWN_HALL_MIN_HEIGHT = 76
 # An upgrade in progress: a low row at the top of the list (e01: "Archer Queen", 34 px,
 # "2d 22h" right, a green progress fill from the left edge), never priced or tapped.
 BUSY_HEIGHT = (30, 40)
-# p1_busy2 (18.12., two rows in progress): the dark lower half of a busy row may read as a
-# border for up to this many pixel rows (2 seen); the row is joined again over them.
-BUSY_SPLIT = 3
 # Its name, in a smaller font: first letter at x 824, the time right of x 1100.
 BUSY_NAME_BAND = (3, 26)
 BUSY_NAME_X = (816, 1100)
 BUSY_NAME_ANCHOR = 824
+# The unfilled part of a busy row's bar is dark grey (68..81, the border limit is 75), so
+# its lower half may read as a border: 2 rows on p1_busy2 (18.12.), 3 of 130..133 on
+# busy3top (19.12., a cannon's upgrade just started, its bar almost empty), up to all of
+# them with a darker frame. A real border holds a black row, one whose SEPARATOR_X is at
+# least half below BORDER_BLACK (0 in every border, the bar 68 and more). Up to
+# BUSY_SPLIT dark rows without a black one are joined into the busy row.
+BORDER_BLACK = 40
+BUSY_SPLIT = 20
 # A white border line (selected row): this share of WHITE_LINE_X is white.
 WHITE_LINE_X = (880, 1100)
 WHITE_LINE_MIN = 230

@@ -5,7 +5,8 @@ A row lies between two dark borders (SEPARATOR_X almost wholly dark). Two kinds 
 break that rule and are mended here: a row of an upgrade in progress, whose dark lower
 half may read as a border (``_join_busy``), and a blue "New" row under its moving light
 shimmer, which lights the left end of the borders around it so that two rows and the gap
-between them read as one box (``_split_sheen``).
+between them read as one box (``_split_sheen``). A busy row's bar, dark where it is not
+yet filled, is told from a border by the black row every border holds.
 """
 
 from dataclasses import dataclass
@@ -15,6 +16,7 @@ import numpy as np
 
 from cocbot.geometry import Frame
 from cocbot.upgrade_menu_layout import (
+    BORDER_BLACK,
     BUSY_HEIGHT,
     BUSY_SPLIT,
     HEADER_ABOVE,
@@ -122,28 +124,48 @@ def _split_sheen(spans: list[tuple[int, int]], sheen: np.ndarray) -> list[tuple[
     return out
 
 
-def _join_busy(spans: list[tuple[int, int]], first_header: int) -> list[tuple[int, int]]:
-    """``spans`` with every row of an upgrade in progress whole. The lower half of such a
-    row is a dark band (73..78, the border limit is 75): on p1_busy2 the queen's row
-    110..143 broke at 130..131 into 110..129 and 132..143. Two spans above the first
-    header, neither of them the cut strip at the list's top nor a full busy row itself,
-    split by at most BUSY_SPLIT dark rows and together of busy height, are one row."""
-    joined: list[tuple[int, int]] = []
-    for top, bottom in spans:
-        if joined:
-            prev_top, prev_bottom = joined[-1]
-            if (
-                prev_top > LIST_TOP
-                and bottom < first_header
-                and top - prev_bottom - 1 <= BUSY_SPLIT
-                and prev_bottom - prev_top + 1 < BUSY_HEIGHT[0]
-                and bottom - top + 1 < BUSY_HEIGHT[0]
-                and BUSY_HEIGHT[0] <= bottom - prev_top + 1 <= BUSY_HEIGHT[1]
-            ):
-                joined[-1] = (prev_top, bottom)
-                continue
-        joined.append((top, bottom))
-    return joined
+def _black(frame: Frame) -> np.ndarray:
+    """Per frame row: whether it is black, as a real border is in one of its rows."""
+    band = frame[:, SEPARATOR_X[0] : SEPARATOR_X[1]].max(axis=2)
+    return (band < BORDER_BLACK).mean(axis=1) >= 0.5
+
+
+def _join_busy(
+    spans: list[tuple[int, int]], first_header: int, dark: np.ndarray, black: np.ndarray
+) -> list[tuple[int, int]]:
+    """``spans`` with every row of an upgrade in progress whole. The dark part of its bar
+    may read as a border: on p1_busy2 the queen's row 110..143 broke at 130..131 into
+    110..129 and 132..143; on busy3top the cannon's (its upgrade just started) at 130..131
+    and 133 into three. Spans above the first header, none of them the cut strip at the
+    list's top nor of busy height itself, split by at most BUSY_SPLIT dark rows with no
+    black row among them and together of busy height, are one row; the most of them that
+    make one are taken. A low span whose dark rows below reach down to a border with no
+    black row among them (a bar dark down to its lower edge) takes them in when that
+    makes it a busy row."""
+    low = [top > LIST_TOP and bottom - top + 1 < BUSY_HEIGHT[0] for top, bottom in spans]
+    out: list[tuple[int, int]] = []
+    i = 0
+    while i < len(spans):
+        top, bottom = spans[i]
+        last = i
+        for j in range(i + 1, len(spans)):
+            gap = black[spans[j - 1][1] + 1 : spans[j][0]]
+            if not (low[i] and low[j] and spans[j][1] < first_header):
+                break
+            if len(gap) > BUSY_SPLIT or gap.any() or spans[j][1] - top + 1 > BUSY_HEIGHT[1]:
+                break
+            if spans[j][1] - top + 1 >= BUSY_HEIGHT[0]:
+                last = j
+        bottom = spans[last][1]
+        if low[i] and last == i and bottom < first_header:
+            end = bottom
+            while end + 1 < first_header and dark[end + 1] and not black[end + 1]:
+                end += 1
+            if black[end + 1] and BUSY_HEIGHT[0] <= end - top + 1 <= BUSY_HEIGHT[1]:
+                bottom = end
+        out.append((top, bottom))
+        i = last + 1
+    return out
 
 
 def row_boxes(frame: Frame) -> list[RowBox]:
@@ -162,7 +184,8 @@ def row_boxes(frame: Frame) -> list[RowBox]:
         spans.append((start, LIST_BOTTOM - 1))
     spans = _split_sheen(spans, _dark_share(frame, SHEEN_X))
     headers = _headers(frame)
-    spans = _join_busy(spans, headers[0][0] - HEADER_ABOVE if headers else LIST_TOP)
+    first_header = headers[0][0] - HEADER_ABOVE if headers else LIST_TOP
+    spans = _join_busy(spans, first_header, dark, _black(frame))
     boxes = [
         RowBox(y - HEADER_ABOVE, y + HEADER_BELOW, header=True, section=section)
         for y, section in headers
