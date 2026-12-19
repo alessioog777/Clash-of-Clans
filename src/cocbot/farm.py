@@ -19,8 +19,12 @@ when one is due:
 The attack keeps its own tapper, budgets and screen checks; this module never taps. A
 search that accepted no village (``no_target``) waits for the next interval like any
 other attack; ``MAX_NO_TARGETS`` of them in a row stop farming (every search costs gold,
-and a loot reader that reads nothing would search forever). Any other outcome than
-``done``, ``skipped`` or ``no_target`` stops farming for the rest of the run. After an
+and a loot reader that reads nothing would search forever). An attack that was given up
+before anything was deployed and that found its way home (``aborted``, not committed, home:
+the zoom-out could not be proven, say) waits ``FREE_ABORT_WAITS_S`` (10 min after the
+first, 30 min after the second) before the next one; ``MAX_FREE_ABORTS`` of them in a row
+stop farming. A ``done`` or ``skipped`` attack starts that count again. Any other outcome
+than ``done``, ``skipped`` or ``no_target`` stops farming for the rest of the run. After an
 attack a fresh frame must show the village; otherwise farming stops too and the
 supervisor deals with the screen on its next tick as with any other. An attack that a
 locked Windows session interrupts (``SessionLocked``) counts as started but does not stop
@@ -48,6 +52,10 @@ HOUR_S = 3600.0
 _GOES_ON = (AttackStatus.DONE, AttackStatus.SKIPPED)
 # This many searches in a row without an accepted village stop farming.
 MAX_NO_TARGETS = 3
+# Waits before the next attack after the first and the second attack in a row that was
+# given up for free (nothing deployed, home again); the third such attack stops farming.
+FREE_ABORT_WAITS_S = (600.0, 1800.0)
+MAX_FREE_ABORTS = len(FREE_ABORT_WAITS_S) + 1
 
 # Makes one attack on a device: ``cocbot run`` builds an ``attack.Attack`` for it.
 AttackStarter = Callable[[Device], AttackResult]
@@ -89,6 +97,9 @@ class Farm:
         self._waiting: str | None = None
         # Searches in a row that accepted no village.
         self.no_targets = 0
+        # Attacks in a row given up for free, and until when the next one waits for that.
+        self.free_aborts = 0
+        self.resume_at: float | None = None
 
     def handle(self, ctx: TickContext) -> None:
         self._village(ctx)
@@ -118,6 +129,8 @@ class Farm:
             return "hour_limit"
         if self.started and ctx.now - self.started[-1] < cfg.min_interval_s:
             return "interval"
+        if self.resume_at is not None and ctx.now < self.resume_at:
+            return "backoff"
         full = storages_full(ctx.state.resources, cfg)
         if full is None:
             return "resources_unknown"
@@ -158,6 +171,21 @@ class Farm:
                 return
         elif result.status in _GOES_ON:
             self.no_targets = 0
+            self.free_aborts = 0
+        elif _free_abort(result):
+            self.free_aborts += 1
+            if self.free_aborts >= MAX_FREE_ABORTS:
+                self._stop(
+                    f"{self.free_aborts} attacks in a row were given up before anything was "
+                    f"deployed (last: {result.reason or '-'})"
+                )
+                return
+            wait = FREE_ABORT_WAITS_S[self.free_aborts - 1]
+            self.resume_at = ctx.now + wait
+            log.warning(
+                format_event("farm_backoff", aborts=self.free_aborts, wait_s=wait)
+                + f" - nothing was deployed: {result.reason or '-'}"
+            )
         else:
             self._stop(f"attack status {result.status.value}: {result.reason or '-'}")
             return
@@ -187,6 +215,17 @@ class Farm:
         log.warning(format_event("farm_stopped") + f" - {why}; no more attacks in this run")
 
 
+def _free_abort(result: AttackResult) -> bool:
+    """Whether ``result`` is an attack given up before anything was deployed, and the
+    game is home again."""
+    return (
+        result.status is AttackStatus.ABORTED
+        and result.home
+        and not result.committed
+        and not result.report.deployed
+    )
+
+
 def make_farm(
     config: Config,
     classifier: ScreenClassifier,
@@ -201,6 +240,7 @@ def make_farm(
     from cocbot.attack_layout import load_attack_layout
     from cocbot.scout_layout import load_scout_layout
     from cocbot.vision import TEMPLATES_DIR
+    from cocbot.zoom_dump import zoom_dump_for
 
     require_attack_screens(classifier)
     templates = TEMPLATES_DIR if templates_dir is None else templates_dir
@@ -208,6 +248,7 @@ def make_farm(
     scout = load_scout_layout(config.scout.layout_file, templates, config.size)
     assert scout is not None  # load_attack_layout has refused a layout of another size
     decide = loot_rule(config.attack.min_loot)
+    zoom_dump = zoom_dump_for(config.logging.dir)
 
     def start_attack(device: Device) -> AttackResult:
         attack = Attack(
@@ -219,6 +260,7 @@ def make_farm(
             sleep=sleep,
             clock=clock,
             min_troops=config.farm.min_troops,
+            zoom_dump=zoom_dump,
         )
         return attack.run(None, decide)
 

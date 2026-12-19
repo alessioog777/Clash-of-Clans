@@ -25,6 +25,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from cocbot.attack_layout import (
+    MAX_ZOOM_TESTS,
     ZOOM_NOTCHES,
     AttackLayout,
     card_point,
@@ -54,7 +55,8 @@ log = logging.getLogger("cocbot.attack")
 
 # How many inputs of each kind one run may send. Code, not configuration.
 BUDGETS: Mapping[str, int] = {
-    "zoom": 4,
+    # The notch in, the turn out and the test turns.
+    "zoom": 2 + MAX_ZOOM_TESTS,
     "card": 40,
     "deploy": 70,
     "spell": 12,
