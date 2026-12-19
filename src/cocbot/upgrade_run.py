@@ -17,6 +17,8 @@ forgets the storage counters (as a farm attack does); ``done`` and ``skipped`` g
 logged its first tap), anything else stops it with a warning (``upgrade_stopped``), and
 so do ``MAX_IDLE_ZOOMS`` skipped calls in a row that turned the wheel and tapped no wall
 (the zoomed-out view is not found, or a popup keeps coming between the turns).
+A call that a locked Windows session interrupts (``SessionLocked``) does not stop
+upgrading; it counts as started.
 With ``--attack`` too the composition is ``farm.wrap(upgrader.wrap(village))``: chores,
 upgrade, attack.
 
@@ -33,7 +35,7 @@ from pathlib import Path
 
 from cocbot.config import Config
 from cocbot.device import Device
-from cocbot.errors import BotError, VisionError
+from cocbot.errors import BotError, SessionLocked, VisionError
 from cocbot.farm import HOUR_S
 from cocbot.farm_config import STORAGE_NAMES
 from cocbot.geometry import Frame
@@ -137,6 +139,10 @@ class Upgrader:
         ctx.state.resources_at = ctx.now
         try:
             result = self._start(ctx.device)
+        except SessionLocked:
+            # Not a failure of upgrading: it goes on after the unlock.
+            log.warning(format_event("upgrade_interrupted", reason="session_locked"))
+            raise
         except BotError as exc:
             self._stop(f"the upgrade failed: {' '.join(str(exc).split())}")
             raise
@@ -177,6 +183,8 @@ class Upgrader:
             return
         try:
             closed = self._close_dialog(ctx.device)
+        except SessionLocked:
+            raise
         except BotError as exc:
             log.warning(format_event("upgrade_dialog_left", why=" ".join(str(exc).split())))
             return

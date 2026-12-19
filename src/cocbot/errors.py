@@ -196,6 +196,17 @@ class AttackError(BotError):
     exit_code = 3
 
 
+class SessionLocked(BotError):
+    """The Windows session is locked: the game ignores posted input, so none is sent.
+
+    Not a failure of a routine: the step it interrupts is ended and resumed after the
+    session is unlocked.
+    """
+
+    transient = True
+    exit_code = 6
+
+
 class InputBusyError(BotError):
     """Another cocbot process holds the input lock of the game."""
 

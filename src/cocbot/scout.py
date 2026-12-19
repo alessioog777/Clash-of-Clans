@@ -26,7 +26,7 @@ from enum import StrEnum
 
 from cocbot.config import MAX_SCOUT_NEXT, ScoutConfig
 from cocbot.device import Device, sends_input
-from cocbot.errors import BotError, InputError
+from cocbot.errors import BotError, InputError, SessionLocked
 from cocbot.geometry import Frame
 from cocbot.handlers import TapLimiter
 from cocbot.loot import LOOT_NAMES, Loot, confirm, read_loot
@@ -156,11 +156,17 @@ class Scout:
                 result.status, result.home = ScoutStatus.DONE, True
             except _Stop as stop:
                 result.status, result.reason = stop.status, stop.reason
+            except SessionLocked:
+                raise
             except BotError as exc:
                 # A device or vision error, or a tap the tapper refused.
                 result.status, result.reason = ScoutStatus.ABORTED, " ".join(str(exc).split())
             if result.status is ScoutStatus.ABORTED:
                 result.home, result.left_on = self._return_home()
+        except SessionLocked:
+            # Nothing can be sent while the session is locked, not even the way home.
+            log.warning(format_event("scout_interrupted", error="SessionLocked"))
+            raise
         except BaseException as exc:
             # Ctrl+C or a bug, on the walk or on the way home after giving up: the game is
             # not left on an enemy village for that.
@@ -432,6 +438,8 @@ class Scout:
                     elif end_taps < MAX_HOME_END_TAPS:
                         tapped, _ = self._tapper.press("end_battle", free_only=not searched)
                         end_taps += int(tapped)
+            except SessionLocked:
+                raise
             except BotError as exc:
                 log.warning(format_event("scout_home_error", error=" ".join(str(exc).split())))
             now = self._clock()
