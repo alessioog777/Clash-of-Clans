@@ -430,14 +430,22 @@ verdict per resource); `--wall NAME` uses one point. In `cocbot run --upgrade`, 
 calls; anything but `done` or `skipped`, or 3 skipped calls in a row that turned the wheel
 and tapped no wall, stops upgrading for the run (`upgrade_stopped`); a call whose walls
 showed no button and that got back home goes on after 600 s, doubled for each such call
-in a row (`upgrade_no_button_backoff`), and the third in a row stops; with `--dry-run` the
+in a row (`upgrade_no_button_backoff`), and the third in a row stops. A bar titled
+"Wall (Level N)" with N at least the town hall's last wall level (game data; TH12: 13)
+gets no button tap: the wall is deselected, its point dead for the run
+(`upgrade_wall_maxed source=title`; an unread title is left to the dialog,
+`source=dialog`); 4 such walls in a row back the wall path off by 600 s, doubled for each
+further 4, at most 4 h, without stopping (`upgrade_maxed_backoff`). After a verified
+menu purchase the next wall call takes at most the free builders the menu read
+(`menu_paid builders=`); none left: skipped without input. With `--dry-run` the
 first call ends it quietly (`upgrade_dry_run_done`). Every call forgets the storage
 counters; a call is due when at least one configured resource is known, full and at
 least the cap. An `upgrade_dialog` met by the supervisor is closed with its X (once per run)
 only with `--upgrade`. Log events: `upgrade_wait why=...`, `upgrade_call`, `upgrade_wheel`,
 `upgrade_would_wheel`, `upgrade_zoomed_out`, `upgrade_decision`, `upgrade_tap`,
 `upgrade_would_tap`, `upgrade_tap_withheld`, `upgrade_no_button`, `upgrade_wall_missed`,
-`upgrade_bar_button`, `upgrade_view_kept`, `upgrade_no_button_backoff`, `upgrade_paid`,
+`upgrade_bar_button`, `upgrade_view_kept`, `upgrade_no_button_backoff`, `upgrade_wall_level`,
+`upgrade_wall_maxed`, `upgrade_maxed_backoff`, `upgrade_paid`,
 `upgrade_end`, `upgrade_stopped`, `upgrade_stuck`, `upgrade_capture`,
 `upgrade_confirm_icon_missing` (`upgrade_decision`, `upgrade_paid` and `upgrade_end` carry
 `resource=`).

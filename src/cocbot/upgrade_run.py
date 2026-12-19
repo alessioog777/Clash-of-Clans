@@ -22,6 +22,10 @@ so do ``MAX_IDLE_ZOOMS`` skipped calls in a row that turned the wheel and tapped
 A call whose selected wall showed no button of any configured resource (``no_button``)
 and that ended back home goes on, but the next call waits ``NO_BUTTON_BACKOFF_S``
 (doubled for each such call in a row); ``MAX_NO_BUTTON_CALLS`` in a row stop upgrading.
+Walls found at the town hall's last level (``maxed``, dead for the run) back off the
+same way after ``MAXED_IN_ROW`` in a row (doubled for each further ``MAXED_IN_ROW``, at
+most ``MAX_BACKOFF_S``), without stopping: the menu goes on. After a verified menu
+purchase the next wall call takes at most the free builders the menu read then.
 With ``--attack`` too the composition is ``farm.wrap(upgrader.wrap(village))``: chores,
 upgrade, attack.
 
@@ -76,6 +80,9 @@ MAX_IDLE_ZOOMS = 3
 # each), and how many stop upgrading.
 NO_BUTTON_BACKOFF_S = 600.0
 MAX_NO_BUTTON_CALLS = 3
+# Walls in a row found at the town hall's last level before the wall path backs off.
+MAXED_IN_ROW = 4
+MAX_BACKOFF_S = 4 * HOUR_S
 
 
 class Upgrader:
@@ -107,6 +114,11 @@ class Upgrader:
         self.idle_zooms = 0
         # Calls in a row whose selected wall showed no button (and that went on).
         self.no_button_calls = 0
+        # Walls in a row found at the town hall's last level.
+        self.maxed_in_row = 0
+        # The free builders a verified menu purchase left (None: no hint), taken by the
+        # next wall call.
+        self.free_builders: int | None = None
         self._waiting: str | None = None
         # The builder menu (None: off, the wall path exactly as without it).
         self.menu = menu
@@ -145,14 +157,23 @@ class Upgrader:
         if self.started and ctx.now - self.started[-1] < cfg.min_interval_s:
             return "interval"
         if self.started and ctx.now - self.started[-1] < self.backoff_s():
-            return "no_button_backoff"
+            return "no_button_backoff" if self.no_button_calls else "maxed_backoff"
         return self._storage_wait(ctx)
 
     def backoff_s(self) -> float:
-        """The wait after the last call while walls showed no button (0: none)."""
-        if not self.no_button_calls:
+        """The wait after the last call while walls showed no button or were at the
+        town hall's last level (0: none)."""
+        if self.no_button_calls:
+            return NO_BUTTON_BACKOFF_S * 2 ** (self.no_button_calls - 1)
+        steps = self.maxed_in_row // MAXED_IN_ROW
+        if not steps:
             return 0.0
-        return NO_BUTTON_BACKOFF_S * 2 ** (self.no_button_calls - 1)
+        return min(NO_BUTTON_BACKOFF_S * 2 ** (steps - 1), MAX_BACKOFF_S)
+
+    def take_free_builders(self) -> int | None:
+        """The menu's free builders for the next wall call (once)."""
+        hint, self.free_builders = self.free_builders, None
+        return hint
 
     def _common(self, ctx: TickContext) -> str | None:
         """The gates of the wall path and the menu alike."""
@@ -185,6 +206,7 @@ class Upgrader:
         if result.kind == "wall" and "menu_confirm" in result.taps:
             self.upgraded.append(ctx.now)
         if "menu_confirm" in result.taps:
+            self.free_builders = result.builders
             # Something was paid (or may have been): the counters are stale.
             ctx.state.resources = replace(ctx.state.resources, **dict.fromkeys(STORAGE_NAMES, None))
             ctx.state.resources_at = ctx.now
@@ -259,6 +281,7 @@ class Upgrader:
             return
         if not self._count_no_button(result):
             return
+        self._count_maxed(result)
         if "wall" in result.taps:
             self.idle_zooms = 0
         elif "zoom" in result.taps:
@@ -289,6 +312,25 @@ class Upgrader:
             )
         )
         return True
+
+    def _count_maxed(self, result: UpgradeResult) -> None:
+        """Count walls in a row at the town hall's last level; a wall that was not (a
+        confirm, or a button tap in a call that found no maxed wall) resets."""
+        if "confirm" in result.taps or (not result.maxed and "upgrade_button" in result.taps):
+            self.maxed_in_row = 0
+            return
+        if not result.maxed:
+            return
+        self.maxed_in_row += result.maxed
+        if self.maxed_in_row >= MAXED_IN_ROW:
+            log.warning(
+                format_event(
+                    "upgrade_maxed_backoff",
+                    walls=self.maxed_in_row,
+                    wait_s=round(self.backoff_s()),
+                    reason=result.reason or "-",
+                )
+            )
 
     def handle_dialog(self, ctx: TickContext) -> None:
         """Handler of ``upgrade_dialog`` in ``cocbot run --upgrade``: close it (budgeted)."""
@@ -370,8 +412,10 @@ def make_upgrade(
     cursor: WallCursor | None = None,
     wall: str | None = None,
     resource: str | None = None,
+    free_builders: int | None = None,
 ) -> Upgrade:
-    """One call of the routine (``resource``: forced instead of chosen)."""
+    """One call of the routine (``resource``: forced instead of chosen; ``free_builders``:
+    at most this many free builders, the menu's count after a purchase)."""
     counters = files.village.counters
     last: list[tuple[Frame, dict[str, int | None]]] = []
 
@@ -396,6 +440,7 @@ def make_upgrade(
         wall=wall,
         capture=capture_saver(config.capture.dir),
         resource=resource,
+        free_builders=free_builders,
     )
 
 
@@ -423,7 +468,14 @@ def make_upgrader(
 
     def start(device: Device) -> UpgradeResult:
         upgrade = make_upgrade(
-            config, classifier, device, files, sleep=sleep, clock=clock, cursor=cursor
+            config,
+            classifier,
+            device,
+            files,
+            sleep=sleep,
+            clock=clock,
+            cursor=cursor,
+            free_builders=upgrader.take_free_builders(),
         )
         return upgrade.run()
 
@@ -437,6 +489,7 @@ def make_upgrader(
             closes.append(True)
         return sent
 
-    return Upgrader(
+    upgrader = Upgrader(
         config, start, classifier, cost_cap=files.cost_cap, close_dialog=close, menu=menu
     )
+    return upgrader
