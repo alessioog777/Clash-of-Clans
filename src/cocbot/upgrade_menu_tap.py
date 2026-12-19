@@ -68,10 +68,12 @@ from cocbot.upgrade_menu_points import (
     SWIPE_BACK_BOTTOM,
     SWIPE_BACK_HIGH,
     SWIPE_BACK_LOW,
+    SWIPE_BACK_SHORT,
     SWIPE_FORWARD,
     SWIPE_FORWARD_BOTTOM,
     SWIPE_FORWARD_HIGH,
     SWIPE_FORWARD_LOW,
+    SWIPE_FORWARD_SHORT,
     SWIPE_MARGIN,
     SWIPE_MS,
     TH_BLOCKED_FORBIDDEN,
@@ -181,8 +183,14 @@ def check_menu_point(kind: str, p: Point) -> Point:
 
 # The paths of a page swipe, in the order they are tried (``upgrade_menu_points``).
 SWIPES = {
-    True: (SWIPE_FORWARD, SWIPE_FORWARD_HIGH, SWIPE_FORWARD_LOW, SWIPE_FORWARD_BOTTOM),
-    False: (SWIPE_BACK, SWIPE_BACK_HIGH, SWIPE_BACK_LOW, SWIPE_BACK_BOTTOM),
+    True: (
+        SWIPE_FORWARD,
+        SWIPE_FORWARD_HIGH,
+        SWIPE_FORWARD_LOW,
+        SWIPE_FORWARD_BOTTOM,
+        SWIPE_FORWARD_SHORT,
+    ),
+    False: (SWIPE_BACK, SWIPE_BACK_HIGH, SWIPE_BACK_LOW, SWIPE_BACK_BOTTOM, SWIPE_BACK_SHORT),
 }
 
 
