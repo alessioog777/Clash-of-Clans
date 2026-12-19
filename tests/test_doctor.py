@@ -351,7 +351,7 @@ def test_window_backend_all_ok_and_read_only(window_config):
     assert results[5].detail == "18 screens defined"
     assert results[6].detail == "3 bubble kinds, 4 counters"
     assert results[1].detail == "window found (class CROSVM*, title prefix 'Clash of Clans')"
-    assert results[2].detail == "normal"
+    assert results[2].detail == "normal (hwnd 0x5A0)"
     assert results[3].detail == "1200x750"
     assert results[4].detail == "1200x750 frame captured"
     assert {call[0] for call in api.calls} == {"find_windows", "capture_client"}

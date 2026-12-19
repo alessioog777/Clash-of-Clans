@@ -18,10 +18,12 @@ from cocbot.errors import (
     BotError,
     ScreenshotError,
     WindowError,
+    WindowMinimized,
     WindowNotFound,
     WrongResolutionError,
 )
 from cocbot.geometry import Frame, Point, Size, require_point
+from cocbot.supervisor import format_event
 from cocbot.win32 import WHEEL_DELTA, WindowApi
 
 log = logging.getLogger(__name__)
@@ -33,6 +35,8 @@ RESIZE_ATTEMPTS = 2
 TAP_SETTLE_S = 0.02
 TAP_HOLD_S = 0.06
 SWIPE_STEP_MS = 20
+# After a minimized window is back the game needs a moment before it takes input again.
+RESTORED_SETTLE_S = 1.0
 # Holding still before the release makes the pan match the request; without it the map
 # keeps gliding.
 SWIPE_END_HOLD_S = 0.25
@@ -57,6 +61,11 @@ class GameWindow:
         self._cfg = cfg
         self._sleep = sleep
         self.size = Size(cfg.width, cfg.height)
+        # How often a minimized window was brought back; the supervisor reads it to not
+        # count the time it was minimized towards a stuck or frozen screen.
+        self.restores = 0
+        # Whether the failure to restore a minimized window was logged (once per episode).
+        self._stuck_minimized = False
 
     @property
     def api(self) -> WindowApi:
@@ -95,12 +104,30 @@ class GameWindow:
 
         A minimized window that was maximized before comes back maximized first, so this
         may take two steps. Returns whether the window is in its normal state afterwards.
+        Only ``ShowWindow(SW_SHOWNOACTIVATE)`` is used: the window is never activated,
+        brought to the front, moved or resized here.
+
+        A minimized window that comes back is logged once (``window_restored``) and given
+        a moment before anything is sent to it; one that stays minimized is logged once
+        per episode (``window_stays_minimized``).
         """
+        api = self._api
+        was_minimized = api.is_minimized(hwnd)
         for _ in range(RESTORE_ATTEMPTS):
             if self._is_normal(hwnd):
-                return True
-            self._api.show_no_activate(hwnd)
+                break
+            api.show_no_activate(hwnd)
             self._sleep(self._cfg.settle_s)
+        if was_minimized:
+            if api.is_minimized(hwnd):
+                if not self._stuck_minimized:
+                    self._stuck_minimized = True
+                    log.warning(format_event("window_stays_minimized", attempts=RESTORE_ATTEMPTS))
+            else:
+                self._stuck_minimized = False
+                self.restores += 1
+                log.info(format_event("window_restored", restores=self.restores))
+                self._sleep(RESTORED_SETTLE_S)
         return self._is_normal(hwnd)
 
     def prepare(self) -> int:
@@ -108,7 +135,12 @@ class GameWindow:
         api = self._api
         hwnd = self.require()
         if not self.restore(hwnd):
-            raise WindowError("the game window stays minimized or maximized")
+            if api.is_minimized(hwnd):
+                raise WindowMinimized(
+                    "the game window is minimized and cannot be restored: the game ignores "
+                    "input then, so none is sent"
+                )
+            raise WindowError("the game window stays maximized")
         for _ in range(RESIZE_ATTEMPTS):
             if api.client_size(hwnd) == self.size:
                 break

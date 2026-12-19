@@ -23,6 +23,7 @@ from cocbot.errors import (
     ToolNotFoundError,
     VisionError,
     WatchdogGaveUp,
+    WindowMinimized,
     WrongResolutionError,
 )
 from cocbot.game import GameApp
@@ -30,6 +31,7 @@ from cocbot.geometry import Frame
 from cocbot.state import GameState, Screen
 from cocbot.vision import Classification, ScreenClassifier
 from cocbot.watchdog import Action, Decision, Symptom, Watchdog
+from cocbot.window_pause import MinimizedPause
 
 log = logging.getLogger("cocbot.supervisor")
 
@@ -192,6 +194,7 @@ class Supervisor:
         # Recovery attempts (successful or not) since the counters were last reset.
         self._attempted_game_restarts = 0
         self._attempted_emulator_restarts = 0
+        self.minimized = MinimizedPause()
 
     def startup(self) -> None:
         """Start the emulator, connect and bring the game to the foreground.
@@ -232,7 +235,15 @@ class Supervisor:
     def _observe_device(self, symptoms: set[Symptom]) -> Frame | None:
         """Check the foreground app and take a frame; add the symptoms that were seen."""
         assert self._device is not None and self._game is not None
-        foreground = self._game.is_foreground()
+        try:
+            foreground = self._game.is_foreground()
+        except WindowMinimized as exc:
+            self.minimized.enter(self._clock(), exc)
+            return None
+        now = self._clock()
+        if self.minimized.leave(now, getattr(self._game, "window_restores", 0)):
+            self._last_digest = self._last_screen = self.state.screen_since = None
+            self.watchdog.settle(now)
         self.state.foreground = foreground
         if not foreground:
             symptoms.add(Symptom.NOT_FOREGROUND)
@@ -257,6 +268,8 @@ class Supervisor:
             except BotError as exc:
                 if is_fatal(exc):
                     raise
+                if isinstance(exc, WindowMinimized):
+                    self.minimized.enter(now, exc)
                 log.debug(format_event("reconnect_failed", error=_error_text(exc)))
                 symptoms = {Symptom.DEVICE_LOST}
             else:
@@ -271,6 +284,8 @@ class Supervisor:
                 self._drop_device()
                 symptoms = {Symptom.DEVICE_LOST}
                 frame = None
+        if self.minimized.active:  # nothing is sent and no symptom ages meanwhile
+            return Decision(Action.NONE)
         if frame is None:
             self._last_digest = None
         else:
@@ -317,6 +332,9 @@ class Supervisor:
         try:
             handler(context)
         except BotError as exc:
+            if isinstance(exc, WindowMinimized):  # the step ends before its input
+                self.minimized.enter(self._clock(), exc)
+                return
             if is_fatal(exc):
                 raise
             log.warning(
@@ -389,6 +407,9 @@ class Supervisor:
                     self._attempted_emulator_restarts += 1
                     self._restart_emulator()
             except BotError as exc:
+                if isinstance(exc, WindowMinimized):  # no further restart would help
+                    self.minimized.enter(self._clock(), exc)
+                    return
                 if is_fatal(exc):
                     raise
                 log.warning(

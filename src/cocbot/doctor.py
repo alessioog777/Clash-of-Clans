@@ -208,16 +208,20 @@ def _same_aspect(expected: Size, surface: Size) -> bool:
 
 
 def _check_window_state(api: WindowApi, hwnd: int) -> CheckResult:
+    """State of the very window the bot uses (its handle is shown to compare by hand)."""
     name = "game window"
+    handle = f"hwnd 0x{hwnd:X}"
     try:
         if api.is_minimized(hwnd):
-            detail = "minimized: nothing can be captured"
+            # PrintWindow may go on returning normal frames, but every input is ignored.
+            detail = f"minimized ({handle}): the game ignores input, frames may still arrive"
             return CheckResult(name, "fail", detail, WINDOW_RESTORE_HINT)
         if api.is_maximized(hwnd):
-            return CheckResult(name, "warn", "maximized: the bot un-maximizes it when it runs")
+            detail = f"maximized ({handle}): the bot un-maximizes it when it runs"
+            return CheckResult(name, "warn", detail)
     except BotError as exc:
         return _fail(name, exc)
-    return CheckResult(name, "ok", "normal")
+    return CheckResult(name, "ok", f"normal ({handle})")
 
 
 def _check_window_size(api: WindowApi, hwnd: int, expected: Size) -> CheckResult:
