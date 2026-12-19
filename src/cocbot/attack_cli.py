@@ -19,6 +19,7 @@ from cocbot.loot import Loot, format_loot
 from cocbot.scout import Decision, ScoutedEnemy
 from cocbot.scout_cli import scout_layout
 from cocbot.vision import TEMPLATES_DIR, ScreenClassifier
+from cocbot.zoom_dump import zoom_dump_for
 
 EXIT_ATTACK_ABORTED = 3
 
@@ -86,6 +87,7 @@ def cmd_attack(
         sleep=sleep,
         clock=clock,
         on_enemy=show,
+        zoom_dump=zoom_dump_for(config.logging.dir),
     )
     result = attack.run(args.max_next, loot_rule(config.attack.min_loot))
     aborted = result.status is AttackStatus.ABORTED

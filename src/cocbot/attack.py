@@ -17,7 +17,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from cocbot.attack_battle import Battle, PlanStopped, Report, TooFewTroops
+from cocbot.attack_battle import Battle, PlanStopped, Report, TooFewTroops, ZoomDump
 from cocbot.attack_home import WayHome
 from cocbot.attack_layout import AttackLayout
 from cocbot.attack_tap import AttackTapper, BarReader, TapRecord
@@ -78,10 +78,12 @@ class Attack:
         read_bar: BarReader | None = None,
         on_enemy: Callable[[ScoutedEnemy], None] | None = None,
         min_troops: int = 0,
+        zoom_dump: ZoomDump | None = None,
     ) -> None:
         if type(min_troops) is not int or min_troops < 0:
             raise ValueError("min_troops must be a non-negative integer")
         self._min_troops = min_troops
+        self._zoom_dump = zoom_dump
         self._layout = layout
         self._classifier = classifier
         self._device = device
@@ -127,7 +129,9 @@ class Attack:
                 scouted.left_on,
             )
             return self._end(result, tapper, home)
-        battle = Battle(tapper, self._layout, self._sleep, self._clock, self._min_troops)
+        battle = Battle(
+            tapper, self._layout, self._sleep, self._clock, self._min_troops, self._zoom_dump
+        )
         too_few = False
         result.report = battle.report
         try:
