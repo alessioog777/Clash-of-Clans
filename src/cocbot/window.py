@@ -194,6 +194,10 @@ class WindowDevice:
                 self._sleep(self._retry_backoff_s)
         raise AssertionError("unreachable")
 
+    def session_locked(self) -> bool:
+        """Whether the Windows session is locked now (input would be ignored)."""
+        return self._api.lock_state().locked
+
     def tap(self, point: Point) -> None:
         """Tap exactly at ``point``. Never retried: the event may already be delivered."""
         require_point(point, self.size)

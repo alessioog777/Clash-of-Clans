@@ -36,7 +36,8 @@ own rules: walls stay the sink. Its taps (``menu_*``) never count as wall upgrad
 zooms, but a wall bought from the menu (``menu_walls``) does: it counts toward
 ``max_upgrades`` and ``max_upgrades_per_hour``, and the menu may buy a wall only while
 they leave room. A screen other than the village after a menu call that sent input stops upgrading
-as after a wall call; a call that sent nothing does not look again.
+as after a wall call; a call that sent nothing does not look again. A menu call that a
+locked session ends (``MenuLocked``) stops nothing; its confirm, if it went out, counts.
 """
 
 import logging
@@ -59,6 +60,7 @@ from cocbot.upgrade import GOES_ON, Upgrade, UpgradeResult, UpgradeStatus, WallC
 from cocbot.upgrade_config import wall_cost_cap
 from cocbot.upgrade_layout import UpgradeLayout, load_layout
 from cocbot.upgrade_menu_run import MenuScheduler, make_menu_scheduler
+from cocbot.upgrade_result import MenuLocked, MenuResult
 from cocbot.upgrade_storage import storage_problem
 from cocbot.upgrade_vision import confirm_icon_exists
 from cocbot.village import VillageLayout, load_village_layout, read_resources
@@ -166,19 +168,29 @@ class Upgrader:
             return False
         self._menu_waiting = None
         self.menu.walls = self._wall_room(ctx)
-        result = self.menu.step(ctx)
-        if result.kind == "wall" and "menu_confirm" in result.taps:
-            self.upgraded.append(ctx.now)
-        if "menu_confirm" in result.taps:
-            # Something was paid (or may have been): the counters are stale.
-            ctx.state.resources = replace(ctx.state.resources, **dict.fromkeys(STORAGE_NAMES, None))
-            ctx.state.resources_at = ctx.now
+        try:
+            result = self.menu.step(ctx)
+        except MenuLocked as exc:
+            # The lock ended the call (the menu goes on after the unlock); a confirm that
+            # went out before it still counts.
+            self._menu_paid(ctx, exc.result)
+            raise
+        self._menu_paid(ctx, result)
         if not result.taps:
             # No input sent: the tick's frame still holds, the walls may run on it.
             return result.status not in (UpgradeStatus.NOTHING_ELIGIBLE, UpgradeStatus.SKIPPED)
         # Input was sent: the next tick classifies and settles again before any wall call.
         self._at_village(ctx, "the menu call")
         return True
+
+    def _menu_paid(self, ctx: TickContext, result: MenuResult) -> None:
+        if "menu_confirm" not in result.taps:
+            return
+        if result.kind == "wall":
+            self.upgraded.append(ctx.now)
+        # Something was paid (or may have been): the counters are stale.
+        ctx.state.resources = replace(ctx.state.resources, **dict.fromkeys(STORAGE_NAMES, None))
+        ctx.state.resources_at = ctx.now
 
     def _wall_room(self, ctx: TickContext) -> bool:
         """The wall limits of the run and of the hour leave room for one more wall."""

@@ -14,6 +14,8 @@ routine zooms out with) and returns a fresh frame for a new read. Before the tur
 looks (the frame of the tick and a fresh one) must show the lit village with nothing over
 it. A dry run logs the turn and sends nothing. When the counters stay unreadable, the
 routines go on waiting as before; the next turn comes ``interval_s`` later at the earliest.
+A turn refused for a locked Windows session (``SessionLocked``, raised on to the
+supervisor) does not count as one: it is due again after the unlock.
 """
 
 import logging
@@ -24,6 +26,7 @@ from dataclasses import dataclass
 from cocbot.collect import CollectLayout, is_covered
 from cocbot.device import sends_input
 from cocbot.dimming import is_dimmed
+from cocbot.errors import SessionLocked
 from cocbot.geometry import Frame
 from cocbot.state import Screen
 from cocbot.supervisor import TickContext, format_event
@@ -85,7 +88,7 @@ class HudZoom:
             return NOT_SENT
         if self._blocked(ctx.frame, look_again=False):
             return NOT_SENT
-        self.last_at = ctx.now
+        previous, self.last_at = self.last_at, ctx.now
         reason = "unreadable:" + ",".join(missing)
         why = self._blocked(ctx.device.screenshot(), look_again=True)
         if why:
@@ -96,7 +99,12 @@ class HudZoom:
         if not sends_input(ctx.device):
             log.info(format_event("hud_would_zoom_out", **fields))
             return NOT_SENT
-        ctx.device.wheel(point, ZOOM_OUT_NOTCHES)
+        try:
+            ctx.device.wheel(point, ZOOM_OUT_NOTCHES)
+        except SessionLocked:
+            # No turn went out: the zoom is due again as soon as the session is unlocked.
+            self.last_at = previous
+            raise
         log.info(format_event("hud_zoom_out", **fields))
         self._sleep(self._after_s)
         frame = ctx.device.screenshot()

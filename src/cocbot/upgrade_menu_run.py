@@ -21,6 +21,13 @@ only while the wall path's own limits (``max_upgrades``, ``max_upgrades_per_hour
 room (``walls``, set by the caller before each ``step``); ``upgrade_run`` counts a
 confirmed menu wall toward them as well.
 
+A locked Windows session (``SessionLocked``, ``MenuLocked``) is not a failure of the
+menu: the call ends, the menu is not stopped, the call does not count toward the
+interval (``started``) and counts toward ``menu_max_total`` / ``menu_max_per_hour`` only
+when its confirm went out before the lock; the supervisor pauses and the menu runs again
+after the unlock. ``run_menu`` also reads a call that failed while the session is locked
+now (a tap the game swallowed at the moment of the lock: "the menu did not open") as such.
+
 Not built yet, refused by configuration: "New" rows (``new_buildings``, ``new_free``)
 and the town hall (``town_hall``) are switched off with a warning
 (``menu_not_implemented``) whatever the file says.
@@ -33,8 +40,8 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from cocbot.config import Config
-from cocbot.device import Device, sends_input
-from cocbot.errors import BotError
+from cocbot.device import Device, sends_input, session_locked
+from cocbot.errors import BotError, SessionLocked
 from cocbot.farm import HOUR_S
 from cocbot.farm_config import STORAGE_NAMES
 from cocbot.geometry import Frame
@@ -47,7 +54,7 @@ from cocbot.upgrade_menu_home import MenuHome
 from cocbot.upgrade_menu_screens import read_builders, read_hud
 from cocbot.upgrade_menu_tap import MenuTapper
 from cocbot.upgrade_priority import PriorityChooser, UpgradeChooser, load_priority
-from cocbot.upgrade_result import GOES_ON, MenuResult, UpgradeStatus
+from cocbot.upgrade_result import GOES_ON, MenuLocked, MenuResult, UpgradeStatus
 from cocbot.upgrade_tap import UpgradeTapper
 from cocbot.vision import ScreenClassifier
 
@@ -61,6 +68,11 @@ MenuStarter = Callable[[Device, bool], MenuResult]
 Capture = Callable[[Frame, str], None]
 # Wait before an incomplete list is read again (a passing state, not a verdict).
 INCOMPLETE_RETRY_S = 900
+# Ends a locked session cannot explain (a dry run; the payment, read by vision alone after
+# the confirm): they stand whatever the lock says.
+KEPT_WHEN_LOCKED = frozenset(
+    {UpgradeStatus.DRY_RUN, UpgradeStatus.UNVERIFIED, UpgradeStatus.STOP_SUPERVISED}
+)
 # Features of the design that this version does not carry out.
 NOT_IMPLEMENTED = ("new_buildings", "new_free", "town_hall")
 
@@ -121,6 +133,9 @@ class MenuScheduler:
         log.info(format_event("menu_call", number=len(self.started)))
         try:
             result = self._start(ctx.device, self.walls)
+        except SessionLocked as exc:
+            self._interrupted(ctx, exc)
+            raise
         except BotError as exc:
             self.stop(f"the menu call failed: {' '.join(str(exc).split())}")
             raise
@@ -146,9 +161,39 @@ class MenuScheduler:
             self._reopen = {} if result.decided else dict(result.cheapest)
         return result
 
+    def _interrupted(self, ctx: TickContext, exc: SessionLocked) -> None:
+        """The lock ended the call: nothing stops, only a sent confirm counts."""
+        confirmed = isinstance(exc, MenuLocked) and exc.confirmed
+        if isinstance(exc, MenuLocked):
+            self.results.append(exc.result)
+        if confirmed:
+            self.purchases.append(ctx.now)
+        else:
+            # Nothing was bought: the call is tried again after the unlock, not later.
+            self.started.pop()
+        log.warning(format_event("menu_interrupted", reason="session_locked", confirmed=confirmed))
+
     def stop(self, why: str) -> None:
         self.stopped = why
         log.warning(format_event("menu_stopped") + f" - {why}; no more menu calls in this run")
+
+
+def run_menu(upgrade: MenuUpgrade, device: Device) -> MenuResult:
+    """``upgrade.run()``; ``MenuLocked`` when a locked session ended it (a tap refused
+    for the lock, or a failure while the session is locked now)."""
+    try:
+        result = upgrade.run()
+    except SessionLocked as exc:
+        partial = upgrade.result(UpgradeStatus.ABORTED, "the Windows session is locked")
+        raise MenuLocked(str(exc), partial) from exc
+    failed = result.status not in GOES_ON and result.status not in KEPT_WHEN_LOCKED
+    if failed and session_locked(device):
+        raise MenuLocked(
+            f"the Windows session is locked: the menu call ended {result.status.value}"
+            f" ({result.reason or '-'})",
+            result,
+        )
+    return result
 
 
 def make_chooser(
@@ -254,6 +299,6 @@ def make_menu_scheduler(
             capture=capture,
             walls=walls,
         )
-        return upgrade.run()
+        return run_menu(upgrade, device)
 
     return MenuScheduler(cfg, start, min_interval_s=config.upgrade.min_interval_s)

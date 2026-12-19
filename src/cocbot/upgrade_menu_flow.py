@@ -143,9 +143,10 @@ class MenuUpgrade:
         # the village as it found it.
         if status not in (UpgradeStatus.STUCK, UpgradeStatus.DRY_RUN) and self.tapper.taps:
             status, reason = self._finish(status, reason)
-        return self._result(status, reason)
+        return self.result(status, reason)
 
-    def _result(self, status: UpgradeStatus, reason: str) -> MenuResult:
+    def result(self, status: UpgradeStatus, reason: str) -> MenuResult:
+        """The result of this call as it stands (also for one a locked session ended)."""
         taps = tuple(f"menu_{r.kind.removeprefix('menu_')}" for r in self.tapper.taps)
         taps += tuple(f"menu_{r.kind}" for r in self.home.tapper.taps)
         snap, decision = self._snapshot, self._decision
