@@ -104,13 +104,9 @@ EXPECTED = {
     "menu_e01_p1": TOP,
     "menu_e01_p2": SECOND,
     "menu_e01_p3": THIRD,
-    # Still moving (overscroll): the town hall row is stretched, its coin not seen.
-    "menu_e01_p4": [
-        CUT,
-        *WALLS,
-        ("town_hall", "town_hall", 1, None, 4500000, "unknown", True),
-        CUT,
-    ],
+    # 7 px above p5 (overscroll). Its town hall row once read without its coin: not a
+    # stretch but the icon's glow over the row's own border (TOWN_HALL_EDGE, 19.12.).
+    "menu_e01_p4": [CUT, *WALLS, TOWN_HALL, CUT],
     "menu_e01_p5": LAST,
     "menu_e01_p6": LAST,
     "menu_e02_top": TOP,

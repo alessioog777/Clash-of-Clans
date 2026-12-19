@@ -34,7 +34,7 @@ from cocbot.upgrade_menu_points import MENU_X_POINT, OPEN_POINT
 from cocbot.upgrade_menu_tap import SWIPES
 from cocbot.upgrade_menu_vision import read_page
 
-PAGES = ("menu_e01_p1", "menu_e01_p2", "menu_e01_p3", "menu_e01_p5")  # p4 was in motion
+PAGES = ("menu_e01_p1", "menu_e01_p2", "menu_e01_p3", "menu_e01_p5")  # p4: 7 px above p5
 _MARK = (1, 2, 3)
 _COLUMN = {"gold": 0, "elixir": 4, "dark_elixir": 8, "builders": 12}
 # The dialog each tapped row opens: (lower crop, title crop, resource, price).

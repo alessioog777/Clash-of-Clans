@@ -118,11 +118,8 @@ def test_every_full_row_shows_the_idle_layout_except_the_free_one(name):
             # The queen's upgrade in progress: busy, nothing else known.
             assert (row.name_id, row.busy, row.locked) == ("archer_queen", True, None)
             continue
-        # FREE shows no time: its layout is not the proven idle one. The town hall of p4
-        # (the list still moving) is stretched: its coin and level are not seen.
-        moving = name == "menu_e01_p4" and row.kind is RowKind.TOWN_HALL
-        unproven = row.resource is Resource.FREE or moving
-        expected = None if unproven else False
+        # FREE shows no time: its layout is not the proven idle one.
+        expected = None if row.resource is Resource.FREE else False
         assert (row.busy, row.locked) == (expected, expected), row
 
 

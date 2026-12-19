@@ -84,11 +84,13 @@ def test_the_second_pass_ends_without_a_page_that_did_not_move():
     assert len(listing.rows) == 20
 
 
-def test_a_page_caught_while_still_moving_leaves_the_list_incomplete():
-    # p4 (overscroll, the town hall stretched, its coin not seen) does not overlap p5:
-    # the union is not proven and nothing may be chosen from it.
+def test_the_overscrolled_page_joins_into_the_same_list():
+    # p4 lies 7 px above p5 (overscroll). Its town hall, once read without its coin (the
+    # icon's glow over the row's border, see test_upgrade_menu_twice), joins p5 now, and
+    # the list is the one read without it.
     listing = union_pages(pages(*FIRST_PASS[:3], "menu_e01_p4", *FIRST_PASS[3:]))
-    assert (listing.complete, listing.reason) == (False, GAP)
+    assert (listing.complete, listing.reason) == (True, COMPLETE)
+    assert signatures(listing) == WHOLE_LIST
 
 
 def test_a_skipped_page_is_a_gap():
