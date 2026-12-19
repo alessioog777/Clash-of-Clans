@@ -43,6 +43,9 @@ class UpgradeResult:
     # A selected wall showed no button of any configured resource (``Upgrader`` backs
     # off and stops after a few such calls in a row).
     no_button: bool = False
+    # Selected walls found at the last level the town hall allows (by the bar's title or
+    # the dialog): ``Upgrader`` backs off after a few in a row.
+    maxed: int = 0
 
 
 @dataclass(frozen=True)
@@ -67,6 +70,8 @@ class MenuResult:
     # The cheapest price of each resource that was too expensive: the list is worth
     # reading again once a storage holds it.
     cheapest: Mapping[str, int] = field(default_factory=dict)
+    # The free builders read after a verified purchase (None: nothing was paid or read).
+    builders: int | None = None
 
 
 class MenuLocked(SessionLocked):

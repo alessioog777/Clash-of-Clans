@@ -197,6 +197,26 @@ def test_a_confirm_sent_before_the_lock_counts_toward_the_limits(window_config):
     assert len(rig.menu_calls.devices) == 1
 
 
+@pytest.mark.parametrize("confirmed", [True, False], ids=["confirmed", "not-confirmed"])
+def test_a_locked_call_hands_its_free_builders_only_after_a_confirm(window_config, confirmed):
+    # The merge of the lock handling and the free-builders hint: the hint of a call the
+    # lock ended is kept exactly when its confirm went out, as for an unlocked call.
+    error = interrupted(builders=1)
+    if confirmed:
+        error.result = replace(error.result, taps=(*error.result.taps, "menu_confirm"))
+    rig = MenuRig(window_config, error, NOTHING)
+    with pytest.raises(MenuLocked):
+        rig.tick(100.0)
+    assert rig.upgrader.take_free_builders() == (1 if confirmed else None)
+    assert rig.upgrader.take_free_builders() is None
+
+
+def test_an_unconfirmed_call_leaves_no_free_builders_hint(window_config):
+    rig = MenuRig(window_config, replace(NOTHING, builders=2))
+    rig.tick(100.0)
+    assert rig.upgrader.free_builders is None
+
+
 def test_the_supervisor_pauses_on_a_locked_menu_call(fast, clock, supervisor_logs):
     def handler(ctx):
         raise interrupted()

@@ -15,12 +15,8 @@ from cocbot.handlers import build_registry
 from cocbot.state import GameState, Resources, Screen
 from cocbot.supervisor import _TRANSIENT_SCREENS, TickContext, handle_unknown
 from cocbot.upgrade import UpgradeResult, UpgradeStatus
-from cocbot.upgrade_run import (
-    MAX_NO_BUTTON_CALLS,
-    NO_BUTTON_BACKOFF_S,
-    Upgrader,
-    make_upgrader,
-)
+from cocbot.upgrade_backoff import MAX_BACKOFF_S, MAX_NO_BUTTON_CALLS, NO_BUTTON_BACKOFF_S
+from cocbot.upgrade_run import Upgrader, make_upgrader
 from cocbot.vision import Classification
 
 SETTLE_S = 3.0
@@ -278,6 +274,45 @@ def test_a_call_that_tapped_an_upgrade_button_ends_the_backoff(window_config):
         rig.tick(now)
     assert len(rig.calls.devices) == 3
     assert (rig.upgrader.stopped, rig.upgrader.no_button_calls) == (None, 1)
+
+
+MAXED = UpgradeResult(
+    UpgradeStatus.SKIPPED,
+    reason="wall w2 is at level 13, the town hall's last",
+    taps=(*ZOOMED, "wall", "deselect", "wall", "deselect"),
+    maxed=2,
+)
+
+
+def test_maxed_walls_back_off_after_four_in_a_row_and_never_stop(window_config, logs):
+    rig = Harness(cfg(window_config), Calls(MAXED))
+    rig.tick(100.0)
+    assert (rig.upgrader.maxed_in_row, rig.upgrader.backoff_s()) == (2, 0.0)
+    rig.refill()
+    rig.tick(200.0)
+    assert (rig.upgrader.maxed_in_row, rig.upgrader.backoff_s()) == (4, NO_BUTTON_BACKOFF_S)
+    assert "event=upgrade_maxed_backoff walls=4 wait_s=600" in logs.text
+    rig.refill()
+    assert rig.upgrader.not_now(rig.ctx(200.0 + NO_BUTTON_BACKOFF_S - 1)) == "maxed_backoff"
+    for now in (200.0 + NO_BUTTON_BACKOFF_S, 200.0 + 2 * NO_BUTTON_BACKOFF_S):
+        rig.refill()
+        rig.tick(now)
+    assert len(rig.calls.devices) == 4
+    assert (rig.upgrader.maxed_in_row, rig.upgrader.backoff_s()) == (8, 2 * NO_BUTTON_BACKOFF_S)
+    assert rig.upgrader.stopped is None
+    rig.upgrader.maxed_in_row = 400
+    assert rig.upgrader.backoff_s() == MAX_BACKOFF_S
+
+
+def test_a_paid_wall_ends_the_maxed_backoff(window_config):
+    rig = Harness(
+        cfg(window_config), Calls(MAXED, MAXED, UpgradeResult(UpgradeStatus.DONE, taps=PAID))
+    )
+    for now in (100.0, 200.0, 200.0 + NO_BUTTON_BACKOFF_S):
+        rig.refill()
+        rig.tick(now)
+    assert len(rig.calls.devices) == 3
+    assert (rig.upgrader.maxed_in_row, rig.upgrader.backoff_s()) == (0, 0.0)
 
 
 def test_a_wall_left_selected_still_stops_upgrading(window_config):

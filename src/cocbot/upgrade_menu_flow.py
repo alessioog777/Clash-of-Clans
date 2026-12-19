@@ -128,6 +128,7 @@ class MenuUpgrade:
         self._snapshot: MenuSnapshot | None = None
         self._price: int | None = None
         self._spent = 0
+        self._builders: int | None = None
 
     # -- the call --------------------------------------------------------------------
 
@@ -160,6 +161,7 @@ class MenuUpgrade:
             resource=(decision.pay or plan.resource) if plan and decision else None,
             price=self._price,
             spent=self._spent,
+            builders=self._builders,
             reason=reason,
             taps=taps,
             complete=self._listing.complete if self._listing else None,
@@ -461,16 +463,9 @@ class MenuUpgrade:
                 continue
             value, builders = first
             if held - value == price and free - builders == taken:
-                self._spent = price
-                log.info(
-                    format_event(
-                        "menu_paid",
-                        resource=resource,
-                        price=price,
-                        builders=builders,
-                        **{resource: value},
-                    )
-                )
+                self._spent, self._builders = price, builders
+                paid = {"resource": resource, "price": price, "builders": builders, resource: value}
+                log.info(format_event("menu_paid", **paid))
                 return UpgradeStatus.DONE, ""
             seen = f"{resource} dropped by {held - value}, free builders {free} -> {builders}"
         return UpgradeStatus.UNVERIFIED, seen
