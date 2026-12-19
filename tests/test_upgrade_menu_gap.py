@@ -21,10 +21,10 @@ import numpy as np
 import pytest
 from test_upgrade_menu_busy import CANNON, moved_up
 
-from cocbot.upgrade_menu_layout import Resource
+from cocbot.upgrade_menu_layout import Resource, RowKind
 from cocbot.upgrade_menu_listing import GAP, NO_END_PROOF, union_pages
 from cocbot.upgrade_menu_rows import RowBox
-from cocbot.upgrade_menu_vision import read_page, read_row
+from cocbot.upgrade_menu_vision import MenuRow, read_page, read_row
 
 BEFORE, AFTER = "menu_gap_0", "menu_gap_1"
 CUT, HEADER = rig.CUT, rig.HEADER
@@ -134,6 +134,41 @@ def test_open_fields_alone_never_join():
         replace(row, resource=Resource.UNKNOWN) for row in rows_of(AFTER) if not row.in_progress
     )
     assert union_pages([before, after]).reason == GAP
+
+
+def cannon(top, badge, price, resource=Resource.COIN, tag=""):
+    return MenuRow(
+        top,
+        top + 57,
+        RowKind.BUILDING,
+        "cannon",
+        count=1,
+        badge=badge,
+        price=price,
+        resource=resource,
+        reason=tag,
+    )
+
+
+def test_an_anchor_with_badge_and_price_unread_never_joins():
+    # Five cannons 66 px apart (T0..T4); the swipe skipped T2. T1 and T4 read alike with
+    # badge and price unread, T3 also with its resource unread: every field read agrees,
+    # but nothing read proves a shared row.
+    first = [cannon(450, 16, 650_000, tag="T0"), cannon(516, None, None, tag="T1")]
+    second = [cannon(450, None, None, Resource.UNKNOWN, "T3"), cannon(516, None, None, tag="T4")]
+    assert union_pages([first, second]).reason == GAP
+
+
+def test_an_anchor_with_its_badge_read_on_both_pages_joins():
+    # T1 agrees in every field with its badge read; T2's price is read on one page only.
+    first = [cannon(384, 16, 650_000, tag="T0"), cannon(450, 15, None, tag="T1")]
+    first.append(cannon(516, 14, None, tag="T2"))
+    second = [cannon(384, 15, None, tag="T1"), cannon(450, 14, 550_000, tag="T2")]
+    second.append(cannon(516, 13, 500_000, tag="T3"))
+    listing = union_pages([first, second])
+    assert listing.reason != GAP
+    assert [row.reason for row in listing.rows] == ["T0", "T1", "T2", "T3"]
+    assert listing.rows[2].price == 550_000
 
 
 def call_frame(index):

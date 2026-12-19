@@ -136,14 +136,20 @@ def _alike(a: MenuRow, b: MenuRow) -> bool:
     return not (known and a.resource is not b.resource)
 
 
+def _anchor(a: MenuRow, b: MenuRow) -> bool:
+    """Equal in every field, with the badge or the price read on both pages: two
+    rows with both unread prove nothing when a name and count repeat."""
+    return a.signature() == b.signature() and (a.badge is not None or a.price is not None)
+
+
 def _loose_overlap(previous: list[MenuRow], page: list[MenuRow]) -> int:
-    """The longest k whose rows are ``_alike`` pairwise, one pair equal in every field,
+    """The longest k whose rows are ``_alike`` pairwise, one pair an ``_anchor``,
     every pair moved by one distance (see the module); 0 when there is none."""
     for k in range(min(len(previous), len(page)), 0, -1):
         pairs = list(zip(previous[-k:], page[:k], strict=True))
         if not all(_alike(a, b) for a, b in pairs):
             continue
-        if not any(a.signature() == b.signature() for a, b in pairs):
+        if not any(_anchor(a, b) for a, b in pairs):
             continue
         moves = [a.top - b.top for a, b in pairs]
         if max(moves) - min(moves) <= OFFSET_SLACK:
