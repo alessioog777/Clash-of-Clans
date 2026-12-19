@@ -146,6 +146,9 @@ class Upgrader:
         self.results.append(result)
         if "confirm" in result.taps:
             self.upgraded.append(ctx.now)
+        if not result.taps and result.status is UpgradeStatus.SKIPPED:
+            # Nothing was sent: the next tick classifies the screen (no look, no stop).
+            return
         if result.status is UpgradeStatus.DRY_RUN:
             self.stopped = "dry run"
             log.info(format_event("upgrade_dry_run_done") + " - no more upgrades in this run")
