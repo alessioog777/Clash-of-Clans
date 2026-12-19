@@ -487,10 +487,8 @@ def _deep_merge(base: dict[str, object], override: Mapping[str, object]) -> dict
 
 
 def load_config(config_path: Path | None = None, *, root: Path | None = None) -> Config:
-    """Load ``config/default.toml`` and merge one override file over it.
-
-    The override is ``config_path`` when given, else ``config/local.toml`` when present.
-    """
+    """Load ``config/default.toml`` and merge one override file over it: ``config_path``
+    when given, else ``config/local.toml`` when present."""
     root = root if root is not None else find_root()
     data = _read_toml(root / "config" / "default.toml")
     local = root / "config" / "local.toml"
