@@ -127,6 +127,7 @@ class MenuUpgrade:
         self._price: int | None = None
         self._spent = 0
         self._error = False
+        self._away = False
 
     # -- the call --------------------------------------------------------------------
 
@@ -168,6 +169,8 @@ class MenuUpgrade:
             disable=bool(decision and decision.disable) or reason.startswith("menu_not_bought"),
             cheapest=too_expensive(snap, decision),
             free_abort=free and "menu_confirm" not in taps,
+            away=self._away,
+            danger=self._error,
         )
         log.info(
             format_event(
@@ -242,6 +245,7 @@ class MenuUpgrade:
             why = ""
             if screen is not Screen.VILLAGE:
                 why = f"the screen is {screen.value}"
+                self._away = True
             elif is_dimmed(frame) is not False:
                 why = "the frame is dimmed"
             elif selection(frame):

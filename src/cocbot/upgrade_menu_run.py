@@ -17,7 +17,7 @@ page not read twice alike, say) waits FREE_ABORT_WAITS_S (10 min after the first
 after the second in a row; ``menu_backoff``), the third in a row stops the menu; any call
 that goes on starts that count again. Anything else (and a decision that disables the
 menu) stops the menu path for the run (``menu_stopped``). The wall path is not stopped
-by it.
+by it, unless the call met a shared danger (``MenuResult.danger``, ``upgrade_danger``).
 
 Walls from the menu (``menu_walls``, off by default) are chosen only when nothing else
 can be bought, paid from ``[upgrade] resources`` at least ``farm.full_fraction`` full, and
@@ -96,6 +96,8 @@ class MenuScheduler:
         self.verified: list[float] = []
         self.results: list[MenuResult] = []
         self.stopped: str | None = None
+        # A stop of the menu that ends the wall path too (``upgrade_danger``).
+        self.danger: str | None = None
         self._retry_at: float | None = None
         self._reopen: dict[str, int] = {}
         # Whether a wall may be bought in the next step (the wall path's limits).
@@ -141,6 +143,8 @@ class MenuScheduler:
             self.stop("the menu call was interrupted")
             raise
         self.results.append(result)
+        if result.danger:
+            self.danger = f"the menu call: {result.reason or '-'}"
         if "menu_confirm" in result.taps:
             self.purchases.append(ctx.now)
         if result.status is UpgradeStatus.DONE:

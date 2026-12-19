@@ -59,6 +59,11 @@ class MenuResult:
     decided: bool = False
     # Stop the menu path for the run (a town hall level that is not the configured one).
     disable: bool = False
+    # The call sent nothing: the village was not on screen (``upgrade_run`` ends the tick).
+    away: bool = False
+    # An UpgradeError (a budget, a forbidden point) ended the call: the wall path stops
+    # too (``upgrade_danger``).
+    danger: bool = False
     # The cheapest price of each resource that was too expensive: the list is worth
     # reading again once a storage holds it.
     cheapest: Mapping[str, int] = field(default_factory=dict)

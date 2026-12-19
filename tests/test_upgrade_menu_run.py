@@ -226,7 +226,7 @@ def test_another_screen_after_the_menu_stops_all_upgrading(window_config):
 def test_the_common_gates_hold_the_menu_too(window_config):
     rig = Rig(window_config)
     rig.tick(100.0, Screen.POPUP)
-    rig.upgrader.stopped = "x"
+    rig.upgrader.danger = "x"
     rig.tick(200.0)
     assert rig.menu_calls.devices == []
 
