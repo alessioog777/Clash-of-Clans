@@ -25,8 +25,6 @@ S5  dialog_close() when a dialog check failed or the dialog stayed.
 S6  deselect() on checked grass.
 
 An unknown screen anywhere gets no input: a capture is saved and the call ends as stuck.
-A screen the supervisor handles, met before any input was sent (``upgrade_away``), ends
-the call as skipped instead, without the end check.
 """
 
 import logging
@@ -45,7 +43,6 @@ from cocbot.geometry import Frame
 from cocbot.glyphs import read_fraction
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
-from cocbot.upgrade_away import Away, check_away
 from cocbot.upgrade_config import UpgradeConfig
 from cocbot.upgrade_layout import (
     BUILDER_STRIP,
@@ -169,19 +166,15 @@ class Upgrade:
     def run(self) -> UpgradeResult:
         if self._cfg.town_hall_level == 0 or self._cost_cap is None:
             return self._end(UpgradeStatus.SKIPPED, "town_hall_level unset")
-        away = False
         try:
             status, reason = self._flow()
-        except Away as exc:
-            # Nothing was sent: the screen is the supervisor's, no end check is due.
-            status, reason, away = UpgradeStatus.SKIPPED, str(exc), True
         except _Stuck as exc:
             status, reason = UpgradeStatus.STUCK, str(exc)
         except _NotZoomed as exc:
             status, reason = UpgradeStatus.ABORTED, str(exc)
         except _Passing as exc:
             status, reason = UpgradeStatus.SKIPPED, str(exc)
-        if not away and status not in (UpgradeStatus.STUCK, UpgradeStatus.DRY_RUN):
+        if status not in (UpgradeStatus.STUCK, UpgradeStatus.DRY_RUN):
             why = self._not_home()
             if why:
                 status, reason = UpgradeStatus.NOT_HOME, f"{reason}; {why}" if reason else why
@@ -309,7 +302,6 @@ class Upgrade:
         for frame in (first, second):
             screen = self.tapper.screen(frame)
             if screen is not Screen.VILLAGE:
-                check_away(screen, self.tapper.taps)
                 self._stuck(frame, f"the screen is {screen.value}, not the village")
             why = self.tapper.home(frame, selected=NOTHING, view=view)
             if why:

@@ -38,6 +38,7 @@ from cocbot.farm import HOUR_S
 from cocbot.farm_config import STORAGE_NAMES
 from cocbot.geometry import Frame
 from cocbot.screencap import save_png
+from cocbot.silent_call import retry_later
 from cocbot.state import Screen
 from cocbot.supervisor import Handler, TickContext, format_event
 from cocbot.upgrade import GOES_ON, Upgrade, UpgradeResult, UpgradeStatus, WallCursor
@@ -146,8 +147,10 @@ class Upgrader:
         self.results.append(result)
         if "confirm" in result.taps:
             self.upgraded.append(ctx.now)
-        if not result.taps and result.status is UpgradeStatus.SKIPPED:
-            # Nothing was sent: the next tick classifies the screen (no look, no stop).
+        kept = retry_later(result, ctx.device, self._classifier)
+        if kept is not None:
+            # Nothing was sent and the game is only away: the next tick classifies.
+            self.results[-1] = kept
             return
         if result.status is UpgradeStatus.DRY_RUN:
             self.stopped = "dry run"
