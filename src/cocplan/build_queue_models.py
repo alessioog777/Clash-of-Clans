@@ -96,7 +96,6 @@ class BuildQueue:
     stalled: bool = False
     stalled_reason: str | None = None
     unscheduled_count: int = 0
-    total_costs: dict[str, int] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize strictly to schema ``cocplan.queue/1``."""

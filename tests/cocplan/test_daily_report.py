@@ -304,3 +304,36 @@ def test_unknown_stars_disconnect_incidents_active_hours_and_window_session():
     assert "farm_backoff: 2×" in text
     assert "Beute pro Stunde (gesamt):" in text
     assert "Beute pro Stunde (aktiv):" in text
+
+
+def test_all_disconnect_incidents_rendered_and_all_new_pr_events_known():
+    lines: list[str] = []
+    for idx in range(12):
+        minute = idx * 2
+        lines.append(
+            f"2026-12-19 08:{minute:02d}:00,000 INFO cocbot.supervisor: "
+            "event=screen screen=disconnected score=1.0"
+        )
+        lines.append(
+            f"2026-12-19 08:{minute:02d}:30,000 INFO cocbot.supervisor: "
+            "event=screen screen=village score=0.99"
+        )
+    rep = analyze_log_lines(lines)
+    assert len(rep.disconnect_incidents) == 12
+    text = format_daily_report_de(rep)
+    assert "Inaktivitäts-Vorfälle (disconnected): 12 (gesamt 6m 00s)" in text
+    assert "[08:22:00] disconnected: Dauer 30s (1 Ticks)" in text
+
+    for ev in (
+        "session_locked",
+        "session_unlocked",
+        "routine_interrupted",
+        "window_restored",
+        "window_stays_minimized",
+        "window_minimized",
+        "window_unminimized",
+        "farm_backoff",
+        "attack_zoom_view",
+        "unknown_dump",
+    ):
+        assert ev in KNOWN_EVENTS

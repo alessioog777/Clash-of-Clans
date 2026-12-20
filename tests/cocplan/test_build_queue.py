@@ -265,3 +265,35 @@ def test_cli_queue_with_log_and_json_and_text(tmp_path: Path, capsys):
     assert "Bauplan bis Rathaus 13" in out
     assert "für Mauern frei:" in out
     assert "Rathaus 13 bereit am" in out
+
+
+def test_fallback_priority_order_and_cap_blocked_stall():
+    from cocplan.build_queue import _priority_key, _SimInstance
+
+    gd = load_game_data()
+    empty_pr37: dict[str, tuple[int, int, str]] = {}
+    sample = [
+        _SimInstance("gold_mine", "building", 1, 10, 15, False),
+        _SimInstance("bomb", "trap", 1, 5, 8, False),
+        _SimInstance("barracks", "building", 1, 10, 14, False),
+        _SimInstance("cannon", "building", 1, 14, 17, False),
+        _SimInstance("wizard_tower", "building", 1, 10, 11, False),
+    ]
+    ordered = [
+        inst.name for inst in sorted(sample, key=lambda i: _priority_key(i, 13, empty_pr37, gd)[0])
+    ]
+    assert ordered == ["wizard_tower", "cannon", "barracks", "bomb", "gold_mine"]
+
+    # Cap smaller than every remaining upgrade stalls cleanly with cap reason.
+    profile = _load_menu_th12_profile()
+    q_cap = build_queue(
+        profile,
+        builders=5,
+        loot_per_hour={"gold": 1_000_000, "elixir": 1_000_000, "dark_elixir": 10_000},
+        start=datetime(2026, 12, 19, 16, 0),
+        stock={"gold": 100, "elixir": 100, "dark_elixir": 100},
+        cap={"gold": 1_000, "elixir": 1_000, "dark_elixir": 100},
+    )
+    assert q_cap.stalled is True
+    assert q_cap.items == ()
+    assert q_cap.stalled_reason is not None and "Lagergrenze" in q_cap.stalled_reason

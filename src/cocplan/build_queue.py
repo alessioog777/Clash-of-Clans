@@ -28,6 +28,9 @@ __all__ = [
 ]
 
 
+_EPS = 1e-6
+
+
 @dataclass
 class _SimInstance:
     """Mutable state of one building, trap, or hero instance during simulation."""
@@ -256,20 +259,20 @@ def build_queue(
             now = target_t
 
     def _next_future_completion() -> float | None:
-        times = [t for t in builder_free_at if t > now + 1e-9]
-        times.extend(i.busy_until for i in instances if i.busy_until > now + 1e-9)
-        if hero_busy_until > now + 1e-9:
+        times = [t for t in builder_free_at if t > now + _EPS]
+        times.extend(i.busy_until for i in instances if i.busy_until > now + _EPS)
+        if hero_busy_until > now + _EPS:
             times.append(hero_busy_until)
         return min(times) if times else None
 
     while any(i.current_level < i.max_level for i in instances):
-        free_builders = [b for b, t in enumerate(builder_free_at) if t <= now + 1e-9]
+        free_builders = [b for b, t in enumerate(builder_free_at) if t <= now + _EPS]
         eligible = [
             i
             for i in instances
             if i.current_level < i.max_level
-            and i.busy_until <= now + 1e-9
-            and (i.kind != "hero" or hero_busy_until <= now + 1e-9)
+            and i.busy_until <= now + _EPS
+            and (i.kind != "hero" or hero_busy_until <= now + _EPS)
         ]
 
         if not free_builders or not eligible:
@@ -289,7 +292,7 @@ def build_queue(
         for inst in eligible:
             price, res, dur = _next_step_spec(inst, gd, discount_factor)
             pkey, reason = _priority_key(inst, target_th, pr37, gd)
-            if price == 0 or res == "free" or cur_stock[res] + 1e-9 >= price:
+            if price == 0 or res == "free" or cur_stock[res] + _EPS >= price:
                 affordable.append((pkey, inst, price, res, dur, reason))
             elif price > caps[res]:
                 cap_blocked = True
@@ -300,7 +303,7 @@ def build_queue(
         if affordable:
             affordable.sort(key=lambda x: x[0])
             _, inst, price, res, dur, reason = affordable[0]
-            b_idx = free_builders[0]
+            b_idx = min(free_builders, key=lambda b: (builder_free_at[b], b))
             wait_s = max(0, int(round(now - builder_free_at[b_idx])))
             if res in cur_stock and price > 0:
                 cur_stock[res] = max(0.0, cur_stock[res] - price)

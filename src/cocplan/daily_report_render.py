@@ -125,7 +125,7 @@ def format_daily_report_de(report: DailyReport, *, title: str | None = None) -> 
         f"Inaktivitäts-Vorfälle (disconnected): {len(report.disconnect_incidents)} "
         f"(gesamt {_fmt_runtime(disc_total_s)})"
     )
-    for d in report.disconnect_incidents[:10]:
+    for d in report.disconnect_incidents:
         ts_txt = d.start.strftime("%H:%M:%S") if d.start else "--:--:--"
         lines.append(
             f"    - [{ts_txt}] disconnected: Dauer {_fmt_runtime(d.duration_seconds)} "
