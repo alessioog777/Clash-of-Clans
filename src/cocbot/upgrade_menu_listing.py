@@ -142,6 +142,17 @@ def _anchor(a: MenuRow, b: MenuRow) -> bool:
     return a.signature() == b.signature() and (a.badge is not None or a.price is not None)
 
 
+def same_row(a: MenuRow, b: MenuRow) -> bool:
+    """``a`` and ``b`` may be one row read at two places: ``_alike``, with the badge or
+    the price read on both and equal (the rule of the loose join, for one pair). A row
+    the union filled from another page then still finds itself on the way back."""
+    if not _alike(a, b):
+        return False
+    return (a.badge is not None and a.badge == b.badge) or (
+        a.price is not None and a.price == b.price
+    )
+
+
 def _loose_overlap(previous: list[MenuRow], page: list[MenuRow]) -> int:
     """The longest k whose rows are ``_alike`` pairwise, one pair an ``_anchor``,
     every pair moved by one distance (see the module); 0 when there is none."""
