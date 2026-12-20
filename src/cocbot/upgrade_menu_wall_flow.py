@@ -23,6 +23,7 @@ from cocbot.geometry import Frame, Point
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
 from cocbot.upgrade_menu_caps import expected_price, game_caps
+from cocbot.upgrade_menu_listing import same_row
 from cocbot.upgrade_menu_snapshot import EVENT_DISCOUNT
 from cocbot.upgrade_menu_tap import MenuTapper
 from cocbot.upgrade_menu_vision import MenuRow, is_builder_menu, read_page
@@ -51,7 +52,7 @@ def _selected_problem(frame: Frame, row: MenuRow) -> str:
     if page is None:
         return "the menu is not read"
     selected = [other for other in page.rows if other.selected]
-    if len(selected) != 1 or selected[0].signature() != row.signature():
+    if len(selected) != 1 or not same_row(selected[0], row):
         return "the tapped row is not the one selected row"
     return ""
 

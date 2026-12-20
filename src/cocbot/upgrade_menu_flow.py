@@ -40,7 +40,7 @@ from cocbot.upgrade_dialog import HERO_SPEC, MENU_SPEC, MENU_WALL_SPEC, check_di
 from cocbot.upgrade_menu_config import MenuConfig
 from cocbot.upgrade_menu_dump import MenuDump
 from cocbot.upgrade_menu_home import MenuHome
-from cocbot.upgrade_menu_listing import GAP, MenuListing, same_page, union_pages
+from cocbot.upgrade_menu_listing import GAP, MenuListing, same_page, same_row, union_pages
 from cocbot.upgrade_menu_snapshot import MenuSnapshot, snapshot
 from cocbot.upgrade_menu_tap import MenuTapper, entry_problem
 from cocbot.upgrade_menu_verify import LOOK_S, BuilderReader, Capture, HudReader, verify_payment
@@ -121,6 +121,7 @@ class MenuUpgrade:
         self._walls = walls and cfg.menu_walls
         self._dump = dump
         self._row: MenuRow | None = None
+        self._looks: list[tuple[str, Frame]] = []
         self._decision: MenuDecision | None = None
         self._listing: MenuListing | None = None
         self._snapshot: MenuSnapshot | None = None
@@ -215,11 +216,11 @@ class MenuUpgrade:
         if plan.kind == "wall" and not self._walls:
             return UpgradeStatus.NOTHING_ELIGIBLE, "a wall, but walls are off or at the wall limits"
         row = listing.rows[decision.index]
-        if sum(1 for other in listing.rows if other.signature() == row.signature()) != 1:
+        if sum(1 for other in listing.rows if same_row(other, row)) != 1:
             return UpgradeStatus.NOTHING_ELIGIBLE, "the chosen row looks like another row"
         self._row = row
-        self._go_to(row)
-        outcome = self.tapper.entry(row.signature())
+        shown = self._go_to(row)
+        outcome = self.tapper.entry(shown.signature())
         if not outcome.sent:
             return UpgradeStatus.ABORTED, f"the entry tap was withheld: {outcome.why}"
         self._sleep(self._after_tap_s)
@@ -297,6 +298,7 @@ class MenuUpgrade:
                 self._stuck(frame, f"while reading the menu the screen is {screen.value}")
             assert page is not None
             if last is not None and same_page(last, page):
+                self._looks = looks
                 return page
             last = page
         if self._dump is not None:
@@ -367,27 +369,39 @@ class MenuUpgrade:
 
     # -- M6 .. M8 --------------------------------------------------------------------
 
-    def _go_to(self, row: MenuRow) -> None:
-        """Swipe back until ``row`` lies fully on the page, away from its edges."""
+    def _go_to(self, row: MenuRow) -> MenuRow:
+        """Swipe back until ``row`` lies fully on the page, away from its edges; the row
+        as this page reads it (``same_row``: a field the union took from another page
+        may be unread here). The dialog still checks the name, badge and price of
+        ``row`` itself (``_on_dialog``)."""
         previous: MenuPage | None = None
-        for _ in range(PAGE_BUDGET):
+        seen: list[tuple[str, Frame]] = []
+        for number in range(PAGE_BUDGET):
             page = self._page()
-            if any(
-                not other.partial
-                and other.signature() == row.signature()
-                and not entry_problem(other)
-                for other in page.rows
-            ):
-                return
+            seen += [(f"back{number + 1}_{label}", frame) for label, frame in self._looks]
+            shown = [other for other in page.rows if not other.partial and same_row(other, row)]
+            if len(shown) > 1:
+                self._miss(row, seen, "two rows on the page look like the chosen row")
+            if shown and not entry_problem(shown[0]):
+                return shown[0]
             if previous is not None and same_page(previous, page):
-                raise _End(UpgradeStatus.ABORTED, "the list did not move back")
+                self._miss(row, seen, "the list did not move back")
             previous = page
             if self.tapper.remaining("menu_page") <= 0:
                 raise _End(UpgradeStatus.ABORTED, "no swipe is left to go back to the row")
             outcome = self._swipe(forward=False)
             if not outcome.sent:
                 raise _End(UpgradeStatus.ABORTED, f"a swipe back was withheld: {outcome.why}")
-        raise _End(UpgradeStatus.ABORTED, "the chosen row was not found again")
+        self._miss(row, seen, "the chosen row was not found again")
+        raise AssertionError  # pragma: no cover - _miss raises
+
+    def _miss(self, row: MenuRow, looks: list[tuple[str, Frame]], why: str) -> None:
+        """End the call: the chosen row was not found on the way back (its looks dumped)."""
+        sig = ":".join(str(getattr(v, "value", v)) for v in row.signature())
+        log.info(format_event("menu_row_missed", row=sig, looks=len(looks), why=why))
+        if self._dump is not None:
+            self._dump(looks)
+        raise _End(UpgradeStatus.ABORTED, why)
 
     def _on_dialog(
         self, row: MenuRow, kind: str, resource: str, before: Village
