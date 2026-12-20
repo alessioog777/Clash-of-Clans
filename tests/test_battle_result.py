@@ -128,8 +128,8 @@ def test_bad_input(templates, tmp_path):
         load_result_templates(tmp_path)
 
 
-# The English result screen (captures/en/atk2 f06, loot event: the numbers are yellow and
-# not read here): "Victory", three stars, "Total damage: 100%" without a space.
+# The English result screen (captures/en/atk2 f06, loot event: the numbers are yellow, read
+# in test_result_stars): "Victory", three stars, "Total damage: 100%" without a space.
 VICTORY_EN = "en/result_victory_f06.png"
 
 

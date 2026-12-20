@@ -1,22 +1,30 @@
 """Reading the result screen of a battle: stars, damage and loot. Pure, for logging only.
 
-The screen was seen after battles won with three stars (German, then English). Everything
-here is fixed to that look in a 1200x750 frame, and whatever looks different is ``None``:
+The screen was seen after battles won with three stars (German, then English) and after
+a defeat (English, captures/en/result 20261219-2155*: no star, 44 %). Everything here is
+fixed to that look in a 1200x750 frame, and whatever looks different is ``None``:
 
 * the three loot numbers are white digits of the counter font, drawn larger, each left of
   its resource icon. A row is read only while its icon has its full colour and the gold
   icon too: the screen fades in. That keeps a fading frame from being read; it does not
   wait for the numbers, which count up from 0 and go on doing so for about half a
-  second after the screen is fully drawn;
+  second after the screen is fully drawn. During a loot event the digits are yellow (as
+  on the scout screen, captures/en/atk2 f06; a cake and "2x" stand right of the icon):
+  a row whose bright pixels are mostly that yellow is read with it;
 * the damage is green on the middle star ("100 %" in German, "100%" in English:
   captures/en/atk2 f06, whose stars sit where the German ones did);
-* a star that was won is silver. How a star that was not won looks was never seen, so the
-  reader knows three stars or nothing.
+* the three stars sit in three fixed places, the middle one higher and bigger. A star
+  that was won is silver; one that was not is a dark, see-through star over the village.
+  Each place is read alone (silver, dark or neither), and the stars are counted only when
+  every place is one or the other and the won ones come first, from the left: the game
+  fills them in that order. One and two stars were never seen; the tests paste the stars
+  of the two seen screens into each other.
 
 One read is therefore not a result: on a fully drawn screen it returned 74 334 gold while
 the number was on its way to 1 305 102. Never use a single read. ``confirm_result`` keeps
-only what two reads agree on; take them some time apart (``attack_home.WayHome`` reads
-the frames of two looks in a row).
+only what two reads agree on; ``ResultWatch`` takes the reads of the looks at one result
+screen in a row and gives the result once three looks in a row agree on every value, or,
+after ``RESULT_READ_S``, the last value of each that two looks in a row agreed on.
 
 Known limit, as for every number whose start is not marked: the numbers end at a fixed
 place and start wherever their length puts them. Something dark that covers the first
@@ -36,6 +44,8 @@ from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Region, Size
 
 FRAME_SIZE = Size(1200, 750)
+# A result that is not read in full is given after this many seconds of reads.
+RESULT_READ_S = 6.0
 LOOT_NAMES = ("gold", "elixir", "dark_elixir")
 # Per loot row: the strip its right-aligned number ends in, a probe on its icon and the
 # colour of that icon ([b, g, r]).
@@ -48,10 +58,32 @@ _ROWS: dict[str, tuple[Region, Region, tuple[int, int, int]]] = {
 _ICON_TOLERANCE = 8
 # The digits are 21 pixels high, those of the counter templates 13.
 _LOOT_SCALE = 0.62
-# Probes on the three stars, beside the text on the middle one, and the silver of a star.
-_STAR_PROBES = (Region(455, 150, 40, 30), Region(590, 136, 20, 10), Region(707, 150, 40, 30))
-_STAR_COLORS = ((229, 215, 206), (222, 206, 195), (229, 215, 206))
-_STAR_TOLERANCE = 12
+# The digits during a loot event ([b, g, r]): pixels this bright are digit cores, and a row
+# with more than half of them yellow (blue at most _YELLOW_BLUE) is read with the event's
+# tint.
+_WHITE = (255, 255, 255)
+_EVENT_TINT = (102, 255, 255)
+_BRIGHT = 200
+_YELLOW_BLUE = 160
+# The three stars, cut from the silver of captures/en/atk2 f06 (holes filled): grey 85,
+# 170 and 255 from the left, black elsewhere. Placed at ``_STARS_AT.x/y``.
+STAR_SHAPES = "battle/result_stars.png"
+_STARS_AT = Region(400, 20, 400, 200)
+# Per star, the rows (frame y) of it that are read: above the ribbon, and on the middle
+# star below its text. The shape is shrunk by ``_STAR_INSET`` so that a star that is a
+# little off still covers what is read.
+_STAR_ROWS = ((95, 165), (142, 178), (95, 165))
+_STAR_INSET = 5
+# Beside the stars (3 to 10 pixels off any of them, above ``_BACKGROUND_BOTTOM``): the
+# village that an empty star darkens.
+_BACKGROUND_OFF = (3, 10)
+_BACKGROUND_BOTTOM = 160
+# Silver: every channel at least this, and the channels this close to each other.
+_SILVER_LOW, _SILVER_SPREAD = 150, 45
+# A won star was 100 % silver, an empty one 0 %; a star counts as one of both from these.
+_WON_SHARE, _EMPTY_SHARE = 0.85, 0.05
+# An empty star had 0.51 to 0.63 of the brightness beside it.
+_EMPTY_DARKER = 0.8
 # The damage: green digits and a percent sign, centred on the middle star.
 _PERCENT_AREA = Region(540, 104, 120, 34)
 # Green minus the larger of blue and red: 64 inside a digit, below 0 on the silver star.
@@ -74,6 +106,9 @@ class ResultTemplates:
     # Per look of the sign (see ``_SIGNS``): uint8, white sign on black, as cut from the
     # green mask, and the gap before it.
     percent_signs: tuple[tuple[np.ndarray, tuple[int, int]], ...]
+    # Within ``_STARS_AT``: per star, the pixels that are read, and those beside the stars.
+    star_cores: tuple[np.ndarray, ...]
+    star_background: np.ndarray
 
 
 @dataclass(frozen=True)
@@ -98,7 +133,27 @@ def load_result_templates(templates_dir: Path) -> ResultTemplates:
         if sign is None:
             raise VisionError(f"percent sign template not found: {templates_dir / relative}")
         signs.append((sign, gap))
-    return ResultTemplates(load_digit_templates(templates_dir / "digits"), tuple(signs))
+    shapes = cv2.imread(str(templates_dir / STAR_SHAPES), cv2.IMREAD_GRAYSCALE)
+    if shapes is None or shapes.shape != (_STARS_AT.h, _STARS_AT.w):
+        raise VisionError(f"star shapes not found: {templates_dir / STAR_SHAPES}")
+    cores, background = _star_areas(shapes)
+    return ResultTemplates(
+        load_digit_templates(templates_dir / "digits"), tuple(signs), cores, background
+    )
+
+
+def _star_areas(shapes: np.ndarray) -> tuple[tuple[np.ndarray, ...], np.ndarray]:
+    """The pixels read per star and those beside the stars (bool, ``_STARS_AT`` sized)."""
+    rows = np.arange(_STARS_AT.y, _STARS_AT.y + _STARS_AT.h)[:, None]
+    inset = np.ones((2 * _STAR_INSET + 1,) * 2, np.uint8)
+    cores = []
+    for grey, (top, bottom) in zip((85, 170, 255), _STAR_ROWS, strict=True):
+        star = cv2.erode((shapes == grey).astype(np.uint8), inset).astype(bool)
+        cores.append(star & (rows >= top) & (rows < bottom))
+    stars = (shapes > 0).astype(np.uint8)
+    near, far = (np.ones((2 * d + 1,) * 2, np.uint8) for d in _BACKGROUND_OFF)
+    beside = cv2.dilate(stars, far).astype(bool) & ~cv2.dilate(stars, near).astype(bool)
+    return tuple(cores), beside & (rows < _BACKGROUND_BOTTOM)
 
 
 def _is_sign(found: np.ndarray, gap: int, templates: ResultTemplates) -> bool:
@@ -120,6 +175,15 @@ def _is_color(frame: Frame, probe: Region, color: tuple[int, int, int], toleranc
     return all(abs(float(median[c]) - color[c]) <= tolerance for c in range(3))
 
 
+def _digit_tint(strip: Frame) -> tuple[int, int, int]:
+    """The colour of the loot digits in ``strip``: white, or yellow during a loot event."""
+    pixels = strip.reshape(-1, 3)
+    bright = pixels[pixels.max(axis=1) >= _BRIGHT]
+    if len(bright) and float(np.mean(bright[:, 0] <= _YELLOW_BLUE)) > 0.5:
+        return _EVENT_TINT
+    return _WHITE
+
+
 def _scaled(strip: Frame, scale: float) -> Frame:
     return cv2.resize(strip, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
 
@@ -130,6 +194,25 @@ def green_mask(area: Frame) -> np.ndarray:
     wide = area.astype(np.int16)
     green = wide[:, :, 1] - np.maximum(wide[:, :, 0], wide[:, :, 2])
     return np.clip(green * (255.0 / _GREEN_FULL), 0, 255).astype(np.uint8)
+
+
+def _read_stars(frame: Frame, templates: ResultTemplates) -> int | None:
+    """0 to 3, or None when a star is neither silver nor dark or the order is wrong."""
+    wide = _STARS_AT.crop(frame).astype(np.int16)
+    low, high = wide.min(axis=2), wide.max(axis=2)
+    silver = (low >= _SILVER_LOW) & (high - low <= _SILVER_SPREAD)
+    beside = float(np.mean(high[templates.star_background]))
+    won = []
+    for core in templates.star_cores:
+        share = float(np.mean(silver[core]))
+        if share >= _WON_SHARE:
+            won.append(True)
+        elif share <= _EMPTY_SHARE and float(np.mean(high[core])) <= _EMPTY_DARKER * beside:
+            won.append(False)
+        else:
+            return None
+    count = sum(won)
+    return count if won == [True] * count + [False] * (len(won) - count) else None
 
 
 def _read_percent(frame: Frame, templates: ResultTemplates) -> int | None:
@@ -178,12 +261,13 @@ def read_battle_result(frame: Frame, templates: ResultTemplates) -> BattleResult
     for name, (region, probe, color) in _ROWS.items():
         loot[name] = None
         if _is_color(frame, probe, color, _ICON_TOLERANCE):
-            loot[name] = read_number(_scaled(region.crop(frame), _LOOT_SCALE), templates.digits)
-    won = all(
-        _is_color(frame, probe, color, _STAR_TOLERANCE)
-        for probe, color in zip(_STAR_PROBES, _STAR_COLORS, strict=True)
+            strip = region.crop(frame)
+            loot[name] = read_number(
+                _scaled(strip, _LOOT_SCALE), templates.digits, tint=_digit_tint(strip)
+            )
+    return BattleResult(
+        stars=_read_stars(frame, templates), percent=_read_percent(frame, templates), **loot
     )
-    return BattleResult(stars=3 if won else None, percent=_read_percent(frame, templates), **loot)
 
 
 def confirm_result(first: BattleResult, second: BattleResult) -> BattleResult:
@@ -203,3 +287,37 @@ def format_result(result: BattleResult) -> str:
     """One log line; an unread value is printed as ``?``."""
     values = ((field.name, getattr(result, field.name)) for field in fields(BattleResult))
     return " ".join(f"{name}={'?' if value is None else value}" for name, value in values)
+
+
+def merge_results(earlier: BattleResult, later: BattleResult) -> BattleResult:
+    """``later``, with what it lacks taken from ``earlier``."""
+    return BattleResult(
+        **{
+            field.name: getattr(earlier, field.name)
+            if getattr(later, field.name) is None
+            else getattr(later, field.name)
+            for field in fields(BattleResult)
+        }
+    )
+
+
+class ResultWatch:
+    """The reads of one result screen, in the order of the looks, until it is read."""
+
+    def __init__(self, since: float) -> None:
+        self._since = since
+        self._read: BattleResult | None = None
+        self._pair: BattleResult | None = None
+        self._agreed = BattleResult()
+
+    def add(self, at: float, read: BattleResult) -> BattleResult | None:
+        """The result once it is known (see the module text), else None."""
+        last, self._read = self._read, read
+        if last is None:
+            return None
+        pair, earlier = confirm_result(last, read), self._pair
+        self._pair = pair
+        self._agreed = merge_results(self._agreed, pair)
+        if pair.complete and pair == earlier:
+            return pair
+        return self._agreed if at - self._since >= RESULT_READ_S else None

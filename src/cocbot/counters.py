@@ -266,13 +266,15 @@ def read_number(
     strip: Frame,
     digits: Mapping[str, np.ndarray],
     *,
+    tint: tuple[int, int, int] = (255, 255, 255),
     min_score: float = 0.80,
     min_margin: float = 0.05,
 ) -> int | None:
-    """Read the right-aligned number in ``strip`` (BGR); ``None`` when unsure."""
+    """Read the right-aligned number in ``strip`` (BGR); ``None`` when unsure. ``tint`` is
+    the colour of the glyph cores, scaled to white first (see ``read_left_number``)."""
     _require_strip(strip)
     _require_digits(digits)
-    glyphs = _candidates(strip)
+    glyphs = _candidates(_to_white(strip, tint))
     if not glyphs:
         return None
     text = _digits_of(glyphs, digits, min_score, min_margin)
