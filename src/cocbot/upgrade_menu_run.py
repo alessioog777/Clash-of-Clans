@@ -44,6 +44,7 @@ from cocbot.farm_config import STORAGE_NAMES
 from cocbot.geometry import Frame
 from cocbot.state import Screen
 from cocbot.supervisor import TickContext, format_event
+from cocbot.upgrade_danger import shared_danger
 from cocbot.upgrade_menu_caps import game_caps
 from cocbot.upgrade_menu_config import MenuConfig
 from cocbot.upgrade_menu_dump import MenuDump, menu_dump_for
@@ -138,6 +139,7 @@ class MenuScheduler:
             result = self._start(ctx.device, self.walls)
         except BotError as exc:
             self.stop(f"the menu call failed: {' '.join(str(exc).split())}")
+            self.danger = shared_danger(exc)
             raise
         except BaseException:
             self.stop("the menu call was interrupted")

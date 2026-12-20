@@ -81,3 +81,28 @@ def test_the_menu_marks_a_call_that_found_the_game_away(window_config):
     assert result.reason == "the screen is loading" and game.inputs == []
     # A call on the village is not away.
     assert flow(menu_config(window_config), mg.MenuGame(state="selected")).run().away is False
+
+
+def test_a_refused_input_escaping_the_menu_call_stops_the_walls_too(window_config):
+    # The flow catches an UpgradeError itself; should one escape it, it is still shared.
+    rig = Rig(window_config, UpgradeError("the budget of menu_open is used up"))
+    try:
+        rig.tick(100.0)
+    except UpgradeError:
+        pass
+    assert rig.scheduler.stopped is not None and "the budget" in rig.scheduler.danger
+    rig.refill()
+    rig.tick(1000.0)
+    assert rig.walls.devices == []
+
+
+def test_another_error_escaping_the_menu_call_stops_only_the_menu(window_config):
+    rig = Rig(window_config, ScreenshotError("gone"), menu_retry_s=60)
+    try:
+        rig.tick(100.0)
+    except ScreenshotError:
+        pass
+    assert rig.scheduler.stopped is not None and rig.scheduler.danger is None
+    rig.refill()
+    rig.tick(1000.0)
+    assert len(rig.walls.devices) == 1
