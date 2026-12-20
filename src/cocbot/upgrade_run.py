@@ -4,7 +4,7 @@
 the counters, collect) and then starts one ``upgrade.Upgrade`` call when one is due:
 
 - the village has been on screen for ``village.settle_s`` and no collect tap was sent in
-  this tick; upgrading was not stopped;
+  this tick; the wall path was not stopped (``upgrade_danger``: apart from the menu);
 - fewer than ``upgrade.max_upgrades`` upgrades in this run and ``max_upgrades_per_hour``
   in the last hour (an upgrade is a call that sent the confirm; skipped calls do not
   count), ``min_interval_s`` since the start of the last call;
@@ -33,10 +33,12 @@ An ``upgrade_dialog`` the supervisor meets is closed through ``UpgradeTapper.dia
 
 With ``[upgrade.menu] enabled`` a menu call (``upgrade_menu_run.MenuScheduler``, its own
 limits and accounting) comes first in a tick, under the same common gates (village,
-settled, no collect tap, not stopped, town hall level set). When it sent any input, the
-tick ends there (the next tick classifies and settles again before a wall call); when it
-sent nothing and offered nothing or skipped, the wall path runs in the same tick under its
-own rules: walls stay the sink. Its taps (``menu_*``) never count as wall upgrades or idle
+settled, no collect tap, no shared stop, town hall level set). When it sent any input,
+the tick ends there (the next tick classifies and settles again before a wall call); so
+it does when it sent nothing but found the game away from the village (the tick's frame
+is stale). When it sent nothing and offered nothing or skipped, the wall path runs in the
+same tick under its own rules: walls stay the sink. Its taps (``menu_*``) never count as
+wall upgrades or idle
 zooms, but a wall bought from the menu (``menu_walls``) does: it counts toward
 ``max_upgrades`` and ``max_upgrades_per_hour``, and the menu may buy a wall only while
 they leave room. A screen other than the village after a menu call that sent input stops upgrading
@@ -66,6 +68,7 @@ from cocbot.supervisor import Handler, TickContext, format_event
 from cocbot.upgrade import GOES_ON, Upgrade, UpgradeResult, UpgradeStatus, WallCursor
 from cocbot.upgrade_backoff import WallBackoff
 from cocbot.upgrade_config import wall_cost_cap
+from cocbot.upgrade_danger import shared_danger
 from cocbot.upgrade_layout import UpgradeLayout, load_layout
 from cocbot.upgrade_menu_run import KEPT_WHEN_LOCKED, MenuScheduler, make_menu_scheduler
 from cocbot.upgrade_result import MenuLocked, MenuResult
@@ -108,6 +111,8 @@ class Upgrader(WallBackoff):
         self.upgraded: list[float] = []
         self.results: list[UpgradeResult] = []
         self.stopped: str | None = None
+        # A stop of the wall path that ends the menu too (``upgrade_danger``).
+        self.danger: str | None = None
         # Skipped calls in a row that turned the wheel and tapped no wall.
         self.idle_zooms = 0
         self._init_backoff()
@@ -140,6 +145,8 @@ class Upgrader(WallBackoff):
         why = self._common(ctx)
         if why is not None:
             return why
+        if self.stopped is not None:
+            return "stopped"
         assert self._cost_cap is not None
         cfg = self._cfg
         if len(self.upgraded) >= cfg.max_upgrades:
@@ -160,7 +167,7 @@ class Upgrader(WallBackoff):
             return "settling"
         if ctx.state.last_collect_at == ctx.now:
             return "collected"
-        if self.stopped is not None:
+        if self.danger is not None or (self.menu is not None and self.menu.danger is not None):
             return "stopped"
         if self._cost_cap is None:
             return "town_hall_unset"
@@ -188,10 +195,14 @@ class Upgrader(WallBackoff):
             raise
         self._menu_paid(ctx, result)
         if not result.taps:
-            # No input sent: the tick's frame still holds, the walls may run on it.
-            return result.status not in (UpgradeStatus.NOTHING_ELIGIBLE, UpgradeStatus.SKIPPED)
+            # No input sent: the tick's frame still holds, the walls may run on it; not when
+            # the menu found the game away from the village (that frame is stale now).
+            done = (UpgradeStatus.NOTHING_ELIGIBLE, UpgradeStatus.SKIPPED)
+            return result.away or result.status not in done
         # Input was sent: the next tick classifies and settles again before any wall call.
-        self._at_village(ctx, "the menu call")
+        if not self._at_village(ctx, "the menu call") and self.menu.stopped is None:
+            # The menu's input left the village (a placement may be open): both stop.
+            self.menu.stop(f"after its call: {self.stopped}")
         return True
 
     def _menu_paid(self, ctx: TickContext, result: MenuResult) -> None:
@@ -277,6 +288,7 @@ class Upgrader(WallBackoff):
             raise
         except BotError as exc:
             self._stop(f"the upgrade failed: {' '.join(str(exc).split())}")
+            self.danger = shared_danger(exc)
             raise
         except BaseException:
             self._stop("the upgrade was interrupted")
