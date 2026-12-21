@@ -12,7 +12,8 @@ M4  read the list page by page (two looks in a row alike of at most PAGE_LOOKS; 
 M5  ``UpgradeChooser.choose`` on the snapshot (``upgrade_menu_snapshot``): the decision
     is logged (``menu_decision``). With ``decide_only`` the call ends here. Nothing to
     buy (or an incomplete list): ``nothing_eligible``.
-M6  swipe back until the chosen row is fully visible, M7 tap its name (a wall: then its
+M6  swipe back until the chosen row is fully visible (a swipe back that left the list
+    where it was is sent once more after BACK_RETRY_S), M7 tap its name (a wall: then its
     bar's beige button of the paying resource, ``upgrade_menu_wall_flow``).
 M8  the dialog passes its spec (``upgrade_dialog``: MENU_SPEC, HERO_SPEC, MENU_WALL_SPEC)
     on every look with one price; then the green confirm, once.
@@ -59,6 +60,9 @@ OPEN_S = 5.0
 PAGE_SETTLE_S = KEY_INTERVAL_S
 # Pages read to find the end of the list (the first one included).
 PAGE_BUDGET = 8
+# The wait before a swipe back that left the list where it was is sent once more (live
+# 21.12., run 54: it panned the village behind the panel instead; no cause was found).
+BACK_RETRY_S = 2.0
 # Looks at one page until two in a row agree (the town hall's glow, 19.12.: 2 of 8 looks
 # read its row apart, so three looks often held no two alike).
 PAGE_LOOKS = 5
@@ -380,6 +384,7 @@ class MenuUpgrade:
         ``row`` itself (``_on_dialog``)."""
         previous: MenuPage | None = None
         seen: list[tuple[str, Frame]] = []
+        retried = False
         for number in range(PAGE_BUDGET):
             page = self._page()
             seen += [(f"back{number + 1}_{label}", frame) for label, frame in self._looks]
@@ -389,7 +394,12 @@ class MenuUpgrade:
             if shown and not entry_problem(shown[0]):
                 return shown[0]
             if previous is not None and same_page(previous, page):
-                self._miss(row, seen, "the list did not move back")
+                if retried:
+                    self._miss(row, seen, "the list did not move back")
+                # Once per call; the swipe checks the page on frames A and B again.
+                retried = True
+                log.info(format_event("menu_back_retry", wait_s=BACK_RETRY_S))
+                self._sleep(BACK_RETRY_S)
             previous = page
             if self.tapper.remaining("menu_page") <= 0:
                 raise _End(UpgradeStatus.ABORTED, "no swipe is left to go back to the row")

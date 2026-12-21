@@ -132,3 +132,56 @@ def test_a_row_never_found_again_dumps_the_looks_and_buys_nothing(window_config,
     assert len(dumps) == 1 and dumps[0]
     assert all(label.startswith("back") for label, _ in dumps[0])
     assert (game.gold, game.state, game.strays) == (mg.GOLD, "home", [])
+
+
+# -- a swipe back the list did not take (live 21.12., run 54) -------------------------------
+
+
+def swallow_back_swipes(monkeypatch, game, which: tuple[int, ...]) -> None:
+    """The back swipes numbered in ``which`` (1: the first) leave the list where it is:
+    live, the game panned the village behind the panel instead."""
+    real = game.swipe
+    sent = []
+
+    def swipe(start, end, duration_ms=300):
+        if (start, end) in SWIPES[False]:
+            sent.append((start, end))
+            if len(sent) in which:
+                game.actions.append(("swipe", start, end, duration_ms))
+                return
+        real(start, end, duration_ms)
+
+    monkeypatch.setattr(game, "swipe", swipe)
+
+
+def test_a_swipe_back_the_list_did_not_take_is_sent_once_more(window_config, monkeypatch, caplog):
+    config = menu_config(window_config)
+    game = mg.MenuGame(after="village")
+    swallow_back_swipes(monkeypatch, game, (2,))
+    upgrade = flow(config, game, chooser=tower_chooser(config))
+    with caplog.at_level("INFO", logger="cocbot.upgrade"):
+        result = upgrade.run()
+    assert (result.status, result.item, result.spent) == (
+        UpgradeStatus.DONE,
+        "archer_tower",
+        TOWER_PRICE,
+    )
+    assert swipes(game)[-3:] == [SWIPE_BACK_HIGH, SWIPE_BACK, SWIPE_BACK]
+    assert "event=menu_back_retry wait_s=2.0" in caplog.text
+    assert game.taps.count(CONFIRM_POINT) == 1
+    assert (game.gold, game.state, game.strays) == (mg.GOLD - TOWER_PRICE, "home", [])
+
+
+def test_a_list_that_does_not_move_back_twice_aborts_and_buys_nothing(window_config, monkeypatch):
+    config = menu_config(window_config)
+    game = mg.MenuGame(after="village")
+    swallow_back_swipes(monkeypatch, game, (2, 3))
+    upgrade = flow(config, game, chooser=tower_chooser(config))
+    dumps = []
+    upgrade._dump = dumps.append
+    result = upgrade.run()
+    assert (result.status, result.reason) == (UpgradeStatus.ABORTED, "the list did not move back")
+    assert swipes(game)[-3:] == [SWIPE_BACK_HIGH, SWIPE_BACK, SWIPE_BACK]
+    assert "menu_entry" not in result.taps and CONFIRM_POINT not in game.taps
+    assert len(dumps) == 1
+    assert (game.gold, game.state, game.strays) == (mg.GOLD, "home", [])
