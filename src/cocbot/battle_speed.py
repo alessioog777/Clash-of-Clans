@@ -12,9 +12,15 @@ battle is won). What a tap on it does was never seen; most likely it shows "2x",
   nobody knows yet ("unknown" when the place of the last known look still shows a
   green button of the same shape, else nothing);
 * ``SpeedUp`` taps "1x" (and "2x"), judges the first look at least ``SETTLE_S`` after
-  every tap, saves an unknown look (the search region and the whole frame) for a later
-  template, taps an unknown look again only while it is that green button, and stops at
-  "4x", when the button is gone, or after ``max_taps`` taps (``MAX_SPEED_TAPS`` at most).
+  every tap (counted from the input itself), saves an unknown look (the search region
+  and the whole frame) for a later template, taps an unknown look again only while it is
+  that green button, and stops at "4x", when the button is gone, or after ``max_taps``
+  taps (``MAX_SPEED_TAPS`` at most);
+* as long as "4x" has no picture, the taps also stop after ``MAX_CHANGES`` taps that
+  changed the look (1x -> 2x -> 4x): a further tap could turn "4x" back into "1x". Two
+  unknown looks cannot be told apart, so a tap on an unknown look counts as a change. A
+  look that comes back to "1x" after a change shows a cycle of two looks: it gets one
+  more tap (onto the other look), then the taps stop.
 
 Every tap goes through ``AttackTapper.speed``; nothing here sends input.
 """
@@ -62,6 +68,8 @@ LABEL_ROWS = (8, 52)
 LABEL_COLS = (7, 50)
 # A look is judged this long after a tap at the earliest, in seconds.
 SETTLE_S = 0.5
+# Taps that changed the look before the taps stop: 1x -> 2x -> 4x.
+MAX_CHANGES = 2
 # Screens of a running battle (the red button says "Surrender" or "End Battle").
 SPEED_SCREENS = frozenset({Screen.BATTLE, Screen.BATTLE_ACTIVE})
 # Takes an unknown look, by label ("button": the search region, "frame"); must not raise.
@@ -154,8 +162,13 @@ class SpeedUp:
         self._settings = settings
         self._dump = dump
         self.taps = 0
+        # Taps whose look after them differed from the look they were sent on.
+        self.changes = 0
         self._tapped_at: float | None = None
+        self._tapped_look: str | None = None
         self._judged = True
+        # The look came back to "1x": one more tap on "1x", then no more.
+        self._last = False
         self._done = not settings.enabled or settings.max_taps == 0
 
     def see(self, sight: "Sight") -> None:
@@ -173,7 +186,10 @@ class SpeedUp:
         if self.taps >= self._settings.max_taps:
             self._done = True
             return
-        allowed = {KNOWN_LOOK, "2x"} | ({UNKNOWN} if self.taps else set())
+        if self._last:
+            allowed = {KNOWN_LOOK}
+        else:
+            allowed = {KNOWN_LOOK, "2x"} | ({UNKNOWN} if self.changes else set())
         if seen.look not in allowed:
             return
         if (
@@ -183,21 +199,39 @@ class SpeedUp:
             return
         outcome = self._tapper.speed(frozenset(allowed))
         if outcome.sent:
+            # The time and look of the input itself, not of the first look before it.
+            record = self._tapper.taps[-1]
             self.taps += 1
-            self._tapped_at = outcome.sight.at
+            self._tapped_at = record.at
+            self._tapped_look = record.target
             self._judged = False
 
     def _judge(self, seen: SpeedSeen, sight: "Sight") -> None:
         """The first look after a tap."""
         self._judged = True
         look = seen.look or "gone"
-        if seen.look == KNOWN_LOOK:
+        if seen.look is None:
+            log.info(format_event("attack_speed", look=look, taps=self.taps))
+            self._done = True
+            return
+        if seen.look == self._tapped_look and seen.look != UNKNOWN:
             log.info(format_event("attack_speed", look=look, taps=self.taps, effect="none"))
             return
-        log.info(format_event("attack_speed", look=look, taps=self.taps))
         if seen.look == UNKNOWN and self._dump is not None:
             self._dump(
                 [("button", self._settings.region.crop(sight.frame)), ("frame", sight.frame)]
             )
-        if seen.look in (None, FAST_LOOK):
+        if seen.look == KNOWN_LOOK:
+            # Back to "1x" after a change: one more tap shows the other look.
+            log.info(format_event("attack_speed", look=look, taps=self.taps, effect="back"))
+            self._done = self._last
+            self._last = True
+            return
+        self.changes += 1
+        log.info(
+            format_event(
+                "attack_speed", look=look, taps=self.taps, effect="changed", changes=self.changes
+            )
+        )
+        if seen.look == FAST_LOOK or self.changes >= MAX_CHANGES or self._last:
             self._done = True

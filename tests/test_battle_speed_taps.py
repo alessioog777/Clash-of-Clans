@@ -1,6 +1,7 @@
 """When ``SpeedUp`` taps the speed button: at most three taps per battle, far enough
 apart, judged on the look after each tap; an unknown look is saved and tapped again only
-while it is still a green button; "4x" and a vanished button stop it. Last, the whole
+while it is still a green button; "4x", a vanished button and the second tap that changed
+the look stop it (so 1x -> 2x -> 4x -> 1x never ends on "1x"). Last, the whole
 attack: the wait for the end of the battle taps it, and nothing else."""
 
 import logging
@@ -16,7 +17,7 @@ from fakes import FakeClock
 
 from cocbot.attack import Attack, AttackStatus
 from cocbot.battle_layout import RULES, contains
-from cocbot.battle_speed import SETTLE_S, SpeedUp, load_speed_looks
+from cocbot.battle_speed import MAX_CHANGES, SETTLE_S, SpeedUp, load_speed_looks
 from cocbot.geometry import Frame, Point
 from cocbot.vision import TEMPLATES_DIR
 from cocbot.zoom_dump import speed_dump_for
@@ -41,15 +42,20 @@ def look_of(name: str) -> Frame | None:
 class SpeedGame:
     """A running battle; every tap on the button shows the next look of ``after``."""
 
-    def __init__(self, clock: FakeClock, after: list[str], first: str = "1x") -> None:
+    def __init__(
+        self, clock: FakeClock, after: list[str], first: str = "1x", shot_s: float = 0.0
+    ) -> None:
         self.size = frames.SIZE
         self._clock = clock
+        # How long a screenshot takes.
+        self._shot_s = shot_s
         self.look = first
         self.after = list(after)
         self.taps: list[tuple[float, Point]] = []
         self._base = enemy("surrender")
 
     def screenshot(self) -> Frame:
+        self._clock.advance(self._shot_s)
         if self.look == "gone":
             return self._base.copy()
         frame = self._base.copy()
@@ -107,16 +113,57 @@ def test_an_unknown_look_is_saved_and_tapped_again_while_it_is_a_green_button(lo
     game = SpeedGame(clock, after=["other", "other", "other"])
     dumped: list[list] = []
     speed, _ = wait(game, clock, dump=dumped.append)
-    assert speed.taps == 3
+    # 1x -> unknown (2x?) -> unknown (4x?): two changes, then no third tap.
+    assert speed.taps == MAX_CHANGES == 2 and speed.changes == 2
     unknown = events(logs, "attack_speed")
-    assert len(unknown) == 3 and all("look=unknown" in e for e in unknown)
-    assert len(dumped) == 3
+    assert len(unknown) == 2 and all("look=unknown" in e for e in unknown)
+    assert all("effect=changed" in e for e in unknown)
+    assert len(dumped) == 2
     labels = [[label for label, _ in shots] for shots in dumped]
-    assert labels == [["button", "frame"]] * 3
+    assert labels == [["button", "frame"]] * 2
     button, frame = dumped[0][0][1], dumped[0][1][1]
     assert button.shape == (120, 105, 3) and frame.shape == (750, 1200, 3)
     # The look after the first tap was judged no earlier than SETTLE_S after it.
     assert game.taps[1][0] - game.taps[0][0] >= max(2.0, SETTLE_S)
+
+
+def test_the_cycle_1x_2x_4x_1x_does_not_end_on_1x(logs):
+    # The cycle the task names as most likely, with no picture of 2x or 4x: the third
+    # tap (4x -> 1x) is never sent, though the budget would allow it.
+    clock = FakeClock()
+    game = SpeedGame(clock, after=["other", "other", "1x"])
+    speed, _ = wait(game, clock)
+    assert speed.taps == 2 and len(game.taps) == 2
+    assert game.look == "other" and game.after == ["1x"]
+
+
+def test_a_look_back_at_1x_gets_one_more_tap_then_none(logs):
+    # A cycle of two looks (1x -> X -> 1x): one more tap ends on X.
+    clock = FakeClock()
+    game = SpeedGame(clock, after=["other", "1x", "other", "1x"])
+    speed, _ = wait(game, clock)
+    assert speed.taps == 3 and game.look == "other" and game.after == ["1x"]
+    judged = events(logs, "attack_speed")
+    assert ["effect=back" in e for e in judged] == [False, True, False]
+
+
+def test_the_look_after_a_tap_is_judged_from_the_input_not_the_look_before_it(logs, monkeypatch):
+    # Every screenshot takes 0.3 s: the tap is sent 0.6 s after the first look of
+    # ``AttackTapper.speed``. The judged look must still be SETTLE_S after the tap.
+    clock = FakeClock()
+    game = SpeedGame(clock, after=["other", "other"], shot_s=0.3)
+    judged_at: list[float] = []
+    judge = SpeedUp._judge
+
+    def spy(self, seen, sight):
+        judged_at.append(sight.at)
+        judge(self, seen, sight)
+
+    monkeypatch.setattr(SpeedUp, "_judge", spy)
+    wait(game, clock)
+    assert len(judged_at) == 2
+    for (tapped, _), at in zip(game.taps, judged_at, strict=True):
+        assert at - tapped >= SETTLE_S
 
 
 def test_a_look_that_is_no_green_button_is_not_tapped(logs):

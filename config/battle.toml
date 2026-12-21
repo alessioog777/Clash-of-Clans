@@ -81,7 +81,9 @@ forbidden = [
 # out, only while the battle is waited for after the plan is done. What a tap shows next
 # was never seen: a look without a picture ("2x", "4x" can be added as speed_2x.png and
 # speed_4x.png) is saved under <logs>/speed/ and tapped again only while it is still a
-# green button of the same shape; "4x" stops the taps.
+# green button of the same shape; "4x" stops the taps, and so does the second tap that
+# changed the look (1x -> 2x -> 4x; a third could bring back "1x"). A look back at "1x"
+# after a change gets one more tap, then no more.
 #   speed_up        true: tap it; false: never
 #   max_taps        taps per battle, 0 to 3 (the code allows no more)
 #   min_interval_s  seconds between two taps, at least 1.5
