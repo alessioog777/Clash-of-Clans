@@ -7,11 +7,15 @@ from dataclasses import replace
 import menu_live_walls as lw
 from test_upgrade_menu_flow import flow, menu_config
 
+from cocbot.geometry import Point
+from cocbot.state import Screen
 from cocbot.upgrade_menu_caps import game_caps
+from cocbot.upgrade_menu_kinds import MENU_BUDGETS
 from cocbot.upgrade_menu_vision import read_page
 from cocbot.upgrade_menu_walls_run import Village, wall_block
 from cocbot.upgrade_priority import MenuDecision, PriorityChooser, PriorityTable
 from cocbot.upgrade_result import UpgradeStatus
+from cocbot.upgrade_tap import TapRecord
 
 FULL_FILL = 0.95
 
@@ -126,6 +130,25 @@ def test_one_ring_on_the_dearest_row_is_spent_and_proven(window_config):
     assert game.elixir == 13_300_000 and game.strays == []
     kinds = [r.kind for r in upgrade.tapper.taps]
     assert kinds == ["menu_entry", "wall_ring", "ring_confirm", "ring_use"]
+
+
+def test_a_ring_after_a_long_list_read_keeps_room_for_its_use_and_the_x(window_config):
+    # The list read to its end and the swipes back used every menu_page swipe (8 + 4):
+    # the ring's four inputs and the menu's X must still fit in the call.
+    config = walls_config(window_config, use_wall_rings=True)
+    game = lw.LiveWallGame(steps=lw.RING)
+    upgrade = flow(config, game, chooser=chooser(config))
+    menu = upgrade.tapper
+    menu.taps.append(TapRecord("menu_open", "face", Point(0, 0), Screen.VILLAGE, 0.0))
+    for at in range(MENU_BUDGETS["menu_page"]):
+        menu.taps.append(TapRecord("menu_page", "p", Point(0, 0), Screen.BUILDER_MENU, at))
+    menu._used.update({"menu_open": 1, "menu_page": MENU_BUDGETS["menu_page"]})
+    upgrade._wall_budget = 1
+    first = row_of("ring_list", 10)
+    status, why = upgrade._walls(first, "elixir", village(game))
+    assert (status, why) == (UpgradeStatus.DONE, "")
+    assert upgrade._rings_used == 1 and menu.taps[-1].kind == "ring_use"
+    assert len(menu.taps) < menu._max_inputs and menu.remaining("menu_x") == 1
 
 
 def test_a_ring_not_proven_by_the_list_is_unverified(window_config):

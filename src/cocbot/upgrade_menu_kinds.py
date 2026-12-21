@@ -83,7 +83,9 @@ MENU_BUDGETS: Mapping[str, int] = {
     "ring_confirm": 1,
     "ring_use": 1,
 }
-MENU_MAX_INPUTS = 16
+# The open, every swipe, the longest wall round (the entry and a ring's three: wall_ring,
+# ring_confirm, ring_use) and one X to close what is left: 1 + 12 + 4 + 1.
+MENU_MAX_INPUTS = 18
 # The kinds of one wall bought (or one ring used) in a call: each further wall round
 # (``MenuTapper.next_round``) has them again, and WALL_ROUND_INPUTS more inputs.
 WALL_ROUND_KINDS = ("menu_entry", "wall_bar", "confirm", "wall_ring", "ring_confirm", "ring_use")
