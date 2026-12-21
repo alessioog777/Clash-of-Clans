@@ -107,7 +107,7 @@ def test_the_wall_limits_keep_the_menu_from_buying_a_wall(window_config):
     config = walls_config(window_config)
     game = wg.WallGame()
     upgrade = flow(config, game, chooser=WallPick())
-    upgrade._walls = False
+    upgrade._wall_budget = 0
     result = upgrade.run()
     assert result.status is UpgradeStatus.NOTHING_ELIGIBLE and "wall limits" in result.reason
     assert not [t for t in game.taps if t.x == 940] and CONFIRM_POINT not in game.taps
@@ -136,7 +136,7 @@ def test_a_wall_is_bought_while_every_builder_is_busy(window_config):
 def test_without_walls_no_free_builder_opens_no_menu(window_config):
     game = wg.WallGame(free=0)
     upgrade = flow(walls_config(window_config), game, chooser=WallPick())
-    upgrade._walls = False
+    upgrade._wall_budget = 0
     result = upgrade.run()
     assert (result.status, result.reason) == (UpgradeStatus.SKIPPED, "no free builder")
     assert game.taps == []
@@ -158,7 +158,7 @@ def test_a_banner_of_another_level_is_never_paid(window_config):
     assert_home(game)
 
 
-@pytest.mark.parametrize(("bar", "why"), [("smudged", "price None"), ("no_ring", "no_ring")])
+@pytest.mark.parametrize(("bar", "why"), [("smudged", "price None")])
 def test_a_bar_that_fails_a_check_is_left_untouched(window_config, bar, why):
     game = wg.WallGame(bar=bar)
     result = flow(walls_config(window_config), game, chooser=WallPick()).run()

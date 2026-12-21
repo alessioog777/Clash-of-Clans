@@ -80,6 +80,17 @@ class MenuResult:
     # Aborted before any confirm, back home: the menu may be tried again later
     # (``upgrade_menu_run``); an UpgradeError (a budget, a forbidden point) never is.
     free_abort: bool = False
+    # Walls upgraded in this call (proven), and how many of them by a wall ring.
+    walls: int = 0
+    rings: int = 0
+
+    @property
+    def wall_inputs(self) -> int:
+        """Walls this call may have upgraded: every confirm and ring use that went out
+        (proven or not) of a call that bought walls."""
+        if self.kind != "wall":
+            return 0
+        return sum(1 for tap in self.taps if tap in ("menu_confirm", "menu_ring_use"))
 
 
 class MenuLocked(SessionLocked):
@@ -92,4 +103,6 @@ class MenuLocked(SessionLocked):
 
     @property
     def confirmed(self) -> bool:
-        return "menu_confirm" in self.result.taps
+        """A confirm or a wall ring's use went out before the lock: something may be
+        bought (a ring spends no resource, but its wall counts toward the wall limits)."""
+        return bool({"menu_confirm", "menu_ring_use"} & set(self.result.taps))

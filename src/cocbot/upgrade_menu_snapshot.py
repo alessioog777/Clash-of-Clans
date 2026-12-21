@@ -70,6 +70,10 @@ class MenuSnapshot:
     town_hall_level: int
     # 0.0: no sale; 0.5: every price halved; None: the rows disagree.
     event_discount: float | None
+    # What this call may still buy: a wall (the wall budget is left), a row that is
+    # not a wall (the menu's purchase limits leave room). The chooser skips the rest.
+    walls_allowed: bool = True
+    buildings_allowed: bool = True
 
 
 def list_name(row: ReadRow) -> str:
@@ -123,6 +127,8 @@ def snapshot(
     storage_caps: Mapping[str, int | None],
     builders: tuple[int, int] | None,
     town_hall_level: int,
+    walls_allowed: bool = True,
+    buildings_allowed: bool = True,
 ) -> MenuSnapshot:
     """The engine's view of one read of the list; ``builders`` is "F/T" (None: unread)."""
     free, total = builders if builders is not None else (None, None)
@@ -135,4 +141,6 @@ def snapshot(
         total_builders=total,
         town_hall_level=town_hall_level,
         event_discount=event_discount(listing.rows),
+        walls_allowed=walls_allowed,
+        buildings_allowed=buildings_allowed,
     )

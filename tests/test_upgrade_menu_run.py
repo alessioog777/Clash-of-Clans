@@ -18,6 +18,7 @@ from cocbot.upgrade_menu_run import (
     MenuScheduler,
     implemented,
     make_menu_scheduler,
+    walls_due_for,
 )
 from cocbot.upgrade_result import MenuResult
 from cocbot.upgrade_run import Upgrader, load_upgrade_files, make_upgrader
@@ -34,12 +35,14 @@ class MenuCalls:
     def __init__(self, *results) -> None:
         self.results = list(results) or [DONE]
         self.devices: list[object] = []
-        self.walls: list[bool] = []
+        self.walls: list[int] = []
+        self.buildings: list[bool] = []
 
-    def __call__(self, device, walls) -> MenuResult:
+    def __call__(self, device, walls, buildings=True) -> MenuResult:
         item = self.results[min(len(self.devices), len(self.results) - 1)]
         self.devices.append(device)
         self.walls.append(walls)
+        self.buildings.append(buildings)
         if isinstance(item, BaseException):
             raise item
         return item
@@ -311,22 +314,67 @@ def test_without_the_menu_a_tick_is_exactly_the_wall_path(window_config):
     assert len(walls.devices) == 1 and device.actions == [("screenshot",)]
 
 
-def test_a_wall_from_the_menu_counts_as_a_wall_and_respects_the_wall_limits(window_config):
-    wall = replace(DONE, item="wall", kind="wall")
-    rig = Rig(window_config, wall, menu_max_total=2, menu_max_per_hour=3)
-    rig.upgrader._cfg = replace(rig.upgrader._cfg, max_upgrades_per_hour=1)
+def test_walls_from_the_menu_have_their_own_limits(window_config):
+    # Three walls in one call (two paid, one ring): they count toward the wall caps only,
+    # never toward max_upgrades nor the menu's purchase limits.
+    taps = ("menu_open", "menu_entry", "menu_confirm", "menu_entry", "menu_confirm")
+    taps += ("menu_entry", "menu_ring_use", "menu_x")
+    wall = replace(DONE, item="wall", kind="wall", taps=taps, walls=3, rings=1)
+    rig = Rig(window_config, wall, menu_max_total=2, menu_walls=True, walls_max_per_hour=4)
     rig.tick(100.0)
-    # The menu bought a wall: it counts toward the wall limits (and the menu's own).
-    assert rig.upgrader.upgraded == [100.0] and rig.scheduler.purchases == [100.0]
-    assert rig.menu_calls.walls == [True]
-    rig.refill()
-    rig.tick(200.0)
-    # The wall hour limit is reached: the next menu call may not buy a wall.
-    assert rig.menu_calls.walls == [True, False]
+    assert rig.scheduler.wall_buys == [100.0] * 3 and rig.scheduler.purchases == []
+    assert rig.upgrader.upgraded == [] and rig.menu_calls.walls == [1]
+    # One wall left this hour (4 - 3), then none; the hour frees them again.
+    assert rig.scheduler.wall_budget(200.0) == 1
+    rig.scheduler.wall_buys.append(200.0)
+    assert rig.scheduler.wall_budget(300.0) == 0
+    assert rig.scheduler.wall_budget(100.0 + 3600) == 1  # menu_walls: one a call
     # A building from the menu never counts as a wall.
     rig = Rig(window_config)
     rig.tick(100.0)
-    assert rig.upgrader.upgraded == [] and rig.menu_calls.walls == [True]
+    assert rig.upgrader.upgraded == [] and rig.scheduler.wall_buys == []
+    assert rig.menu_calls.walls == [0]
+
+
+def test_walls_first_buys_up_to_the_call_limit(window_config):
+    rig = Rig(window_config, walls_first_when_full=True, walls_max_per_call=20)
+    assert rig.scheduler.wall_budget(0.0) == 20
+    rig = Rig(
+        window_config, walls_first_when_full=True, walls_max_per_call=20, walls_max_per_hour=5
+    )
+    assert rig.scheduler.wall_budget(0.0) == 5
+    # menu_walls alone: one wall a call.
+    assert Rig(window_config, menu_walls=True).scheduler.wall_budget(0.0) == 1
+    assert Rig(window_config).scheduler.wall_budget(0.0) == 0
+
+
+def test_full_walls_open_the_menu_past_its_purchase_limit_without_buildings(window_config):
+    wall = replace(DONE, item="wall", kind="wall", walls=1)
+    rig = Rig(window_config, DONE, wall, menu_max_total=1, walls_first_when_full=True)
+    rig.scheduler._walls_due = lambda ctx: True
+    rig.tick(100.0)
+    rig.refill()
+    rig.tick(200.0)
+    # The menu's purchase limit is reached: the call may buy walls, not buildings.
+    assert len(rig.menu_calls.devices) == 2 and rig.menu_calls.walls == [20, 20]
+    assert rig.menu_calls.buildings == [True, False]
+    rig.scheduler._walls_due = lambda ctx: False
+    rig.refill()
+    rig.tick(300.0)
+    assert len(rig.menu_calls.devices) == 2
+
+
+def test_walls_are_due_while_gold_or_elixir_is_full(window_config):
+    config = cfg(window_config)
+    due = walls_due_for(config)
+    fraction = config.farm.full_fraction
+    rig = Rig(window_config)
+    full = int(config.farm.capacity("gold") * fraction) + 1
+    rig.state.resources = Resources(gold=full)
+    ctx = TickContext(rig.device, None, rig.state, None, None, 0.0)
+    assert due(ctx)
+    rig.state.resources = Resources(gold=full // 2, elixir=full // 2)
+    assert not due(ctx)
 
 
 def test_the_free_builders_of_a_purchase_go_to_the_next_wall_call_once(window_config):

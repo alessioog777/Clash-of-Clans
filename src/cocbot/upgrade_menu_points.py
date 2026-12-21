@@ -26,15 +26,26 @@ MENU_HUD_FORBIDDEN: Mapping[str, Region] = {
     "edit_layout": Region(710, 580, 98, 80),
     "box_and_shop": Region(620, 665, 188, 85),
     # A selected wall's bar (c9, e07): "Info", "Select Row", "Upgrade More" above, the
-    # blue "wall ring" button right of the two beige "Upgrade".
+    # blue "wall ring" button right of the two beige "Upgrade" (its body 466..550 on e07
+    # and on 21.12. 151956). Only the ``wall_ring`` kind may tap it.
     "bar_upper_row": Region(240, 530, 320, 77),
-    "wall_ring": Region(458, 605, 100, 105),
+    "wall_ring": Region(466, 605, 92, 105),
 }
-# The two beige "Upgrade" (gold, elixir) of a selected wall's bar while the menu is open
-# (c9, e07): the only band left of the panel that is ever tapped. The Hero Hall's bar puts
+# The two beige "Upgrade" (gold, elixir) of a selected wall's bar while the menu is open:
+# the only band left of the panel that is ever tapped besides the ring. With rings owned
+# they lie at x 296 and 403 (c9, e07); without any ring the bar has no ring button and they
+# move right to x 350 and 456 (live 21.12., 152914 w10_bar). The Hero Hall's bar puts
 # its blue "Boost Builders" at (305..390, 615..700) inside this band (e06): only the
 # content checks of the wall bar (a wall banner, beige bodies, no blue) keep a tap off it.
-WALL_BAR_BAND = Region(248, 612, 200, 90)
+WALL_BAR_BAND = Region(248, 612, 218, 90)
+# The blue ring button of a wall's bar (centre about (507, 657) on 151956 and r0..r16).
+RING_BAND = Region(472, 618, 72, 80)
+# The blue "Confirm Wall Ring" of the wall dialog opened by the ring button (152011).
+RING_CONFIRM_POINT = Point(855, 652)
+# "Upgrade Wall! Use 1x Wall Ring to upgrade this Wall?": its blue "1 [ring]" button and
+# its red X (152023, r0..r16 use).
+RING_USE_POINT = Point(597, 456)
+RING_USE_FORBIDDEN: Mapping[str, Region] = {"close_x": Region(795, 222, 65, 62)}
 
 # -- Opening the menu (village, nothing selected) ----------------------------------------
 # The builder face above "4/5". "Build" right below it is the shop and never the open point.

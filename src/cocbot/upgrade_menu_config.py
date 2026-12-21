@@ -20,6 +20,8 @@ MAX_PER_HOUR = 10
 MAX_RESERVE = 50_000_000
 MAX_TOWN_HALL_PRICE = 50_000_000
 RETRY_S = (60, 7 * 86400)
+MAX_WALLS_PER_CALL = 50
+MAX_WALLS_PER_HOUR = 300
 
 
 @dataclass(frozen=True)
@@ -42,6 +44,14 @@ class MenuConfig:
     new_buildings: bool
     new_free: bool
     menu_walls: bool
+    # While gold or elixir is at least farm.full_fraction full: walls before buildings,
+    # bought in one call until that storage is below walls_until_fraction.
+    walls_first_when_full: bool
+    walls_until_fraction: float
+    walls_max_per_call: int
+    walls_max_per_hour: int
+    # Spend the wall rings of a wall's bar (the dearest wall row) before any resource.
+    use_wall_rings: bool
     town_hall: bool
     # The highest town hall price the user allows (0: never).
     town_hall_max_price: int
@@ -58,6 +68,11 @@ class MenuConfig:
             "dark_elixir": self.reserve_dark,
         }.get(resource, 0)
 
+    @property
+    def walls(self) -> bool:
+        """Walls may be bought from the menu."""
+        return self.menu_walls or self.walls_first_when_full
+
 
 class MenuSectionReader(Protocol):
     def path(self, key: str) -> Path: ...
@@ -65,6 +80,8 @@ class MenuSectionReader(Protocol):
     def boolean(self, key: str) -> bool: ...
 
     def integer(self, key: str, low: int, high: int | None = None) -> int: ...
+
+    def number(self, key: str, low: float, high: float, *, low_open: bool = False) -> float: ...
 
 
 def parse_menu(section: MenuSectionReader) -> MenuConfig:
@@ -84,6 +101,11 @@ def parse_menu(section: MenuSectionReader) -> MenuConfig:
         new_buildings=section.boolean("new_buildings"),
         new_free=section.boolean("new_free"),
         menu_walls=section.boolean("menu_walls"),
+        walls_first_when_full=section.boolean("walls_first_when_full"),
+        walls_until_fraction=section.number("walls_until_fraction", 0, 1),
+        walls_max_per_call=section.integer("walls_max_per_call", 1, MAX_WALLS_PER_CALL),
+        walls_max_per_hour=section.integer("walls_max_per_hour", 1, MAX_WALLS_PER_HOUR),
+        use_wall_rings=section.boolean("use_wall_rings"),
         town_hall=section.boolean("town_hall"),
         town_hall_max_price=section.integer("town_hall_max_price", 0, MAX_TOWN_HALL_PRICE),
         reserve_gold=section.integer("reserve_gold", 0, MAX_RESERVE),

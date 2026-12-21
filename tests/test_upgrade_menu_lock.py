@@ -185,16 +185,37 @@ def test_a_locked_call_does_not_stop_the_menu_and_runs_again_after_the_unlock(wi
 def test_a_confirm_sent_before_the_lock_counts_toward_the_limits(window_config):
     error = interrupted(kind="wall", item="wall")
     error.result = replace(error.result, taps=(*error.result.taps, "menu_confirm"))
-    rig = MenuRig(window_config, error, NOTHING, menu_max_total=1, menu_walls=True)
+    rig = MenuRig(window_config, error, NOTHING, menu_walls=True, walls_max_per_hour=1)
     with pytest.raises(MenuLocked):
         rig.tick(100.0)
     menu = rig.scheduler
-    assert menu.purchases == [100.0] and menu.stopped is None
-    # The wall counts toward the wall path's limits; the counters are stale.
-    assert rig.upgrader.upgraded == [100.0] and rig.state.resources.gold is None
+    assert menu.wall_buys == [100.0] and menu.stopped is None
+    # The wall counts toward the menu's wall limits only; the counters are stale.
+    assert menu.purchases == [] and rig.upgrader.upgraded == []
+    assert rig.state.resources.gold is None
     rig.refill()
     rig.tick(200.0)
-    assert len(rig.menu_calls.devices) == 1
+    # The wall hour limit is reached: the next call may buy no wall.
+    assert rig.menu_calls.walls == [1, 0]
+
+
+def test_a_ring_used_before_the_lock_counts_toward_the_wall_limits(window_config):
+    # A ring spends no resource and sends no confirm: its wall still counts.
+    error = interrupted(kind="wall", item="wall", walls=1, rings=1)
+    error.result = replace(
+        error.result,
+        taps=(*error.result.taps, "menu_entry", "menu_wall_ring", "menu_ring_confirm",
+              "menu_ring_use"),
+    )  # fmt: skip
+    assert error.confirmed
+    rig = MenuRig(window_config, error, NOTHING, menu_walls=True, walls_max_per_hour=1)
+    with pytest.raises(MenuLocked):
+        rig.tick(100.0)
+    menu = rig.scheduler
+    assert menu.wall_buys == [100.0] and menu.started == [100.0] and menu.purchases == []
+    rig.refill()
+    rig.tick(200.0)
+    assert rig.menu_calls.walls == [1, 0]
 
 
 @pytest.mark.parametrize("confirmed", [True, False], ids=["confirmed", "not-confirmed"])
