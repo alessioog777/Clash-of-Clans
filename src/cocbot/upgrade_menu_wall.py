@@ -16,8 +16,10 @@ and the blue wall-ring "Upgrade" with its count).
   elixir button, 0.24 at most elsewhere) gives each beige button; its body must be beige
   around the hammer, the icon right of its price is told by colour (coin yellow, elixir
   purple) and the white price is read by the counters' digit reader at PRICE_SCALE.
-* The wall-ring button: a blue body right of them. It must be there (the bar is the one
-  of c9) and is never a target (``MENU_HUD_FORBIDDEN["wall_ring"]``).
+* The wall-ring button: a blue body right of them while rings are owned (c9, e07); with
+  no ring left the bar has none and the beige buttons sit further right (x 350 and 456,
+  live 21.12.). Either layout passes; the ring is a target of the ``wall_ring`` kind
+  only (``upgrade_menu_ring``), never of ``wall_bar`` (``MENU_HUD_FORBIDDEN["wall_ring"]``).
 
 ``wall_button`` gives the centre of the one beige button that pays with the resource at
 the expected price, below the banner of the expected level, or None.
@@ -244,8 +246,6 @@ def bar_problem(bar: WallBar, *, level: int, resource: str, price: int) -> str:
         return f"banner_level {bar.level} not {level}"
     if bar.gem:
         return "gem"
-    if not bar.ring:
-        return "no_ring"
     beige = [button for button in bar.buttons if button.beige]
     if len(beige) != 2 or len(bar.buttons) != 2:
         return f"{len(beige)} beige buttons of {len(bar.buttons)}"

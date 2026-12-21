@@ -22,6 +22,9 @@ from cocbot.upgrade_menu_points import (
     MENU_HUD_FORBIDDEN,
     OPEN_POINT,
     PANEL_FORBIDDEN,
+    RING_CONFIRM_POINT,
+    RING_USE_FORBIDDEN,
+    RING_USE_POINT,
     SWIPE_BACK,
     SWIPE_BACK_HIGH,
     SWIPE_FORWARD,
@@ -53,6 +56,9 @@ ALLOWED = {
     "place_confirm": mf.PLACE_CONFIRM,
     "place_cancel": mf.PLACE_CANCEL,
     "wall_bar": Point(292, 657),
+    "wall_ring": Point(507, 657),
+    "ring_confirm": RING_CONFIRM_POINT,
+    "ring_use": RING_USE_POINT,
 }
 # Points no input of any kind may reach (named after what lies there).
 DANGER = {
@@ -124,6 +130,9 @@ def test_no_kind_reaches_a_dangerous_point(kind, name):
 @pytest.mark.parametrize("kind", MENU_KINDS)
 @pytest.mark.parametrize("name", sorted(MENU_DANGER))
 def test_no_menu_kind_reaches_a_dangerous_point_of_the_menu(kind, name):
+    if (kind, name) == ("wall_ring", "wall_ring"):
+        assert check_menu_point(kind, MENU_DANGER[name]) == MENU_DANGER[name]
+        return
     with pytest.raises(UpgradeError):
         check_menu_point(kind, MENU_DANGER[name])
 
@@ -135,6 +144,7 @@ SCREEN_FORBIDDEN = {
     Screen.BUILDER_MENU: [*PANEL_FORBIDDEN.values(), *MENU_HUD_FORBIDDEN.values()],
     Screen.UPGRADE_DIALOG: list(DIALOG_FORBIDDEN.values()),
     Screen.TH_BLOCKED: list(TH_BLOCKED_FORBIDDEN.values()),
+    Screen.UNKNOWN: list(RING_USE_FORBIDDEN.values()),
 }
 
 
@@ -144,6 +154,8 @@ def test_every_forbidden_rectangle_of_its_screen_is_refused(kind):
         for point in corners(region):
             if region is FORBIDDEN["builder_counters"] and kind == "menu_open":
                 continue  # the carve-out, tested below
+            if region is MENU_HUD_FORBIDDEN["wall_ring"] and kind == "wall_ring":
+                continue  # the ring button's own carve-out
             with pytest.raises(UpgradeError):
                 check_menu_point(kind, point)
 

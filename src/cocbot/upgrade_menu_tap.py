@@ -24,13 +24,18 @@ gates, in this order:
 the caller's full dialog check passed on frames A and B. ``wall_bar`` taps the beige
 "Upgrade" of a wall selected from the menu, where the caller's locator (the whole bar
 checked, ``upgrade_menu_wall.wall_button``) finds it on frames A and B; the blue ring
-button, "Info", "Select Row" and "Upgrade More" are forbidden areas. ``place_confirm``
-is in the table so its point is already bound; its target comes with the placement.
+button, "Info", "Select Row" and "Upgrade More" are forbidden areas for it. A wall ring
+is three kinds, one input each per round (``upgrade_menu_ring``): ``wall_ring`` (the
+blue ring button, its own carve-out), ``ring_confirm`` (the blue "Confirm Wall Ring")
+and ``ring_use`` (the blue "1" of the small window). ``next_round`` starts the next wall
+of a call (its kinds and the confirm again, a few inputs more, at most MAX_WALL_ROUNDS).
+``place_confirm`` is in the table so its point is already bound; its target comes with
+the placement.
 """
 
 import logging
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Sequence
+from dataclasses import replace
 
 from cocbot.device import Device, sends_input
 from cocbot.dimming import is_dimmed
@@ -40,12 +45,23 @@ from cocbot.handlers import TapLimiter
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
 from cocbot.upgrade_layout import (
-    CONFIRM_AREA,
     CONFIRM_POINT,
     DIALOG_FORBIDDEN,
     DIALOG_X_POINT,
     FORBIDDEN,
     FRAME,
+)
+from cocbot.upgrade_menu_kinds import (
+    KINDS,
+    MAX_WALL_ROUNDS,
+    MENU_BUDGETS,
+    MENU_MAX_INPUTS,
+    MENU_SCREENS,
+    ROW_SAME_PX,
+    WALL_ROUND_INPUTS,
+    WALL_ROUND_KINDS,
+    KindRule,
+    _around,
 )
 from cocbot.upgrade_menu_layout import LIST_BOTTOM, LIST_TOP, PANEL, RowKind
 from cocbot.upgrade_menu_points import (
@@ -55,15 +71,14 @@ from cocbot.upgrade_menu_points import (
     ENTRY_MARGIN,
     ENTRY_TAP_DY,
     ENTRY_X,
-    FACE_BOX,
     MENU_HUD_FORBIDDEN,
     MENU_X_POINT,
     NAME_COLUMN,
     NEW_INFO_BOX,
     OPEN_POINT,
     PANEL_FORBIDDEN,
-    PLACE_AREA,
     PLACE_SAME_PX,
+    RING_USE_FORBIDDEN,
     SWIPE_BACK,
     SWIPE_BACK_BOTTOM,
     SWIPE_BACK_HIGH,
@@ -78,8 +93,6 @@ from cocbot.upgrade_menu_points import (
     SWIPE_MS,
     TH_BLOCKED_FORBIDDEN,
     TH_BLOCKED_X_POINT,
-    WALL_BAR_BAND,
-    X_TOLERANCE,
 )
 from cocbot.upgrade_menu_screens import builder_face, find_placement, menu_x, th_blocked_x
 from cocbot.upgrade_menu_vision import MenuPage, MenuRow, is_builder_menu, read_page
@@ -90,62 +103,19 @@ from cocbot.vision import ScreenClassifier
 log = logging.getLogger("cocbot.upgrade")
 
 
-def _around(point: Point, slack: int = X_TOLERANCE) -> Region:
-    return Region(point.x - slack, point.y - slack, 2 * slack + 1, 2 * slack + 1)
-
-
-@dataclass(frozen=True)
-class KindRule:
-    """Where an input of one kind may go: the screen it is sent on, its bands."""
-
-    screen: Screen
-    bands: tuple[Region, ...]
-
-
-# The list band of the name column: entries and swipes.
-NAME_BAND = Region(
-    NAME_COLUMN[0], LIST_TOP, NAME_COLUMN[1] - NAME_COLUMN[0], LIST_BOTTOM - LIST_TOP
-)
-KINDS: Mapping[str, KindRule] = {
-    "menu_open": KindRule(Screen.VILLAGE, (FACE_BOX,)),
-    "menu_page": KindRule(Screen.BUILDER_MENU, (NAME_BAND,)),
-    "menu_entry": KindRule(Screen.BUILDER_MENU, (NAME_BAND,)),
-    "menu_x": KindRule(Screen.BUILDER_MENU, (_around(MENU_X_POINT),)),
-    "confirm": KindRule(Screen.UPGRADE_DIALOG, (CONFIRM_AREA,)),
-    "dialog_x": KindRule(Screen.UPGRADE_DIALOG, (_around(DIALOG_X_POINT),)),
-    "th_x": KindRule(Screen.TH_BLOCKED, (_around(TH_BLOCKED_X_POINT),)),
-    "place_confirm": KindRule(Screen.PLACEMENT, (PLACE_AREA,)),
-    "place_cancel": KindRule(Screen.PLACEMENT, (PLACE_AREA,)),
-    "wall_bar": KindRule(Screen.BUILDER_MENU, (WALL_BAR_BAND,)),
-}
-# The menu or a window opened from it: nothing left of the panel is tapped.
-MENU_SCREENS = frozenset({Screen.BUILDER_MENU, Screen.UPGRADE_DIALOG, Screen.TH_BLOCKED})
-# Inputs of each kind one call may send, and of all kinds together. Code, not config.
-MENU_BUDGETS: Mapping[str, int] = {
-    "menu_open": 1,
-    # Eight pages to read the list to its end, four back to the chosen row.
-    "menu_page": 12,
-    "menu_entry": 1,
-    "menu_x": 1,
-    "confirm": 1,
-    "dialog_x": 1,
-    "th_x": 1,
-    "place_confirm": 1,
-    "place_cancel": 1,
-    "wall_bar": 1,
-}
-MENU_MAX_INPUTS = 16
-# A row found again on frame B must lie this close to where frame A found it.
-ROW_SAME_PX = 3
-
-
 def _inside(point: Point, region: Region) -> bool:
     return region.x <= point.x < region.x + region.w and region.y <= point.y < region.y + region.h
 
 
 def _forbidden_areas(rule: KindRule, kind: str) -> dict[str, Region]:
+    if kind == "ring_use":
+        return dict(RING_USE_FORBIDDEN)
     if rule.screen is Screen.BUILDER_MENU:
-        return {**PANEL_FORBIDDEN, **MENU_HUD_FORBIDDEN}
+        areas = {**PANEL_FORBIDDEN, **MENU_HUD_FORBIDDEN}
+        if kind == "wall_ring":
+            # The carve-out for the ring button itself.
+            del areas["wall_ring"]
+        return areas
     if rule.screen is Screen.UPGRADE_DIALOG:
         return dict(DIALOG_FORBIDDEN)
     if rule.screen is Screen.TH_BLOCKED:
@@ -171,7 +141,7 @@ def check_menu_point(kind: str, p: Point) -> Point:
         raise UpgradeError(f"{where} is outside the {FRAME} frame")
     if not any(_inside(p, band) for band in rule.bands):
         raise UpgradeError(f"{where} is outside the band of {kind}")
-    if rule.screen in MENU_SCREENS and p.x < PANEL.x and kind != "wall_bar":
+    if rule.screen in MENU_SCREENS and p.x < PANEL.x and kind not in ("wall_bar", "wall_ring"):
         raise UpgradeError(f"{where} lies left of the panel while the menu is open")
     for area, region in _forbidden_areas(rule, kind).items():
         if _inside(p, region):
@@ -274,8 +244,11 @@ class MenuTapper:
         self._limiter = TapLimiter(KEY_INTERVAL_S)
         self._used: dict[str, int] = {}
         self.taps: list[TapRecord] = []
-        # True once the confirm was sent: it is never sent again by this tapper.
+        # True once the confirm was sent: it is never sent again in this round.
         self.committed = False
+        # Wall rounds after the first (``next_round``) and the inputs they add.
+        self.rounds = 0
+        self._max_inputs = MENU_MAX_INPUTS
 
     # -- looking ---------------------------------------------------------------------
 
@@ -312,14 +285,25 @@ class MenuTapper:
     def remaining(self, kind: str) -> int:
         return MENU_BUDGETS[kind] - self._used.get(kind, 0)
 
+    def next_round(self) -> None:
+        """One more wall of the same call: the kinds of a wall (WALL_ROUND_KINDS) may be
+        sent once more, the confirm too, never past MAX_WALL_ROUNDS."""
+        if self.rounds + 1 >= MAX_WALL_ROUNDS:
+            raise UpgradeError(f"this call has had its {MAX_WALL_ROUNDS} wall rounds")
+        self.rounds += 1
+        self._max_inputs += WALL_ROUND_INPUTS
+        self.committed = False
+        for kind in WALL_ROUND_KINDS:
+            self._used.pop(kind, None)
+
     def _send(self, kind: str, target: str, point: Point, end: Point | None = None) -> Outcome:
         point = check_menu_point(kind, point)
         if end is not None:
             end = check_menu_point(kind, end)
         if self._used.get(kind, 0) >= MENU_BUDGETS[kind]:
             raise UpgradeError(f"the budget of this call for {kind!r} is used up")
-        if len(self.taps) >= MENU_MAX_INPUTS:
-            raise UpgradeError(f"this call has sent its {MENU_MAX_INPUTS} menu inputs")
+        if len(self.taps) >= self._max_inputs:
+            raise UpgradeError(f"this call has sent its {self._max_inputs} menu inputs")
         now = self._clock()
         if not self._limiter.allow(f"{kind}:{target}", now):
             return self._withheld(kind, TOO_SOON, prefix="")
@@ -452,6 +436,13 @@ class MenuTapper:
         """Tap the beige "Upgrade" of the wall selected from the menu where ``locate``
         finds it (None: the bar fails a check) on frames A and B at the same place."""
         return self._located("wall_bar", Screen.BUILDER_MENU, locate, None, target)
+
+    def ring(self, kind: str, locate: Callable[[Frame], Point | None], target: str) -> Outcome:
+        """Tap a wall-ring button (``wall_ring``, ``ring_confirm``, ``ring_use``) where
+        ``locate`` finds it (None: its window fails a check) on frames A and B."""
+        if kind not in ("wall_ring", "ring_confirm", "ring_use"):
+            raise UpgradeError(f"{kind!r} is no wall-ring input")
+        return self._located(kind, KINDS[kind].screen, locate, None, target)
 
     def confirm(self, check: Callable[[Frame], str]) -> Outcome:
         """Tap the green confirm of the upgrade dialog, once: ``check`` gives "" for a

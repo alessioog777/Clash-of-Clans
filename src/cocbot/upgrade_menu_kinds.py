@@ -1,0 +1,94 @@
+"""The static table of the ``MenuTapper``'s input kinds: where each may go. Pure data.
+
+``KINDS``: the screen each kind is sent on and the bands its point must lie in;
+``MENU_BUDGETS``: the inputs of each kind one call (or one wall round of a call,
+``WALL_ROUND_KINDS``) may send. ``upgrade_menu_tap.check_menu_point`` applies them.
+
+The wall-ring kinds (``wall_ring``: the blue ring button of a wall's bar; ``ring_confirm``:
+the blue "Confirm Wall Ring" of the wall dialog; ``ring_use``: the blue "1 [ring]" of
+"Upgrade Wall! Use 1x Wall Ring to upgrade this Wall?") were measured on the live frames
+of 21.12. (``captures/en/wall``: 151956 wall12_bar, 152011 ring_after_tap, 152023
+ring_after_confirm, rings/r0..r16).
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+from cocbot.geometry import Point, Region
+from cocbot.state import Screen
+from cocbot.upgrade_layout import CONFIRM_AREA, DIALOG_X_POINT
+from cocbot.upgrade_menu_layout import LIST_BOTTOM, LIST_TOP
+from cocbot.upgrade_menu_points import (
+    FACE_BOX,
+    MENU_X_POINT,
+    NAME_COLUMN,
+    PLACE_AREA,
+    RING_BAND,
+    RING_CONFIRM_POINT,
+    RING_USE_POINT,
+    TH_BLOCKED_X_POINT,
+    WALL_BAR_BAND,
+    X_TOLERANCE,
+)
+
+
+def _around(point: Point, slack: int = X_TOLERANCE) -> Region:
+    return Region(point.x - slack, point.y - slack, 2 * slack + 1, 2 * slack + 1)
+
+
+@dataclass(frozen=True)
+class KindRule:
+    """Where an input of one kind may go: the screen it is sent on, its bands."""
+
+    screen: Screen
+    bands: tuple[Region, ...]
+
+
+# The list band of the name column: entries and swipes.
+NAME_BAND = Region(
+    NAME_COLUMN[0], LIST_TOP, NAME_COLUMN[1] - NAME_COLUMN[0], LIST_BOTTOM - LIST_TOP
+)
+KINDS: Mapping[str, KindRule] = {
+    "menu_open": KindRule(Screen.VILLAGE, (FACE_BOX,)),
+    "menu_page": KindRule(Screen.BUILDER_MENU, (NAME_BAND,)),
+    "menu_entry": KindRule(Screen.BUILDER_MENU, (NAME_BAND,)),
+    "menu_x": KindRule(Screen.BUILDER_MENU, (_around(MENU_X_POINT),)),
+    "confirm": KindRule(Screen.UPGRADE_DIALOG, (CONFIRM_AREA,)),
+    "dialog_x": KindRule(Screen.UPGRADE_DIALOG, (_around(DIALOG_X_POINT),)),
+    "th_x": KindRule(Screen.TH_BLOCKED, (_around(TH_BLOCKED_X_POINT),)),
+    "place_confirm": KindRule(Screen.PLACEMENT, (PLACE_AREA,)),
+    "place_cancel": KindRule(Screen.PLACEMENT, (PLACE_AREA,)),
+    "wall_bar": KindRule(Screen.BUILDER_MENU, (WALL_BAR_BAND,)),
+    "wall_ring": KindRule(Screen.BUILDER_MENU, (RING_BAND,)),
+    "ring_confirm": KindRule(Screen.UPGRADE_DIALOG, (_around(RING_CONFIRM_POINT),)),
+    # The small "Upgrade Wall!" window over the menu: no screen of its own (unknown).
+    "ring_use": KindRule(Screen.UNKNOWN, (_around(RING_USE_POINT),)),
+}
+# The menu or a window opened from it: nothing left of the panel is tapped.
+MENU_SCREENS = frozenset({Screen.BUILDER_MENU, Screen.UPGRADE_DIALOG, Screen.TH_BLOCKED})
+# Inputs of each kind one call may send, and of all kinds together. Code, not config.
+MENU_BUDGETS: Mapping[str, int] = {
+    "menu_open": 1,
+    # Eight pages to read the list to its end, four back to the chosen row.
+    "menu_page": 12,
+    "menu_entry": 1,
+    "menu_x": 1,
+    "confirm": 1,
+    "dialog_x": 1,
+    "th_x": 1,
+    "place_confirm": 1,
+    "place_cancel": 1,
+    "wall_bar": 1,
+    "wall_ring": 1,
+    "ring_confirm": 1,
+    "ring_use": 1,
+}
+MENU_MAX_INPUTS = 16
+# The kinds of one wall bought (or one ring used) in a call: each further wall round
+# (``MenuTapper.next_round``) has them again, and WALL_ROUND_INPUTS more inputs.
+WALL_ROUND_KINDS = ("menu_entry", "wall_bar", "confirm", "wall_ring", "ring_confirm", "ring_use")
+WALL_ROUND_INPUTS = 4
+# The most wall rounds of one call (``walls_max_per_call`` is at most 50).
+MAX_WALL_ROUNDS = 60
+# A row found again on frame B must lie this close to where frame A found it.
+ROW_SAME_PX = 3

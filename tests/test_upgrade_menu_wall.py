@@ -40,7 +40,6 @@ def test_the_bar_of_e07_is_read_whole():
         ("e07", 11, 250_000, "banner_level 10 not 11"),
         ("e07", 10, 100_000, "price 250000 not 100000"),
         ("smudged", 10, 250_000, "price None not 250000"),
-        ("no_ring", 10, 250_000, "no_ring"),
     ],
 )
 def test_a_bar_that_is_not_the_expected_one_gives_no_button(bar, level, price, why):
@@ -137,7 +136,7 @@ def test_the_fullest_allowed_storage_pays_the_wall():
     assert wall_choice(poor, wall_resources=("gold",)).pay == "gold"
     # Elixir alone, but under the fill the wall path asks for: no wall.
     decision = wall_choice({"gold": 0, "elixir": 1_000_000, "dark_elixir": 0}, wall_min_fill=0.9)
-    assert decision.index is None and dict(decision.rejected)[18] == "too_expensive"
+    assert decision.index is None and dict(decision.rejected)[18] == "not_full"
 
 
 def test_a_wall_row_whose_price_is_not_its_level_or_above_the_town_hall_is_refused():
