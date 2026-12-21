@@ -95,7 +95,7 @@ LAB_BUDGETS: Mapping[str, int] = {
     "lab_entry": 1,
     "research_x": 1,
 }
-LAB_MAX_INPUTS = 16
+LAB_MAX_INPUTS = 17
 
 
 def _inside(point: Point, region: Region) -> bool:
