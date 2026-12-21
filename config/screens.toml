@@ -448,7 +448,7 @@ id = "battle_active"
 # "Pick a Reward!": a red banner over three cards, everything else dimmed. It appears
 # during a battle (banner high, a countdown bar below it) and once more when the battle
 # is over (banner lower, under the stars, and larger: hence two crops). It closes by
-# itself. The cards are never tapped. It wins over the battle screens below it.
+# itself; one card may be tapped (config/reward.toml). It wins over the battle screens.
 [[screen]]
 id = "reward_popup"
 priority = 2

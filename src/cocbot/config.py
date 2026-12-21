@@ -117,6 +117,7 @@ class AttackConfig:
     battle_file: Path
     plan_file: Path
     min_loot: int
+    reward_file: Path
 
 
 @dataclass(frozen=True)
@@ -377,6 +378,7 @@ def _parse_attack(section: _Section) -> AttackConfig:
         battle_file=section.path("battle_file"),
         plan_file=section.path("plan_file"),
         min_loot=section.integer("min_loot", 0, 100_000_000),
+        reward_file=section.path("reward_file"),
     )
 
 

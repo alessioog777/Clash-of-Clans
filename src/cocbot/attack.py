@@ -26,6 +26,7 @@ from cocbot.battle_speed import SpeedDump, SpeedUp
 from cocbot.config import ScoutConfig
 from cocbot.device import Device, sends_input
 from cocbot.errors import BotError, SessionLocked, VisionError
+from cocbot.reward_choice import RewardChoice
 from cocbot.scout import Decision, Scout, ScoutedEnemy, ScoutResult, ScoutStatus, always_skip
 from cocbot.scout_layout import ScoutLayout
 from cocbot.state import Screen
@@ -126,6 +127,8 @@ class Attack:
             self._clock,
             timing.tap_min_interval_s,
         )
+        rules = self._layout.reward
+        reward = None if rules is None else RewardChoice(tapper, rules)
         home = WayHome(
             tapper,
             self._layout.result,
@@ -134,6 +137,7 @@ class Attack:
             self._clock,
             act=sends_input(self._device),
             speed=SpeedUp(tapper, self._layout.battle.speed, self._speed_dump),
+            reward=reward,
         )
         result = AttackResult(taps=tapper.taps)
         log.info(format_event("attack_start"))
@@ -151,7 +155,13 @@ class Attack:
             )
             return self._end(result, tapper, home)
         battle = Battle(
-            tapper, self._layout, self._sleep, self._clock, self._min_troops, self._zoom_dump
+            tapper,
+            self._layout,
+            self._sleep,
+            self._clock,
+            self._min_troops,
+            self._zoom_dump,
+            on_sight=None if reward is None or not sends_input(self._device) else reward.see,
         )
         too_few = False
         result.report = battle.report

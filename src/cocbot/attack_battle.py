@@ -18,10 +18,10 @@
    finds it: the game may add a card during the battle, which moves the others
    (``troop_bar.with_known_units``).
 
-Every input goes through ``AttackTapper``; this module never sees a coordinate. While a
-reward popup covers the battle nothing is sent: the routine waits until it closes by
-itself. ``fight`` returns when the plan is done or the battle is over and raises
-``PlanStopped`` when it gives up; the way home (``attack_home``) follows either way.
+Every input goes through ``AttackTapper``; this module never sees a coordinate. A reward
+popup is waited out; every look goes to ``on_sight`` (``reward_choice``: it may tap a card).
+``fight`` returns when the plan is done or the battle is over, raises ``PlanStopped`` when
+it gives up; the way home (``attack_home``) follows either way.
 """
 
 import logging
@@ -97,8 +97,10 @@ class Battle:
         clock: Callable[[], float],
         min_troops: int = 0,
         dump: ZoomDump | None = None,
+        on_sight: Callable[[Sight], None] | None = None,
     ) -> None:
         self._tapper = tapper
+        self._on_sight = on_sight or (lambda _sight: None)
         self._dump = dump
         # The last frame of every view at rest while zooming out, by label (emptied
         # once the proof is done).
@@ -139,6 +141,7 @@ class Battle:
         popup_at: float | None = None
         while True:
             sight = self._tapper.look()
+            self._on_sight(sight)
             if sight.clear:
                 if popup_at is not None:
                     self._paused += sight.at - popup_at
@@ -296,11 +299,8 @@ class Battle:
         change = view_change(before, self._view)
         median, share = ("-", "-") if change is None else (f"{change[0]:.1f}", f"{change[1]:.2f}")
         moved = view_moved(before, self._view)
-        log.info(
-            format_event(
-                "attack_zoom_view", notches=notches, median=median, share=share, moved=moved
-            )
-        )
+        fields = {"notches": notches, "median": median, "share": share, "moved": moved}
+        log.info(format_event("attack_zoom_view", **fields))
         return moved
 
     def _turned(self, notches: int, before: np.ndarray | None) -> np.ndarray | None:
