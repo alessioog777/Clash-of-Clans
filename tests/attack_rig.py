@@ -202,7 +202,7 @@ class AttackSim(GameSim):
         self.popups: list[float] = []
         self.popup_s = 21.0
         self.star_at = 30.0
-        self.battle_s = 60.0
+        self.battle_s = 120.0
         self.end_popup_s = 8.0
         # What the game shows after the clouds that lead home, in order.
         self.homecoming: list[str] = ["notification", "chest"]

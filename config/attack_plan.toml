@@ -33,9 +33,19 @@ home_timeout_s = 60
 #   action  "deploy": select the card and put `each` units on every point of `points`
 #                     (numbers of the edge's points in config/battle.toml, 1 = first);
 #           "spell":  the same on the spell points of config/battle.toml;
-#           "ability": tap the card of a deployed hero.
+#           "ability": tap the card of a deployed hero;
+#           "spells_left": no unit: every spell card the troop bar still holds, one spell
+#                     after the other, on the spell points of `points` in turn, until
+#                     the card is empty. A spell no step names (or whose step was
+#                     skipped) is used here instead of being left in the bar.
 # Points 2, 3, 6, 1, 7, 4, 5 of an edge form a line along it, two tiles outside the
 # buildings; 6 and 7 lie on either side of its middle point 1.
+#
+# Overgrowth roots the buildings in its radius (about 6 tiles) for 22 to 26 s: they do
+# not shoot and the troops pass them by. One spell is dropped while the P.E.K.K.A walk
+# in; the next ones follow every 22 s on the two spell points in turn, so the middle of
+# the village stays rooted while the troops push towards it. Whatever is left (a fifth
+# Overgrowth, a spell the army has but the plan does not name) goes at 88 s.
 
 [[step]]
 unit = "barbarian_king"
@@ -86,6 +96,12 @@ points = [5]
 each = 3
 
 [[step]]
+unit = "overgrowth_spell"
+action = "spell"
+points = [2]
+at_s = 22
+
+[[step]]
 unit = "barbarian_king"
 action = "ability"
 at_s = 30
@@ -105,3 +121,20 @@ at_s = 36
 unit = "archer_queen"
 action = "ability"
 at_s = 40
+
+[[step]]
+unit = "overgrowth_spell"
+action = "spell"
+points = [1]
+at_s = 44
+
+[[step]]
+unit = "overgrowth_spell"
+action = "spell"
+points = [2]
+at_s = 66
+
+[[step]]
+action = "spells_left"
+points = [1, 2]
+at_s = 88

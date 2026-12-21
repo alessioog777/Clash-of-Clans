@@ -153,7 +153,7 @@ def test_a_village_that_arrives_zoomed_out_is_proven_by_a_notch_in_and_back(cfg,
     assert result.status is AttackStatus.DONE and sim.bad == []
     assert [w[2] for w in sim.wheels] == [1, -6, -2]
     assert len(events(logs, "attack_zoomed_out")) == 1
-    assert sim.zoomed_out and len(sim.deployed) == 22
+    assert sim.zoomed_out and len(sim.deployed) == 26
 
 
 # --- the battle clock --------------------------------------------------------------------
