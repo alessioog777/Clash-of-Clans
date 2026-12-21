@@ -9,7 +9,10 @@ the menu's X the village stays zoomed in with it selected, where the grass point
 layout cannot be mapped (``view_fit`` needs the zoomed-out view). ``MenuHome.ensure``
 therefore turns the wheel out (-10) with the building still selected, waits for the view
 to come to rest and taps the grass point mapped onto the zoomed-out view, both through
-``UpgradeTapper`` (its home checks, the grass on two looks, the budgets). When any step
+``UpgradeTapper`` (its home checks, the grass on two looks, the budgets). Where the view
+probes find no view (live 21.12.: the camera 93 pixels low, the event arrow over the
+shore probe) it taps open grass found on the frame itself instead (``deselect_free``).
+Either way the village must then show with nothing selected (the bar gone). When any step
 is refused nothing else is sent and the reason is returned: the caller ends as not home.
 """
 
@@ -26,6 +29,7 @@ from cocbot.supervisor import format_event
 from cocbot.upgrade_layout import ZOOM_OUT_NOTCHES
 from cocbot.upgrade_menu_tap import MenuTapper
 from cocbot.upgrade_tap import ANY, KEY_INTERVAL_S, NOTHING, TOO_SOON, UpgradeTapper
+from cocbot.upgrade_view import NO_VIEW
 
 log = logging.getLogger("cocbot.upgrade")
 
@@ -100,6 +104,9 @@ class MenuHome:
         if outcome.why == TOO_SOON or "not plain grass" in outcome.why:
             self._sleep(KEY_INTERVAL_S if outcome.why == TOO_SOON else GRASS_RETRY_S)
             outcome = self.tapper.deselect(selected=ANY)
+        if not outcome.sent and outcome.why.endswith(NO_VIEW):
+            log.info(format_event("menu_deselect_free", why=outcome.why))
+            outcome = self.tapper.deselect_free(selected=ANY)
         if not outcome.sent:
             log.warning(format_event("menu_deselect_skipped", why=outcome.why))
             return f"the selection stayed: the deselect was withheld: {outcome.why}"

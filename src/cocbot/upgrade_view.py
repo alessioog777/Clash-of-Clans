@@ -56,6 +56,10 @@ COARSE_MAX_SPREAD = 8.0
 REFINE_PX = 4
 
 
+# Why ``view_fit`` found no view.
+NO_VIEW = "the view is not the zoomed-out village"
+
+
 @dataclass(frozen=True)
 class ViewFit:
     """Where the reference view lies in a frame: a point ``p`` of it is at
@@ -198,7 +202,7 @@ def view_fit(frame: Frame, probes: Sequence[ViewProbe]) -> ViewFit:
             dy = sum(f[2] for f in found) / len(found)
             best = ViewFit(True, "", scale, dx, dy, score)
     if best is None:
-        return ViewFit(False, "the view is not the zoomed-out village")
+        return ViewFit(False, NO_VIEW)
     return best
 
 

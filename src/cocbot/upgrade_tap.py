@@ -28,6 +28,7 @@ from cocbot.handlers import TapLimiter
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
 from cocbot.upgrade_bar_price import bar_price
+from cocbot.upgrade_free_grass import free_at, free_grass
 from cocbot.upgrade_layout import (
     CONFIRM_AREA,
     CONFIRM_POINT,
@@ -39,7 +40,7 @@ from cocbot.upgrade_layout import (
     check_point,
     map_point_problem,
 )
-from cocbot.upgrade_view import ViewFit, is_grass, view_fit, view_kept
+from cocbot.upgrade_view import NO_VIEW, ViewFit, is_grass, view_fit, view_kept
 from cocbot.upgrade_vision import (
     GEM_LIMIT,
     BarButton,
@@ -169,7 +170,7 @@ class UpgradeTapper:
         if is_dimmed(frame) is not False:
             return "the frame is dimmed"
         if view and not self.view(frame).ok:
-            return "the view is not the zoomed-out village"
+            return NO_VIEW
         shown = selection(frame)
         if selected == NOTHING and shown:
             return "a wall is selected" if shown == WALL else "a building is selected"
@@ -414,3 +415,23 @@ class UpgradeTapper:
         if why:
             return self._withheld("deselect", why)
         return self._send("deselect", "grass", point, Screen.VILLAGE)
+
+    def deselect_free(self, *, selected: str = ANY) -> Outcome:
+        """Tap open grass found on the frame itself (``upgrade_free_grass``) while
+        ``selected`` is selected on the plain village whose view the probes do not find;
+        the spot found on the first look must still be open grass on the second."""
+        frame = self.shot()
+        why = self.home(frame, selected=selected, view=False)
+        spot = None
+        if not why:
+            spot = free_grass(frame, self._collect.safe_region, self._collect.exclusions)
+            why = "" if spot is not None else "no open grass on the view"
+        if why or spot is None:
+            return Outcome(False, why)
+        frame = self.shot()
+        why = self.home(frame, selected=selected, view=False)
+        if not why and not free_at(frame, spot):
+            why = f"({spot.x}, {spot.y}) is no longer open grass"
+        if why:
+            return self._withheld("deselect", why)
+        return self._send("deselect", "free_grass", spot, Screen.VILLAGE)
