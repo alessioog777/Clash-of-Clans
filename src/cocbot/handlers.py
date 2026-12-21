@@ -181,6 +181,7 @@ def build_registry(
     farm: Callable[[Handler], Handler] | None = None,
     upgrade: UpgradeHook | None = None,
     closers: Mapping[Screen, Handler] | None = None,
+    army: Callable[[Handler], Handler] | None = None,
 ) -> HandlerRegistry:
     """The handlers of ``cocbot run``: one per screen the bot acts on or waits at.
 
@@ -189,7 +190,8 @@ def build_registry(
     inside the farm (chores, upgrade, attack) and closes a stray upgrade dialog. Without it
     nothing acts on ``upgrade_dialog``. ``closers`` (``upgrade_menu_close.StrayCloser``)
     close a stray builder menu, placement or town-hall popup; without them nothing acts on
-    those screens.
+    those screens. ``army`` (``cocbot run --army``, ``army_run.ArmyRoutine.wrap``) wraps
+    the village handler after the upgrade: chores, upgrade, army, attack.
     """
     registry = HandlerRegistry()
     registry.register(Screen.UNKNOWN, handle_unknown)
@@ -206,6 +208,8 @@ def build_registry(
     if upgrade is not None:
         village = upgrade.wrap(village)
         registry.register(Screen.UPGRADE_DIALOG, upgrade.handle_dialog)
+    if army is not None:
+        village = army(village)
     registry.register(Screen.VILLAGE, village if farm is None else farm(village))
     for screen, handler in (closers or {}).items():
         registry.register(screen, handler)

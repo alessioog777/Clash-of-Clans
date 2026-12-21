@@ -1,0 +1,32 @@
+# Army selection from the Cookbook (`cocbot army --select`, `cocbot run --army`).
+#
+# Training is instant and free in the current game: the army that "Use" of a cookbook
+# recipe sets stays until it is changed, so setting it once is enough. The routine goes
+# village -> attack button -> attack menu -> "Edit Army" -> tab "Cookbook", scrolls the
+# list to the recipe chosen below and taps the green "Use" of that card (never Save, Guide,
+# Boost, Battle or anything else), then closes the editor (X) and the attack menu again.
+# Its taps and the forbidden buttons are code (src/cocbot/army_layout.py), not settings.
+
+# `cocbot run --army` refuses to start while this is false. `cocbot army --select` is a
+# command of its own and runs regardless.
+enabled = false
+# Navigate, read the cookbook and log the "Use" tap that would be sent ("army_would_tap"),
+# but never send it: the editor is closed again with the army unchanged. Every other tap
+# (attack button, Edit Army, tabs, X, the village beside the menu) is sent.
+dry_run = true
+# The town hall level the recipes are chosen for (1..20).
+town_hall = 12
+# `cocbot run --army`: once at the start of a run, later at most once per this many hours
+# and only when the chosen recipe differs from the last one selected (logs/army_state.json).
+min_interval_h = 6
+# Swipes of the cookbook list in one direction before the list counts as read (1..20).
+max_swipes = 8
+
+# Town hall -> the cookbook recipes the bot can play, best first ("th<level>"). An id is
+# the name of a title template: src/cocbot/assets/templates/army/title_<id>.png. Known:
+# fresh_army, th12_fire_in_the_sky_3, th12_over_and_under_2, th12_lavaloon_2,
+# th12_go_witch_4. The bot drops its troops along one edge, which suits air armies
+# (dragons); LavaLoon, Over and Under and Go-Witch need targeted drops and stay out until
+# an attack plan exists for them.
+[recipes]
+th12 = ["th12_fire_in_the_sky_3"]
