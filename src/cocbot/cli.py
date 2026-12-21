@@ -30,6 +30,8 @@ from cocbot.geometry import Frame, Point, require_point
 from cocbot.handlers import DryRunSession, build_registry
 from cocbot.lock import InputLock
 from cocbot.proc import Runner, run_command
+from cocbot.research_cli import add_parsers as add_research_parsers
+from cocbot.research_cli import add_run_flag, cmd_research, research_village_wrap
 from cocbot.scout_cli import add_parsers as add_scout_parsers
 from cocbot.scout_cli import cmd_loot, cmd_scout
 from cocbot.screencap import decode_frame, require_label, save_png
@@ -138,6 +140,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run.add_argument("--attack", action="store_true", help="also farm: attack by [farm] rules")
     run.add_argument("--upgrade", action="store_true", help="also spend full gold on walls")
+    add_run_flag(run)
 
     resources = commands.add_parser("resources", help="read the resource counters of the village")
     resources.add_argument("--image", type=Path, metavar="PATH", help="read a PNG file instead")
@@ -155,6 +158,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_troops_parsers(commands)
     add_attack_parsers(commands)
     add_upgrade_parsers(commands)
+    add_research_parsers(commands)
     return parser
 
 
@@ -204,6 +208,8 @@ def _cmd_run(
     if upgrade is not None and upgrade.menu is not None:
         # The builder menu is on: a menu, placement or popup it left open is closed.
         extra["closers"] = StrayCloser(classifier, clock).handlers()
+    # Lab research (--research, [research] enabled) runs inside the farm's wrapper.
+    farm = research_village_wrap(args, config, classifier, farm, sleep, clock)
     registry = build_registry(config, classifier, sleep=sleep, farm=farm, **extra)
     session = session_factory()
     if args.dry_run:
@@ -406,6 +412,9 @@ def _dispatch(
     if command == "upgrade":
         connect = lambda: session_factory().connect()  # noqa: E731
         return cmd_upgrade(args, config, _build_classifier(config), connect, locked, sleep, clock)
+    if command == "research":
+        connect = lambda: session_factory().connect()  # noqa: E731
+        return cmd_research(args, config, _build_classifier(config), connect, locked, sleep, clock)
     raise InputError(f"unknown command: {command}")
 
 
