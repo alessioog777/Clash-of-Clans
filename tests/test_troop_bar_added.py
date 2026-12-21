@@ -283,7 +283,7 @@ def test_a_card_added_during_the_battle_moves_every_tap(config, clock, logs, aft
     assert result.report.deployed == ALL
     assert ADDED not in {unit for unit, _ in sim.deployed}
     assert sim.card(ADDED).state is READY and sim.card(ADDED).count == 2
-    assert sim.abilities == ["barbarian_king", "grand_warden"]
+    assert sim.abilities == ["barbarian_king", "minion_prince", "grand_warden"]
     assert not any("not_readable" in e for e in ended(logs))
 
 

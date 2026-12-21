@@ -251,6 +251,14 @@ unless = ["pekka"]
   action = "ability"
   at_s = 22
 
+  # The Minion Prince's card has the same two forms as the other heroes: coloured while
+  # he is out, grey with his health bar once his ability is used (captures/en/dragon2:
+  # it turned grey by itself about 30 s after he went in, before he fell).
+  [[plan.step]]
+  unit = "minion_prince"
+  action = "ability"
+  at_s = 22
+
   [[plan.step]]
   unit = "earthquake_spell"
   action = "spell"

@@ -67,6 +67,11 @@ _KIND_PROBE = (4, 40)
 _GREY_INSIDE = 0.9
 # The text of a grey card has about half the brightness of white (146 was measured).
 _GREY_GAIN = 2.0
+# The rim of a grey card starts further right than that of the untouched card: its
+# picture lies 1 to 3 pixels left of the place the rim gives (dragon army, 2026-12-21:
+# the used-up Earthquake spell 3, beyond ``icon_slack``, so it was not named and the
+# bot never saw its last spell go out). Its picture is searched this much further.
+_GREY_SLACK = 2
 
 # The rim of a deployed card: how many rows lower it ends than that of an untouched card,
 # how far right of the left edge of the untouched card it starts (7 or 8 were measured for
@@ -189,15 +194,16 @@ def _grey_image(image: Frame) -> Frame:
 
 
 def unit_of(
-    image: Frame, card: Point, layout: TroopBarLayout, *, grey: bool = False
+    image: Frame, card: Point, layout: TroopBarLayout, *, grey: bool = False, extra: int = 0
 ) -> tuple[UnitIcon, int] | None:
     """The one icon that is in the card at ``card`` and the x of the card it implies; None
     when no icon matches or more than one does.
 
     ``grey`` compares the brightness pattern only (a grey card shows the same picture
-    without its colours and darker), so the absolute difference is not checked.
+    without its colours and darker), so the absolute difference is not checked. ``extra``
+    widens the search beyond ``icon_slack`` by that many pixels.
     """
-    slack = layout.icon_slack
+    slack = layout.icon_slack + extra
     size = Size(image.shape[1], image.shape[0])
     if grey:
         image = _grey_image(image)
@@ -384,7 +390,7 @@ def find_used(frame: Frame, layout: TroopBarLayout) -> list[FoundCard]:
     for _start, rect in _cards_at(frame, layout, 0, layout.rim_inset, grey=True):
         if not _is_grey_inside(frame, rect):
             continue
-        match = unit_of(frame, Point(rect.x, rect.y), layout, grey=True)
+        match = unit_of(frame, Point(rect.x, rect.y), layout, grey=True, extra=_GREY_SLACK)
         kind = unit = count = None
         if match is not None and match[0].kind in COUNTED_KINDS:
             kind, unit = match[0].kind, match[0].unit
