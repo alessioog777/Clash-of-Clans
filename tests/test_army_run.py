@@ -41,6 +41,7 @@ def test_the_shipped_file_is_off_and_dry():
     cfg = load_army_config(ARMY_TOML, KNOWN)
     assert not cfg.enabled and cfg.dry_run
     assert cfg.town_hall == 12 and cfg.wanted() == (FIRE,)
+    assert cfg.restore_recipe == "saved:Army 4"
 
 
 @pytest.mark.parametrize(
@@ -55,6 +56,8 @@ def test_the_shipped_file_is_off_and_dry():
         ("recipes", {"town12": [FIRE]}, "th1"),
         ("recipes", {"th12": [FIRE, FIRE]}, "twice"),
         ("colour", "red", "unknown key"),
+        ("restore_recipe", "Army 4", "restore_recipe"),
+        ("restore_recipe", "saved:", "restore_recipe"),
     ],
 )
 def test_a_wrong_value_is_named(key, value, message):

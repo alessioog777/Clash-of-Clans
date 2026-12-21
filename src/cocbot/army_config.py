@@ -17,8 +17,17 @@ FILE = Path("config") / "army.toml"
 MAX_TOWN_HALL = 20
 MAX_SWIPES = 20
 MAX_INTERVAL_H = 24 * 7
-_KEYS = {"enabled", "dry_run", "town_hall", "min_interval_h", "max_swipes", "recipes"}
+_KEYS = {
+    "enabled",
+    "dry_run",
+    "town_hall",
+    "min_interval_h",
+    "max_swipes",
+    "recipes",
+    "restore_recipe",
+}
 _TH_KEY = re.compile(r"th([1-9][0-9]?)")
+_RESTORE = re.compile(r"(saved|cookbook):\S.{0,39}")
 
 
 @dataclass(frozen=True)
@@ -30,6 +39,8 @@ class ArmyConfig:
     max_swipes: int
     # Town hall level -> recipe ids, best first.
     recipes: Mapping[int, tuple[str, ...]]
+    # The account's own army ("saved:<name>" or "cookbook:<id>"); not used by code yet.
+    restore_recipe: str | None = None
 
     def wanted(self) -> tuple[str, ...]:
         """The recipes for the configured town hall, best first (empty: none)."""
@@ -71,6 +82,14 @@ def _recipes(
     return recipes
 
 
+def _restore(value: object, path: Path) -> str | None:
+    if value is None:
+        return None
+    if type(value) is not str or _RESTORE.fullmatch(value) is None:
+        raise ConfigError(f"{path}: restore_recipe must be 'saved:<name>' or 'cookbook:<id>'")
+    return value
+
+
 def parse_army(
     data: Mapping[str, object], path: Path, known: Collection[str] | None = None
 ) -> ArmyConfig:
@@ -87,6 +106,7 @@ def parse_army(
         min_interval_h=float(_number(data, "min_interval_h", 0, MAX_INTERVAL_H, path)),
         max_swipes=int(_number(data, "max_swipes", 1, MAX_SWIPES, path)),
         recipes=_recipes(data.get("recipes", {}), known, path),
+        restore_recipe=_restore(data.get("restore_recipe"), path),
     )
 
 

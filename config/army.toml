@@ -21,6 +21,9 @@ town_hall = 12
 min_interval_h = 6
 # Swipes of the cookbook list in one direction before the list counts as read (1..20).
 max_swipes = 8
+# The account's own army, to be set again later ("saved:<name>" of the Saved Recipes tab or
+# "cookbook:<id>"). Kept here only: no code uses it yet.
+restore_recipe = "saved:Army 4"
 
 # Town hall -> the cookbook recipes the bot can play, best first ("th<level>"). An id is
 # the name of a title template: src/cocbot/assets/templates/army/title_<id>.png. Known:
