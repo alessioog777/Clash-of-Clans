@@ -22,7 +22,8 @@ GRASS_AT = Point(900, 420)
 
 @dataclass
 class FreeGame(mg.MenuGame):
-    # The footprint the game shows: "green", "red"; "stays": the check does nothing.
+    # The footprint the game shows: "green", "red"; "stays": the check does nothing;
+    # "none": no placement shows after the entry.
     spot: str = "green"
     # Looks at the placement before it shows (the game takes a moment after the entry).
     placed: bool = False
@@ -64,7 +65,8 @@ class FreeGame(mg.MenuGame):
         assert page is not None
         rows = [row for row in page.rows if row.top + 10 <= point.y < row.top + 28]
         if len(rows) == 1 and rows[0].name_id == "crafting_station":
-            self.state = "placement"
+            # "none": the menu closes and no placement shows (the village as it was).
+            self.state = "home" if self.spot == "none" else "placement"
         else:
             super()._entry(point)
 
@@ -154,6 +156,16 @@ def test_a_placement_that_moves_between_the_looks_is_refused(window_config):
     assert result.status is UpgradeStatus.ABORTED
     assert result.reason == "menu_new_free: the placement moved between the looks"
     assert CHECK not in game.taps and CANCEL in game.taps and result.free_abort
+
+
+def test_no_placement_after_the_entry_is_captured_and_backed_off(window_config, logs):
+    game = FreeGame(spot="none")
+    result = tf.flow(config(window_config), game).run()
+    assert result.status is UpgradeStatus.ABORTED and result.free_abort
+    assert result.reason.startswith("the placement did not show")
+    assert CHECK not in game.taps and CANCEL not in game.taps and game.strays == []
+    assert "menu_new_free_no_placement" in tf.captures(game)
+    assert "event=menu_new_free_refused" in logs.text
 
 
 def test_without_new_free_the_free_row_is_left_alone(window_config):

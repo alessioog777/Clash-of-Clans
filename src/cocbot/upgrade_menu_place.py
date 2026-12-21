@@ -34,10 +34,11 @@ from cocbot.dimming import is_dimmed
 from cocbot.geometry import Frame, Point, Region
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
-from cocbot.upgrade_menu_points import PLACE_PAIR_DX
+from cocbot.upgrade_menu_points import PLACE_PAIR_DX, PLACE_SAME_PX
 from cocbot.upgrade_menu_screens import Placement, find_placement
 from cocbot.upgrade_menu_verify import LOOK_S
 from cocbot.upgrade_menu_vision import MenuRow
+from cocbot.upgrade_menu_walls_run import MenuEnd
 from cocbot.upgrade_result import UpgradeStatus
 from cocbot.upgrade_tap import EITHER
 
@@ -132,7 +133,12 @@ class FreePlacement:
         if not outcome.sent:
             return UpgradeStatus.ABORTED, f"the entry tap was withheld: {outcome.why}"
         self._sleep(self._after_tap_s)
-        self._wait(Screen.PLACEMENT, "the placement did not show")
+        try:
+            self._wait(Screen.PLACEMENT, "the placement did not show")
+        except MenuEnd as end:
+            log.warning(format_event("menu_new_free_refused", why=end.reason))
+            self._snap("menu_new_free_no_placement")
+            raise
         why = self._two_looks()
         if not why:
             outcome = self.tapper.place(confirm_point, f"{row.name_id}:green_check")
@@ -165,7 +171,7 @@ class FreePlacement:
             point, why = placement_problem(frame)
             if point is None:
                 return why
-            if found and max(abs(point.x - found[0].x), abs(point.y - found[0].y)) > 3:
+            if found and max(abs(point.x - found[0].x), abs(point.y - found[0].y)) > PLACE_SAME_PX:
                 return "the placement moved between the looks"
             found.append(point)
         return ""
