@@ -23,6 +23,7 @@ from cocbot.geometry import Point
 from cocbot.troop_bar import (
     CARD_PITCH,
     CardState,
+    Slot,
     SlotKind,
     TroopBar,
     read_troop_bar,
@@ -34,6 +35,7 @@ LIVE_BAR_AT = Point(100, 630)
 RED_CARD = "troop_bar/live/red_x2.png"
 RED_CARD_AT = Point(118, 634)
 EMPTY, READY = CardState.EMPTY, CardState.READY
+DEPLOYED = CardState.DEPLOYED
 
 
 @pytest.fixture(scope="module")
@@ -119,6 +121,75 @@ def test_every_unit_is_found_at_its_new_place_behind_the_red_card(layout, refere
     assert with_known_units(bar, reference) == bar
 
 
+# --- what the cards read after the shift -------------------------------------------
+
+
+def shifted(reference: TroopBar, read: dict[str, tuple]) -> list[Slot]:
+    """The cards of ``reference`` one card to the right; per unit (unit read, count,
+    state); a unit not in ``read`` reads nothing (a grey or deployed card)."""
+    slots = []
+    for card in reference.slots:
+        unit, count, state = read.get(
+            card.unit, (None, 0 if card.counted else None, EMPTY if card.counted else DEPLOYED)
+        )
+        rect = replace(card.rect, x=card.rect.x + CARD_PITCH)
+        slots.append(replace(card, rect=rect, unit=unit, count=count, state=state))
+    return slots
+
+
+def added(reference: TroopBar, unit: str, kind: SlotKind, read: str | None) -> Slot:
+    """A READY card "x2" where ``unit`` was at the start, reading ``read``."""
+    card = reference.slot(unit)
+    return Slot(0, card.rect, kind, read, 2 if kind is SlotKind.TROOP else None, READY)
+
+
+SPELLS = {s: (s, 3, READY) for s in ("lightning_spell", "rage_spell", "earthquake_spell")}
+
+
+@pytest.mark.parametrize("dragons_read", [True, False], ids=["dragons", "no_dragons"])
+def test_an_added_ready_card_never_gets_a_unit_of_the_army(reference, dragons_read):
+    # The added card and the Balloons are READY, but neither picture was read this time.
+    read = {"balloon": (None, 7, READY), **SPELLS}
+    if dragons_read:
+        read |= {"dragon": ("dragon", 0, EMPTY), "baby_dragon": ("baby_dragon", 0, EMPTY)}
+    front = added(reference, "balloon", SlotKind.TROOP, None)
+    named = with_known_units(TroopBar((front, *shifted(reference, read))), reference)
+    assert named is not None
+    units = {slot.rect.x: slot.unit for slot in named.slots}
+    assert units[at("balloon")] is None
+    assert units[at("balloon") + CARD_PITCH] is None
+    assert named.slot("balloon") is None
+    for unit in ("dragon", "baby_dragon", "barbarian_king", "lightning_spell"):
+        assert named.slot(unit).rect.x == at(unit) + CARD_PITCH, unit
+
+
+def test_an_added_ready_hero_card_does_not_take_the_name_of_a_hero(reference):
+    # A card in front of the heroes (on the field, their pictures not read): the Wall
+    # Wrecker and the troops stay, the heroes and the spells move one card.
+    read = {u: (u, 3, READY) for u in ("balloon", "dragon", "baby_dragon")} | SPELLS
+    read["wall_wrecker"] = ("wall_wrecker", None, READY)
+    slots = shifted(reference, read)
+    slots[:4] = [replace(slot, rect=reference.slots[i].rect) for i, slot in enumerate(slots[:4])]
+    slots.insert(4, added(reference, "barbarian_king", SlotKind.HERO, None))
+    named = with_known_units(TroopBar(tuple(slots)), reference)
+    assert named is not None
+    assert named.slots[4].unit is None
+    for unit in ("barbarian_king", "minion_prince", "grand_warden"):
+        assert named.slot(unit).rect.x == at(unit) + CARD_PITCH, unit
+
+
+def test_an_added_card_of_a_unit_of_the_army_leaves_the_bar_readable(reference):
+    # Clan castle Balloons in front: "balloon" is on two cards and names neither, every
+    # other card is still found at its new place.
+    read = {u: (u, 3, READY) for u in ("balloon", "dragon", "baby_dragon")} | SPELLS
+    front = added(reference, "balloon", SlotKind.TROOP, "balloon")
+    named = with_known_units(TroopBar((front, *shifted(reference, read))), reference)
+    assert named is not None
+    assert named.slot("balloon") is None
+    for unit, x in frames.DRAGON_ARMY[1:]:
+        assert named.slot(unit).rect.x == x + CARD_PITCH, unit
+
+
 # --- a whole attack in which the game adds a card -------------------------------------
 
 ADDED = "added_card"
@@ -127,15 +198,27 @@ ADDED = "added_card"
 class AddingSim(AttackSim):
     """The dragon army; once ``after`` is deployed the game puts a card in front of the
     bar and every card moves one card to the right. ``visible``: the reader finds the
-    new card (with nothing known about it); else it misses it, as the live one.
-    ``blind``: per unit, how many reads miss its count."""
+    new card (with nothing known about it, or with ``counted`` its kind and count but
+    not its unit); else it misses it, as the live one.
+    ``blind``: per unit, how many reads miss its count; ``nameless``: per unit, how
+    many reads after the shift miss its picture."""
 
-    def __init__(self, clock, after: str, visible: bool, blind: dict[str, int] | None = None):
+    def __init__(
+        self,
+        clock,
+        after: str,
+        visible: bool,
+        blind: dict[str, int] | None = None,
+        nameless: dict[str, int] | None = None,
+        counted: bool = False,
+    ):
         super().__init__(clock)
         self.cards = [Card(unit, x, *KINDS[unit]) for unit, x in frames.DRAGON_ARMY]
         self._after = after
         self._visible = visible
         self.blind = dict(blind or {})
+        self.nameless = dict(nameless or {})
+        self._counted = counted
         self.added = False
 
     def _map_tap(self, point: Point) -> None:
@@ -153,19 +236,24 @@ class AddingSim(AttackSim):
             if slot.unit == ADDED:
                 if not self._visible:
                     continue
-                slot = replace(slot, kind=None, unit=None, count=None)
+                slot = replace(slot, unit=None)
+                if not self._counted:
+                    slot = replace(slot, kind=None, count=None)
             slots.append(replace(slot, index=len(slots) + 1))
         return TroopBar(tuple(slots))
 
     def read_bar(self, frame):
         bar = super().read_bar(frame)
-        if bar is None or not self.blind:
+        if bar is None or not (self.blind or self.nameless):
             return bar
         slots = []
         for slot in bar.slots:
             if self.blind.get(slot.unit, 0) > 0 and slot.count:
                 self.blind[slot.unit] -= 1
                 slot = replace(slot, count=None)
+            if self.added and self.nameless.get(slot.unit, 0) > 0:
+                self.nameless[slot.unit] -= 1
+                slot = replace(slot, unit=None)
             slots.append(slot)
         return replace(bar, slots=tuple(slots))
 
@@ -208,3 +296,23 @@ def test_a_count_that_is_not_read_does_not_end_the_step(config, clock, logs):
     assert result.report.deployed == ALL
     assert not any("not_readable" in e for e in ended(logs))
     assert sim.blind == {"balloon": 0, "lightning_spell": 0}
+
+
+@pytest.mark.parametrize("reads", [3, 1000])
+def test_a_balloon_card_not_read_never_sends_the_added_card(config, clock, logs, reads):
+    # The added card is found as a READY troop card "x2" with no unit, and the picture of
+    # the Balloons is not read for a few reads after the shift (or never again): the
+    # added card is never named "balloon" and never tapped.
+    sim = AddingSim(clock, "wall_wrecker", True, nameless={"balloon": reads}, counted=True)
+    result = attack(config, sim, clock)
+    assert result.status is AttackStatus.DONE and sim.bad == []
+    assert ADDED not in {unit for unit, _ in sim.deployed}
+    assert sim.card(ADDED).state is READY and sim.card(ADDED).count == 2
+    if reads > 100:
+        assert {u: n for u, n in result.report.deployed.items() if u != "balloon"} == {
+            u: n for u, n in ALL.items() if u != "balloon"
+        }
+        assert "event=attack_step_ended unit=balloon why=not_readable" in ended(logs)
+    else:
+        assert result.report.deployed == ALL
+        assert sim.nameless == {"balloon": 0}

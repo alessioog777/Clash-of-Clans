@@ -70,6 +70,10 @@ _CONFIRM_SHIFT = 2
 CARD_PITCH = 84
 _SHIFT_SLACK = 3
 MAX_ADDED = 2
+# The states whose picture is no longer the unit's: only a card in one of them gets a
+# unit carried over. A READY or SELECTED card shows its unit; one that read none (or
+# whose state is unclear) stays unnamed, so a card the game added is never named.
+_CARRIED = frozenset({CardState.DEPLOYED, CardState.EMPTY, CardState.SPENT})
 
 
 @dataclass(frozen=True)
@@ -225,7 +229,11 @@ def with_known_units(bar: TroopBar | None, reference: TroopBar | None) -> TroopB
     or 2 cards (``MAX_ADDED``) left of it, the shift never smaller than that of a card
     further left, the order kept, and kind and unit not contradicting what ``bar`` read.
     A card whose unit is not one of ``reference`` may stay unmatched (a card that was
-    added); a card that read a unit of ``reference`` must be matched to it.
+    added); a card that read a unit of ``reference`` must be matched to it, unless
+    another card of the bar read the same unit (an added card of a unit of the army: the
+    unit is then on two cards, and ``TroopBar.slot`` names neither). Only a card whose
+    picture no longer shows its unit (``_CARRIED``) is matched without a unit of its own:
+    an unnamed READY, SELECTED or unclear card stays unmatched and unnamed.
 
     Of the matchings, those with the most matched cards and then the smallest shifts
     win; where they disagree about a card, it keeps what ``bar`` read. None unless both
@@ -244,12 +252,16 @@ def with_known_units(bar: TroopBar | None, reference: TroopBar | None) -> TroopB
                 if abs(slot.rect.x - shift * CARD_PITCH - card.rect.x)
                 <= (_CONFIRM_SHIFT if shift == 0 else _SHIFT_SLACK)
                 and _agrees(slot, card)
+                and (slot.unit is not None or slot.state in _CARRIED)
             ]
             for shift in range(MAX_ADDED + 1)
         ]
         for slot in slots
     ]
+    read = [slot.unit for slot in slots if slot.unit is not None]
     known = {card.unit for card in cards if card.unit is not None}
+    # A unit read on two cards may stay unmatched on one of them.
+    known -= {unit for unit in read if read.count(unit) > 1}
     chosen = _best_matches(slots, options, len(cards), known)
     if chosen is None:
         return None
