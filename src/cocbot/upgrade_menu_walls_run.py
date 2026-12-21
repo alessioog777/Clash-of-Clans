@@ -22,7 +22,9 @@ Between walls the page on screen is read again (two alike looks): the rows re-so
 move after each wall. A wall is chosen from it only while every wall row of the list
 lies on it (a full row that is no wall right above and right below them); else, when
 the page is not read alike, or when the storage fell below the fraction, the call ends
-``done`` with the walls it bought. A ring's proof looks again until ``verify_s``.
+``done`` with the walls it bought; so does a later round that aborts before any button
+of its wall was tapped (its bar or button not found, its row tap withheld:
+``_later_round_failed``). A ring's proof looks again until ``verify_s``.
 """
 
 import logging
@@ -56,6 +58,8 @@ Ended = tuple[UpgradeStatus, str]
 RING_USED, NO_RING = "ring_used", "no_ring"
 RING_COUNTERS = ("gold", "elixir")
 PAGE_UNREAD = "the page was not read twice alike"
+# The inputs of a wall round past its row tap: once one was sent, an abort stays one.
+ROUND_BUTTONS = ("wall_bar", "wall_ring", "ring_confirm", "ring_use", "confirm")
 
 
 class MenuEnd(Exception):
@@ -125,7 +129,10 @@ class WallRounds:
             if not (selected and same_row(selected[0], target)):
                 outcome = self.tapper.entry(target.signature())
                 if not outcome.sent:
-                    return UpgradeStatus.ABORTED, f"the wall row tap was withheld: {outcome.why}"
+                    why = f"the wall row tap was withheld: {outcome.why}"
+                    if self._later_round_failed(UpgradeStatus.ABORTED, why):
+                        break
+                    return UpgradeStatus.ABORTED, why
                 self._sleep(self._after_tap_s)
             if rings:
                 found = self._ring(target, village)
@@ -134,6 +141,9 @@ class WallRounds:
                     self._rings_used += 1
                     continue
                 if isinstance(found, tuple):
+                    if self._later_round_failed(*found):
+                        why = found[1]
+                        break
                     return found
                 # No ring button: the rings are spent; the resources go on.
                 rings = False
@@ -142,6 +152,9 @@ class WallRounds:
                     continue
             status, why, village = self._paid_wall(target, pay, village)
             if status is not UpgradeStatus.DONE:
+                if self._later_round_failed(status, why):
+                    status = UpgradeStatus.DONE
+                    break
                 return status, why
             self._walls_bought += 1
             if picker is None or self.tapper.screen(self.tapper.shot()) is not Screen.BUILDER_MENU:
@@ -156,6 +169,19 @@ class WallRounds:
         if not self._walls_bought:
             return UpgradeStatus.NOTHING_ELIGIBLE, why
         return status, ""
+
+    def _later_round_failed(self, status: UpgradeStatus, why: str) -> bool:
+        """Whether a round that ends ``status`` ends the call ``done`` instead: an abort
+        before any button of this round's wall was tapped (its row tap withheld, its bar
+        or its button not found) after at least one wall was bought. The walls bought
+        stand; the call goes home as usual and the menu is not stopped for the run (live
+        21.12., run 66). A dialog that fails its check stays an abort."""
+        if status is not UpgradeStatus.ABORTED or not self._walls_bought:
+            return False
+        if any(self.tapper.used(kind) for kind in ROUND_BUTTONS):
+            return False
+        log.warning(format_event("menu_wall_round_failed", walls=self._walls_bought, why=why))
+        return True
 
     # -- choosing on the page --------------------------------------------------------
 

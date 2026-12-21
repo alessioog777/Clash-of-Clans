@@ -249,6 +249,8 @@ class MenuTapper:
         # Wall rounds after the first (``next_round``) and the inputs they add.
         self.rounds = 0
         self._max_inputs = MENU_MAX_INPUTS
+        # The frames the last located tap looked at (A, then B when A passed).
+        self.looked: list[Frame] = []
 
     # -- looking ---------------------------------------------------------------------
 
@@ -284,6 +286,10 @@ class MenuTapper:
 
     def remaining(self, kind: str) -> int:
         return MENU_BUDGETS[kind] - self._used.get(kind, 0)
+
+    def used(self, kind: str) -> int:
+        """How often ``kind`` was sent (a wall kind: in this wall round)."""
+        return self._used.get(kind, 0)
 
     def next_round(self) -> None:
         """One more wall of the same call: the kinds of a wall (WALL_ROUND_KINDS) may be
@@ -403,8 +409,10 @@ class MenuTapper:
         """Tap what ``locate`` finds on ``screen``: on frames A and B at the same place
         (and within X_TOLERANCE of ``near`` when given)."""
         found: list[Point] = []
+        self.looked = []
         for index in range(2):
             frame = self.shot()
+            self.looked.append(frame)
             why = self._on(frame, screen)
             point = None if why else locate(frame)
             if not why and point is None:

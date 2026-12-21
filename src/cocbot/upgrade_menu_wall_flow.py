@@ -8,7 +8,11 @@ taps its beige "Upgrade" of the paying resource, never anything else of it:
    selected, and the bar of a wall one level below the row's badge with a beige gold
    and a beige elixir button (the paying one at exactly the row's price), the blue ring
    button right of them, no gem (``upgrade_menu_wall.bar_problem``);
+   the paying button at the same place on both (the bar stands still);
 2. ``MenuTapper.wall_bar`` re-checks all of it on frames A and B and taps the button.
+   A single look may miss the price (the button lets the map shine through): when
+   frame A or B fails, nothing was sent, its frames are captured
+   (``menu_wall_button_a``/``_b``) and step 1 starts again, BUTTON_TRIES times at most.
 
 The village (the menu closed) aborts; any other screen is one never seen there: it is
 captured (``menu_wall_unexpected``) and ends the call ``stop_supervised``. A bar that
@@ -33,6 +37,12 @@ from cocbot.upgrade_result import UpgradeStatus
 log = logging.getLogger("cocbot.upgrade")
 
 LOOK_S = 0.5
+# Tries of the beige button: a single look may miss the price (live 21.12.: 43 of 338
+# buttons of captures/en/wall/walls not read on their own), so frame A or B of the tap
+# can fail right after two looks passed; each try waits for two passing looks again.
+BUTTON_TRIES = 4
+# The paying button of two looks in a row at most this far apart (the bar stands still).
+SAME_PX = 4
 WALL_ID = "wall"
 Capture = Callable[[Frame, str], None]
 
@@ -63,6 +73,30 @@ def bar_check(frame: Frame, row: MenuRow, pay: str) -> str:
     assert row.badge is not None and row.price is not None
     why = bar_problem(read_wall_bar(frame), level=row.badge - 1, resource=pay, price=row.price)
     return why or selected_problem(frame, row)
+
+
+def settled_check(row: MenuRow, pay: str) -> Callable[[Frame], str]:
+    """``bar_check`` that also wants the paying button where the look before found it:
+    two passing looks in a row are then two alike reads of a bar that stands still."""
+    assert row.badge is not None and row.price is not None
+    level, price = row.badge - 1, row.price
+    last: list[Point | None] = [None]
+
+    def check(frame: Frame) -> str:
+        bar = read_wall_bar(frame)
+        why = bar_problem(bar, level=level, resource=pay, price=price)
+        why = why or selected_problem(frame, row)
+        point = None if why else next(b.centre for b in bar.buttons if b.resource == pay)
+        before, last[0] = last[0], point
+        if why or point is None:
+            return why
+        if before is not None and (
+            abs(point.x - before.x) > SAME_PX or abs(point.y - before.y) > SAME_PX
+        ):
+            return "the bar moved"
+        return ""
+
+    return check
 
 
 def wait_bar(
@@ -112,20 +146,30 @@ def tap_wall_button(
     """None once the beige button was tapped; else the status and why the call ends."""
     if row.badge is None or row.price is None:
         return UpgradeStatus.ABORTED, "the wall row has no badge or price"
-    ended = wait_bar(
-        tapper, lambda frame: bar_check(frame, row, pay),
-        sleep=sleep, clock=clock, capture=capture, wait_s=wait_s,
-    )  # fmt: skip
-    if ended is not None:
-        return ended
+    level, price = row.badge - 1, row.price
 
     def locate(frame: Frame) -> Point | None:
         if selected_problem(frame, row):
             return None
-        return wall_button(frame, level=row.badge - 1, resource=pay, price=row.price)
+        return wall_button(frame, level=level, resource=pay, price=price)
 
-    outcome = tapper.wall_bar(locate, f"{pay}:{row.price}")
-    if not outcome.sent:
-        return UpgradeStatus.ABORTED, f"the wall button tap was withheld: {outcome.why}"
-    log.info(format_event("menu_wall_button", level=row.badge - 1, resource=pay, price=row.price))
-    return None
+    why = ""
+    for attempt in range(1, BUTTON_TRIES + 1):
+        ended = wait_bar(
+            tapper, settled_check(row, pay),
+            sleep=sleep, clock=clock, capture=capture, wait_s=wait_s,
+        )  # fmt: skip
+        if ended is not None:
+            return ended
+        outcome = tapper.wall_bar(locate, f"{pay}:{price}")
+        if outcome.sent:
+            log.info(format_event("menu_wall_button", level=level, resource=pay, price=price))
+            return None
+        why = outcome.why
+        log.info(format_event("menu_wall_button_missed", attempt=attempt, why=why))
+        if capture is not None:
+            for name, frame in zip("ab", tapper.looked, strict=False):
+                capture(frame, f"menu_wall_button_{name}")
+        if attempt < BUTTON_TRIES:
+            sleep(LOOK_S)
+    return UpgradeStatus.ABORTED, f"the wall button tap was withheld: {why}"
