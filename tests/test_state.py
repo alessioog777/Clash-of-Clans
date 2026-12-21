@@ -10,6 +10,7 @@ def test_screen_values_are_the_lower_case_names():
         "village",
         "attack_menu",
         "army_window",
+        "army_editor",
         "attack_search",
         "scout",
         "battle",
