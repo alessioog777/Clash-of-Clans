@@ -1,0 +1,16 @@
+# The "Pick a Reward!" popup over a battle: which of its three cards the attack routine
+# taps (`cocbot attack`, `cocbot run --attack`). The cards are recognised by pictures
+# (src/cocbot/assets/templates/reward, see src/cocbot/reward_cards.py); a card without a
+# picture, or with the red "Full!" tag, is never chosen, and when no card fits nothing is
+# tapped: the popup closes by itself and the game keeps the card it framed.
+
+# false: never tap a card (the behaviour before).
+enabled = true
+# "farm" for the attacks of the farm. "war" is for clan war attacks, which the bot does
+# not make yet: nothing switches to it by itself.
+mode = "farm"
+# Entries are card names (gold, elixir, dark_elixir, rock, frost_yeti, ice_minion,
+# bag_of_frostmites) or kinds (resource, troop, event); the first one that names a card
+# of the popup wins. dark_elixir has no picture yet: it is never recognised.
+farm_order = ["gold", "elixir", "dark_elixir"]
+war_order = ["troop", "gold", "elixir", "dark_elixir"]

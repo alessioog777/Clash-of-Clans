@@ -178,6 +178,9 @@ plan_file = "config/attack_plan.toml"
 # `cocbot attack` attacks the first village whose gold plus elixir is at least this much;
 # a value that could not be read counts as 0. Every other village is skipped.
 min_loot = 300000
+# File with the choice of a card of the "Pick a Reward!" popup (relative to the project
+# root).
+reward_file = "config/reward.toml"
 
 [farm]
 # When `cocbot run --attack` starts an attack (the one of `cocbot attack`) from the home

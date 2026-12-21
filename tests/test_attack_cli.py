@@ -27,6 +27,7 @@ FILES = (
     ATTACK_TOML,
     CONFIG / "battle.toml",
     CONFIG / "attack_plan.toml",
+    CONFIG / "reward.toml",
 )
 
 
