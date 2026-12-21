@@ -1,0 +1,32 @@
+# Lab research from the builder menu's lab tab ("Army Upgrades"): `cocbot research` and
+# `cocbot run --research` (src/cocbot/research_run.py). A [research] table in
+# config/local.toml is merged over this one key by key.
+[research]
+# Off by default: `cocbot run --research` does nothing until this is true.
+enabled = false
+# Open the menu, switch to the lab tab, read it, choose, tap the chosen row, save the
+# screen that tap opens (logs/menu/ and captures/) and go home - never a confirm. No frame
+# of that screen exists yet, so nothing is paid before one was captured and checked.
+dry_run = true
+# Units in order, the first one the lab offers wins: the army the bot moves to, then the
+# one it uses now. Only units whose name mask was cut (src/cocbot/assets/templates/
+# research/name_*.png) are ever read; any other row stays unknown and is never chosen.
+priority = [
+  "dragon", "balloon", "lightning_spell", "rage_spell", "freeze_spell", "baby_dragon",
+  "earthquake_spell",
+  "pekka", "archer", "overgrowth_spell", "wall_wrecker",
+]
+# After the priority: the first readable row under "Suggested upgrades".
+suggested = true
+# A research is paid only from a storage at least this full (farm.<name>_capacity), so
+# walls and buildings keep their share. Never gems.
+min_fill = 0.8
+# At least this long between two calls (seconds), and the wait after a call that found
+# the lab busy or nothing to research.
+interval_s = 1800
+retry_s = 3600
+# Calls per run that tapped a row.
+max_per_run = 3
+# Kept in each storage: a price must fit above it.
+reserve_elixir = 0
+reserve_dark = 0
