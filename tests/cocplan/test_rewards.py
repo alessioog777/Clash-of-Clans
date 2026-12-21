@@ -2,7 +2,7 @@
 
 import pytest
 
-from cocplan.rewards import choose_reward
+from cocplan.rewards import choose_reward, normalize_card
 
 
 def test_farm_mode_picks_emptiest_resource_storage():
@@ -58,3 +58,31 @@ def test_choose_reward_input_validation():
         choose_reward(["gold"], "farm", {"gold": 1.5})
     with pytest.raises(ValueError, match="fill"):
         choose_reward(["gold"], "farm", {"gold": -0.1})
+
+
+def test_normalize_card_maps_english_titles_and_marks_unknowns():
+    assert normalize_card("Gold") == "gold"
+    assert normalize_card("  Elixir  ") == "elixir"
+    assert normalize_card("Dark Elixir") == "dark_elixir"
+    assert normalize_card("Builder Potion") == "builder_boost"
+    assert normalize_card("Research Potion") == "research_boost"
+    assert normalize_card("Resource Potion") == "resource_potion"
+    assert normalize_card("Power Potion") == "power_potion"
+    assert normalize_card("Troop Boost") == "troop_boost"
+    assert normalize_card("Spell Boost") == "spell_boost"
+    assert normalize_card("Hero Potion") == "hero_boost"
+    assert normalize_card("Gems") == "gems"
+    assert normalize_card("Clock Tower Potion") == "unknown:Clock Tower Potion"
+
+    # choose_reward also works directly on English in-game titles
+    assert (
+        choose_reward(
+            ["Builder Potion", "Dark Elixir", "Gold"],
+            "farm",
+            {"gold": 0.9, "dark_elixir": 0.1},
+        )
+        == 1
+    )
+    assert choose_reward(["Gold", "Clock Tower Potion", "Troop Boost"], "war", {"gold": 0.0}) == 2
+    with pytest.raises(ValueError, match="text"):
+        normalize_card("   ")

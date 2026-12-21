@@ -291,3 +291,32 @@ archer_queen = ["magic_mirror", "healer_puppet"]
 barbarian_king = ["spiky_ball", "earthquake_boots"]
 minion_prince = ["dark_orb", "metal_pants"]
 dragon_duke = ["electro_fangs", "fire_heart"]
+
+# Archetype hero priorities and substitute pools for `cocplan.heroes`.
+[archetypes.dragons]
+heroes = ["barbarian_king", "grand_warden", "minion_prince"]
+substitutes = ["archer_queen", "royal_champion", "dragon_duke"]
+
+[archetypes.zap_dragons]
+heroes = ["barbarian_king", "grand_warden", "minion_prince"]
+substitutes = ["archer_queen", "royal_champion", "dragon_duke"]
+
+[archetypes.hydra]
+heroes = ["grand_warden", "archer_queen", "royal_champion", "barbarian_king"]
+substitutes = ["minion_prince", "dragon_duke"]
+
+[archetypes.root_riders]
+heroes = ["grand_warden", "royal_champion", "archer_queen", "barbarian_king"]
+substitutes = ["minion_prince", "dragon_duke"]
+
+[archetypes.hybrid]
+heroes = ["archer_queen", "grand_warden", "barbarian_king", "royal_champion"]
+substitutes = ["minion_prince", "dragon_duke"]
+
+[archetypes.pekka]
+heroes = ["grand_warden", "barbarian_king", "archer_queen", "royal_champion"]
+substitutes = ["minion_prince", "dragon_duke"]
+
+[archetypes.lavaloon]
+heroes = ["grand_warden", "archer_queen", "minion_prince", "royal_champion"]
+substitutes = ["barbarian_king", "dragon_duke"]

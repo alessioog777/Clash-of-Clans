@@ -5,7 +5,12 @@ from collections.abc import Iterable, Iterator
 from datetime import date, datetime
 from pathlib import Path
 
-from cocplan._daily_report_purchases import PurchaseState, handle_purchase_event
+from cocplan._daily_report_purchases import (
+    ExtraEventState,
+    PurchaseState,
+    handle_extra_event,
+    handle_purchase_event,
+)
 from cocplan.daily_report_models import (
     DEFAULT_HANG_THRESHOLD_SECONDS,
     DEFAULT_LOG_PATH,
@@ -21,7 +26,6 @@ from cocplan.daily_report_models import (
     RecoveryRecord,
     ScoutSummary,
     UpgradeSummary,
-    WindowSessionSummary,
 )
 
 __all__ = [
@@ -188,10 +192,6 @@ def analyze_log_entries(
     total_lines = lines_without_ts = atk_done = atk_aborted = atk_no_home = 0
     res_count = unknown_stars = pct_sum = pct_count = scout_seen = scout_acc = scout_rej = 0
     collect_passes = collect_taps = 0
-    sess_locks = win_min_cnt = win_restored = win_stays_min = farm_bo_cnt = routine_int = 0
-    locked_s = minimized_s = farm_bo_wait_s = 0.0
-    lock_open_ts: datetime | None = None
-    min_open_ts: datetime | None = None
     disc_open: tuple[datetime | None, datetime | None, int] | None = None
     first_ts: datetime | None = None
     last_ts: datetime | None = None
@@ -211,6 +211,7 @@ def analyze_log_entries(
     warnings_list: list[str] = []
     errors_list: list[str] = []
     pst = PurchaseState()
+    ext = ExtraEventState()
 
     for entry in entries:
         total_lines += 1
@@ -334,44 +335,8 @@ def analyze_log_entries(
         elif ev in ("upgrade_paid", "upgrade_end", "menu_paid", "menu_end"):
             handle_purchase_event(ev, entry, pst)
 
-        elif ev == "session_locked":
-            sess_locks += 1
-            lock_open_ts = entry.timestamp
-
-        elif ev == "session_unlocked":
-            dur_val = _parse_float(f.get("locked_s"))
-            if dur_val is None and lock_open_ts and entry.timestamp:
-                dur_val = max(0.0, (entry.timestamp - lock_open_ts).total_seconds())
-            if sess_locks == 0:
-                sess_locks = 1
-            locked_s += max(0.0, dur_val or 0.0)
-            lock_open_ts = None
-
-        elif ev == "window_minimized":
-            win_min_cnt += 1
-            min_open_ts = entry.timestamp
-
-        elif ev == "window_unminimized":
-            dur_val = _parse_float(f.get("minimized_s"))
-            if dur_val is None and min_open_ts and entry.timestamp:
-                dur_val = max(0.0, (entry.timestamp - min_open_ts).total_seconds())
-            if win_min_cnt == 0:
-                win_min_cnt = 1
-            minimized_s += max(0.0, dur_val or 0.0)
-            min_open_ts = None
-
-        elif ev == "window_restored":
-            win_restored += 1
-
-        elif ev == "window_stays_minimized":
-            win_stays_min += 1
-
-        elif ev == "farm_backoff":
-            farm_bo_cnt += 1
-            farm_bo_wait_s += max(0.0, _parse_float(f.get("wait_s")) or 0.0)
-
-        elif ev == "routine_interrupted":
-            routine_int += 1
+        else:
+            handle_extra_event(ev, entry, ext)
 
     # Close trailing open disconnect incident at last disconnected tick.
     if disc_open is not None:
@@ -427,17 +392,7 @@ def analyze_log_entries(
         recoveries=tuple(recoveries),
         disconnect_reloads=len(disc_incidents),
         disconnect_incidents=tuple(disc_incidents),
-        window_session=WindowSessionSummary(
-            session_locks=sess_locks,
-            locked_seconds=locked_s,
-            window_minimized_count=win_min_cnt,
-            minimized_seconds=minimized_s,
-            window_restored_count=win_restored,
-            window_stays_minimized_count=win_stays_min,
-            farm_backoff_count=farm_bo_cnt,
-            farm_backoff_wait_seconds=farm_bo_wait_s,
-            routine_interrupted_count=routine_int,
-        ),
+        window_session=ext.window_summary(),
         upgrade_stuck_reasons=tuple(stuck_reasons),
         wait_reasons=dict(sorted(wait_reasons.items(), key=lambda kv: (-kv[1], kv[0]))),
         warnings=tuple(warnings_list),
@@ -445,6 +400,8 @@ def analyze_log_entries(
         idle_gaps=tuple(idle_gaps),
         event_counts=dict(sorted(event_counts.items())),
         unknown_events=dict(sorted(unknown_events.items())),
+        magic_items=ext.magic_item_stats(),
+        game_restarts=tuple(ext.game_restarts),
     )
 
 

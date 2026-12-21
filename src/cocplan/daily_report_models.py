@@ -16,8 +16,10 @@ __all__ = [
     "DailyReport",
     "DisconnectIncident",
     "EscalationRecord",
+    "GameRestartRecord",
     "IdleGap",
     "LogEntry",
+    "MagicItemStats",
     "PurchaseRecord",
     "RecoveryRecord",
     "ScoutSummary",
@@ -32,11 +34,15 @@ RESOURCES: tuple[str, str, str] = ("gold", "elixir", "dark_elixir")
 # Complete catalog of known cocbot log events (live logs + menu events + open bot PRs).
 KNOWN_EVENTS: frozenset[str] = frozenset(
     {
+        "army_end",
+        "army_heroes",
+        "army_wait",
         "attack_bar",
         "attack_commit",
         "attack_end",
         "attack_next_edge",
         "attack_no_effect",
+        "attack_plan_chosen",
         "attack_plan_stopped",
         "attack_point_blocked",
         "attack_result",
@@ -61,7 +67,16 @@ KNOWN_EVENTS: frozenset[str] = frozenset(
         "farm_home",
         "farm_stopped",
         "farm_wait",
+        "game_restart",
         "hud_zoom_out",
+        "items_dump",
+        "items_log",
+        "items_result",
+        "items_rule",
+        "items_stopped",
+        "items_tap",
+        "items_would_use",
+        "menu_back_retry",
         "menu_call",
         "menu_confirmed",
         "menu_decision",
@@ -97,6 +112,7 @@ KNOWN_EVENTS: frozenset[str] = frozenset(
         "upgrade_decision",
         "upgrade_deselect_skipped",
         "upgrade_end",
+        "upgrade_idle_backoff",
         "upgrade_maxed_backoff",
         "upgrade_no_button",
         "upgrade_paid",
@@ -273,6 +289,44 @@ class RecoveryRecord:
 
 
 @dataclass(frozen=True, slots=True)
+class GameRestartRecord:
+    """One ``event=game_restart`` occurrence."""
+
+    timestamp: datetime | None
+    why: str
+    screen: str | None
+    restarts: str | None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "timestamp": _iso(self.timestamp),
+            "why": self.why,
+            "screen": self.screen,
+            "restarts": self.restarts,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class MagicItemStats:
+    """Aggregated ``event=items_result`` outcome counts for one magic item."""
+
+    item: str
+    used: int
+    unknown: int
+    nothing: int
+    other: int = 0
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "item": self.item,
+            "used": self.used,
+            "unknown": self.unknown,
+            "nothing": self.nothing,
+            "other": self.other,
+        }
+
+
+@dataclass(frozen=True, slots=True)
 class PurchaseRecord:
     """One recorded wall or menu upgrade purchase."""
 
@@ -362,6 +416,8 @@ class DailyReport:
     idle_gaps: tuple[IdleGap, ...]
     event_counts: dict[str, int]
     unknown_events: dict[str, int]
+    magic_items: tuple[MagicItemStats, ...] = ()
+    game_restarts: tuple[GameRestartRecord, ...] = ()
 
     def effective_loot_per_hour(self, *, active: bool = False) -> dict[str, float]:
         """Return ``attack_result`` loot/h (active or total), else storage-delta loot/h."""
@@ -415,6 +471,8 @@ class DailyReport:
             "idle_gaps": [g.to_dict() for g in self.idle_gaps],
             "event_counts": dict(self.event_counts),
             "unknown_events": dict(self.unknown_events),
+            "magic_items": [m.to_dict() for m in self.magic_items],
+            "game_restarts": [g.to_dict() for g in self.game_restarts],
         }
 
     def to_json(self) -> str:
