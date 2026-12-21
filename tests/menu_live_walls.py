@@ -13,7 +13,9 @@ Scenes: ``LIVE`` the hand-run of 21.12. 15:32..15:33 (elixir, three walls: the t
 level 9 at 100 000, then one of level 10 at 250 000; the bar of the second wall is the
 first one's, whose elixir price the reader misses on the live frame); ``RING`` one wall
 ring on the "Wall x 3" level 12 row (15:21..15:22); ``W10`` the bar without rings (no
-ring left: the beige buttons further right) and its elixir purchase (15:29).
+ring left: the beige buttons further right) and its elixir purchase (15:29); ``TH`` the
+"Wall x 211" row (level 11) right above the town hall row, selected, its bar without
+rings and its gold purchase (live 21.12. 20:25..20:26: the row read before the fix).
 
 A ``Step`` is one wall: the menu before it, what the row tap shows, the dialog, the menu
 after it. The counters are written into the last pixel row (``menu_game``).
@@ -49,6 +51,7 @@ class Step:
     price: int
     after: str
     ring: bool = False
+    pay: str = "elixir"
 
 
 LIVE = (
@@ -58,6 +61,7 @@ LIVE = (
 )
 RING = (Step("ring_list", 13, "ring_sel", "ring_bar", "ring_dlg", 0, "ring_after", True),)
 W10 = (Step("w10_list", 11, "w10_sel", "w10_bar", "w10_dlg", 250_000, "w10_after"),)
+TH = (Step("th_list", 11, "th_sel", "th_bar", "th_dlg", 250_000, "th_after", pay="gold"),)
 
 
 def crop(name: str) -> Frame:
@@ -135,7 +139,7 @@ class LiveWallGame:
             self.state = "ring_dialog"
             return
         elif self.state == "dialog" and point == CONFIRM_POINT and not step.ring:
-            self.elixir -= step.price
+            setattr(self, step.pay, getattr(self, step.pay) - step.price)
             self._next()
             return
         elif self.state == "ring_dialog" and point == RING_CONFIRM_POINT:

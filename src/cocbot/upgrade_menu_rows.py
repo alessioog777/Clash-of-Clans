@@ -182,7 +182,9 @@ def row_boxes(frame: Frame) -> list[RowBox]:
             start = y + 1
     if start < LIST_BOTTOM:
         spans.append((start, LIST_BOTTOM - 1))
-    spans = _split_sheen(spans, _dark_share(frame, SHEEN_X))
+    sheen_share = _dark_share(frame, SHEEN_X)
+    spans = _split_sheen(spans, sheen_share)
+    sheen = sheen_share >= SHEEN_SHARE
     headers = _headers(frame)
     first_header = headers[0][0] - HEADER_ABOVE if headers else LIST_TOP
     spans = _join_busy(spans, first_header, dark, _black(frame))
@@ -204,7 +206,40 @@ def row_boxes(frame: Frame) -> list[RowBox]:
         if selected:
             # The border lies on the row's upper edge: the content starts below it.
             top = white[0] + 1
+            below = _below_selected(white, top, bottom, sheen)
+            if below is not None:
+                # The row under it was joined to it: both are boxes of their own.
+                boxes.append(RowBox(top, below[0], True))
+                boxes.append(RowBox(below[1], bottom, partial=at_bottom))
+                continue
             if bottom - white[-1] < WHITE_LINE_DEPTH and white[-1] - top > MIN_SPAN:
                 bottom = white[-1]
         boxes.append(RowBox(top, bottom, selected, partial=at_top or at_bottom))
     return sorted(boxes, key=lambda box: box.top)
+
+
+def _below_selected(
+    white: list[int], top: int, bottom: int, sheen: np.ndarray
+) -> tuple[int, int] | None:
+    """(the selected row's last row, the first row of the row below it) when the box of a
+    selected row starting at ``top`` holds the row below it as well; else None.
+
+    The white border of a selected row takes the place of its dark lower border, so only
+    the one dark row of the next row's upper border is left between them. Right above the
+    town hall row the glow of its icon lights that row's left end below SEPARATOR_SHARE
+    (live 21.12., "Wall x 211" selected: 0.86..0.88; its SHEEN_X wholly dark): the two
+    rows read as one box of 150 px and neither was read. Split where SHEEN_X is wholly
+    dark within WHITE_LINE_DEPTH below the lower white line, when the row above it has a
+    selected row's height and the rest is no gap."""
+    lower = [y for y in white if y - top >= ROW_HEIGHT[0] - WHITE_LINE_DEPTH]
+    if not lower:
+        return None
+    end = lower[0]
+    while end + 1 in white:
+        end += 1
+    if not ROW_HEIGHT[0] <= end - top + 1 <= ROW_HEIGHT[1]:
+        return None
+    for y in range(end + 1, min(end + WHITE_LINE_DEPTH, bottom) + 1):
+        if sheen[y] and bottom - y >= MIN_SPAN:
+            return end, y + 1
+    return None
