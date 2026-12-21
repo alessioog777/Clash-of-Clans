@@ -504,7 +504,7 @@ cocbot screenshot [--label L] [--out DIR]  # save one frame as PNG (default: cap
 cocbot tap X Y                             # tap a pixel of the frame (1200x750 / 1280x720)
 cocbot swipe X1 Y1 X2 Y2 [--duration-ms N]
 cocbot screen [--image PATH]               # classify the live screen or a saved PNG
-cocbot run [--max-ticks N] [--dry-run] [--attack] [--upgrade]  # supervise until Ctrl+C
+cocbot run [--max-ticks N] [--dry-run] [--attack] [--upgrade] [--army]  # supervise until Ctrl+C
 cocbot resources [--image PATH]            # read the four resource counters once
 cocbot bubbles [--image PATH] [--annotate] # list the collect bubbles; never taps
 cocbot loot [--image PATH]                 # read the loot of the enemy village on screen
@@ -513,6 +513,7 @@ cocbot troops [--image PATH]               # read the troop bar of the enemy vil
 cocbot attack [--max-next N] [--edge E] [--dry-run]   # one attack by the plan, go home
 cocbot upgrade [--dry-run] [--wall NAME] [--resource R] [--read IMAGE] # one wall upgrade (full gold or elixir)
 cocbot items [--dry-run] [--before-attack] [--look] [--read IMAGE]  # magic items and treats by [items]
+cocbot army --select [--dry-run] | --read [--image PATH]  # Use of the cookbook recipe (config/army.toml)
 cocbot capture --interval S --count N [--label L] [--out DIR]   # save N frames, S seconds apart
 ```
 

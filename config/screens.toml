@@ -8,10 +8,7 @@
 # size gets no definitions from this file (every frame is then "unknown").
 #
 # Screen keys:
-#   id        loading, village, attack_menu, army_window, attack_search, scout, battle,
-#             battle_active, reward_popup, battle_result, notification_popup, star_bonus, bonus_chest,
-#             chest_reward, disconnected, popup, system_dialog, upgrade_dialog, builder_menu,
-#             placement, th_blocked
+#   id        a value of `Screen` in src/cocbot/state.py except "unknown"
 #   priority  0..100, default 0
 #   tap       [x, y]: the one safe button that leaves the screen (optional)
 #   tap_anchor  instead of `tap`: name of a template anchor of this screen; the button is
@@ -374,6 +371,16 @@ priority = 6
   region = [1082, 102, 48, 48]
   threshold = 0.9
   max_diff = 10
+
+# Army editor: the army window opened by "Edit Army", dimmed below it. Only `cocbot army`.
+[[screen]]
+id = "army_editor"
+priority = 6
+anchor = [
+  { name = "close_x", template = "attack/army_close_x.png", region = [1082, 102, 48, 48], threshold = 0.9, max_diff = 10 },
+  { name = "edit_army_dim", template = "army/edit_army_dim.png", region = [50, 684, 100, 60], threshold = 0.9, max_diff = 12 },
+  { name = "tab_my_army", template = "army/tab_my_army.png", region = [222, 116, 110, 34], threshold = 0.9, max_diff = 16 },
+]
 
 # Clouds: nearly the whole frame is white (0.95 and more; every other screen 0.04 and
 # less, a frame that fades in or out lies in between and is "unknown"). A frame of one

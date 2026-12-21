@@ -10,6 +10,9 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from cocbot import __version__
+from cocbot.army_cli import add_parser as add_army_parser
+from cocbot.army_cli import cmd_army
+from cocbot.army_run import make_army_routine
 from cocbot.attack_cli import add_parsers as add_attack_parsers
 from cocbot.attack_cli import cmd_attack
 from cocbot.capture_cli import add_parser as add_capture_parser
@@ -143,6 +146,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--attack", action="store_true", help="also farm: attack by [farm] rules")
     run.add_argument("--upgrade", action="store_true", help="also spend full gold on walls")
     add_items_flag(run)
+    run.add_argument("--army", action="store_true", help="also select the army (config/army.toml)")
 
     resources = commands.add_parser("resources", help="read the resource counters of the village")
     resources.add_argument("--image", type=Path, metavar="PATH", help="read a PNG file instead")
@@ -161,6 +165,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_attack_parsers(commands)
     add_upgrade_parsers(commands)
     add_items_parsers(commands)
+    add_army_parser(commands)
     return parser
 
 
@@ -211,6 +216,8 @@ def _cmd_run(
     farm = items_village_wrap(items, farm)
     upgrade = make_upgrader(config, classifier, sleep=sleep, clock=clock) if args.upgrade else None
     extra: dict[str, object] = {} if upgrade is None else {"upgrade": upgrade}
+    if args.army:
+        extra["army"] = make_army_routine(config, classifier, sleep=sleep, clock=clock).wrap
     if upgrade is not None and upgrade.menu is not None:
         # The builder menu is on: a menu, placement or popup it left open is closed.
         extra["closers"] = StrayCloser(classifier, clock).handlers()
@@ -425,6 +432,11 @@ def _dispatch(
     if command == "items":
         connect = lambda: session_factory().connect()  # noqa: E731
         return cmd_items(args, config, _build_classifier(config), connect, locked, sleep, clock)
+    if command == "army":
+        connect = lambda: session_factory().connect()  # noqa: E731
+        frame = lambda: _frame_for(args, config, session_factory)  # noqa: E731
+        classifier = _build_classifier(config)
+        return cmd_army(args, config, classifier, frame, connect, locked, sleep, clock)
     raise InputError(f"unknown command: {command}")
 
 
