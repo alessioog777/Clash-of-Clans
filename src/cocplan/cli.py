@@ -25,6 +25,14 @@ from cocplan.daily_report import (
     report_from_logs,
 )
 from cocplan.menu_scan import merge_profile, profile_from_menu
+from cocplan.meta import (
+    compare_meta_research,
+    format_meta_de,
+    format_meta_json,
+    format_meta_toml,
+    get_meta_army,
+    load_meta_catalog,
+)
 from cocplan.research import next_equipment, next_pet, next_research
 from cocplan.th_readiness import format_readiness_de, th_readiness
 
@@ -224,6 +232,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Lagergrenzen als 'gold=...,elixir=...,dark=...'",
     )
     q.add_argument(
+        "--busy",
+        action="append",
+        default=[],
+        help="Laufender Auftrag als 'name=2d22h' (mehrfach erlaubt)",
+    )
+    q.add_argument(
         "--discount",
         type=float,
         default=None,
@@ -233,7 +247,32 @@ def build_parser() -> argparse.ArgumentParser:
         "--json",
         dest="as_json",
         action="store_true",
-        help="Maschinenlesbare JSON-Ausgabe (Schema cocplan.queue/1)",
+        help="Maschinenlesbare JSON-Ausgabe (Schema cocplan.queue/2)",
+    )
+
+    m = sub.add_parser("meta", help="Meta-Armee, Cookbook-Rezepte und Forschung je Rathaus (10-15)")
+    m.add_argument("--th", type=int, default=None, help="Rathaus-Level (10..15)")
+    m.add_argument(
+        "--toml",
+        dest="as_toml",
+        action="store_true",
+        help="TOML-Schnipsel für die Bot-Konfiguration ([recipes] und [research])",
+    )
+    m.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Maschinenlesbare JSON-Ausgabe (Schema cocplan.meta/1)",
+    )
+    m.add_argument(
+        "--profile",
+        default=None,
+        help="AccountProfile- oder Menü-Scan-JSON für Forschungs-Abgleich",
+    )
+    m.add_argument(
+        "--base-profile",
+        default=None,
+        help="Optionales Basis-Profil für merge_profile bei Menü-Scan-Eingabe",
     )
     return parser
 
@@ -407,12 +446,37 @@ def main(argv: Sequence[str] | None = None) -> int:
             start=_parse_start_time(args.start),
             stock=stock_map,
             cap=cap_map,
+            busy=args.busy,
             discount_factor=args.discount,
         )
         if args.as_json:
             print(q_res.to_json())
         else:
             print(format_queue_de(q_res))
+        return 0
+
+    if args.command == "meta":
+        catalog = load_meta_catalog()
+        profile = (
+            _load_profile_or_menu(args.profile, args.base_profile)
+            if args.profile is not None
+            else None
+        )
+        th = args.th if args.th is not None else (profile.town_hall_level if profile else None)
+        selected = {th: get_meta_army(th)} if th is not None else catalog
+        prof_res = None
+        has_lab = None
+        if profile is not None and th is not None:
+            prof_res, has_lab = compare_meta_research(selected[th], profile)
+
+        if args.as_toml:
+            print(format_meta_toml(selected, town_hall=th))
+        elif args.as_json:
+            print(format_meta_json(selected, profile_research=prof_res, has_lab_data=has_lab))
+        elif th is not None:
+            print(format_meta_de(selected[th], profile_research=prof_res, has_lab_data=has_lab))
+        else:
+            print("\n\n".join(format_meta_de(a) for a in selected.values()))
         return 0
 
     return 1

@@ -12,6 +12,7 @@ from cocplan.account import (
     AccountProfile,
     BuildersState,
     HeroState,
+    InProgressUpgrade,
     StorageState,
 )
 from cocplan.menu_resolver import resolve_menu_name
@@ -229,6 +230,7 @@ def scan_menu(
     heroes_map: dict[str, HeroState] = {}
     new_counts: dict[str, int] = {}
     in_progress_ids: set[str] = set()
+    in_progress_items: list[InProgressUpgrade] = []
     estimated: dict[str, str] = {}
     in_progress_total = 0
 
@@ -253,6 +255,11 @@ def scan_menu(
         if in_prog:
             in_progress_ids.add(eid)
             in_progress_total += count
+            tgt = target_raw if type(target_raw) is int else None
+            in_progress_items.extend(
+                InProgressUpgrade(eid, kind, remaining_s=time_sec, target_level=tgt)
+                for _ in range(count)
+            )
 
         # Town Hall row
         if eid == "town_hall":
@@ -307,7 +314,9 @@ def scan_menu(
         if in_prog and target_raw is None:
             inferred = _infer_min_level_from_time(eid, kind, time_sec, max_lvl, gd)
             if kind == "hero":
-                heroes_map[eid] = HeroState(level=inferred, status="upgrading")
+                heroes_map[eid] = HeroState(
+                    level=inferred, status="upgrading", remaining_s=time_sec
+                )
             else:
                 (buildings_map if kind == "building" else traps_map).setdefault(eid, []).extend(
                     [inferred] * count
@@ -329,7 +338,9 @@ def scan_menu(
             )
         if kind == "hero":
             heroes_map[eid] = HeroState(
-                level=target_raw - 1, status="upgrading" if in_prog else "ready"
+                level=target_raw - 1,
+                status="upgrading" if in_prog else "ready",
+                remaining_s=time_sec if in_prog else None,
             )
         else:
             (buildings_map if kind == "building" else traps_map).setdefault(eid, []).extend(
@@ -388,18 +399,17 @@ def scan_menu(
         troops={},
         spells={},
         siege_machines={},
-        equipment={},
         storages=norm_storages,
         builders=norm_builders,
-        builder_base=None,
         estimated=estimated,
+        in_progress=tuple(in_progress_items),
     )
     return MenuScanResult(
-        profile=profile,
-        warnings=tuple(warn_list),
-        unlisted_max=unlisted_max,
-        not_built=tuple(sorted(new_counts)),
-        in_progress=tuple(sorted(in_progress_ids)),
+        profile,
+        tuple(warn_list),
+        unlisted_max,
+        tuple(sorted(new_counts)),
+        tuple(sorted(in_progress_ids)),
     )
 
 
@@ -428,10 +438,8 @@ def _is_scanned_estimate_key(key: str) -> bool:
 
 def merge_profile(old: AccountProfile, scan: AccountProfile) -> AccountProfile:
     """Merge a menu ``scan`` into ``old``, overwriting estimates and shrinking ``estimated``."""
-    if not isinstance(old, AccountProfile):
-        raise ValueError(f"old must be an AccountProfile, got {type(old).__name__}")
-    if not isinstance(scan, AccountProfile):
-        raise ValueError(f"scan must be an AccountProfile, got {type(scan).__name__}")
+    if not isinstance(old, AccountProfile) or not isinstance(scan, AccountProfile):
+        raise ValueError("merge_profile requires two AccountProfile instances")
 
     merged_heroes = dict(scan.heroes)
     resolved_hero_estimates: set[str] = set()
@@ -444,7 +452,11 @@ def merge_profile(old: AccountProfile, scan: AccountProfile) -> AccountProfile:
             and est_key not in old.estimated
             and "heroes" not in old.estimated
         ):
-            merged_heroes[hid] = HeroState(level=old.heroes[hid].level, status="upgrading")
+            merged_heroes[hid] = HeroState(
+                level=old.heroes[hid].level,
+                status="upgrading",
+                remaining_s=hstate.remaining_s,
+            )
             resolved_hero_estimates.add(est_key)
 
     troops = scan.troops if scan.troops else dict(old.troops)
@@ -464,22 +476,23 @@ def merge_profile(old: AccountProfile, scan: AccountProfile) -> AccountProfile:
         for k, v in old.estimated.items()
         if not _is_scanned_estimate_key(k) and k not in overwritten
     }
-    for k, v in scan.estimated.items():
-        if k not in resolved_hero_estimates:
-            merged_estimated[k] = v
+    merged_estimated.update(
+        {k: v for k, v in scan.estimated.items() if k not in resolved_hero_estimates}
+    )
 
     return AccountProfile(
-        town_hall_level=scan.town_hall_level,
-        buildings=dict(scan.buildings),
+        scan.town_hall_level,
+        dict(scan.buildings),
+        dict(scan.walls),
+        merged_heroes,
+        troops,
+        spells,
+        siege,
+        dict(scan.storages),
+        scan.builders,
         traps=dict(scan.traps),
-        walls=dict(scan.walls),
-        heroes=merged_heroes,
-        troops=troops,
-        spells=spells,
-        siege_machines=siege,
         equipment=equipment,
-        storages=dict(scan.storages),
-        builders=scan.builders,
         builder_base=builder_base,
         estimated=dict(sorted(merged_estimated.items())),
+        in_progress=scan.in_progress,
     )

@@ -17,6 +17,8 @@ DEFAULT_PROFILE_DATA_DIR = Path(__file__).resolve().parent / "data"
 
 HeroStatus = Literal["ready", "upgrading"]
 VALID_HERO_STATUSES: frozenset[str] = frozenset({"ready", "upgrading"})
+InProgressKind = Literal["building", "trap", "hero"]
+VALID_IN_PROGRESS_KINDS: frozenset[str] = frozenset({"building", "trap", "hero"})
 HV_RESOURCES: tuple[str, ...] = ("gold", "elixir", "dark_elixir")
 BB_RESOURCES: tuple[str, ...] = ("builder_gold", "builder_elixir")
 
@@ -74,32 +76,71 @@ class StorageState:
         return cls(amount=raw["amount"], capacity=raw["capacity"])
 
 
+def _opt_int(val: object, min_val: int, field: str) -> None:
+    if val is not None and (type(val) is not int or val < min_val):
+        raise ValueError(f"{field} must be int >= {min_val} or None, got {val!r}")
+
+
 @dataclass(frozen=True, slots=True)
 class HeroState:
-    """Hero level and builder availability status."""
+    """Hero level and builder availability status (with optional remaining upgrade time)."""
 
     level: int
     status: HeroStatus = "ready"
+    remaining_s: int | None = None
 
     def __post_init__(self) -> None:
         if type(self.level) is not int or self.level < 1:
             raise ValueError(f"HeroState.level must be an int >= 1, got {self.level!r}")
         if self.status not in VALID_HERO_STATUSES:
-            raise ValueError(
-                f"HeroState.status must be one of {sorted(VALID_HERO_STATUSES)}, "
-                f"got {self.status!r}"
-            )
+            raise ValueError(f"HeroState.status invalid: {self.status!r}")
+        _opt_int(self.remaining_s, 0, "HeroState.remaining_s")
 
     def to_dict(self) -> dict[str, Any]:
-        return {"level": self.level, "status": self.status}
+        out: dict[str, Any] = {"level": self.level, "status": self.status}
+        if self.remaining_s is not None:
+            out["remaining_s"] = self.remaining_s
+        return out
 
     @classmethod
     def from_dict(cls, raw: object, *, field_name: str) -> "HeroState":
-        if not isinstance(raw, Mapping):
-            raise ValueError(f"{field_name} must be an object with 'level' and 'status'")
-        if "level" not in raw:
-            raise ValueError(f"{field_name}.level is required")
-        return cls(level=raw["level"], status=raw.get("status", "ready"))
+        if not isinstance(raw, Mapping) or "level" not in raw:
+            raise ValueError(f"{field_name} must be an object with 'level'")
+        return cls(raw["level"], raw.get("status", "ready"), raw.get("remaining_s"))
+
+
+@dataclass(frozen=True, slots=True)
+class InProgressUpgrade:
+    """One currently running builder upgrade with optional remaining seconds."""
+
+    name: str
+    kind: InProgressKind
+    remaining_s: int | None = None
+    target_level: int | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.name, str) or not self.name.strip():
+            raise ValueError(f"InProgressUpgrade.name must be a non-empty str, got {self.name!r}")
+        if self.kind not in VALID_IN_PROGRESS_KINDS:
+            raise ValueError(f"InProgressUpgrade.kind invalid: {self.kind!r}")
+        _opt_int(self.remaining_s, 0, "InProgressUpgrade.remaining_s")
+        _opt_int(self.target_level, 1, "InProgressUpgrade.target_level")
+
+    def to_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {
+            "name": self.name,
+            "kind": self.kind,
+            "remaining_s": self.remaining_s,
+        }
+        if self.target_level is not None:
+            out["target_level"] = self.target_level
+        return out
+
+    @classmethod
+    def from_dict(cls, raw: object, *, field_name: str) -> "InProgressUpgrade":
+        if not isinstance(raw, Mapping) or "name" not in raw or "kind" not in raw:
+            raise ValueError(f"{field_name} must be an object with 'name' and 'kind'")
+        return cls(raw["name"], raw["kind"], raw.get("remaining_s"), raw.get("target_level"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,6 +244,17 @@ def _parse_storages(raw: object, *, field_name: str) -> dict[str, StorageState]:
     }
 
 
+def _parse_in_progress(raw: object, *, field_name: str) -> tuple[InProgressUpgrade, ...]:
+    if raw is None:
+        return ()
+    if not isinstance(raw, (list, tuple)):
+        raise ValueError(f"{field_name} must be a list of in-progress upgrade objects")
+    return tuple(
+        InProgressUpgrade.from_dict(item, field_name=f"{field_name}[{idx}]")
+        for idx, item in enumerate(raw)
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class BuilderBaseProfile:
     """Separate Builder Base snapshot inside an ``AccountProfile``."""
@@ -281,6 +333,7 @@ class AccountProfile:
     pets: dict[str, int] = field(default_factory=dict)
     builder_base: BuilderBaseProfile | None = None
     estimated: dict[str, str] = field(default_factory=dict)
+    in_progress: tuple[InProgressUpgrade, ...] = ()
 
     def __post_init__(self) -> None:
         if type(self.town_hall_level) is not int or self.town_hall_level < 1:
@@ -347,6 +400,8 @@ class AccountProfile:
             "builder_base": None if self.builder_base is None else self.builder_base.to_dict(),
             "estimated": dict(sorted(self.estimated.items())),
         }
+        if self.in_progress:
+            payload["in_progress"] = [u.to_dict() for u in self.in_progress]
         return payload
 
     @classmethod
@@ -376,6 +431,7 @@ class AccountProfile:
             builders=BuildersState.from_dict(raw.get("builders"), field_name="builders"),
             builder_base=None if bb_raw is None else BuilderBaseProfile.from_dict(bb_raw),
             estimated={str(k): str(v) for k, v in estimated_raw.items()},
+            in_progress=_parse_in_progress(raw.get("in_progress"), field_name="in_progress"),
         )
 
 
