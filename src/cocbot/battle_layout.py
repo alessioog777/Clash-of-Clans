@@ -48,6 +48,11 @@ BUILDABLE_TILES = 22
 DEPLOY_TILES_MIN = 1.5
 DEPLOY_TILES_MAX = 2.5
 MAX_POINTS = 40
+# The speed button of a running battle ("1x"): at most this many taps per battle, at least
+# this far apart, in seconds. Code, not configuration: the file may only ask for less.
+MAX_SPEED_TAPS = 3
+MIN_SPEED_INTERVAL_S = 1.5
+MAX_SPEED_INTERVAL_S = 60.0
 
 
 @dataclass(frozen=True)
@@ -82,6 +87,8 @@ class FrameRules:
     hud: tuple[Region, ...]
     troop_bar: Region
     buttons: Mapping[str, Region]
+    # Where the speed button is searched, at most (the region of the file lies inside).
+    speed: Region
 
 
 RULES: Mapping[Size, FrameRules] = {
@@ -106,6 +113,8 @@ RULES: Mapping[Size, FrameRules] = {
             "chest": Region(470, 220, 250, 270),
             "chest_continue": Region(490, 585, 197, 63),
         },
+        # The button itself was measured at x 1120-1189, y 394-469 (captures/en/atk2).
+        speed=Region(1095, 370, 105, 120),
     ),
 }
 HUD_AREAS: Mapping[Size, tuple[Region, ...]] = {size: rules.hud for size, rules in RULES.items()}
@@ -131,6 +140,20 @@ class Button:
 
 
 @dataclass(frozen=True)
+class SpeedSettings:
+    """Whether and how often the speed button of a running battle is tapped."""
+
+    enabled: bool
+    max_taps: int
+    min_interval_s: float
+    # Where the button is searched; a tap lands only at its centre found in here.
+    region: Region
+
+
+SPEED_OFF = SpeedSettings(False, 0, MIN_SPEED_INTERVAL_S, Region(0, 0, 1, 1))
+
+
+@dataclass(frozen=True)
 class BattleLayout:
     map: Diamond
     inner_left: Point
@@ -142,6 +165,7 @@ class BattleLayout:
     card_y: int
     buttons: Mapping[str, Button]
     size: Size
+    speed: SpeedSettings = SPEED_OFF
 
 
 def contains(region: Region, point: Point) -> bool:
@@ -245,6 +269,50 @@ def check_button(button: Button, size: Size) -> None:
         )
 
 
+def check_speed_point(point: Point, region: Region, size: Size) -> None:
+    """Raise ``InputError`` unless ``point`` lies in ``region`` and in the area the code
+    knows for the speed button."""
+    area = _rules(size).speed
+    if not contains(region, point) or not contains(area, point):
+        raise InputError(
+            f"speed button tap ({point.x}, {point.y}) is outside its area "
+            f"[{area.x}, {area.y}, {area.w}, {area.h}]"
+        )
+
+
+def _parse_speed(value: object, size: Size, where: str) -> SpeedSettings:
+    table = _table(value, where)
+    _keys(table, {"speed_up", "max_taps", "min_interval_s", "region"}, where)
+    enabled, interval = table["speed_up"], table["min_interval_s"]
+    if type(enabled) is not bool:
+        raise VisionError(f"{where} speed_up: must be true or false")
+    if (
+        type(interval) not in (int, float)
+        or not MIN_SPEED_INTERVAL_S <= float(interval) <= MAX_SPEED_INTERVAL_S
+    ):
+        raise VisionError(
+            f"{where} min_interval_s: must be a number in "
+            f"[{MIN_SPEED_INTERVAL_S:g}, {MAX_SPEED_INTERVAL_S:g}]"
+        )
+    region = _region(table["region"], size, f"{where} region")
+    area = RULES[size].speed
+    if not (
+        area.x <= region.x
+        and area.y <= region.y
+        and region.x + region.w <= area.x + area.w
+        and region.y + region.h <= area.y + area.h
+    ):
+        raise VisionError(
+            f"{where} region: must lie inside [{area.x}, {area.y}, {area.w}, {area.h}]"
+        )
+    return SpeedSettings(
+        enabled,
+        _integer(table["max_taps"], 0, MAX_SPEED_TAPS, f"{where} max_taps"),
+        float(interval),
+        region,
+    )
+
+
 def _point(value: object, size: Size, where: str) -> Point:
     if type(value) is not list or len(value) != 2 or any(type(v) is not int for v in value):
         raise VisionError(f"{where}: must be two integers [x, y]")
@@ -303,7 +371,11 @@ def load_battle_layout(path: Path, size: Size) -> BattleLayout | None:
     frame size this module has no rules for, the result is None (and one warning).
     """
     data = read_layout_toml(path, "battle layout")
-    _keys(data, {"frame_size", "map", "deploy", "spells", "hud", "cards", "button"}, str(path))
+    _keys(
+        data,
+        {"frame_size", "map", "deploy", "spells", "hud", "cards", "button", "speed"},
+        str(path),
+    )
     frame_size = read_frame_size(data, path)
     if frame_size != size or size not in RULES:
         log.warning(
@@ -353,6 +425,7 @@ def load_battle_layout(path: Path, size: Size) -> BattleLayout | None:
             buttons[button.name] = button
     except InputError as exc:
         raise VisionError(f"{path}: {exc}") from exc
+    speed = _parse_speed(data["speed"], size, f"{path}: [speed]")
     missing = [name for name in BUTTON_NAMES if name not in buttons]
     if missing:
         raise VisionError(f"{path}: button {missing[0]!r} is missing")
@@ -368,4 +441,5 @@ def load_battle_layout(path: Path, size: Size) -> BattleLayout | None:
         card_y=_integer(cards["tap_y"], bar.y + 10, bar.y + bar.h - 20, f"{path}: [cards] tap_y"),
         buttons=buttons,
         size=size,
+        speed=speed,
     )

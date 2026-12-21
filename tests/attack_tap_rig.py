@@ -73,6 +73,7 @@ def every_input(tapper: AttackTapper, unit: str, rng: random.Random | None = Non
         tapper.end_battle,
         tapper.popup_close,
         *(lambda name=name: tapper.button(name) for name in SCENES),
+        lambda: tapper.speed(frozenset({"1x", "2x", "unknown"})),
     ]
 
 
@@ -97,6 +98,18 @@ def with_state(
 
 def enemy(label: str = "scout") -> Frame:
     return attack_rig._enemy("e1", label, 3)
+
+
+# Where the speed button stands in a real battle (captures/en/atk2), and its centre.
+SPEED_AT = Point(1127, 401)
+SPEED_CENTER = Point(1155, 431)
+
+
+def with_speed(frame: Frame) -> Frame:
+    """``frame`` with the speed button "1x" where the game draws it."""
+    frame = frame.copy()
+    frames.put(frame, frames.template("battle/speed_1x.png"), SPEED_AT)
+    return frame
 
 
 def tapper_for(device, bar: TroopBar | None, clock=None, layout=None, classifier=None):
@@ -138,6 +151,7 @@ FRAMES = [
     enemy("scout"),
     enemy("battle"),
     enemy("surrender"),
+    with_speed(enemy("surrender")),
     attack_rig._popup("e1", "surrender", 3, False),
     *SCENES.values(),
     frames.popup_frame(),

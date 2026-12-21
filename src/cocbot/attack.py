@@ -22,6 +22,7 @@ from cocbot.attack_home import WayHome
 from cocbot.attack_layout import AttackLayout
 from cocbot.attack_tap import AttackTapper, BarReader, TapRecord
 from cocbot.battle_result import BattleResult
+from cocbot.battle_speed import SpeedDump, SpeedUp
 from cocbot.config import ScoutConfig
 from cocbot.device import Device, sends_input
 from cocbot.errors import BotError, SessionLocked, VisionError
@@ -95,12 +96,14 @@ class Attack:
         on_enemy: Callable[[ScoutedEnemy], None] | None = None,
         min_troops: int = 0,
         zoom_dump: ZoomDump | None = None,
+        speed_dump: SpeedDump | None = None,
     ) -> None:
         if type(min_troops) is not int or min_troops < 0:
             raise ValueError("min_troops must be a non-negative integer")
         require_attack_screens(classifier)
         self._min_troops = min_troops
         self._zoom_dump = zoom_dump
+        self._speed_dump = speed_dump
         self._layout = layout
         self._classifier = classifier
         self._device = device
@@ -130,6 +133,7 @@ class Attack:
             self._sleep,
             self._clock,
             act=sends_input(self._device),
+            speed=SpeedUp(tapper, self._layout.battle.speed, self._speed_dump),
         )
         result = AttackResult(taps=tapper.taps)
         log.info(format_event("attack_start"))

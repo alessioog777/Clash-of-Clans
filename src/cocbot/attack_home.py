@@ -5,7 +5,8 @@ One loop that looks and, per screen, does the one thing that leads home:
 * an enemy village on which nothing is deployed: the free "end battle" (the tapper
   refuses it as soon as a troop may be out);
 * a running battle, a reward popup, clouds, anything unknown: wait. Nothing on a reward
-  popup is tapped, it closes by itself; v1 never surrenders;
+  popup is tapped, it closes by itself; v1 never surrenders. Every look at a running
+  battle goes to ``battle_speed.SpeedUp``, which taps the speed button;
 * the result screen: read it (``battle_result.ResultWatch``), then "go home";
 * the notification question and a news popup: their close button;
 * "star bonus earned": its one button, which claims the bonus;
@@ -29,6 +30,7 @@ from cocbot.battle_result import (
     format_result,
     read_battle_result,
 )
+from cocbot.battle_speed import SpeedUp
 from cocbot.errors import BotError, SessionLocked
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
@@ -58,8 +60,10 @@ class WayHome:
         clock: Callable[[], float],
         *,
         act: bool = True,
+        speed: SpeedUp | None = None,
     ) -> None:
         self._tapper = tapper
+        self._speed = speed
         self._templates = templates
         self._timing = timing
         self._sleep = sleep
@@ -95,6 +99,8 @@ class WayHome:
                 elif sight.screen is not Screen.UNKNOWN:
                     village_since = None
                 if self._act:
+                    if self._speed is not None:
+                        self._speed.see(sight)
                     self._step(sight)
             except SessionLocked:
                 raise

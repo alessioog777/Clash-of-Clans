@@ -26,6 +26,7 @@ from cocbot.battle_layout import (
     load_battle_layout,
 )
 from cocbot.battle_result import ResultTemplates, load_result_templates
+from cocbot.battle_speed import SpeedLooks, load_speed_looks
 from cocbot.config import Config
 from cocbot.errors import AttackError, InputError, VisionError
 from cocbot.geometry import Frame, Point, Region, Size
@@ -88,6 +89,8 @@ class AttackLayout:
     plan: AttackPlan
     result: ResultTemplates
     size: Size
+    # The pictures of the speed button; None: it is never tapped.
+    speed: SpeedLooks | None = None
 
 
 def check_card_tap(point: Point, card: Region, size: Size) -> None:
@@ -182,6 +185,7 @@ def build_attack_layout(
     plan: AttackPlan,
     result: ResultTemplates,
     where: Path = Path("attack plan"),
+    speed: SpeedLooks | None = None,
 ) -> AttackLayout:
     """Bundle the already loaded parts; raises ``VisionError`` when they do not fit."""
     if not battle.size == scout.size == bar.size:
@@ -195,7 +199,7 @@ def build_attack_layout(
     except Exception as exc:
         raise VisionError(str(exc)) from exc
     _check_plan(plan, battle, bar, where)
-    layout = AttackLayout(battle, end_battle, scout.forbidden, bar, plan, result, size)
+    layout = AttackLayout(battle, end_battle, scout.forbidden, bar, plan, result, size, speed)
     try:
         zoom_point(layout)
         # The card tap of the file, on a card at the left end of the bar: a file the
@@ -216,4 +220,5 @@ def load_attack_layout(config: Config, templates_dir: Path) -> AttackLayout:
         raise VisionError(f"the layout files of an attack do not fit {size} frames")
     plan = load_attack_plan(config.attack.plan_file)
     result = load_result_templates(templates_dir)
-    return build_attack_layout(battle, scout, bar, plan, result, config.attack.plan_file)
+    speed = load_speed_looks(templates_dir)
+    return build_attack_layout(battle, scout, bar, plan, result, config.attack.plan_file, speed)

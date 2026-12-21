@@ -24,6 +24,7 @@ from cocbot.attack_layout import AttackLayout, build_attack_layout
 from cocbot.attack_plan import load_attack_plan
 from cocbot.battle_layout import RULES, contains, load_battle_layout
 from cocbot.battle_result import load_result_templates
+from cocbot.battle_speed import load_speed_looks
 from cocbot.errors import BotError
 from cocbot.geometry import Frame, Point, Region
 from cocbot.state import Screen
@@ -59,6 +60,7 @@ def shipped_attack_layout() -> AttackLayout:
         frames.shipped_troop_bar_layout(),
         load_attack_plan(config / "attack_plan.toml"),
         load_result_templates(TEMPLATES_DIR),
+        speed=load_speed_looks(TEMPLATES_DIR),
     )
 
 

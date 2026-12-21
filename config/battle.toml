@@ -74,6 +74,24 @@ forbidden = [
   [0, 620, 1200, 130],    # troop bar
 ]
 
+# The speed button of a running battle: a green button with "1x" on the right edge of the
+# map (inside the HUD area "fast-forward button" above), shown from about one minute left
+# on the battle clock on. It is found by its picture (src/cocbot/assets/templates/battle/
+# speed_1x.png) inside `region` and tapped at its centre, only on a lit battle with troops
+# out, only while the battle is waited for after the plan is done. What a tap shows next
+# was never seen: a look without a picture ("2x", "4x" can be added as speed_2x.png and
+# speed_4x.png) is saved under <logs>/speed/ and tapped again only while it is still a
+# green button of the same shape; "4x" stops the taps.
+#   speed_up        true: tap it; false: never
+#   max_taps        taps per battle, 0 to 3 (the code allows no more)
+#   min_interval_s  seconds between two taps, at least 1.5
+#   region          [x, y, w, h]: where it is searched; inside [1095, 370, 105, 120]
+[speed]
+speed_up = true
+max_taps = 3
+min_interval_s = 2.0
+region = [1095, 370, 105, 120]
+
 # A card of the troop bar is tapped `tap_inset` pixels right of its left edge, at the
 # height `tap_y`.
 [cards]
