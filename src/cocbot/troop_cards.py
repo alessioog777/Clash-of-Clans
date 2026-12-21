@@ -8,6 +8,7 @@ army, in 1200x750:
   whose top is two rows of white five pixels above the bar, and its header a lighter
   blue. Scaled back to the size of an untouched card it is read like one (picture and
   count; the count from a cubic scaling, which keeps the black outline of the digits);
+  a picture that does not match so is searched once more, scaled up like the card;
 * used up (troop, spell): the same card in grey, with the count "x0";
 * deployed (hero, siege machine): the card grows upwards for a health bar and its rim ends
   one row (hero) or three rows (siege machine) lower, in other colours; in grey when the
@@ -90,6 +91,13 @@ _SELECTED_SEARCH = 8
 _SELECTED_HEIGHT = 110
 _SELECTED_INSET = 2
 _SELECTED_SHIFT = 2
+# The art of a selected card is drawn this much larger around the middle of its outline
+# box. Scaled back, the art of the selected Archer Queen missed the icon limits (score
+# 0.91, difference 14.6 over 14); her picture scaled up to the frame matched it (0.97,
+# 8.3), and so did every other unit seen selected (0.94 or more). The scaled picture is
+# searched this many pixels around its place (4 off at most were measured).
+_SELECTED_SCALE = 1.065
+_SELECTED_ICON_SEARCH = 5
 
 
 @dataclass(frozen=True)
@@ -281,9 +289,10 @@ def _read_selected(frame: Frame, layout: TroopBarLayout, left: int, right: int) 
     canvas = np.zeros((band.h + 2 * slack, layout.card_width + 2 * slack, 3), np.uint8)
     canvas[slack : slack + band.h, slack : slack + layout.card_width] = card
     match = unit_of(canvas, Point(slack, slack), layout)
+    icon = match[0] if match is not None else _scaled_icon(frame, layout, left, right)
     unit = None
-    if match is not None and kind is not None and match[0].kind is kind:
-        unit = match[0].unit
+    if icon is not None and kind is not None and icon.kind is kind:
+        unit = icon.unit
     count = None
     if kind in COUNTED_KINDS:
         # Scaled by area, the thin black outline below the digits fades: the "x7" of the
@@ -292,6 +301,43 @@ def _read_selected(frame: Frame, layout: TroopBarLayout, left: int, right: int) 
         # selected cards of three battles that the area scaling read, and more.
         count = count_of(cv2.resize(box, size, interpolation=cv2.INTER_CUBIC), layout)
     return FoundCard(rect, CardState.SELECTED, kind, unit, count)
+
+
+def _scaled_icon(frame: Frame, layout: TroopBarLayout, left: int, right: int) -> UnitIcon | None:
+    """The one icon whose picture, scaled like the art of a selected card, is in the
+    outline box from ``left`` to ``right``; None when none or more than one is."""
+    size = Size(frame.shape[1], frame.shape[0])
+    middle_x = (left + right) / 2
+    middle_y = layout.band.y - _SELECTED_RISE + _SELECTED_HEIGHT / 2
+    search = _SELECTED_ICON_SEARCH
+    found: list[UnitIcon] = []
+    for icon in layout.icons:
+        height, width = icon.template.image.shape[:2]
+        image = cv2.resize(
+            icon.template.image,
+            (round(width * _SELECTED_SCALE), round(height * _SELECTED_SCALE)),
+            interpolation=cv2.INTER_CUBIC,
+        )
+        template = Template(icon.template.name, image)
+        x = middle_x + (icon.offset.x - layout.card_width / 2) * _SELECTED_SCALE
+        y = middle_y + (icon.offset.y - layout.band.h / 2) * _SELECTED_SCALE
+        region = Region(
+            int(x) - search,
+            int(y) - search,
+            image.shape[1] + 2 * search,
+            image.shape[0] + 2 * search,
+        )
+        try:
+            region.require_inside(size)
+        except ValueError:
+            continue
+        match = match_in_region(frame, template, region)
+        if (
+            match.score >= layout.min_icon_score
+            and _mean_abs_diff(frame, template, match.location) <= layout.max_icon_diff
+        ):
+            found.append(icon)
+    return found[0] if len(found) == 1 else None
 
 
 def find_selected(frame: Frame, layout: TroopBarLayout) -> list[FoundCard]:

@@ -26,6 +26,10 @@ STATES = {
     "pekka_selected": (T, "pekka", 11, SELECTED),
     "archer_selected": (T, "archer", 5, SELECTED),
     "barbarian_king_selected": (H, "barbarian_king", None, SELECTED),
+    # Scaled back, her picture missed the icon limits (difference 14.6 over 14): the live
+    # dragon battle of 2026-12-21 lost her card right after the tap. Her picture scaled
+    # up like the card is found (captures of 2026-12-16).
+    "archer_queen_selected": (H, "archer_queen", None, SELECTED),
     "rage_spell_selected": (P, "rage_spell", 1, SELECTED),
     # Its picture hangs over the left side of the white outline.
     "overgrowth_spell_selected": (P, "overgrowth_spell", 5, SELECTED),
@@ -292,3 +296,14 @@ def test_a_real_read_gets_its_units_from_the_untouched_bar(layout):
         ("overgrowth_spell", READY),
         ("rage_spell", EMPTY),
     ]
+
+
+def test_the_selected_queen_is_named_only_by_her_scaled_up_picture(layout):
+    frame = one_card("archer_queen_selected", 479)
+    without = replace(
+        layout, icons=tuple(icon for icon in layout.icons if icon.unit != "archer_queen")
+    )
+    (slot,) = read_troop_bar(frame, without).slots
+    assert (slot.kind, slot.unit, slot.state) == (H, None, SELECTED)
+    (slot,) = read_troop_bar(frame, layout).slots
+    assert (slot.kind, slot.unit, slot.state) == (H, "archer_queen", SELECTED)
