@@ -1,5 +1,6 @@
-"""The confirm dialog after "Use" ("Speed Up Builders?"), on the crops of the live frames
-of 21.12. 13:13: the dialog twice, and the builder potion's slot after the confirm."""
+"""The confirm dialog after "Use", on the crops of the live frames of 21.12.: the Builder
+Potion's "Speed Up Builders?" (13:13) and the Power Potion's "Boost Troops and Spells?"
+(16:12), each twice, and each potion's slot after its confirm."""
 
 import cv2
 import numpy as np
@@ -7,13 +8,20 @@ import pytest
 from items_game import FakeItemsGame, crop, frame_of, is_village
 
 from cocbot.geometry import Point
-from cocbot.items_confirm import confirm_button, confirm_shown, gem_on_button, use_seen
+from cocbot.items_confirm import (
+    confirm_button,
+    confirm_shown,
+    confirm_titles,
+    gem_on_button,
+    use_seen,
+)
 from cocbot.items_flow import ItemsFlow, ItemsStatus
 from cocbot.items_layout import CONFIRM_POINT, CONFIRM_X_POINT, USE_POINT
 from cocbot.items_tap import ItemsError, check_point
 from cocbot.vision import TEMPLATES_DIR
 
 SLOT = Point(455, 290)
+POWER_SLOT = Point(155, 290)
 # The confirm crop's top-left in the frame; the button and its icon inside the crop.
 AT = Point(330, 212)
 ICON = (420 - AT.y, 642 - AT.x)
@@ -62,6 +70,39 @@ def test_another_items_button_is_not_accepted_without_its_own_icon():
     assert confirm_button(speedup(), "research_potion") is None
 
 
+@pytest.mark.parametrize("name", ["confirm_power_potion", "confirm_power_potion_2"])
+def test_the_live_power_potion_confirm_is_recognised(name):
+    frame = speedup(name)
+    assert confirm_shown(frame)
+    assert confirm_titles(frame) == ["power_potion"]
+    assert confirm_button(frame, "power_potion") == CONFIRM_POINT
+    assert gem_on_button(frame) < 0.3
+    # Not the builder's: its title and its icon are the Power Potion's.
+    assert confirm_button(frame, "builder_potion") is None
+    assert confirm_titles(speedup()) == ["builder_potion"]
+
+
+def mixed(title_of: str, button_of: str) -> np.ndarray:
+    """One live confirm crop with the title band of one and the button of another."""
+    image = crop(f"confirm_{title_of}").copy()
+    y0, y1, x0, x1 = BODY
+    image[y0:y1, x0:x1] = crop(f"confirm_{button_of}")[y0:y1, x0:x1]
+    return image
+
+
+@pytest.mark.parametrize(
+    ("title_of", "button_of"),
+    [("builder_potion", "power_potion"), ("power_potion", "builder_potion")],
+)
+def test_one_items_title_with_another_items_icon_is_refused(title_of, button_of):
+    frame = frame_of("speedup", speedup=mixed(title_of, button_of))
+    assert confirm_titles(frame) == [title_of]
+    # The title fits the item, but the icon on the button is the other one's.
+    assert confirm_button(frame, title_of) is None
+    # The icon fits the other item, but the title is not its own.
+    assert confirm_button(frame, button_of) is None
+
+
 @pytest.mark.parametrize("gem", ["village/gem.png", "upgrade/gem_button.png"])
 @pytest.mark.parametrize("x", [560, 655])
 def test_a_gem_on_the_button_is_refused(gem, x):
@@ -85,6 +126,15 @@ def test_the_backpack_after_the_confirm_shows_the_use():
     assert not use_seen(after, after, SLOT)
     # Another slot did not change.
     assert not use_seen(before, after, Point(155, 290))
+
+
+def test_the_backpack_after_the_power_potion_confirm_shows_the_use():
+    # Live: 5/5 without a timer, then 4/5 and a green "59m 53s" under its slot.
+    before, after = frame_of("bag"), frame_of("used:power_potion")
+    assert use_seen(before, after, POWER_SLOT)
+    assert not use_seen(before, before, POWER_SLOT)
+    assert not use_seen(after, after, POWER_SLOT)
+    assert not use_seen(before, after, SLOT)
 
 
 def test_the_confirm_taps_lie_in_their_bands_only():
@@ -159,6 +209,31 @@ def test_the_confirm_of_an_item_without_its_button_icon_is_closed():
     result = run(game, item="power_potion")
     assert result.status is ItemsStatus.UNKNOWN
     assert "confirm_use" not in result.taps and "confirm_x" in result.taps
+
+
+def test_the_power_potion_confirm_is_tapped_once_and_the_use_verified():
+    game = FakeItemsGame(
+        after_use="speedup",
+        speedup=crop("confirm_power_potion"),
+        after_confirm="used:power_potion",
+    )
+    result = run(game, item="power_potion")
+    assert result.status is ItemsStatus.USED
+    assert result.reason == "used (confirmed)"
+    assert result.taps == ["bag_open", "item_slot", "item_use", "confirm_use", "bag_x"]
+    assert game.taps.count(CONFIRM_POINT) == 1
+    assert game.state == "village"
+
+
+def test_the_power_potion_confirm_after_the_builders_use_is_closed():
+    # The Builder Potion's Use followed by the Power Potion's dialog: a wrong title.
+    game = FakeItemsGame(after_use="speedup", speedup=crop("confirm_power_potion"))
+    dumps = []
+    result = run(game, dumps=dumps)
+    assert result.status is ItemsStatus.UNKNOWN
+    assert "confirm_use" not in result.taps and "confirm_x" in result.taps
+    assert CONFIRM_POINT not in game.taps
+    assert dumps == ["items_confirm_unclear"]
 
 
 def test_a_confirm_without_a_sign_of_use_is_unknown():

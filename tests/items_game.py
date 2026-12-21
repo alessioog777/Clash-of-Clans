@@ -40,10 +40,11 @@ PLACES = {
     "title": Point(440, 114),
     "dialog_x": Point(878, 110),
     "buttons": Point(285, 520),
-    # The live confirm dialog ("Speed Up Builders?") and the builder potion's slot, count
-    # and timer after it.
+    # The live confirm dialogs ("Speed Up Builders?", "Boost Troops and Spells?") and the
+    # potion's slot, count and timer after them.
     "confirm_builder_potion": Point(330, 212),
     "after_builder_potion": Point(380, 240),
+    "after_power_potion": Point(80, 240),
 }
 # The items of the two rows of the backpack crop, row by row.
 GRID_ITEMS = (
@@ -92,21 +93,22 @@ def buttons_of(item: str) -> str:
 def frame_of(state: str, buttons: str | None = None, speedup=None) -> Frame:
     """``village``, ``bar``, ``bag``, ``dialog:<item>``, ``confirm`` (a dialog no title
     template knows, with an X), ``speedup`` (the live confirm dialog, or ``speedup``
-    pasted in its place), ``used`` (the backpack with the builder potion used) or
-    ``unknown`` (nothing known)."""
+    pasted in its place), ``used`` (the backpack with the builder potion used),
+    ``used:<item>`` (the same with that item used) or ``unknown`` (nothing known)."""
     if state == "unknown":
         return canvas(False)
     frame = canvas(state in ("village", "bar"))
     paste(frame, "hud")
     if state == "bar":
         paste(frame, "bar")
-    if state in ("bag", "confirm", "speedup", "used") or state.startswith("dialog:"):
+    if state in ("bag", "confirm", "speedup") or state.startswith(("dialog:", "used")):
         paste(frame, "bag")
     if state == "speedup":
         frame //= 2  # the game dims everything under the confirm dialog
         paste(frame, "confirm_builder_potion", image=speedup)
-    if state == "used":
-        paste(frame, "after_builder_potion")
+    if state.startswith("used"):
+        used = state.split(":", 1)[1] if ":" in state else "builder_potion"
+        paste(frame, f"after_{used}")
     if state.startswith("dialog:"):
         item = state.split(":", 1)[1]
         paste(frame, f"title_{item}", "title")
@@ -178,7 +180,7 @@ class FakeItemsGame:
             self.state = "bag"
         elif state == "speedup" and inside(point, CONFIRM_AREA):
             self.state = self.after_confirm
-        elif state == "used" and inside(point, BAG_X):
+        elif state.startswith("used") and inside(point, BAG_X):
             self.state = "village"
         elif state.startswith("dialog:") and inside(point, USE_AREA):
             self.state = self.after_use if self.after_use != "same" else state
