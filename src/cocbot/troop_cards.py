@@ -5,8 +5,9 @@ height (``troop_bar``). The other forms were measured on the frames of one battl
 army, in 1200x750:
 
 * selected: the card is drawn about 6.5 % larger around its middle with a white outline,
-  whose top is two rows of white five pixels above the bar. Scaled back to the size of an
-  untouched card it is read like one (picture and count);
+  whose top is two rows of white five pixels above the bar, and its header a lighter
+  blue. Scaled back to the size of an untouched card it is read like one (picture and
+  count; the count from a cubic scaling, which keeps the black outline of the digits);
 * used up (troop, spell): the same card in grey, with the count "x0";
 * deployed (hero, siege machine): the card grows upwards for a health bar and its rim ends
   one row (hero) or three rows (siege machine) lower, in other colours; in grey when the
@@ -273,11 +274,9 @@ def _read_selected(frame: Frame, layout: TroopBarLayout, left: int, right: int) 
         if rim_colors_match(frame, start, y, colors[1:], layout.kind_tolerance)
     ]
     kind = kinds[0] if len(kinds) == 1 else None
-    card = cv2.resize(
-        frame[top : top + _SELECTED_HEIGHT, left - 1 : right],
-        (layout.card_width, band.h),
-        interpolation=cv2.INTER_AREA,
-    )
+    box = frame[top : top + _SELECTED_HEIGHT, left - 1 : right]
+    size = (layout.card_width, band.h)
+    card = cv2.resize(box, size, interpolation=cv2.INTER_AREA)
     slack = layout.icon_slack
     canvas = np.zeros((band.h + 2 * slack, layout.card_width + 2 * slack, 3), np.uint8)
     canvas[slack : slack + band.h, slack : slack + layout.card_width] = card
@@ -285,7 +284,13 @@ def _read_selected(frame: Frame, layout: TroopBarLayout, left: int, right: int) 
     unit = None
     if match is not None and kind is not None and match[0].kind is kind:
         unit = match[0].unit
-    count = count_of(card, layout) if kind in COUNTED_KINDS else None
+    count = None
+    if kind in COUNTED_KINDS:
+        # Scaled by area, the thin black outline below the digits fades: the "x7" of the
+        # selected Balloon card kept its shadow under 5 of 9 columns, too few for a
+        # digit. Cubic scaling keeps the edges (7 of 9) and read every count of the
+        # selected cards of three battles that the area scaling read, and more.
+        count = count_of(cv2.resize(box, size, interpolation=cv2.INTER_CUBIC), layout)
     return FoundCard(rect, CardState.SELECTED, kind, unit, count)
 
 

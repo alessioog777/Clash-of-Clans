@@ -29,6 +29,14 @@ STATES = {
     "rage_spell_selected": (P, "rage_spell", 1, SELECTED),
     # Its picture hangs over the left side of the white outline.
     "overgrowth_spell_selected": (P, "overgrowth_spell", 5, SELECTED),
+    # The dragon army (the second live battle, 2026-12-21). A selected card has a lighter
+    # header: scaled by area, the black outline under the "7" of the Balloons faded and the
+    # count was not read, so the bot took the first deployed Balloon for no effect.
+    "balloon_selected": (T, "balloon", 8, SELECTED),
+    "balloon_selected_x7": (T, "balloon", 7, SELECTED),
+    "dragon_selected": (T, "dragon", 7, SELECTED),
+    "lightning_spell_selected": (P, "lightning_spell", 4, SELECTED),
+    "earthquake_spell_selected": (P, "earthquake_spell", 2, SELECTED),
     "pekka_empty": (T, "pekka", 0, EMPTY),
     "rage_spell_empty": (P, "rage_spell", 0, EMPTY),
     # The picture of a deployed card changes: its unit is not read.
