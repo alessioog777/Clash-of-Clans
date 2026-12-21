@@ -47,6 +47,9 @@ def test_the_town_hall_is_bought_when_only_walls_and_busy_buildings_are_left():
         load_priority(PRIORITY, game_caps()), replace(READY, menu_walls=True), game_caps()
     )
     assert chooser.choose(snap()).item == "town_hall"
+    # Past the menu's purchase limits the town hall is no wall: a wall call skips it.
+    decision = chooser.choose(snap(buildings_allowed=False))
+    assert decision.item == "wall" and dict(decision.rejected)[2] == "menu_limit"
 
 
 @pytest.mark.parametrize(

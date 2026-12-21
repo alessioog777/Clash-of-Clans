@@ -25,6 +25,9 @@ and takes the first row that may be bought now:
   its reserve and is at least ``wall_min_fill`` full (``farm.full_fraction``; below it:
   ``not_full``); the decision names it (``pay``). With ``walls_first_when_full`` such a
   wall comes BEFORE every other row, and only with a free builder (the game wants one);
+* what the call may still buy (``walls_allowed``, ``buildings_allowed`` of the snapshot:
+  the wall budget, the menu's purchase limits): the other rows are ``wall_limit`` or
+  ``menu_limit``, so a wall at its limits never hides a building, nor the reverse;
 * ``wall_rows`` gives the walls of a snapshot that may be bought from one storage at a
   lower fill (``walls_until_fraction``): the walls bought after the first in one call.
 """
@@ -193,8 +196,12 @@ class PriorityChooser:
         for index, row in enumerate(snapshot.rows):
             if row.kind == "town_hall":
                 continue
-            if row.kind == "wall" and self._cfg.walls:
+            if row.kind == "wall" and self._cfg.walls and not snapshot.walls_allowed:
+                key, item, why, pay = None, None, "wall_limit", None
+            elif row.kind == "wall" and self._cfg.walls:
                 key, item, why, pay = self._wall(row, index, snapshot, idle)
+            elif row.kind != "wall" and not snapshot.buildings_allowed:
+                key, item, why, pay = None, None, "menu_limit", None
             elif not idle:
                 key, item, why, pay = None, None, "no free builder", None
             else:
@@ -206,6 +213,8 @@ class PriorityChooser:
                 ranked.append((key, index, item, pay))
         for index in halls:
             why = town_hall_problem(snapshot, index, self._cfg, self._caps)
+            if not why and not snapshot.buildings_allowed:
+                why = "menu_limit"
             if not why:
                 return MenuDecision(index, "town_hall", "town hall", tuple(rejected))
             rejected.append((index, why))

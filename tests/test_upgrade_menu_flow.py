@@ -290,3 +290,25 @@ def test_a_call_that_sent_nothing_leaves_a_selection_alone(window_config):
     result = flow(menu_config(window_config), game).run()
     assert (result.status, result.reason) == (UpgradeStatus.SKIPPED, "a building is selected")
     assert game.inputs == [] and game.state == "selected"
+
+
+class Seen:
+    """A chooser that chooses nothing and keeps the snapshot it was shown."""
+
+    def __init__(self) -> None:
+        self.snapshots: list = []
+
+    def choose(self, snapshot):
+        self.snapshots.append(snapshot)
+        return MenuDecision(None, None, "test")
+
+
+@pytest.mark.parametrize(("walls", "buildings"), [(0, True), (2, False), (1, True)])
+def test_the_chooser_knows_what_the_call_may_buy(window_config, walls, buildings):
+    config = menu_config(window_config, menu_walls=True)
+    seen = Seen()
+    upgrade = flow(config, mg.MenuGame(), chooser=seen)
+    upgrade._wall_budget, upgrade._buildings = walls, buildings
+    assert upgrade.run().status is UpgradeStatus.NOTHING_ELIGIBLE
+    (snap,) = seen.snapshots
+    assert (snap.walls_allowed, snap.buildings_allowed) == (walls > 0, buildings)

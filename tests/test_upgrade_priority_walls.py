@@ -69,3 +69,28 @@ def test_the_wall_rows_of_a_storage_and_of_a_ring():
     # 200 000 elixir pays only the 100 000 row.
     some = {"gold": 0, "elixir": 200_000, "dark_elixir": 0}
     assert picker.wall_rows(live(some), pay="elixir", min_fill=0.0) == [(18, 10)]
+
+
+def test_walls_at_their_limits_leave_the_full_storage_to_the_buildings():
+    # The wall budget of the call is used up: the cheapest wall does not hide the
+    # buildings (the flow would end NOTHING_ELIGIBLE on it every menu_retry_s).
+    decision = chooser().choose(replace(live(BRIM), walls_allowed=False))
+    assert decision.item not in (None, "wall")
+    assert {dict(decision.rejected)[i] for i in (15, 16, 17, 18)} == {"wall_limit"}
+
+
+def test_buildings_at_the_menu_limits_leave_the_call_to_the_walls():
+    # menu_walls without walls first: the walls rank after every building, so a call
+    # past the menu's purchase limits must drop the buildings to reach a wall.
+    cfg = replace(DEFAULTS, menu_walls=True)
+    picker = PriorityChooser(
+        table(), cfg, game_caps(), wall_resources=("gold", "elixir"), wall_min_fill=FULL_FILL
+    )
+    assert picker.choose(live(BRIM)).item != "wall"
+    decision = picker.choose(replace(live(BRIM), buildings_allowed=False))
+    assert (decision.index, decision.item) == (18, "wall")
+    rejected = dict(decision.rejected)
+    assert rejected[8] == "menu_limit"
+    # Nothing at all: no row is chosen.
+    nothing = replace(live(BRIM), buildings_allowed=False, walls_allowed=False)
+    assert picker.choose(nothing).index is None

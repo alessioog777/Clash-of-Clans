@@ -350,6 +350,8 @@ class MenuUpgrade(WallRounds):
             storage_caps=self._caps,
             builders=before.builders,
             town_hall_level=self._th,
+            walls_allowed=self._wall_budget > 0,
+            buildings_allowed=self._buildings,
         )
         decision = self._chooser.choose(snap)
         self._snapshot, self._decision = snap, decision
