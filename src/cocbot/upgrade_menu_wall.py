@@ -7,11 +7,14 @@ below, the beige "Upgrade" 250 000 gold (coin), the beige "Upgrade" 250 000 elix
 and the blue wall-ring "Upgrade" with its count).
 
 * The banner: the letter mask of "Wall (Lev" (``upgrade_vision.find_banner``) in
-  MENU_BANNER_BAND; the level is the cream number after "Level", the run of letters
-  after the first gap ("el" comes before it), with the closing bracket (its last glyph)
-  left out. Only the letters' rows (BANNER_ROWS) count, so a spark of the map above
-  the banner bridges no gap. The cream digits are read by the counters' digit reader at
-  BANNER_DIGIT_SCALE (0.65 reads the level 10 of e07, e09 and e11).
+  MENU_BANNER_BAND; the level is the cream number after "Level", the second word of
+  letters ("el" comes before it), with the closing bracket (its last glyph) left out.
+  Letters are cream components of letter height in the letters' rows (BANNER_ROWS):
+  the map's cream between and after them (live 21.12.: a gold heap behind "el 10)")
+  is no letter and bridges no gap. A dark map in front of the "W" is no word: only a
+  pale fill there is (``find_banner(outline=False)``). The cream digits are read by
+  the counters' digit reader at BANNER_DIGIT_SCALE (0.65 reads the level 10 of e07,
+  e09 and e11; 157 of the 158 bars of captures/en/wall since 21.12.).
 * The buttons: the bar's hammer (``menu/wall_bar_hammer.png``, cut from c9; 0.93 on the
   elixir button, 0.24 at most elsewhere) gives each beige button; its body must be beige
   around the hammer, the icon right of its price is told by colour (coin yellow, elixir
@@ -73,6 +76,9 @@ BANNER_TEXT_H = 32
 # The rows of the letters below the banner match's top (the map above them is noise).
 BANNER_ROWS = (3, 26)
 BANNER_NUMBER_W = 150
+# A letter: a cream component at least this tall in BANNER_ROWS (the letters 15..21, the
+# map's cream specks next to them 11 at most on captures/en/wall/walls, 21.12.).
+LETTER_MIN_H = 14
 WORD_GAP = 5
 NUMBER_GAP = (8, 20)
 BANNER_DIGIT_SCALE = 0.65
@@ -130,25 +136,38 @@ def _number(image: Frame, scale: float, *, banner: bool) -> int | None:
     return int(text)
 
 
-def _runs(columns: np.ndarray) -> list[tuple[int, int]]:
-    """Runs of True columns (start, end); runs at most WORD_GAP apart join."""
-    found: list[tuple[int, int]] = []
-    start = None
-    for x, on in enumerate([*columns.tolist(), False]):
-        if on and start is None:
-            start = x
-        if not on and start is not None:
-            if found and start - found[-1][1] <= WORD_GAP:
-                found[-1] = (found[-1][0], x)
-            else:
-                found.append((start, x))
-            start = None
-    return found
+def _letters(mask: np.ndarray) -> tuple[np.ndarray, list[tuple[int, int, int]]]:
+    """The component labels of ``mask`` and its letters (start, end, label), left to
+    right: components at least LETTER_MIN_H tall (the map's cream specks are lower)."""
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(
+        mask.astype(np.uint8), connectivity=8
+    )
+    letters = [
+        (
+            int(stats[i, cv2.CC_STAT_LEFT]),
+            int(stats[i, cv2.CC_STAT_LEFT] + stats[i, cv2.CC_STAT_WIDTH]),
+            i,
+        )
+        for i in range(1, count)
+        if stats[i, cv2.CC_STAT_HEIGHT] >= LETTER_MIN_H
+    ]
+    return labels, sorted(letters)
+
+
+def _words(letters: list[tuple[int, int, int]]) -> list[list[tuple[int, int, int]]]:
+    """``letters`` grouped into words: letters at most WORD_GAP apart join."""
+    words: list[list[tuple[int, int, int]]] = []
+    for letter in letters:
+        if words and letter[0] - max(end for _, end, _ in words[-1]) <= WORD_GAP:
+            words[-1].append(letter)
+        else:
+            words.append([letter])
+    return words
 
 
 def banner_level(frame: Frame, band: Region = MENU_BANNER_BAND) -> tuple[bool, int | None]:
     """(a wall banner is in ``band``, the level it names or None when not read)."""
-    verdict, corner = find_banner(frame, band)
+    verdict, corner = find_banner(frame, band, outline=False)
     if not verdict.ok or corner is None:
         return False, None
     left = corner.x + _banner_mask().shape[1]
@@ -157,11 +176,16 @@ def banner_level(frame: Frame, band: Region = MENU_BANNER_BAND) -> tuple[bool, i
     mask = _text_mask(text) > 0
     mask[: BANNER_ROWS[0]] = False
     mask[BANNER_ROWS[1] :] = False
-    runs = _runs(mask.any(axis=0))
-    if len(runs) < 2 or not NUMBER_GAP[0] <= runs[1][0] - runs[0][1] <= NUMBER_GAP[1]:
+    labels, letters = _letters(mask)
+    words = _words(letters)
+    if len(words) < 2:
         return True, None
-    start, end = runs[1]
-    near = cv2.dilate(mask.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+    gap = words[1][0][0] - max(end for _, end, _ in words[0])
+    if not NUMBER_GAP[0] <= gap <= NUMBER_GAP[1]:
+        return True, None
+    start, end = words[1][0][0], max(end for _, end, _ in words[1])
+    number = np.isin(labels, [label for _, _, label in words[1]]).astype(np.uint8)
+    near = cv2.dilate(number, np.ones((3, 3), np.uint8)) > 0
     # The cream letters keep their green channel (their soft edge), the map goes.
     kept = np.where(near, text[:, :, 1], 0).astype(np.uint8)[:, start:end]
     level = _number(np.dstack([kept, kept, kept]), BANNER_DIGIT_SCALE, banner=True)

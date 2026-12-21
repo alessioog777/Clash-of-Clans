@@ -249,9 +249,12 @@ def wall_banner(frame: Frame) -> Verdict:
     return find_banner(frame, BANNER_BAND)[0]
 
 
-def find_banner(frame: Frame, band: Region) -> tuple[Verdict, Point | None]:
+def find_banner(
+    frame: Frame, band: Region, *, outline: bool = True
+) -> tuple[Verdict, Point | None]:
     """``wall_banner`` searched in ``band``, and the top-left corner of the matched
-    "Wall (Lev" in the frame (None when no banner is found)."""
+    "Wall (Lev" in the frame (None when no banner is found). ``outline=False``: only
+    the pale fill of a word in front counts (``word_in_front``)."""
     crop = _text_mask(band.crop(frame))
     if not crop.any():
         return Verdict(False, "no wall banner", 0.0), None
@@ -261,7 +264,7 @@ def find_banner(frame: Frame, band: Region) -> tuple[Verdict, Point | None]:
     if score < BANNER_MIN_SCORE:
         return Verdict(False, "no wall banner", score), None
     corner = Point(band.x + int(x), band.y + int(y))
-    if word_in_front(frame, corner):
+    if word_in_front(frame, corner, outline=outline):
         return Verdict(False, "a word in front of the banner", score), None
     gap = BANNER_LEFT_GAP
     left = crop[y + gap.y : y + gap.y + gap.h, max(x + gap.x, 0) : x + gap.x + gap.w]
@@ -270,17 +273,21 @@ def find_banner(frame: Frame, band: Region) -> tuple[Verdict, Point | None]:
     return Verdict(True, "", score), corner
 
 
-def word_in_front(frame: Frame, loc: Point) -> bool:
+def word_in_front(frame: Frame, loc: Point, *, outline: bool = True) -> bool:
     """Whether the strip in front of a banner match at ``loc`` holds text (its pale yellow
-    fill or its dark outline); a strip off the frame counts as text."""
+    fill or its dark outline); a strip off the frame counts as text. ``outline=False``:
+    the fill alone counts, as a dark map in front of "Wall" has up to 46 % outline-dark
+    pixels (captures/en/wall/walls, 21.12.) but no fill, a word ("Town") 43 % fill."""
     front = _at(loc, BANNER_FRONT)
     if clip(front) != front:
         return True
     pixels = front.crop(frame).astype(np.int16)
     blue, green, red = pixels[:, :, 0], pixels[:, :, 1], pixels[:, :, 2]
     fill = (red >= 230) & (green >= 230) & (blue >= 140) & (blue <= 225)
-    outline = pixels.max(axis=2) <= 50
-    return float(fill.mean()) >= MAX_FRONT_FILL or float(outline.mean()) >= MAX_FRONT_OUTLINE
+    dark = pixels.max(axis=2) <= 50
+    if float(fill.mean()) >= MAX_FRONT_FILL:
+        return True
+    return outline and float(dark.mean()) >= MAX_FRONT_OUTLINE
 
 
 def wall_title(frame: Frame) -> bool:
