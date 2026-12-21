@@ -7,12 +7,14 @@ it stops moving (its end); then up to its top. If the best one is not in the lis
 best one that was seen is looked for again from the top. Its "Use" is tapped through
 ``ArmyTapper.use`` (or only logged: ``dry_run``).
 
-What "Use" leads to has never been seen: the routine expects the army editor again. Any
-other screen, or no known screen within ``open_timeout_s``, is saved (``captures/
-unknown``) and ends the call; nothing is tapped on it (``ArmyResult.danger``). With the
-editor back, its My Army tab is opened, the frame is saved once and ``army_selected`` is
-logged. However the call ends, it then closes what it opened, by the X of the editor and
-by the village beside the attack menu, and only on those screens.
+"Use" switches the editor to its My Army tab at once, with the new army (seen on the real
+game; no dialog). Any other screen, or no known screen within ``open_timeout_s``, is saved
+(``captures/unknown``) and ends the call; nothing is tapped on it (``ArmyResult.danger``).
+An editor that stays on another tab gets its My Army tab opened. The frame is saved once
+and ``army_selected`` is logged. A hero of the recipe that is being upgraded is then
+swapped for an idle one (``army_heroes.HeroFix``). However the call ends, it then closes
+what it opened, by the X of the editor and by the village beside the attack menu, and only
+on those screens.
 """
 
 import logging
@@ -24,8 +26,9 @@ from pathlib import Path
 
 from cocbot.army_config import ArmyConfig
 from cocbot.army_cookbook import Card, CookbookVision, list_moved, read_cards, read_tab, same_cards
+from cocbot.army_heroes import HeroFix, HeroOutcome, HeroVision
 from cocbot.army_layout import BUTTONS, ArmyButton
-from cocbot.army_tap import COOKBOOK, ArmyTap, ArmyTapper, find_card
+from cocbot.army_tap import COOKBOOK, MY_ARMY, ArmyTap, ArmyTapper, find_card
 from cocbot.config import ScoutConfig
 from cocbot.device import Device, sends_input
 from cocbot.errors import BotError, SessionLocked
@@ -45,6 +48,8 @@ MAX_LEAVE_TAPS = 4
 MAX_PAGE_LOOKS = 6
 # Tries of the "Use" tap on a page that showed the card.
 MAX_USE_TRIES = 3
+# The taps of the heroes: a column, a hero of the popover, the point that closes it.
+HERO_TAPS = 3
 
 
 class ArmyStatus(StrEnum):
@@ -68,6 +73,9 @@ class ArmyResult:
     saved: list[Path] = field(default_factory=list)
     # After "Use" the game showed something else than the army editor.
     danger: bool = False
+    # What the heroes needed (``HeroOutcome``; None: not looked at) and the hero ticked.
+    heroes: str | None = None
+    hero: str | None = None
 
 
 class _Stop(Exception):
@@ -91,6 +99,7 @@ class ArmySelect:
         device: Device,
         *,
         save: Saver,
+        heroes: HeroVision | None = None,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -99,10 +108,12 @@ class ArmySelect:
         self._classifier = classifier
         self._device = device
         self._save = save
+        self._heroes = heroes
         self._sleep = sleep
         self._clock = clock
         retries = 1 + timing.tap_retries
-        budget = (len(BUTTONS) + 1) * retries + 3 * (cfg.max_swipes + 1) + MAX_LEAVE_TAPS + 4
+        budget = (len(BUTTONS) + 1 + HERO_TAPS) * retries + 3 * (cfg.max_swipes + 1)
+        budget += MAX_LEAVE_TAPS + 4
         limiter = TapLimiter(timing.tap_min_interval_s)
         self._tapper = ArmyTapper(
             device, classifier, vision, attack, limiter, clock, budget, dry_use=cfg.dry_run
@@ -166,12 +177,30 @@ class ArmySelect:
         if self._cfg.dry_run:
             raise _Stop(ArmyStatus.DRY_RUN, f"dry run: Use of {card.recipe} was not sent")
         frame = self._after_use(card.recipe)
-        if read_tab(frame) != "my_army":
-            frame = self._open_tab("my_army")
-        tab = read_tab(frame) or "unknown"
+        if read_tab(frame) != MY_ARMY:
+            log.warning(format_event("army_after_use_tab", tab=read_tab(frame) or "unknown"))
+            frame = self._open_tab(MY_ARMY)
         self._keep(frame, "army_selected")
-        log.info(format_event("army_selected", recipe=card.recipe, tab=tab))
+        log.info(format_event("army_selected", recipe=card.recipe, tab=MY_ARMY))
         self._result.status = ArmyStatus.SELECTED
+        self._fix_heroes()
+
+    def _fix_heroes(self) -> None:
+        """Swap a hero that is being upgraded; its failure leaves the army selected."""
+        if self._heroes is None:
+            return
+        fix = HeroFix(
+            self._tapper, self._heroes, self._timing, sleep=self._sleep, clock=self._clock
+        )
+        try:
+            outcome = fix.run()
+        except SessionLocked:
+            raise
+        except BotError as exc:
+            log.warning(format_event("army_hero_error", error=" ".join(str(exc).split())))
+            outcome = HeroOutcome.FAILED
+        self._result.heroes, self._result.hero = outcome.value, fix.hero
+        log.info(format_event("army_heroes", outcome=outcome.value, hero=fix.hero or "-"))
 
     def _keep(self, frame: Frame, label: str) -> None:
         path = self._save(frame, label)
@@ -315,15 +344,17 @@ class ArmySelect:
         raise _Stop(ArmyStatus.ABORTED, f"the Use button of {recipe} was not confirmed")
 
     def _after_use(self, recipe: str) -> Frame:
-        """The frame of the army editor after "Use"; anything else is saved and ends the
-        call with ``danger``."""
+        """The frame of the army editor on My Army after "Use" (on another tab when it
+        stays there until ``open_timeout_s``); anything else is saved and ends the call
+        with ``danger``."""
         deadline = self._clock() + self._timing.open_timeout_s
         while True:
             self._sleep(self._timing.poll_interval_s)
             frame, seen = self._look()
-            if seen.screen is Screen.ARMY_EDITOR:
+            waiting = self._clock() < deadline
+            if seen.screen is Screen.ARMY_EDITOR and (read_tab(frame) == MY_ARMY or not waiting):
                 return frame
-            if seen.screen is Screen.UNKNOWN and self._clock() < deadline:
+            if seen.screen in (Screen.UNKNOWN, Screen.ARMY_EDITOR) and waiting:
                 continue
             self._keep(frame, "army_after_use")
             raise _Stop(

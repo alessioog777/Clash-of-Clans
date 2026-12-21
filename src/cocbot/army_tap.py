@@ -11,6 +11,13 @@ frames in a row show the army editor on its Cookbook tab with that card at the s
 place, the button lies in the Use column and inside its card and on no forbidden button.
 With ``dry_use`` the tap is logged (``army_would_tap``) and not sent.
 
+``tap_hero`` taps a point of the heroes on the My Army tab (a hero column, a hero of the
+"Select Hero" popover, the empty point that closes it), only inside the army window and on
+no forbidden button, and only when two fresh frames in a row pass the caller's check and
+show the editor on My Army, or (``popover``) a frame no screen claims: the popover dims
+the window below it, so the editor is not recognised while it is open; the caller's check
+then finds the popover. With ``dry_use`` it is logged and not sent either.
+
 ``swipe`` scrolls the cookbook list, only while a fresh frame shows the Cookbook tab.
 """
 
@@ -28,6 +35,7 @@ from cocbot.army_layout import (
     ArmyButton,
     ArmyError,
     check_button,
+    check_hero,
     check_use,
     contains,
 )
@@ -41,6 +49,7 @@ from cocbot.vision import Classification, ScreenClassifier
 log = logging.getLogger("cocbot.army")
 
 COOKBOOK = "cookbook"
+MY_ARMY = "my_army"
 
 
 @dataclass(frozen=True)
@@ -153,6 +162,34 @@ class ArmyTapper:
             self._device.tap(point)
         self._record("use", point, seen.screen, sent, recipe=recipe)
         return again, True, seen
+
+    def _heroes_shown(self, frame: Frame, screen: Screen, popover: bool) -> bool:
+        if popover:
+            return screen is Screen.UNKNOWN
+        return screen is Screen.ARMY_EDITOR and read_tab(frame) == MY_ARMY
+
+    def tap_hero(
+        self, name: str, point: Point, still: Callable[[Frame], bool], *, popover: bool = False
+    ) -> bool:
+        """Tap ``point`` when two fresh frames show My Army (or ``popover``) and ``still``
+        holds for both; True when it was tapped or logged."""
+        check_hero(name, point)
+        frame, seen = self.look()
+        if not (self._heroes_shown(frame, seen.screen, popover) and still(frame)):
+            return False
+        self._spend()
+        second = self._device.screenshot()
+        again = self._classifier.classify(second).screen
+        if not (self._heroes_shown(second, again, popover) and still(second)):
+            log.info(format_event("army_tap_withheld", button=name))
+            return False
+        if not self._limiter.allow(name, self._clock()):
+            return False
+        sent = sends_input(self._device) and not self._dry_use
+        if not self._dry_use:
+            self._device.tap(point)
+        self._record(name, point, seen.screen, sent)
+        return True
 
     def swipe(self, down: bool) -> Frame | None:
         """Scroll the cookbook list; returns the frame before the swipe (None: the

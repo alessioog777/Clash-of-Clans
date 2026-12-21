@@ -88,7 +88,6 @@ def test_the_recipe_is_selected_and_the_game_goes_home(config, game, vision, clo
         "edit_army",
         "tab_cookbook",
         "use",
-        "tab_my_army",
         "close_x",
         "close_menu",
     ]
@@ -106,11 +105,13 @@ def test_a_recipe_further_down_is_scrolled_to(config, game, vision, clock, saved
     assert_safe(game)
 
 
-def test_the_editor_on_my_army_after_use_needs_no_tab_tap(config, clock, vision, saved):
-    game = rig.ArmyGame(clock, after_use="my_army")
+def test_an_editor_left_on_the_cookbook_after_use_gets_my_army_opened(config, clock, vision, saved):
+    game = rig.ArmyGame(clock, after_use="cookbook")
     result = select(config, game, vision, clock, saved).run((FIRE,))
     assert result.status is ArmyStatus.SELECTED
-    assert "tab_my_army" not in names(result)
+    assert names(result)[3:5] == ["use", "tab_my_army"]
+    assert saved == ["army_selected"]
+    assert_safe(game)
 
 
 def test_a_title_that_differs_is_never_used(config, game, vision, clock, saved):

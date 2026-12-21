@@ -20,6 +20,7 @@ from pathlib import Path
 from cocbot.army_config import FILE, ArmyConfig, load_army_config
 from cocbot.army_cookbook import CookbookVision, load_cookbook_vision
 from cocbot.army_flow import ArmyResult, ArmySelect, ArmyStatus, Saver
+from cocbot.army_heroes import HeroVision, load_hero_vision
 from cocbot.army_layout import SIZE, ArmyButton
 from cocbot.config import Config
 from cocbot.device import Device
@@ -45,6 +46,7 @@ class ArmyFiles:
     cfg: ArmyConfig
     vision: CookbookVision
     attack: ArmyButton
+    heroes: HeroVision
 
 
 def load_army_files(
@@ -63,7 +65,7 @@ def load_army_files(
         raise VisionError("the scout layout has no attack button for these frames")
     button = scout.buttons["attack"]
     attack = ArmyButton("attack", frozenset({Screen.VILLAGE}), button.tap, button.rect)
-    return ArmyFiles(cfg, vision, attack)
+    return ArmyFiles(cfg, vision, attack, load_hero_vision(templates_dir))
 
 
 def army_saver(capture_dir: Path) -> Saver:
@@ -103,6 +105,7 @@ def make_select(
         files.attack,
         device,
         save=army_saver(config.capture.dir),
+        heroes=files.heroes,
         sleep=sleep,
         clock=clock,
     )

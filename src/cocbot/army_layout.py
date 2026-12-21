@@ -70,6 +70,9 @@ FORBIDDEN: Mapping[str, Region] = {
     "trash_cc": Region(872, 510, 30, 28),
     "siege_pick": Region(913, 538, 96, 44),
     "cc_request": Region(1020, 535, 100, 50),
+    # My Army: the equipment of the hero columns and the hanger (skins) of a picked one.
+    "hero_equipment": Region(78, 576, 330, 56),
+    "hero_skin": Region(76, 480, 50, 46),
 }
 
 # The visible part of the scrolling list of the Cookbook (and Saved Recipes) tab.
@@ -81,6 +84,19 @@ USE_AREA = Region(1002, 157, 110, 428)
 SWIPE_DOWN = (Point(540, 600), Point(540, 300))
 SWIPE_UP = (Point(540, 300), Point(540, 600))
 SWIPE_MS = 600
+# My Army: the three hero columns (a tap on one opens its "Select Hero" popover; tapped
+# only between the level badge and the equipment), and the point that closes the popover:
+# the empty floor of the clan castle row, no button.
+HERO_COLUMNS = 3
+HERO_COLUMN_AREA = Region(80, 300, 325, 240)
+CLOSE_PICK = Point(700, 590)
+# The army window below its tabs: every tap of the heroes lies in it.
+PANEL = Region(70, 160, 1060, 490)
+
+
+def hero_column_tap(column: int) -> Point:
+    """The tap that opens the popover of hero column ``column`` (0: the leftmost)."""
+    return Point(131 + 110 * column, 420)
 
 
 def contains(region: Region, point: Point) -> bool:
@@ -109,6 +125,13 @@ def check_button(button: ArmyButton) -> None:
     if not contains(button.rect, button.tap):
         raise ArmyError(f"button {button.name!r}: its tap lies outside its rect")
     check_point(button.name, button.tap)
+
+
+def check_hero(name: str, point: Point) -> None:
+    """A tap of the heroes: inside the army window and on no forbidden button."""
+    if not contains(PANEL, point):
+        raise ArmyError(f"{name}: the tap ({point.x}, {point.y}) lies outside the army window")
+    check_point(name, point)
 
 
 def check_use(point: Point, card: Region) -> None:
