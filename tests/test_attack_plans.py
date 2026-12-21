@@ -144,8 +144,9 @@ def test_unless_rules_a_plan_out(tmp_path):
 def test_the_dragon_plan_uses_every_card_of_the_dragon_army():
     dragons = load_attack_plan(PLAN_TOML).others[0]
     named = {step.unit for step in dragons.steps} - {ANY_SPELL}
-    # The siege card is the Wall Wrecker of the clan castle or else the Battle Blimp.
-    assert named == {*DRAGON_UNITS, "battle_blimp"}
+    # The siege card is the Wall Wrecker of the clan castle or else the Battle Blimp; the
+    # Archer Queen takes the King's slot while he is upgrading.
+    assert named == {*DRAGON_UNITS, "battle_blimp", "archer_queen"}
     sieges = [s for s in dragons.steps if s.unit in ("wall_wrecker", "battle_blimp")]
     assert [(s.unit, s.points, s.at_s) for s in sieges] == [
         ("wall_wrecker", (1,), 6.0),
@@ -158,8 +159,12 @@ def test_the_dragon_plan_uses_every_card_of_the_dragon_army():
     assert all(s.at_s >= 15 for s in balloons)
     assert [s.unit for s in dragons.steps if s.action is Action.ABILITY] == [
         "barbarian_king",
+        "archer_queen",
         "grand_warden",
     ]
+    queen = [(s.action, s.points, s.at_s) for s in dragons.steps if s.unit == "archer_queen"]
+    king = [(s.action, s.points, s.at_s) for s in dragons.steps if s.unit == "barbarian_king"]
+    assert queen == king
     assert dragons.steps[-1].action is Action.SPELLS_LEFT
     # Done long before the battle clock shows its last minute (and the speed button).
     assert dragons.steps[-1].at_s <= 60

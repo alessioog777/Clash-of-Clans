@@ -191,6 +191,15 @@ unless = ["pekka"]
   points = [6]
   at_s = 4
 
+  # The Archer Queen takes the King's place while he is upgrading (three hero slots:
+  # the army brings her instead); a battle has only one of them in the bar, the step of
+  # the other is skipped (why=not_in_bar).
+  [[plan.step]]
+  unit = "archer_queen"
+  action = "deploy"
+  points = [6]
+  at_s = 4
+
   [[plan.step]]
   unit = "grand_warden"
   action = "deploy"
@@ -234,6 +243,11 @@ unless = ["pekka"]
 
   [[plan.step]]
   unit = "barbarian_king"
+  action = "ability"
+  at_s = 22
+
+  [[plan.step]]
+  unit = "archer_queen"
   action = "ability"
   at_s = 22
 
