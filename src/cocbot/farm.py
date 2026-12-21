@@ -29,6 +29,10 @@ attack a fresh frame must show the village; otherwise farming stops too and the
 supervisor deals with the screen on its next tick as with any other. An attack that a
 locked Windows session interrupts (``SessionLocked``) counts as started but does not stop
 farming: the supervisor waits for the unlock and looks at the screen afresh.
+
+``before_attack`` (``cocbot run --items``: ``items_run.ItemsScheduler.before_attack``)
+runs right before an attack that is due, with the number of attacks the run may still
+make; when it returns False (the village is not shown after it) the attack waits.
 """
 
 import logging
@@ -59,6 +63,8 @@ MAX_FREE_ABORTS = len(FREE_ABORT_WAITS_S) + 1
 
 # Makes one attack on a device: ``cocbot run`` builds an ``attack.Attack`` for it.
 AttackStarter = Callable[[Device], AttackResult]
+# Runs right before a due attack; False: the village is not shown, the attack waits.
+BeforeAttack = Callable[[TickContext, int], bool]
 
 
 def storages_full(resources: Resources, cfg: FarmConfig) -> bool | None:
@@ -83,8 +89,10 @@ class Farm:
         village: Handler,
         start_attack: AttackStarter,
         classifier: ScreenClassifier,
+        before_attack: BeforeAttack | None = None,
     ) -> None:
         self._cfg = cfg
+        self._before_attack = before_attack
         self._settle_s = settle_s
         self._village = village
         self._start_attack = start_attack
@@ -112,6 +120,10 @@ class Farm:
             self._waiting = why
             return
         self._waiting = None
+        left = self._cfg.max_attacks - len(self.started)
+        if self._before_attack is not None and not self._before_attack(ctx, left):
+            log.info(format_event("farm_wait", why="before_attack"))
+            return
         self._attack(ctx)
 
     def _not_now(self, ctx: TickContext) -> str | None:
@@ -233,6 +245,7 @@ def make_farm(
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
     templates_dir=None,
+    before_attack: BeforeAttack | None = None,
 ) -> Callable[[Handler], Handler]:
     """For ``build_registry``: wraps the village handler into a ``Farm``. Every layout file
     of an attack is loaded and checked here, before the run starts."""
@@ -265,7 +278,9 @@ def make_farm(
         return attack.run(None, decide)
 
     def wrap(village: Handler) -> Handler:
-        farm = Farm(config.farm, config.village.settle_s, village, start_attack, classifier)
+        farm = Farm(
+            config.farm, config.village.settle_s, village, start_attack, classifier, before_attack
+        )
         return farm.handle
 
     return wrap

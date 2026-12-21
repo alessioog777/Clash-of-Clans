@@ -1,0 +1,53 @@
+# Magic items from the backpack and event treats from the treat box: `cocbot items` and
+# `cocbot run --items` (src/cocbot/items_run.py). An [items] table in config/local.toml is
+# merged over this one key by key. Never gems, never "Sell", never the shop or "Free!".
+[items]
+# Off by default: `cocbot run --items` does nothing until this is true.
+enabled = false
+# Open the backpack, tap the item, check its dialog (title, green "Use"), log
+# "would use", close everything - "Use" is never tapped. Treats: open the box, read the
+# cards, log, close.
+dry_run = true
+# At least this long between two looks into the backpack from the village (seconds).
+interval_s = 1800
+# Items and treats used per run (a dry run counts too).
+max_uses_per_run = 4
+
+# Power Potion (troops, spells, sieges at max level for 1 h): only right before an
+# attack, when the run may still make at least this many attacks, and not while one the
+# bot used is still running.
+power_potion = true
+power_min_attacks_left = 3
+# Hero Potion (heroes and pets at max level for 1 h): as the power potion. Off: it only
+# helps while a hero is upgrading, which the bot does not read in the village.
+hero_potion = false
+# Builder Potion (builders 10x for 1 h): only when the village counter shows no free
+# builder (a free builder would waste part of it) and at least builder_min_long builders
+# have more than builder_min_hours_left hours left. The bot cannot read the builders'
+# times yet: with builder_use_without_times = false it never uses one; true trusts
+# "all builders busy" alone (needs at least builder_min_long builders in all).
+builder_potion = true
+builder_min_long = 3
+builder_min_hours_left = 8
+builder_use_without_times = false
+# Research Potion (lab 24x for 1 h): needs the lab busy with a long research. The bot
+# cannot read the lab's time: kept off, it would never be used anyway.
+research_potion = false
+research_min_hours_left = 8
+# Resource Potion (collectors boosted for 1 d): at TH12 the collectors are a small part
+# of the income and the bot collects only now and then. Off.
+resource_potion = false
+
+# Event treats (the box left of the backpack): a usable card of a kind in loot_treats
+# is used right before an attack when no card of that kind is active, and at any time
+# when it expires in less than treat_expire_hours. Cards of other kinds are only logged.
+treats = true
+loot_treats = ["cake"]
+treat_expire_hours = 2.0
+# At least this long between two looks into the box (seconds).
+treat_check_interval_s = 1800
+
+# Book of Building, Hammer of Building, Wall Ring: their dialog has no "Use" (they are
+# used from a building's or a wall's window, never captured). Only logged as
+# "would use X on Y" when the backpack is open.
+log_target_items = true
