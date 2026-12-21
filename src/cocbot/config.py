@@ -10,6 +10,7 @@ from cocbot.errors import ConfigError
 from cocbot.farm_config import FarmConfig, parse_farm
 from cocbot.geometry import Size
 from cocbot.upgrade_config import UpgradeConfig, parse_upgrade
+from cocbot.watchdog_config import WatchdogConfig, parse_watchdog
 
 _NAME_RE = re.compile(r"[A-Za-z0-9_-]{1,32}")
 _SERIAL_RE = re.compile(r"emulator-\d{4,5}|127\.0\.0\.1:\d{4,5}")
@@ -74,18 +75,6 @@ class SupervisorConfig:
     tick_interval_s: float
     tap_cooldown_s: float
     lock_poll_s: float
-
-
-@dataclass(frozen=True)
-class WatchdogConfig:
-    unknown_screen_s: float
-    frozen_s: float
-    not_foreground_s: float
-    device_lost_s: float
-    max_game_restarts: int
-    max_emulator_restarts: int
-    healthy_reset_s: float
-    stuck_screen_s: float
 
 
 @dataclass(frozen=True)
@@ -342,22 +331,6 @@ def _parse_supervisor(section: _Section) -> SupervisorConfig:
     )
 
 
-def _parse_watchdog(section: _Section) -> WatchdogConfig:
-    def seconds(key: str) -> float:
-        return section.number(key, 0, 86400, low_open=True)
-
-    return WatchdogConfig(
-        unknown_screen_s=seconds("unknown_screen_s"),
-        frozen_s=seconds("frozen_s"),
-        not_foreground_s=seconds("not_foreground_s"),
-        device_lost_s=seconds("device_lost_s"),
-        max_game_restarts=section.integer("max_game_restarts", 0, 20),
-        max_emulator_restarts=section.integer("max_emulator_restarts", 0, 10),
-        healthy_reset_s=seconds("healthy_reset_s"),
-        stuck_screen_s=seconds("stuck_screen_s"),
-    )
-
-
 def _parse_vision(section: _Section) -> VisionConfig:
     return VisionConfig(
         screens_file=section.path("screens_file"),
@@ -441,7 +414,7 @@ def parse_config(data: Mapping[str, object], root: Path) -> Config:
         capture=_parse_capture(section("capture")),
         game=_parse_game(section("game")),
         supervisor=_parse_supervisor(section("supervisor")),
-        watchdog=_parse_watchdog(section("watchdog")),
+        watchdog=parse_watchdog(section("watchdog")),
         vision=_parse_vision(section("vision")),
         village=_parse_village(section("village")),
         scout=_parse_scout(section("scout")),

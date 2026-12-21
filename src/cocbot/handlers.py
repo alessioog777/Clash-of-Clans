@@ -152,6 +152,7 @@ def make_dialog_tap_handler(screen: Screen, limiter: TapLimiter) -> Handler:
             )
             return
         ctx.device.tap(tap)
+        ctx.state.note_dialog_tap(ctx.now)  # a dialog that stays gets the game restarted
         if sends_input(ctx.device):
             log.info(format_event("dialog_tap", screen=screen.value, x=tap.x, y=tap.y))
 
