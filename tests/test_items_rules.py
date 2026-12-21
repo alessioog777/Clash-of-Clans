@@ -38,7 +38,7 @@ def test_an_unknown_key_or_treat_is_refused(tmp_path):
 
 
 def test_the_power_potion_only_right_before_an_attack_session():
-    facts = Facts(now=0.0, about_to_attack=True, attacks_left=5)
+    facts = Facts(now=0.0, about_to_attack=True, attacks_left=5, last_attack_done=True)
     assert potion_decision(ON, "power_potion", facts, {}).use is True
     village = replace(facts, about_to_attack=False)
     assert potion_decision(ON, "power_potion", village, {}).use is False
@@ -84,11 +84,28 @@ def test_items_without_a_rule_are_never_used():
 
 
 def test_a_loot_treat_before_an_attack_unless_one_is_active():
-    facts = Facts(now=0.0, about_to_attack=True)
+    facts = Facts(now=0.0, about_to_attack=True, last_attack_done=True)
     assert treat_decision(ON, cake(), [cake()], facts).use is True
     active = [cake(562, usable=False), cake()]
     assert treat_decision(ON, cake(), active, facts).why == "a cake is still active"
     assert treat_decision(ON, cake(), [cake()], replace(facts, about_to_attack=False)).use is False
+    first = treat_decision(ON, cake(), [cake()], replace(facts, last_attack_done=False))
+    assert first.use is False and "not done" in first.why
+
+
+def test_no_attack_potion_before_an_attack_that_may_not_happen():
+    facts = Facts(now=0.0, about_to_attack=True, attacks_left=10, within_hour=4)
+    for item in ("power_potion", "hero_potion"):
+        refused = potion_decision(ON, item, facts, {})
+        assert refused.use is False and "not done" in refused.why
+        assert potion_decision(ON, item, replace(facts, last_attack_done=True), {}).use is True
+
+
+def test_no_power_potion_when_too_few_attacks_fit_into_its_hour():
+    facts = Facts(now=0.0, about_to_attack=True, attacks_left=10, last_attack_done=True)
+    few = potion_decision(ON, "power_potion", replace(facts, within_hour=2), {})
+    assert few.use is False and "within the hour" in few.why
+    assert potion_decision(ON, "power_potion", replace(facts, within_hour=3), {}).use is True
 
 
 def test_a_loot_treat_that_expires_soon_is_used_anyway():
@@ -101,7 +118,7 @@ def test_a_loot_treat_that_expires_soon_is_used_anyway():
 def test_other_treats_are_never_used():
     cupcake = TreatCard(805, True, "cupcake", 10, Point(836, 533))
     unknown = TreatCard(805, True, None, 10, Point(836, 533))
-    facts = Facts(now=0.0, about_to_attack=True)
+    facts = Facts(now=0.0, about_to_attack=True, last_attack_done=True)
     assert treat_decision(ON, cupcake, [cupcake], facts).use is False
     assert treat_decision(ON, unknown, [unknown], facts).use is False
     assert treat_decision(replace(ON, treats=False), cake(), [cake()], facts).use is False
@@ -109,6 +126,7 @@ def test_other_treats_are_never_used():
 
 def test_the_soonest_expiring_loot_treat_is_chosen():
     late, early = cake(682, 1312), cake(805, 300)
-    chosen, lines = choose_treat(ON, [late, early], Facts(now=0.0, about_to_attack=True))
+    facts = Facts(now=0.0, about_to_attack=True, last_attack_done=True)
+    chosen, lines = choose_treat(ON, [late, early], facts)
     assert chosen == early
     assert lines[0].startswith("cake at x=805 expires=300: use")

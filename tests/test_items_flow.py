@@ -19,7 +19,7 @@ class Clock:
         return self.now
 
 
-def flow(game, *, dry_run=False, dumps=None, on_bag=None, device=None):
+def flow(game, *, dry_run=False, dumps=None, on_bag=None, device=None, before_use=None):
     clock = Clock()
     return ItemsFlow(
         device or game,
@@ -29,6 +29,7 @@ def flow(game, *, dry_run=False, dumps=None, on_bag=None, device=None):
         sleep=clock.sleep,
         clock=clock,
         on_bag=on_bag,
+        before_use=before_use,
     )
 
 
@@ -94,8 +95,30 @@ def test_an_unknown_screen_after_use_is_dumped_and_nothing_tapped():
 def test_nothing_is_tapped_away_from_the_village():
     game = FakeItemsGame(state="bag")
     result = flow(game).use_item("power_potion")
-    assert result.status is ItemsStatus.NOT_HOME
+    assert result.status is ItemsStatus.NOT_READY
     assert game.taps == []
+
+
+def test_the_potion_is_logged_right_before_use():
+    game = FakeItemsGame()
+    seen = []
+    result = flow(game, before_use=lambda item: seen.append((item, list(game.taps)))).use_item(
+        "power_potion"
+    )
+    assert result.status is ItemsStatus.USED
+    assert seen == [("power_potion", [Point(1013, 707), Point(155, 290)])]
+
+
+def test_no_use_when_the_potion_log_cannot_be_written():
+    def refuse(item):
+        raise OSError("disk full")
+
+    game = FakeItemsGame()
+    result = flow(game, before_use=refuse).use_item("power_potion")
+    assert result.status is ItemsStatus.UNKNOWN and "disk full" in result.reason
+    assert result.taps == ["bag_open", "item_slot", "dialog_x", "bag_x"]
+    assert Point(795, 570) not in game.taps
+    assert game.state == "village"
 
 
 def test_an_item_the_backpack_does_not_show_is_not_tapped():

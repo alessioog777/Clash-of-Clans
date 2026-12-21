@@ -6,8 +6,10 @@ does nothing until ``[items] enabled = true``).
 ``cocbot items`` ignores ``enabled`` and obeys ``[items] dry_run`` (default true: every
 dialog is checked, "Use" is never tapped). ``--dry-run`` sends nothing at all: every
 call logs its first tap and ends. ``--before-attack`` decides as right before an attack
-(power potion, loot treats); ``--look`` opens the backpack only to log the items with a
-target ("would use X on Y").
+that will happen (power potion, loot treats: the caller vouches for the army, as a done
+attack does in ``cocbot run``); ``--look`` opens the backpack only to log the items with
+a target ("would use X on Y"). The potion log (``items_state``) is shared with
+``cocbot run``: a potion either of them used less than its time ago is not used again.
 """
 
 import argparse
@@ -28,6 +30,7 @@ from cocbot.items_flow import GOES_ON, ItemsResult
 from cocbot.items_layout import WITH_ICON
 from cocbot.items_rules import ATTACK_POTIONS, VILLAGE_POTIONS, Facts, choose_treat, potion_decision
 from cocbot.items_run import ItemsScheduler, make_flow_factory, make_items
+from cocbot.items_state import potion_log
 from cocbot.items_vision import (
     bag_shown,
     dialog_shown,
@@ -111,7 +114,8 @@ def describe(frame: Frame, cfg: ItemsConfig) -> list[str]:
     cards = read_bar(frame)
     if cards is not None:
         for attack in (False, True):
-            _, decisions = choose_treat(cfg, cards, Facts(now=0.0, about_to_attack=attack))
+            facts = Facts(now=0.0, about_to_attack=attack, last_attack_done=attack)
+            _, decisions = choose_treat(cfg, cards, facts)
             lines.append(f"treats ({'before an attack' if attack else 'village'}):")
             lines += [f"  {line}" for line in decisions]
         lines += [
@@ -155,7 +159,10 @@ def cmd_items(
         print("\n".join(read_files(args.read, config, cfg)))
         return 0
     dump = dump_saver(config.capture.dir)
-    factory = make_flow_factory(config, classifier, cfg, sleep=sleep, clock=clock, dump=dump)
+    used = potion_log(config.logging.dir)
+    factory = make_flow_factory(
+        config, classifier, cfg, sleep=sleep, clock=clock, dump=dump, potions=used
+    )
     results: list[ItemsResult] = []
     with locked("using items"):
         device = connect()
@@ -169,10 +176,11 @@ def cmd_items(
                 now=clock(),
                 builders=read_fraction(frame, BUILDER_STRIP),
                 about_to_attack=args.before_attack,
+                last_attack_done=args.before_attack,
             )
             potions = ATTACK_POTIONS if args.before_attack else VILLAGE_POTIONS
             for item in potions:
-                decision = potion_decision(cfg, item, facts, {})
+                decision = potion_decision(cfg, item, facts, used.used_at(facts.now))
                 print(f"{item}: {'use' if decision.use else 'keep'} ({decision.why})")
                 if decision.use:
                     results.append(factory(device).use_item(item))  # type: ignore[arg-type]

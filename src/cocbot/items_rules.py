@@ -1,9 +1,16 @@
 """When a magic item or an event treat is used. Pure: facts in, decisions out.
 
-The rules never waste an item: a builder potion with a free builder, a power potion for
-the last attack of a run or while one is still running, a second loot treat while one
-of its kind is active (unless the unused one expires soon anyway) are all refused. A
-fact the bot cannot read (the builders' and the lab's times) refuses the item.
+The rules try not to waste an item: a builder potion with a free builder, a power potion
+for the last attacks of a run, when fewer attacks than ``power_min_attacks_left`` can
+start within its hour, or while one is still running, a second loot treat while one of
+its kind is active (unless the unused one expires soon anyway) are all refused. A fact
+the bot cannot read (the builders' and the lab's times) refuses the item.
+
+Whether an attack will really happen is not known before it (the army is not read in
+the village): attack potions and loot treats are only used when the last attack of the
+run was ``done``, so never for the first attack of a run nor after a skipped, aborted or
+targetless one. "Still running" comes from ``used_at``, which ``items_state.PotionLog``
+keeps across runs; it knows only the potions the bot used itself.
 """
 
 from collections.abc import Sequence
@@ -39,6 +46,10 @@ class Facts:
     # Right before an attack, and how many the run may still make (None: no limit known).
     about_to_attack: bool = False
     attacks_left: int | None = None
+    # How many of them can start within the next hour at most (None: not known).
+    within_hour: int | None = None
+    # The last attack of the run was done: the next one will most likely happen too.
+    last_attack_done: bool = False
 
 
 @dataclass(frozen=True)
@@ -85,11 +96,16 @@ def potion_decision(
 def _attack_potion(cfg: ItemsConfig, facts: Facts) -> Decision:
     if not facts.about_to_attack:
         return Decision(False, "only right before an attack")
-    if facts.attacks_left is not None and facts.attacks_left < cfg.power_min_attacks_left:
+    if not facts.last_attack_done:
+        return Decision(False, "the last attack of this run was not done")
+    least = cfg.power_min_attacks_left
+    if facts.attacks_left is not None and facts.attacks_left < least:
+        return Decision(False, f"only {facts.attacks_left} attack(s) left (< {least})")
+    if facts.within_hour is not None and facts.within_hour < least:
         return Decision(
-            False, f"only {facts.attacks_left} attack(s) left (< {cfg.power_min_attacks_left})"
+            False, f"only {facts.within_hour} attack(s) can start within the hour (< {least})"
         )
-    return Decision(True, "an attack session starts")
+    return Decision(True, "an attack session goes on")
 
 
 def _builder_potion(cfg: ItemsConfig, facts: Facts) -> Decision:
@@ -129,6 +145,8 @@ def treat_decision(
         return Decision(True, f"expires in {card.expires_min} min")
     if not facts.about_to_attack:
         return Decision(False, "only right before an attack (or when it expires soon)")
+    if not facts.last_attack_done:
+        return Decision(False, "the last attack of this run was not done")
     if any(not other.usable and other.kind == card.kind for other in cards):
         return Decision(False, f"a {card.kind} is still active")
     return Decision(True, "an attack starts")

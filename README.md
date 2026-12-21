@@ -433,12 +433,17 @@ Off and dry by default (`config/items.toml`: `enabled = false`, `dry_run = true`
 gems, never "Sell", never the shop or "Free!". The backpack (right of the treat box)
 shows the items; only those whose dialog has a green "Use" are ever used: Power, Hero,
 Builder, Research and Resource Potion. Rules (`src/cocbot/items_rules.py`): the power
-potion right before an attack while the run may make `power_min_attacks_left` more and
-none used by the bot runs; the builder potion only with no free builder on the village
+potion right before an attack, only after a `done` attack of the same run (never for
+the first one, nor after a skipped, aborted or targetless one: the army is not read in the
+village), while the run may make `power_min_attacks_left` more and `[farm]` lets as many
+start within the hour, and while none used by the bot runs. The bot writes every potion
+it uses to `logs/items_used.json` right before "Use" (kept across runs, shared by
+`cocbot items`; unreadable: every potion counts as just used); the builder potion only with no free builder on the village
 counter and `builder_min_long` builders with more than `builder_min_hours_left` hours left
 (the times are not read yet: never, unless `builder_use_without_times = true`); the
 research potion needs the lab's time (not read: never); hero and resource potion off.
-A loot treat (the cake) is used right before an attack when no cake is active, and at any
+A loot treat (the cake) is used right before an attack (after a done one, as the power
+potion) when no cake is active, and at any
 time when it expires within `treat_expire_hours`; other treats are only logged. Book and
 Hammer of Building and the Wall Ring are only logged ("would use X on Y"): their target
 window was never captured. Every tap goes through `items_tap.ItemsTapper` (bands per tap
@@ -454,9 +459,10 @@ cocbot run --items [--attack]
 `--before-attack` decides as right before an attack, `--look` opens the backpack only to
 log what it holds, `--read` prints what the readers see on saved frames. In
 `cocbot run --items --attack` the farm calls the items right before each due attack and
-waits a tick when they did not end on the village. Log events: `items_wait`, `items_rule`,
+waits a tick when they did not end on the village; a call that finds the village not
+ready taps nothing and is tried again later (5 in a row stop items). Log events: `items_wait`, `items_rule`,
 `items_tap`, `items_treat`, `items_would_use`, `items_result`, `items_dump`,
-`items_stopped`.
+`items_stopped`, `items_log`.
 
 ## Setup
 

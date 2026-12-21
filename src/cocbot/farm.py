@@ -31,14 +31,17 @@ locked Windows session interrupts (``SessionLocked``) counts as started but does
 farming: the supervisor waits for the unlock and looks at the screen afresh.
 
 ``before_attack`` (``cocbot run --items``: ``items_run.ItemsScheduler.before_attack``)
-runs right before an attack that is due, with the number of attacks the run may still
-make; when it returns False (the village is not shown after it) the attack waits.
+runs right before an attack that is due, with an ``Outlook``: how many attacks the run
+may still make, how many of them can start within the next hour at most, and whether the
+last attack of this run was ``done`` (the army was there and an attack really happened);
+when it returns False (the village is not shown after it) the attack waits.
 """
 
 import logging
+import math
 import time
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from cocbot.attack import Attack, AttackResult, AttackStatus, require_attack_screens
 from cocbot.config import Config
@@ -63,8 +66,23 @@ MAX_FREE_ABORTS = len(FREE_ABORT_WAITS_S) + 1
 
 # Makes one attack on a device: ``cocbot run`` builds an ``attack.Attack`` for it.
 AttackStarter = Callable[[Device], AttackResult]
+
+
+@dataclass(frozen=True)
+class Outlook:
+    """What the farm knows right before a due attack."""
+
+    # Attacks the run may still make (this one included).
+    attacks_left: int
+    # At most this many of them can start within the next hour ([farm] limits only: a
+    # full storage or a backoff can make it fewer).
+    within_hour: int
+    # The last attack of this run ended ``done``; False for the first one of a run.
+    last_done: bool
+
+
 # Runs right before a due attack; False: the village is not shown, the attack waits.
-BeforeAttack = Callable[[TickContext, int], bool]
+BeforeAttack = Callable[[TickContext, Outlook], bool]
 
 
 def storages_full(resources: Resources, cfg: FarmConfig) -> bool | None:
@@ -120,11 +138,24 @@ class Farm:
             self._waiting = why
             return
         self._waiting = None
-        left = self._cfg.max_attacks - len(self.started)
-        if self._before_attack is not None and not self._before_attack(ctx, left):
+        if self._before_attack is not None and not self._before_attack(ctx, self.outlook()):
             log.info(format_event("farm_wait", why="before_attack"))
             return
         self._attack(ctx)
+
+    def outlook(self) -> Outlook:
+        cfg = self._cfg
+        left = cfg.max_attacks - len(self.started)
+        # Starts at 0, interval, 2 * interval, ... before the hour is over.
+        by_interval = math.ceil(HOUR_S / cfg.min_interval_s) if cfg.min_interval_s > 0 else left
+        within = min(left, cfg.max_attacks_per_hour, by_interval)
+        # An attack interrupted by a locked session has no result: it does not count.
+        last_done = (
+            bool(self.results)
+            and len(self.results) == len(self.started)
+            and self.results[-1].status is AttackStatus.DONE
+        )
+        return Outlook(left, within, last_done)
 
     def _not_now(self, ctx: TickContext) -> str | None:
         """Why no attack starts in this tick; None when one is due."""

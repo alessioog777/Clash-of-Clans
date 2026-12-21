@@ -2,7 +2,8 @@
 
 Item (``use_item``):
 
-I1  a fresh frame shows the village, its backpack and box buttons, nothing open;
+I1  a fresh frame shows the village, its backpack and box buttons, nothing open (else
+    ``not_ready``: nothing was tapped, the caller may try again later);
 I2  tap the backpack; two fresh frames show "Magic Items" (no dialog);
 I3  the item's icon is found in exactly one slot (else: close, ``not_found``); a fresh
     frame finds it at the same place; tap it;
@@ -10,7 +11,8 @@ I4  two fresh frames show a dialog whose title is the item's (else: dialog X, cl
     ``wrong_title``) and the green "Use" (else: close, ``no_use``). "Sell" is never
     tapped: the tapper refuses every point on it;
 I5  ``dry_run``: log, dialog X, backpack X (``dry_run``). Else a fresh frame shows the
-    same title and "Use" again; tap "Use";
+    same title and "Use" again; ``before_use`` notes the item (the potion log; when that
+    fails: dialog X, close, ``unknown``); tap "Use";
 I6  two fresh frames show the backpack without a dialog: used. Anything else (a confirm
     dialog, the same dialog still open, an unknown screen) is dumped and closed by the X
     of a dialog or of the backpack seen right there, nothing else (``unknown``);
@@ -70,6 +72,8 @@ class ItemsStatus(StrEnum):
     WRONG_TITLE = "wrong_title"
     UNKNOWN = "unknown"
     NOT_HOME = "not_home"
+    # The village with nothing open was not shown at the start: nothing was tapped.
+    NOT_READY = "not_ready"
 
 
 # Outcomes after which the routine goes on; any other stops it for the run.
@@ -106,6 +110,7 @@ class ItemsFlow:
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
         on_bag: Callable[[Frame], None] | None = None,
+        before_use: Callable[[str], None] | None = None,
         timeout_s: float = TIMEOUT_S,
         poll_s: float = POLL_S,
     ) -> None:
@@ -116,6 +121,7 @@ class ItemsFlow:
         self._sleep = sleep
         self._clock = clock
         self._on_bag = on_bag
+        self._before_use = before_use
         self._timeout_s = timeout_s
         self._poll_s = poll_s
         self.tapper = ItemsTapper(device, sleep)
@@ -170,7 +176,7 @@ class ItemsFlow:
     def _start(self) -> None:
         frame = self._device.screenshot()
         if not self._home(frame):
-            raise _Done(ItemsStatus.NOT_HOME, "the village with nothing open is not shown")
+            raise _Done(ItemsStatus.NOT_READY, "the village with nothing open is not shown")
 
     def _close_bag(self, status: ItemsStatus, why: str) -> _Done:
         frame = self._device.screenshot()
@@ -227,6 +233,12 @@ class ItemsFlow:
         frame = self._device.screenshot()
         if dialog_title(frame) != item or use_button(frame) is None:
             raise self._bail(frame, ItemsStatus.UNKNOWN, "the dialog changed before Use")
+        if self._before_use is not None:
+            try:
+                self._before_use(item)
+            except OSError as exc:
+                why = f"the potion log was not written: {exc}"
+                raise self._close_dialog(ItemsStatus.UNKNOWN, why) from exc
         self.tapper.tap("item_use", USE_POINT)
         frame, ok = self._await(bag_shown)
         if not ok:

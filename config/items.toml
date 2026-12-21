@@ -14,8 +14,10 @@ interval_s = 1800
 max_uses_per_run = 4
 
 # Power Potion (troops, spells, sieges at max level for 1 h): only right before an
-# attack, when the run may still make at least this many attacks, and not while one the
-# bot used is still running.
+# attack, when the last attack of the run was done (never for a run's first attack, nor
+# after a skipped, aborted or targetless one), when the run may still make at least this
+# many attacks and [farm] lets at least this many start within the hour, and not while
+# one the bot used is still running (logs/items_used.json, kept across runs).
 power_potion = true
 power_min_attacks_left = 3
 # Hero Potion (heroes and pets at max level for 1 h): as the power potion. Off: it only
@@ -39,8 +41,8 @@ research_min_hours_left = 8
 resource_potion = false
 
 # Event treats (the box left of the backpack): a usable card of a kind in loot_treats
-# is used right before an attack when no card of that kind is active, and at any time
-# when it expires in less than treat_expire_hours. Cards of other kinds are only logged.
+# is used right before an attack (after a done one, as the power potion) when no card of
+# that kind is active, and at any time when it expires in less than treat_expire_hours. Cards of other kinds are only logged.
 treats = true
 loot_treats = ["cake"]
 treat_expire_hours = 2.0
