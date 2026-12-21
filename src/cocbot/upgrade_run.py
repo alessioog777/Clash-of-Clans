@@ -39,11 +39,10 @@ the tick ends there (the next tick classifies and settles again before a wall ca
 it does when it sent nothing but found the game away from the village (the tick's frame
 is stale). When it sent nothing and offered nothing or skipped, the wall path runs in the
 same tick under its own rules: walls stay the sink. Its taps (``menu_*``) never count as
-wall upgrades or idle
-zooms, but a wall bought from the menu (``menu_walls``) does: it counts toward
-``max_upgrades`` and ``max_upgrades_per_hour``, and the menu may buy a wall only while
-they leave room. A screen other than the village after a menu call that sent input stops upgrading
-as after a wall call; a call that sent nothing does not look again. A menu call that a
+wall upgrades or idle zooms, and neither do walls bought from the menu: they have limits
+of their own (``walls_max_per_call``, ``walls_max_per_hour``, ``upgrade_menu_run``). A
+screen other than the village after a menu call that sent input stops upgrading as
+after a wall call; a call that sent nothing does not look again. A menu call that a
 locked session ends (``MenuLocked``) stops nothing; its confirm, if it went out, counts.
 A screen other than the village (or no frame) after a call, while the session is locked
 now, is the lock too: ``SessionLocked`` is raised, upgrading is not stopped and the
@@ -182,7 +181,6 @@ class Upgrader(WallBackoff):
             self._menu_waiting = why
             return False
         self._menu_waiting = None
-        self.menu.walls = self._wall_room(ctx)
         try:
             result = self.menu.step(ctx)
         except MenuLocked as exc:
@@ -203,20 +201,12 @@ class Upgrader(WallBackoff):
         return True
 
     def _menu_paid(self, ctx: TickContext, result: MenuResult) -> None:
-        if "menu_confirm" not in result.taps:
+        if not {"menu_confirm", "menu_ring_use"} & set(result.taps):
             return
-        if result.kind == "wall":
-            self.upgraded.append(ctx.now)
         self.free_builders = result.builders
         # Something was paid (or may have been): the counters are stale.
         ctx.state.resources = replace(ctx.state.resources, **dict.fromkeys(STORAGE_NAMES, None))
         ctx.state.resources_at = ctx.now
-
-    def _wall_room(self, ctx: TickContext) -> bool:
-        """The wall limits of the run and of the hour leave room for one more wall."""
-        cfg = self._cfg
-        hour = sum(1 for at in self.upgraded if ctx.now - at < HOUR_S)
-        return len(self.upgraded) < cfg.max_upgrades and hour < cfg.max_upgrades_per_hour
 
     def _at_village(self, ctx: TickContext, what: str) -> bool:
         """Whether a fresh frame shows the village; stops upgrading when not.

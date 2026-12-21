@@ -20,6 +20,18 @@ def test_the_defaults_are_off_and_only_decide(tmp_path, default_data):
     assert (cfg.town_hall, cfg.town_hall_max_price) == (False, 0)
     assert [cfg.reserve(name) for name in ("gold", "elixir", "dark_elixir")] == [0, 0, 0]
     assert cfg.priority_file == tmp_path / "config" / "upgrade_priority.toml"
+    assert (cfg.walls_first_when_full, cfg.use_wall_rings, cfg.walls) == (False, False, False)
+    assert (cfg.walls_until_fraction, cfg.walls_max_per_call, cfg.walls_max_per_hour) == (
+        0.5,
+        20,
+        60,
+    )
+
+
+def test_walls_first_alone_turns_the_menu_walls_on(tmp_path, default_data):
+    cfg = menu(tmp_path, default_data, walls_first_when_full=True)
+    assert cfg.walls and not cfg.menu_walls
+    assert menu(tmp_path, default_data, menu_walls=True).walls
 
 
 def test_the_reserves_are_per_resource(tmp_path, default_data):
@@ -46,6 +58,12 @@ def test_more_than_two_purchases_need_the_supervised_milestone(tmp_path, default
         ({"reserve_dark": -1}, "reserve_dark"),
         ({"enabled": 1}, "enabled"),
         ({"open": [1097, 584]}, "open"),
+        ({"walls_until_fraction": 1.5}, "walls_until_fraction"),
+        ({"walls_max_per_call": 0}, "walls_max_per_call"),
+        ({"walls_max_per_call": 51}, "walls_max_per_call"),
+        ({"walls_max_per_hour": 301}, "walls_max_per_hour"),
+        ({"use_wall_rings": "yes"}, "use_wall_rings"),
+        ({"walls_first_when_full": 1}, "walls_first_when_full"),
     ],
 )
 def test_wrong_settings_are_refused(tmp_path, default_data, changes, key):

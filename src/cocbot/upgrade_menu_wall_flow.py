@@ -47,7 +47,7 @@ def wall_cap(row: MenuRow) -> int:
     return price or 0
 
 
-def _selected_problem(frame: Frame, row: MenuRow) -> str:
+def selected_problem(frame: Frame, row: MenuRow) -> str:
     page = read_page(frame)
     if page is None:
         return "the menu is not read"
@@ -62,7 +62,41 @@ def bar_check(frame: Frame, row: MenuRow, pay: str) -> str:
     ``pay`` ("" when it does)."""
     assert row.badge is not None and row.price is not None
     why = bar_problem(read_wall_bar(frame), level=row.badge - 1, resource=pay, price=row.price)
-    return why or _selected_problem(frame, row)
+    return why or selected_problem(frame, row)
+
+
+def wait_bar(
+    tapper: MenuTapper,
+    check: Callable[[Frame], str],
+    *,
+    sleep: Callable[[float], None],
+    clock: Callable[[], float],
+    capture: Capture | None,
+    wait_s: float,
+) -> tuple[UpgradeStatus, str] | None:
+    """None once two looks in a row show the lit menu and ``check`` passes on both
+    within ``wait_s``; else the status and why the call ends."""
+    deadline = clock() + wait_s
+    passed, why = 0, "the menu is not lit"
+    while True:
+        frame = tapper.shot()
+        screen = tapper.screen(frame)
+        if screen is Screen.VILLAGE:
+            return UpgradeStatus.ABORTED, "the menu closed after the wall row tap"
+        if screen is not Screen.BUILDER_MENU:
+            log.warning(format_event("menu_wall_unexpected", screen=screen.value))
+            if capture is not None:
+                capture(frame, "menu_wall_unexpected")
+            return UpgradeStatus.STOP_SUPERVISED, f"after the wall row tap: {screen.value}"
+        why = check(frame) if is_builder_menu(frame) else "the menu is not lit"
+        passed = 0 if why else passed + 1
+        if passed >= 2:
+            return None
+        if clock() >= deadline:
+            if capture is not None:
+                capture(frame, "menu_wall_bar")
+            return UpgradeStatus.ABORTED, f"wall bar: {why}"
+        sleep(LOOK_S)
 
 
 def tap_wall_button(
@@ -78,30 +112,15 @@ def tap_wall_button(
     """None once the beige button was tapped; else the status and why the call ends."""
     if row.badge is None or row.price is None:
         return UpgradeStatus.ABORTED, "the wall row has no badge or price"
-    deadline = clock() + wait_s
-    passed, why = 0, "the menu is not lit"
-    while True:
-        frame = tapper.shot()
-        screen = tapper.screen(frame)
-        if screen is Screen.VILLAGE:
-            return UpgradeStatus.ABORTED, "the menu closed after the wall row tap"
-        if screen is not Screen.BUILDER_MENU:
-            log.warning(format_event("menu_wall_unexpected", screen=screen.value))
-            if capture is not None:
-                capture(frame, "menu_wall_unexpected")
-            return UpgradeStatus.STOP_SUPERVISED, f"after the wall row tap: {screen.value}"
-        why = bar_check(frame, row, pay) if is_builder_menu(frame) else "the menu is not lit"
-        passed = 0 if why else passed + 1
-        if passed >= 2:
-            break
-        if clock() >= deadline:
-            if capture is not None:
-                capture(frame, "menu_wall_bar")
-            return UpgradeStatus.ABORTED, f"wall bar: {why}"
-        sleep(LOOK_S)
+    ended = wait_bar(
+        tapper, lambda frame: bar_check(frame, row, pay),
+        sleep=sleep, clock=clock, capture=capture, wait_s=wait_s,
+    )  # fmt: skip
+    if ended is not None:
+        return ended
 
     def locate(frame: Frame) -> Point | None:
-        if _selected_problem(frame, row):
+        if selected_problem(frame, row):
             return None
         return wall_button(frame, level=row.badge - 1, resource=pay, price=row.price)
 

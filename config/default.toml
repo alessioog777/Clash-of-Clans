@@ -262,9 +262,22 @@ new_buildings = false
 new_free = false
 # Walls from the menu: only when no building or hero can be bought, the lowest wall level
 # first, paid from the fullest storage of [upgrade] resources (at least farm.full_fraction
-# full). The row selects a wall; its bar's beige button opens the wall dialog. Counts
-# toward max_upgrades / max_upgrades_per_hour like the wall points (which stay).
+# full). The row selects a wall; its bar's beige button opens the wall dialog.
 menu_walls = false
+# Walls first while a storage is full: when gold or elixir is at least farm.full_fraction
+# full, the menu buys wall rows before any building or hero (the cheapest wall row first,
+# paid from the fullest full storage; one free builder is needed) and goes on buying walls
+# in the same call until that storage is below walls_until_fraction or walls_max_per_call
+# walls were bought. Turns walls from the menu on by itself.
+walls_first_when_full = false
+walls_until_fraction = 0.5
+# Walls from the menu have limits of their own: they never count toward menu_max_total,
+# menu_max_per_hour, max_upgrades or max_upgrades_per_hour.
+walls_max_per_call = 20
+walls_max_per_hour = 60
+# Wall rings: when a wall's bar shows the blue ring button, one ring per wall on the
+# dearest wall row the town hall allows, before any gold or elixir is paid.
+use_wall_rings = false
 # The town hall, once, only when nothing but walls or busy rows is left; needs
 # `supervised = true` and a price ceiling (0 = never). Not built yet: switched off with a
 # warning.

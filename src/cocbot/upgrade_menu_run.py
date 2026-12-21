@@ -5,7 +5,8 @@ of its own beside the wall path (``upgrade_run.Upgrader``):
 
 - ``[upgrade.menu] enabled`` (off by default; ``make_menu_scheduler`` returns None then);
 - fewer than ``menu_max_total`` confirms in this run and ``menu_max_per_hour`` in the last
-  hour (a confirm counts, whether or not its payment was proven);
+  hour (a confirm counts, whether or not its payment was proven; walls never count);
+  at the limits a call still runs for walls alone while walls are due (below);
 - ``upgrade.min_interval_s`` since the last menu call;
 - after a list that offered nothing (or a ``decide_only`` decision) the menu waits
   ``menu_retry_s`` (an incomplete list: INCOMPLETE_RETRY_S), unless a storage now holds
@@ -19,11 +20,14 @@ that goes on starts that count again. Anything else (and a decision that disable
 menu) stops the menu path for the run (``menu_stopped``). The wall path is not stopped
 by it, unless the call met a shared danger (``MenuResult.danger``, ``upgrade_danger``).
 
-Walls from the menu (``menu_walls``, off by default) are chosen only when nothing else
-can be bought, paid from ``[upgrade] resources`` at least ``farm.full_fraction`` full, and
-only while the wall path's own limits (``max_upgrades``, ``max_upgrades_per_hour``) leave
-room (``walls``, set by the caller before each ``step``); ``upgrade_run`` counts a
-confirmed menu wall toward them as well.
+Walls from the menu (``menu_walls``, ``walls_first_when_full``; off by default) are paid
+from ``[upgrade] resources`` at least ``farm.full_fraction`` full and have limits of their
+own: each call may buy ``wall_budget`` walls (``walls_max_per_call`` with
+``walls_first_when_full``, else one), never more than ``walls_max_per_hour`` in a sliding
+hour (every confirm and ring use of a wall call counts). They count toward nothing else:
+not ``menu_max_total`` / ``menu_max_per_hour``, not the wall path's ``max_upgrades``.
+Walls are due while such a storage is full (``walls_due``): a storage that became full
+since the last call reopens the menu before ``menu_retry_s``.
 
 A locked Windows session (``SessionLocked``, ``MenuLocked``) is not a failure of the
 menu: the call ends, the menu is not stopped, the call does not count toward the
@@ -59,7 +63,7 @@ from cocbot.upgrade_menu_flow import MenuUpgrade
 from cocbot.upgrade_menu_home import MenuHome
 from cocbot.upgrade_menu_screens import read_builders, read_hud
 from cocbot.upgrade_menu_tap import MenuTapper
-from cocbot.upgrade_priority import PriorityChooser, UpgradeChooser, load_priority
+from cocbot.upgrade_priority import WALL_PAY, PriorityChooser, UpgradeChooser, load_priority
 from cocbot.upgrade_result import GOES_ON, MenuLocked, MenuResult, UpgradeStatus
 from cocbot.upgrade_tap import UpgradeTapper
 from cocbot.vision import ScreenClassifier
@@ -69,8 +73,9 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("cocbot.upgrade")
 
-# Starts one menu call on the device; the flag says whether a wall may be bought.
-MenuStarter = Callable[[Device, bool], MenuResult]
+# Starts one menu call on the device: the walls it may buy, whether a building may be.
+MenuStarter = Callable[[Device, int, bool], MenuResult]
+WallsDue = Callable[[TickContext], bool]
 Capture = Callable[[Frame, str], None]
 # Wait before an incomplete list is read again (a passing state, not a verdict).
 INCOMPLETE_RETRY_S = 900
@@ -99,10 +104,21 @@ def implemented(cfg: MenuConfig) -> MenuConfig:
 class MenuScheduler:
     """One instance lives for the whole run."""
 
-    def __init__(self, cfg: MenuConfig, start: MenuStarter, *, min_interval_s: float) -> None:
+    def __init__(
+        self,
+        cfg: MenuConfig,
+        start: MenuStarter,
+        *,
+        min_interval_s: float,
+        walls_due: WallsDue | None = None,
+    ) -> None:
         self._cfg = cfg
         self._start = start
         self._min_interval_s = min_interval_s
+        self._walls_due = walls_due or (lambda ctx: False)
+        # Every wall a call may have upgraded (one entry per confirm or ring use).
+        self.wall_buys: list[float] = []
+        self._due_at_call = False
         self.started: list[float] = []
         # Calls that sent the confirm, and those whose payment was proven.
         self.purchases: list[float] = []
@@ -113,28 +129,53 @@ class MenuScheduler:
         self.danger: str | None = None
         self._retry_at: float | None = None
         self._reopen: dict[str, int] = {}
-        # Whether a wall may be bought in the next step (the wall path's limits).
-        self.walls = True
         # Calls in a row aborted for free, and until when the next one waits for that.
         self.free_aborts = 0
         self.resume_at: float | None = None
 
     def not_now(self, ctx: TickContext) -> str | None:
         """Why the menu does not run in this tick (the common gates are the caller's)."""
-        cfg = self._cfg
         if self.stopped is not None:
             return "menu_stopped"
-        if len(self.purchases) >= cfg.menu_max_total:
-            return "menu_run_limit"
-        if sum(1 for at in self.purchases if ctx.now - at < HOUR_S) >= cfg.menu_max_per_hour:
-            return "menu_hour_limit"
+        limit = self._limit(ctx.now)
+        due = self.wall_budget(ctx.now) > 0 and self._walls_due(ctx)
+        if limit is not None and not due:
+            return limit
         if self.started and ctx.now - self.started[-1] < self._min_interval_s:
             return "menu_interval"
         if self.resume_at is not None and ctx.now < self.resume_at:
             return "menu_backoff"
+        newly_due = due and not self._due_at_call
         if self._retry_at is not None and ctx.now < self._retry_at and not self._reopened(ctx):
-            return "menu_retry"
+            return None if newly_due else "menu_retry"
         return None
+
+    def _limit(self, now: float) -> str | None:
+        """Why the menu's purchase limits leave no room for a building or hero."""
+        cfg = self._cfg
+        if len(self.purchases) >= cfg.menu_max_total:
+            return "menu_run_limit"
+        if sum(1 for at in self.purchases if now - at < HOUR_S) >= cfg.menu_max_per_hour:
+            return "menu_hour_limit"
+        return None
+
+    def wall_budget(self, now: float) -> int:
+        """The walls the next call may buy (0: none)."""
+        cfg = self._cfg
+        if not cfg.walls:
+            return 0
+        per_call = cfg.walls_max_per_call if cfg.walls_first_when_full else 1
+        hour = sum(1 for at in self.wall_buys if now - at < HOUR_S)
+        return max(0, min(per_call, cfg.walls_max_per_hour - hour))
+
+    def _count(self, now: float, result: MenuResult) -> None:
+        """A wall call's confirms and ring uses count as walls, any other confirm as a
+        purchase of the menu."""
+        walls = result.wall_inputs
+        if walls:
+            self.wall_buys.extend([now] * walls)
+        elif "menu_confirm" in result.taps:
+            self.purchases.append(now)
 
     def _reopened(self, ctx: TickContext) -> bool:
         """A storage now holds a price the last list found too expensive."""
@@ -146,9 +187,13 @@ class MenuScheduler:
 
     def step(self, ctx: TickContext) -> MenuResult:
         self.started.append(ctx.now)
-        log.info(format_event("menu_call", number=len(self.started)))
+        budget, buildings = self.wall_budget(ctx.now), self._limit(ctx.now) is None
+        self._due_at_call = budget > 0 and self._walls_due(ctx)
+        log.info(
+            format_event("menu_call", number=len(self.started), walls=budget, buildings=buildings)
+        )
         try:
-            result = self._start(ctx.device, self.walls)
+            result = self._start(ctx.device, budget, buildings)
         except SessionLocked as exc:
             self._interrupted(ctx, exc)
             raise
@@ -162,8 +207,7 @@ class MenuScheduler:
         self.results.append(result)
         if result.danger:
             self.danger = f"the menu call: {result.reason or '-'}"
-        if "menu_confirm" in result.taps:
-            self.purchases.append(ctx.now)
+        self._count(ctx.now, result)
         if result.status is UpgradeStatus.DONE:
             self.verified.append(ctx.now)
         self._retry_at, self._reopen = None, {}
@@ -202,7 +246,8 @@ class MenuScheduler:
         if isinstance(exc, MenuLocked):
             self.results.append(exc.result)
         if confirmed:
-            self.purchases.append(ctx.now)
+            assert isinstance(exc, MenuLocked)
+            self._count(ctx.now, exc.result)
         else:
             # Nothing was bought: the call is tried again after the unlock, not later.
             self.started.pop()
@@ -260,8 +305,9 @@ def make_menu_upgrade(
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
     capture: Capture | None = None,
-    walls: bool = True,
+    walls: int = 1,
     dump: MenuDump | None = None,
+    buildings: bool = True,
 ) -> MenuUpgrade:
     """One call of the menu routine on ``device`` (``menu``: ``implemented`` already)."""
     counters = files.village.counters
@@ -301,7 +347,24 @@ def make_menu_upgrade(
         capture=capture,
         walls=walls,
         dump=dump,
+        buildings=buildings,
     )
+
+
+def walls_due_for(config: Config) -> WallsDue:
+    """Walls are due while gold or elixir of ``[upgrade] resources`` is at least
+    ``farm.full_fraction`` full (by the counters of the tick)."""
+    names = [name for name in config.upgrade.resources if name in WALL_PAY]
+
+    def due(ctx: TickContext) -> bool:
+        for name in names:
+            value = getattr(ctx.state.resources, name, None)
+            capacity = config.farm.capacity(name)
+            if value is not None and capacity and value >= config.farm.full_fraction * capacity:
+                return True
+        return False
+
+    return due
 
 
 def make_menu_scheduler(
@@ -323,7 +386,7 @@ def make_menu_scheduler(
         log.info(format_event("menu_decide_only") + " - the menu is read, nothing is bought")
     dump = menu_dump_for(config.logging.dir)
 
-    def start(device: Device, walls: bool) -> MenuResult:
+    def start(device: Device, walls: int, buildings: bool) -> MenuResult:
         upgrade = make_menu_upgrade(
             config,
             classifier,
@@ -337,7 +400,10 @@ def make_menu_scheduler(
             capture=capture,
             walls=walls,
             dump=dump,
+            buildings=buildings,
         )
         return run_menu(upgrade, device)
 
-    return MenuScheduler(cfg, start, min_interval_s=config.upgrade.min_interval_s)
+    return MenuScheduler(
+        cfg, start, min_interval_s=config.upgrade.min_interval_s, walls_due=walls_due_for(config)
+    )
