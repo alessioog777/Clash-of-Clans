@@ -31,7 +31,7 @@ FRAME = Size(1200, 750)
 
 # Never tapped by this feature, whatever screen is shown (x, y, w, h).
 FORBIDDEN: Mapping[str, Region] = {
-    # The "Bauen" hammer button: the shop.
+    # The hammer button: the shop.
     "bauen_shop": Region(1060, 615, 140, 135),
     # The builder and apprentice counters right above it (open the builder list).
     "builder_counters": Region(1060, 555, 140, 65),

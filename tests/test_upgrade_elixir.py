@@ -116,8 +116,7 @@ def test_gold_is_spent_when_gold_is_fuller(cfg, logs):
 
 
 def test_on_the_live_bar_the_drop_pays_elixir_and_the_coin_gold():
-    frame = rig.home()
-    frames.put(frame, frames.data("upgrade/bar_live12.png"), frames.Point(280, 515))
+    frame = rig.put_bar(rig.home(), "bar_live12", frames.Point(280, 515))
     coin, drop, blue = find_bar_buttons(frame)
     assert (coin.eligible_for("gold"), coin.eligible_for("elixir")) == (True, False)
     assert (drop.eligible_for("gold"), drop.eligible_for("elixir")) == (False, True)
@@ -149,7 +148,7 @@ def test_a_wall_without_an_elixir_button_but_with_a_gold_one_stays_usable(cfg):
     assert cursor.dead == set()
 
 
-def test_a_wall_without_a_button_of_any_configured_resource_is_dead(cfg):
+def test_a_wall_without_a_button_of_any_configured_resource_is_dead_the_second_time(cfg):
     red = _red(rig.ELIXIR_BUTTON, rig.GOLD_BUTTON)
     game = rig.Game(gold=LESS_FULL, elixir=FULLER, frames={"selected": red})
     upgrade, result = run(cfg, game, wall="w1")
@@ -157,6 +156,9 @@ def test_a_wall_without_a_button_of_any_configured_resource_is_dead(cfg):
         UpgradeStatus.SKIPPED,
         "wall w1 showed no elixir button",
     )
+    assert upgrade.cursor.dead == set()
+    game = rig.Game(gold=LESS_FULL, elixir=FULLER, frames={"selected": red})
+    run(cfg, game, wall="w1", cursor=upgrade.cursor)
     assert upgrade.cursor.dead == {"w1"}
 
 
@@ -284,8 +286,9 @@ def test_the_parser_takes_a_forced_resource():
 
 
 def test_the_live_elixir_dialog_is_confirmed_for_elixir_only():
-    # Captured live on 17.12. (wall to level 13, 750 000 elixir): the shipped drop.
-    frame = rig.dialog(lower="dialog_lower_elixir")
+    # The price and drop of the live dialog of 17.12. (wall to level 13, 750 000 elixir;
+    # the shipped drop was cut from it) on the English dialog e08.
+    frame = rig.dialog(lower="dialog_lower_elixir_e08")
     elixir = dialog_verdict(frame, "elixir", cost_cap=1_000_000, storage=rig.CAPACITY)
     assert (elixir.ok, elixir.price) == (True, 750_000)
     assert dialog_verdict(frame, "gold", cost_cap=1_000_000, storage=rig.CAPACITY).reason == (

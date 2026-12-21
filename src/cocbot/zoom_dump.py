@@ -1,0 +1,55 @@
+"""Saving the views of a failed zoom-out proof, to see later why it failed.
+
+When ``attack_battle.Battle`` cannot prove that the enemy village is zoomed out, nothing
+is deployed and the battle is ended for free. The frames it compared (the view at rest
+after every wheel turn, or the last three looks of a view that did not come to rest) are
+written here, at half size, into one folder per failed proof under ``<logs>/zoom/``
+(gitignored: full frames show player names). At most ``MAX_PER_RUN`` folders per process.
+Saving never raises: a full disk costs a warning, not the battle.
+"""
+
+import logging
+from datetime import UTC, datetime
+from pathlib import Path
+
+import cv2
+
+from cocbot.attack_battle import ZoomDump
+from cocbot.geometry import Frame
+from cocbot.screencap import save_png
+from cocbot.supervisor import format_event
+
+log = logging.getLogger("cocbot.attack")
+
+SUBDIR = "zoom"
+SCALE = 0.5
+MAX_PER_RUN = 10
+
+
+def save_zoom_frames(frames: list[tuple[str, Frame]], directory: Path, now: datetime) -> list[Path]:
+    """Write ``frames`` at ``SCALE`` into ``<directory>/<UTC time>/``; the paths written.
+    Never raises."""
+    folder = directory / f"{now.astimezone(UTC):%Y%m%d-%H%M%S}"
+    paths: list[Path] = []
+    try:
+        for number, (label, frame) in enumerate(frames, start=1):
+            small = cv2.resize(frame, None, fx=SCALE, fy=SCALE, interpolation=cv2.INTER_AREA)
+            paths.append(save_png(small, folder, label, now, sequence=number))
+    except (OSError, ValueError, cv2.error) as exc:
+        log.warning(format_event("attack_zoom_frames_failed", error=" ".join(str(exc).split())))
+        return paths
+    log.info(format_event("attack_zoom_frames", count=len(paths), dir=str(folder)))
+    return paths
+
+
+def zoom_dump_for(logs_dir: Path, max_per_run: int = MAX_PER_RUN) -> ZoomDump:
+    """The ``Battle`` dump callback that saves into ``<logs_dir>/zoom/``."""
+    saved: list[int] = []
+
+    def dump(frames: list[tuple[str, Frame]]) -> None:
+        if len(saved) >= max_per_run or not frames:
+            return
+        saved.append(len(frames))
+        save_zoom_frames(frames, logs_dir / SUBDIR, datetime.now(UTC))
+
+    return dump

@@ -7,6 +7,7 @@ field.
 """
 
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 from typing import Protocol
 
@@ -82,10 +83,8 @@ def parse_upgrade(section: SectionReader) -> UpgradeConfig:
         raise UpgradeConfigError(str(exc)) from exc
 
 
-def wall_cost_cap(town_hall_level: int) -> int:
-    """The highest full (not discounted) wall upgrade cost of any wall level that a town
-    hall of ``town_hall_level`` allows, from the game data. A price above it is not a
-    wall's."""
+def _wall_levels(town_hall_level: int) -> list:
+    """The game data's wall levels that a town hall of ``town_hall_level`` allows."""
     from cocdata import load_buildings
 
     if type(town_hall_level) is not int or not 1 <= town_hall_level <= MAX_TOWN_HALL:
@@ -101,4 +100,18 @@ def wall_cost_cap(town_hall_level: int) -> int:
         raise UpgradeConfigError(
             f"upgrade.town_hall_level: the game data has no wall level for {town_hall_level}"
         )
-    return max(level.cost for level in levels)
+    return levels
+
+
+def wall_cost_cap(town_hall_level: int) -> int:
+    """The highest full (not discounted) wall upgrade cost of any wall level that a town
+    hall of ``town_hall_level`` allows, from the game data. A price above it is not a
+    wall's."""
+    return max(level.cost for level in _wall_levels(town_hall_level))
+
+
+@cache
+def max_wall_level(town_hall_level: int) -> int:
+    """The highest wall level a town hall of ``town_hall_level`` allows (TH12: 13): a wall
+    at it has no upgrade until the town hall is upgraded."""
+    return max(level.level for level in _wall_levels(town_hall_level))

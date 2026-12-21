@@ -39,6 +39,7 @@ from cocbot.state import GameState
 from cocbot.supervisor import Supervisor
 from cocbot.troops_cli import add_parsers as add_troops_parsers
 from cocbot.troops_cli import cmd_troops
+from cocbot.unknown_dump import unknown_dump_for
 from cocbot.upgrade_cli import add_parsers as add_upgrade_parsers
 from cocbot.upgrade_cli import cmd_upgrade
 from cocbot.upgrade_menu_close import StrayCloser
@@ -216,11 +217,15 @@ def _cmd_run(
         session = DryRunSession(session)
         log.info("dry run: taps, swipes and watchdog restarts are logged, not carried out")
 
+    lock_state = None
     if config.bot.backend == "window":
         # The window backend has one game object for the whole run: it is not tied to a
         # device connection.
         def game_factory(_device):
             return session.game
+
+        # Input is ignored while the Windows session is locked: the loop pauses then.
+        lock_state = session.lock_state
     else:
 
         def game_factory(device):
@@ -241,6 +246,8 @@ def _cmd_run(
         sleep=sleep,
         clock=clock,
         dry_run=args.dry_run,
+        unknown_dump=unknown_dump_for(config.capture.dir),
+        lock_state=lock_state,
     )
     try:
         supervisor.run(args.max_ticks)

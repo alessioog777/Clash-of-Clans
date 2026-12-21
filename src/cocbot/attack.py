@@ -17,14 +17,14 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from cocbot.attack_battle import Battle, PlanStopped, Report, TooFewTroops
+from cocbot.attack_battle import Battle, PlanStopped, Report, TooFewTroops, ZoomDump
 from cocbot.attack_home import WayHome
 from cocbot.attack_layout import AttackLayout
 from cocbot.attack_tap import AttackTapper, BarReader, TapRecord
 from cocbot.battle_result import BattleResult
 from cocbot.config import ScoutConfig
 from cocbot.device import Device, sends_input
-from cocbot.errors import BotError
+from cocbot.errors import BotError, SessionLocked, VisionError
 from cocbot.scout import Decision, Scout, ScoutedEnemy, ScoutResult, ScoutStatus, always_skip
 from cocbot.scout_layout import ScoutLayout
 from cocbot.state import Screen
@@ -33,6 +33,22 @@ from cocbot.troop_bar import read_troop_bar
 from cocbot.vision import ScreenClassifier
 
 log = logging.getLogger("cocbot.attack")
+
+# Screens no attack can do without: the battle once a troop is down (its red button reads
+# "Surrender") and the result screen with the way home. Without them every frame after the
+# first deploy is unknown: the attack would stop after one unit and lose the battle.
+ATTACK_NEEDS = (Screen.BATTLE_ACTIVE, Screen.BATTLE_RESULT)
+
+
+def require_attack_screens(classifier: ScreenClassifier) -> None:
+    """Refuse to attack while a screen of ``ATTACK_NEEDS`` has no definition."""
+    missing = [screen.value for screen in ATTACK_NEEDS if not classifier.defines(screen)]
+    if missing:
+        raise VisionError(
+            "attacking is refused: no screen definition for "
+            + ", ".join(missing)
+            + " (not captured in the English game yet)"
+        )
 
 
 class AttackStatus(StrEnum):
@@ -78,10 +94,13 @@ class Attack:
         read_bar: BarReader | None = None,
         on_enemy: Callable[[ScoutedEnemy], None] | None = None,
         min_troops: int = 0,
+        zoom_dump: ZoomDump | None = None,
     ) -> None:
         if type(min_troops) is not int or min_troops < 0:
             raise ValueError("min_troops must be a non-negative integer")
+        require_attack_screens(classifier)
         self._min_troops = min_troops
+        self._zoom_dump = zoom_dump
         self._layout = layout
         self._classifier = classifier
         self._device = device
@@ -127,7 +146,9 @@ class Attack:
                 scouted.left_on,
             )
             return self._end(result, tapper, home)
-        battle = Battle(tapper, self._layout, self._sleep, self._clock, self._min_troops)
+        battle = Battle(
+            tapper, self._layout, self._sleep, self._clock, self._min_troops, self._zoom_dump
+        )
         too_few = False
         result.report = battle.report
         try:
@@ -136,6 +157,8 @@ class Attack:
             except PlanStopped as stop:
                 result.reason = str(stop)
                 too_few = isinstance(stop, TooFewTroops)
+            except SessionLocked:
+                raise
             except BotError as exc:
                 # A device or vision error, or an input the tapper refused for good.
                 result.reason = " ".join(str(exc).split())
@@ -144,6 +167,11 @@ class Attack:
             if result.reason:
                 log.warning(format_event("attack_plan_stopped") + f" - {result.reason}")
             result.home, result.left_on = home.go()
+        except SessionLocked:
+            # Not even the way home can be sent while the session is locked: the
+            # supervisor waits for the unlock and then looks at the screen afresh.
+            log.warning(format_event("attack_interrupted", error="SessionLocked"))
+            raise
         except BaseException as exc:
             # Ctrl+C or a bug, in the battle or on the way home: the game is not left in
             # a battle for that.

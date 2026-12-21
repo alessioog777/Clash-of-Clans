@@ -210,7 +210,9 @@ def test_a_dialog_of_another_building_is_closed_without_the_confirm(cfg):
     assert DIALOG_X_POINT in game.taps
 
 
-def test_a_price_over_the_cost_cap_is_not_confirmed(cfg):
+def test_a_price_over_the_cost_cap_is_not_confirmed(cfg, monkeypatch):
+    # The bar's price is not read: the dialog's price is the one checked.
+    monkeypatch.setattr("cocbot.upgrade_tap.bar_price", lambda frame, centre: None)
     game = rig.Game()
     _, result = run(cfg, game, cost_cap=rig.PRICE - 1)
     # Gold is far above this cap: the call starts, the dialog's price is refused.
@@ -268,7 +270,7 @@ def test_a_passing_frame_on_the_bar_skips_without_killing_the_wall_point(cfg):
     assert again.status is UpgradeStatus.DONE
 
 
-def test_a_red_gold_price_gets_no_button_tap_the_wall_is_deselected_and_marked(cfg):
+def test_a_red_gold_price_gets_no_button_tap_the_wall_is_deselected_and_counted(cfg):
     def no_button():
         # Too little gold: the game writes the price of the gold button in red.
         frame = rig.selected()
@@ -277,11 +279,17 @@ def test_a_red_gold_price_gets_no_button_tap_the_wall_is_deselected_and_marked(c
 
     game = rig.Game(frames={"selected": no_button})
     upgrade, result = run(cfg, game, wall="w1")
-    assert (result.status, result.reason) == (
+    assert (result.status, result.reason, result.no_button) == (
         UpgradeStatus.SKIPPED,
         "wall w1 showed no gold button",
+        True,
     )
     assert game.taps == [rig.WALL_POINT, rig.DESELECT_POINT]
+    assert ("capture", "upgrade_no_button") in game.actions
+    assert (upgrade.cursor.dead, upgrade.cursor.no_buttons) == (set(), {"w1": 1})
+    game = rig.Game(frames={"selected": no_button})
+    _, again = run(cfg, game, wall="w1", cursor=upgrade.cursor)
+    assert again.no_button
     assert upgrade.cursor.dead == {"w1"}
 
 
@@ -392,7 +400,8 @@ def test_a_second_wall_after_a_dead_first_one_is_paid_and_deselected(window_conf
         rig.DESELECT_POINT,
     ]
     assert game.state == "home"
-    assert upgrade.cursor.dead == {"w1"}
+    assert upgrade.cursor.no_buttons == {"w1": 1}
+    assert result.no_button and "upgrade_button" in result.taps
 
 
 def test_the_payment_is_proved_with_the_real_gold_counter_reader(cfg, monkeypatch):
@@ -445,7 +454,7 @@ def test_a_wrong_drop_on_the_real_gold_counter_is_unverified(cfg):
 
 
 def test_a_wall_at_its_town_halls_last_level_is_skipped_and_not_tried_again(cfg):
-    maxed = {"dialog": lambda: rig.dialog(lower="dialog_lower_hall13")}
+    maxed = {"dialog": lambda: rig.dialog(lower="dialog_lower_hall13_en")}
     game = rig.Game(frames=maxed)
     upgrade, result = run(cfg, game)
     assert result.status is UpgradeStatus.SKIPPED

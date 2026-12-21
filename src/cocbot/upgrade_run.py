@@ -4,7 +4,7 @@
 the counters, collect) and then starts one ``upgrade.Upgrade`` call when one is due:
 
 - the village has been on screen for ``village.settle_s`` and no collect tap was sent in
-  this tick; upgrading was not stopped;
+  this tick; the wall path was not stopped (``upgrade_danger``: apart from the menu);
 - fewer than ``upgrade.max_upgrades`` upgrades in this run and ``max_upgrades_per_hour``
   in the last hour (an upgrade is a call that sent the confirm; skipped calls do not
   count), ``min_interval_s`` since the start of the last call;
@@ -19,6 +19,12 @@ forgets the storage counters (as a farm attack does); ``done`` and ``skipped`` g
 logged its first tap), anything else stops it with a warning (``upgrade_stopped``), and
 so do ``MAX_IDLE_ZOOMS`` skipped calls in a row that turned the wheel and tapped no wall
 (the zoomed-out view is not found, or a popup keeps coming between the turns).
+A call that a locked Windows session interrupts (``SessionLocked``) does not stop
+upgrading; it counts as started. So does a call that ends aborted, stuck or not_home
+while the session is locked now (a tap the game swallowed as Windows locked): it is
+raised as ``SessionLocked`` instead of stopping upgrading; ``unverified`` stands.
+Calls whose wall showed no button, walls at the town hall's last level and the menu's
+free builders after a purchase are counted in ``upgrade_backoff.WallBackoff``.
 With ``--attack`` too the composition is ``farm.wrap(upgrader.wrap(village))``: chores,
 upgrade, attack.
 
@@ -27,14 +33,20 @@ An ``upgrade_dialog`` the supervisor meets is closed through ``UpgradeTapper.dia
 
 With ``[upgrade.menu] enabled`` a menu call (``upgrade_menu_run.MenuScheduler``, its own
 limits and accounting) comes first in a tick, under the same common gates (village,
-settled, no collect tap, not stopped, town hall level set). When it sent any input, the
-tick ends there (the next tick classifies and settles again before a wall call); when it
-sent nothing and offered nothing or skipped, the wall path runs in the same tick under its
-own rules: walls stay the sink. Its taps (``menu_*``) never count as wall upgrades or idle
+settled, no collect tap, no shared stop, town hall level set). When it sent any input,
+the tick ends there (the next tick classifies and settles again before a wall call); so
+it does when it sent nothing but found the game away from the village (the tick's frame
+is stale). When it sent nothing and offered nothing or skipped, the wall path runs in the
+same tick under its own rules: walls stay the sink. Its taps (``menu_*``) never count as
+wall upgrades or idle
 zooms, but a wall bought from the menu (``menu_walls``) does: it counts toward
 ``max_upgrades`` and ``max_upgrades_per_hour``, and the menu may buy a wall only while
 they leave room. A screen other than the village after a menu call that sent input stops upgrading
-as after a wall call; a call that sent nothing does not look again.
+as after a wall call; a call that sent nothing does not look again. A menu call that a
+locked session ends (``MenuLocked``) stops nothing; its confirm, if it went out, counts.
+A screen other than the village (or no frame) after a call, while the session is locked
+now, is the lock too: ``SessionLocked`` is raised, upgrading is not stopped and the
+storage counters are forgotten.
 """
 
 import logging
@@ -45,18 +57,22 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from cocbot.config import Config
-from cocbot.device import Device
-from cocbot.errors import BotError, VisionError
+from cocbot.device import Device, session_locked
+from cocbot.errors import BotError, SessionLocked, VisionError
 from cocbot.farm import HOUR_S
 from cocbot.farm_config import STORAGE_NAMES
 from cocbot.geometry import Frame
 from cocbot.screencap import save_png
+from cocbot.silent_call import retry_later
 from cocbot.state import Screen
 from cocbot.supervisor import Handler, TickContext, format_event
 from cocbot.upgrade import GOES_ON, Upgrade, UpgradeResult, UpgradeStatus, WallCursor
+from cocbot.upgrade_backoff import WallBackoff
 from cocbot.upgrade_config import wall_cost_cap
+from cocbot.upgrade_danger import shared_danger
 from cocbot.upgrade_layout import UpgradeLayout, load_layout
-from cocbot.upgrade_menu_run import MenuScheduler, make_menu_scheduler
+from cocbot.upgrade_menu_run import KEPT_WHEN_LOCKED, MenuScheduler, make_menu_scheduler
+from cocbot.upgrade_result import MenuLocked, MenuResult
 from cocbot.upgrade_storage import storage_problem
 from cocbot.upgrade_vision import confirm_icon_exists
 from cocbot.village import VillageLayout, load_village_layout, read_resources
@@ -71,7 +87,7 @@ DialogCloser = Callable[[Device], bool]
 MAX_IDLE_ZOOMS = 3
 
 
-class Upgrader:
+class Upgrader(WallBackoff):
     """One instance lives for the whole run."""
 
     def __init__(
@@ -96,8 +112,11 @@ class Upgrader:
         self.upgraded: list[float] = []
         self.results: list[UpgradeResult] = []
         self.stopped: str | None = None
+        # A stop of the wall path that ends the menu too (``upgrade_danger``).
+        self.danger: str | None = None
         # Skipped calls in a row that turned the wheel and tapped no wall.
         self.idle_zooms = 0
+        self._init_backoff()
         self._waiting: str | None = None
         # The builder menu (None: off, the wall path exactly as without it).
         self.menu = menu
@@ -127,6 +146,8 @@ class Upgrader:
         why = self._common(ctx)
         if why is not None:
             return why
+        if self.stopped is not None:
+            return "stopped"
         assert self._cost_cap is not None
         cfg = self._cfg
         if len(self.upgraded) >= cfg.max_upgrades:
@@ -135,6 +156,8 @@ class Upgrader:
             return "hour_limit"
         if self.started and ctx.now - self.started[-1] < cfg.min_interval_s:
             return "interval"
+        if self.started and ctx.now - self.started[-1] < self.backoff_s():
+            return self.backoff_reason()
         return self._storage_wait(ctx)
 
     def _common(self, ctx: TickContext) -> str | None:
@@ -145,7 +168,7 @@ class Upgrader:
             return "settling"
         if ctx.state.last_collect_at == ctx.now:
             return "collected"
-        if self.stopped is not None:
+        if self.danger is not None or (self.menu is not None and self.menu.danger is not None):
             return "stopped"
         if self._cost_cap is None:
             return "town_hall_unset"
@@ -164,19 +187,34 @@ class Upgrader:
             return False
         self._menu_waiting = None
         self.menu.walls = self._wall_room(ctx)
-        result = self.menu.step(ctx)
-        if result.kind == "wall" and "menu_confirm" in result.taps:
-            self.upgraded.append(ctx.now)
-        if "menu_confirm" in result.taps:
-            # Something was paid (or may have been): the counters are stale.
-            ctx.state.resources = replace(ctx.state.resources, **dict.fromkeys(STORAGE_NAMES, None))
-            ctx.state.resources_at = ctx.now
+        try:
+            result = self.menu.step(ctx)
+        except MenuLocked as exc:
+            # The lock ended the call (the menu goes on after the unlock); a confirm that
+            # went out before it still counts.
+            self._menu_paid(ctx, exc.result)
+            raise
+        self._menu_paid(ctx, result)
         if not result.taps:
-            # No input sent: the tick's frame still holds, the walls may run on it.
-            return result.status not in (UpgradeStatus.NOTHING_ELIGIBLE, UpgradeStatus.SKIPPED)
+            # No input sent: the tick's frame still holds, the walls may run on it; not when
+            # the menu found the game away from the village (that frame is stale now).
+            done = (UpgradeStatus.NOTHING_ELIGIBLE, UpgradeStatus.SKIPPED)
+            return result.away or result.status not in done
         # Input was sent: the next tick classifies and settles again before any wall call.
-        self._at_village(ctx, "the menu call")
+        if not self._at_village(ctx, "the menu call") and self.menu.stopped is None:
+            # The menu's input left the village (a placement may be open): both stop.
+            self.menu.stop(f"after its call: {self.stopped}")
         return True
+
+    def _menu_paid(self, ctx: TickContext, result: MenuResult) -> None:
+        if "menu_confirm" not in result.taps:
+            return
+        if result.kind == "wall":
+            self.upgraded.append(ctx.now)
+        self.free_builders = result.builders
+        # Something was paid (or may have been): the counters are stale.
+        ctx.state.resources = replace(ctx.state.resources, **dict.fromkeys(STORAGE_NAMES, None))
+        ctx.state.resources_at = ctx.now
 
     def _wall_room(self, ctx: TickContext) -> bool:
         """The wall limits of the run and of the hour leave room for one more wall."""
@@ -185,16 +223,37 @@ class Upgrader:
         return len(self.upgraded) < cfg.max_upgrades and hour < cfg.max_upgrades_per_hour
 
     def _at_village(self, ctx: TickContext, what: str) -> bool:
-        """Whether a fresh frame shows the village; stops upgrading when not."""
+        """Whether a fresh frame shows the village; stops upgrading when not.
+        ``SessionLocked`` instead when the session is locked now (nothing stops)."""
         try:
             screen = self._classifier.classify(ctx.device.screenshot()).screen
+        except SessionLocked:
+            self._locked(ctx, f"the frame after {what}")
+            raise
         except BotError as exc:
-            self._stop(f"the village could not be verified: {' '.join(str(exc).split())}")
+            why = f"the village could not be verified: {' '.join(str(exc).split())}"
+            self._lock_check(ctx, why)
+            self._stop(why)
             return False
         if screen is not Screen.VILLAGE:
-            self._stop(f"the screen after {what} is {screen.value}, not the village")
+            why = f"the screen after {what} is {screen.value}, not the village"
+            self._lock_check(ctx, why)
+            self._stop(why)
             return False
         return True
+
+    def _lock_check(self, ctx: TickContext, why: str) -> None:
+        """Raise ``SessionLocked`` for a failure while the session is locked now (a tap
+        the game swallowed as Windows locked): upgrading goes on after the unlock."""
+        if session_locked(ctx.device):
+            self._locked(ctx, why)
+            raise SessionLocked(f"the Windows session is locked: {why}")
+
+    def _locked(self, ctx: TickContext, why: str) -> None:
+        # Whatever was spent before the lock, the counters are confirmed afresh.
+        ctx.state.resources = replace(ctx.state.resources, **dict.fromkeys(STORAGE_NAMES, None))
+        ctx.state.resources_at = ctx.now
+        log.warning(format_event("upgrade_interrupted", reason="session_locked", why=why))
 
     def _storage_wait(self, ctx: TickContext) -> str | None:
         """None when a configured resource is known, full and at least the cost cap;
@@ -224,8 +283,13 @@ class Upgrader:
         ctx.state.resources_at = ctx.now
         try:
             result = self._start(ctx.device)
+        except SessionLocked:
+            # Not a failure of upgrading: it goes on after the unlock.
+            log.warning(format_event("upgrade_interrupted", reason="session_locked"))
+            raise
         except BotError as exc:
             self._stop(f"the upgrade failed: {' '.join(str(exc).split())}")
+            self.danger = shared_danger(exc)
             raise
         except BaseException:
             self._stop("the upgrade was interrupted")
@@ -233,13 +297,24 @@ class Upgrader:
         self.results.append(result)
         if "confirm" in result.taps:
             self.upgraded.append(ctx.now)
+        kept = retry_later(result, ctx.device, self._classifier)
+        if kept is not None:
+            # Nothing was sent and the game is only away: the next tick classifies.
+            self.results[-1] = kept
+            return
         if result.status is UpgradeStatus.DRY_RUN:
             self.stopped = "dry run"
             log.info(format_event("upgrade_dry_run_done") + " - no more upgrades in this run")
             return
         if result.status not in GOES_ON:
-            self._stop(f"upgrade status {result.status.value}: {result.reason or '-'}")
+            why = f"upgrade status {result.status.value}: {result.reason or '-'}"
+            if result.status not in KEPT_WHEN_LOCKED:
+                self._lock_check(ctx, why)
+            self._stop(why)
             return
+        if not self._count_no_button(result):
+            return
+        self._count_maxed(result)
         if "wall" in result.taps:
             self.idle_zooms = 0
         elif "zoom" in result.taps:
@@ -258,6 +333,8 @@ class Upgrader:
             return
         try:
             closed = self._close_dialog(ctx.device)
+        except SessionLocked:
+            raise
         except BotError as exc:
             log.warning(format_event("upgrade_dialog_left", why=" ".join(str(exc).split())))
             return
@@ -332,8 +409,10 @@ def make_upgrade(
     cursor: WallCursor | None = None,
     wall: str | None = None,
     resource: str | None = None,
+    free_builders: int | None = None,
 ) -> Upgrade:
-    """One call of the routine (``resource``: forced instead of chosen)."""
+    """One call of the routine (``resource``: forced instead of chosen; ``free_builders``:
+    at most this many free builders, the menu's count after a purchase)."""
     counters = files.village.counters
     last: list[tuple[Frame, dict[str, int | None]]] = []
 
@@ -358,6 +437,7 @@ def make_upgrade(
         wall=wall,
         capture=capture_saver(config.capture.dir),
         resource=resource,
+        free_builders=free_builders,
     )
 
 
@@ -385,7 +465,14 @@ def make_upgrader(
 
     def start(device: Device) -> UpgradeResult:
         upgrade = make_upgrade(
-            config, classifier, device, files, sleep=sleep, clock=clock, cursor=cursor
+            config,
+            classifier,
+            device,
+            files,
+            sleep=sleep,
+            clock=clock,
+            cursor=cursor,
+            free_builders=upgrader.take_free_builders(),
         )
         return upgrade.run()
 
@@ -399,6 +486,7 @@ def make_upgrader(
             closes.append(True)
         return sent
 
-    return Upgrader(
+    upgrader = Upgrader(
         config, start, classifier, cost_cap=files.cost_cap, close_dialog=close, menu=menu
     )
+    return upgrader

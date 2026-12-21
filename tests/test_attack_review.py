@@ -138,7 +138,7 @@ def test_a_test_turn_that_is_lost_after_too_few_notches_is_the_remaining_gap(cfg
     result = make(cfg, sim, clock).run(0, accept)
     assert_free_end(sim, result)
     assert "not known to be zoomed out" in result.reason
-    assert [w[2] for w in sim.wheels] == [1, -6, -2, -2]
+    assert [w[2] for w in sim.wheels] == [1, -6, -2, -2, -2, -2, -2]
 
 
 def test_a_village_that_arrives_zoomed_out_is_proven_by_a_notch_in_and_back(cfg, sim, clock, logs):

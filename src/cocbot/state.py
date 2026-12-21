@@ -40,7 +40,7 @@ class Screen(StrEnum):
     POPUP = "popup"
     # A modal dialog of the game's standard style that is not one of the known dialogs.
     SYSTEM_DIALOG = "system_dialog"
-    # "<Building> auf Level N verbessern?": the confirmation of an upgrade. Its green button
+    # "Upgrade <Building> to Level N?": the confirmation of an upgrade. Its green button
     # pays; only ``cocbot upgrade`` (and ``cocbot run --upgrade``) acts on it.
     UPGRADE_DIALOG = "upgrade_dialog"
     # The builder menu ("Builders & Heroes"): the panel at the right edge with the list

@@ -67,7 +67,7 @@ def test_an_upgrade_error_after_the_confirm_is_not_free(window_config, monkeypat
 def test_an_abort_after_the_confirm_is_never_free(window_config, monkeypatch):
     # Even an abort without an error: a sent confirm is never tried again for free.
     monkeypatch.setattr(
-        upgrade_menu_flow, "verify_payment", lambda *a, **k: (UpgradeStatus.ABORTED, "x")
+        upgrade_menu_flow, "verify_payment", lambda *a, **k: (UpgradeStatus.ABORTED, "x", None)
     )
     result = flow(king_config(window_config), mg.MenuGame()).run()
     assert result.status is UpgradeStatus.ABORTED and result.spent == 0

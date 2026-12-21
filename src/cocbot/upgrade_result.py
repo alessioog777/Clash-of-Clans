@@ -8,6 +8,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 
+from cocbot.errors import SessionLocked
+
 
 class UpgradeStatus(StrEnum):
     DONE = "done"
@@ -38,6 +40,12 @@ class UpgradeResult:
     wall: str | None = None
     reason: str = ""
     taps: tuple[str, ...] = ()
+    # A selected wall showed no button of any configured resource (``Upgrader`` backs
+    # off and stops after a few such calls in a row).
+    no_button: bool = False
+    # Selected walls found at the last level the town hall allows (by the bar's title or
+    # the dialog): ``Upgrader`` backs off after a few in a row.
+    maxed: int = 0
 
 
 @dataclass(frozen=True)
@@ -59,9 +67,29 @@ class MenuResult:
     decided: bool = False
     # Stop the menu path for the run (a town hall level that is not the configured one).
     disable: bool = False
+    # The call sent nothing: the village was not on screen (``upgrade_run`` ends the tick).
+    away: bool = False
+    # An UpgradeError (a budget, a forbidden point) ended the call: the wall path stops
+    # too (``upgrade_danger``).
+    danger: bool = False
     # The cheapest price of each resource that was too expensive: the list is worth
     # reading again once a storage holds it.
     cheapest: Mapping[str, int] = field(default_factory=dict)
+    # The free builders read after a verified purchase (None: nothing was paid or read).
+    builders: int | None = None
     # Aborted before any confirm, back home: the menu may be tried again later
     # (``upgrade_menu_run``); an UpgradeError (a budget, a forbidden point) never is.
     free_abort: bool = False
+
+
+class MenuLocked(SessionLocked):
+    """A builder-menu call that a locked Windows session ended: ``result`` is the call as
+    it stood (its taps say whether the confirm went out before the lock)."""
+
+    def __init__(self, message: str, result: MenuResult) -> None:
+        super().__init__(message)
+        self.result = result
+
+    @property
+    def confirmed(self) -> bool:
+        return "menu_confirm" in self.result.taps

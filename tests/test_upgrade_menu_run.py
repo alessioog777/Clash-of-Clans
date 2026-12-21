@@ -226,7 +226,7 @@ def test_another_screen_after_the_menu_stops_all_upgrading(window_config):
 def test_the_common_gates_hold_the_menu_too(window_config):
     rig = Rig(window_config)
     rig.tick(100.0, Screen.POPUP)
-    rig.upgrader.stopped = "x"
+    rig.upgrader.danger = "x"
     rig.tick(200.0)
     assert rig.menu_calls.devices == []
 
@@ -327,3 +327,34 @@ def test_a_wall_from_the_menu_counts_as_a_wall_and_respects_the_wall_limits(wind
     rig = Rig(window_config)
     rig.tick(100.0)
     assert rig.upgrader.upgraded == [] and rig.menu_calls.walls == [True]
+
+
+def test_the_free_builders_of_a_purchase_go_to_the_next_wall_call_once(window_config):
+    rig = Rig(window_config, replace(DONE, builders=0))
+    rig.tick(100.0)
+    assert rig.upgrader.free_builders == 0
+    assert (rig.upgrader.take_free_builders(), rig.upgrader.take_free_builders()) == (0, None)
+    unverified = replace(DONE, status=UpgradeStatus.UNVERIFIED, builders=None)
+    rig = Rig(window_config, unverified)
+    rig.tick(100.0)
+    assert rig.upgrader.free_builders is None
+
+
+def test_make_upgrader_hands_the_free_builders_to_the_wall_call(window_config, monkeypatch):
+    seen = []
+
+    class Call:
+        def run(self):
+            return UpgradeResult(UpgradeStatus.SKIPPED)
+
+    def make(*args, **kwargs):
+        seen.append(kwargs["free_builders"])
+        return Call()
+
+    monkeypatch.setattr("cocbot.upgrade_run.make_upgrade", make)
+    upgrader = make_upgrader(cfg(window_config), frames.shipped_classifier())
+    upgrader.free_builders = 0
+    device = FakeDevice([frames.village_frame(1)], frames.SIZE)
+    upgrader._start(device)
+    upgrader._start(device)
+    assert seen == [0, None]

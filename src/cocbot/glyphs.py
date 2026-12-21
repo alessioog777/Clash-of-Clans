@@ -1,6 +1,6 @@
 """Two more readers of the game font, kept out of ``counters.py`` (near its size limit).
 
-* ``read_fraction``: the builder counter "F/T" above the "Bauen" button. Its digits are a
+* ``read_fraction``: the builder counter "F/T" above the hammer (shop) button. Its digits are a
   little larger than those of the resource counters, so the strip is scaled down first;
   the slash has a template of its own (``upgrade/builder_slash.png``).
 * ``read_green_number``: the green price on the confirm button of the upgrade dialog. The

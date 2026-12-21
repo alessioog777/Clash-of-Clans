@@ -17,10 +17,13 @@ from cocbot.device import require_swipe, require_wheel
 from cocbot.errors import (
     BotError,
     ScreenshotError,
+    SessionLocked,
     WindowError,
+    WindowMinimized,
     WindowNotFound,
     WrongResolutionError,
 )
+from cocbot.events import format_event
 from cocbot.geometry import Frame, Point, Size, require_point
 from cocbot.win32 import WHEEL_DELTA, WindowApi
 
@@ -33,6 +36,8 @@ RESIZE_ATTEMPTS = 2
 TAP_SETTLE_S = 0.02
 TAP_HOLD_S = 0.06
 SWIPE_STEP_MS = 20
+# After a minimized window is back the game needs a moment before it takes input again.
+RESTORED_SETTLE_S = 1.0
 # Holding still before the release makes the pan match the request; without it the map
 # keeps gliding.
 SWIPE_END_HOLD_S = 0.25
@@ -57,6 +62,11 @@ class GameWindow:
         self._cfg = cfg
         self._sleep = sleep
         self.size = Size(cfg.width, cfg.height)
+        # How often a minimized window was brought back; the supervisor reads it to not
+        # count the time it was minimized towards a stuck or frozen screen.
+        self.restores = 0
+        # Whether the failure to restore a minimized window was logged (once per episode).
+        self._stuck_minimized = False
 
     @property
     def api(self) -> WindowApi:
@@ -95,12 +105,30 @@ class GameWindow:
 
         A minimized window that was maximized before comes back maximized first, so this
         may take two steps. Returns whether the window is in its normal state afterwards.
+        Only ``ShowWindow(SW_SHOWNOACTIVATE)`` is used: the window is never activated,
+        brought to the front, moved or resized here.
+
+        A minimized window that comes back is logged once (``window_restored``) and given
+        a moment before anything is sent to it; one that stays minimized is logged once
+        per episode (``window_stays_minimized``).
         """
+        api = self._api
+        was_minimized = api.is_minimized(hwnd)
         for _ in range(RESTORE_ATTEMPTS):
             if self._is_normal(hwnd):
-                return True
-            self._api.show_no_activate(hwnd)
+                break
+            api.show_no_activate(hwnd)
             self._sleep(self._cfg.settle_s)
+        if was_minimized:
+            if api.is_minimized(hwnd):
+                if not self._stuck_minimized:
+                    self._stuck_minimized = True
+                    log.warning(format_event("window_stays_minimized", attempts=RESTORE_ATTEMPTS))
+            else:
+                self._stuck_minimized = False
+                self.restores += 1
+                log.info(format_event("window_restored", restores=self.restores))
+                self._sleep(RESTORED_SETTLE_S)
         return self._is_normal(hwnd)
 
     def prepare(self) -> int:
@@ -108,7 +136,12 @@ class GameWindow:
         api = self._api
         hwnd = self.require()
         if not self.restore(hwnd):
-            raise WindowError("the game window stays minimized or maximized")
+            if api.is_minimized(hwnd):
+                raise WindowMinimized(
+                    "the game window is minimized and cannot be restored: the game ignores "
+                    "input then, so none is sent"
+                )
+            raise WindowError("the game window stays maximized")
         for _ in range(RESIZE_ATTEMPTS):
             if api.client_size(hwnd) == self.size:
                 break
@@ -131,9 +164,26 @@ class GameWindow:
     def close(self, hwnd: int) -> None:
         self._api.close(hwnd)
 
+    def require_unlocked(self) -> None:
+        """Raise ``SessionLocked`` while the Windows session is locked.
+
+        The game ignores posted input then (frames still arrive), so input sent now would
+        be lost without any sign of it.
+        """
+        state = self._api.lock_state()
+        if state.locked:
+            raise SessionLocked(
+                f"the Windows session is locked ({state.detail}): the game ignores input "
+                "then, so none is sent; unlock the session"
+            )
+
 
 class WindowDevice:
-    """``Device`` implementation on top of the game window. Input is validated first."""
+    """``Device`` implementation on top of the game window. Input is validated first.
+
+    Every gesture (tap, swipe, wheel turn) is refused with ``SessionLocked`` before its
+    first message while the Windows session is locked.
+    """
 
     def __init__(
         self,
@@ -176,9 +226,14 @@ class WindowDevice:
                 self._sleep(self._retry_backoff_s)
         raise AssertionError("unreachable")
 
+    def session_locked(self) -> bool:
+        """Whether the Windows session is locked now (input would be ignored)."""
+        return self._api.lock_state().locked
+
     def tap(self, point: Point) -> None:
         """Tap exactly at ``point``. Never retried: the event may already be delivered."""
         require_point(point, self.size)
+        self._window.require_unlocked()
         hwnd = self._window.prepare()
         self._api.mouse_move(hwnd, point, pressed=False)
         self._sleep(TAP_SETTLE_S)
@@ -197,6 +252,7 @@ class WindowDevice:
         the last position that was posted, so the game is never left with a held pointer.
         """
         require_swipe(start, end, duration_ms, self.size)
+        self._window.require_unlocked()
         hwnd = self._window.prepare()
         steps = max(2, duration_ms // SWIPE_STEP_MS)
         step_s = duration_ms / 1000 / steps
@@ -225,6 +281,7 @@ class WindowDevice:
         pressed at any time, so an interruption leaves nothing to release.
         """
         require_wheel(point, notches, self.size)
+        self._window.require_unlocked()
         hwnd = self._window.prepare()
         delta = WHEEL_DELTA if notches > 0 else -WHEEL_DELTA
         for _ in range(abs(notches)):

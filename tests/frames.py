@@ -14,14 +14,15 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from cocbot.config import parse_config
+from cocbot.config import Config, VisionConfig, parse_config
 from cocbot.geometry import Frame, Point, Region, Size
 from cocbot.scout_layout import ScoutLayout, load_scout_layout
 from cocbot.troop_bar import TroopBarLayout, load_troop_bar_layout
 from cocbot.village import VillageLayout, load_village_layout
-from cocbot.vision import TEMPLATES_DIR, ScreenClassifier, load_screens
+from cocbot.vision import TEMPLATES_DIR, ScreenClassifier, ScreenDefinition, load_screens
 
 DATA_DIR = Path(__file__).parent / "data"
+STAND_IN_SCREENS = DATA_DIR / "stand_in" / "screens.toml"
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SIZE = Size(1200, 750)
 
@@ -36,10 +37,12 @@ SHIELD_AT_RIGHT = Point(1030, 84)
 POPUP_BOX = Region(150, 85, 900, 573)
 POPUP_X_AT = Point(992, 108)
 POPUP_X_SIZE = Size(34, 36)
-DIALOG_AT = Point(347, 291)
+DIALOG_AT = Point(350, 294)
 DIALOG_FILL = (30, 28, 25)
-DIALOG_TITLE = Region(366, 308, 124, 30)
-DIALOG_TAP = Point(400, 427)
+DIALOG_TITLE = Region(368, 311, 138, 28)
+DIALOG_TAP = Point(419, 427)
+# The inactivity dialog of the English game ("Anyone there?"), as captured (atk2 f01).
+INACTIVITY_DIALOG = "en/dialog_inactivity_f01.png"
 
 # Offset of the 38x36 bubble box inside a 64x64 bubble crop.
 BUBBLE_OFFSET = Point(13, 14)
@@ -76,12 +79,43 @@ def _read(path: Path) -> Frame:
     return image
 
 
+def _vision() -> VisionConfig:
+    with (REPO_ROOT / "config" / "default.toml").open("rb") as handle:
+        return parse_config(tomllib.load(handle), REPO_ROOT).vision
+
+
 @cache
 def shipped_classifier() -> ScreenClassifier:
     """The classifier of the window backend: committed defaults, definitions and templates."""
-    with (REPO_ROOT / "config" / "default.toml").open("rb") as handle:
-        vision = parse_config(tomllib.load(handle), REPO_ROOT).vision
+    vision = _vision()
     definitions = load_screens(REPO_ROOT / "config" / "screens.toml", TEMPLATES_DIR, vision, SIZE)
+    return ScreenClassifier(definitions, vision.min_score, vision.ambiguity_margin)
+
+
+def stand_in_definitions() -> list[ScreenDefinition]:
+    """The screens config/screens.toml cannot define yet (no English capture), from the
+    test-only stand-in crops of the German game (tests/data/stand_in)."""
+    return load_screens(STAND_IN_SCREENS, REPO_ROOT, _vision(), SIZE)
+
+
+@cache
+def rig_classifier() -> ScreenClassifier:
+    """The shipped classifier plus the stand-in screens: for tests of routines that pass
+    through screens the shipped file does not define (disconnected, the battle screens)."""
+    vision = _vision()
+    shipped = load_screens(REPO_ROOT / "config" / "screens.toml", TEMPLATES_DIR, vision, SIZE)
+    definitions = [*shipped, *stand_in_definitions()]
+    return ScreenClassifier(definitions, vision.min_score, vision.ambiguity_margin)
+
+
+def classifier_with_stand_ins(config: Config) -> ScreenClassifier:
+    """What ``cli._build_classifier`` builds for ``config``, plus the stand-in screens
+    (for frames of their size): monkeypatched into the CLI by tests that drive a command
+    through the inactivity dialog or the battle screens."""
+    vision = config.vision
+    definitions = load_screens(vision.screens_file, TEMPLATES_DIR, vision, config.size)
+    if config.size == SIZE:
+        definitions += stand_in_definitions()
     return ScreenClassifier(definitions, vision.min_score, vision.ambiguity_margin)
 
 
@@ -117,6 +151,12 @@ def template(relative: str) -> Frame:
 def data(relative: str) -> Frame:
     """A committed test crop as a BGR image."""
     return _read(DATA_DIR / relative)
+
+
+def stand_in(name: str) -> Frame:
+    """A test-only stand-in crop (tests/data/stand_in): a label of the German game for a
+    screen of which no English capture exists yet."""
+    return data(f"stand_in/{name}")
 
 
 def counter_strip(name: str) -> Frame:
@@ -188,7 +228,7 @@ def village_frame(
 def dialog_frame(seed: int = 0, *, title: bool = True, **village: object) -> Frame:
     """The inactivity dialog over a village; ``title=False`` blanks the title text."""
     frame = village_frame(seed, **village)
-    put(frame, data("dialog_inactivity_de.png"), DIALOG_AT)
+    put(frame, data(INACTIVITY_DIALOG), DIALOG_AT)
     if not title:
         region = DIALOG_TITLE
         frame[region.y : region.y + region.h, region.x : region.x + region.w] = DIALOG_FILL
@@ -318,7 +358,7 @@ def enemy_frame(
     ``icons=False`` leaves the resource icons out.
     """
     frame = texture(seed + 200)
-    put(frame, template("attack/end_battle_de.png"), END_BATTLE_AT)
+    put(frame, template("attack/end_battle_en.png"), END_BATTLE_AT)
     if not battle:
         put(frame, template("attack/next_magnifier.png"), NEXT_MAGNIFIER_AT)
     strips = {**enemy_strips("e1"), **(loot or {})}

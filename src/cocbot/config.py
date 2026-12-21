@@ -73,6 +73,7 @@ class GameConfig:
 class SupervisorConfig:
     tick_interval_s: float
     tap_cooldown_s: float
+    lock_poll_s: float
 
 
 @dataclass(frozen=True)
@@ -103,6 +104,7 @@ class VillageConfig:
     max_taps_per_pass: int
     after_tap_s: float
     no_effect_backoff_s: float
+    hud_zoom_interval_s: float
 
 
 @dataclass(frozen=True)
@@ -336,6 +338,7 @@ def _parse_supervisor(section: _Section) -> SupervisorConfig:
     return SupervisorConfig(
         tick_interval_s=section.number("tick_interval_s", 0, 60, low_open=True),
         tap_cooldown_s=section.number("tap_cooldown_s", 0, 600, low_open=True),
+        lock_poll_s=section.number("lock_poll_s", 0, 600, low_open=True),
     )
 
 
@@ -372,6 +375,7 @@ def _parse_village(section: _Section) -> VillageConfig:
         max_taps_per_pass=section.integer("max_taps_per_pass", 1, 5),
         after_tap_s=section.number("after_tap_s", 0, 10, low_open=True),
         no_effect_backoff_s=section.number("no_effect_backoff_s", 0, 86400, low_open=True),
+        hud_zoom_interval_s=section.number("hud_zoom_interval_s", 0, 3600),
     )
 
 
@@ -483,16 +487,12 @@ def _deep_merge(base: dict[str, object], override: Mapping[str, object]) -> dict
 
 
 def load_config(config_path: Path | None = None, *, root: Path | None = None) -> Config:
-    """Load ``config/default.toml`` and merge one override file over it.
-
-    The override is ``config_path`` when given, else ``config/local.toml`` when present.
-    """
+    """Load ``config/default.toml`` and merge one override file over it: ``config_path``
+    when given, else ``config/local.toml`` when present."""
     root = root if root is not None else find_root()
     data = _read_toml(root / "config" / "default.toml")
-    if config_path is not None:
-        data = _deep_merge(data, _read_toml(Path(config_path)))
-    else:
-        local = root / "config" / "local.toml"
-        if local.is_file():
-            data = _deep_merge(data, _read_toml(local))
+    local = root / "config" / "local.toml"
+    override = Path(config_path) if config_path is not None else local
+    if config_path is not None or local.is_file():
+        data = _deep_merge(data, _read_toml(override))
     return parse_config(data, root)

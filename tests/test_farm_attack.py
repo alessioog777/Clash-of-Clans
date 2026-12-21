@@ -124,17 +124,32 @@ def test_a_skipped_battle_keeps_the_farm_going(config, sim, clock):
     assert quick_classifier().classify(sim.screenshot()).screen is Screen.VILLAGE
 
 
-def test_an_aborted_attack_stops_the_farm(config, sim, clock):
+def test_attacks_given_up_before_any_deployment_back_off_and_three_stop_the_farm(
+    config, sim, clock
+):
     # The view never proves to be zoomed out: the battle is ended for free, status aborted.
     run = Run(config, sim, clock, zoom_needed=100)
     for _ in range(3):
         run.tick()
     assert [r.status for r in run.farm.results] == [AttackStatus.ABORTED]
-    assert run.farm.stopped.startswith("attack status aborted: ")
+    assert run.farm.stopped is None and run.farm.free_aborts == 1
+    # The first wait (10 min) ends within the interval of the farm (15 min).
+    clock.sleep(900.0)
+    for _ in range(3):
+        run.tick()
+    assert len(run.farm.results) == 2 and run.farm.stopped is None
+    clock.sleep(900.0)
+    run.tick()
+    assert len(run.farm.results) == 2  # the second wait is 30 minutes
+    clock.sleep(1000.0)
+    for _ in range(3):
+        run.tick()
+    assert len(run.farm.results) == 3
+    assert run.farm.stopped.startswith("3 attacks in a row were given up before anything")
     clock.sleep(5000.0)
     for _ in range(3):
         run.tick()
-    assert len(run.farm.results) == 1 and sim.deployed == []
+    assert len(run.farm.results) == 3 and sim.deployed == [] and sim.state == "village"
 
 
 def test_a_dry_run_stops_the_farm_before_any_input(config, sim, clock, monkeypatch):

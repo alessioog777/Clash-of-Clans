@@ -138,6 +138,16 @@ class WindowNotFound(WindowError):
     transient = True
 
 
+class WindowMinimized(WindowError):
+    """The game window is minimized and could not be restored: no input is sent.
+
+    ``PrintWindow`` may still return normal frames then, but the game ignores every posted
+    input. Not a failure of a routine: the supervisor pauses until the window is back.
+    """
+
+    transient = True
+
+
 class ScreenshotError(BotError):
     """A screenshot could not be taken."""
 
@@ -194,6 +204,17 @@ class AttackError(BotError):
     budget of the run used up."""
 
     exit_code = 3
+
+
+class SessionLocked(BotError):
+    """The Windows session is locked: the game ignores posted input, so none is sent.
+
+    Not a failure of a routine: the step it interrupts is ended and resumed after the
+    session is unlocked.
+    """
+
+    transient = True
+    exit_code = 6
 
 
 class InputBusyError(BotError):

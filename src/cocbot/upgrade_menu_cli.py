@@ -20,7 +20,7 @@ from cocbot.supervisor import format_event
 from cocbot.upgrade_menu_dump import menu_dump_for
 from cocbot.upgrade_menu_layout import RowKind
 from cocbot.upgrade_menu_listing import union_pages
-from cocbot.upgrade_menu_run import config_chooser, implemented, make_menu_upgrade
+from cocbot.upgrade_menu_run import config_chooser, implemented, make_menu_upgrade, run_menu
 from cocbot.upgrade_menu_vision import MenuRow, read_page
 from cocbot.upgrade_result import MenuResult
 from cocbot.upgrade_run import UpgradeFiles, capture_saver
@@ -126,7 +126,7 @@ def run_menu_once(
             capture=capture_saver(config.capture.dir),
             dump=menu_dump_for(config.logging.dir),
         )
-        return upgrade.run()
+        return run_menu(upgrade, device)
 
 
 def format_result(result: MenuResult) -> str:

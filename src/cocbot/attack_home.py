@@ -6,7 +6,7 @@ One loop that looks and, per screen, does the one thing that leads home:
   refuses it as soon as a troop may be out);
 * a running battle, a reward popup, clouds, anything unknown: wait. Nothing on a reward
   popup is tapped, it closes by itself; v1 never surrenders;
-* the result screen: read it (two agreeing reads), then "go home";
+* the result screen: read it (``battle_result.ResultWatch``), then "go home";
 * the notification question and a news popup: their close button;
 * "star bonus earned": its one button, which claims the bonus;
 * the star bonus chest: tap it until it is open, then "continue";
@@ -25,11 +25,11 @@ from cocbot.battle_layout import MAP_SCREENS
 from cocbot.battle_result import (
     BattleResult,
     ResultTemplates,
-    confirm_result,
+    ResultWatch,
     format_result,
     read_battle_result,
 )
-from cocbot.errors import BotError
+from cocbot.errors import BotError, SessionLocked
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
 
@@ -37,8 +37,6 @@ log = logging.getLogger("cocbot.attack")
 
 # The village must stay on screen this long before the run counts as home, in seconds.
 HOME_SETTLE_S = 6.0
-# The result screen is left after this many seconds even when its numbers were not read.
-RESULT_READ_S = 4.0
 # A screen the routine only waits on is reported this often, in seconds.
 WAIT_LOG_S = 15.0
 BATTLE_SCREENS = MAP_SCREENS | {Screen.REWARD_POPUP}
@@ -69,8 +67,7 @@ class WayHome:
         # False for a dry run: only watch.
         self._act = act
         self._used: dict[str, int] = {}
-        self._result_since: float | None = None
-        self._last_read: BattleResult | None = None
+        self._watch: ResultWatch | None = None
         self.battle_result: BattleResult | None = None
 
     def go(self) -> tuple[bool, Screen | None]:
@@ -99,6 +96,8 @@ class WayHome:
                     village_since = None
                 if self._act:
                     self._step(sight)
+            except SessionLocked:
+                raise
             except BotError as exc:
                 log.warning(format_event("attack_home_error", error=" ".join(str(exc).split())))
             now = self._clock()
@@ -124,7 +123,7 @@ class WayHome:
     def _step(self, sight: Sight) -> None:
         screen = sight.screen
         if screen is not Screen.BATTLE_RESULT:
-            self._result_since = None
+            self._watch = None
         if screen in FREE_END_SCREENS:
             self._press("end_battle", self._tapper.end_battle)
         elif screen is Screen.BATTLE_RESULT:
@@ -138,13 +137,12 @@ class WayHome:
 
     def _read_result(self, sight: Sight) -> bool:
         """Read the result screen; True once it is read or was shown long enough."""
-        if self._result_since is None:
-            self._result_since, self._last_read = sight.at, None
-        current = read_battle_result(sight.frame, self._templates)
-        if self._last_read is not None and self.battle_result is None:
-            confirmed = confirm_result(self._last_read, current)
-            if confirmed.complete or sight.at - self._result_since >= RESULT_READ_S:
-                self.battle_result = confirmed
-                log.info(format_event("attack_result") + " " + format_result(confirmed))
-        self._last_read = current
+        if self._watch is None:
+            self._watch = ResultWatch(sight.at)
+        if self.battle_result is None:
+            read = read_battle_result(sight.frame, self._templates)
+            result = self._watch.add(sight.at, read)
+            if result is not None:
+                self.battle_result = result
+                log.info(format_event("attack_result") + " " + format_result(result))
         return self.battle_result is not None

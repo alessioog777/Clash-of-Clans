@@ -160,6 +160,14 @@ def test_the_wall_banner_is_seen_on_a_wall_bar_only():
     assert not wall_banner(rig.selected(bar="bar_s5x18")).ok
 
 
+def test_the_live_level_12_wall_bar_is_a_wall():
+    # Recorded live (level 12, the buttons "Reihe wählen" and "Mehr verbessern"), its
+    # banner covered with the English one as the rig does.
+    frame = rig.put_bar(rig.home(), "bar_live12", Point(280, 515))
+    assert wall_banner(frame).ok
+    assert selection(frame) == "wall"
+
+
 def test_the_wall_banner_over_other_map_is_seen():
     # The letters alone decide: other map behind them changes nothing.
     noisy = rig.home(seed=7)
@@ -363,12 +371,14 @@ def test_the_view_probes_on_the_recorded_frames_when_the_captures_are_there():
 
 
 def test_the_dialog_of_a_wall_at_its_town_halls_last_level_is_recognised():
-    # Live 17.12. (German, its texts covered with English ones): the town hall must be
-    # upgraded first, grey confirm.
+    # Live 17.12.: the red hint box (town hall level 13 needed), grey confirm. The check
+    # is by colour only: the pre-made English lower and the German one with its texts
+    # covered by the rig are both recognised.
+    assert hall_required(rig.dialog(lower="dialog_lower_hall13_en"))
     assert hall_required(rig.dialog(lower="dialog_lower_hall13"))
     assert not hall_required(rig.dialog())
-    assert not hall_required(rig.dialog(lower="dialog_lower_e03"))
+    assert not hall_required(rig.dialog(lower="dialog_lower_e03", title="title_e03"))
     verdict = dialog_verdict(
-        rig.dialog(lower="dialog_lower_hall13"), "gold", cost_cap=CAP, storage=rig.CAPACITY
+        rig.dialog(lower="dialog_lower_hall13_en"), "gold", cost_cap=CAP, storage=rig.CAPACITY
     )
     assert not verdict.ok

@@ -4,8 +4,10 @@
 
 1. read the troop bar until two reads agree: the cards, by unit, of this battle;
 2. zoom out as far as it goes (the edge of the map is not on screen before) and prove it:
-   a notch in and the turn out must each move the view (the game takes the wheel), two
-   more notches out must not (it is at its limit). Without that proof nothing is deployed;
+   a notch in and the turn out must each move the view (the game takes the wheel), then
+   test turns of two notches out follow until one does not move the view (it is at its
+   limit), at most ``MAX_ZOOM_TESTS``. Without that proof nothing is deployed, and the
+   view at rest after each turn goes to the ``dump`` callback for a later look;
 3. carry out the plan (``config/attack_plan.toml``): select a card, put its units on named
    points at the edge of the map, drop spells on named points, use hero abilities. Every
    tap is checked: the count of the card must go down, the card must change. A point that
@@ -27,16 +29,19 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from cocbot.attack_layout import (
+    MAX_ZOOM_TESTS,
     ZOOM_IN_NOTCHES,
     ZOOM_OUT_NOTCHES,
     ZOOM_TEST_NOTCHES,
     AttackLayout,
+    view_change,
     view_moved,
     view_signature,
 )
 from cocbot.attack_plan import Action, Step
 from cocbot.attack_tap import AttackTapper, Outcome, Sight
 from cocbot.battle_layout import MAP_SCREENS
+from cocbot.geometry import Frame
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
 from cocbot.troop_bar import COUNTED_KINDS, CardState, Slot, SlotKind, TroopBar, confirm_bar
@@ -51,6 +56,8 @@ EDGE_BLOCKED = 2
 # it stops waiting for a name for every card, in seconds.
 BAR_TIMEOUT_S = 6.0
 BAR_NAMES_S = 3.0
+# Takes the frames of a failed zoom-out proof, by label; must not raise.
+ZoomDump = Callable[[list[tuple[str, Frame]]], None]
 _GONE = (CardState.EMPTY, CardState.DEPLOYED, CardState.SPENT)
 _BATTLE = MAP_SCREENS | {Screen.REWARD_POPUP, Screen.UNKNOWN}
 
@@ -86,8 +93,13 @@ class Battle:
         sleep: Callable[[float], None],
         clock: Callable[[], float],
         min_troops: int = 0,
+        dump: ZoomDump | None = None,
     ) -> None:
         self._tapper = tapper
+        self._dump = dump
+        # The last frame of every view at rest while zooming out, by label (emptied
+        # once the proof is done).
+        self.rest_frames: list[tuple[str, Frame]] = []
         self._min_troops = min_troops
         self._layout = layout
         self._timing = layout.plan.timing
@@ -99,6 +111,9 @@ class Battle:
         # When the first deployment was seen, and for how long popups stopped the battle.
         self._started: float | None = None
         self._paused = 0.0
+        # The signature of the view after the last wheel turn.
+        self._view: np.ndarray | None = None
+        self._sent = False
         self.report = Report()
 
     def fight(self) -> None:
@@ -227,49 +242,86 @@ class Battle:
                 raise PlanStopped("the troop bar could not be read")
             self._sleep(self._timing.poll_interval_s)
 
-    def _rest(self) -> np.ndarray | None:
-        """The signature of the view once three looks in a row show the same."""
+    def _rest(self, label: str) -> np.ndarray | None:
+        """The signature of the view once three looks in a row show the same; its last
+        frame is kept in ``rest_frames`` (the last three when it does not come to rest)."""
         deadline = self._clock() + self._timing.zoom_settle_s
         pause = max(self._timing.poll_interval_s, 0.4)
         views: list[np.ndarray | None] = []
+        shots: list[Frame] = []
         while True:
             self._sleep(pause)
-            views.append(view_signature(self._sight().frame, self._layout.size))
+            shots = [*shots[-2:], self._sight().frame]
+            views.append(view_signature(shots[-1], self._layout.size))
             if len(views) >= 3 and not any(
                 view_moved(a, b) is not False
                 for a, b in ((views[-3], views[-2]), (views[-2], views[-1]), (views[-3], views[-1]))
             ):
+                self.rest_frames.append((label, shots[-1]))
                 return views[-1]
             if self._clock() >= deadline:
+                self.rest_frames.extend(
+                    (f"{label}-moving{n}", shot) for n, shot in enumerate(shots)
+                )
                 raise PlanStopped("the view of the enemy village did not come to rest")
+
+    def _compared(self, notches: int, before: np.ndarray | None, label: str) -> bool | None:
+        """Turn the wheel, wait for the view to rest and log how much it changed: whether
+        it moved; None also when no turn could be sent (``self._sent`` is False then)."""
+        tapper = self._tapper
+        self._sent = self._try(lambda: tapper.zoom(notches)).sent
+        if not self._sent:
+            return None
+        self._view = self._rest(label)
+        change = view_change(before, self._view)
+        median, share = ("-", "-") if change is None else (f"{change[0]:.1f}", f"{change[1]:.2f}")
+        moved = view_moved(before, self._view)
+        log.info(
+            format_event(
+                "attack_zoom_view", notches=notches, median=median, share=share, moved=moved
+            )
+        )
+        return moved
 
     def _turned(self, notches: int, before: np.ndarray | None) -> np.ndarray | None:
         """Turn the wheel and return the view at rest after it, which must differ from
         ``before``: posted input has been swallowed by the game, and a wheel that does
         nothing looks exactly like a view that cannot zoom out any further."""
-        tapper = self._tapper
-        if not self._try(lambda: tapper.zoom(notches)).sent:
+        label = f"in{notches}" if notches > 0 else f"out{-notches}"
+        moved = self._compared(notches, before, label)
+        if not self._sent:
             raise PlanStopped("the mouse wheel could not be turned")
-        after = self._rest()
-        if view_moved(before, after) is not True:
+        if moved is not True:
             raise PlanStopped(
                 f"a turn of the mouse wheel ({notches:+d}) did not move the view: "
                 "nothing is deployed"
             )
-        return after
+        return self._view
 
     def _zoom_out(self) -> None:
-        tapper = self._tapper
-        closer = self._turned(ZOOM_IN_NOTCHES, self._rest())
+        """Zoom out and prove it; the frames at rest go to ``dump`` when the proof fails."""
+        self.rest_frames = []
+        try:
+            self._prove_zoomed_out()
+        except PlanStopped:
+            if self._dump is not None:
+                self._dump(list(self.rest_frames))
+            raise
+        finally:
+            # Full frames: not kept through the battle.
+            self.rest_frames = []
+
+    def _prove_zoomed_out(self) -> None:
+        closer = self._turned(ZOOM_IN_NOTCHES, self._rest("start"))
         before = self._turned(ZOOM_OUT_NOTCHES, closer)
-        for _ in range(2):
-            if not self._try(lambda: tapper.zoom(ZOOM_TEST_NOTCHES)).sent:
+        for number in range(1, MAX_ZOOM_TESTS + 1):
+            moved = self._compared(ZOOM_TEST_NOTCHES, before, f"test{number}")
+            if not self._sent:
                 break
-            after = self._rest()
-            if view_moved(before, after) is False:
-                log.info(format_event("attack_zoomed_out"))
+            if moved is False:
+                log.info(format_event("attack_zoomed_out", tests=number))
                 return
-            before = after
+            before = self._view
         raise PlanStopped("the enemy village is not known to be zoomed out: nothing is deployed")
 
     def _wait_for(self, step: Step) -> None:

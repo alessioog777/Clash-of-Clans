@@ -4,8 +4,9 @@ Emulator backend, commands issued: ``ldconsole list2``, ``adb version``, ``adb d
 and, for the dedicated instance only, ``wm size``, ``pm list packages`` and ``screencap``.
 
 Window backend, Win32 calls issued: enumerating windows, reading the state and the sizes
-of the game window and capturing its client area with ``PrintWindow``. The window is
-never restored, resized, sent input or launched here.
+of the game window, capturing its client area with ``PrintWindow`` and asking whether the
+Windows session is locked. The window is never restored, resized, sent input or launched
+here.
 """
 
 from dataclasses import dataclass
@@ -35,6 +36,7 @@ from cocbot.window import CLASS_PREFIX, GameWindow
 
 Status = Literal["ok", "warn", "fail", "skip"]
 START_HINT = "cocbot start"
+UNLOCK_HINT = "unlock the Windows session; the game ignores input while it is locked"
 LOCAL_CONFIG_HINT = "set the path in config/local.toml"
 # 'cocbot start' also runs 'adb connect', which doctor (read-only) never does.
 ADB_DEVICE_HINT = f"{START_HINT}; if that times out: {ADB_DEBUG_HINT}"
@@ -208,16 +210,20 @@ def _same_aspect(expected: Size, surface: Size) -> bool:
 
 
 def _check_window_state(api: WindowApi, hwnd: int) -> CheckResult:
+    """State of the very window the bot uses (its handle is shown to compare by hand)."""
     name = "game window"
+    handle = f"hwnd 0x{hwnd:X}"
     try:
         if api.is_minimized(hwnd):
-            detail = "minimized: nothing can be captured"
+            # PrintWindow may go on returning normal frames, but every input is ignored.
+            detail = f"minimized ({handle}): the game ignores input, frames may still arrive"
             return CheckResult(name, "fail", detail, WINDOW_RESTORE_HINT)
         if api.is_maximized(hwnd):
-            return CheckResult(name, "warn", "maximized: the bot un-maximizes it when it runs")
+            detail = f"maximized ({handle}): the bot un-maximizes it when it runs"
+            return CheckResult(name, "warn", detail)
     except BotError as exc:
         return _fail(name, exc)
-    return CheckResult(name, "ok", "normal")
+    return CheckResult(name, "ok", f"normal ({handle})")
 
 
 def _check_window_size(api: WindowApi, hwnd: int, expected: Size) -> CheckResult:
@@ -306,6 +312,16 @@ def _run_window_checks(
     results.append(_check_screens(config, templates_dir))
     results.append(_check_village(config, templates_dir))
     results.append(_check_scout(config, templates_dir))
+
+    # 8. the Windows session: while it is locked the game ignores every posted input.
+    if api is None:
+        results.append(_skip("session", "no Win32 API"))
+    else:
+        state = api.lock_state()
+        if state.locked:
+            results.append(CheckResult("session", "fail", f"locked: {state.detail}", UNLOCK_HINT))
+        else:
+            results.append(CheckResult("session", "ok", f"unlocked: {state.detail}"))
     return results
 
 
