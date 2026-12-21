@@ -49,6 +49,7 @@ from cocbot.dimming import is_dimmed
 from cocbot.errors import AttackError, InputError, ScoutError
 from cocbot.geometry import Frame, Point, Region
 from cocbot.handlers import TapLimiter
+from cocbot.reward_cards import Card, check_reward_point
 from cocbot.scout_layout import check_button as check_scout_button
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
@@ -80,6 +81,8 @@ BUDGETS: Mapping[str, int] = {
     "chest": 8,
     "chest_continue": 3,
     "speed": MAX_SPEED_TAPS,
+    # A card of the reward popup: the one during a battle and the one after it.
+    "reward": 2,
 }
 # Minimum time between two taps on the same button after a battle, in seconds.
 BUTTON_INTERVAL_S = 2.0
@@ -101,6 +104,8 @@ OVERLAYS = frozenset(
 )
 
 BarReader = Callable[[Frame], TroopBar | None]
+RewardPick = Callable[[Frame], Card | None]
+_REWARD = frozenset({Screen.REWARD_POPUP})
 
 
 @dataclass(frozen=True)
@@ -311,6 +316,20 @@ class AttackTapper:
         if not same or (self.committed and not untouched(bar, self.reference)):
             return self._withheld("end_battle", "end_battle", sight)
         return self._send("end_battle", "end_battle", button.tap, sight, self._buttons)
+
+    def reward(self, pick: RewardPick) -> Outcome:
+        """Tap the card of a reward popup that ``pick`` chooses, when a second frame, still
+        the popup, has the same card chosen at the same place."""
+        sight = self.look()
+        card = pick(sight.frame) if sight.screen is Screen.REWARD_POPUP else None
+        if card is None:
+            return Outcome(False, sight, f"no card to choose on {sight.screen.value}")
+        check_reward_point(card.point, self._layout.size)
+        frame = self._device.screenshot()
+        again = pick(frame) if self._holds(frame, _REWARD, False) else None
+        if again is None or again.name != card.name or again.point != card.point:
+            return self._withheld("reward", card.name, sight)
+        return self._send("reward", card.name, card.point, sight, self._buttons)
 
     # -- the enemy village -----------------------------------------------------------
 

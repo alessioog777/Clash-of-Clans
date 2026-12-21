@@ -30,6 +30,7 @@ from cocbot.battle_speed import SpeedLooks, load_speed_looks
 from cocbot.config import Config
 from cocbot.errors import AttackError, InputError, VisionError
 from cocbot.geometry import Frame, Point, Region, Size
+from cocbot.reward_cards import RewardRules, load_reward_rules
 from cocbot.scout_layout import Button as ScoutButton
 from cocbot.scout_layout import ScoutLayout, check_button, load_scout_layout
 from cocbot.troop_bar import TroopBarLayout, load_troop_bar_layout
@@ -91,6 +92,8 @@ class AttackLayout:
     size: Size
     # The pictures of the speed button; None: it is never tapped.
     speed: SpeedLooks | None = None
+    # The cards of the reward popup and which one to choose; None: none is tapped.
+    reward: RewardRules | None = None
 
 
 def check_card_tap(point: Point, card: Region, size: Size) -> None:
@@ -193,6 +196,7 @@ def build_attack_layout(
     result: ResultTemplates,
     where: Path = Path("attack plan"),
     speed: SpeedLooks | None = None,
+    reward: RewardRules | None = None,
 ) -> AttackLayout:
     """Bundle the already loaded parts; raises ``VisionError`` when they do not fit."""
     if not battle.size == scout.size == bar.size:
@@ -206,7 +210,9 @@ def build_attack_layout(
     except Exception as exc:
         raise VisionError(str(exc)) from exc
     _check_plan(plan, battle, bar, where)
-    layout = AttackLayout(battle, end_battle, scout.forbidden, bar, plan, result, size, speed)
+    layout = AttackLayout(
+        battle, end_battle, scout.forbidden, bar, plan, result, size, speed, reward
+    )
     try:
         zoom_point(layout)
         # The card tap of the file, on a card at the left end of the bar: a file the
@@ -228,4 +234,7 @@ def load_attack_layout(config: Config, templates_dir: Path) -> AttackLayout:
     plan = load_attack_plan(config.attack.plan_file)
     result = load_result_templates(templates_dir)
     speed = load_speed_looks(templates_dir)
-    return build_attack_layout(battle, scout, bar, plan, result, config.attack.plan_file, speed)
+    reward = load_reward_rules(config.attack.reward_file, templates_dir)
+    return build_attack_layout(
+        battle, scout, bar, plan, result, config.attack.plan_file, speed, reward
+    )
