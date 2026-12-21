@@ -144,7 +144,13 @@ def test_unless_rules_a_plan_out(tmp_path):
 def test_the_dragon_plan_uses_every_card_of_the_dragon_army():
     dragons = load_attack_plan(PLAN_TOML).others[0]
     named = {step.unit for step in dragons.steps} - {ANY_SPELL}
-    assert named == set(DRAGON_UNITS)
+    # The siege card is the Wall Wrecker of the clan castle or else the Battle Blimp.
+    assert named == {*DRAGON_UNITS, "battle_blimp"}
+    sieges = [s for s in dragons.steps if s.unit in ("wall_wrecker", "battle_blimp")]
+    assert [(s.unit, s.points, s.at_s) for s in sieges] == [
+        ("wall_wrecker", (1,), 6.0),
+        ("battle_blimp", (1,), 6.0),
+    ]
     deploys = [s for s in dragons.steps if s.unit == "dragon"]
     assert sum(len(s.points) * s.each for s in deploys) == KINDS["dragon"][1]
     balloons = [s for s in dragons.steps if s.unit == "balloon"]

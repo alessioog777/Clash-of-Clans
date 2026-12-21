@@ -150,3 +150,12 @@ icon_slack = 2
   kind = "spell"
   template = "troop_bar/earthquake_spell.png"
   offset = [8, 23]
+
+  # The siege card of the dragon army when the clan castle is empty: a red balloon (seen
+  # at level 3 with the key hint "Z"). The picture is the right side of the balloon, like
+  # that of the Wall Wrecker: the "!" of a siege card bobs over the middle.
+  [[troop_bar.unit]]
+  name = "battle_blimp"
+  kind = "siege"
+  template = "troop_bar/battle_blimp.png"
+  offset = [48, 23]

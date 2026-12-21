@@ -364,7 +364,7 @@ def test_a_frame_of_the_wrong_type_or_size_is_a_vision_error(layout, frame):
 
 def test_the_shipped_pictures_avoid_everything_that_moves(layout):
     dragons = [("balloon", T), ("dragon", T), ("baby_dragon", T), ("minion_prince", H)]
-    dragons += [("lightning_spell", P), ("earthquake_spell", P)]
+    dragons += [("lightning_spell", P), ("earthquake_spell", P), ("battle_blimp", S)]
     assert [(icon.unit, icon.kind) for icon in layout.icons] == [
         (unit, kind) for kind, unit, _, _ in EXPECTED
     ] + dragons
@@ -374,9 +374,9 @@ def test_the_shipped_pictures_avoid_everything_that_moves(layout):
         # the buttons (from row 70), left of the edge the keyboard hint overhangs.
         assert icon.offset.y >= 23 and icon.offset.y + height <= 65
         assert icon.offset.x >= 6 and icon.offset.x + width <= 72
-    # The "!" of the siege card bobs over the middle of its picture.
-    siege = next(icon for icon in layout.icons if icon.kind is S)
-    assert siege.offset.x >= 48
+    # The "!" of a siege card bobs over the middle of its picture.
+    sieges = [icon for icon in layout.icons if icon.kind is S]
+    assert len(sieges) == 2 and all(icon.offset.x >= 48 for icon in sieges)
 
 
 # --- two reads, printing ----------------------------------------------------------------

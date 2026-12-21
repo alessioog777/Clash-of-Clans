@@ -151,13 +151,14 @@ at_s = 88
 # ---------------------------------------------------------------------------------------
 # Dragons: the army of the cookbook recipe "TH12 - Fire in the Sky 3" (11 Dragons, 2 Baby
 # Dragons, 8 Balloons, King, Minion Prince, Warden, 6 Lightning, 1 Rage, 3 Earthquake;
-# the siege card is the Wall Wrecker of the clan castle). The bot cannot find the air
-# defenses, so it plays a line drop along the edge: the Dragons spread over the whole
-# edge clear it side by side, the Baby Dragons on both ends keep them from bunching up,
-# the heroes follow a few seconds behind the middle, the Balloons go in once the Dragons
-# have cleared the edge, the Rage goes on the line once the Dragons are inside. Lightning
-# and Earthquake go on the spell points (the middle of the village, where the town hall
-# and most air defenses stand) and whatever is left at the end goes by "spells_left".
+# the siege card is the Wall Wrecker of the clan castle, else the Battle Blimp). The bot
+# cannot find the air defenses, so it plays a line drop along the edge: the Dragons spread
+# over the whole edge clear it side by side, the Baby Dragons on both ends keep them from
+# bunching up, the heroes follow a few seconds behind the middle, the Balloons go in once
+# the Dragons have cleared the edge, the Rage goes on the line once the Dragons are inside.
+# Lightning and Earthquake go on the spell points (the middle of the village, where the
+# town hall and most air defenses stand) and whatever is left at the end goes by
+# "spells_left".
 # Spell point 2 lies between the middle and the "sw" edge, the first edge tried.
 [[plan]]
 name = "dragons"
@@ -202,8 +203,17 @@ unless = ["pekka"]
   points = [7]
   at_s = 4
 
+  # The siege card: the Wall Wrecker of the clan castle, or the Battle Blimp when the
+  # clan castle is empty. A battle has one of them; the step of the other is skipped
+  # (attack_step_skipped why=not_in_bar).
   [[plan.step]]
   unit = "wall_wrecker"
+  action = "deploy"
+  points = [1]
+  at_s = 6
+
+  [[plan.step]]
+  unit = "battle_blimp"
   action = "deploy"
   points = [1]
   at_s = 6
