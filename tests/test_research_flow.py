@@ -1,6 +1,7 @@
 """``ResearchCall`` end to end on the offline game of ``research_game``: the dry run up to
-the screen a row opens, the lab busy, storages below the threshold, the menu opened on
-another tab, and inputs that must never be sent (the forge, a confirm, gems)."""
+the screen a row opens (no research dialog: ``test_research_confirm`` has the dialog),
+the lab busy, storages below the threshold, the menu opened on another tab, and inputs
+that must never be sent (the forge, a confirm, gems)."""
 
 from dataclasses import replace
 
@@ -122,7 +123,7 @@ def test_without_dry_run_the_unverified_screen_is_not_confirmed_and_not_free(win
     game = rg.ResearchGame(after_entry="nothing")
     result = call(window_config, game, cfg=replace(CFG, dry_run=False)).run()
     assert result.status is UpgradeStatus.ABORTED and not result.free_abort
-    assert result.reason.startswith("no verified research dialog")
+    assert result.reason.startswith("no research dialog: the tap opened nothing")
     assert game.state == "home" and game.elixir == mg.ELIXIR
     never_sent(game)
 

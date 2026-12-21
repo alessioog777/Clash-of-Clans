@@ -4,9 +4,10 @@
 [research]
 # Off by default: `cocbot run --research` does nothing until this is true.
 enabled = false
-# Open the menu, switch to the lab tab, read it, choose, tap the chosen row, save the
-# screen that tap opens (logs/menu/ and captures/) and go home - never a confirm. No frame
-# of that screen exists yet, so nothing is paid before one was captured and checked.
+# Open the menu, switch to the lab tab, read it, choose, tap the chosen row, check its
+# research dialog (unit, level, the exact price with the elixir or dark elixir icon, no
+# gem), log research_would_confirm, close it and go home - never a confirm. With false its
+# green confirm is tapped once (never "Finish Now" with gems, never a Hammer or Book).
 dry_run = true
 # Units in order, the first one the lab offers wins: the army the bot moves to, then the
 # one it uses now. Only units whose name mask was cut (src/cocbot/assets/templates/

@@ -19,6 +19,10 @@ signature) and finds the point itself. Every input passes the same gates as the 
    plain enough to swipe over (it is never tapped).
 4. The budget of the kind and of the call (``LAB_BUDGETS``, ``LAB_MAX_INPUTS``) and the
    limiter (one input per target every ``KEY_INTERVAL_S``).
+5. The research dialog's red X (``research_x``, ``DIALOG_X_POINT``): only on frames A and
+   B that show it (``research_dialog.x_shown``), before or after the confirm. The confirm
+   itself is ``MenuTapper.confirm`` (once per call); nothing else of a dialog is tapped
+   here, least of all its "Finish Now" with gems.
 """
 
 import logging
@@ -28,6 +32,7 @@ from cocbot.device import Device, sends_input
 from cocbot.errors import UpgradeError
 from cocbot.geometry import Frame, Point, Region
 from cocbot.handlers import TapLimiter
+from cocbot.research_dialog import x_shown
 from cocbot.research_layout import (
     BUILDERS,
     BUILDERS_TAB_BOX,
@@ -43,7 +48,7 @@ from cocbot.research_layout import (
 from cocbot.research_vision import ResearchPage, read_research_page, shown_tab
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
-from cocbot.upgrade_layout import FRAME
+from cocbot.upgrade_layout import CONFIRM_AREA, DIALOG_FORBIDDEN, DIALOG_X_POINT, FRAME
 from cocbot.upgrade_menu_layout import LIST_BOTTOM, LIST_TOP, PANEL, RowKind
 from cocbot.upgrade_menu_points import (
     ENTRY_MARGIN,
@@ -73,6 +78,7 @@ KINDS: Mapping[str, Region] = {
     "builders_tab": _around(BUILDERS_TAB_POINT, BUILDERS_TAB_BOX),
     "lab_page": LIST_BAND,
     "lab_entry": LIST_BAND,
+    "research_x": Region(DIALOG_X_POINT.x - TAB_SLACK, DIALOG_X_POINT.y - TAB_SLACK, 25, 25),
 }
 TAB_KINDS = ("lab_tab", "builders_tab")
 # The tabs this tapper may tap: the kind and the point of each. The forge is not one.
@@ -87,6 +93,7 @@ LAB_BUDGETS: Mapping[str, int] = {
     # Eight pages to read the list to its end, four back to the chosen row.
     "lab_page": 12,
     "lab_entry": 1,
+    "research_x": 1,
 }
 LAB_MAX_INPUTS = 16
 
@@ -114,6 +121,10 @@ def check_lab_point(kind: str, p: Point) -> Point:
     areas = {"forge_and_locked": FORGE_AND_LOCKED, **PANEL_FORBIDDEN}
     if kind in TAB_KINDS:
         del areas["tabs"]
+    if kind == "research_x":
+        # The dialog covers the panel (its X lies over the panel's title and price
+        # column): only the dialog's own buttons are kept off.
+        areas = {**DIALOG_FORBIDDEN, "confirm": CONFIRM_AREA}
     for area, region in areas.items():
         if _inside(p, region):
             raise UpgradeError(f"{where} lies in the forbidden area {area}")
@@ -279,3 +290,13 @@ class ResearchTapper:
             return self._withheld("lab_entry", "the row moved")
         target = f"{second.name_id}:{second.badge}:{second.price}"
         return self._send("lab_entry", target, entry_point(second))
+
+    # -- the research dialog ---------------------------------------------------------
+
+    def close_dialog(self) -> Outcome:
+        """Tap the red X of the research dialog (asking or upgrading) on frames A and B."""
+        check_lab_point("research_x", DIALOG_X_POINT)
+        why = self._twice("research_x", lambda f: "" if x_shown(f) else "no dialog X is shown")
+        if why:
+            return Outcome(False, why, withheld=why.startswith("frame B"))
+        return self._send("research_x", "dialog_x", DIALOG_X_POINT)

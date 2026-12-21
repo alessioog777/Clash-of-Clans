@@ -17,10 +17,14 @@ R5  read the list page by page (two looks alike per page, else the looks are dum
     not read are saved once per process (full frames, ``captures/``) to cut their names.
 R6  choose (``choose_research``); nothing: ``nothing_eligible``.
 R7  swipe back to the chosen row, tap its name once.
-R8  the screen that tap opens has never been captured: there is no check of a research
-    dialog yet, so it is never confirmed. Its looks are dumped (``logs/menu``) and saved
-    (``captures/``, ``research_next_<screen>``). With ``dry_run`` the call ends
-    ``dry_run``; without, ``aborted`` (not free: research stops for the run).
+R8  the research dialog (``research_confirm``, D1..D7): checked on two looks (the
+    unit's title at the badge's level, the green "Confirm" with the elixir or dark elixir
+    icon and the row's exact price, no gem), then ``dry_run`` logs
+    ``research_would_confirm`` and taps its X; else the green confirm once, never again
+    (the button turns into "Finish Now" with gems), the title "Upgrading ..." and/or the
+    counter's drop on the lab tab prove it (``research_paid``, ``done``), then its X. No
+    dialog: its looks are dumped and saved (``research_next_<screen>``), ``dry_run`` or
+    ``aborted``. The Hammer of Spells or Book (magic items) are never tapped.
 R9  home: on the lab or forge tab the builders tab is tapped, then ``MenuHome`` closes the
     menu and clears a selection. After the row's tap nothing is sent on a screen other
     than the menu's tabs and the village: the call ends ``not_home`` and the supervisor
@@ -42,7 +46,8 @@ from cocbot.research_choose import (
     research_listing,
 )
 from cocbot.research_config import ResearchConfig
-from cocbot.research_layout import BUILDERS, FORGE, LAB
+from cocbot.research_confirm import TAB_SCREENS, ConfirmReport, ResearchConfirm
+from cocbot.research_layout import BUILDERS, LAB
 from cocbot.research_tap import ResearchTapper
 from cocbot.research_vision import ResearchPage, read_lab, read_research_page, shown_tab
 from cocbot.state import Screen
@@ -63,14 +68,10 @@ OPEN_S = 5.0
 PAGE_SETTLE_S = KEY_INTERVAL_S
 PAGE_BUDGET = 8
 PAGE_LOOKS = 5
-# Looks at the screen the row's tap opened (all dumped).
-NEXT_LOOKS = 3
 # How long the way home may take.
 LEAVE_S = 15.0
 # The screens ``MenuHome`` closes on the way home after the row's tap.
 HOME_SCREENS = (Screen.VILLAGE, Screen.BUILDER_MENU)
-# How the log names the screen of a tab the classifier does not know.
-TAB_SCREENS = {LAB: "lab_tab", FORGE: "forge_tab"}
 # Rows of unknown units are saved once per process (full frames, to cut their names).
 _unknown_saved: list[bool] = []
 
@@ -86,9 +87,12 @@ class ResearchResult:
     reason: str = ""
     taps: tuple[str, ...] = ()
     complete: bool | None = None
-    # The chosen row was tapped and the screen it opened was saved.
+    # The chosen row was tapped and the screen it opened was looked at.
     probed: bool = False
     next_screen: str | None = None
+    # The green confirm was sent (once); the research was seen started or paid.
+    confirmed: bool = False
+    paid: bool = False
     # Aborted before the row's tap, back home: may be tried again later.
     free_abort: bool = False
 
@@ -138,7 +142,7 @@ class ResearchCall:
         self._decision: ResearchDecision | None = None
         self._row: MenuRow | None = None
         self._entered = False
-        self._next: str | None = None
+        self._confirm = ConfirmReport()
         self._looks: list[tuple[str, Frame]] = []
         self._error = False
 
@@ -173,8 +177,10 @@ class ResearchCall:
             reason=reason,
             taps=taps,
             complete=self._listing.complete if self._listing else None,
-            probed=self._next is not None,
-            next_screen=self._next,
+            probed=self._confirm.next_screen is not None,
+            next_screen=self._confirm.next_screen,
+            confirmed=self._confirm.confirmed,
+            paid=self._confirm.started or self._confirm.paid,
             free_abort=free,
         )
         log.info(
@@ -222,7 +228,7 @@ class ResearchCall:
             return UpgradeStatus.ABORTED, f"the row's tap was withheld: {outcome.why}"
         self._entered = True
         self._sleep(self._after_tap_s)
-        return self._after_entry(row)
+        return self._after_entry(row, resources)
 
     # -- R1 .. R4 --------------------------------------------------------------------
 
@@ -401,36 +407,24 @@ class ResearchCall:
             self._dump(looks)
         raise _End(UpgradeStatus.ABORTED, why)
 
-    def _after_entry(self, row: MenuRow) -> tuple[UpgradeStatus, str]:
-        """R8: save the screen the row's tap opened; it is never confirmed (see the module)."""
-        looks: list[tuple[str, Frame]] = []
-        for index in range(NEXT_LOOKS):
-            if index:
-                self._sleep(LOOK_S)
-            looks.append((f"research_next{index + 1}", self.lab.shot()))
-        frame = looks[-1][1]
-        screen = self.lab.screen(frame)
-        tab = shown_tab(frame)
-        shown = TAB_SCREENS.get(tab, screen.value) if tab is not None else screen.value
-        self._next = shown
-        log.info(
-            format_event(
-                "research_next_screen",
-                item=row.name_id or "-",
-                screen=shown,
-                verified=False,
-                dry_run=self._cfg.dry_run,
-            )
-            + " - no check of a research dialog exists yet: nothing is confirmed"
+    def _after_entry(
+        self, row: MenuRow, resources: Mapping[str, int | None]
+    ) -> tuple[UpgradeStatus, str]:
+        """R8: the research dialog, its one confirm and the proof (``research_confirm``)."""
+        assert self._decision is not None and self._decision.pay is not None
+        step = ResearchConfirm(
+            self._cfg,
+            self.menu,
+            self.lab,
+            read_hud=self._read_hud,
+            after_tap_s=self._after_tap_s,
+            sleep=self._sleep,
+            clock=self._clock,
+            capture=self._capture,
+            dump=self._dump,
         )
-        if self._dump is not None:
-            self._dump(looks)
-        if self._capture is not None:
-            self._capture(frame, f"research_next_{shown}")
-        what = "the tap opened nothing" if tab == LAB else f"the tap opened {shown}"
-        if self._cfg.dry_run:
-            return UpgradeStatus.DRY_RUN, f"dry_run: {what}; its looks were saved"
-        return UpgradeStatus.ABORTED, f"no verified research dialog: {what}"
+        self._confirm = step.report
+        return step.run(row, self._decision.pay, resources)
 
     # -- R9 --------------------------------------------------------------------------
 

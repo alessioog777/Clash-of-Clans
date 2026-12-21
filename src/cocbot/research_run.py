@@ -15,8 +15,8 @@ starts only when every gate passes, so a tick without one goes on to farm as bef
 
 The statuses go as the builder menu's (``upgrade_menu_run.MenuScheduler``): ``done``,
 ``skipped`` and ``nothing_eligible`` go on; the lab busy ("0/1" on its tab) and nothing
-to research wait ``retry_s``; ``dry_run`` (the row was tapped and its screen saved, or a
-dry-run device logged the first tap) ends research for the run quietly; a call aborted
+to research wait ``retry_s``; ``dry_run`` (the row was tapped and its dialog checked, or
+a dry-run device logged the first tap) ends research for the run quietly; a call aborted
 for free before the row's tap waits ``FREE_ABORT_WAITS_S`` (``research_backoff``), the
 third in a row stops; anything else stops research for the run (``research_stopped``).
 A locked Windows session or a minimized window that ends a call stops nothing and does
@@ -256,7 +256,9 @@ def make_research(
     files = load_upgrade_files(config)
     warn_unreadable(cfg)
     if cfg.dry_run:
-        log.info(format_event("research_dry_run") + " - the chosen row's screen is saved, not paid")
+        log.info(
+            format_event("research_dry_run") + " - the chosen row's dialog is checked, not paid"
+        )
     capture = capture_saver(config.capture.dir)
     dump = menu_dump_for(config.logging.dir)
 

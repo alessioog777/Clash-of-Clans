@@ -4,9 +4,11 @@ and the ``--research`` flag of ``cocbot run`` (off by default; with it the routi
 does nothing until ``[research] enabled = true``).
 
 ``cocbot research`` runs whatever ``enabled`` says, as ``[research] dry_run`` says:
-with ``dry_run = true`` (the default) the chosen row is tapped, the screen it opens is
-saved and nothing is paid. ``--dry-run`` sends nothing at all: every input is logged and
-the call ends after the first one.
+with ``dry_run = true`` (the default) the chosen row is tapped, its research dialog is
+checked, ``research_would_confirm`` logged and the dialog closed: nothing is paid. With
+``dry_run = false`` its green confirm is tapped once and the payment proven.
+``--dry-run`` sends nothing at all: every input is logged and the call ends after the
+first one.
 """
 
 import argparse
@@ -110,6 +112,7 @@ def format_result(result: ResearchResult) -> str:
     return (
         f"{result.status.value}: item={result.item or '-'} price={price} "
         f"pay={result.pay or '-'} lab={lab} next={result.next_screen or '-'} "
+        f"paid={'yes' if result.paid else 'no'} "
         f"taps={','.join(result.taps) or '-'} ({result.reason or '-'})"
     )
 
