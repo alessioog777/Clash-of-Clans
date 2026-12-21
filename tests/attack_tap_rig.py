@@ -5,11 +5,13 @@ import random
 import attack_rig
 import battle_frames
 import frames
+import reward_frames
 from attack_rig import army, put_counters, quick_classifier, shipped_attack_layout
 from fakes import FakeClock
 
 from cocbot.attack_tap import AttackTapper
 from cocbot.geometry import Frame, Point, Region
+from cocbot.reward_cards import Card, choose, read_cards
 from cocbot.troop_bar import CardState, Slot, TroopBar, read_troop_bar
 
 SIZE = frames.SIZE
@@ -74,7 +76,23 @@ def every_input(tapper: AttackTapper, unit: str, rng: random.Random | None = Non
         tapper.popup_close,
         *(lambda name=name: tapper.button(name) for name in SCENES),
         lambda: tapper.speed(frozenset({"1x", "2x", "unknown"})),
+        lambda: tapper.reward(reward_pick(rng)),
     ]
+
+
+def reward_pick(rng: random.Random | None):
+    """The choice of the shipped pictures (any card but the event currency); with ``rng``
+    half the time a forged card anywhere on the frame."""
+    rules = reward_frames.shipped_rules()
+    forged = rng is not None and rng.random() < 0.5
+    point = Point(rng.randrange(SIZE.width), rng.randrange(SIZE.height)) if forged else None
+
+    def pick(frame: Frame) -> Card | None:
+        if point is not None:
+            return Card("forged", "resource", False, point, 1.0)
+        return choose(read_cards(frame, rules), ("resource", "troop"))
+
+    return pick
 
 
 def bar_of(cards=None) -> TroopBar:
@@ -156,4 +174,5 @@ FRAMES = [
     *SCENES.values(),
     frames.popup_frame(),
     frames.village_frame(),
+    reward_frames.popup("r448"),
 ]

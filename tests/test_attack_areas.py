@@ -59,6 +59,9 @@ def allowed(kind: str, target: str, point: Point, bar: TroopBar) -> bool:
         return contains(ENEMY_BUTTON_AREAS[SIZE]["end_battle"], point)
     if kind == "popup_close":
         return contains(POPUP_CLOSE_AREAS[SIZE], point)
+    if kind == "reward":
+        # The cards of the popup during a battle, nothing around them.
+        return contains(Region(240, 230, 745, 330), point)
     if kind == "speed":
         # Only the centre of the button where the game draws it.
         return contains(RULE.speed, point) and point == SPEED_CENTER
