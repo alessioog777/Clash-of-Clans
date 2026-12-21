@@ -14,10 +14,11 @@ I5  ``dry_run``: log, dialog X, backpack X (``dry_run``). Else a fresh frame sho
     same title and "Use" again; ``before_use`` notes the item (the potion log; when that
     fails: dialog X, close, ``unknown``); tap "Use";
 I6  two fresh frames show the backpack without a dialog: used. Or they show the confirm
-    dialog ("Speed Up Builders?", ``items_confirm``): a fresh frame must show its blue
-    button with the item's own icon and no gem, else it is dumped and closed by its red X
-    (``unknown``); tap the button once; two fresh frames show the backpack, and under the
-    item's slot a new green timer or a changed count (else dumped: ``unknown``); used.
+    dialog ("Speed Up Builders?", "Boost Troops and Spells?", ``items_confirm``): a fresh
+    frame must show the item's own title and its blue button with the item's own icon and
+    no gem, else it is dumped and closed by its red X (``unknown``); tap the button once;
+    two fresh frames show the backpack, and under the item's slot a new green timer or a
+    changed count (else dumped: ``unknown``); used.
     Anything else (the same dialog still open, an unknown screen) is dumped and closed by
     the X of a dialog or of the backpack seen right there, nothing else (``unknown``);
 I7  backpack X; two fresh frames show the village (else dumped: ``not_home``).

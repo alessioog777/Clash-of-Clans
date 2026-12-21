@@ -1,13 +1,15 @@
 """The confirm dialog some items show after "Use", and the backpack after it. Pure.
 
-Captured once (21.12. 13:13, Builder Potion): "Speed Up Builders?" with a red X and one
-blue button showing the item count and the item's own icon. The other potions likely
-share it ("Speed Up ...?"), but only the Builder Potion's button icon was captured: for
-any other item ``confirm_button`` answers None and the flow closes the dialog by its X.
+Captured for two items (21.12.): the Builder Potion's "Speed Up Builders?" and the Power
+Potion's "Boost Troops and Spells?", each with a red X and one blue button showing the
+item count and the item's own icon. Each item has its own title template
+(``CONFIRM_TITLES``) and button icon; for any other item ``confirm_button`` answers None
+and the flow closes the dialog by its X.
 
-The button is accepted only when everything fits: the body left of the icon is blue (a
-gem button is green), no gem shows anywhere on the button, and the item's own button icon
-is found right of the count. Anything else is unclear: no answer.
+The button is accepted only when everything fits: the dialog shows exactly the item's own
+title (another item's title is refused), the body left of the icon is blue (a gem button
+is green), no gem shows anywhere on the button, and the item's own button icon is found
+right of the count. Anything else is unclear: no answer.
 """
 
 from functools import cache
@@ -22,6 +24,7 @@ from cocbot.items_layout import (
     CONFIRM_ICON_SEARCH,
     CONFIRM_POINT,
     CONFIRM_TITLE_SEARCH,
+    CONFIRM_TITLES,
     CONFIRM_X,
     COUNT_BELOW,
     TEMPLATE_DIR,
@@ -68,13 +71,21 @@ def _fraction(frame: Frame, region: Region, hue: tuple[int, int], sat: int, val:
     return float(mask.mean())
 
 
-def confirm_shown(frame: Frame) -> bool:
-    """A confirm dialog: its red X and "Speed Up" in its title."""
+def confirm_titles(frame: Frame) -> list[str]:
+    """The items whose confirm title the frame shows under a red X (none without the X)."""
     _require(frame)
-    return (
-        found(frame, "confirm_x", CONFIRM_X) is not None
-        and found(frame, "confirm_speed_up", CONFIRM_TITLE_SEARCH) is not None
-    )
+    if found(frame, "confirm_x", CONFIRM_X) is None:
+        return []
+    return [
+        item
+        for item, title in CONFIRM_TITLES.items()
+        if found(frame, title, CONFIRM_TITLE_SEARCH) is not None
+    ]
+
+
+def confirm_shown(frame: Frame) -> bool:
+    """A confirm dialog: its red X and a known confirm title ("Speed Up", "Boost Troops")."""
+    return bool(confirm_titles(frame))
 
 
 def gem_on_button(frame: Frame) -> float:
@@ -93,9 +104,10 @@ def gem_on_button(frame: Frame) -> float:
 
 def confirm_button(frame: Frame, item: str) -> Point | None:
     """Where to tap the blue confirm button of ``item``; None unless it is clearly the
-    item's own button (blue, no gem, the item's icon) on a confirm dialog."""
+    item's own button (its own title only, blue, no gem, the item's icon) on a confirm
+    dialog."""
     _require(frame)
-    if not confirm_shown(frame) or not _icon_path(item).exists():
+    if confirm_titles(frame) != [item] or not _icon_path(item).exists():
         return None
     if _fraction(frame, CONFIRM_BODY, BLUE_HUE, 100, 100) < MIN_BLUE:
         return None
