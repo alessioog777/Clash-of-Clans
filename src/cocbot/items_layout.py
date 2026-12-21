@@ -127,3 +127,22 @@ EXPIRY_Y = (606, 636)
 # "Battles Left: 3/3" and the search shows "Loot Available 2x" with the same cake. The
 # cupcake's effect was never captured; the lollipop ("3x Defense") was only seen active.
 TREATS = ("cake", "cupcake", "lollipop")
+
+# --- the confirm dialog after "Use" ------------------------------------------------------
+# Measured on the live capture of 21.12. 13:13 (Builder Potion): "Speed Up Builders?" over
+# the dimmed backpack, a red X, and one blue button with the item count ("1") and the
+# item's own icon. Its title is centred: "Speed Up" starts further right for a longer one.
+CONFIRM_TITLE_SEARCH = Region(340, 222, 456, 54)
+CONFIRM_X = Region(796, 222, 64, 60)
+CONFIRM_X_POINT = Point(826, 252)
+# The blue button; taps of the confirm land only inside its inner part.
+CONFIRM_BUTTON = Region(492, 409, 211, 98)
+CONFIRM_AREA = Region(505, 418, 185, 80)
+CONFIRM_POINT = Point(597, 456)
+# Left of the item icon (the count and the blue body) and the icon itself.
+CONFIRM_BODY = Region(500, 412, 140, 90)
+CONFIRM_ICON_SEARCH = Region(628, 410, 84, 94)
+# After the confirm, under the item's slot centre: its count ("3/5") and the green timer
+# of the running potion ("59m 56s"), as offsets (dx, dy, w, h) from the icon centre.
+COUNT_BELOW = (-45, 50, 90, 28)
+TIMER_BELOW = (-50, 88, 100, 22)
