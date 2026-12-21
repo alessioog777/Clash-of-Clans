@@ -160,6 +160,7 @@ def test_the_dragon_plan_uses_every_card_of_the_dragon_army():
     assert [s.unit for s in dragons.steps if s.action is Action.ABILITY] == [
         "barbarian_king",
         "archer_queen",
+        "minion_prince",
         "grand_warden",
     ]
     queen = [(s.action, s.points, s.at_s) for s in dragons.steps if s.unit == "archer_queen"]
@@ -215,8 +216,8 @@ def test_the_dragon_army_is_played_by_the_dragon_plan_to_the_last_card(config, c
         "earthquake_spell": 3,
         "lightning_spell": 6,
     }
-    assert result.report.abilities == ["barbarian_king", "grand_warden"]
-    assert sim.abilities == ["barbarian_king", "grand_warden"]
+    assert result.report.abilities == ["barbarian_king", "minion_prince", "grand_warden"]
+    assert sim.abilities == ["barbarian_king", "minion_prince", "grand_warden"]
     # Nothing is left in the bar.
     for card in sim.cards:
         assert card.state in (CardState.EMPTY, CardState.DEPLOYED, CardState.SPENT), card
