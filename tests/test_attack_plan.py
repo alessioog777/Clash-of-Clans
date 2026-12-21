@@ -164,8 +164,8 @@ def rebuilt(plan):
 def test_a_plan_must_fit_the_other_files():
     layout = shipped_attack_layout()
     plan = layout.plan
-    with pytest.raises(VisionError, match="unknown unit 'dragon'"):
-        rebuilt(replace(plan, steps=(Step("dragon", Action.DEPLOY, (1,)),)))
+    with pytest.raises(VisionError, match="unknown unit 'hog_rider'"):
+        rebuilt(replace(plan, steps=(Step("hog_rider", Action.DEPLOY, (1,)),)))
     with pytest.raises(VisionError, match="only 7 such point"):
         rebuilt(replace(plan, steps=(Step("pekka", Action.DEPLOY, (8,)),)))
     with pytest.raises(VisionError, match="only 2 such point"):

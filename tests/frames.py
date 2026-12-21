@@ -391,6 +391,28 @@ def troop_card(unit: str) -> Frame:
     return data(f"troop_bar/{unit}.png")
 
 
+# The dragon army of the cookbook recipe "TH12 - Fire in the Sky 3", as one scouted village
+# showed it (captures/en/army/scout, 1200x750): tests/data/troop_bar/dragon/<unit>.png
+# (77x103) with the x of their left edges. The siege card is the Wall Wrecker of the clan
+# castle (its swap badge leads to the army's own Battle Blimp).
+DRAGON_ARMY = (
+    ("balloon", 123),
+    ("dragon", 207),
+    ("baby_dragon", 291),
+    ("wall_wrecker", 391),
+    ("barbarian_king", 479),
+    ("minion_prince", 562),
+    ("grand_warden", 647),
+    ("lightning_spell", 741),
+    ("rage_spell", 824),
+    ("earthquake_spell", 908),
+)
+
+
+def dragon_card(unit: str) -> Frame:
+    return data(f"troop_bar/dragon/{unit}.png")
+
+
 # Cards a battle has changed (tests/data/troop_bar/states/<unit>_<state>.png, 86x140): the
 # crop starts this far left of and above the place of the untouched card, because a
 # selected or deployed card is drawn larger.
