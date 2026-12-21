@@ -8,9 +8,9 @@
 # Rage). A unit that is not in the troop bar is left out; nothing else is deployed.
 #
 # Further plans for other armies follow at the end ([[plan]]). A battle plays the first of
-# them whose `when` units are all in the troop bar, else the plan of the top of the file;
-# the log says which one (attack_plan_chosen name=...). All plans share `edges` and
-# [timing].
+# them whose `when` units are all in the troop bar and none of whose `unless` units is
+# (optional), else the plan of the top of the file; the log says which one
+# (attack_plan_chosen name=...). All plans share `edges` and [timing].
 
 # The name of the plan of the top of the file (the one a battle plays when no [[plan]]
 # fits the troop bar).
@@ -162,6 +162,9 @@ at_s = 88
 [[plan]]
 name = "dragons"
 when = ["dragon"]
+# A P.E.K.K.A army with one Dragon (say, donated into the clan castle) keeps the P.E.K.K.A
+# plan: this plan has no step for P.E.K.K.A, Archers or the Queen.
+unless = ["pekka"]
 
   # Eleven Dragons: one on every point of the line, then four more between the ends and
   # the middle.

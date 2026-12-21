@@ -169,9 +169,10 @@ def _check_plan(plan: AttackPlan, battle: BattleLayout, bar: TroopBarLayout, whe
     edge_points = min(len(edge.points) for edge in battle.deploy.values())
     for one in (plan, *plan.others):
         prefix = f"{where}: " if one is plan else f"{where}: plan {one.name!r}: "
-        for unit in one.when:
-            if unit not in units:
-                raise VisionError(f"{prefix}when: unknown unit {unit!r}")
+        for key, named in (("when", one.when), ("unless", one.unless)):
+            for unit in named:
+                if unit not in units:
+                    raise VisionError(f"{prefix}{key}: unknown unit {unit!r}")
         for number, step in enumerate(one.steps, start=1):
             if step.unit not in units and step.action is not Action.SPELLS_LEFT:
                 raise VisionError(f"{prefix}step {number}: unknown unit {step.unit!r}")

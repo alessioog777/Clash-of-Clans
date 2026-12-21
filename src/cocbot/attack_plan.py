@@ -5,9 +5,10 @@ What it cannot do is fixed here: the number of steps, how many units one step pu
 point and how long anything may take all have caps in this module.
 
 The file holds one plan of its own (the default, top-level ``[[step]]``) and may hold
-further plans (``[[plan]]`` with ``name``, ``when`` and ``[[plan.step]]``) for other
-armies. They share the edges and the timing of the file. A battle plays the first further
-plan whose ``when`` units are all in the troop bar, else the default (``choose_plan``).
+further plans (``[[plan]]`` with ``name``, ``when``, an optional ``unless`` and
+``[[plan.step]]``) for other armies. They share the edges and the timing of the file. A
+battle plays the first further plan whose ``when`` units are all in the troop bar and
+whose ``unless`` units are all absent, else the default (``choose_plan``).
 """
 
 from collections.abc import Collection, Mapping
@@ -86,6 +87,9 @@ class AttackPlan:
     name: str = DEFAULT_NAME
     # The units that must all be in the troop bar for this plan; empty for the default.
     when: tuple[str, ...] = ()
+    # Units of which any one in the troop bar rules this plan out (a stray card, such as
+    # one donated into the clan castle, must not switch a whole army to this plan).
+    unless: tuple[str, ...] = ()
     # The further plans of the file (same edges and timing), tried in order before this
     # one; empty for a further plan itself.
     others: tuple["AttackPlan", ...] = ()
@@ -156,15 +160,21 @@ def _parse_steps(value: object, where: str) -> tuple[Step, ...]:
 
 def _parse_other(value: object, edges: tuple[str, ...], timing: Timing, where: str) -> AttackPlan:
     table = _table(value, where)
-    _keys(table, {"name", "when", "step"}, where)
+    _keys(table, {"name", "when", "step"} | ({"unless"} & set(table)), where)
     name = _unit_name(table["name"], f"{where} name")
     where = f"{where} {name!r}"
     when = table["when"]
     if type(when) is not list or not when or len(set(map(str, when))) != len(when):
         raise VisionError(f"{where} when: needs one or more unit names, each once")
     units = tuple(_unit_name(unit, f"{where} when") for unit in when)
+    unless = table.get("unless", [])
+    if type(unless) is not list or len(set(map(str, unless))) != len(unless):
+        raise VisionError(f"{where} unless: needs a list of unit names, each once")
+    excluded = tuple(_unit_name(unit, f"{where} unless") for unit in unless)
+    if set(excluded) & set(units):
+        raise VisionError(f"{where} unless: a unit cannot be in both when and unless")
     steps = _parse_steps(table["step"], f"{where}: step")
-    return AttackPlan(edges, timing, steps, name, units)
+    return AttackPlan(edges, timing, steps, name, units, excluded)
 
 
 def load_attack_plan(path: Path) -> AttackPlan:
@@ -194,14 +204,15 @@ def load_attack_plan(path: Path) -> AttackPlan:
     names = [name, *(other.name for other in others)]
     if len(set(names)) != len(names):
         raise VisionError(f"{path}: every plan needs a name of its own")
-    return AttackPlan(tuple(edges), timing, steps, name, (), others)
+    return AttackPlan(tuple(edges), timing, steps, name, others=others)
 
 
 def choose_plan(plan: AttackPlan, units: Collection[str]) -> AttackPlan:
     """The plan for a troop bar with ``units``: the first further plan whose ``when``
-    units are all among them, else ``plan`` itself."""
+    units are all among them and none of whose ``unless`` units is, else ``plan`` itself."""
+    present = set(units)
     for other in plan.others:
-        if set(other.when) <= set(units):
+        if set(other.when) <= present and not set(other.unless) & present:
             return other
     return plan
 

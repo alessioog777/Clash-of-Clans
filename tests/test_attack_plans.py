@@ -40,6 +40,7 @@ unit = "pekka"
 action = "deploy"
 points = [1]
 """
+WHEN = 'when = ["dragon"]'
 DRAGONS = """
 [[plan]]
 name = "dragons"
@@ -85,6 +86,10 @@ def test_further_plans_share_the_edges_and_the_timing(tmp_path):
         (DRAGONS.replace('when = ["dragon"]', 'when = ["Dragon"]'), "must be a unit name"),
         (DRAGONS.replace('when = ["dragon"]', 'when = ["dragon", "dragon"]'), "each once"),
         (DRAGONS.replace('when = ["dragon"]\n', ""), "missing key 'when'"),
+        (DRAGONS.replace(WHEN, WHEN + '\nunless = "pekka"'), "unless: needs a list"),
+        (DRAGONS.replace(WHEN, WHEN + '\nunless = ["pekka", "pekka"]'), "each once"),
+        (DRAGONS.replace(WHEN, WHEN + '\nunless = ["Pekka"]'), "must be a unit name"),
+        (DRAGONS.replace(WHEN, WHEN + '\nunless = ["dragon"]'), "in both when and unless"),
         (DRAGONS.replace('action = "deploy"', 'action = "ability"'), "has no points"),
         (DRAGONS + 'edges = ["sw"]\n', "unknown key"),
         (DRAGONS.split("  [[plan.step]]")[0], "missing key 'step'"),
@@ -101,6 +106,9 @@ def test_a_further_plan_must_fit_the_other_files():
     unknown_when = replace(dragons, when=("hog_rider",))
     with pytest.raises(VisionError, match="plan 'dragons': when: unknown unit 'hog_rider'"):
         rebuilt(replace(plan, others=(unknown_when,)))
+    unknown_unless = replace(dragons, unless=("hog_rider",))
+    with pytest.raises(VisionError, match="plan 'dragons': unless: unknown unit 'hog_rider'"):
+        rebuilt(replace(plan, others=(unknown_unless,)))
     far = replace(dragons, steps=(Step("dragon", Action.DEPLOY, (8,)),))
     with pytest.raises(VisionError, match="plan 'dragons': step 1 'dragon': .* only 7"):
         rebuilt(replace(plan, others=(far,)))
@@ -117,8 +125,20 @@ def test_the_shipped_file_has_a_pekka_plan_and_a_dragon_plan():
     # Nothing the plans know (or nothing at all): the plan of the top, as before.
     assert choose_plan(plan, ["archer"]) is plan
     assert choose_plan(plan, []) is plan
-    # The dragons decide, whatever else the army holds.
-    assert choose_plan(plan, ["pekka", "dragon"]).name == "dragons"
+    # One stray Dragon (a clan castle card) in a P.E.K.K.A army: still the P.E.K.K.A plan.
+    assert choose_plan(plan, [*PEKKA_UNITS, "dragon"]) is plan
+    assert choose_plan(plan, ["pekka", "dragon"]) is plan
+    assert plan.others[0].unless == ("pekka",)
+
+
+def test_unless_rules_a_plan_out(tmp_path):
+    extra = DRAGONS.replace(WHEN, WHEN + '\nunless = ["pekka"]')
+    plan = load_text(tmp_path, HEAD + extra)
+    assert plan.others[0].unless == ("pekka",)
+    assert choose_plan(plan, ["dragon", "balloon"]).name == "dragons"
+    assert choose_plan(plan, ["dragon", "pekka"]) is plan
+    # Without unless, the plan stays as it was: no unit rules it out.
+    assert load_text(tmp_path, HEAD + DRAGONS).others[0].unless == ()
 
 
 def test_the_dragon_plan_uses_every_card_of_the_dragon_army():
