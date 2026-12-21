@@ -199,6 +199,25 @@ def test_a_confirm_sent_before_the_lock_counts_toward_the_limits(window_config):
     assert rig.menu_calls.walls == [1, 0]
 
 
+def test_a_ring_used_before_the_lock_counts_toward_the_wall_limits(window_config):
+    # A ring spends no resource and sends no confirm: its wall still counts.
+    error = interrupted(kind="wall", item="wall", walls=1, rings=1)
+    error.result = replace(
+        error.result,
+        taps=(*error.result.taps, "menu_entry", "menu_wall_ring", "menu_ring_confirm",
+              "menu_ring_use"),
+    )  # fmt: skip
+    assert error.confirmed
+    rig = MenuRig(window_config, error, NOTHING, menu_walls=True, walls_max_per_hour=1)
+    with pytest.raises(MenuLocked):
+        rig.tick(100.0)
+    menu = rig.scheduler
+    assert menu.wall_buys == [100.0] and menu.started == [100.0] and menu.purchases == []
+    rig.refill()
+    rig.tick(200.0)
+    assert rig.menu_calls.walls == [1, 0]
+
+
 @pytest.mark.parametrize("confirmed", [True, False], ids=["confirmed", "not-confirmed"])
 def test_a_locked_call_hands_its_free_builders_only_after_a_confirm(window_config, confirmed):
     # The merge of the lock handling and the free-builders hint: the hint of a call the

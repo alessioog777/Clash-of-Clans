@@ -103,4 +103,6 @@ class MenuLocked(SessionLocked):
 
     @property
     def confirmed(self) -> bool:
-        return "menu_confirm" in self.result.taps
+        """A confirm or a wall ring's use went out before the lock: something may be
+        bought (a ring spends no resource, but its wall counts toward the wall limits)."""
+        return bool({"menu_confirm", "menu_ring_use"} & set(self.result.taps))
