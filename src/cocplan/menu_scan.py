@@ -31,16 +31,7 @@ _DURATION_PART_RE = re.compile(r"(\d+)\s*([dhms])", re.IGNORECASE)
 _DURATION_UNITS: dict[str, int] = {"d": 86_400, "h": 3_600, "m": 60, "s": 1}
 
 _SCANNED_ESTIMATE_ROOTS: frozenset[str] = frozenset(
-    {
-        "town_hall_level",
-        "buildings",
-        "traps",
-        "walls",
-        "heroes",
-        "storages",
-        "builders",
-        "max_unlisted",
-    }
+    "town_hall_level buildings traps walls heroes storages builders max_unlisted".split()
 )
 
 
@@ -72,14 +63,10 @@ def parse_duration_seconds(raw: object) -> int | None:
     text = raw.strip()
     if not text or text == "-":
         return None
-    total = 0
-    matched = False
-    for num_str, unit in _DURATION_PART_RE.findall(text):
-        total += int(num_str) * _DURATION_UNITS[unit.lower()]
-        matched = True
-    if not matched:
+    matches = _DURATION_PART_RE.findall(text)
+    if not matches:
         raise ValueError(f"Unparseable duration string: {raw!r}")
-    return total
+    return sum(int(num) * _DURATION_UNITS[unit.lower()] for num, unit in matches)
 
 
 def resolve_scan_entity(
@@ -119,9 +106,7 @@ def _normalize_storages(storages: object) -> dict[str, StorageState]:
         elif type(val) is int:
             out[res] = StorageState(amount=val, capacity=val)
         else:
-            raise ValueError(
-                f"storages[{res!r}] must be StorageState, dict, or int, got {type(val).__name__}"
-            )
+            raise ValueError(f"storages[{res!r}] invalid type {type(val).__name__}")
     for res in storages:
         if res not in HV_RESOURCES:
             raise ValueError(f"storages contains unknown Home Village resource {res!r}")
@@ -347,14 +332,12 @@ def scan_menu(
                 [target_raw - 1] * count
             )
 
-    # Check in-progress count against busy builders
     if in_progress_total > norm_builders.busy:
         warn_list.append(
             f"Bauarbeiter-Widerspruch: {in_progress_total} laufende Upgrades, aber nur "
             f"{norm_builders.busy} Bauarbeiter beschäftigt "
             f"({norm_builders.free}/{norm_builders.total} frei)."
         )
-
     unlisted_max: dict[str, str] = {}
     for label, tbl, store in (
         ("Building", limits.buildings, buildings_map),
@@ -363,19 +346,17 @@ def scan_menu(
         _fill_unlisted_pool(
             label, tbl, store, new_counts, town_hall, norm_builders.total, warn_list, unlisted_max
         )
-
     for hid, lim in sorted(limits.heroes.items()):
         if lim.max_count > 0 and hid not in heroes_map and hid not in new_counts:
             heroes_map[hid] = HeroState(level=lim.max_level, status="ready")
             unlisted_max[hid] = "max (nicht gelistet)"
-
     wall_lim = limits.buildings.get("wall")
     if wall_lim is not None and wall_lim.max_count > 0:
         total_walls = sum(walls_map.values()) + new_counts.get("wall", 0)
         if total_walls > wall_lim.max_count:
             warn_list.append(
-                f"Wall: Anzahl {total_walls} überschreitet TH{town_hall}-Limit "
-                f"({wall_lim.max_count})."
+                f"Wall: Anzahl {total_walls} überschreitet "
+                f"TH{town_hall}-Limit ({wall_lim.max_count})."
             )
         elif total_walls < wall_lim.max_count:
             missing_walls = wall_lim.max_count - total_walls
@@ -383,26 +364,33 @@ def scan_menu(
             unlisted_max["wall"] = (
                 f"max (nicht gelistet, {missing_walls}x Level {wall_lim.max_level})"
             )
-
     if unlisted_max:
-        summary_parts = [f"{k}: {v}" for k, v in sorted(unlisted_max.items())]
-        estimated["max_unlisted"] = f"max (nicht gelistet) — {'; '.join(summary_parts)}"
+        estimated["max_unlisted"] = "max (nicht gelistet) — " + "; ".join(
+            f"{k}: {v}" for k, v in sorted(unlisted_max.items())
+        )
 
+    from cocplan.pricing import analyze_pricing
+
+    pricing = analyze_pricing(rows, game_data=gd)
+    menu_prices = {
+        f"{c.entity_id}:{c.target_level}": c.menu_price
+        for c in pricing.comparisons
+        if c.menu_price < c.normal_cost
+    }
     profile = AccountProfile(
-        town_hall_level=town_hall,
-        buildings={
-            k: tuple(sorted(v, reverse=True)) for k, v in sorted(buildings_map.items()) if v
-        },
+        town_hall,
+        {k: tuple(sorted(v, reverse=True)) for k, v in sorted(buildings_map.items()) if v},
+        {k: v for k, v in sorted(walls_map.items()) if v > 0},
+        dict(sorted(heroes_map.items())),
+        {},
+        {},
+        {},
+        norm_storages,
+        norm_builders,
         traps={k: tuple(sorted(v, reverse=True)) for k, v in sorted(traps_map.items()) if v},
-        walls={k: v for k, v in sorted(walls_map.items()) if v > 0},
-        heroes=dict(sorted(heroes_map.items())),
-        troops={},
-        spells={},
-        siege_machines={},
-        storages=norm_storages,
-        builders=norm_builders,
         estimated=estimated,
         in_progress=tuple(in_progress_items),
+        menu_prices=menu_prices,
     )
     return MenuScanResult(
         profile,
@@ -495,4 +483,5 @@ def merge_profile(old: AccountProfile, scan: AccountProfile) -> AccountProfile:
         builder_base=builder_base,
         estimated=dict(sorted(merged_estimated.items())),
         in_progress=scan.in_progress,
+        menu_prices=dict(scan.menu_prices),
     )

@@ -22,6 +22,7 @@ __all__ = [
     "parse_busy_spec",
     "pr37_tier_lookup",
     "priority_key",
+    "resolve_price_overrides",
     "storage_cap_delta",
 ]
 
@@ -142,10 +143,32 @@ def priority_key(
     return ((2, 5, 0, inst.current_level, inst.name, inst.index), "fallback other")
 
 
+def resolve_price_overrides(
+    profile: AccountProfile,
+    explicit: Mapping[tuple[str, int], int] | None,
+) -> dict[tuple[str, int], int]:
+    """Merge menu-scanned prices from ``profile.menu_prices`` with explicit overrides."""
+    out: dict[tuple[str, int], int] = {}
+    for key, price in profile.menu_prices.items():
+        if ":" in key:
+            eid, lvl_s = key.rsplit(":", 1)
+            if lvl_s.isdigit():
+                out[(eid, int(lvl_s))] = int(price)
+    if explicit:
+        for (eid, lvl), price in explicit.items():
+            if type(lvl) is not int or lvl < 1:
+                raise ValueError(f"price_overrides level must be int >= 1, got {lvl!r}")
+            if type(price) is not int or price < 0:
+                raise ValueError(f"price_overrides price must be int >= 0, got {price!r}")
+            out[(eid, lvl)] = price
+    return out
+
+
 def next_step_spec(
     inst: SimInstance,
     gd: GameData,
     discount_factor: float | None,
+    price_overrides: Mapping[tuple[str, int], int] | None = None,
 ) -> tuple[int, str, int]:
     """Return ``(price, resource, duration_s)`` for ``inst.current_level + 1``."""
     next_lvl = inst.current_level + 1
@@ -158,7 +181,12 @@ def next_step_spec(
     else:
         lv = gd.heroes[inst.name].get_level(next_lvl)
         dur = lv.upgrade_time_seconds
-    price = apply_discount(lv.cost, discount_factor)
+    base_price = apply_discount(lv.cost, discount_factor)
+    override = price_overrides.get((inst.name, next_lvl)) if price_overrides else None
+    if override is not None and override < lv.cost:
+        price = override if discount_factor is None else min(base_price, override)
+    else:
+        price = base_price
     resource = "free" if price == 0 else lv.resource
     return price, resource, dur
 

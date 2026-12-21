@@ -19,6 +19,7 @@ from cocplan._build_queue_helpers import (
     normalize_res_map,
     parse_busy_spec,
     pr37_tier_lookup,
+    resolve_price_overrides,
     storage_cap_delta,
 )
 from cocplan._build_queue_helpers import (
@@ -60,6 +61,7 @@ def build_queue(
     cap: Mapping[str, int | float] | None = None,
     busy: Sequence[str | tuple[str, int]] | None = None,
     discount_factor: float | None = None,
+    price_overrides: Mapping[tuple[str, int], int] | None = None,
     game_data: GameData | None = None,
 ) -> BuildQueue:
     """Simulate a deterministic upgrade build queue up to ``town_hall_level + 1`` readiness."""
@@ -92,9 +94,34 @@ def build_queue(
     rate_per_s = {r: lph[r] / 3_600.0 for r in HV_RESOURCES}
 
     instances = collect_instances(profile, gd)
+    overrides = resolve_price_overrides(profile, price_overrides)
     builder_free_at, initial_busy, hero_busy_until, warnings = collect_initial_busy(
         profile, busy, builders, start_dt, instances, gd
     )
+
+    if overrides:
+        discount_pcts: list[int] = []
+        for inst in instances:
+            nxt_lvl = inst.current_level + 1
+            if (inst.name, nxt_lvl) not in overrides:
+                continue
+            ov_price = overrides[(inst.name, nxt_lvl)]
+            if inst.kind == "building":
+                normal_cost = gd.buildings[inst.name].get_level(nxt_lvl).cost
+            elif inst.kind == "trap":
+                normal_cost = gd.traps[inst.name].get_level(nxt_lvl).cost
+            else:
+                normal_cost = gd.heroes[inst.name].get_level(nxt_lvl).cost
+            if normal_cost > 0 and ov_price < normal_cost:
+                discount_pcts.append(round((1.0 - ov_price / normal_cost) * 100))
+        if discount_pcts:
+            lo, hi = min(discount_pcts), max(discount_pcts)
+            if hi - lo <= 1:
+                warnings.append(
+                    f"Rabatt erkannt: {round(sum(discount_pcts) / len(discount_pcts))} %"
+                )
+            else:
+                warnings.append(f"Rabatt erkannt: {lo}–{hi} %")
 
     if not instances:
         final_t = max(builder_free_at, default=0.0)
@@ -173,7 +200,7 @@ def build_queue(
         blocked_res: set[str] = set()
         for inst in instances:
             if inst.current_level < inst.max_level:
-                p_chk, r_chk, _ = next_step_spec(inst, gd, discount_factor)
+                p_chk, r_chk, _ = next_step_spec(inst, gd, discount_factor, overrides)
                 if r_chk in caps and p_chk > caps[r_chk]:
                     blocked_res.add(r_chk)
         blocked_frozen = frozenset(blocked_res)
@@ -183,7 +210,7 @@ def build_queue(
         cap_blocked = False
 
         for inst in eligible:
-            price, res, dur = next_step_spec(inst, gd, discount_factor)
+            price, res, dur = next_step_spec(inst, gd, discount_factor, overrides)
             pkey, reason = _priority_key(inst, target_th, pr37, gd, blocked_frozen)
             if price == 0 or res == "free" or cur_stock[res] + _EPS >= price:
                 affordable.append((pkey, inst, price, res, dur, reason))
@@ -239,11 +266,15 @@ def build_queue(
                 _advance(nxt_comp)
                 continue
             stalled = True
-            stalled_reason = (
-                "Lagergrenze zu klein für verbleibende Upgrades."
-                if cap_blocked
-                else "Keine Beute pro Stunde und Bestand deckt keines der offenen Upgrades."
-            )
+            if cap_blocked:
+                stalled_reason = "Lagergrenze zu klein für verbleibende Upgrades."
+            elif scheduled:
+                stalled_reason = "Rest braucht Beute pro Stunde"
+            else:
+                stalled_reason = (
+                    "Keine Beute pro Stunde und Bestand deckt keines der offenen Upgrades. "
+                    "Rest braucht Beute pro Stunde."
+                )
             break
 
         waiting.sort(key=lambda x: (round(x[0], 6), x[1]))

@@ -96,15 +96,26 @@ def test_menu_th12_squad_barracks_first_single_hero_and_stock_invariants():
     assert len(q.items) > 0
 
     # Rule 1: Squad Barracks placement (0->1) is strictly the very first item!
+    # menu_th12_en.json has 50% event prices -> Squad Barracks L0->1 uses scanned 850_000,
+    # while L1->2 (not in menu) uses normal cocdata price 3_000_000, and warning is emitted!
     first = q.items[0]
     assert first.order == 1
     assert first.name == "squad_barracks"
     assert first.kind == "building"
     assert first.index == 1
     assert first.from_level == 0 and first.to_level == 1
-    assert first.price == 1_700_000 and first.resource == "elixir"
+    assert first.price == 850_000 and first.resource == "elixir"
     assert first.duration_s == 172_800
     assert first.reason == "required for town hall 13"
+    assert "Rabatt erkannt: 50 %" in q.warnings
+    sb_l2 = next(it for it in q.items if it.name == "squad_barracks" and it.to_level == 2)
+    assert sb_l2.price == 3_000_000
+    at_l15 = next(it for it in q.items if it.name == "archer_tower" and it.to_level == 15)
+    at_l16 = next(it for it in q.items if it.name == "archer_tower" and it.to_level == 16)
+    assert at_l15.price == 650_000
+    assert at_l16.price == 1_600_000
+    gw_l34 = next(it for it in q.items if it.name == "grand_warden" and it.to_level == 34)
+    assert gw_l34.price == 3_700_000
 
     # Rule 6: No walls appear in items; overflow goes into wall_budget
     assert all(it.name != "wall" for it in q.items)
@@ -203,7 +214,7 @@ def test_build_queue_is_deterministic_and_matches_exact_json_schema():
     assert set(payload["wall_budget"].keys()) == {"gold", "elixir"}
     assert payload["busy_until"]["1"] == "2026-12-22T14:00"
     assert payload["busy_until"]["2"] is None
-    assert payload["warnings"] == []
+    assert payload["warnings"] == ["Rabatt erkannt: 50 %"]
 
     item0 = payload["items"][0]
     assert set(item0.keys()) == {
@@ -266,39 +277,16 @@ def test_cli_queue_with_log_and_json_and_text(tmp_path: Path, capsys):
     assert rc_json == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["schema"] == "cocplan.queue/2"
-    # B1 is busy with Archer Queen (2d 22h), so B2..B5 take four 500k Gold bombs at 0/15/30/45m
-    # before Elixir hits 1.7M at 48m; B2 starts Squad Barracks immediately upon finishing at 20:00.
+    # B1 is busy with Archer Queen (2d 22h). Squad Barracks L0->1 costs scanned 850k Elixir:
+    # at 500k starting stock and 1.5M/h active Elixir, 350k takes 840s (14 min) -> starts at 16:14!
     assert payload["busy_until"]["1"] == "2026-12-22T14:00"
+    assert "Rabatt erkannt: 50 %" in payload["warnings"]
     elixir_items = [it for it in payload["items"] if it["resource"] == "elixir"]
     assert elixir_items[0]["name"] == "squad_barracks"
     assert elixir_items[0]["from_level"] == 0 and elixir_items[0]["to_level"] == 1
-    assert elixir_items[0]["start"] == "2026-12-19T20:00"
-    assert elixir_items[0]["wait_s"] == 0
+    assert elixir_items[0]["price"] == 850_000
+    assert elixir_items[0]["wait_s"] == 840
     assert payload["ready_at"] is not None
-
-    # With 6 builders, a free builder waits 2880s (48 min) for 1.7M Elixir at 1.5M/h active rate.
-    rc_wait = main(
-        [
-            "queue",
-            str(MENU_TH12_PATH),
-            "--builders",
-            "6",
-            "--log",
-            str(log),
-            "--start",
-            "2026-12-19 16:00",
-            "--stock",
-            "gold=500000,elixir=500000,dark=10000",
-            "--cap",
-            "gold=14000000,elixir=14000000,dark=240000",
-            "--json",
-        ]
-    )
-    assert rc_wait == 0
-    wait_payload = json.loads(capsys.readouterr().out)
-    wait_elixir = [it for it in wait_payload["items"] if it["resource"] == "elixir"]
-    assert wait_elixir[0]["name"] == "squad_barracks"
-    assert wait_elixir[0]["wait_s"] == 2880
 
     rc_txt = main(
         [
@@ -451,7 +439,7 @@ def test_load_queue_json_supports_both_v1_and_v2():
     loaded_v2 = load_queue_json(q.to_json())
     assert loaded_v2.town_hall == 12
     assert loaded_v2.busy_until["1"] == datetime(2026, 12, 22, 14, 0)
-    assert loaded_v2.warnings == ()
+    assert loaded_v2.warnings == ("Rabatt erkannt: 50 %",)
     assert len(loaded_v2.items) == len(q.items)
 
     # Load v1 (no busy_until, no warnings)
@@ -465,3 +453,31 @@ def test_load_queue_json_supports_both_v1_and_v2():
 
     with pytest.raises(ValueError, match="schema"):
         load_queue_json({**raw_v2, "schema": "cocplan.queue/99"})
+
+
+def test_cli_queue_without_loot_exits_2_and_stock_only_plans_affordable(capsys):
+    # Neither --log nor --loot-per-hour nor --stock -> clear error and exit code 2
+    rc = main(["queue", str(MENU_TH12_PATH)])
+    assert rc == 2
+    captured = capsys.readouterr()
+    assert (
+        "Beute pro Stunde fehlt: --log logs/cocbot.log oder --loot-per-hour GOLD,ELIXIER,DE angeben"
+    ) in captured.err
+
+    # With --stock alone (no loot/h): plans only what stock pays and states remainder needs loot/h
+    rc_stock = main(
+        [
+            "queue",
+            str(MENU_TH12_PATH),
+            "--start",
+            "2026-12-19 16:00",
+            "--stock",
+            "gold=1500000,elixir=900000,dark=0",
+        ]
+    )
+    assert rc_stock == 0
+    out_stock = capsys.readouterr().out
+    assert "Squad Barracks #1 L0->1" in out_stock
+    assert "850 000 Elixier" in out_stock
+    assert "Rest braucht Beute pro Stunde" in out_stock
+    assert "Rabatt erkannt: 50 %" in out_stock
