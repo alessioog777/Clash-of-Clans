@@ -77,12 +77,17 @@ class GameState:
     resources_at: float | None = None
     last_collect_at: float | None = None
     total_collect_taps: int = 0
+    # Taps a dialog handler sent to the current screen, and when the first was sent; both
+    # start afresh with the screen (``dialog_restart``).
+    dialog_taps: int = 0
+    dialog_first_tap_at: float | None = None
 
     def update_screen(self, screen: Screen, score: float, now: float) -> None:
         """Record the result of a screen classification made at time ``now``."""
         screen = Screen(screen)
         if self.screen_since is None or screen is not self.screen:
             self.screen_since = float(now)
+            self.forget_dialog_taps()
         self.screen = screen
         self.screen_score = float(score)
         self.observed_at = float(now)
@@ -92,3 +97,13 @@ class GameState:
         if self.screen_since is None:
             return 0.0
         return max(0.0, float(now) - self.screen_since)
+
+    def note_dialog_tap(self, now: float) -> None:
+        """Record a tap a dialog handler sent to the current screen at time ``now``."""
+        if self.dialog_taps == 0:
+            self.dialog_first_tap_at = float(now)
+        self.dialog_taps += 1
+
+    def forget_dialog_taps(self) -> None:
+        self.dialog_taps = 0
+        self.dialog_first_tap_at = None

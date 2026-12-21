@@ -56,6 +56,10 @@ def taps(device: FakeDevice) -> list[Point]:
     return [action[1] for action in device.actions if action[0] == "tap"]
 
 
+def no_dialog_restart(config):
+    return replace(config, watchdog=replace(config.watchdog, dialog_restart_taps=0))
+
+
 def test_tap_limiter():
     limiter = TapLimiter(20)
     assert limiter.allow("a", 100.0) is True
@@ -101,8 +105,11 @@ def test_the_loading_screen_is_never_tapped(rig, supervisor_logs):
 
 
 @pytest.mark.parametrize("builder", [frames.loading_frame, frames.dialog_frame])
-def test_a_loading_or_disconnected_screen_that_stays_escalates(rig, supervisor_logs, builder):
-    r = rig([builder(seed) for seed in range(4)])
+def test_a_loading_or_disconnected_screen_that_stays_escalates(
+    rig, supervisor_logs, builder, window_config
+):
+    # Without the dialog restart (test_dialog_restart.py) the watchdog takes the dialog.
+    r = rig([builder(seed) for seed in range(4)], config=no_dialog_restart(window_config))
     assert r.ticks(61) == [Action.NONE] * 60 + [Action.RESTART_GAME]  # t = 120
     (escalation,) = events(supervisor_logs, "escalation")
     assert "symptom=stuck_screen duration_s=120.0 action=restart_game" in escalation.getMessage()
@@ -185,8 +192,9 @@ def test_a_dimmed_village_without_a_close_button_is_never_tapped(rig):
     assert taps(r.device) == []
 
 
-def test_a_popup_that_stays_escalates_like_a_dialog(rig):
-    r = rig([frames.popup_frame(seed) for seed in range(4)])
+def test_a_popup_that_stays_escalates_like_a_dialog(rig, window_config):
+    popups = [frames.popup_frame(seed) for seed in range(4)]
+    r = rig(popups, config=no_dialog_restart(window_config))
     assert r.ticks(61) == [Action.NONE] * 60 + [Action.RESTART_GAME]
 
 

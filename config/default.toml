@@ -87,6 +87,16 @@ healthy_reset_s = 600
 # Restart the game when the loading screen, the "disconnected" dialog or a popup stays
 # this long, in seconds.
 stuck_screen_s = 120
+# A dialog that the bot taps and that stays (RELOAD GAME of the "disconnected" dialog
+# that does nothing): after this many taps on it, the first at least dialog_restart_s
+# seconds ago, the game is closed and started again like `cocbot stop` + `cocbot start`,
+# without waiting for stuck_screen_s. 0 = never (stuck_screen_s alone).
+dialog_restart_taps = 3
+# The time from the first of those taps, in seconds (with tap_cooldown_s = 20 the third
+# tap comes at 40 s: the restart then follows if the dialog is still there at 45 s).
+dialog_restart_s = 45
+# At most this many of those restarts per sliding hour; the next stuck dialog stops the run.
+max_dialog_restarts_per_hour = 3
 
 [vision]
 # File with the screen definitions (relative to the project root).

@@ -10,6 +10,7 @@ from typing import Protocol
 
 from cocbot.config import Config
 from cocbot.device import Device
+from cocbot.dialog_restart import DialogRestart
 from cocbot.errors import (
     BotError,
     ConfigError,
@@ -188,6 +189,7 @@ class Supervisor:
         self.state = GameState()
         # Without screen definitions every frame is "unknown": that check would be noise.
         self.watchdog = Watchdog(config.watchdog, check_unknown=classifier.has_definitions)
+        self.dialog_restart = DialogRestart(config.watchdog)
         self.ticks = 0
         # Recovery attempts (successful or not) since the counters were last reset.
         self._attempted_game_restarts = 0
@@ -307,7 +309,10 @@ class Supervisor:
         if decision.action is not Action.NONE:
             self._recover(decision)
         elif frame is not None and classification is not None:
-            self._dispatch(frame, classification, now)
+            if self.dialog_restart.due(self.state, now):
+                self._restart_for_dialog(now)
+            else:
+                self._dispatch(frame, classification, now)
         return decision
 
     def _dispatch(self, frame: Frame, classification: Classification, now: float) -> None:
@@ -341,6 +346,25 @@ class Supervisor:
         self._connect()
         assert self._game is not None
         self._game.launch()
+
+    def _restart_for_dialog(self, now: float) -> None:
+        """Close and start the game again for a tapped dialog that stays (``dialog_restart``):
+        the window backend like ``cocbot stop`` + ``cocbot start`` (a session restart), the
+        emulator backend the game app. Past the hourly cap ``WatchdogGaveUp``."""
+        if not self.dialog_restart.begin(self.state, now, dry_run=self._dry_run):
+            return  # a dry run only logs it; the watchdog goes on as without it
+        try:
+            window = self._config.bot.backend == "window"
+            (self._restart_emulator if window else self._restart_game)()
+        except BotError as exc:
+            if is_fatal(exc):
+                raise
+            log.warning(format_event("game_restart_failed", error=_error_text(exc)))
+        else:
+            self.state.total_game_restarts += 1
+            self.state.last_recovery_at = self._clock()
+        self._last_digest = None
+        self.watchdog.settle(self._clock())
 
     def _recover(self, decision: Decision) -> None:
         """Carry out ``decision``; a failed step escalates at once to the next one."""
