@@ -43,6 +43,8 @@ STATES = {
     "earthquake_spell_selected": (P, "earthquake_spell", 2, SELECTED),
     "pekka_empty": (T, "pekka", 0, EMPTY),
     "rage_spell_empty": (P, "rage_spell", 0, EMPTY),
+    # Its grey rim starts 3 pixels right of its picture (dragon army, 2026-12-21).
+    "earthquake_spell_empty": (P, "earthquake_spell", 0, EMPTY),
     # The picture of a deployed card changes: its unit is not read.
     "barbarian_king_deployed": (H, None, None, DEPLOYED),
     "wall_wrecker_deployed": (S, None, None, DEPLOYED),
@@ -107,7 +109,7 @@ def test_a_bar_in_the_middle_of_a_battle(layout):
         (H, "archer_queen", None, READY, 474),
         (H, None, None, SPENT, 557),
         (P, "overgrowth_spell", 5, READY, 652),
-        (P, "rage_spell", 0, EMPTY, 746),
+        (P, "rage_spell", 0, EMPTY, 745),
     ]
     assert bar.clean and bar.complete
     assert [slot.index for slot in bar.slots] == list(range(1, 9))
