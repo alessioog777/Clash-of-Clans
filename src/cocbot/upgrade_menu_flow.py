@@ -48,7 +48,8 @@ from cocbot.upgrade_menu_tap import MenuTapper, entry_problem
 from cocbot.upgrade_menu_verify import LOOK_S, BuilderReader, Capture, HudReader, verify_payment
 from cocbot.upgrade_menu_vision import MenuPage, MenuRow, is_builder_menu, read_page
 from cocbot.upgrade_menu_wall_flow import wall_cap
-from cocbot.upgrade_menu_walls_run import Village, WallRounds
+from cocbot.upgrade_menu_walls_run import PAGE_UNREAD, Village, WallRounds
+from cocbot.upgrade_menu_walls_run import MenuEnd as _End
 from cocbot.upgrade_priority import MenuDecision, UpgradeChooser, too_expensive
 from cocbot.upgrade_result import MenuResult, UpgradeStatus
 from cocbot.upgrade_tap import KEY_INTERVAL_S, TOO_SOON, Outcome
@@ -70,13 +71,6 @@ BACK_RETRY_S = 2.0
 PAGE_LOOKS = 5
 # The kinds this routine buys.
 BOUGHT = ("building", "hero", "wall")
-
-
-class _End(Exception):
-    def __init__(self, status: UpgradeStatus, reason: str) -> None:
-        super().__init__(reason)
-        self.status = status
-        self.reason = reason
 
 
 class MenuUpgrade(WallRounds):
@@ -309,7 +303,7 @@ class MenuUpgrade(WallRounds):
             last = page
         if self._dump is not None:
             self._dump(looks)
-        raise _End(UpgradeStatus.ABORTED, "the page was not read twice alike")
+        raise _End(UpgradeStatus.ABORTED, PAGE_UNREAD)
 
     def _swipe(self, *, forward: bool) -> Outcome:
         outcome = self.tapper.page(forward=forward)

@@ -188,3 +188,41 @@ def test_a_bar_without_rings_pays_the_same_row_with_elixir(window_config):
     assert (upgrade._walls_bought, upgrade._rings_used, upgrade._spent) == (1, 0, 250_000)
     assert game.taps[1:] == [lw.BARE_ELIXIR, lw.CONFIRM]
     assert len(entries(game)) == 1 and game.strays == []
+
+
+# -- a page that does not stand still after a wall ------------------------------------------
+
+
+class Restless(lw.LiveWallGame):
+    """After the first wall the menu shows the list before and after it in turn for
+    ``looks`` screenshots (the rows re-sort), then the list after it."""
+
+    def __init__(self, looks, **kwargs):
+        super().__init__(**kwargs)
+        self.looks = looks
+
+    def frame(self):
+        moved = self.step > 0 or self.done
+        if self.state == "menu" and moved and self.looks > 0:
+            self.looks -= 1
+            step = self.steps[self.step - 1] if self.step else self.current
+            return lw.mg.MenuGame.stamp(self, lw.panel(step.menu if self.looks % 2 else step.after))
+        return super().frame()
+
+
+def test_a_restless_page_after_a_wall_ends_the_call_with_the_wall_bought(window_config):
+    config = walls_config(window_config)
+    game = Restless(looks=40)
+    upgrade, status, why = run_walls(config, game, budget=3)
+    # The wall stands: done (the menu goes on), not an abort that stops it for the run.
+    assert (status, why) == (UpgradeStatus.DONE, "")
+    assert upgrade._walls_bought == 1 and game.elixir == 13_200_000
+    assert len(entries(game)) == 1 and game.strays == []
+
+
+def test_a_restless_page_after_a_ring_is_looked_at_again_until_it_stands(window_config):
+    config = walls_config(window_config, use_wall_rings=True)
+    game = Restless(looks=6, steps=lw.RING)
+    upgrade, status, why = run_walls(config, game, budget=1, first=row_of("ring_list", 10))
+    assert (status, why) == (UpgradeStatus.DONE, "")
+    assert (upgrade._walls_bought, upgrade._rings_used) == (1, 1) and game.looks == 0

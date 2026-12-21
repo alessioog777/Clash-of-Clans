@@ -20,8 +20,9 @@ of one wall once more, never past ``walls``, the call's wall budget of the sched
 
 Between walls the page on screen is read again (two alike looks): the rows re-sort and
 move after each wall. A wall is chosen from it only while every wall row of the list
-lies on it (a full row that is no wall right above and right below them); else, or when
-the storage fell below the fraction, the call ends ``done`` with the walls it bought.
+lies on it (a full row that is no wall right above and right below them); else, when
+the page is not read alike, or when the storage fell below the fraction, the call ends
+``done`` with the walls it bought. A ring's proof looks again until ``verify_s``.
 """
 
 import logging
@@ -54,6 +55,16 @@ Ended = tuple[UpgradeStatus, str]
 # What a ring round found: one ring spent, or no ring button on the bar.
 RING_USED, NO_RING = "ring_used", "no_ring"
 RING_COUNTERS = ("gold", "elixir")
+PAGE_UNREAD = "the page was not read twice alike"
+
+
+class MenuEnd(Exception):
+    """How a step ends the menu call early (``MenuUpgrade.run`` catches it)."""
+
+    def __init__(self, status: UpgradeStatus, reason: str) -> None:
+        super().__init__(reason)
+        self.status = status
+        self.reason = reason
 
 
 @dataclass(frozen=True)
@@ -94,7 +105,14 @@ class WallRounds:
             if rounds:
                 self.tapper.next_round()
             rounds += 1
-            page = self._page()
+            try:
+                page = self._page()
+            except MenuEnd as end:
+                # The rows re-sort after a wall: the walls bought stand, the call ends.
+                if not self._walls_bought or end.reason != PAGE_UNREAD:
+                    raise
+                why = end.reason
+                break
             target = self._target(page, village, pay, ring=rings, picker=picker, first=row)
             if target is None and rings:
                 # No ring target on this page: the walls are paid as without rings.
@@ -304,7 +322,14 @@ class WallRounds:
         return UpgradeStatus.UNVERIFIED, f"the wall ring is not proven: {seen}"
 
     def _ring_counted(self, row: MenuRow, held: Mapping[str, int | None]) -> str:
-        page = self._page()
+        try:
+            page = self._page()
+        except MenuEnd as end:
+            # A page not read alike (or the menu not lit, not back): looked at again
+            # until verify_s; only a stuck screen ends the call.
+            if end.status is not UpgradeStatus.ABORTED:
+                raise
+            return end.reason
         block = wall_block(page)
         if block is None:
             return "the wall rows are not all on the page"
