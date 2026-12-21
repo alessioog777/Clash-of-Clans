@@ -427,6 +427,43 @@ price; without a discount every call ends `aborted` (`price_unreadable`). Never 
 wall dialog at another level or with a red price, fewer than 5 builders, white bubbles on the zoomed-out village. Only wall point w1 was tapped live
 zoomed out (bar and banner as at the default zoom); w2 and w3 are measured only.
 
+## Magic items and event treats (`cocbot items`, `cocbot run --items`)
+
+Off and dry by default (`config/items.toml`: `enabled = false`, `dry_run = true`). Never
+gems, never "Sell", never the shop or "Free!". The backpack (right of the treat box)
+shows the items; only those whose dialog has a green "Use" are ever used: Power, Hero,
+Builder, Research and Resource Potion. Rules (`src/cocbot/items_rules.py`): the power
+potion right before an attack, only after a `done` attack of the same run (never for
+the first one, nor after a skipped, aborted or targetless one: the army is not read in the
+village), while the run may make `power_min_attacks_left` more and `[farm]` lets as many
+start within the hour, and while none used by the bot runs. The bot writes every potion
+it uses to `logs/items_used.json` right before "Use" (kept across runs, shared by
+`cocbot items`; unreadable: every potion counts as just used); the builder potion only with no free builder on the village
+counter and `builder_min_long` builders with more than `builder_min_hours_left` hours left
+(the times are not read yet: never, unless `builder_use_without_times = true`); the
+research potion needs the lab's time (not read: never); hero and resource potion off.
+A loot treat (the cake) is used right before an attack (after a done one, as the power
+potion) when no cake is active, and at any
+time when it expires within `treat_expire_hours`; other treats are only logged. Book and
+Hammer of Building and the Wall Ring are only logged ("would use X on Y"): their target
+window was never captured. Every tap goes through `items_tap.ItemsTapper` (bands per tap
+kind, Sell and the gem/shop/battle buttons forbidden, budgets per call); the dialog's
+title and "Use" are checked on two fresh frames before "Use"; anything unexpected after it
+is saved to `captures/unknown/` and closed only by an X seen right there.
+
+```
+cocbot items [--dry-run] [--before-attack] [--look] [--read IMAGE ...]
+cocbot run --items [--attack]
+```
+
+`--before-attack` decides as right before an attack, `--look` opens the backpack only to
+log what it holds, `--read` prints what the readers see on saved frames. In
+`cocbot run --items --attack` the farm calls the items right before each due attack and
+waits a tick when they did not end on the village; a call that finds the village not
+ready taps nothing and is tried again later (5 in a row stop items). Log events: `items_wait`, `items_rule`,
+`items_tap`, `items_treat`, `items_would_use`, `items_result`, `items_dump`,
+`items_stopped`, `items_log`.
+
 ## Setup
 
 Requirements: Windows, Python 3.12+ and either Google Play Games on PC (window backend) or
@@ -475,6 +512,7 @@ cocbot scout [--max-next N] [--dry-run]    # search, print the loot of each vill
 cocbot troops [--image PATH]               # read the troop bar of the enemy village; never taps
 cocbot attack [--max-next N] [--edge E] [--dry-run]   # one attack by the plan, go home
 cocbot upgrade [--dry-run] [--wall NAME] [--resource R] [--read IMAGE] # one wall upgrade (full gold or elixir)
+cocbot items [--dry-run] [--before-attack] [--look] [--read IMAGE]  # magic items and treats by [items]
 cocbot capture --interval S --count N [--label L] [--out DIR]   # save N frames, S seconds apart
 ```
 

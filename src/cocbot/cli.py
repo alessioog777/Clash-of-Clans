@@ -28,6 +28,9 @@ from cocbot.farm import make_farm
 from cocbot.game import AdbGame
 from cocbot.geometry import Frame, Point, require_point
 from cocbot.handlers import DryRunSession, build_registry
+from cocbot.items_cli import add_parsers as add_items_parsers
+from cocbot.items_cli import add_run_flag as add_items_flag
+from cocbot.items_cli import cmd_items, items_for_run, items_village_wrap
 from cocbot.lock import InputLock
 from cocbot.proc import Runner, run_command
 from cocbot.scout_cli import add_parsers as add_scout_parsers
@@ -139,6 +142,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run.add_argument("--attack", action="store_true", help="also farm: attack by [farm] rules")
     run.add_argument("--upgrade", action="store_true", help="also spend full gold on walls")
+    add_items_flag(run)
 
     resources = commands.add_parser("resources", help="read the resource counters of the village")
     resources.add_argument("--image", type=Path, metavar="PATH", help="read a PNG file instead")
@@ -156,6 +160,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_troops_parsers(commands)
     add_attack_parsers(commands)
     add_upgrade_parsers(commands)
+    add_items_parsers(commands)
     return parser
 
 
@@ -199,7 +204,11 @@ def _cmd_run(
     if args.max_ticks is not None and args.max_ticks < 1:
         raise InputError(f"--max-ticks must be at least 1, got {args.max_ticks}")
     classifier = _build_classifier(config)
-    farm = make_farm(config, classifier, sleep=sleep, clock=clock) if args.attack else None
+    # Magic items (--items, [items] enabled): potions before an attack, treats, inside the farm.
+    items = items_for_run(args, config, classifier, sleep, clock)
+    hook = {} if items is None else {"before_attack": items.before_attack}
+    farm = make_farm(config, classifier, sleep=sleep, clock=clock, **hook) if args.attack else None
+    farm = items_village_wrap(items, farm)
     upgrade = make_upgrader(config, classifier, sleep=sleep, clock=clock) if args.upgrade else None
     extra: dict[str, object] = {} if upgrade is None else {"upgrade": upgrade}
     if upgrade is not None and upgrade.menu is not None:
@@ -413,6 +422,9 @@ def _dispatch(
     if command == "upgrade":
         connect = lambda: session_factory().connect()  # noqa: E731
         return cmd_upgrade(args, config, _build_classifier(config), connect, locked, sleep, clock)
+    if command == "items":
+        connect = lambda: session_factory().connect()  # noqa: E731
+        return cmd_items(args, config, _build_classifier(config), connect, locked, sleep, clock)
     raise InputError(f"unknown command: {command}")
 
 

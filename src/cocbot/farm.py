@@ -29,12 +29,19 @@ attack a fresh frame must show the village; otherwise farming stops too and the
 supervisor deals with the screen on its next tick as with any other. An attack that a
 locked Windows session interrupts (``SessionLocked``) counts as started but does not stop
 farming: the supervisor waits for the unlock and looks at the screen afresh.
+
+``before_attack`` (``cocbot run --items``: ``items_run.ItemsScheduler.before_attack``)
+runs right before an attack that is due, with an ``Outlook``: how many attacks the run
+may still make, how many of them can start within the next hour at most, and whether the
+last attack of this run was ``done`` (the army was there and an attack really happened);
+when it returns False (the village is not shown after it) the attack waits.
 """
 
 import logging
+import math
 import time
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from cocbot.attack import Attack, AttackResult, AttackStatus, require_attack_screens
 from cocbot.config import Config
@@ -61,6 +68,23 @@ MAX_FREE_ABORTS = len(FREE_ABORT_WAITS_S) + 1
 AttackStarter = Callable[[Device], AttackResult]
 
 
+@dataclass(frozen=True)
+class Outlook:
+    """What the farm knows right before a due attack."""
+
+    # Attacks the run may still make (this one included).
+    attacks_left: int
+    # At most this many of them can start within the next hour ([farm] limits only: a
+    # full storage or a backoff can make it fewer).
+    within_hour: int
+    # The last attack of this run ended ``done``; False for the first one of a run.
+    last_done: bool
+
+
+# Runs right before a due attack; False: the village is not shown, the attack waits.
+BeforeAttack = Callable[[TickContext, Outlook], bool]
+
+
 def storages_full(resources: Resources, cfg: FarmConfig) -> bool | None:
     """Whether every storage with a configured capacity is full; None when one of them
     was not read yet. False when no capacity is configured."""
@@ -83,8 +107,10 @@ class Farm:
         village: Handler,
         start_attack: AttackStarter,
         classifier: ScreenClassifier,
+        before_attack: BeforeAttack | None = None,
     ) -> None:
         self._cfg = cfg
+        self._before_attack = before_attack
         self._settle_s = settle_s
         self._village = village
         self._start_attack = start_attack
@@ -112,7 +138,24 @@ class Farm:
             self._waiting = why
             return
         self._waiting = None
+        if self._before_attack is not None and not self._before_attack(ctx, self.outlook()):
+            log.info(format_event("farm_wait", why="before_attack"))
+            return
         self._attack(ctx)
+
+    def outlook(self) -> Outlook:
+        cfg = self._cfg
+        left = cfg.max_attacks - len(self.started)
+        # Starts at 0, interval, 2 * interval, ... before the hour is over.
+        by_interval = math.ceil(HOUR_S / cfg.min_interval_s) if cfg.min_interval_s > 0 else left
+        within = min(left, cfg.max_attacks_per_hour, by_interval)
+        # An attack interrupted by a locked session has no result: it does not count.
+        last_done = (
+            bool(self.results)
+            and len(self.results) == len(self.started)
+            and self.results[-1].status is AttackStatus.DONE
+        )
+        return Outlook(left, within, last_done)
 
     def _not_now(self, ctx: TickContext) -> str | None:
         """Why no attack starts in this tick; None when one is due."""
@@ -233,6 +276,7 @@ def make_farm(
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
     templates_dir=None,
+    before_attack: BeforeAttack | None = None,
 ) -> Callable[[Handler], Handler]:
     """For ``build_registry``: wraps the village handler into a ``Farm``. Every layout file
     of an attack is loaded and checked here, before the run starts."""
@@ -267,7 +311,9 @@ def make_farm(
         return attack.run(None, decide)
 
     def wrap(village: Handler) -> Handler:
-        farm = Farm(config.farm, config.village.settle_s, village, start_attack, classifier)
+        farm = Farm(
+            config.farm, config.village.settle_s, village, start_attack, classifier, before_attack
+        )
         return farm.handle
 
     return wrap
