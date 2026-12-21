@@ -59,6 +59,8 @@ log = logging.getLogger("cocbot.upgrade")
 
 # How long the menu or a dialog may take to show after its tap, in seconds.
 OPEN_S = 5.0
+# An aborted call that did not get home looks this long for the plain village.
+LATE_HOME_S = 6.0
 # Pause after a swipe before the page is read (also the limiter's interval).
 PAGE_SETTLE_S = KEY_INTERVAL_S
 # Pages read to find the end of the list (the first one included).
@@ -480,6 +482,9 @@ class MenuUpgrade(WallRounds):
         if self._capture is not None:
             self._capture(self.tapper.shot(), "menu_not_home")
         joined = f"{reason}; {why}" if reason else why
+        if status is UpgradeStatus.ABORTED and self.home.home_after_all(LATE_HOME_S):
+            log.info(format_event("menu_home_after_all"))
+            return status, f"{joined}; home after all"
         if status in (UpgradeStatus.STOP_SUPERVISED, UpgradeStatus.UNVERIFIED):
             return status, joined
         return UpgradeStatus.NOT_HOME, joined

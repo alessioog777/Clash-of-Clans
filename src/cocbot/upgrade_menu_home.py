@@ -13,7 +13,9 @@ to come to rest and taps the grass point mapped onto the zoomed-out view, both t
 probes find no view (live 21.12.: the camera 93 pixels low, the event arrow over the
 shore probe) it taps open grass found on the frame itself instead (``deselect_free``).
 Either way the village must then show with nothing selected (the bar gone). When any step
-is refused nothing else is sent and the reason is returned: the caller ends as not home.
+is refused nothing else is sent and the reason is returned: the caller ends as not home,
+unless a call that bought nothing then sees the plain village after all
+(``home_after_all``, no input): a free abort, backed off, never a stop for the run.
 """
 
 import logging
@@ -87,6 +89,17 @@ class MenuHome:
     def plain(self) -> str:
         """ "" when the lit village shows with nothing selected; else why not."""
         return self.tapper.home(self.tapper.shot(), selected=NOTHING, view=False)
+
+    def home_after_all(self, wait_s: float) -> bool:
+        """Whether the plain village shows (nothing selected) on a look within ``wait_s``
+        after ``leave`` failed; no input."""
+        deadline = self._clock() + wait_s
+        while True:
+            self._sleep(REST_S)
+            if not self.plain():
+                return True
+            if self._clock() >= deadline:
+                return False
 
     def ensure(self) -> str:
         """ "" once the plain village shows with nothing selected; else why not (and what
