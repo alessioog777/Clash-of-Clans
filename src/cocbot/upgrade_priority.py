@@ -13,9 +13,12 @@ and takes the first row that may be bought now:
   heroes: only with heroes and fewer busy-or-unknown hero rows than heroes_max_busy (a
   busy row whose name is not read counts as a hero: the upgrades in progress at the top
   of the list may be a hero's);
-  "New": only with new_buildings, FREE only with new_free), with a price that is
-  exactly the game data's price of its level (``upgrade_menu_caps``) and fits in its
-  storage above the reserve;
+  "New": only with new_buildings), with a price that is exactly the game data's price
+  of its level (``upgrade_menu_caps``) and fits in its storage above the reserve;
+* a FREE "New" row (``_free``, only with new_free, on its own): BEFORE every other row
+  (walls first included), in no group of the table, idle, known to the game data at
+  cost 0; it needs no resource, nor a builder when the game data builds it at once, and
+  the menu's purchase limits do not hold it back (it is no purchase);
 * the town hall only by ``town_hall_problem`` (``upgrade_priority_th``);
 * a wall row (``_wall``): after every other row, the LOWEST level first; its price is
   exactly the game data's price of its badge (the game data's gold, whether the row
@@ -46,6 +49,8 @@ from cocbot.upgrade_menu_snapshot import MenuRow, MenuSnapshot
 from cocbot.upgrade_priority_th import town_hall_problem
 
 NEW, HEROES = "new", "heroes"
+# The rank of a FREE "New" row: before walls first (-1) and every group.
+FREE_RANK = -2
 # What a wall from the menu may be paid with (its row shows the coin).
 WALL_PAY = ("gold", "elixir")
 # Ids that belong to no group: they have rules of their own.
@@ -196,7 +201,9 @@ class PriorityChooser:
         for index, row in enumerate(snapshot.rows):
             if row.kind == "town_hall":
                 continue
-            if row.kind == "wall" and self._cfg.walls and not snapshot.walls_allowed:
+            if row.kind == "new" and row.resource == FREE:
+                (key, item, why), pay = self._free(row, index, snapshot, idle), None
+            elif row.kind == "wall" and self._cfg.walls and not snapshot.walls_allowed:
                 key, item, why, pay = None, None, "wall_limit", None
             elif row.kind == "wall" and self._cfg.walls:
                 key, item, why, pay = self._wall(row, index, snapshot, idle)
@@ -215,6 +222,8 @@ class PriorityChooser:
             why = town_hall_problem(snapshot, index, self._cfg, self._caps)
             if not why and not snapshot.buildings_allowed:
                 why = "menu_limit"
+            if not why and any(key[0] == FREE_RANK for key, _, _, _ in ranked):
+                why = "lower priority"
             if not why:
                 return MenuDecision(index, "town_hall", "town hall", tuple(rejected))
             rejected.append((index, why))
@@ -230,9 +239,33 @@ class PriorityChooser:
         return MenuDecision(index, item, f"priority {group}/{item}", others, pay=pay)
 
     def _group_of(self, row: MenuRow, position: int) -> str:
+        if position == FREE_RANK:
+            return "free"
         if position < 0:
             return "walls_first"
         return "walls" if position >= len(self._table.groups) else self._table.groups[position]
+
+    def _free(
+        self, row: MenuRow, index: int, snapshot: MenuSnapshot, idle: bool
+    ) -> tuple[tuple[float, ...] | None, str | None, str]:
+        """(rank key, game data id, "") of a FREE "New" row that may be placed now;
+        (None, None, why) otherwise."""
+        none: tuple[None, None] = (None, None)
+        if not self._cfg.new_free:
+            return *none, "free_off"
+        item = self._caps.resolve(row.name)
+        if item is None:
+            return *none, "not_in_game_data"
+        if row.busy is not False or row.locked is not False:
+            return *none, "busy"
+        why = price_problem(
+            self._caps, item, row.target_level, row.price, FREE, snapshot.event_discount
+        )
+        if why:
+            return *none, why
+        if not idle and self._caps.build_time(item, row.target_level) != 0:
+            return *none, "no free builder"
+        return (FREE_RANK, 0, 0.0, 0, index), item, ""
 
     def _candidate(
         self, row: MenuRow, index: int, snapshot: MenuSnapshot, hero_busy: int

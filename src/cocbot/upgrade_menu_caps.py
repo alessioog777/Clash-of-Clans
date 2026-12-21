@@ -8,7 +8,7 @@ or level the game data does not know has no cap and is never bought.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from fractions import Fraction
 from functools import cache
 
@@ -25,6 +25,8 @@ class Item:
     id: str
     collection: str
     levels: Mapping[int, tuple[int, str]]
+    # The build time of every level, in seconds.
+    build_s: Mapping[int, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -47,6 +49,19 @@ class CapTable:
             return None
         return item.levels.get(level)
 
+    def build_time(self, item_id: str, level: int | None) -> int | None:
+        """The build time of ``item_id`` at ``level`` in seconds; None: unknown."""
+        item = self.items.get(item_id)
+        if item is None or level is None:
+            return None
+        return item.build_s.get(level)
+
+
+def _seconds(level: object) -> int:
+    """The build time of a building or trap level, the upgrade time of a hero's."""
+    seconds = getattr(level, "build_time_seconds", None)
+    return int(getattr(level, "upgrade_time_seconds", 0) if seconds is None else seconds)
+
 
 @cache
 def game_caps() -> CapTable:
@@ -62,7 +77,8 @@ def game_caps() -> CapTable:
     ):
         for item_id, item in table.items():
             levels = {level.level: (level.cost, level.resource) for level in item.levels}
-            items[item_id] = Item(item_id, collection, levels)
+            times = {level.level: _seconds(level) for level in item.levels}
+            items[item_id] = Item(item_id, collection, levels, times)
     by_name = {}
     for collection in (data.buildings, data.traps, data.heroes):
         for item_id, item in collection.items():

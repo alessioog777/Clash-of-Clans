@@ -144,10 +144,13 @@ def _anchor(a: MenuRow, b: MenuRow) -> bool:
 
 def same_row(a: MenuRow, b: MenuRow) -> bool:
     """``a`` and ``b`` may be one row read at two places: ``_alike``, with the badge or
-    the price read on both and equal (the rule of the loose join, for one pair). A row
-    the union filled from another page then still finds itself on the way back."""
+    the price read on both and equal (the rule of the loose join, for one pair), or
+    FREE read on both (a free "New" row has neither). A row the union filled from
+    another page then still finds itself on the way back."""
     if not _alike(a, b):
         return False
+    if a.resource is Resource.FREE and b.resource is Resource.FREE:
+        return True
     return (a.badge is not None and a.badge == b.badge) or (
         a.price is not None and a.price == b.price
     )

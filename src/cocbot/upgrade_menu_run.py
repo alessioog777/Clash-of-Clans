@@ -36,9 +36,10 @@ when its confirm went out before the lock; the supervisor pauses and the menu ru
 after the unlock. ``run_menu`` also reads a call that failed while the session is locked
 now (a tap the game swallowed at the moment of the lock: "the menu did not open") as such.
 
-Not built yet, refused by configuration: "New" rows (``new_buildings``, ``new_free``)
-and the town hall (``town_hall``) are switched off with a warning
-(``menu_not_implemented``) whatever the file says.
+Not built yet, refused by configuration: paid "New" rows (``new_buildings``) and the
+town hall (``town_hall``) are switched off with a warning (``menu_not_implemented``)
+whatever the file says. FREE "New" rows (``new_free``) are placed
+(``upgrade_menu_place``).
 """
 
 import logging
@@ -88,7 +89,7 @@ KEPT_WHEN_LOCKED = frozenset(
     {UpgradeStatus.DRY_RUN, UpgradeStatus.UNVERIFIED, UpgradeStatus.STOP_SUPERVISED}
 )
 # Features of the design that this version does not carry out.
-NOT_IMPLEMENTED = ("new_buildings", "new_free", "town_hall")
+NOT_IMPLEMENTED = ("new_buildings", "town_hall")
 
 
 def implemented(cfg: MenuConfig) -> MenuConfig:

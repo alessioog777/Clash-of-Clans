@@ -250,15 +250,16 @@ def _free(frame: Frame, region: Region) -> bool:
 
 def _idle(row: MenuRow, has_time: bool) -> bool | None:
     """False when the row shows the layout of an idle entry: a price (or FREE) with a
-    resource of the game, a time (walls: none), no gem. Else unknown (None): no busy
-    or locked row was ever captured, so nothing else counts as proven idle."""
+    resource of the game, a time (walls: none; a FREE "New" row: either, the Crafting
+    Station of 18. and 21.12. is built at once and shows none), no gem. Else unknown
+    (None): no busy or locked row was ever captured, so nothing else counts as idle."""
     paid = row.price is not None and row.resource in (
         Resource.COIN,
         Resource.ELIXIR,
         Resource.DARK,
     )
-    free = row.resource is Resource.FREE
-    timed = not has_time if row.kind is RowKind.WALL else has_time
+    free = row.resource is Resource.FREE and row.kind is RowKind.NEW
+    timed = not has_time if row.kind is RowKind.WALL else has_time or free
     if (paid or free) and timed and not row.has_gem:
         return False
     return None

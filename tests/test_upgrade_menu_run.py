@@ -255,7 +255,9 @@ def test_off_by_default_and_safe_defaults(window_config):
         2,
         False,
     )
-    assert not (menu.new_buildings or menu.new_free or menu.menu_walls or menu.town_hall)
+    assert not (menu.new_buildings or menu.menu_walls or menu.town_hall)
+    # The free "New" rows are on, but nothing runs while the menu is off.
+    assert menu.new_free
     files = load_upgrade_files(cfg(window_config))
     assert make_menu_scheduler(cfg(window_config), Screens(), files) is None
     assert make_upgrader(cfg(window_config), frames.shipped_classifier()).menu is None
@@ -276,7 +278,7 @@ def test_an_enabled_menu_loads_its_priority_before_the_run(window_config):
 
 
 def test_the_features_not_built_yet_are_switched_off_with_a_warning(window_config, logs):
-    # Walls from the menu are built: menu_walls stays as configured.
+    # Walls from the menu and the free "New" rows are built: they stay as configured.
     menu = replace(
         window_config.upgrade.menu,
         new_buildings=True,
@@ -287,8 +289,8 @@ def test_the_features_not_built_yet_are_switched_off_with_a_warning(window_confi
         supervised=True,
     )
     off = implemented(menu)
-    assert not (off.new_buildings or off.new_free or off.town_hall) and off.menu_walls
-    assert logs.text.count("menu_not_implemented") == 3
+    assert not (off.new_buildings or off.town_hall) and off.menu_walls and off.new_free
+    assert logs.text.count("menu_not_implemented") == 2
     assert implemented(window_config.upgrade.menu) is window_config.upgrade.menu
 
 
