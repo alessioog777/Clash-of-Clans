@@ -13,8 +13,8 @@ army, in 1200x750:
   ability is used up, the hero is down or the machine is destroyed.
 
 Every form needs its own evidence; a card that shows none of them is not reported. Known
-limits: the picture of a deployed card changes, so its unit is not read (the cards never
-move sideways: ``troop_bar.with_known_units`` carries the unit over from an earlier read).
+limits: the picture of a deployed card changes, so its unit is not read (the cards keep
+their order: ``troop_bar.with_known_units`` carries the unit over from an earlier read).
 While the reward popup dims the frame no form matches at all. A hero that is down showed
 a dark grey card of the untouched size without a health bar (seven frames in a row at the
 end of one battle): no form matches it, so that card is absent from the read, not

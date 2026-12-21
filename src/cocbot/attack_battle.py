@@ -14,7 +14,9 @@
    tap is checked: the count of the card must go down, the card must change. A point that
    does not take two taps in a row is blocked (the red zone of the enemy) and the next
    point, or before the first deployment the next edge, is used. A tap without effect is
-   repeated only after a fresh look.
+   repeated only after a fresh look. A card is tapped where a fresh read of the bar
+   finds it: the game may add a card during the battle, which moves the others
+   (``troop_bar.with_known_units``).
 
 Every input goes through ``AttackTapper``; this module never sees a coordinate. While a
 reward popup covers the battle nothing is sent: the routine waits until it closes by
@@ -173,17 +175,28 @@ class Battle:
             self._sleep(self._timing.poll_interval_s)
 
     def _slot(self, unit: str) -> Slot | None:
-        """The card of ``unit`` on a fresh frame; None when the bar does not show it
-        within the time a tap takes to show."""
+        """The card of ``unit`` on a fresh frame, with its count if it has one; within the
+        time a tap takes to show, else the last one seen without a count, or None."""
         deadline = self._clock() + self._timing.effect_timeout_s
+        partial: Slot | None = None
         while True:
             sight = self._sight()
             slot = None if sight.bar is None else sight.bar.slot(unit)
             if slot is not None and slot.state is not None:
-                return slot
+                if _counted(slot) or _used(slot):
+                    return slot
+                partial = slot
             if self._clock() >= deadline:
-                return None
+                return partial
             self._sleep(self._timing.poll_interval_s)
+
+    def _card(self, unit: str, usable: Callable[[Slot], bool]) -> Slot | None:
+        """``_slot``, once more when it finds no card of ``unit`` or one not ``usable``:
+        the bar may just have changed, and a step must not give up on one read."""
+        slot = self._slot(unit)
+        if slot is None or not usable(slot):
+            slot = self._slot(unit)
+        return slot
 
     def _until(self, unit: str, done: Callable[[Slot], bool]) -> bool:
         """Whether the card of ``unit`` shows ``done`` within the effect time-out."""
@@ -411,11 +424,13 @@ class Battle:
         """Put one ``unit`` on point ``number``; False when the step cannot go on."""
         refused = 0
         while True:
-            slot = self._slot(unit)
-            counted = slot is not None and slot.kind in COUNTED_KINDS
-            if slot is None or slot.state in _GONE or (counted and not slot.count):
-                why = "not_readable" if slot is None else "nothing_left"
-                log.info(format_event("attack_step_ended", unit=unit, why=why))
+            slot = self._card(unit, lambda now: not _used(now) and _counted(now))
+            if slot is None or not (_used(slot) or _counted(slot)):
+                # Only a card that shows it is used up ends a step with "nothing_left".
+                log.info(format_event("attack_step_ended", unit=unit, why="not_readable"))
+                return False
+            if _used(slot):
+                log.info(format_event("attack_step_ended", unit=unit, why="nothing_left"))
                 return False
             if slot.state is CardState.READY:
                 if not self._select(unit):
@@ -456,7 +471,7 @@ class Battle:
     def _ability(self, unit: str) -> None:
         tapper = self._tapper
         for _ in range(2):
-            slot = self._slot(unit)
+            slot = self._card(unit, lambda now: now.state is CardState.DEPLOYED)
             if slot is None or slot.state is not CardState.DEPLOYED:
                 log.info(format_event("attack_step_skipped", unit=unit, why="no_ability"))
                 return
@@ -466,6 +481,16 @@ class Battle:
                 self.report.abilities.append(unit)
                 return
             self._wasted(f"ability {unit}")
+
+
+def _used(slot: Slot) -> bool:
+    """Whether ``slot`` shows that nothing is left of it: grey, deployed, spent, or "x0"."""
+    return slot.state in _GONE or (slot.kind in COUNTED_KINDS and slot.count == 0)
+
+
+def _counted(slot: Slot) -> bool:
+    """Whether the count of ``slot`` is known, or its kind has none."""
+    return slot.kind not in COUNTED_KINDS or slot.count is not None
 
 
 def _went_out(before: int | None) -> Callable[[Slot], bool]:
