@@ -31,23 +31,20 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from cocbot.attack_layout import (
-    MAX_ZOOM_TESTS,
-    ZOOM_IN_NOTCHES,
-    ZOOM_OUT_NOTCHES,
-    ZOOM_TEST_NOTCHES,
-    AttackLayout,
-    view_change,
-    view_moved,
-    view_signature,
-)
+from cocbot.attack_cards import counted as _counted
+from cocbot.attack_cards import readable as _readable
+from cocbot.attack_cards import usable as _usable
+from cocbot.attack_cards import used as _used
+from cocbot.attack_cards import went_out as _went_out
+from cocbot.attack_layout import AttackLayout
 from cocbot.attack_plan import Action, Step, choose_plan
 from cocbot.attack_tap import AttackTapper, Outcome, Sight
+from cocbot.attack_zoom import PlanStopped, ZoomOut
 from cocbot.battle_layout import MAP_SCREENS
 from cocbot.geometry import Frame
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
-from cocbot.troop_bar import COUNTED_KINDS, CardState, Slot, SlotKind, TroopBar, confirm_bar
+from cocbot.troop_bar import CardState, Slot, SlotKind, TroopBar, confirm_bar
 
 log = logging.getLogger("cocbot.attack")
 
@@ -61,7 +58,13 @@ BAR_TIMEOUT_S = 6.0
 BAR_NAMES_S = 3.0
 # Takes the frames of a failed zoom-out proof, by label; must not raise.
 ZoomDump = Callable[[list[tuple[str, Frame]]], None]
-_GONE = (CardState.EMPTY, CardState.DEPLOYED, CardState.SPENT)
+# Takes the troop bar of the last look (``BAR_ROWS`` of the frame, full width) when a step
+# ends because its card was not readable, with the unit as label; must not raise.
+BarDump = Callable[[str, Frame], None]
+BAR_ROWS = (600, 750)
+# A selected hero card that a read no longer finds gets one more read after this wait
+# (the live run of the dragon plan lost the selected Archer Queen right after the tap).
+HERO_REREAD_S = 1.0
 _BATTLE = MAP_SCREENS | {Screen.REWARD_POPUP, Screen.UNKNOWN}
 
 
@@ -76,10 +79,6 @@ class Report:
     wasted: list[str] = field(default_factory=list)
 
 
-class PlanStopped(Exception):
-    """The plan was given up; the message says why."""
-
-
 class TooFewTroops(PlanStopped):
     """The troop bar shows fewer troop units than wanted: nothing is deployed."""
 
@@ -88,7 +87,7 @@ class _Over(Exception):
     """The battle is over (or was never there): nothing is left to do but go home."""
 
 
-class Battle:
+class Battle(ZoomOut):
     def __init__(
         self,
         tapper: AttackTapper,
@@ -97,9 +96,13 @@ class Battle:
         clock: Callable[[], float],
         min_troops: int = 0,
         dump: ZoomDump | None = None,
+        bar_dump: BarDump | None = None,
     ) -> None:
         self._tapper = tapper
         self._dump = dump
+        self._bar_dump = bar_dump
+        # The frame of the last lit enemy village.
+        self._frame: Frame | None = None
         # The last frame of every view at rest while zooming out, by label (emptied
         # once the proof is done).
         self.rest_frames: list[tuple[str, Frame]] = []
@@ -142,6 +145,7 @@ class Battle:
             if sight.clear:
                 if popup_at is not None:
                     self._paused += sight.at - popup_at
+                self._frame = sight.frame
                 return sight
             if sight.screen is Screen.REWARD_POPUP and popup_at is None:
                 popup_at = sight.at
@@ -262,88 +266,6 @@ class Battle:
                 raise PlanStopped("the troop bar could not be read")
             self._sleep(self._timing.poll_interval_s)
 
-    def _rest(self, label: str) -> np.ndarray | None:
-        """The signature of the view once three looks in a row show the same; its last
-        frame is kept in ``rest_frames`` (the last three when it does not come to rest)."""
-        deadline = self._clock() + self._timing.zoom_settle_s
-        pause = max(self._timing.poll_interval_s, 0.4)
-        views: list[np.ndarray | None] = []
-        shots: list[Frame] = []
-        while True:
-            self._sleep(pause)
-            shots = [*shots[-2:], self._sight().frame]
-            views.append(view_signature(shots[-1], self._layout.size))
-            if len(views) >= 3 and not any(
-                view_moved(a, b) is not False
-                for a, b in ((views[-3], views[-2]), (views[-2], views[-1]), (views[-3], views[-1]))
-            ):
-                self.rest_frames.append((label, shots[-1]))
-                return views[-1]
-            if self._clock() >= deadline:
-                self.rest_frames.extend(
-                    (f"{label}-moving{n}", shot) for n, shot in enumerate(shots)
-                )
-                raise PlanStopped("the view of the enemy village did not come to rest")
-
-    def _compared(self, notches: int, before: np.ndarray | None, label: str) -> bool | None:
-        """Turn the wheel, wait for the view to rest and log how much it changed: whether
-        it moved; None also when no turn could be sent (``self._sent`` is False then)."""
-        tapper = self._tapper
-        self._sent = self._try(lambda: tapper.zoom(notches)).sent
-        if not self._sent:
-            return None
-        self._view = self._rest(label)
-        change = view_change(before, self._view)
-        median, share = ("-", "-") if change is None else (f"{change[0]:.1f}", f"{change[1]:.2f}")
-        moved = view_moved(before, self._view)
-        log.info(
-            format_event(
-                "attack_zoom_view", notches=notches, median=median, share=share, moved=moved
-            )
-        )
-        return moved
-
-    def _turned(self, notches: int, before: np.ndarray | None) -> np.ndarray | None:
-        """Turn the wheel and return the view at rest after it, which must differ from
-        ``before``: posted input has been swallowed by the game, and a wheel that does
-        nothing looks exactly like a view that cannot zoom out any further."""
-        label = f"in{notches}" if notches > 0 else f"out{-notches}"
-        moved = self._compared(notches, before, label)
-        if not self._sent:
-            raise PlanStopped("the mouse wheel could not be turned")
-        if moved is not True:
-            raise PlanStopped(
-                f"a turn of the mouse wheel ({notches:+d}) did not move the view: "
-                "nothing is deployed"
-            )
-        return self._view
-
-    def _zoom_out(self) -> None:
-        """Zoom out and prove it; the frames at rest go to ``dump`` when the proof fails."""
-        self.rest_frames = []
-        try:
-            self._prove_zoomed_out()
-        except PlanStopped:
-            if self._dump is not None:
-                self._dump(list(self.rest_frames))
-            raise
-        finally:
-            # Full frames: not kept through the battle.
-            self.rest_frames = []
-
-    def _prove_zoomed_out(self) -> None:
-        closer = self._turned(ZOOM_IN_NOTCHES, self._rest("start"))
-        before = self._turned(ZOOM_OUT_NOTCHES, closer)
-        for number in range(1, MAX_ZOOM_TESTS + 1):
-            moved = self._compared(ZOOM_TEST_NOTCHES, before, f"test{number}")
-            if not self._sent:
-                break
-            if moved is False:
-                log.info(format_event("attack_zoomed_out", tests=number))
-                return
-            before = self._view
-        raise PlanStopped("the enemy village is not known to be zoomed out: nothing is deployed")
-
     def _wait_for(self, step: Step) -> None:
         """Wait until ``step.at_s`` after the first deployment, popups not counted."""
         while (
@@ -423,11 +345,16 @@ class Battle:
     def _put_one(self, unit: str, number: int, spell: bool) -> bool:
         """Put one ``unit`` on point ``number``; False when the step cannot go on."""
         refused = 0
+        tapped = False
         while True:
-            slot = self._card(unit, lambda now: not _used(now) and _counted(now))
-            if slot is None or not (_used(slot) or _counted(slot)):
+            slot = self._card(unit, _usable)
+            if (slot is None or not _readable(slot)) and tapped and self._hero(unit):
+                self._sleep(HERO_REREAD_S)
+                slot = self._card(unit, _usable)
+            if slot is None or not _readable(slot):
                 # Only a card that shows it is used up ends a step with "nothing_left".
                 log.info(format_event("attack_step_ended", unit=unit, why="not_readable"))
+                self._dump_bar(unit)
                 return False
             if _used(slot):
                 log.info(format_event("attack_step_ended", unit=unit, why="nothing_left"))
@@ -436,6 +363,7 @@ class Battle:
                 if not self._select(unit):
                     log.warning(format_event("attack_step_ended", unit=unit, why="not_selected"))
                     return False
+                tapped = True
                 continue
             target = self._target(number, spell)
             if target is None:
@@ -463,6 +391,15 @@ class Battle:
                 log.warning(format_event("attack_point_blocked", point=name))
             self._wasted(f"{'spell' if spell else 'deploy'} {unit} {name}")
 
+    def _hero(self, unit: str) -> bool:
+        reference = self._tapper.reference
+        card = None if reference is None else reference.slot(unit)
+        return card is not None and card.kind is SlotKind.HERO
+
+    def _dump_bar(self, unit: str) -> None:
+        if self._bar_dump is not None and self._frame is not None:
+            self._bar_dump(unit, self._frame[BAR_ROWS[0] : BAR_ROWS[1]].copy())
+
     def _putter(self, unit: str, edge: str, point: int) -> Callable[[], Outcome]:
         if edge == "spell":
             return lambda: self._tapper.spell(unit, point)
@@ -481,19 +418,3 @@ class Battle:
                 self.report.abilities.append(unit)
                 return
             self._wasted(f"ability {unit}")
-
-
-def _used(slot: Slot) -> bool:
-    """Whether ``slot`` shows that nothing is left of it: grey, deployed, spent, or "x0"."""
-    return slot.state in _GONE or (slot.kind in COUNTED_KINDS and slot.count == 0)
-
-
-def _counted(slot: Slot) -> bool:
-    """Whether the count of ``slot`` is known, or its kind has none."""
-    return slot.kind not in COUNTED_KINDS or slot.count is not None
-
-
-def _went_out(before: int | None) -> Callable[[Slot], bool]:
-    """Whether a card shows that one of its units left it: the count ``before`` is one
-    lower, or the card has changed its form (used up, deployed)."""
-    return lambda now: now.state in _GONE or (before is not None and now.count == before - 1)

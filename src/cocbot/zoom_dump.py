@@ -8,6 +8,9 @@ written here, at half size, into one folder per failed proof under ``<logs>/zoom
 (gitignored: full frames show player names). At most ``MAX_PER_RUN`` folders per process.
 The looks of the speed button go to ``<logs>/speed/`` at full size, at most
 ``SPEED_MAX_PER_RUN`` folders per process.
+When a step of the plan ends because its card was not readable, the troop bar of the last
+look (rows 600 to 750, full width: cards only, no names) goes to ``<captures>/battle/``
+(gitignored), at most ``BAR_MAX_PER_RUN`` files per process.
 Saving never raises: a full disk costs a warning, not the battle.
 """
 
@@ -17,7 +20,7 @@ from pathlib import Path
 
 import cv2
 
-from cocbot.attack_battle import ZoomDump
+from cocbot.attack_battle import BarDump, ZoomDump
 from cocbot.battle_speed import SpeedDump
 from cocbot.geometry import Frame
 from cocbot.screencap import save_png
@@ -30,6 +33,8 @@ SCALE = 0.5
 MAX_PER_RUN = 10
 SPEED_SUBDIR = "speed"
 SPEED_MAX_PER_RUN = 6
+BAR_SUBDIR = "battle"
+BAR_MAX_PER_RUN = 20
 
 
 def save_zoom_frames(
@@ -84,5 +89,23 @@ def speed_dump_for(logs_dir: Path, max_per_run: int = SPEED_MAX_PER_RUN) -> Spee
             scale=1.0,
             event="attack_speed_frames",
         )
+
+    return dump
+
+
+def bar_dump_for(captures_dir: Path, max_per_run: int = BAR_MAX_PER_RUN) -> BarDump:
+    """The ``Battle`` bar dump callback: the crop into ``<captures_dir>/battle/``."""
+    saved: list[Path] = []
+
+    def dump(unit: str, bar: Frame) -> None:
+        if len(saved) >= max_per_run:
+            return
+        now = datetime.now(UTC)
+        try:
+            saved.append(save_png(bar, captures_dir / BAR_SUBDIR, f"bar_{unit}", now))
+        except (OSError, ValueError, cv2.error) as exc:
+            log.warning(format_event("attack_bar_frame_failed", error=" ".join(str(exc).split())))
+            return
+        log.info(format_event("attack_bar_frame", unit=unit, path=str(saved[-1])))
 
     return dump
