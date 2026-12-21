@@ -8,7 +8,8 @@
    test turns of two notches out follow until one does not move the view (it is at its
    limit), at most ``MAX_ZOOM_TESTS``. Without that proof nothing is deployed, and the
    view at rest after each turn goes to the ``dump`` callback for a later look;
-3. carry out the plan (``config/attack_plan.toml``): select a card, put its units on named
+3. carry out the plan (``config/attack_plan.toml``; of its plans the one that fits the
+   troop bar, ``attack_plan.choose_plan``): select a card, put its units on named
    points at the edge of the map, drop spells on named points, use hero abilities. Every
    tap is checked: the count of the card must go down, the card must change. A point that
    does not take two taps in a row is blocked (the red zone of the enemy) and the next
@@ -38,7 +39,7 @@ from cocbot.attack_layout import (
     view_moved,
     view_signature,
 )
-from cocbot.attack_plan import Action, Step
+from cocbot.attack_plan import Action, Step, choose_plan
 from cocbot.attack_tap import AttackTapper, Outcome, Sight
 from cocbot.battle_layout import MAP_SCREENS
 from cocbot.geometry import Frame
@@ -210,8 +211,10 @@ class Battle:
                 f"too few troops: the troop bar shows {troops}, at least "
                 f"{self._min_troops} are wanted"
             )
+        plan = choose_plan(self._layout.plan, units)
+        log.info(format_event("attack_plan_chosen", name=plan.name))
         self._zoom_out()
-        for step in self._layout.plan.steps:
+        for step in plan.steps:
             if step.action is Action.SPELLS_LEFT:
                 self._wait_for(step)
                 self._spells_left(step)

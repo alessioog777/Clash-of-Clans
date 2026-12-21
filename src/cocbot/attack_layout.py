@@ -167,16 +167,21 @@ def view_moved(before: np.ndarray | None, after: np.ndarray | None) -> bool | No
 def _check_plan(plan: AttackPlan, battle: BattleLayout, bar: TroopBarLayout, where: Path) -> None:
     units = {icon.unit for icon in bar.icons}
     edge_points = min(len(edge.points) for edge in battle.deploy.values())
-    for number, step in enumerate(plan.steps, start=1):
-        if step.unit not in units and step.action is not Action.SPELLS_LEFT:
-            raise VisionError(f"{where}: step {number}: unknown unit {step.unit!r}")
-        spell = step.action in (Action.SPELL, Action.SPELLS_LEFT)
-        limit = len(battle.spells) if spell else edge_points
-        if any(point > limit for point in step.points):
-            raise VisionError(
-                f"{where}: step {number} {step.unit!r}: the battle layout has only "
-                f"{limit} such point(s)"
-            )
+    for one in (plan, *plan.others):
+        prefix = f"{where}: " if one is plan else f"{where}: plan {one.name!r}: "
+        for unit in one.when:
+            if unit not in units:
+                raise VisionError(f"{prefix}when: unknown unit {unit!r}")
+        for number, step in enumerate(one.steps, start=1):
+            if step.unit not in units and step.action is not Action.SPELLS_LEFT:
+                raise VisionError(f"{prefix}step {number}: unknown unit {step.unit!r}")
+            spell = step.action in (Action.SPELL, Action.SPELLS_LEFT)
+            limit = len(battle.spells) if spell else edge_points
+            if any(point > limit for point in step.points):
+                raise VisionError(
+                    f"{prefix}step {number} {step.unit!r}: the battle layout has only "
+                    f"{limit} such point(s)"
+                )
 
 
 def build_attack_layout(

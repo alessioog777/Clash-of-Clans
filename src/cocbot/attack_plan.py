@@ -3,9 +3,14 @@
 The file (``config/attack_plan.toml``) names units and numbered points; it holds no pixel.
 What it cannot do is fixed here: the number of steps, how many units one step puts on a
 point and how long anything may take all have caps in this module.
+
+The file holds one plan of its own (the default, top-level ``[[step]]``) and may hold
+further plans (``[[plan]]`` with ``name``, ``when`` and ``[[plan.step]]``) for other
+armies. They share the edges and the timing of the file. A battle plays the first further
+plan whose ``when`` units are all in the troop bar, else the default (``choose_plan``).
 """
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
@@ -18,6 +23,9 @@ from cocbot.vision import read_layout_toml
 MAX_STEPS = 40
 MAX_EACH = 20
 MAX_AT_S = 180
+# Further plans of one file, at most.
+MAX_PLANS = 8
+DEFAULT_NAME = "default"
 _UNIT_CHARS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789_")
 
 
@@ -75,6 +83,12 @@ class AttackPlan:
     edges: tuple[str, ...]
     timing: Timing
     steps: tuple[Step, ...]
+    name: str = DEFAULT_NAME
+    # The units that must all be in the troop bar for this plan; empty for the default.
+    when: tuple[str, ...] = ()
+    # The further plans of the file (same edges and timing), tried in order before this
+    # one; empty for a further plan itself.
+    others: tuple["AttackPlan", ...] = ()
 
 
 def _parse_timing(value: object, where: str) -> Timing:
@@ -120,11 +134,45 @@ def _parse_step(table: Mapping[str, object], where: str) -> Step:
     return Step(unit, action, tuple(points), each, float(at_s))
 
 
+def _unit_name(value: object, where: str) -> str:
+    if type(value) is not str or not value or not set(value) <= _UNIT_CHARS:
+        raise VisionError(f"{where}: must be a unit name (a-z, 0-9, _)")
+    return value
+
+
+def _parse_steps(value: object, where: str) -> tuple[Step, ...]:
+    steps = tuple(
+        _parse_step(entry, f"{where} {number}")
+        for number, entry in enumerate(_tables(value, where), start=1)
+    )
+    if not 1 <= len(steps) <= MAX_STEPS:
+        raise VisionError(f"{where}: needs 1 to {MAX_STEPS} steps")
+    if any(later.at_s < earlier.at_s for earlier, later in zip(steps, steps[1:], strict=False)):
+        raise VisionError(f"{where}: the steps must be in the order of their at_s")
+    if steps[0].action is not Action.DEPLOY:
+        raise VisionError(f"{where}: the first step must deploy a unit")
+    return steps
+
+
+def _parse_other(value: object, edges: tuple[str, ...], timing: Timing, where: str) -> AttackPlan:
+    table = _table(value, where)
+    _keys(table, {"name", "when", "step"}, where)
+    name = _unit_name(table["name"], f"{where} name")
+    where = f"{where} {name!r}"
+    when = table["when"]
+    if type(when) is not list or not when or len(set(map(str, when))) != len(when):
+        raise VisionError(f"{where} when: needs one or more unit names, each once")
+    units = tuple(_unit_name(unit, f"{where} when") for unit in when)
+    steps = _parse_steps(table["step"], f"{where}: step")
+    return AttackPlan(edges, timing, steps, name, units)
+
+
 def load_attack_plan(path: Path) -> AttackPlan:
     """Read and fully validate the plan file. That a point number exists in the battle
     layout is checked where both are known (``attack_layout.load_attack_layout``)."""
     data = read_layout_toml(path, "attack plan")
-    _keys(data, {"edges", "timing", "step"}, str(path))
+    optional = {"name", "plan"} & set(data)
+    _keys(data, {"edges", "timing", "step"} | optional, str(path))
     edges = data["edges"]
     if (
         type(edges) is not list
@@ -133,17 +181,29 @@ def load_attack_plan(path: Path) -> AttackPlan:
         or len(set(edges)) != len(edges)
     ):
         raise VisionError(f"{path}: edges: needs one or more of {', '.join(EDGES)}, each once")
-    steps = tuple(
-        _parse_step(entry, f"{path}: step {number}")
-        for number, entry in enumerate(_tables(data["step"], f"{path}: step"), start=1)
+    name = _unit_name(data.get("name", DEFAULT_NAME), f"{path}: name")
+    timing = _parse_timing(data["timing"], f"{path}: [timing]")
+    steps = _parse_steps(data["step"], f"{path}: step")
+    entries = _tables(data["plan"], f"{path}: plan") if "plan" in data else []
+    others = tuple(
+        _parse_other(entry, tuple(edges), timing, f"{path}: plan {number}")
+        for number, entry in enumerate(entries, start=1)
     )
-    if not 1 <= len(steps) <= MAX_STEPS:
-        raise VisionError(f"{path}: needs 1 to {MAX_STEPS} steps")
-    if any(later.at_s < earlier.at_s for earlier, later in zip(steps, steps[1:], strict=False)):
-        raise VisionError(f"{path}: the steps must be in the order of their at_s")
-    if steps[0].action is not Action.DEPLOY:
-        raise VisionError(f"{path}: the first step must deploy a unit")
-    return AttackPlan(tuple(edges), _parse_timing(data["timing"], f"{path}: [timing]"), steps)
+    if len(others) > MAX_PLANS:
+        raise VisionError(f"{path}: at most {MAX_PLANS} further plans")
+    names = [name, *(other.name for other in others)]
+    if len(set(names)) != len(names):
+        raise VisionError(f"{path}: every plan needs a name of its own")
+    return AttackPlan(tuple(edges), timing, steps, name, (), others)
+
+
+def choose_plan(plan: AttackPlan, units: Collection[str]) -> AttackPlan:
+    """The plan for a troop bar with ``units``: the first further plan whose ``when``
+    units are all among them, else ``plan`` itself."""
+    for other in plan.others:
+        if set(other.when) <= set(units):
+            return other
+    return plan
 
 
 def edge_first(plan: AttackPlan, edge: str) -> AttackPlan:
@@ -153,4 +213,6 @@ def edge_first(plan: AttackPlan, edge: str) -> AttackPlan:
         raise InputError(
             f"edge must be one of the plan's edges ({', '.join(plan.edges)}), got {edge!r}"
         )
-    return replace(plan, edges=(edge, *(other for other in plan.edges if other != edge)))
+    edges = (edge, *(other for other in plan.edges if other != edge))
+    others = tuple(replace(other, edges=edges) for other in plan.others)
+    return replace(plan, edges=edges, others=others)

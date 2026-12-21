@@ -40,6 +40,13 @@ KINDS = {
     "grand_warden": (SlotKind.HERO, None),
     "overgrowth_spell": (SlotKind.SPELL, 5),
     "rage_spell": (SlotKind.SPELL, 1),
+    # The dragon army (frames.DRAGON_ARMY).
+    "balloon": (SlotKind.TROOP, 8),
+    "dragon": (SlotKind.TROOP, 11),
+    "baby_dragon": (SlotKind.TROOP, 2),
+    "minion_prince": (SlotKind.HERO, None),
+    "lightning_spell": (SlotKind.SPELL, 6),
+    "earthquake_spell": (SlotKind.SPELL, 3),
 }
 VIEW = Region(280, 60, 720, 500)
 HUD = RULES[frames.SIZE].hud
