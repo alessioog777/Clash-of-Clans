@@ -24,13 +24,17 @@ from cocbot.zoom_dump import speed_dump_for
 
 RULE = RULES[frames.SIZE]
 PICTURE = frames.template("battle/speed_1x.png")
+# The look after a tap on "1x" in the first live battle (the shipped picture).
+FAST = frames.template("battle/speed_4x.png")
 
 
 def look_of(name: str) -> Frame | None:
-    """A picture of the button: "1x" as captured; "other" a green button with another
+    """A picture of the button: "1x" and "4x" as captured; "other" a green button with another
     label (the label of "1x" mirrored: no picture matches it); "grey" no button."""
     if name == "1x":
         return PICTURE
+    if name == "4x":
+        return FAST
     picture = PICTURE.copy()
     if name == "other":
         picture[8:52, 7:50] = picture[8:52, 7:50][:, ::-1]
@@ -182,7 +186,7 @@ def test_a_button_that_is_gone_ends_the_taps():
 
 
 def test_4x_stops_the_taps_when_its_picture_exists(tmp_path, logs):
-    # "2x" and "4x" are pictures nobody has yet; with them, 1x -> 2x -> 4x is known.
+    # Whatever picture "4x" has (here the mirrored label of "1x"), it ends the taps.
     (tmp_path / "battle").mkdir()
     shutil.copy(TEMPLATES_DIR / "battle/speed_1x.png", tmp_path / "battle/speed_1x.png")
     other = look_of("other")
@@ -194,6 +198,43 @@ def test_4x_stops_the_taps_when_its_picture_exists(tmp_path, logs):
     speed, _ = wait(game, clock, layout)
     assert speed.taps == 1
     assert "look=4x" in events(logs, "attack_speed")[-1]
+
+
+def test_the_live_toggle_1x_4x_ends_on_4x_after_one_tap(logs):
+    # The first live battle: 1x -> 4x -> 1x -> 4x with three taps, because "4x" had no
+    # picture. With it, the tap that shows "4x" is the last one.
+    clock = FakeClock()
+    game = SpeedGame(clock, after=["4x", "1x", "4x"])
+    speed, tapper = wait(game, clock)
+    assert speed.taps == 1 and len(game.taps) == 1 and game.look == "4x"
+    assert [t.target for t in tapper.taps] == ["1x"]
+    judged = events(logs, "attack_speed")
+    assert len(judged) == 1 and "look=4x" in judged[0] and "effect=changed" in judged[0]
+
+
+def test_4x_is_never_tapped(logs):
+    clock = FakeClock()
+    game = SpeedGame(clock, after=["1x"], first="4x")
+    speed, _ = wait(game, clock)
+    assert speed.taps == 0 and game.taps == [] and game.look == "4x"
+
+
+def test_1x_is_tapped_until_4x_shows(logs):
+    # A tap the game did not take (still "1x") is repeated; "4x" ends the taps.
+    clock = FakeClock()
+    game = SpeedGame(clock, after=["1x", "4x", "1x"])
+    speed, _ = wait(game, clock)
+    assert speed.taps == 2 and game.look == "4x" and game.after == ["1x"]
+    judged = events(logs, "attack_speed")
+    assert ["effect=none" in e for e in judged] == [True, False]
+
+
+def test_a_look_back_at_1x_gets_one_more_tap_within_the_cap(logs):
+    # 1x -> unknown -> 1x: one more tap, which shows "4x"; the cap of three still holds.
+    clock = FakeClock()
+    game = SpeedGame(clock, after=["other", "1x", "4x", "1x"])
+    speed, _ = wait(game, clock)
+    assert speed.taps == 3 and game.look == "4x" and game.after == ["1x"]
 
 
 def test_nothing_is_tapped_while_the_switch_is_off():

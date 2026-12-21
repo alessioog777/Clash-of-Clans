@@ -77,13 +77,13 @@ forbidden = [
 # The speed button of a running battle: a green button with "1x" on the right edge of the
 # map (inside the HUD area "fast-forward button" above), shown from about one minute left
 # on the battle clock on. It is found by its picture (src/cocbot/assets/templates/battle/
-# speed_1x.png) inside `region` and tapped at its centre, only on a lit battle with troops
-# out, only while the battle is waited for after the plan is done. What a tap shows next
-# was never seen: a look without a picture ("2x", "4x" can be added as speed_2x.png and
-# speed_4x.png) is saved under <logs>/speed/ and tapped again only while it is still a
-# green button of the same shape; "4x" stops the taps, and so does the second tap that
-# changed the look (1x -> 2x -> 4x; a third could bring back "1x"). A look back at "1x"
-# after a change gets one more tap, then no more.
+# speed_1x.png, speed_4x.png) inside `region` and tapped at its centre, only on a lit
+# battle with troops out, only while the battle is waited for after the plan is done. A
+# tap turns "1x" into "4x" and "4x" back into "1x": "1x" is tapped until "4x" shows,
+# "4x" is never tapped. A look without a picture ("2x" can be added as speed_2x.png) is
+# saved under <logs>/speed/ and tapped again only while it is still a green button of the
+# same shape; the second tap that changed the look stops the taps as well. A look back
+# at "1x" after a change gets one more tap, then no more.
 #   speed_up        true: tap it; false: never
 #   max_taps        taps per battle, 0 to 3 (the code allows no more)
 #   min_interval_s  seconds between two taps, at least 1.5

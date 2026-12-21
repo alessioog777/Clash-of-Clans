@@ -2,25 +2,25 @@
 
 From about one minute left on the battle clock the game shows a green button "1x" on the
 right edge of the map (captures/en/atk2: not at 1m 2s, there at 1m 0s, gone once the
-battle is won). What a tap on it does was never seen; most likely it shows "2x", then
-"4x". Hence:
+battle is won). The first live battle with it (2026-12-21) showed what a tap does: "1x"
+turns into "4x", and a tap on "4x" turns it back into "1x" (no "2x" was seen). Hence:
 
-* the button is found by its picture (``battle/speed_1x.png``) inside the region of
-  ``config/battle.toml`` [speed], with a strict score: no other green thing of a battle
-  (the bushes around the map) comes near it, and no other screen is looked at;
-* ``speed_2x.png`` and ``speed_4x.png`` may be added beside it; a missing file is a look
-  nobody knows yet ("unknown" when the place of the last known look still shows a
-  green button of the same shape, else nothing);
-* ``SpeedUp`` taps "1x" (and "2x"), judges the first look at least ``SETTLE_S`` after
-  every tap (counted from the input itself), saves an unknown look (the search region
-  and the whole frame) for a later template, taps an unknown look again only while it is
-  that green button, and stops at "4x", when the button is gone, or after ``max_taps``
-  taps (``MAX_SPEED_TAPS`` at most);
-* as long as "4x" has no picture, the taps also stop after ``MAX_CHANGES`` taps that
-  changed the look (1x -> 2x -> 4x): a further tap could turn "4x" back into "1x". Two
-  unknown looks cannot be told apart, so a tap on an unknown look counts as a change. A
-  look that comes back to "1x" after a change shows a cycle of two looks: it gets one
-  more tap (onto the other look), then the taps stop.
+* the button is found by its picture (``battle/speed_1x.png``, ``battle/speed_4x.png``)
+  inside the region of ``config/battle.toml`` [speed], with a strict score: no other
+  green thing of a battle (the bushes around the map) comes near it, and no other screen
+  is looked at;
+* ``speed_2x.png`` may be added beside them; a missing file is a look nobody knows yet
+  ("unknown" when the place of the last known look still shows a green button of the
+  same shape, else nothing);
+* ``SpeedUp`` taps "1x" (and "2x") until the look is "4x", and never taps "4x": it judges
+  the first look at least ``SETTLE_S`` after every tap (counted from the input itself),
+  saves an unknown look (the search region and the whole frame) for a later template,
+  taps an unknown look again only while it is that green button, and stops at "4x", when
+  the button is gone, or after ``max_taps`` taps (``MAX_SPEED_TAPS`` at most);
+* the taps also stop after ``MAX_CHANGES`` taps that changed the look (1x -> 2x -> 4x):
+  two unknown looks cannot be told apart, so a tap on an unknown look counts as a change.
+  A look that comes back to "1x" after a change gets one more tap (within ``max_taps``),
+  then the taps stop.
 
 Every tap goes through ``AttackTapper.speed``; nothing here sends input.
 """
@@ -45,7 +45,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("cocbot.attack")
 
-# The looks of the button, by name; only "1x" was seen so far.
+# The looks of the button, by name; "1x" and "4x" were seen.
 LOOKS = ("1x", "2x", "4x")
 KNOWN_LOOK = "1x"
 FAST_LOOK = "4x"

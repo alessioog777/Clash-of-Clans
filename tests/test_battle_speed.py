@@ -41,6 +41,8 @@ BUTTON_IN_CROP = Region(SPEED_AT.x - REGION.x, SPEED_AT.y - REGION.y, 57, 61)
 SHIPPED = frames.REPO_ROOT / "config" / "battle.toml"
 SHOWN = sorted(CROPS.glob("shown_*.png"))
 NONE = sorted(CROPS.glob("none_*.png"))
+# The button after the first tap of the first live battle with it (2026-12-21).
+FAST = CROPS / "fast_4x_live.png"
 
 
 def crop(path: Path):
@@ -67,6 +69,22 @@ def test_the_button_is_found_on_every_battle_frame_that_shows_it(path, looks):
     assert seen.look == "1x" and seen.score > 0.99
     assert seen.rect == BUTTON_IN_CROP
     assert green_button(crop(path), BUTTON_IN_CROP)
+
+
+def test_4x_is_shipped_and_found_on_the_live_crop(looks):
+    assert set(looks.templates) == {"1x", "4x"}
+    seen = find_speed(crop(FAST), IN_CROP, looks)
+    assert seen.look == "4x" and seen.score > 0.99
+    assert seen.rect == BUTTON_IN_CROP
+    assert green_button(crop(FAST), BUTTON_IN_CROP)
+
+
+@pytest.mark.parametrize("path", SHOWN, ids=lambda p: p.stem)
+def test_1x_is_never_taken_for_4x(path, looks):
+    only_4x = replace(looks, templates={"4x": looks.templates["4x"]})
+    assert find_speed(crop(path), IN_CROP, only_4x).look is None
+    only_1x = replace(looks, templates={"1x": looks.templates["1x"]})
+    assert find_speed(crop(FAST), IN_CROP, only_1x).look is None
 
 
 @pytest.mark.parametrize("path", NONE, ids=lambda p: p.stem)
