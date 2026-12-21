@@ -19,6 +19,8 @@ from cocbot.items_layout import (
     BAG_X,
     BANNER_SEARCH,
     BOX_BUTTON,
+    CONFIRM_AREA,
+    CONFIRM_X,
     DIALOG_X,
     GRID,
     ITEM_NAMES,
@@ -38,6 +40,10 @@ PLACES = {
     "title": Point(440, 114),
     "dialog_x": Point(878, 110),
     "buttons": Point(285, 520),
+    # The live confirm dialog ("Speed Up Builders?") and the builder potion's slot, count
+    # and timer after it.
+    "confirm_builder_potion": Point(330, 212),
+    "after_builder_potion": Point(380, 240),
 }
 # The items of the two rows of the backpack crop, row by row.
 GRID_ITEMS = (
@@ -59,8 +65,8 @@ def crop(name: str) -> np.ndarray:
     return image
 
 
-def paste(frame: Frame, name: str, place: str | None = None) -> None:
-    image = crop(name)
+def paste(frame: Frame, name: str, place: str | None = None, image=None) -> None:
+    image = crop(name) if image is None else image
     at = PLACES[place or name]
     frame[at.y : at.y + image.shape[0], at.x : at.x + image.shape[1]] = image
 
@@ -83,17 +89,24 @@ def buttons_of(item: str) -> str:
     return "buttons_use" if ITEM_NAMES[item].use else "buttons_sell_only"
 
 
-def frame_of(state: str, buttons: str | None = None) -> Frame:
+def frame_of(state: str, buttons: str | None = None, speedup=None) -> Frame:
     """``village``, ``bar``, ``bag``, ``dialog:<item>``, ``confirm`` (a dialog no title
-    template knows, with an X) or ``unknown`` (nothing known)."""
+    template knows, with an X), ``speedup`` (the live confirm dialog, or ``speedup``
+    pasted in its place), ``used`` (the backpack with the builder potion used) or
+    ``unknown`` (nothing known)."""
     if state == "unknown":
         return canvas(False)
     frame = canvas(state in ("village", "bar"))
     paste(frame, "hud")
     if state == "bar":
         paste(frame, "bar")
-    if state == "bag" or state.startswith("dialog:") or state == "confirm":
+    if state in ("bag", "confirm", "speedup", "used") or state.startswith("dialog:"):
         paste(frame, "bag")
+    if state == "speedup":
+        frame //= 2  # the game dims everything under the confirm dialog
+        paste(frame, "confirm_builder_potion", image=speedup)
+    if state == "used":
+        paste(frame, "after_builder_potion")
     if state.startswith("dialog:"):
         item = state.split(":", 1)[1]
         paste(frame, f"title_{item}", "title")
@@ -116,10 +129,10 @@ def slot_of(point: Point) -> str | None:
 class FakeItemsGame:
     """A device whose screen follows the taps like the game would (as far as captured).
 
-    ``after_use``: the state "Use" leads to (``bag`` in the game as expected; ``confirm``,
-    ``unknown`` or the same dialog for the cases never captured). ``opens``: the item
-    dialog a slot really opens (a wrong title). ``after_treat``: the state after a
-    treat's "Use".
+    ``after_use``: the state "Use" leads to (``bag``; ``speedup``, the confirm dialog of
+    the live game; ``confirm``, ``unknown`` or the same dialog for cases never captured).
+    ``opens``: the item dialog a slot really opens (a wrong title). ``after_treat``: the
+    state after a treat's "Use".
     """
 
     state: str = "village"
@@ -132,9 +145,14 @@ class FakeItemsGame:
     taps: list[Point] = field(default_factory=list)
     shots: int = 0
 
+    # The state the confirm's blue button leads to, and the confirm dialog shown instead
+    # of the live one (a gem-like button).
+    after_confirm: str = "used"
+    speedup: np.ndarray | None = None
+
     def screenshot(self) -> Frame:
         self.shots += 1
-        return frame_of(self.state, self.buttons)
+        return frame_of(self.state, self.buttons, self.speedup)
 
     def tap(self, point: Point) -> None:
         assert not inside(point, SELL_FORBIDDEN), "a tap on Sell"
@@ -156,6 +174,12 @@ class FakeItemsGame:
                 self.state = f"dialog:{self.opens.get(item, item)}"
         elif (state.startswith("dialog:") or state == "confirm") and inside(point, DIALOG_X):
             self.state = "bag"
+        elif state == "speedup" and inside(point, CONFIRM_X):
+            self.state = "bag"
+        elif state == "speedup" and inside(point, CONFIRM_AREA):
+            self.state = self.after_confirm
+        elif state == "used" and inside(point, BAG_X):
+            self.state = "village"
         elif state.startswith("dialog:") and inside(point, USE_AREA):
             self.state = self.after_use if self.after_use != "same" else state
 

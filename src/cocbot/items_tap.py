@@ -20,6 +20,8 @@ from cocbot.items_layout import (
     BANNER_SEARCH,
     BATTLE_BUTTON,
     BOX_BUTTON,
+    CONFIRM_AREA,
+    CONFIRM_X,
     DIALOG_X,
     FRAME,
     FREE_GEMS,
@@ -52,6 +54,8 @@ KINDS: Mapping[str, Region] = {
     "bag_x": BAG_X,
     "box": BOX_BUTTON,
     "treat_use": BANNER_SEARCH,
+    "confirm_use": CONFIRM_AREA,
+    "confirm_x": CONFIRM_X,
 }
 FORBIDDEN: Mapping[str, Region] = {
     "sell": SELL_FORBIDDEN,
@@ -68,6 +72,8 @@ BUDGETS: Mapping[str, int] = {
     "bag_x": 1,
     "box": 2,
     "treat_use": 1,
+    "confirm_use": 1,
+    "confirm_x": 1,
 }
 MAX_INPUTS = 8
 AFTER_TAP_S = 0.8

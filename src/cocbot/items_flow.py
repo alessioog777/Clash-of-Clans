@@ -13,9 +13,13 @@ I4  two fresh frames show a dialog whose title is the item's (else: dialog X, cl
 I5  ``dry_run``: log, dialog X, backpack X (``dry_run``). Else a fresh frame shows the
     same title and "Use" again; ``before_use`` notes the item (the potion log; when that
     fails: dialog X, close, ``unknown``); tap "Use";
-I6  two fresh frames show the backpack without a dialog: used. Anything else (a confirm
-    dialog, the same dialog still open, an unknown screen) is dumped and closed by the X
-    of a dialog or of the backpack seen right there, nothing else (``unknown``);
+I6  two fresh frames show the backpack without a dialog: used. Or they show the confirm
+    dialog ("Speed Up Builders?", ``items_confirm``): a fresh frame must show its blue
+    button with the item's own icon and no gem, else it is dumped and closed by its red X
+    (``unknown``); tap the button once; two fresh frames show the backpack, and under the
+    item's slot a new green timer or a changed count (else dumped: ``unknown``); used.
+    Anything else (the same dialog still open, an unknown screen) is dumped and closed by
+    the X of a dialog or of the backpack seen right there, nothing else (``unknown``);
 I7  backpack X; two fresh frames show the village (else dumped: ``not_home``).
 
 Treat (``use_treat``): the village with nothing open; tap the box; two fresh frames show
@@ -33,10 +37,12 @@ from enum import StrEnum
 
 from cocbot.device import Device
 from cocbot.geometry import Frame, Point
+from cocbot.items_confirm import confirm_button, confirm_shown, use_seen
 from cocbot.items_layout import (
     BACKPACK_POINT,
     BAG_X_POINT,
     BOX_POINT,
+    CONFIRM_X_POINT,
     DIALOG_X_POINT,
     ITEM_NAMES,
     USE_POINT,
@@ -210,6 +216,7 @@ class ItemsFlow:
             raise self._bail(frame, ItemsStatus.UNKNOWN, "the backpack did not open")
         if self._on_bag is not None:
             self._on_bag(frame)
+        before = frame
         slot = find_slot(frame, item)
         if slot is None:
             raise self._close_bag(ItemsStatus.NOT_FOUND, "the item is not in the backpack")
@@ -240,10 +247,36 @@ class ItemsFlow:
                 why = f"the potion log was not written: {exc}"
                 raise self._close_dialog(ItemsStatus.UNKNOWN, why) from exc
         self.tapper.tap("item_use", USE_POINT)
-        frame, ok = self._await(bag_shown)
+        frame, ok = self._await(lambda shot: bag_shown(shot) or confirm_shown(shot))
         if not ok:
             raise self._bail(frame, ItemsStatus.UNKNOWN, "after Use the backpack did not return")
+        if confirm_shown(frame):
+            raise self._confirm(item, before, slot)
         raise self._close_bag(ItemsStatus.USED, "used")
+
+    def _confirm(self, item: str, before: Frame, slot: Point) -> _Done:
+        """The confirm dialog after Use: its blue button once, or its X when unclear."""
+        frame = self._device.screenshot()
+        point = confirm_button(frame, item)
+        if not confirm_shown(frame):
+            return self._bail(frame, ItemsStatus.UNKNOWN, "the confirm dialog changed")
+        if point is None:
+            self._dump(frame, "items_confirm_unclear")
+            self.tapper.tap("confirm_x", CONFIRM_X_POINT)
+            frame, ok = self._await(_bag_back)
+            if not ok:
+                return self._bail(frame, ItemsStatus.UNKNOWN, "no backpack after the confirm X")
+            return self._close_bag(ItemsStatus.UNKNOWN, "the confirm button was unclear: X")
+        log.info(format_event("items_confirm", item=item, x=point.x, y=point.y))
+        self.tapper.tap("confirm_use", point)
+        frame, ok = self._await(_bag_back)
+        if not ok:
+            return self._bail(frame, ItemsStatus.UNKNOWN, "after the confirm no backpack")
+        if not use_seen(before, frame, slot):
+            self._dump(frame, "items_unverified")
+            why = "confirmed, but no new timer or count change under the slot"
+            return self._close_bag(ItemsStatus.UNKNOWN, why)
+        return self._close_bag(ItemsStatus.USED, "used (confirmed)")
 
     def look_bag(self) -> ItemsResult:
         """Open the backpack, hand its frame to ``on_bag``, close it. Never taps an item."""
@@ -308,6 +341,10 @@ class ItemsFlow:
         if read_bar(frame) is None:
             raise _Done(ItemsStatus.USED, "used (the bar closed itself)")
         raise self._close_box(ItemsStatus.USED, "used")
+
+
+def _bag_back(frame: Frame) -> bool:
+    return bag_shown(frame) and not confirm_shown(frame)
 
 
 def _near(a: Point, b: Point) -> bool:
