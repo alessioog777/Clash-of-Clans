@@ -19,7 +19,8 @@ to research wait ``retry_s``; ``dry_run`` (the row was tapped and its screen sav
 dry-run device logged the first tap) ends research for the run quietly; a call aborted
 for free before the row's tap waits ``FREE_ABORT_WAITS_S`` (``research_backoff``), the
 third in a row stops; anything else stops research for the run (``research_stopped``).
-Farming and upgrading are never stopped by it.
+A locked Windows session or a minimized window that ends a call stops nothing and does
+not count toward ``interval_s``. Farming and upgrading are never stopped by research.
 """
 
 import logging
@@ -28,7 +29,7 @@ from collections.abc import Callable, Mapping
 
 from cocbot.config import Config
 from cocbot.device import Device, sends_input
-from cocbot.errors import BotError
+from cocbot.errors import BotError, SessionLocked, WindowMinimized
 from cocbot.farm_config import STORAGE_NAMES
 from cocbot.research_choose import full_storages
 from cocbot.research_config import ResearchConfig
@@ -126,6 +127,13 @@ class ResearchScheduler:
         log.info(format_event("research_call", number=len(self.started)))
         try:
             result = self._start(ctx.device)
+        except (SessionLocked, WindowMinimized) as exc:
+            # Input stopped from outside (a locked session, a minimized window): no
+            # failure of the call; it is tried again once the supervisor goes on.
+            self.started.pop()
+            why = " ".join(str(exc).split())
+            log.warning(format_event("research_interrupted", why=type(exc).__name__) + f" - {why}")
+            raise
         except BotError as exc:
             self.stop(f"the research call failed: {' '.join(str(exc).split())}")
             raise

@@ -9,7 +9,7 @@ import pytest
 import research_game as rg
 
 from cocbot.cli import build_parser
-from cocbot.errors import ConfigError
+from cocbot.errors import ConfigError, SessionLocked
 from cocbot.research_cli import read_lab_files
 from cocbot.research_config import load_research_config
 from cocbot.research_flow import ResearchResult
@@ -146,3 +146,14 @@ def test_research_read_prints_the_lab_rows(tmp_path: Path):
     assert "tab: lab" in out and "lab: 1/1" in out and "tab: forge" in out
     assert "lightning_spell count=1 badge=9 price=3150000 elixir" in out
     assert out.endswith("lab tab: not open (or dimmed or covered)")
+
+
+def test_a_locked_session_interrupts_a_call_without_stopping_research():
+    class Locked:
+        def __call__(self, device):
+            raise SessionLocked("the Windows session is locked")
+
+    s = scheduler(Locked())
+    with pytest.raises(SessionLocked):
+        s.handle(ctx(10.0))
+    assert s.stopped is None and s.started == [] and s.not_now(ctx(11.0)) is None
