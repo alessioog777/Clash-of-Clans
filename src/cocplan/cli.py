@@ -10,6 +10,7 @@ from pathlib import Path
 from cocplan._cli_subcommands import (
     handle_heroes,
     handle_meta,
+    handle_plan_check,
     handle_queue,
     handle_walls,
     register_extra_subcommands,
@@ -316,6 +317,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "heroes":
         return handle_heroes(args, load_profile_fn=_load_profile_or_menu)
+
+    if args.command == "plan-check":
+        return handle_plan_check(args)
 
     return 1
 

@@ -1,6 +1,7 @@
 """German human-readable rendering for cocbot daily reports."""
 
 from collections.abc import Mapping
+from datetime import datetime
 
 from cocplan.daily_report_models import DailyReport
 
@@ -103,11 +104,15 @@ def format_daily_report_de(report: DailyReport, *, title: str | None = None) -> 
         f"  Mauern: {u.wall_done} erledigt, {u.wall_skipped} übersprungen | "
         f"Kosten: {_fmt_num(u.wall_spent['gold'])} Gold, {_fmt_num(u.wall_spent['elixir'])} Elixier"
     )
+    if u.wall_skip_reasons:
+        lines.append("    Übersprungen nach Grund:")
+        for reason, cnt in u.wall_skip_reasons.items():
+            lines.append(f"      - {reason}: {cnt}×")
     lines.append(
         f"  Menü: {u.menu_done} bezahlt | Kosten: {_fmt_num(u.menu_spent['gold'])} Gold, "
         f"{_fmt_num(u.menu_spent['elixir'])} Elixier, {_fmt_num(u.menu_spent['dark_elixir'])} DE"
     )
-    for p in u.purchases[:10]:
+    for p in u.purchases:
         ts_txt = p.timestamp.strftime("%H:%M:%S") if p.timestamp else "--:--:--"
         lines.append(
             f"    - [{ts_txt}] {p.kind}: {p.item or p.kind} "
@@ -122,23 +127,44 @@ def format_daily_report_de(report: DailyReport, *, title: str | None = None) -> 
     lines.append(
         f"  Eskalationen: {len(report.escalations)} | "
         f"Wiederherstellungen: {len(report.recoveries)} | "
+        f"Spiel-Neustarts: {len(report.game_restarts)} | "
         f"Inaktivitäts-Vorfälle (disconnected): {len(report.disconnect_incidents)} "
         f"(gesamt {_fmt_runtime(disc_total_s)})"
     )
-    for d in report.disconnect_incidents:
+    long_disc = [d for d in report.disconnect_incidents if d.duration_seconds >= 30.0]
+    short_disc = [d for d in report.disconnect_incidents if d.duration_seconds < 30.0]
+    for d in long_disc:
         ts_txt = d.start.strftime("%H:%M:%S") if d.start else "--:--:--"
         lines.append(
             f"    - [{ts_txt}] disconnected: Dauer {_fmt_runtime(d.duration_seconds)} "
             f"({d.tick_count} Ticks)"
         )
-    for esc in report.escalations[:10]:
+    if short_disc:
+        short_s = sum(d.duration_seconds for d in short_disc)
+        lbl = "kurzer Vorfall" if len(short_disc) == 1 else "kurze Vorfälle"
+        lines.append(f"    - {len(short_disc)} {lbl} unter 30 s, zusammen {_fmt_runtime(short_s)}")
+
+    timeline: list[tuple[bool, datetime, int, str]] = []
+    for esc in report.escalations:
         ts_txt = esc.timestamp.strftime("%H:%M:%S") if esc.timestamp else "--:--:--"
         dur_txt = f" ({esc.duration_s:.1f}s)" if esc.duration_s is not None else ""
-        lines.append(f"    - [{ts_txt}] escalation: {esc.symptom} -> {esc.action}{dur_txt}")
-    for rec in report.recoveries[:10]:
+        msg = f"    - [{ts_txt}] escalation: {esc.symptom} -> {esc.action}{dur_txt}"
+        timeline.append((esc.timestamp is None, esc.timestamp or datetime.min, 0, msg))
+    for gr in report.game_restarts:
+        ts_txt = gr.timestamp.strftime("%H:%M:%S") if gr.timestamp else "--:--:--"
+        extra_parts = [p for p in (gr.screen and f"screen={gr.screen}", gr.restarts) if p]
+        extra_txt = f" ({', '.join(extra_parts)})" if extra_parts else ""
+        msg = f"    - [{ts_txt}] game_restart: {gr.why}{extra_txt}"
+        timeline.append((gr.timestamp is None, gr.timestamp or datetime.min, 1, msg))
+    for rec in report.recoveries:
         ts_txt = rec.timestamp.strftime("%H:%M:%S") if rec.timestamp else "--:--:--"
         took_txt = f" in {rec.took_s:.1f}s" if rec.took_s is not None else ""
-        lines.append(f"    - [{ts_txt}] recovered: {rec.action}{took_txt}")
+        msg = f"    - [{ts_txt}] recovered: {rec.action}{took_txt}"
+        timeline.append((rec.timestamp is None, rec.timestamp or datetime.min, 2, msg))
+    if timeline:
+        timeline.sort(key=lambda item: (item[0], item[1], item[2]))
+        lines.append("  Zeitleiste (Eskalationen, Spiel-Neustarts, Wiederherstellungen):")
+        lines.extend(item[3] for item in timeline)
 
     ws = report.window_session
     lines.extend(["", "--- Fenster & Sperre ---"])
@@ -156,22 +182,18 @@ def format_daily_report_de(report: DailyReport, *, title: str | None = None) -> 
         f"(Wartezeit {_fmt_runtime(ws.farm_backoff_wait_seconds)})"
     )
 
-    lines.extend(["", f"--- Spiel-Neustarts ({len(report.game_restarts)}) ---"])
-    if not report.game_restarts:
-        lines.append("  Keine Spiel-Neustarts (game_restart).")
-    else:
-        for gr in report.game_restarts:
-            ts_txt = gr.timestamp.strftime("%H:%M:%S") if gr.timestamp else "--:--:--"
-            extra_parts = [p for p in (gr.screen and f"screen={gr.screen}", gr.restarts) if p]
-            extra_txt = f" ({', '.join(extra_parts)})" if extra_parts else ""
-            lines.append(f"  - [{ts_txt}] {gr.why}{extra_txt}")
-
     lines.extend(["", "--- Magische Gegenstände ---"])
     if not report.magic_items:
         lines.append("  Keine magischen Gegenstände erfasst.")
     else:
         for mi in report.magic_items:
-            other_txt = f" | {mi.other} sonstige" if mi.other else ""
+            if mi.other:
+                detail = ", ".join(f"{k}={v}" for k, v in mi.other_statuses.items())
+                other_txt = (
+                    f" | {mi.other} sonstige ({detail})" if detail else f" | {mi.other} sonstige"
+                )
+            else:
+                other_txt = ""
             lines.append(
                 f"  - {mi.item}: {mi.used} benutzt | {mi.unknown} unklar | "
                 f"{mi.nothing} nichts zu tun{other_txt}"

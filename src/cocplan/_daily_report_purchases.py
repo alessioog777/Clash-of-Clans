@@ -61,6 +61,7 @@ class PurchaseState:
 
     wall_done: int = 0
     wall_skipped: int = 0
+    wall_skip_reasons: dict[str, int] = field(default_factory=dict)
     menu_done: int = 0
     wall_spent: dict[str, int] = field(default_factory=lambda: {r: 0 for r in RESOURCES})
     menu_spent: dict[str, int] = field(default_factory=lambda: {r: 0 for r in RESOURCES})
@@ -114,6 +115,8 @@ def handle_purchase_event(ev: str, entry: LogEntry, st: PurchaseState) -> None:
                 )
         elif status == "skipped":
             st.wall_skipped += 1
+            reason = (f.get("reason") or f.get("why") or "?").strip()
+            st.wall_skip_reasons[reason] = st.wall_skip_reasons.get(reason, 0) + 1
     elif ev == "menu_paid":
         is_wall = _is_wall_target(f)
         target_bucket = st.wall_spent if is_wall else st.menu_spent
@@ -208,6 +211,7 @@ class ExtraEventState:
     farm_bo_wait_s: float = 0.0
     routine_int: int = 0
     item_counts: dict[str, list[int]] = field(default_factory=dict)
+    item_other_statuses: dict[str, dict[str, int]] = field(default_factory=dict)
     game_restarts: list[GameRestartRecord] = field(default_factory=list)
 
     def window_summary(self) -> WindowSessionSummary:
@@ -225,7 +229,19 @@ class ExtraEventState:
 
     def magic_item_stats(self) -> tuple[MagicItemStats, ...]:
         return tuple(
-            MagicItemStats(item=k, used=v[0], unknown=v[1], nothing=v[2], other=v[3])
+            MagicItemStats(
+                item=k,
+                used=v[0],
+                unknown=v[1],
+                nothing=v[2],
+                other=v[3],
+                other_statuses=dict(
+                    sorted(
+                        self.item_other_statuses.get(k, {}).items(),
+                        key=lambda kv: (-kv[1], kv[0]),
+                    )
+                ),
+            )
             for k, v in sorted(self.item_counts.items())
         )
 
@@ -276,6 +292,8 @@ def handle_extra_event(ev: str, entry: LogEntry, st: ExtraEventState) -> None:
             bucket[2] += 1
         else:
             bucket[3] += 1
+            st_map = st.item_other_statuses.setdefault(what, {})
+            st_map[status] = st_map.get(status, 0) + 1
     elif ev == "game_restart":
         st.game_restarts.append(
             GameRestartRecord(

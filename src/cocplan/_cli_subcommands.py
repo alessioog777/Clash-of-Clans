@@ -19,6 +19,11 @@ from cocplan.meta import (
     get_meta_army,
     load_meta_catalog,
 )
+from cocplan.plan_check import (
+    DEFAULT_ATTACK_PLAN_PATH,
+    check_plan_file,
+    format_plan_check_de,
+)
 from cocplan.walls import (
     format_walls_de,
     parse_walls_spec,
@@ -30,6 +35,7 @@ __all__ = [
     "MISSING_LOOT_MSG",
     "handle_heroes",
     "handle_meta",
+    "handle_plan_check",
     "handle_queue",
     "handle_walls",
     "register_extra_subcommands",
@@ -196,10 +202,31 @@ def register_extra_subcommands(sub: Any) -> None:
         help="Optionales Basis-Profil für merge_profile bei Menü-Scan-Eingabe",
     )
     h.add_argument(
+        "--plan",
+        dest="plan_path",
+        default=str(DEFAULT_ATTACK_PLAN_PATH),
+        help="Pfad zur Angriffsplan-TOML (Standard: config/attack_plan.toml)",
+    )
+    h.add_argument(
         "--json",
         dest="as_json",
         action="store_true",
         help="Maschinenlesbare JSON-Ausgabe (Schema cocplan.heroes/1)",
+    )
+
+    pc = sub.add_parser("plan-check", help="Angriffsplan gegen TH-Meta-Armee prüfen")
+    pc.add_argument(
+        "--plan",
+        dest="plan_path",
+        default=str(DEFAULT_ATTACK_PLAN_PATH),
+        help="Pfad zur Angriffsplan-TOML (Standard: config/attack_plan.toml)",
+    )
+    pc.add_argument("--th", type=int, default=12, help="Rathaus-Level (Standard: 12)")
+    pc.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Maschinenlesbare JSON-Ausgabe (Schema cocplan.plancheck/1)",
     )
 
 
@@ -345,6 +372,19 @@ def handle_heroes(
                 available[name] = False
     levels.update(_parse_hero_levels(args.levels))
 
-    plan = plan_hero_lineup(args.archetype, th, available=available, levels=levels)
+    plan = plan_hero_lineup(
+        args.archetype,
+        th,
+        available=available,
+        levels=levels,
+        plan_path=args.plan_path,
+    )
     print(plan.to_json() if args.as_json else format_hero_lineup_de(plan))
     return 0
+
+
+def handle_plan_check(args: argparse.Namespace) -> int:
+    """Execute ``python -m cocplan plan-check`` (exit 1 on errors, else 0)."""
+    report = check_plan_file(args.plan_path, th=args.th)
+    print(report.to_json() if args.as_json else format_plan_check_de(report))
+    return 0 if report.ok else 1

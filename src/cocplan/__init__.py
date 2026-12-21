@@ -183,6 +183,20 @@ from cocplan.meta import (
     th_capacities,
 )
 from cocplan.models import ActiveUpgrade, BuildingInstance, UpgradeChoice, VillageState
+from cocplan.plan_check import (
+    DEFAULT_ATTACK_PLAN_PATH,
+    PLANCHECK_SCHEMA_VERSION,
+    IssueSeverity,
+    ParsedAttackPlan,
+    PlanCheckIssue,
+    PlanCheckReport,
+    PlanCheckResult,
+    PlanStep,
+    check_attack_plan,
+    check_plan_file,
+    format_plan_check_de,
+    load_attack_plans,
+)
 from cocplan.planner import next_upgrades, plan_upgrades
 from cocplan.pricing import (
     DE_TO_GOLD_EQUIV,
@@ -247,6 +261,7 @@ from cocplan.war_planner import (
 )
 
 __all__ = [
+    "DEFAULT_ATTACK_PLAN_PATH",
     "DEFAULT_BUILDER_BASE_CONFIG",
     "DEFAULT_DARK_ELIXIR_RATE_PER_HOUR",
     "DEFAULT_DECO_ONLY_IDS",
@@ -269,6 +284,7 @@ __all__ = [
     "META_SCHEMA_VERSION",
     "NEXT_SEARCH_COST_GOLD",
     "PET_META_PRIORITY",
+    "PLANCHECK_SCHEMA_VERSION",
     "QUEUE_SCHEMA_V1",
     "QUEUE_SCHEMA_VERSION",
     "RESOURCE_CARDS",
@@ -325,6 +341,7 @@ __all__ = [
     "IdleGap",
     "InProgressKind",
     "InProgressUpgrade",
+    "IssueSeverity",
     "LogEntry",
     "LootAvailable",
     "MagicItemStats",
@@ -342,7 +359,12 @@ __all__ = [
     "NoDecision",
     "OttoStatus",
     "OverflowRecommendation",
+    "ParsedAttackPlan",
     "PetStep",
+    "PlanCheckIssue",
+    "PlanCheckReport",
+    "PlanCheckResult",
+    "PlanStep",
     "PlannedUpgrade",
     "PlannerConfig",
     "PricingAnalysis",
@@ -388,6 +410,8 @@ __all__ = [
     "apply_discount",
     "assert_valid_account_profile",
     "build_queue",
+    "check_attack_plan",
+    "check_plan_file",
     "choose_army",
     "choose_reward",
     "compare_meta_research",
@@ -404,6 +428,7 @@ __all__ = [
     "format_meta_json",
     "format_meta_toml",
     "format_multi_day_report_de",
+    "format_plan_check_de",
     "format_queue_de",
     "format_readiness_de",
     "format_walls_de",
@@ -413,6 +438,7 @@ __all__ = [
     "is_outside_red_line",
     "judge_target",
     "load_account_profile",
+    "load_attack_plans",
     "load_meta_catalog",
     "load_queue_json",
     "lpt_schedule_makespan",
