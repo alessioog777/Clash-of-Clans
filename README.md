@@ -427,6 +427,27 @@ price; without a discount every call ends `aborted` (`price_unreadable`). Never 
 wall dialog at another level or with a red price, fewer than 5 builders, white bubbles on the zoomed-out village. Only wall point w1 was tapped live
 zoomed out (bar and banner as at the default zoom); w2 and w3 are measured only.
 
+## Lab research (`cocbot research`, off by default)
+
+`config/research.toml` (`[research]`, overridable in `config/local.toml`): `enabled = false`,
+`dry_run = true`, `priority` (units in order; unknown names are a configuration error),
+`suggested` (fall back to the lab's suggested rows), `min_fill = 0.8`, `interval_s`,
+`retry_s`, `max_per_run`, `reserve_elixir`, `reserve_dark`. One call starts on the settled
+village, opens the builder menu, reads the lab counter on the menu (busy: close, nothing
+else), taps the lab tab (never the forge or a locked tab), reads the list to its proven
+end, chooses the first priority unit (then a suggested row) paid with elixir or dark elixir
+from a storage at least `min_fill` full, never gems, and taps that row's name. The screen
+that opens was never captured: it is dumped and saved, nothing is confirmed, and the call
+ends `dry_run` (default) or `aborted`. Home goes through the builders tab and the menu's X;
+on any other screen after the row tap no input is sent and the supervisor takes over.
+`cocbot run --research` runs it inside farming when `enabled`; a busy lab or nothing to
+research waits `retry_s`, a dry run or any other end stops research for the run
+(`research_stopped`). `cocbot research --read IMAGE...` prints what a frame's lab tab
+shows. Only 8 units have name masks so far (bowler, earthquake_spell, golem, hog_rider,
+lava_hound, lightning_spell, minion, witch); other rows stay unknown and are never tapped.
+Log events: `research_call`, `research_wait`, `lab_tap`, `lab_swipe`, `lab_would_tap`, `lab_tap_withheld`,
+`research_next_screen`, `research_end`, `research_interrupted`, `research_stopped`.
+
 ## Setup
 
 Requirements: Windows, Python 3.12+ and either Google Play Games on PC (window backend) or
@@ -467,7 +488,7 @@ cocbot screenshot [--label L] [--out DIR]  # save one frame as PNG (default: cap
 cocbot tap X Y                             # tap a pixel of the frame (1200x750 / 1280x720)
 cocbot swipe X1 Y1 X2 Y2 [--duration-ms N]
 cocbot screen [--image PATH]               # classify the live screen or a saved PNG
-cocbot run [--max-ticks N] [--dry-run] [--attack] [--upgrade]  # supervise until Ctrl+C
+cocbot run [--max-ticks N] [--dry-run] [--attack] [--upgrade] [--research]  # supervise until Ctrl+C
 cocbot resources [--image PATH]            # read the four resource counters once
 cocbot bubbles [--image PATH] [--annotate] # list the collect bubbles; never taps
 cocbot loot [--image PATH]                 # read the loot of the enemy village on screen
@@ -475,6 +496,7 @@ cocbot scout [--max-next N] [--dry-run]    # search, print the loot of each vill
 cocbot troops [--image PATH]               # read the troop bar of the enemy village; never taps
 cocbot attack [--max-next N] [--edge E] [--dry-run]   # one attack by the plan, go home
 cocbot upgrade [--dry-run] [--wall NAME] [--resource R] [--read IMAGE] # one wall upgrade (full gold or elixir)
+cocbot research [--dry-run] [--read IMAGE...]  # one lab research call (see config/research.toml)
 cocbot capture --interval S --count N [--label L] [--out DIR]   # save N frames, S seconds apart
 ```
 
