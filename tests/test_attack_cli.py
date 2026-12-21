@@ -142,13 +142,13 @@ def test_attack_attacks_the_first_village_with_enough_loot_and_returns_home(
     captured = capsys.readouterr()
     assert captured.out.splitlines() == [
         "enemy 1: gold=229459 elixir=260081 dark_elixir=4227 -> attack",
-        "done: 22 unit(s) deployed, 0 tap(s) without effect, home village: yes",
+        "done: 26 unit(s) deployed, 0 tap(s) without effect, home village: yes",
         "result: stars=3 percent=100 gold=535150 elixir=513161 dark_elixir=3934",
     ]
     sim = api.sim
     assert sim.bad == [] and sim.state == "village"
-    assert len(sim.deployed) == 22 and len(sim.wheels) == 9
-    assert "event=attack_end status=done committed=True deployed=22" in captured.err
+    assert len(sim.deployed) == 26 and len(sim.wheels) == 9
+    assert "event=attack_end status=done committed=True deployed=26" in captured.err
     assert runner.calls == []
     # The window backend sends the wheel as posted messages over the middle of the map.
     wheels = [call for call in api.posted() if call[0] == "mouse_wheel"]
@@ -231,7 +231,7 @@ def test_attack_puts_the_troops_on_the_edge_it_is_told(project, runner, capsys, 
     assert run(["attack", "--max-next", "2", "--edge", edge], runner, api, clock) == 0
     captured = capsys.readouterr()
     assert captured.out.splitlines()[1] == (
-        "done: 22 unit(s) deployed, 0 tap(s) without effect, home village: yes"
+        "done: 26 unit(s) deployed, 0 tap(s) without effect, home village: yes"
     )
     sim = api.sim
     assert sim.bad == [] and sim.state == "village"

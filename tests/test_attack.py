@@ -60,7 +60,7 @@ def events(logs, name: str) -> list[str]:
 FULL = {
     "barbarian_king": 1,
     "pekka": 11,
-    "overgrowth_spell": 1,
+    "overgrowth_spell": 5,
     "wall_wrecker": 1,
     "grand_warden": 1,
     "archer_queen": 1,
@@ -104,7 +104,7 @@ def test_a_whole_attack(cfg, sim, clock, logs):
     line = [point for unit, point in sim.deployed[1:11]]
     assert line == [p for p in (SW[1], SW[2], SW[0], SW[3], SW[4]) for _ in range(2)]
     assert sim.deployed[11] == ("overgrowth_spell", Point(600, 335))
-    assert sim.card("overgrowth_spell").count == 4
+    assert sim.card("overgrowth_spell").count == 0
     assert sim.card("pekka").state is CardState.EMPTY
     assert sim.pressed[-3:] == ["go_home", "notification_close", "chest_continue"]
     assert sim.chest_hits == 4
@@ -286,7 +286,7 @@ def test_units_that_are_not_in_the_bar_are_left_out(cfg, sim, clock, logs):
     assert result.status is AttackStatus.DONE
     assert result.report.deployed == {"pekka": 11, "archer": 5, "rage_spell": 1}
     assert result.report.abilities == []
-    assert len(events(logs, "attack_step_skipped")) == 8
+    assert len(events(logs, "attack_step_skipped")) == 11
     assert_home_after_battle(sim, result)
 
 
@@ -315,7 +315,7 @@ def test_a_slow_troop_bar_is_waited_for(cfg, sim, clock):
     result = make(cfg, sim, clock).run(0, accept)
     assert result.status is AttackStatus.DONE
     assert result.report.deployed == FULL and result.report.wasted == []
-    assert len(sim.deployed) == 22
+    assert len(sim.deployed) == 26
 
 
 @pytest.mark.parametrize(

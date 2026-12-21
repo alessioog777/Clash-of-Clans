@@ -197,6 +197,10 @@ class Battle:
             )
         self._zoom_out()
         for step in self._layout.plan.steps:
+            if step.action is Action.SPELLS_LEFT:
+                self._wait_for(step)
+                self._spells_left(step)
+                continue
             if step.unit not in units:
                 log.info(format_event("attack_step_skipped", unit=step.unit, why="not_in_bar"))
                 continue
@@ -330,6 +334,23 @@ class Battle:
             for _ in range(step.each):
                 if not self._put_one(step.unit, number, step.action is Action.SPELL):
                     return
+
+    def _spells_left(self, step: Step) -> None:
+        """Every spell card of the bar, one spell after the other on the points of the
+        step in turn, until the card is used up (at most what it held at the start)."""
+        reference = self._tapper.reference
+        cards = [] if reference is None else reference.slots
+        spells = [
+            (slot.unit, slot.count or 1)
+            for slot in cards
+            if slot.kind is SlotKind.SPELL and slot.unit is not None
+        ]
+        if not spells:
+            log.info(format_event("attack_step_skipped", unit="spells_left", why="no_spell"))
+        for unit, count in spells:
+            for turn in range(count):
+                if not self._put_one(unit, step.points[turn % len(step.points)], True):
+                    break
 
     def _put_one(self, unit: str, number: int, spell: bool) -> bool:
         """Put one ``unit`` on point ``number``; False when the step cannot go on."""

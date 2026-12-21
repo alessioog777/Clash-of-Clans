@@ -145,9 +145,10 @@ def _check_plan(plan: AttackPlan, battle: BattleLayout, bar: TroopBarLayout, whe
     units = {icon.unit for icon in bar.icons}
     edge_points = min(len(edge.points) for edge in battle.deploy.values())
     for number, step in enumerate(plan.steps, start=1):
-        if step.unit not in units:
+        if step.unit not in units and step.action is not Action.SPELLS_LEFT:
             raise VisionError(f"{where}: step {number}: unknown unit {step.unit!r}")
-        limit = len(battle.spells) if step.action is Action.SPELL else edge_points
+        spell = step.action in (Action.SPELL, Action.SPELLS_LEFT)
+        limit = len(battle.spells) if spell else edge_points
         if any(point > limit for point in step.points):
             raise VisionError(
                 f"{where}: step {number} {step.unit!r}: the battle layout has only "

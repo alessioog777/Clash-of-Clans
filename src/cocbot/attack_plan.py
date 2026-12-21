@@ -25,14 +25,23 @@ class Action(StrEnum):
     DEPLOY = "deploy"
     SPELL = "spell"
     ABILITY = "ability"
+    # Every spell card of the troop bar that still holds a spell: all of them, one after
+    # the other, on the spell points of the step (taken in turn). No unit: the bar says
+    # which spells there are, so a spell the plan does not name is not left unused.
+    SPELLS_LEFT = "spells_left"
+
+
+# The unit of a "spells_left" step: it names no unit of its own.
+ANY_SPELL = "*"
 
 
 @dataclass(frozen=True)
 class Step:
+    # A unit name; ``ANY_SPELL`` for "spells_left".
     unit: str
     action: Action
     # Numbers of the points (1 = first): of the edge for "deploy", of the spell points
-    # for "spell"; empty for "ability".
+    # for "spell" and "spells_left"; empty for "ability".
     points: tuple[int, ...] = ()
     each: int = 1
     at_s: float = 0.0
@@ -84,8 +93,11 @@ def _parse_step(table: Mapping[str, object], where: str) -> Step:
     for key in table:
         if key not in {"unit", "action", "points", "each", "at_s"}:
             raise VisionError(f"{where}: unknown key {key!r}")
-    unit, action = table.get("unit"), table.get("action")
-    if type(unit) is not str or not unit or not set(unit) <= _UNIT_CHARS:
+    unit, action = table.get("unit", ANY_SPELL), table.get("action")
+    if action == Action.SPELLS_LEFT:
+        if "unit" in table or "each" in table:
+            raise VisionError(f"{where}: a 'spells_left' step has no unit and no 'each'")
+    elif type(unit) is not str or not unit or not set(unit) <= _UNIT_CHARS:
         raise VisionError(f"{where}: unit must be a unit name (a-z, 0-9, _)")
     where = f"{where} {unit!r}"
     if action not in tuple(Action):
