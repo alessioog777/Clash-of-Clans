@@ -7,6 +7,13 @@ Walls found at the town hall's last level (``maxed``, dead for the run) back off
 same way after ``MAXED_IN_ROW`` in a row (doubled for each further ``MAXED_IN_ROW``, at
 most ``MAX_BACKOFF_S``), without stopping: the menu goes on. After a verified menu
 purchase the next wall call takes at most the free builders the menu read then.
+
+``MAX_IDLE_ZOOMS`` skipped calls in a row that turned the wheel and tapped no wall (the
+zoomed-out view not found, a popup between the turns) make the next call wait
+``IDLE_ZOOM_BACKOFF_S``; the ``MAX_IDLE_BACKOFFS``-th such wait in a row, with no wall
+tapped in between, stops upgrading. In run 54 (21.12.) one swipe of the menu that panned
+the map instead of the list put the camera 78 pixels off and stopped walls for the whole
+run after three calls.
 """
 
 import logging
@@ -24,6 +31,11 @@ MAX_NO_BUTTON_CALLS = 3
 # Walls in a row found at the town hall's last level before the wall path backs off.
 MAXED_IN_ROW = 4
 MAX_BACKOFF_S = 4 * HOUR_S
+# Skipped calls in a row that sent wheel turns and no wall tap before a wait, the wait,
+# and how many such waits in a row stop upgrading.
+MAX_IDLE_ZOOMS = 3
+IDLE_ZOOM_BACKOFF_S = 1800.0
+MAX_IDLE_BACKOFFS = 3
 
 
 class WallBackoff:
@@ -37,13 +49,20 @@ class WallBackoff:
         # The free builders a verified menu purchase left (None: no hint), taken by the
         # next wall call.
         self.free_builders: int | None = None
+        # Skipped calls in a row that turned the wheel and tapped no wall, the waits they
+        # caused since the last wall tap, and whether the next call waits for them.
+        self.idle_zooms = 0
+        self.idle_backoffs = 0
+        self.idle_wait = False
 
     def _stop(self, why: str) -> None:
         raise NotImplementedError
 
     def backoff_s(self) -> float:
-        """The wait after the last call while walls showed no button or were at the
-        town hall's last level (0: none)."""
+        """The wait after the last call while walls showed no button, were at the town
+        hall's last level or calls only turned the wheel (0: none)."""
+        if self.idle_wait:
+            return IDLE_ZOOM_BACKOFF_S
         if self.no_button_calls:
             return NO_BUTTON_BACKOFF_S * 2 ** (self.no_button_calls - 1)
         steps = self.maxed_in_row // MAXED_IN_ROW
@@ -52,7 +71,41 @@ class WallBackoff:
         return min(NO_BUTTON_BACKOFF_S * 2 ** (steps - 1), MAX_BACKOFF_S)
 
     def backoff_reason(self) -> str:
+        if self.idle_wait:
+            return "idle_zoom_backoff"
         return "no_button_backoff" if self.no_button_calls else "maxed_backoff"
+
+    def _count_idle(self, result: UpgradeResult) -> bool:
+        """Count a call that turned the wheel and tapped no wall; False once upgrading
+        stopped. A wall tap resets every count."""
+        self.idle_wait = False
+        if "wall" in result.taps:
+            self.idle_zooms = self.idle_backoffs = 0
+            return True
+        if "zoom" not in result.taps:
+            return True
+        self.idle_zooms += 1
+        if self.idle_zooms < MAX_IDLE_ZOOMS:
+            return True
+        self.idle_backoffs += 1
+        why = (
+            f"{self.idle_zooms} calls in a row turned the wheel and tapped no wall"
+            f" (last: {result.reason or '-'})"
+        )
+        if self.idle_backoffs >= MAX_IDLE_BACKOFFS:
+            self._stop(f"{why}, {self.idle_backoffs} times in a row")
+            return False
+        self.idle_zooms, self.idle_wait = 0, True
+        log.warning(
+            format_event(
+                "upgrade_idle_backoff",
+                waits=self.idle_backoffs,
+                wait_s=round(IDLE_ZOOM_BACKOFF_S),
+                reason=result.reason or "-",
+            )
+            + f" - {why}"
+        )
+        return True
 
     def take_free_builders(self) -> int | None:
         """The menu's free builders for the next wall call (once)."""

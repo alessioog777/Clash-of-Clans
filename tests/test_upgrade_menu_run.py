@@ -237,8 +237,8 @@ def test_wall_results_still_count_idle_zooms_with_the_menu_on(window_config):
     for now in (100.0, 200.0, 300.0, 400.0):
         rig.refill()
         rig.tick(now)
-    assert len(rig.menu_calls.devices) == 1 and rig.upgrader.idle_zooms == 3
-    assert rig.upgrader.stopped is not None
+    assert len(rig.menu_calls.devices) == 1 and rig.upgrader.idle_backoffs == 1
+    assert rig.upgrader.idle_wait and rig.upgrader.stopped is None
 
 
 # -- configuration -----------------------------------------------------------------------

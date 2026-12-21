@@ -15,7 +15,14 @@ from cocbot.handlers import build_registry
 from cocbot.state import GameState, Resources, Screen
 from cocbot.supervisor import _TRANSIENT_SCREENS, TickContext, handle_unknown
 from cocbot.upgrade import UpgradeResult, UpgradeStatus
-from cocbot.upgrade_backoff import MAX_BACKOFF_S, MAX_NO_BUTTON_CALLS, NO_BUTTON_BACKOFF_S
+from cocbot.upgrade_backoff import (
+    IDLE_ZOOM_BACKOFF_S,
+    MAX_BACKOFF_S,
+    MAX_IDLE_BACKOFFS,
+    MAX_IDLE_ZOOMS,
+    MAX_NO_BUTTON_CALLS,
+    NO_BUTTON_BACKOFF_S,
+)
 from cocbot.upgrade_run import Upgrader, make_upgrader
 from cocbot.vision import Classification
 
@@ -216,26 +223,63 @@ def test_an_unverified_confirm_counts_as_an_upgrade(window_config):
 ZOOMED = ("zoom", "zoom", "zoom", "zoom")
 
 
-def test_three_skipped_calls_in_a_row_that_only_turned_the_wheel_stop_upgrading(
-    window_config, logs
-):
-    idle = UpgradeResult(UpgradeStatus.SKIPPED, reason="the view is not ok", taps=ZOOMED)
+IDLE = UpgradeResult(UpgradeStatus.SKIPPED, reason="the view is not ok", taps=ZOOMED)
+
+
+def test_three_skipped_calls_in_a_row_that_only_turned_the_wheel_back_off(window_config, logs):
     early = UpgradeResult(UpgradeStatus.SKIPPED, reason="no free builder")
     tried = UpgradeResult(UpgradeStatus.SKIPPED, reason="w1: bar", taps=(*ZOOMED, "wall"))
-    calls = Calls(idle, idle, early, tried, idle, idle, idle, idle)
+    calls = Calls(IDLE, IDLE, early, tried, IDLE, IDLE, IDLE, IDLE)
     rig = Harness(cfg(window_config), calls)
     counts = []
     for now in range(100, 900, 100):
         rig.refill()
         rig.tick(float(now))
         counts.append(rig.upgrader.idle_zooms)
-    # A call without a wheel turn leaves the count, a wall tap resets it.
-    assert counts == [1, 2, 2, 0, 1, 2, 3, 3]
+    # A call without a wheel turn leaves the count, a wall tap resets it; the third in a
+    # row makes the next call wait IDLE_ZOOM_BACKOFF_S (live 21.12.: it stopped walls).
+    assert counts == [1, 2, 2, 0, 1, 2, 0, 0]
     assert len(calls.devices) == 7
+    assert (rig.upgrader.stopped, rig.upgrader.idle_backoffs) == (None, 1)
+    assert "event=upgrade_idle_backoff waits=1 wait_s=1800" in logs.text
+    assert "upgrade_stopped" not in logs.text
+    rig.refill()
+    assert rig.upgrader.not_now(rig.ctx(700.0 + IDLE_ZOOM_BACKOFF_S - 1)) == "idle_zoom_backoff"
+    rig.tick(700.0 + IDLE_ZOOM_BACKOFF_S)
+    assert (len(calls.devices), rig.upgrader.idle_zooms) == (8, 1)
+
+
+def test_the_third_idle_backoff_in_a_row_stops_upgrading(window_config, logs):
+    calls = Calls(*([IDLE] * (MAX_IDLE_ZOOMS * MAX_IDLE_BACKOFFS + 1)))
+    rig = Harness(cfg(window_config), calls)
+    now = 100.0
+    for _ in range(MAX_IDLE_ZOOMS * MAX_IDLE_BACKOFFS + 1):
+        rig.refill()
+        rig.tick(now)
+        now += IDLE_ZOOM_BACKOFF_S
+    assert len(calls.devices) == MAX_IDLE_ZOOMS * MAX_IDLE_BACKOFFS
+    assert logs.text.count("upgrade_idle_backoff") == MAX_IDLE_BACKOFFS - 1
     assert rig.upgrader.stopped == (
-        "3 calls in a row turned the wheel and tapped no wall (last: the view is not ok)"
+        "3 calls in a row turned the wheel and tapped no wall (last: the view is not ok),"
+        " 3 times in a row"
     )
     assert logs.text.count("upgrade_stopped") == 1
+
+
+def test_a_wall_tap_between_idle_backoffs_resets_them(window_config):
+    tried = UpgradeResult(UpgradeStatus.SKIPPED, reason="w1: bar", taps=(*ZOOMED, "wall"))
+    calls = Calls(IDLE, IDLE, IDLE, tried, IDLE, IDLE, IDLE)
+    rig = Harness(cfg(window_config), calls)
+    now = 100.0
+    for _ in range(7):
+        rig.refill()
+        rig.tick(now)
+        now += IDLE_ZOOM_BACKOFF_S
+    assert (rig.upgrader.stopped, rig.upgrader.idle_backoffs, rig.upgrader.idle_wait) == (
+        None,
+        1,
+        True,
+    )
 
 
 NO_BUTTON = UpgradeResult(
