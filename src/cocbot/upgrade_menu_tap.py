@@ -16,7 +16,8 @@ gates, in this order:
    gem, not cut, not selected) that is fully visible with a margin to both list edges,
    and never on the "i" of a "New" row. A swipe's start, end and whole path keep off every
    row that is not plain (new, unknown, busy, locked, selected, cut, with a gem, the town
-   hall); a page is swiped on the first of its paths (``SWIPES``) that does.
+   hall); a page is swiped on the first of its paths (``SWIPES``) that does, else on a
+   free span of plain rows (``upgrade_menu_swipe``).
 4. The budget of the kind and of the call (``MENU_BUDGETS``, ``MENU_MAX_INPUTS``) and the
    limiter (one input per target every ``KEY_INTERVAL_S``).
 
@@ -74,28 +75,23 @@ from cocbot.upgrade_menu_points import (
     ENTRY_X,
     MENU_HUD_FORBIDDEN,
     MENU_X_POINT,
-    NAME_COLUMN,
     NEW_INFO_BOX,
     OPEN_POINT,
     PANEL_FORBIDDEN,
     PLACE_SAME_PX,
     RING_USE_FORBIDDEN,
-    SWIPE_BACK,
-    SWIPE_BACK_BOTTOM,
-    SWIPE_BACK_HIGH,
-    SWIPE_BACK_LOW,
-    SWIPE_BACK_SHORT,
-    SWIPE_FORWARD,
-    SWIPE_FORWARD_BOTTOM,
-    SWIPE_FORWARD_HIGH,
-    SWIPE_FORWARD_LOW,
-    SWIPE_FORWARD_SHORT,
-    SWIPE_MARGIN,
     SWIPE_MS,
     TH_BLOCKED_FORBIDDEN,
     TH_BLOCKED_X_POINT,
 )
 from cocbot.upgrade_menu_screens import builder_face, find_placement, menu_x, th_blocked_x
+from cocbot.upgrade_menu_swipe import (
+    SWIPES,
+    free_path,
+    span_problem,
+    swipe_problem,
+    untouchable,
+)
 from cocbot.upgrade_menu_vision import MenuPage, MenuRow, is_builder_menu, read_page
 from cocbot.upgrade_tap import KEY_INTERVAL_S, OVERLAYS, TOO_SOON, Outcome, TapRecord
 from cocbot.upgrade_vision import selection
@@ -152,36 +148,6 @@ def check_menu_point(kind: str, p: Point) -> Point:
     return p
 
 
-# The paths of a page swipe, in the order they are tried (``upgrade_menu_points``).
-SWIPES = {
-    True: (
-        SWIPE_FORWARD,
-        SWIPE_FORWARD_HIGH,
-        SWIPE_FORWARD_LOW,
-        SWIPE_FORWARD_BOTTOM,
-        SWIPE_FORWARD_SHORT,
-    ),
-    False: (SWIPE_BACK, SWIPE_BACK_HIGH, SWIPE_BACK_LOW, SWIPE_BACK_BOTTOM, SWIPE_BACK_SHORT),
-}
-
-
-def untouchable(row: MenuRow) -> str:
-    """Why a swipe must keep off ``row`` ("" for a plain row or a section header)."""
-    if row.kind is RowKind.HEADER:
-        return ""
-    checks = (
-        (row.partial, "cut"),
-        (row.kind is RowKind.UNKNOWN, "unknown"),
-        (row.kind is RowKind.NEW, "new"),
-        (row.kind is RowKind.TOWN_HALL, "the town hall"),
-        (row.selected, "selected"),
-        (row.has_gem, "gem"),
-        (row.busy is not False, "not proven idle"),
-        (row.locked is not False, "not proven unlocked"),
-    )
-    return next((why for bad, why in checks if bad), "")
-
-
 def entry_problem(row: MenuRow) -> str:
     """Why ``row``'s entry must not be tapped ("" when it may)."""
     if row.kind is RowKind.HEADER:
@@ -214,21 +180,6 @@ def point_on_rows(point: Point, rows: Sequence[MenuRow], target: MenuRow) -> str
                 return "the point lies on the i of a new row"
         if row is not target and row.top - 2 <= point.y <= row.bottom + 2:
             return "the point touches another row"
-    return ""
-
-
-def swipe_problem(start: Point, end: Point, rows: Sequence[MenuRow]) -> str:
-    """Why this swipe must not be sent over these rows ("" when start, end and the path
-    between them keep off every row that is not plain)."""
-    if start.x != end.x or not NAME_COLUMN[0] <= start.x < NAME_COLUMN[1]:
-        return "the swipe leaves the name column"
-    low, high = sorted((start.y, end.y))
-    if low < LIST_TOP + ENTRY_MARGIN or high > LIST_BOTTOM - ENTRY_MARGIN:
-        return "the swipe reaches an edge of the list"
-    for row in rows:
-        why = untouchable(row)
-        if why and row.top - SWIPE_MARGIN <= high and low <= row.bottom + SWIPE_MARGIN:
-            return f"the swipe crosses a row that is {why} at y {row.top}..{row.bottom}"
     return ""
 
 
@@ -358,18 +309,22 @@ class MenuTapper:
 
     def page(self, *, forward: bool) -> Outcome:
         """Swipe the list one page (``forward``: further down the list) on the first path
-        of ``SWIPES`` that keeps off every row not plain, on frames A and B."""
+        of ``SWIPES`` that keeps off every row not plain, else on the longest free span
+        of plain rows (``upgrade_menu_swipe.free_path``), on frames A and B."""
         paths = SWIPES[forward]
         path: tuple[Point, Point] | None = None
+        check = swipe_problem
         for index in range(2):
             page, why = self._page(self.shot())
             if page is not None:
                 if path is None:
                     problems = [swipe_problem(*p, page.rows) for p in paths]
                     path = next((p for p, w in zip(paths, problems, strict=True) if not w), None)
+                    if path is None and (path := free_path(page.rows, forward=forward)):
+                        check = span_problem
                     why = "" if path is not None else problems[0]
                 else:
-                    why = swipe_problem(*path, page.rows)
+                    why = check(*path, page.rows)
             if why:
                 return Outcome(False, why) if index == 0 else self._withheld("menu_page", why)
         assert path is not None
