@@ -334,6 +334,7 @@ class AccountProfile:
     builder_base: BuilderBaseProfile | None = None
     estimated: dict[str, str] = field(default_factory=dict)
     in_progress: tuple[InProgressUpgrade, ...] = ()
+    menu_prices: dict[str, int] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if type(self.town_hall_level) is not int or self.town_hall_level < 1:
@@ -402,6 +403,8 @@ class AccountProfile:
         }
         if self.in_progress:
             payload["in_progress"] = [u.to_dict() for u in self.in_progress]
+        if self.menu_prices:
+            payload["menu_prices"] = dict(sorted(self.menu_prices.items()))
         return payload
 
     @classmethod
@@ -432,6 +435,7 @@ class AccountProfile:
             builder_base=None if bb_raw is None else BuilderBaseProfile.from_dict(bb_raw),
             estimated={str(k): str(v) for k, v in estimated_raw.items()},
             in_progress=_parse_in_progress(raw.get("in_progress"), field_name="in_progress"),
+            menu_prices=_parse_int_map(raw.get("menu_prices", {}), field_name="menu_prices"),
         )
 
 

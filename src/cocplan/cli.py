@@ -1,4 +1,4 @@
-"""Command-line interface for ``python -m cocplan`` (advise, report)."""
+"""Command-line interface for ``python -m cocplan``."""
 
 import argparse
 import json
@@ -7,6 +7,12 @@ from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 
+from cocplan._cli_subcommands import (
+    handle_meta,
+    handle_queue,
+    handle_walls,
+    register_extra_subcommands,
+)
 from cocplan.account import AccountProfile, load_account_profile, resolve_profile_path
 from cocplan.advisor import (
     DEFAULT_DARK_ELIXIR_RATE_PER_HOUR,
@@ -14,7 +20,6 @@ from cocplan.advisor import (
     AdvisorMode,
     advise,
 )
-from cocplan.build_queue import build_queue, format_queue_de
 from cocplan.builder_base import BuilderBasePriority, advise_builder_base
 from cocplan.cli_format import format_advice_de
 from cocplan.daily_report import (
@@ -25,14 +30,6 @@ from cocplan.daily_report import (
     report_from_logs,
 )
 from cocplan.menu_scan import merge_profile, profile_from_menu
-from cocplan.meta import (
-    compare_meta_research,
-    format_meta_de,
-    format_meta_json,
-    format_meta_toml,
-    get_meta_army,
-    load_meta_catalog,
-)
 from cocplan.research import next_equipment, next_pet, next_research
 from cocplan.th_readiness import format_readiness_de, th_readiness
 
@@ -97,10 +94,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Haustier-Haus ist aktuell bereits belegt",
     )
     adv.add_argument(
-        "--json",
-        dest="as_json",
-        action="store_true",
-        help="Maschinenlesbare JSON-Ausgabe",
+        "--json", dest="as_json", action="store_true", help="Maschinenlesbare JSON-Ausgabe"
     )
 
     rep = sub.add_parser("report", help="Tagesbericht aus cocbot-Logdateien (inkl. Rotationen)")
@@ -111,26 +105,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Pfad zur Bot-Logdatei (Standard: logs/cocbot.log inkl. .1, .2 ...)",
     )
     rep.add_argument(
-        "--date",
-        dest="day",
-        default=None,
-        help="Einzelner Kalendertag im Format YYYY-MM-DD",
+        "--date", dest="day", default=None, help="Einzelner Kalendertag im Format YYYY-MM-DD"
     )
+    rep.add_argument("--since", default=None, help="Startzeitpunkt (YYYY-MM-DD oder ISO)")
+    rep.add_argument("--until", default=None, help="Endzeitpunkt (YYYY-MM-DD oder ISO)")
     rep.add_argument(
-        "--since",
-        default=None,
-        help="Startzeitpunkt (YYYY-MM-DD oder YYYY-MM-DD HH:MM:SS)",
-    )
-    rep.add_argument(
-        "--until",
-        default=None,
-        help="Endzeitpunkt (YYYY-MM-DD oder YYYY-MM-DD HH:MM:SS)",
-    )
-    rep.add_argument(
-        "--all",
-        dest="all_days",
-        action="store_true",
-        help="Getrennter Bericht pro Kalendertag",
+        "--all", dest="all_days", action="store_true", help="Getrennter Bericht pro Kalendertag"
     )
     rep.add_argument(
         "--hang-minutes",
@@ -139,10 +119,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Schwelle in Minuten für Hinweis auf Hänger (Standard: 15)",
     )
     rep.add_argument(
-        "--json",
-        dest="as_json",
-        action="store_true",
-        help="Maschinenlesbare JSON-Ausgabe",
+        "--json", dest="as_json", action="store_true", help="Maschinenlesbare JSON-Ausgabe"
     )
 
     ready = sub.add_parser("th-ready", help="Rathaus-Reife prüfen (alles außer Deko max)")
@@ -169,10 +146,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Beute/h als 'gold,elixir,de' (z. B. '800000,800000,8000')",
     )
     ready.add_argument(
-        "--log",
-        dest="log_path",
-        default=None,
-        help="Bot-Logdatei für automatische Beute/h aus Teil 1",
+        "--log", dest="log_path", default=None, help="Bot-Logdatei für automatische Beute/h"
     )
     ready.add_argument(
         "--discount",
@@ -181,99 +155,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optionaler Event-Preisfaktor in (0, 1] (z. B. 0.5)",
     )
     ready.add_argument(
-        "--json",
-        dest="as_json",
-        action="store_true",
-        help="Maschinenlesbare JSON-Ausgabe",
+        "--json", dest="as_json", action="store_true", help="Maschinenlesbare JSON-Ausgabe"
     )
 
-    q = sub.add_parser("queue", help="Zeitlicher Bauplan bis zum nächsten Rathaus (ohne Mauern)")
-    q.add_argument(
-        "profile",
-        nargs="?",
-        default="example_th12.json",
-        help="Pfad zu AccountProfile-JSON oder Bauarbeiter-Menü-Scan-JSON",
-    )
-    q.add_argument(
-        "--base-profile",
-        default=None,
-        help="Optionales Basis-Profil für merge_profile bei Menü-Scan-Eingabe",
-    )
-    q.add_argument(
-        "--builders",
-        type=int,
-        default=5,
-        help="Anzahl paralleler Bauarbeiter (Standard: 5)",
-    )
-    q.add_argument(
-        "--log",
-        dest="log_path",
-        default=None,
-        help="Bot-Logdatei für Beute/h über aktive Stunden aus Teil 1",
-    )
-    q.add_argument(
-        "--loot-per-hour",
-        default=None,
-        help="Beute/h als 'gold=...,elixir=...,dark=...' oder 'gold,elixir,dark'",
-    )
-    q.add_argument(
-        "--start",
-        default=None,
-        help="Startzeitpunkt als 'YYYY-MM-DD HH:MM' (Standard: jetzt)",
-    )
-    q.add_argument(
-        "--stock",
-        default=None,
-        help="Startbestände als 'gold=...,elixir=...,dark=...'",
-    )
-    q.add_argument(
-        "--cap",
-        default=None,
-        help="Lagergrenzen als 'gold=...,elixir=...,dark=...'",
-    )
-    q.add_argument(
-        "--busy",
-        action="append",
-        default=[],
-        help="Laufender Auftrag als 'name=2d22h' (mehrfach erlaubt)",
-    )
-    q.add_argument(
-        "--discount",
-        type=float,
-        default=None,
-        help="Optionaler Event-Preisfaktor in (0, 1] (z. B. 0.5)",
-    )
-    q.add_argument(
-        "--json",
-        dest="as_json",
-        action="store_true",
-        help="Maschinenlesbare JSON-Ausgabe (Schema cocplan.queue/2)",
-    )
-
-    m = sub.add_parser("meta", help="Meta-Armee, Cookbook-Rezepte und Forschung je Rathaus (10-15)")
-    m.add_argument("--th", type=int, default=None, help="Rathaus-Level (10..15)")
-    m.add_argument(
-        "--toml",
-        dest="as_toml",
-        action="store_true",
-        help="TOML-Schnipsel für die Bot-Konfiguration ([recipes] und [research])",
-    )
-    m.add_argument(
-        "--json",
-        dest="as_json",
-        action="store_true",
-        help="Maschinenlesbare JSON-Ausgabe (Schema cocplan.meta/1)",
-    )
-    m.add_argument(
-        "--profile",
-        default=None,
-        help="AccountProfile- oder Menü-Scan-JSON für Forschungs-Abgleich",
-    )
-    m.add_argument(
-        "--base-profile",
-        default=None,
-        help="Optionales Basis-Profil für merge_profile bei Menü-Scan-Eingabe",
-    )
+    register_extra_subcommands(sub)
     return parser
 
 
@@ -317,11 +202,7 @@ def _parse_resource_spec(spec: str, *, flag: str) -> dict[str, float]:
         val = float(parts[0])
         return {"gold": val, "elixir": val, "dark_elixir": val / 100.0}
     if len(parts) == 3:
-        return {
-            "gold": float(parts[0]),
-            "elixir": float(parts[1]),
-            "dark_elixir": float(parts[2]),
-        }
+        return {"gold": float(parts[0]), "elixir": float(parts[1]), "dark_elixir": float(parts[2])}
     raise ValueError(f"{flag} erwartet key=value oder 1/3 Zahlen, erhalten {spec!r}")
 
 
@@ -380,10 +261,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         hang_s = args.hang_minutes * 60.0
         if args.all_days:
             by_day = report_by_day_from_logs(
-                args.logfile,
-                since=args.since,
-                until=args.until,
-                hang_threshold_seconds=hang_s,
+                args.logfile, since=args.since, until=args.until, hang_threshold_seconds=hang_s
             )
             if args.as_json:
                 print(
@@ -403,10 +281,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 until=args.until,
                 hang_threshold_seconds=hang_s,
             )
-            if args.as_json:
-                print(report.to_json())
-            else:
-                print(format_daily_report_de(report, title=args.day))
+            print(
+                report.to_json() if args.as_json else format_daily_report_de(report, title=args.day)
+            )
         return 0
 
     if args.command == "th-ready":
@@ -417,67 +294,24 @@ def main(argv: Sequence[str] | None = None) -> int:
         elif args.log_path is not None:
             lph = report_from_logs(args.log_path).effective_loot_per_hour(active=True)
         readiness = th_readiness(
-            profile,
-            builders=args.builders,
-            loot_per_hour=lph,
-            discount_factor=args.discount,
+            profile, builders=args.builders, loot_per_hour=lph, discount_factor=args.discount
         )
-        if args.as_json:
-            print(readiness.to_json())
-        else:
-            print(format_readiness_de(readiness))
+        print(readiness.to_json() if args.as_json else format_readiness_de(readiness))
         return 0
 
     if args.command == "queue":
-        profile = _load_profile_or_menu(args.profile, args.base_profile)
-        lph = None
-        if args.loot_per_hour is not None:
-            lph = _parse_resource_spec(args.loot_per_hour, flag="--loot-per-hour")
-        elif args.log_path is not None:
-            lph = report_from_logs(args.log_path).effective_loot_per_hour(active=True)
-        stock_map = (
-            _parse_resource_spec(args.stock, flag="--stock") if args.stock is not None else None
+        return handle_queue(
+            args,
+            load_profile_fn=_load_profile_or_menu,
+            parse_res_fn=_parse_resource_spec,
+            parse_start_fn=_parse_start_time,
         )
-        cap_map = _parse_resource_spec(args.cap, flag="--cap") if args.cap is not None else None
-        q_res = build_queue(
-            profile,
-            builders=args.builders,
-            loot_per_hour=lph,
-            start=_parse_start_time(args.start),
-            stock=stock_map,
-            cap=cap_map,
-            busy=args.busy,
-            discount_factor=args.discount,
-        )
-        if args.as_json:
-            print(q_res.to_json())
-        else:
-            print(format_queue_de(q_res))
-        return 0
 
     if args.command == "meta":
-        catalog = load_meta_catalog()
-        profile = (
-            _load_profile_or_menu(args.profile, args.base_profile)
-            if args.profile is not None
-            else None
-        )
-        th = args.th if args.th is not None else (profile.town_hall_level if profile else None)
-        selected = {th: get_meta_army(th)} if th is not None else catalog
-        prof_res = None
-        has_lab = None
-        if profile is not None and th is not None:
-            prof_res, has_lab = compare_meta_research(selected[th], profile)
+        return handle_meta(args, load_profile_fn=_load_profile_or_menu)
 
-        if args.as_toml:
-            print(format_meta_toml(selected, town_hall=th))
-        elif args.as_json:
-            print(format_meta_json(selected, profile_research=prof_res, has_lab_data=has_lab))
-        elif th is not None:
-            print(format_meta_de(selected[th], profile_research=prof_res, has_lab_data=has_lab))
-        else:
-            print("\n\n".join(format_meta_de(a) for a in selected.values()))
-        return 0
+    if args.command == "walls":
+        return handle_walls(args, parse_res_fn=_parse_resource_spec)
 
     return 1
 
