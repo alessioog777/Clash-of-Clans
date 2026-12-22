@@ -53,6 +53,8 @@ class MenuConfig:
     walls_until_fraction: float
     walls_max_per_call: int
     walls_max_per_hour: int
+    # The last free builder is for the walls while the list has a wall to upgrade.
+    walls_keep_builder: bool
     # Spend the wall rings of a wall's bar (the dearest wall row) before any resource.
     use_wall_rings: bool
     # Buy the whole row a wall stands in at once ("Select Row"), when it fits.
@@ -110,6 +112,7 @@ def parse_menu(section: MenuSectionReader) -> MenuConfig:
         walls_until_fraction=section.number("walls_until_fraction", 0, 1),
         walls_max_per_call=section.integer("walls_max_per_call", 1, MAX_WALLS_PER_CALL),
         walls_max_per_hour=section.integer("walls_max_per_hour", 1, MAX_WALLS_PER_HOUR),
+        walls_keep_builder=section.boolean("walls_keep_builder"),
         use_wall_rings=section.boolean("use_wall_rings"),
         walls_select_row=section.boolean("walls_select_row"),
         town_hall=section.boolean("town_hall"),

@@ -283,6 +283,11 @@ walls_until_fraction = 0.5
 # menu_max_per_hour, max_upgrades or max_upgrades_per_hour.
 walls_max_per_call = 20
 walls_max_per_hour = 60
+# One builder for the walls: with only one builder free no building, hero or town hall is
+# started from the menu while its list has a wall the town hall still allows (a wall needs a
+# free builder; with all busy, full storages would stop walls and attacks). A FREE "New" row
+# is still placed. Once no such wall is left, every builder builds.
+walls_keep_builder = false
 # Wall rings: when a wall's bar shows the blue ring button, one ring per wall on the
 # dearest wall row the town hall allows, before any gold or elixir is paid.
 use_wall_rings = false

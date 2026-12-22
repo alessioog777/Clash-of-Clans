@@ -3,10 +3,11 @@ the wall rows are 15..18 (levels 13, 12, 11, 10 at 750 000, 500 000, 250 000, 10
 
 from dataclasses import replace
 
+import test_upgrade_priority_th as th
 from test_upgrade_priority import DEFAULTS, live, table
 
 from cocbot.upgrade_menu_caps import game_caps
-from cocbot.upgrade_priority import PriorityChooser, WallPicker
+from cocbot.upgrade_priority import KEPT_FOR_WALLS, PriorityChooser, WallPicker
 
 FULL_FILL = 0.9
 BRIM = {"gold": 13_000_000, "elixir": 13_500_000, "dark_elixir": 100_000}  # 93 %, 96 %
@@ -94,3 +95,66 @@ def test_buildings_at_the_menu_limits_leave_the_call_to_the_walls():
     # Nothing at all: no row is chosen.
     nothing = replace(live(BRIM), buildings_allowed=False, walls_allowed=False)
     assert picker.choose(nothing).index is None
+
+
+# -- one builder for the walls (walls_keep_builder) ----------------------------------------------
+
+
+def test_the_last_free_builder_is_kept_for_the_walls():
+    # Live 22.12.: an archer tower took the last builder, then full storages stopped all.
+    keeping = chooser(walls_keep_builder=True)
+    decision = keeping.choose(live(builders=(1, 5)))
+    assert (decision.index, decision.reason) == (None, KEPT_FOR_WALLS)
+    rejected = dict(decision.rejected)
+    assert {rejected[i] for i in (15, 16, 17, 18)} == {"not_full"}
+    others = {why for i, why in rejected.items() if i not in (15, 16, 17, 18)}
+    assert KEPT_FOR_WALLS in others and "too_expensive" not in others
+    # A full storage pays a wall with that builder.
+    assert keeping.choose(live(BRIM, builders=(1, 5))).item == "wall"
+
+
+def test_a_second_free_builder_builds_as_before():
+    snap = live(builders=(2, 5))
+    assert chooser(walls_keep_builder=True).choose(snap) == chooser().choose(snap)
+    assert chooser(walls_keep_builder=True).choose(snap).index is not None
+
+
+def test_no_builder_is_kept_when_it_is_off_or_no_wall_is_left():
+    one = live(builders=(1, 5))
+    assert chooser().choose(one).item not in (None, "wall")
+    # Every wall at the town hall's last level: the list has no wall row.
+    done = replace(one, rows=tuple(row for row in one.rows if row.kind != "wall"))
+    assert chooser(walls_keep_builder=True).choose(done).index is not None
+    # A wall the town hall does not allow keeps none either.
+    dear = replace(next(r for r in one.rows if r.kind == "wall"), locked=True)
+    locked = replace(done, rows=(*done.rows, dear))
+    assert chooser(walls_keep_builder=True).choose(locked).index is not None
+
+
+def test_a_builder_is_kept_while_the_walls_are_at_their_limits():
+    # The hour's walls are bought: the next ones need the builder again.
+    snap = replace(live(BRIM, builders=(1, 5)), walls_allowed=False)
+    assert chooser(walls_keep_builder=True).choose(snap).reason == KEPT_FOR_WALLS
+
+
+def test_without_walls_from_the_menu_nothing_is_kept():
+    cfg = replace(DEFAULTS, walls_keep_builder=True)
+    picker = PriorityChooser(table(), cfg, game_caps())
+    assert picker.choose(live(builders=(1, 5))).index is not None
+
+
+def test_a_free_row_is_placed_with_the_kept_builder():
+    # "die free sachen immer direkt holen und plazieren" (22.12.).
+    keeping = chooser(walls_keep_builder=True, new_free=True)
+    assert keeping.choose(live(builders=(1, 5))).item == "crafting_station"
+
+
+def test_the_town_hall_waits_for_a_second_builder_too():
+    cfg = replace(
+        DEFAULTS, walls_first_when_full=True, walls_keep_builder=True, town_hall=True,
+        supervised=True, town_hall_max_price=5_000_000,
+    )  # fmt: skip
+    picker = PriorityChooser(table(), cfg, game_caps(), wall_min_fill=FULL_FILL)
+    one = replace(live(builders=(1, 5)), rows=th.ROWS, resources={"gold": 6_000_000})
+    assert picker.choose(one).reason == KEPT_FOR_WALLS
+    assert picker.choose(replace(one, free_builders=2)).item == "town_hall"

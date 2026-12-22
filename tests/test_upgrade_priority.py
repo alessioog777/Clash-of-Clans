@@ -38,6 +38,7 @@ DEFAULTS = MenuConfig(
     walls_until_fraction=0.5,
     walls_max_per_call=20,
     walls_max_per_hour=60,
+    walls_keep_builder=False,
     use_wall_rings=False,
     walls_select_row=False,
     town_hall=False,
