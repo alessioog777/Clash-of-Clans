@@ -33,7 +33,7 @@ from cocbot.obstacles_bar import KIND_TITLES, ObstacleBar, bar_problem, read_bar
 from cocbot.obstacles_config import ObstaclesConfig
 from cocbot.obstacles_look import SELECTED, Look, Village
 from cocbot.obstacles_pay import Payment, Saver
-from cocbot.obstacles_result import ObstacleEnd, ObstacleResult, ObstacleStatus, Removed
+from cocbot.obstacles_result import STOPS, ObstacleEnd, ObstacleResult, ObstacleStatus, Removed
 from cocbot.obstacles_state import ObstacleLog
 from cocbot.obstacles_tap import DryStop, ObstacleTapper
 from cocbot.obstacles_vision import Obstacle, find_obstacles, still_there
@@ -51,6 +51,8 @@ FIRST_LOOKS = 3
 BAR_LOOKS = 5
 DESELECT_TRIES = 3
 MAX_REJECTS = 3
+# Not paid today, but no mistake either: the kind is left for the call, others go on.
+TOO_DEAR = ("over_price", "no_storage")
 MAX_WITHHELD = 3
 # Title and buttons, no player name: what is saved of a bar.
 BAR_CROP = Region(120, 512, 960, 148)
@@ -85,6 +87,8 @@ class ObstacleFlow:
         self._tap: ObstacleTapper = self._tapper(1)
         # True from an obstacle tap until a look shows no bar.
         self.selected = False
+        # Whether the last look of a deselect showed the plain village.
+        self._plain = True
 
     @property
     def taps(self) -> tuple[str, ...]:
@@ -160,9 +164,10 @@ class ObstacleFlow:
             obstacle, reference = targets.pop(0)
             if obstacle.kind in passed:
                 continue
-            if self._one(obstacle, reference, fit) == "unknown_title":
-                if not KIND_TITLES.get(obstacle.kind):
-                    passed.add(obstacle.kind)
+            why = self._one(obstacle, reference, fit)
+            untitled = why == "unknown_title" and not KIND_TITLES.get(obstacle.kind)
+            if untitled or why in TOO_DEAR:
+                passed.add(obstacle.kind)
 
     # -- O1 to O3 ----------------------------------------------------------------------
 
@@ -338,6 +343,8 @@ class ObstacleFlow:
         self._away()
         if why == "unknown_title" and not KIND_TITLES.get(obstacle.kind):
             return  # expected, and once a day per kind
+        if why in TOO_DEAR:
+            return
         self._rejects += 1
         if self._rejects >= MAX_REJECTS:
             raise ObstacleEnd(
@@ -399,7 +406,9 @@ class ObstacleFlow:
 
     def _away(self) -> None:
         if not self._deselect():
-            raise ObstacleEnd(ObstacleStatus.NOT_HOME, "the selection stayed")
+            # Something over the village (a popup) passes: the routine tidies up after it.
+            status = ObstacleStatus.NOT_HOME if self._plain else ObstacleStatus.SKIPPED
+            raise ObstacleEnd(status, "the selection stayed")
 
     def _deselect(self) -> bool:
         """Tap open grass until no bar is shown; whether the village shows none."""
@@ -408,7 +417,8 @@ class ObstacleFlow:
                 self._sleep(LOOK_S * 2)
             self._tap.pause("deselect")
             look = self._village.look(selected=True)
-            if look.selected is None:
+            self._plain = look.selected is not None
+            if not self._plain:
                 continue
             if not look.selected:
                 self.selected = False
@@ -424,6 +434,7 @@ class ObstacleFlow:
             self._tap.deselect(spot)
             log.info(format_event("obstacles_deselect", x=spot.x, y=spot.y))
             after = self._village.look()
+            self._plain = after.selected is not None
             if after.selected is False:
                 self.selected = False
                 return True
@@ -457,4 +468,6 @@ class ObstacleFlow:
         if status in (ObstacleStatus.UNVERIFIED, ObstacleStatus.DANGER):
             return status, f"{reason}; the selection stayed"
         joined = f"{reason}; " if reason else ""
+        if not self._plain and status not in STOPS:
+            return ObstacleStatus.SKIPPED, f"{joined}the selection stayed"
         return ObstacleStatus.NOT_HOME, f"{joined}the selection stayed"

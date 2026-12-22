@@ -42,6 +42,8 @@ log = logging.getLogger("cocbot.obstacles")
 
 # A call that sent nothing (a counter behind a snowflake) is tried again after this.
 RETRY_S = 300.0
+# Village ticks on which a bar left open is taken away before the routine gives up.
+MAX_TIDY_TICKS = 5
 
 
 class Flow(Protocol):
@@ -111,6 +113,7 @@ class ObstacleRoutine:
         self.results: list[ObstacleResult] = []
         # A call was cut off and may have left a bar open.
         self.untidy = False
+        self._tidy_tries = 0
         self._waiting: str | None = None
 
     def wrap(self, village: Handler) -> Handler:
@@ -193,22 +196,27 @@ class ObstacleRoutine:
             )
 
     def _tidied(self, ctx: TickContext) -> bool:
-        """Take away what a cut-off call left selected; whether the tick may go on. Tried
-        once: a selection that stays is reported and left to the others' own checks."""
+        """Take away what a cut-off call left selected; whether the tick may go on. A
+        popup in the way passes, so this is tried on up to ``MAX_TIDY_TICKS`` village
+        ticks; a selection that stays then is reported and left to the others' checks."""
         if ctx.classification.screen is not Screen.VILLAGE:
             return True
         flow = self._flow(ctx.device)
+        self._tidy_tries += 1
+        last = self._tidy_tries >= MAX_TIDY_TICKS
         try:
             clean = flow.tidy()
         except (ObstacleError, DryStop) as exc:
-            clean = False
+            clean, last = False, True
             log.warning(format_event("obstacles_failed", why=" ".join(str(exc).split())))
-        self.untidy = False
         log.info(format_event("obstacles_tidied", clean=clean, taps=len(flow.taps)))
-        if not clean:
+        if clean or last:
+            self.untidy, self._tidy_tries = False, 0
+        if last and not clean:
             self._stop("a selection of a cut-off call stayed")
-        # A tick that sent a tap is over: the next one classifies a fresh frame.
-        return not flow.taps
+        # A tick that sent a tap, or saw something else than the plain village, is over:
+        # the next one classifies a fresh frame.
+        return clean and not flow.taps
 
     def _stop(self, why: str) -> None:
         self.stopped = why

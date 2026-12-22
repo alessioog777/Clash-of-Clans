@@ -17,7 +17,7 @@ from cocbot.handlers import DryRunDevice
 from cocbot.obstacles_cli import format_result, obstacles_village_wrap
 from cocbot.obstacles_result import STOPS, ObstacleResult, Removed
 from cocbot.obstacles_result import ObstacleStatus as S
-from cocbot.obstacles_run import RETRY_S, InputCounter, ObstacleRoutine
+from cocbot.obstacles_run import MAX_TIDY_TICKS, RETRY_S, InputCounter, ObstacleRoutine
 from cocbot.obstacles_state import ObstacleLog
 from cocbot.obstacles_tap import ObstacleError
 from cocbot.screencap import encode_png
@@ -180,8 +180,24 @@ def test_a_locked_session_is_raised_and_tidied_before_the_next_tick():
 def test_a_selection_that_cannot_be_tidied_stops_the_obstacles():
     rig = Rig(FakeFlow(ObstacleResult(S.SKIPPED), selected=True), FakeFlow(clean=False))
     rig.tick(10)
-    rig.tick(12)
-    assert "stayed" in rig.routine.stopped and len(rig.seen) == 2
+    for number in range(MAX_TIDY_TICKS):
+        assert rig.routine.stopped is None and rig.routine.untidy
+        rig.tick(12 + number)
+    # Nothing else ran on those frames: they did not show the plain village.
+    assert "stayed" in rig.routine.stopped and len(rig.seen) == 1
+    rig.tick(30)
+    assert len(rig.seen) == 2
+
+
+def test_a_popup_while_tidying_passes():
+    popup, clean = FakeFlow(clean=False), FakeFlow(taps=("deselect",))
+    rig = Rig(FakeFlow(ObstacleResult(S.SKIPPED), selected=True), popup, popup, clean)
+    for now in (10, 12, 14, 16):
+        rig.tick(now)
+    assert popup.tidied == 2 and clean.tidied == 1 and len(rig.seen) == 1
+    assert rig.routine.stopped is None and not rig.routine.untidy
+    rig.tick(18)
+    assert len(rig.seen) == 2
 
 
 def test_errors_of_the_device_escape_and_back_off_a_refused_tap_stops():

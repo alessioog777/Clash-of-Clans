@@ -197,6 +197,31 @@ def test_over_price_and_empty_storage_are_not_paid():
     assert game.removes == 0 and game.selected is None
 
 
+def test_dear_trees_do_not_keep_the_cheap_ones_from_being_removed():
+    tree = ("snow_tree", "bar_tree")
+    game = ObstacleGame({A: tree, B: tree, C: tree, D: ("snow_trunk_a", "bar_trunk")})
+    result = game.flow(config(max_price=1000)).run(3)
+    assert result.status is S.REMOVED and [r.title for r in result.removed] == ["trunk"]
+    # One tree was looked at, not all three.
+    assert result.taps.count("obstacle") <= 2 and game.selected is None
+
+
+def test_a_popup_during_the_deselect_passes():
+    game = ObstacleGame({A: BUSH})
+
+    def before(g):
+        # The bar is read (too dear), then a popup comes up over it.
+        before.seen += g.selected is not None
+        if before.seen == 3:
+            g.screen = popup_frame
+
+    before.seen = 0
+    game.before_shot = before
+    flow = game.flow(config(max_price=249))
+    result = flow.run(1)
+    assert result.status is S.SKIPPED and flow.selected and game.selected == A
+
+
 def test_an_exactly_unpaid_remove_backs_off():
     game = ObstacleGame({A: BUSH}, on_remove="nothing")
     result = game.flow().run(1)
