@@ -92,6 +92,10 @@ OFFSET_TOLERANCE = 2
 BANNER_FRONT = Region(-30, 4, 26, 20)
 MAX_FRONT_FILL = 0.05
 MAX_FRONT_OUTLINE = 0.12
+# With the fill alone (``outline=False``) it must hold a letter: one connected piece this
+# high ("Wall"'s own letters 15..20 of the 20 rows). The pale rim of a wizard tower in
+# front of the "W" (live 22.12.: 14 % fill) is 10 rows high at most.
+MIN_FRONT_LETTER = 13
 FRAME = Size(1200, 750)
 
 # The reasons of ``dialog_verdict``, in the order the checks are made.
@@ -273,11 +277,17 @@ def find_banner(
     return Verdict(True, "", score), corner
 
 
+def _letter_high(fill: np.ndarray) -> bool:
+    count, _, stats, _ = cv2.connectedComponentsWithStats(fill.astype(np.uint8), connectivity=8)
+    return any(stats[i][cv2.CC_STAT_HEIGHT] >= MIN_FRONT_LETTER for i in range(1, count))
+
+
 def word_in_front(frame: Frame, loc: Point, *, outline: bool = True) -> bool:
     """Whether the strip in front of a banner match at ``loc`` holds text (its pale yellow
     fill or its dark outline); a strip off the frame counts as text. ``outline=False``:
-    the fill alone counts, as a dark map in front of "Wall" has up to 46 % outline-dark
-    pixels (captures/en/wall/walls, 21.12.) but no fill, a word ("Town") 43 % fill."""
+    the fill alone counts, when it is as high as a letter, as a dark map in front of "Wall"
+    has up to 46 % outline-dark pixels (captures/en/wall/walls, 21.12.) but no fill, a word
+    ("Town") 43 % fill."""
     front = _at(loc, BANNER_FRONT)
     if clip(front) != front:
         return True
@@ -285,7 +295,7 @@ def word_in_front(frame: Frame, loc: Point, *, outline: bool = True) -> bool:
     blue, green, red = pixels[:, :, 0], pixels[:, :, 1], pixels[:, :, 2]
     fill = (red >= 230) & (green >= 230) & (blue >= 140) & (blue <= 225)
     dark = pixels.max(axis=2) <= 50
-    if float(fill.mean()) >= MAX_FRONT_FILL:
+    if float(fill.mean()) >= MAX_FRONT_FILL and (outline or _letter_high(fill)):
         return True
     return outline and float(dark.mean()) >= MAX_FRONT_OUTLINE
 

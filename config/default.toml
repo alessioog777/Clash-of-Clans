@@ -286,6 +286,15 @@ walls_max_per_hour = 60
 # Wall rings: when a wall's bar shows the blue ring button, one ring per wall on the
 # dearest wall row the town hall allows, before any gold or elixir is paid.
 use_wall_rings = false
+# Whole rows: after a wall row of the menu is tapped, "Select Row" on the wall's bar selects
+# the straight row through it and one purchase upgrades all of them. Bought only when the
+# totals of the buttons and of the dialog are read alike, are an exact multiple (2 walls or
+# more) of the single price and fit in the count of the list row, in what is left of
+# walls_max_per_call and walls_max_per_hour, and in the storage above its reserve; else one
+# wall as before. Never gems, never "Rotate Row" or "Upgrade More". Built from two captured
+# purchases by hand (22.12.), both with gold: off here; `walls_select_row = true` in
+# config/local.toml turns it on.
+walls_select_row = false
 # The town hall, once, only when nothing but walls or busy rows is left; needs
 # `supervised = true` and a price ceiling (0 = never). Not built yet: switched off with a
 # warning.

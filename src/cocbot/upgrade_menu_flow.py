@@ -120,6 +120,9 @@ class MenuUpgrade(WallRounds, FreePlacement, MenuFinish):
         self._buildings = buildings
         self._walls_bought = 0
         self._rings_used = 0
+        # Walls of the rows whose "Okay" went out; whether rows are given up in this call.
+        self._row_walls = 0
+        self._rows_off = False
         self._open_s = OPEN_S
         self._dump = dump
         self._row: MenuRow | None = None
@@ -182,6 +185,7 @@ class MenuUpgrade(WallRounds, FreePlacement, MenuFinish):
             danger=self._error,
             walls=self._walls_bought,
             rings=self._rings_used,
+            row_walls=self._row_walls,
         )
         log.info(
             format_event(
