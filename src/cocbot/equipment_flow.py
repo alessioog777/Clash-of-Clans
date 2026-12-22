@@ -16,6 +16,11 @@ E6  two fresh frames show the dialog of the same item, no longer a question nor
     the dialog and menu are closed if their X shows);
 E7  dialog X; two fresh frames show the tab; again from E3 while the call's limit allows;
 E8  menu X; two fresh frames show the village (else dumped: ``not_home``).
+
+An error out of a step (a device, vision or tapper error) ends the call as ``error`` (the
+tapper's own ``EquipmentError``: ``unknown``) after ``tidy``: a dialog and the menu left
+open are closed by their X with a fresh tapper that has no row and no Confirm to send. A
+locked session or a minimised window is raised as it is: ``tidy`` waits for a later tick.
 """
 
 import logging
@@ -35,7 +40,7 @@ from cocbot.equipment_layout import (
     OPEN_POINT,
 )
 from cocbot.equipment_rules import choose, refusal
-from cocbot.equipment_tap import DryStop, EquipmentTapper
+from cocbot.equipment_tap import DryStop, EquipmentError, EquipmentTapper
 from cocbot.equipment_vision import (
     Row,
     confirm_label,
@@ -48,6 +53,7 @@ from cocbot.equipment_vision import (
     title_item,
     title_question,
 )
+from cocbot.errors import BotError, SessionLocked, WindowMinimized
 from cocbot.geometry import Frame
 from cocbot.supervisor import format_event
 from cocbot.upgrade_menu_screens import builder_face, menu_x
@@ -70,6 +76,8 @@ class EquipmentStatus(StrEnum):
     REFUSED = "refused"
     UNKNOWN = "unknown"
     NOT_HOME = "not_home"
+    # A device, screenshot or vision error ended the call (retried after interval_s).
+    ERROR = "error"
     # Confirm was tapped but the purchase was not proven: the only outcome that stops.
     UNPROVEN = "unproven"
 
@@ -218,6 +226,16 @@ class EquipmentFlow:
             result.status, result.reason = done.status, done.reason
         except DryStop as stop:
             result.status, result.reason = EquipmentStatus.DRY_RUN, f"dry-run device: {stop}"
+        except (SessionLocked, WindowMinimized):
+            raise
+        except BotError as exc:
+            mine = isinstance(exc, EquipmentError)
+            result.status = EquipmentStatus.UNKNOWN if mine else EquipmentStatus.ERROR
+            result.reason = " ".join(str(exc).split())
+            log.warning(format_event("equipment_error") + f" - {result.reason}")
+            taps = list(self.tapper.taps)
+            self.tidy()
+            self.tapper.taps[:0] = taps
         if result.status is EquipmentStatus.NOTHING and result.upgraded:
             result.status = EquipmentStatus.UPGRADED
         result.taps = list(self.tapper.taps)
@@ -226,6 +244,24 @@ class EquipmentFlow:
             + f" - {result.reason or '-'}"
         )
         return result
+
+    def tidy(self) -> bool:
+        """Close the equipment dialog and the builder menu if one shows (True when one
+        did). A fresh tapper may send only dialog X, the builders tab and menu X. Errors
+        are logged, a locked session or a minimised window is raised."""
+        self.tapper = EquipmentTapper(self._device, self._sleep, 0)
+        try:
+            frame = self._device.screenshot()
+            if not dialog_shown(frame) and menu_x(frame) is None:
+                return False
+            done = self._close(EquipmentStatus.NOTHING, "tidied")
+        except (SessionLocked, WindowMinimized):
+            raise
+        except (BotError, DryStop) as exc:
+            log.warning(format_event("equipment_tidy_failed") + f" - {exc}")
+            return True
+        log.info(format_event("equipment_tidied", status=done.status.value))
+        return True
 
     def _body(self, result: EquipmentResult, limit: int, skip: frozenset[str]) -> None:
         if not self._home(self._device.screenshot()):

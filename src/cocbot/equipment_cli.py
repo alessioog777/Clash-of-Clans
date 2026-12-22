@@ -33,6 +33,9 @@ from cocbot.errors import InputError
 from cocbot.handlers import DryRunDevice
 from cocbot.items_cli import dump_saver
 from cocbot.screencap import decode_frame
+from cocbot.state import Screen
+from cocbot.supervisor import Handler, handle_unknown
+from cocbot.upgrade_menu_close import StrayCloser
 from cocbot.vision import ScreenClassifier
 
 _OK = (EquipmentStatus.UPGRADED, EquipmentStatus.NOTHING, EquipmentStatus.DRY_RUN)
@@ -123,9 +126,19 @@ def add_to_run(
     clock: Callable[[], float],
 ) -> None:
     """``cocbot run`` with ``[equipment] enabled``: the routine after the village wrapper
-    already in ``extra["army"]`` (chores, upgrade, army, apprentice, equipment, attack).
-    Nothing changes while ``enabled`` is false."""
+    already in ``extra["army"]`` (chores, upgrade, army, apprentice, equipment, attack),
+    and the closers: ``StrayCloser``'s (kept when already there) for a builder menu left
+    open, and on an unknown screen or the builder menu the routine's ``stray`` tidy after
+    an interrupted call. Nothing changes while ``enabled`` is false."""
     dump = dump_saver(config.capture.dir)
     routine = make_equipment(config, classifier, dump=dump, sleep=sleep, clock=clock)
-    if routine is not None:
-        extra["army"] = chain(extra.get("army"), routine.wrap)  # type: ignore[arg-type]
+    if routine is None:
+        return
+    extra["army"] = chain(extra.get("army"), routine.wrap)  # type: ignore[arg-type]
+    found = extra.get("closers")
+    closers: dict[Screen, Handler] = (
+        dict(found) if isinstance(found, dict) else StrayCloser(classifier, clock).handlers()
+    )
+    closers[Screen.UNKNOWN] = routine.stray(handle_unknown)
+    closers[Screen.BUILDER_MENU] = routine.stray(closers.get(Screen.BUILDER_MENU, handle_unknown))
+    extra["closers"] = closers
