@@ -6,12 +6,13 @@ is 200 or more, from the first column of the name to its last; cut from
 ``captures/en/*_e01_menu_p1..p5``). The ids are those of the game data (``cocdata``). An
 upgrade in progress (the low rows at the top of the list) shows its name in a smaller
 font: ``menu/busy_<id>.png`` (the queen's from e01, the cannon's from p1_busy2, the archer
-tower's and the king's from live 22.12.). The queen's idle row was cut on live 22.12.
-(``captures/en/more/20261222-080731-591_newrow``). A name may have further cuts of the
-same letters, ``<prefix>_<id>@2.png`` and up: the plain "Crafting Station" with a subtitle
-line (live 22.12., "Hero Hunter Hitpoints" below it) scored 0.83 on the mask cut from the
-blue "New" row; its own cut is ``name_crafting_station@2``. A name scores the best of its
-cuts. A name whose mask was never cut (every other busy name) is never matched: its row
+tower's, the king's, the Squad Barracks' and the warden's from live 22.12.). The queen's
+idle row was cut on live 22.12. (``captures/en/more/20261222-080731-591_newrow``). A name
+may have further cuts of the same letters, ``<prefix>_<id>@2.png`` and up: the plain
+"Crafting Station" with a subtitle line (live 22.12., "Hero Hunter Hitpoints" below it)
+scored 0.83 on the mask cut from the blue "New" row; its own cut is
+``name_crafting_station@2``. A name scores the best of its cuts. A name whose mask was
+never cut (every other busy name) is never matched: its row
 is unknown (a busy row stays busy). A row's name is
 the one mask that fits and that every rule below accepts; anything else is unknown,
 never the closest name:

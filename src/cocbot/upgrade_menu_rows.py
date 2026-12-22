@@ -141,7 +141,8 @@ def _join_busy(
     black row among them and together of busy height, are one row; the most of them that
     make one are taken. A low span whose dark rows below reach down to a border with no
     black row among them (a bar dark down to its lower edge) takes them in when that
-    makes it a busy row."""
+    makes it a busy row; a single row of the bar that is not dark (the feet of the
+    letters, live 22.12.: y 267 of the fifth row 243..277, just started) does not end it."""
     low = [top > LIST_TOP and bottom - top + 1 < BUSY_HEIGHT[0] for top, bottom in spans]
     out: list[tuple[int, int]] = []
     i = 0
@@ -159,7 +160,9 @@ def _join_busy(
         bottom = spans[last][1]
         if low[i] and last == i and bottom < first_header:
             end = bottom
-            while end + 1 < first_header and dark[end + 1] and not black[end + 1]:
+            while end + 2 < first_header and not black[end + 1]:
+                if not (dark[end + 1] or (dark[end + 2] and not black[end + 2])):
+                    break
                 end += 1
             if black[end + 1] and BUSY_HEIGHT[0] <= end - top + 1 <= BUSY_HEIGHT[1]:
                 bottom = end

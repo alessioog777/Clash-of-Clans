@@ -46,7 +46,14 @@ def _cuts(mask: np.ndarray) -> list[int]:
 
 def test_every_name_has_an_idle_mask_and_the_busy_ones_are_known():
     assert set(MASKED) == set(NAMES)
-    assert set(BUSY) == {"archer_queen", "cannon", "archer_tower", "barbarian_king"}
+    assert set(BUSY) == {
+        "archer_queen",
+        "cannon",
+        "archer_tower",
+        "barbarian_king",
+        "squad_barracks",
+        "grand_warden",
+    }
     assert [len(name_masks(name_id)) for name_id in MASKED].count(1) == len(MASKED) - 1
     assert len(name_masks("crafting_station")) == 2
     assert name_masks("archer_queen", busy=True)[0] is name_mask("archer_queen", busy=True)

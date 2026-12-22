@@ -14,6 +14,11 @@ busy True), so busy is no kind of its own: those rows stay untouchable ("not pro
 idle", or "gem" first where the green bar reaches GEM_AREA). Now the queen's idle mask,
 the busy masks of the archer tower and the king, and a second cut of the Crafting
 Station (``name_crafting_station@2``) read them.
+
+``menu_rows_m1`` / ``_gw2`` are the strips of ``...094547-551_m1.png`` and
+``...094632-680_gw2.png`` of the same day (no player name in them): the Squad Barracks and
+the Grand Warden in progress (no busy masks before), the warden's just started row 243..277
+cut at 264 before, and a module of the Crafting Station for elixir.
 """
 
 from dataclasses import replace
@@ -25,6 +30,7 @@ from test_upgrade_priority import CAPS, DEFAULTS, FULL, table
 from cocbot.geometry import Frame
 from cocbot.upgrade_menu_caps import game_caps
 from cocbot.upgrade_menu_layout import RowKind
+from cocbot.upgrade_menu_listing import at_top
 from cocbot.upgrade_menu_snapshot import MenuSnapshot, event_discount, plan_row
 from cocbot.upgrade_menu_swipe import SWIPES, swipe_problem, untouchable
 from cocbot.upgrade_menu_vision import MenuRow, read_page
@@ -36,6 +42,8 @@ QUEEN = ("hero", "archer_queen", 1, 50, 42500, "dark", False)
 SQUAD = ("new", "squad_barracks", 1, None, 850000, "elixir", False)
 CRAFTING = ("building", "crafting_station", 1, 2, 40000, "dark", False)
 PRINCE = ("hero", "minion_prince", 1, 37, 21000, "dark", False)
+BUSY_SQUAD = ("building", "squad_barracks", None, None, None, "unknown", True)
+BUSY_WARDEN = ("hero", "grand_warden", None, None, None, "unknown", True)
 HEADER, CUT = "header", "cut"
 # (kind, name, count, badge, price, resource, in progress) per box, top to bottom.
 EXPECTED = {
@@ -60,7 +68,7 @@ EXPECTED = {
         BUSY_TOWER,
         BUSY_TOWER,
         BUSY_KING,
-        CUT,
+        BUSY_TOWER,
         HEADER,
         QUEEN,
         SQUAD,
@@ -84,8 +92,44 @@ EXPECTED = {
         CRAFTING,
         CUT,
     ],
+    "menu_rows_m1": [
+        CUT,
+        BUSY_TOWER,
+        BUSY_KING,
+        BUSY_TOWER,
+        BUSY_SQUAD,
+        HEADER,
+        QUEEN,
+        ("hero", "grand_warden", 1, 34, 3700000, "elixir", False),
+        ("building", "archer_tower", 5, None, 800000, "coin", False),
+        HEADER,
+        PRINCE,
+        CRAFTING,
+        CUT,
+    ],
+    "menu_rows_gw2": [
+        CUT,
+        BUSY_TOWER,
+        BUSY_KING,
+        BUSY_TOWER,
+        BUSY_SQUAD,
+        BUSY_WARDEN,
+        HEADER,
+        QUEEN,
+        ("building", "crafting_station", 1, 2, 4000000, "elixir", False),
+        ("building", "archer_tower", 5, 16, 800000, "coin", False),
+        HEADER,
+        PRINCE,
+        CUT,
+    ],
 }
-QUEEN_TOP = {"menu_newrow_0": 268, "menu_newrow_1": 313, "menu_rows_sq0": 268}
+QUEEN_TOP = {
+    "menu_newrow_0": 268,
+    "menu_newrow_1": 313,
+    "menu_rows_sq0": 268,
+    "menu_rows_m1": 268,
+    "menu_rows_gw2": 313,
+}
 
 
 def rows_of(frame: Frame) -> list[MenuRow]:
@@ -129,7 +173,7 @@ def test_the_queen_and_the_crafting_station_are_plain_the_rest_is_not(name):
     assert whys[("archer_queen", False)] == ""
     assert whys[("minion_prince", False)] == ""
     assert whys.get(("crafting_station", False), "") == ""
-    assert whys[("squad_barracks", False)] == "new"
+    assert whys.get(("squad_barracks", False), "new") == "new"
     # A row in progress is busy whatever its name: never plain, never priced (its green
     # bar reaching GEM_AREA makes most of them gem rows first).
     for row in rows:
@@ -239,9 +283,43 @@ def test_with_no_hero_busy_the_queen_is_chosen_at_half_her_price():
     assert decision.item == "archer_queen"
 
 
-def test_an_untagged_crafting_station_leaves_the_discount_unknown():
-    # The Crafting Station row has no sale tag: the rows disagree, no price is proven.
+def test_an_untagged_crafting_station_does_not_hide_the_event():
+    # Its modules are not on sale: counted, no price of the list would be proven.
     rows = listed("barbarian_king")
-    assert event_discount(tuple(rows)) is None
+    assert [row.sale for row in rows if row.name_id == "crafting_station"] == [False]
+    assert event_discount(tuple(rows)) == 0.5
     decision, why = decide(rows)
-    assert decision.index is None and why["Archer Queen"] == "discount_unknown"
+    assert decision.item == "archer_queen"
+    assert why["Crafting Station"] == "not_in_priority"
+    # Any other untagged row, also one whose name is not read, still leaves it unknown.
+    for name_id, changes in (
+        ("minion_prince", {}),
+        ("crafting_station", {"kind": RowKind.UNKNOWN, "name_id": None}),
+    ):
+        odd = [
+            replace(row, sale=False, **changes) if row.name_id == name_id else row for row in rows
+        ]
+        assert event_discount(tuple(odd)) is None
+        decision, why = decide(odd)
+        assert decision.index is None and why["Archer Queen"] == "discount_unknown"
+    # Module rows alone prove no event either way.
+    assert event_discount(tuple(row for row in rows if row.name_id == "crafting_station")) is None
+
+
+def test_a_queen_at_any_other_price_is_not_bought():
+    rows = [
+        replace(row, price=42600) if row.name_id == "archer_queen" else row
+        for row in listed("barbarian_king", "minion_prince")
+    ]
+    decision, _ = decide(rows)
+    assert decision.item != "archer_queen"
+
+
+@pytest.mark.parametrize("name", sorted(EXPECTED))
+def test_five_rows_in_progress_are_still_the_top_of_the_list(name):
+    # The fifth row, just started, was cut before: the list was never proven complete.
+    rows = rows_of(rig.panel(name))
+    busy = [row for row in rows if row.in_progress]
+    if name in ("menu_newrow_1", "menu_rows_gw2"):
+        assert [(row.top, row.bottom) for row in busy][-1] == (243, 277)
+    assert at_top(rows)
