@@ -11,6 +11,7 @@ import pytest
 import upgrade_rig
 from fakes import FakeClock, FakeDevice
 
+from cocbot import upgrade_menu_swipe as swipe
 from cocbot import upgrade_menu_tap as tap
 from cocbot.errors import UpgradeError
 from cocbot.geometry import Point, Region
@@ -262,7 +263,7 @@ def test_new_rows_and_the_selected_row_of_e07_block_a_swipe(monkeypatch):
     assert "new" in swipe_problem(*near, rows)
     page = read_page(rig.panel("menu_e07_wall_sel")).rows
     assert "selected" in swipe_problem(*SWIPE_FORWARD, page)
-    monkeypatch.setattr(tap, "untouchable", lambda row: "")
+    monkeypatch.setattr(swipe, "untouchable", lambda row: "")
     assert swipe_problem(*SWIPE_FORWARD, page) == ""
     assert swipe_problem(*near, rows) == ""
 
@@ -358,8 +359,12 @@ def test_a_page_swipe_after_two_looks_and_only_on_plain_rows():
         ("swipe", *SWIPE_FORWARD, 300),
         ("swipe", *SWIPE_BACK, 300),
     ]
+    # e07: every fixed path crosses the selected wall row (427..485) or the town hall;
+    # the free span 100..360 above them keeps off both (``upgrade_menu_swipe``).
     t, device = tapper([mf.menu_frame("menu_e07_wall_sel")])
-    assert not t.page(forward=True).sent and sent(device) == []
+    assert t.page(forward=True).sent
+    assert sent(device) == [("swipe", Point(950, 360), Point(950, 100), 300)]
+    # Frame B with the selected row on the path chosen on frame A: withheld.
     t, device = tapper([mf.menu_frame(), mf.menu_frame("menu_e07_wall_sel")])
     assert t.page(forward=True).withheld and sent(device) == []
 
