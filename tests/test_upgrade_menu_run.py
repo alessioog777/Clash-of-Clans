@@ -425,3 +425,28 @@ def test_make_upgrader_hands_the_free_builders_to_the_wall_call(window_config, m
     upgrader._start(device)
     upgrader._start(device)
     assert seen == [0, None]
+
+
+def test_past_the_purchase_limit_a_free_row_is_still_looked_for(window_config):
+    # "die free sachen immer direkt holen und plazieren" (22.12.): no purchase, so no limit.
+    settings = {"menu_max_total": 1, "menu_retry_s": 3600}
+    rig = Rig(window_config, DONE, NOTHING, new_free=True, **settings)
+    rig.tick(100.0)
+    rig.tick(100.0 + 3599)
+    assert len(rig.menu_calls.devices) == 1
+    rig.tick(100.0 + 3600)
+    # The call may place a FREE row, but buys nothing.
+    assert rig.menu_calls.buildings == [True, False]
+    rig = Rig(window_config, DONE, NOTHING, new_free=False, **settings)
+    rig.tick(100.0)
+    rig.tick(100.0 + 3600)
+    assert len(rig.menu_calls.devices) == 1
+
+
+def test_walls_that_were_due_and_not_bought_are_looked_for_again_soon(window_config):
+    unread = replace(NOTHING, reason="nothing eligible")
+    rig = Rig(window_config, unread, walls_first_when_full=True, menu_retry_s=21600)
+    rig.scheduler._walls_due = lambda ctx: True
+    rig.tick(100.0)
+    rig.tick(100.0 + INCOMPLETE_RETRY_S)
+    assert len(rig.menu_calls.devices) == 2

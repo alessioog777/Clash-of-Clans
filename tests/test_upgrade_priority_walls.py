@@ -3,6 +3,7 @@ the wall rows are 15..18 (levels 13, 12, 11, 10 at 750 000, 500 000, 250 000, 10
 
 from dataclasses import replace
 
+import pytest
 import test_upgrade_priority_th as th
 from test_upgrade_priority import DEFAULTS, live, table
 
@@ -158,3 +159,14 @@ def test_the_town_hall_waits_for_a_second_builder_too():
     one = replace(live(builders=(1, 5)), rows=th.ROWS, resources={"gold": 6_000_000})
     assert picker.choose(one).reason == KEPT_FOR_WALLS
     assert picker.choose(replace(one, free_builders=2)).item == "town_hall"
+
+
+@pytest.mark.parametrize(
+    "unread",
+    [{"target_level": None}, {"price": None}, {"price": 123}, {"busy": None}, {"locked": None}],
+)
+def test_a_wall_row_that_is_not_read_keeps_the_builder_too(unread):
+    snap = live(builders=(1, 5))
+    rows = tuple(replace(row, **unread) if row.kind == "wall" else row for row in snap.rows)
+    decision = chooser(walls_keep_builder=True).choose(replace(snap, rows=rows))
+    assert decision.reason == KEPT_FOR_WALLS

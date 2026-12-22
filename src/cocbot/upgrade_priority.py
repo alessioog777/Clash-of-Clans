@@ -128,6 +128,11 @@ def _maybe_busy_hero(row: MenuRow) -> bool:
     return row.kind == "unknown" and row.busy is True
 
 
+def _unread(row: MenuRow) -> bool:
+    """A part of the row that its purchase needs was not read."""
+    return None in (row.price, row.resource, row.target_level, row.busy, row.locked)
+
+
 def _fail(path: Path, message: str) -> UpgradeConfigError:
     return UpgradeConfigError(f"{path}: {message}")
 
@@ -274,11 +279,14 @@ class PriorityChooser:
         return MenuDecision(index, item, f"priority {group}/{item}", others, pay=pay)
 
     def _kept(self, snapshot: MenuSnapshot) -> bool:
-        """The one free builder is kept for a wall of the list that may be upgraded."""
+        """The one free builder is kept for a wall of the list that may be upgraded, or for
+        one that is not read well enough to tell."""
         if not (self._cfg.walls_keep_builder and self._cfg.walls):
             return False
         return snapshot.free_builders == 1 and any(
-            row.kind == "wall" and not self._wall_problem(row, snapshot) for row in snapshot.rows
+            row.kind == "wall"
+            and (_unread(row) or self._wall_problem(row, snapshot) in ("", "price_not_cap"))
+            for row in snapshot.rows
         )
 
     def _group_of(self, row: MenuRow, position: int) -> str:
