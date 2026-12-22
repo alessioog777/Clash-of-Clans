@@ -7,6 +7,7 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 
 from cocbot.apprentice_config import ApprenticeConfig, parse_apprentice
+from cocbot.equipment_config import EquipmentConfig, parse_equipment
 from cocbot.errors import ConfigError
 from cocbot.farm_config import FarmConfig, parse_farm
 from cocbot.geometry import Size
@@ -146,6 +147,7 @@ class Config:
     farm: FarmConfig
     upgrade: UpgradeConfig
     apprentice: ApprenticeConfig
+    equipment: EquipmentConfig
     logging: LoggingConfig
     root: Path
 
@@ -177,6 +179,7 @@ _SECTIONS: dict[str, type] = {
     "farm": FarmConfig,
     "upgrade": UpgradeConfig,
     "apprentice": ApprenticeConfig,
+    "equipment": EquipmentConfig,
     "logging": LoggingConfig,
 }
 
@@ -431,6 +434,7 @@ def parse_config(data: Mapping[str, object], root: Path) -> Config:
         farm=parse_farm(section("farm")),
         upgrade=parse_upgrade(section("upgrade")),
         apprentice=parse_apprentice(section("apprentice")),
+        equipment=parse_equipment(section("equipment")),
         logging=_parse_logging(section("logging")),
         root=root,
     )

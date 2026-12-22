@@ -156,6 +156,23 @@ def test_the_registry_falls_back_to_waiting_without_a_layout(config, clock):
     assert registry.get(Screen.BATTLE) is handle_unknown
 
 
+def test_a_closer_for_the_unknown_screen_takes_its_place(config, clock):
+    # Live 22.12.: equipment's tidy for the unknown screen stopped `cocbot run` with
+    # "screen 'unknown' already has a handler".
+    def tidy(ctx):
+        return None
+
+    def menu(ctx):
+        return None
+
+    closers = {Screen.UNKNOWN: tidy, Screen.BUILDER_MENU: menu}
+    classifier = shipped_classifier(config)
+    registry = build_registry(config, classifier, sleep=clock.sleep, closers=closers)
+    assert registry.get(Screen.UNKNOWN) is tidy
+    assert registry.get(Screen.BUILDER_MENU) is menu
+    assert closers == {Screen.UNKNOWN: tidy, Screen.BUILDER_MENU: menu}
+
+
 def test_the_registry_of_the_window_backend(window_config, clock):
     registry = build_registry(window_config, shipped_classifier(window_config), sleep=clock.sleep)
     village = registry.get(Screen.VILLAGE)

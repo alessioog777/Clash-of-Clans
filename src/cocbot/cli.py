@@ -25,11 +25,8 @@ from cocbot.config import Config, LoggingConfig, load_config
 from cocbot.device import require_swipe
 from cocbot.doctor import format_results, run_checks
 from cocbot.emulator import build_session
-from cocbot.errors import (
-    BotError,
-    InputError,
-    VisionError,
-)
+from cocbot.equipment_cli import add_equipment_parser, add_to_run, cmd_equipment
+from cocbot.errors import BotError, InputError, VisionError
 from cocbot.farm import make_farm
 from cocbot.game import AdbGame
 from cocbot.geometry import Frame, Point, require_point
@@ -175,6 +172,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_apprentice_parsers(commands)
     add_army_parser(commands)
     add_research_parsers(commands)
+    add_equipment_parser(commands)
     return parser
 
 
@@ -235,6 +233,7 @@ def _cmd_run(
     if (upgrade is not None and upgrade.menu is not None) or wrapped is not farm:
         # The builder menu or research is on: a menu, placement or popup left open is closed.
         extra["closers"] = StrayCloser(classifier, clock).handlers()
+    add_to_run(config, classifier, extra, sleep, clock)  # [equipment] enabled: after them
     farm = wrapped
     registry = build_registry(config, classifier, sleep=sleep, farm=farm, **extra)
     session = session_factory()
@@ -444,9 +443,10 @@ def _dispatch(
     if command == "upgrade":
         connect = lambda: session_factory().connect()  # noqa: E731
         return cmd_upgrade(args, config, _build_classifier(config), connect, locked, sleep, clock)
-    if command == "items":
+    if command in ("items", "equipment"):
         connect = lambda: session_factory().connect()  # noqa: E731
-        return cmd_items(args, config, _build_classifier(config), connect, locked, sleep, clock)
+        cmd = cmd_items if command == "items" else cmd_equipment
+        return cmd(args, config, _build_classifier(config), connect, locked, sleep, clock)
     if command == "apprentice":
         connect = lambda: session_factory().connect()  # noqa: E731
         classifier = _build_classifier(config)
