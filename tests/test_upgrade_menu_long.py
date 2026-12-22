@@ -13,9 +13,9 @@ import menu_long_game as long
 import menu_rig as rig
 import numpy as np
 import pytest
-from test_upgrade_menu_flow import flow, menu_config
+from test_upgrade_menu_flow import captures, flow, menu_config
 
-from cocbot.upgrade_menu_flow import PAGE_BUDGET
+from cocbot.upgrade_menu_flow import GAP_LOOKS, PAGE_BUDGET
 from cocbot.upgrade_menu_kinds import MENU_BUDGETS
 from cocbot.upgrade_menu_layout import Resource, RowKind
 from cocbot.upgrade_menu_listing import COMPLETE, GAP, NO_END_PROOF, full_rows, union_pages
@@ -332,6 +332,49 @@ def test_a_swallowed_swipe_at_the_town_hall_still_buys_a_wall(window_config, shi
     result = live_call(window_config, game, walls=1).run()
     assert (result.status, result.complete, result.walls) == (UpgradeStatus.DONE, True, 1)
     assert (game.paid, game.strays) == ([long.PRICE], [])
+
+
+def test_three_swallowed_swipes_on_the_way_down_still_reach_the_end(window_config):
+    # Live 22.12., run 93: ten pages were read and the end was not proven yet.
+    first, second, third = long.LONG[:3]
+    pages = (first, first, second, second, third, third, *long.LONG[3:7])
+    game = long.LongGame(pages=pages)
+    result = live_call(window_config, game, walls=1).run()
+    assert (result.status, result.complete, result.walls) == (UpgradeStatus.DONE, True, 1)
+    assert result.taps.count("menu_page") > 9 and game.strays == []
+
+
+@dataclass
+class Disturbed(long.LongGame):
+    """The fourth page does not join the third on its first ``bad`` looks (every look when
+    it is None): it shows the sixth, two pages further down."""
+
+    bad: int | None = 2
+    looked: int = 0
+
+    def _panel(self):
+        if self.page != 3:
+            return super()._panel()
+        self.looked += 1
+        far = self.bad is None or self.looked <= self.bad
+        return rig.panel(long.LONG[5 if far else 3])
+
+
+def test_a_page_that_does_not_join_is_read_again(window_config):
+    game = Disturbed()
+    result = live_call(window_config, game, walls=1).run()
+    assert (result.status, result.complete, result.walls) == (UpgradeStatus.DONE, True, 1)
+    assert captures(game) == [] and game.strays == []
+
+
+def test_a_gap_that_stays_ends_the_call_with_both_pages_saved(window_config):
+    game = Disturbed(bad=None)
+    result = live_call(window_config, game).run()
+    assert (result.status, result.reason) == (UpgradeStatus.NOTHING_ELIGIBLE, "list gap")
+    # Two looks at each of the first read and the GAP_LOOKS more, then those of the closing.
+    assert game.looked >= 2 * (1 + GAP_LOOKS) and game.paid == []
+    assert captures(game) == ["menu_gap", "menu_gap"]
+    assert (game.state, game.strays) == ("home", [])
 
 
 class Pick:

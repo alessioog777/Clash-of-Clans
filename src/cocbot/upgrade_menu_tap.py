@@ -30,6 +30,9 @@ is three kinds, one input each per round (``upgrade_menu_ring``): ``wall_ring`` 
 blue ring button, its own carve-out), ``ring_confirm`` (the blue "Confirm Wall Ring")
 and ``ring_use`` (the blue "1" of the small window). ``next_round`` starts the next wall
 of a call (its kinds and the confirm again, a few inputs more, at most MAX_WALL_ROUNDS).
+``row`` taps the buttons of a whole row of walls (``ROW_KINDS``: "Select Row", the row's
+beige button, "Okay" once per round, "Cancel"; ``upgrade_menu_wall_row``), ``reselect`` a
+wall row of the list again; ``more_pages`` allows the swipes of one return to the walls.
 ``place`` taps the green check of a FREE building being placed (``place_confirm``, once
 per call) where the caller's locator (``upgrade_menu_place``: the lit check beside the
 red X over a green footprint) finds it on frames A and B.
@@ -55,10 +58,14 @@ from cocbot.upgrade_layout import (
 )
 from cocbot.upgrade_menu_kinds import (
     KINDS,
+    MAX_RETURNS,
     MAX_WALL_ROUNDS,
     MENU_BUDGETS,
     MENU_MAX_INPUTS,
     MENU_SCREENS,
+    RETURN_PAGES,
+    ROW_INPUTS,
+    ROW_KINDS,
     ROW_SAME_PX,
     WALL_ROUND_INPUTS,
     WALL_ROUND_KINDS,
@@ -80,6 +87,7 @@ from cocbot.upgrade_menu_points import (
     PANEL_FORBIDDEN,
     PLACE_SAME_PX,
     RING_USE_FORBIDDEN,
+    ROW_DIALOG_FORBIDDEN,
     SWIPE_MS,
     TH_BLOCKED_FORBIDDEN,
     TH_BLOCKED_X_POINT,
@@ -99,6 +107,15 @@ from cocbot.vision import ScreenClassifier
 
 log = logging.getLogger("cocbot.upgrade")
 
+# The kinds that may go left of the panel while the menu is open: a wall's bar.
+BAR_KINDS = frozenset({"wall_bar", "wall_ring", "wall_select_row", "wall_row_buy"})
+# The kinds whose own button lies in one of the areas kept from all others.
+CARVE_OUTS = {
+    "wall_ring": "wall_ring",
+    "wall_select_row": "bar_upper_row",
+    "wall_row_buy": "wall_ring",
+}
+
 
 def _inside(point: Point, region: Region) -> bool:
     return region.x <= point.x < region.x + region.w and region.y <= point.y < region.y + region.h
@@ -107,11 +124,12 @@ def _inside(point: Point, region: Region) -> bool:
 def _forbidden_areas(rule: KindRule, kind: str) -> dict[str, Region]:
     if kind == "ring_use":
         return dict(RING_USE_FORBIDDEN)
+    if kind in ROW_DIALOG_FORBIDDEN:
+        return dict(ROW_DIALOG_FORBIDDEN[kind])
     if rule.screen is Screen.BUILDER_MENU:
         areas = {**PANEL_FORBIDDEN, **MENU_HUD_FORBIDDEN}
-        if kind == "wall_ring":
-            # The carve-out for the ring button itself.
-            del areas["wall_ring"]
+        if kind in CARVE_OUTS:
+            del areas[CARVE_OUTS[kind]]
         return areas
     if rule.screen is Screen.UPGRADE_DIALOG:
         return dict(DIALOG_FORBIDDEN)
@@ -138,7 +156,7 @@ def check_menu_point(kind: str, p: Point) -> Point:
         raise UpgradeError(f"{where} is outside the {FRAME} frame")
     if not any(_inside(p, band) for band in rule.bands):
         raise UpgradeError(f"{where} is outside the band of {kind}")
-    if rule.screen in MENU_SCREENS and p.x < PANEL.x and kind not in ("wall_bar", "wall_ring"):
+    if rule.screen in MENU_SCREENS and p.x < PANEL.x and kind not in BAR_KINDS:
         raise UpgradeError(f"{where} lies left of the panel while the menu is open")
     for area, region in _forbidden_areas(rule, kind).items():
         if _inside(p, region):
@@ -201,6 +219,7 @@ class MenuTapper:
         # Wall rounds after the first (``next_round``) and the inputs they add.
         self.rounds = 0
         self._max_inputs = MENU_MAX_INPUTS
+        self.returns = 0  # ways back to the walls (``more_pages``)
         # The frames the last located tap looked at (A, then B when A passed).
         self.looked: list[Frame] = []
 
@@ -236,8 +255,19 @@ class MenuTapper:
 
     # -- sending ---------------------------------------------------------------------
 
+    def _budget(self, kind: str) -> int:
+        return MENU_BUDGETS[kind] + (self.returns * RETURN_PAGES if kind == "menu_page" else 0)
+
     def remaining(self, kind: str) -> int:
-        return MENU_BUDGETS[kind] - self._used.get(kind, 0)
+        return self._budget(kind) - self._used.get(kind, 0)
+
+    def more_pages(self) -> bool:
+        """RETURN_PAGES swipes more for a way back to the walls, MAX_RETURNS times."""
+        if self.returns >= MAX_RETURNS:
+            return False
+        self.returns += 1
+        self._max_inputs += RETURN_PAGES
+        return True
 
     def used(self, kind: str) -> int:
         """How often ``kind`` was sent (a wall kind: in this wall round)."""
@@ -258,7 +288,7 @@ class MenuTapper:
         point = check_menu_point(kind, point)
         if end is not None:
             end = check_menu_point(kind, end)
-        if self._used.get(kind, 0) >= MENU_BUDGETS[kind]:
+        if self._used.get(kind, 0) >= self._budget(kind):
             raise UpgradeError(f"the budget of this call for {kind!r} is used up")
         if len(self.taps) >= self._max_inputs:
             raise UpgradeError(f"this call has sent its {self._max_inputs} menu inputs")
@@ -330,7 +360,7 @@ class MenuTapper:
         assert path is not None
         return self._send("menu_page", "forward" if forward else "back", *path)
 
-    def _entry(self, signature: tuple[object, ...]) -> tuple[MenuRow | None, str]:
+    def _entry(self, signature: tuple[object, ...], selected: bool) -> tuple[MenuRow | None, str]:
         page, why = self._page(self.shot())
         if page is None:
             return None, why
@@ -338,21 +368,33 @@ class MenuTapper:
         if len(rows) != 1:
             return None, f"{len(rows)} rows show the signature"
         row = rows[0]
-        why = entry_problem(row) or point_on_rows(entry_point(row), page.rows, row)
+        plain = replace(row, selected=False) if selected else row
+        why = entry_problem(plain) or point_on_rows(entry_point(row), page.rows, row)
         return (row, "") if not why else (None, why)
 
     def entry(self, signature: tuple[object, ...]) -> Outcome:
         """Tap the name of the one row with ``signature`` (``MenuRow.signature``)."""
-        first, why = self._entry(signature)
+        return self._tap_row("menu_entry", signature)
+
+    def reselect(self, signature: tuple[object, ...]) -> Outcome:
+        """Tap a wall row again while a whole row of walls is selected (its row of the
+        list may be the selected one, which ``entry`` never taps)."""
+        return self._tap_row("wall_reselect", signature)
+
+    def _tap_row(self, kind: str, signature: tuple[object, ...]) -> Outcome:
+        again = kind == "wall_reselect"
+        first, why = self._entry(signature, again)
         if first is None:
             return Outcome(False, why)
-        second, why = self._entry(signature)
+        second, why = self._entry(signature, again)
         if second is None:
-            return self._withheld("menu_entry", why)
+            return self._withheld(kind, why)
         if abs(second.top - first.top) > ROW_SAME_PX:
-            return self._withheld("menu_entry", "the row moved")
+            return self._withheld(kind, "the row moved")
+        if again and second.kind is not RowKind.WALL:
+            raise UpgradeError("only a wall row is tapped again")
         target = f"{second.name_id}:{second.count}:{second.badge}"
-        return self._send("menu_entry", target, entry_point(second))
+        return self._send(kind, target, entry_point(second))
 
     def _located(
         self,
@@ -407,6 +449,20 @@ class MenuTapper:
         if kind not in ("wall_ring", "ring_confirm", "ring_use"):
             raise UpgradeError(f"{kind!r} is no wall-ring input")
         return self._located(kind, KINDS[kind].screen, locate, None, target)
+
+    def row(self, kind: str, locate: Callable[[Frame], Point | None], target: str) -> Outcome:
+        """Tap a button of a whole row of walls (``ROW_KINDS``) where ``locate`` finds it
+        (None: a check fails) on frames A and B; "Okay" commits the round like a confirm."""
+        if kind not in ROW_KINDS:
+            raise UpgradeError(f"{kind!r} is no input of a row of walls")
+        if kind == "wall_row_okay" and self.committed:
+            raise UpgradeError("the confirm was sent already by this call: never twice")
+        outcome = self._located(kind, KINDS[kind].screen, locate, None, target)
+        if outcome.sent and kind == "wall_select_row":
+            self._max_inputs += ROW_INPUTS
+        if outcome.sent and kind == "wall_row_okay":
+            self.committed = True
+        return outcome
 
     def confirm(self, check: Callable[[Frame], str]) -> Outcome:
         """Tap the green confirm of the upgrade dialog, once: ``check`` gives "" for a

@@ -60,6 +60,11 @@ ALLOWED = {
     "wall_ring": Point(507, 657),
     "ring_confirm": RING_CONFIRM_POINT,
     "ring_use": RING_USE_POINT,
+    "wall_select_row": Point(402, 561),
+    "wall_row_buy": Point(509, 624),
+    "wall_row_okay": Point(720, 465),
+    "wall_row_cancel": Point(478, 465),
+    "wall_reselect": Point(940, 107),
 }
 # Points no input of any kind may reach (named after what lies there).
 DANGER = {
@@ -113,7 +118,7 @@ def sent(device):
 
 def test_every_kind_has_a_rule_and_a_budget():
     assert set(KINDS) == set(MENU_BUDGETS) == set(ALLOWED)
-    assert MENU_MAX_INPUTS == 24
+    assert MENU_MAX_INPUTS == 32
 
 
 @pytest.mark.parametrize("kind", sorted(ALLOWED))
@@ -157,6 +162,8 @@ def test_every_forbidden_rectangle_of_its_screen_is_refused(kind):
                 continue  # the carve-out, tested below
             if region is MENU_HUD_FORBIDDEN["wall_ring"] and kind == "wall_ring":
                 continue  # the ring button's own carve-out
+            if region is MENU_HUD_FORBIDDEN["bar_upper_row"] and kind == "wall_select_row":
+                continue  # "Select Row"'s own carve-out (its band: 10 px around the point)
             with pytest.raises(UpgradeError):
                 check_menu_point(kind, point)
 
@@ -453,7 +460,7 @@ def test_the_limiter_and_the_budgets(monkeypatch):
         clock.advance(5.0)
         assert t.page(forward=True).sent
     clock.advance(5.0)
-    with pytest.raises(UpgradeError, match="24 menu inputs"):
+    with pytest.raises(UpgradeError, match=f"{MENU_MAX_INPUTS} menu inputs"):
         t.page(forward=True)
     assert len(sent(device)) == MENU_MAX_INPUTS
 

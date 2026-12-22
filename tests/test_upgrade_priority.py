@@ -39,6 +39,7 @@ DEFAULTS = MenuConfig(
     walls_max_per_call=20,
     walls_max_per_hour=60,
     use_wall_rings=False,
+    walls_select_row=False,
     town_hall=False,
     town_hall_max_price=0,
     reserve_gold=0,

@@ -5,15 +5,16 @@ e07: the banner "Wall (Level 10)" and the bar of the wall the row "Wall x 273" s
 (Info, Select Row, Upgrade More; 250 000 gold, 250 000 elixir, the blue wall ring).
 Checked by eye: no player name.
 
-The game: a tap on the name of a wall row (the last page, ``menu_e01_p5``) selects a wall:
-the menu stays, shows the row selected (``menu_e07_wall_sel``) and the bar left of it
-(``bar``: ``e07``, ``smudged`` with the gold label's "2" painted over by its "5" so the
-price is not read, ``no_ring`` with the ring button painted over). The beige gold or
-elixir "Upgrade" opens the wall dialog of e08 (level 11, 250 000; elixir:
-``upgrade_rig.elixir_dialog``, or with ``real_elixir`` the live elixir dialog of 17.12.,
-750 000, under the title of e08). The confirm pays (no builder is taken) and leads to
-``after`` as in ``MenuGame``; the menu X with a wall selected leaves the zoomed village
-with it selected. Any other tap on the bar is a stray.
+The game: a tap on the name of a wall row (the last page, ``menu_e01_p5``) selects a
+wall: the menu stays, shows the row selected (``menu_e07_wall_sel``) and the bar left of
+it (``bar``: ``e07``, ``smudged`` with the gold label's "2" painted over in white so the
+price is not read, ``other_price`` with it painted over by its "5" (550 000),
+``no_ring`` with the ring button painted over). The beige gold or elixir "Upgrade" opens
+the wall dialog of e08 (level 11, 250 000; elixir: ``upgrade_rig.elixir_dialog``, or
+with ``real_elixir`` the live elixir dialog of 17.12., 750 000, under the title of e08).
+The confirm pays (no builder is taken) and leads to ``after`` as in ``MenuGame``; the
+menu X with a wall selected leaves the zoomed village with it selected. Any other tap on
+the bar is a stray.
 """
 
 from dataclasses import dataclass
@@ -42,6 +43,8 @@ _FIVE = (slice(166, 177), slice(34, 41))
 def wall_bar(bar: str = "e07") -> np.ndarray:
     crop = frames.data("menu/wall_bar_e07.png").copy()
     if bar == "smudged":
+        crop[_TWO] = 255
+    elif bar == "other_price":
         crop[_TWO] = crop[_FIVE]
     elif bar == "no_ring":
         crop[150:257, 228:318] = crop[150:257, 0:90][:, :1]

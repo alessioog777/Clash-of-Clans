@@ -55,6 +55,8 @@ class MenuConfig:
     walls_max_per_hour: int
     # Spend the wall rings of a wall's bar (the dearest wall row) before any resource.
     use_wall_rings: bool
+    # Buy the whole row a wall stands in at once ("Select Row"), when it fits.
+    walls_select_row: bool
     town_hall: bool
     # The highest town hall price the user allows (0: never).
     town_hall_max_price: int
@@ -109,6 +111,7 @@ def parse_menu(section: MenuSectionReader) -> MenuConfig:
         walls_max_per_call=section.integer("walls_max_per_call", 1, MAX_WALLS_PER_CALL),
         walls_max_per_hour=section.integer("walls_max_per_hour", 1, MAX_WALLS_PER_HOUR),
         use_wall_rings=section.boolean("use_wall_rings"),
+        walls_select_row=section.boolean("walls_select_row"),
         town_hall=section.boolean("town_hall"),
         town_hall_max_price=section.integer("town_hall_max_price", 0, MAX_TOWN_HALL_PRICE),
         reserve_gold=section.integer("reserve_gold", 0, MAX_RESERVE),

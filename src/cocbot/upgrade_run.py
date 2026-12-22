@@ -72,7 +72,7 @@ from cocbot.upgrade_config import wall_cost_cap
 from cocbot.upgrade_danger import shared_danger
 from cocbot.upgrade_layout import UpgradeLayout, load_layout
 from cocbot.upgrade_menu_run import KEPT_WHEN_LOCKED, MenuScheduler, make_menu_scheduler
-from cocbot.upgrade_result import MenuLocked, MenuResult
+from cocbot.upgrade_result import MENU_PAID, MenuLocked, MenuResult
 from cocbot.upgrade_storage import storage_problem
 from cocbot.upgrade_vision import confirm_icon_exists
 from cocbot.village import VillageLayout, load_village_layout, read_resources
@@ -205,7 +205,7 @@ class Upgrader(WallBackoff):
         return True
 
     def _menu_paid(self, ctx: TickContext, result: MenuResult) -> None:
-        if not {"menu_confirm", "menu_ring_use"} & set(result.taps):
+        if not MENU_PAID & set(result.taps):
             return
         self.free_builders = result.builders
         # Something was paid (or may have been): the counters are stale.

@@ -42,7 +42,7 @@ from cocbot.upgrade_layout import ZOOM_OUT_NOTCHES
 from cocbot.upgrade_menu_tap import MenuTapper
 from cocbot.upgrade_menu_verify import Capture
 from cocbot.upgrade_menu_walls_run import MenuEnd
-from cocbot.upgrade_result import UpgradeStatus
+from cocbot.upgrade_result import MENU_PAID, UpgradeStatus
 from cocbot.upgrade_tap import ANY, KEY_INTERVAL_S, NOTHING, OVERLAYS, TOO_SOON, UpgradeTapper
 from cocbot.upgrade_view import NO_VIEW
 
@@ -57,9 +57,15 @@ SELECTED = ("a building is selected", "a wall is selected")
 # An aborted call that did not get home looks this long for the plain village.
 LATE_HOME_S = 6.0
 # The inputs after which a call is no free abort (a payment, a ring, a placement).
-COMMITS = frozenset({"menu_confirm", "menu_ring_use", "menu_place_confirm"})
+COMMITS = MENU_PAID | {"menu_place_confirm"}
 # The inputs that may leave a building or wall selected: no overlay abort after them.
-SELECTS = frozenset({"menu_entry", "menu_wall_bar", "menu_wall_ring", "menu_ring_confirm"})
+SELECTS = frozenset(
+    {
+        "menu_entry", "menu_wall_bar", "menu_wall_ring", "menu_ring_confirm",
+        "menu_wall_select_row", "menu_wall_row_buy", "menu_wall_row_cancel",
+        "menu_wall_reselect",
+    }
+)  # fmt: skip
 
 
 class MenuHome:

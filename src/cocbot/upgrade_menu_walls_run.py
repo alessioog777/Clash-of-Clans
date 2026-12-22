@@ -18,6 +18,14 @@ of one wall once more, never past ``walls``, the call's wall budget of the sched
    (``tap_wall_button``, ``_on_dialog``: the green confirm with the coin or the drop, never
    a gem, never a grey confirm), proven by the counter dropping by exactly the price.
 
+With ``walls_select_row`` step 2 first tries the whole row the wall stands in
+(``upgrade_menu_row_run``); the one wall is bought when that is not possible.
+
+After the purchase of a row the list jumps to its top (live 22.12.), where a "Suggested"
+wall row may stand alone ("Wall x 7", the dearest level, between the queen and a tower).
+So the walls are chosen only from a page that holds the lowest level the read list still
+has (``_back_to_walls``): from any other page the list is swiped down to it again.
+
 Between walls the page on screen is read again (two alike looks): the rows re-sort and
 move after each wall. A wall is chosen from it only while every wall row of the list
 lies on it (a full row that is no wall right above and right below them); else, when
@@ -33,8 +41,14 @@ from dataclasses import dataclass, replace
 
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
+from cocbot.upgrade_menu_kinds import RETURN_PAGES, RETURN_STILLS
 from cocbot.upgrade_menu_layout import RowKind
-from cocbot.upgrade_menu_listing import MenuListing, full_rows, same_row
+from cocbot.upgrade_menu_listing import (
+    MenuListing,
+    full_rows,
+    same_page,
+    same_row,
+)
 from cocbot.upgrade_menu_ring import (
     ring_bar_problem,
     ring_button,
@@ -43,6 +57,7 @@ from cocbot.upgrade_menu_ring import (
     ring_use_point,
     ring_use_problem,
 )
+from cocbot.upgrade_menu_row_run import WallRows
 from cocbot.upgrade_menu_snapshot import snapshot
 from cocbot.upgrade_menu_tap import entry_problem
 from cocbot.upgrade_menu_verify import LOOK_S
@@ -61,7 +76,12 @@ PAGE_UNREAD = "the page was not read twice alike"
 # Why a row with the wall's name is unread (``upgrade_menu_names.match_name``).
 WALL_UNREAD = "text after wall"
 # The inputs of a wall round past its row tap: once one was sent, an abort stays one.
-ROUND_BUTTONS = ("wall_bar", "wall_ring", "ring_confirm", "ring_use", "confirm")
+ROUND_BUTTONS = (
+    "wall_bar", "wall_ring", "ring_confirm", "ring_use", "confirm", "wall_row_buy",
+    "wall_row_okay",
+)  # fmt: skip
+# A wall row whose count was not read holds this many for ``_walls_left``.
+MANY = 999
 
 
 class MenuEnd(Exception):
@@ -100,7 +120,19 @@ def wall_block(page: MenuPage) -> tuple[MenuRow, ...] | None:
     return tuple(rows[i] for i in walls)
 
 
-class WallRounds:
+def _holds(page: MenuPage, level: int) -> bool:
+    """All wall rows lie on ``page``, one of them at badge ``level`` or lower."""
+    return any(row.badge is not None and row.badge <= level for row in wall_block(page) or ())
+
+
+def _take(left: dict[int, int], row: MenuRow, count: int) -> None:
+    """``count`` walls of ``row`` are one level higher now."""
+    if row.badge in left:
+        left[row.badge] -= count
+        left[row.badge + 1] = left.get(row.badge + 1, 0) + count
+
+
+class WallRounds(WallRows):
     """The walls of a ``MenuUpgrade`` call (mixed into it: its tapper, page reads, dialog
     and its configuration)."""
 
@@ -110,18 +142,25 @@ class WallRounds:
         picker = self._chooser if isinstance(self._chooser, WallPicker) else None
         village, row, rounds = before, first, 0
         status, why = UpgradeStatus.DONE, ""
+        left = self._walls_left()
         while self._walls_bought < budget and rounds <= budget:
             if rounds:
                 self.tapper.next_round()
             rounds += 1
             try:
-                page = self._page()
+                found_page = self._page()
+                if self._walls_bought:
+                    found_page = self._back_to_walls(found_page, left)
             except MenuEnd as end:
                 # The rows re-sort after a wall: the walls bought stand, the call ends.
                 if not self._walls_bought or end.reason != PAGE_UNREAD:
                     raise
                 why = end.reason
                 break
+            if found_page is None:
+                why = "the wall rows were not found again"
+                break
+            page = found_page
             target = self._target(page, village, pay, ring=rings, picker=picker, first=row)
             if target is None and rings:
                 # No ring target on this page: the walls are paid as without rings.
@@ -144,6 +183,7 @@ class WallRounds:
                 if found == RING_USED:
                     self._walls_bought += 1
                     self._rings_used += 1
+                    _take(left, target, 1)
                     continue
                 if isinstance(found, tuple):
                     if self._later_round_failed(*found):
@@ -155,13 +195,19 @@ class WallRounds:
                 cheapest = self._target(page, village, pay, ring=False, picker=picker, first=row)
                 if cheapest is None or not same_row(cheapest, target):
                     continue
-            status, why, village = self._paid_wall(target, pay, village)
+            count = 1
+            whole = self._whole_row(target, pay, village) if picker is not None else None
+            if whole is not None:
+                status, why, village, count = whole
+            else:
+                status, why, village = self._paid_wall(target, pay, village)
             if status is not UpgradeStatus.DONE:
                 if self._later_round_failed(status, why):
                     status = UpgradeStatus.DONE
                     break
                 return status, why
-            self._walls_bought += 1
+            self._walls_bought += count
+            _take(left, target, count)
             if picker is None or self.tapper.screen(self.tapper.shot()) is not Screen.BUILDER_MENU:
                 why = "one wall" if picker is None else "the menu closed after the wall"
                 break
@@ -187,6 +233,39 @@ class WallRounds:
             return False
         log.warning(format_event("menu_wall_round_failed", walls=self._walls_bought, why=why))
         return True
+
+    # -- the page of the walls -------------------------------------------------------
+
+    def _walls_left(self) -> dict[int, int]:
+        """The walls of each badge level in the list this call read (empty: none read)."""
+        left: dict[int, int] = {}
+        for row in self._listing.rows if self._listing is not None else ():
+            if row.kind is RowKind.WALL and row.badge is not None:
+                left[row.badge] = left.get(row.badge, 0) + (row.count or MANY)
+        return left
+
+    def _back_to_walls(self, page: MenuPage, left: Mapping[int, int]) -> MenuPage | None:
+        """``page`` when all wall rows lie on it down to the lowest level ``left``; else the
+        list swiped down until a page does; None when none does, up to the list's end."""
+        lowest = min((badge for badge, count in left.items() if count > 0), default=None)
+        if lowest is None or _holds(page, lowest):
+            return page
+        if not self.tapper.more_pages():
+            return None
+        log.info(format_event("menu_walls_return", level=lowest, number=self.tapper.returns))
+        stills = 0
+        for _ in range(RETURN_PAGES):
+            outcome = self._swipe(forward=True)
+            if not outcome.sent:
+                log.info(format_event("menu_page_refused", why=outcome.why))
+                return None
+            before, page = page, self._page()
+            if _holds(page, lowest):
+                return page
+            stills = stills + 1 if same_page(before, page) else 0
+            if stills >= RETURN_STILLS:
+                break
+        return None
 
     # -- choosing on the page --------------------------------------------------------
 
