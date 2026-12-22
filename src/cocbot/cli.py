@@ -440,25 +440,21 @@ def _dispatch(
             return cmd_attack(
                 args, config, classifier, lambda: session_factory().connect(), sleep, clock
             )
-    if command == "upgrade":
-        connect = lambda: session_factory().connect()  # noqa: E731
-        return cmd_upgrade(args, config, _build_classifier(config), connect, locked, sleep, clock)
-    if command in ("items", "equipment"):
-        connect = lambda: session_factory().connect()  # noqa: E731
-        cmd = cmd_items if command == "items" else cmd_equipment
-        return cmd(args, config, _build_classifier(config), connect, locked, sleep, clock)
-    if command == "apprentice":
-        connect = lambda: session_factory().connect()  # noqa: E731
+    connect = lambda: session_factory().connect()  # noqa: E731
+    routines = {
+        "upgrade": cmd_upgrade,
+        "items": cmd_items,
+        "equipment": cmd_equipment,
+        "apprentice": cmd_apprentice,
+        "research": cmd_research,
+    }
+    if command in routines:
         classifier = _build_classifier(config)
-        return cmd_apprentice(args, config, classifier, connect, locked, sleep, clock)
+        return routines[command](args, config, classifier, connect, locked, sleep, clock)
     if command == "army":
-        connect = lambda: session_factory().connect()  # noqa: E731
         frame = lambda: _frame_for(args, config, session_factory)  # noqa: E731
         classifier = _build_classifier(config)
         return cmd_army(args, config, classifier, frame, connect, locked, sleep, clock)
-    if command == "research":
-        connect = lambda: session_factory().connect()  # noqa: E731
-        return cmd_research(args, config, _build_classifier(config), connect, locked, sleep, clock)
     raise InputError(f"unknown command: {command}")
 
 
