@@ -99,6 +99,24 @@ def test_local_override_is_deep_merged(tmp_path):
     assert config.timeouts.command_s == 15
 
 
+def test_local_may_hold_the_sections_of_their_own_loaders(tmp_path):
+    # Live 22.12.: [research] in local.toml stopped `cocbot run` with "unknown section".
+    root = make_root(tmp_path)
+    (root / "config" / "local.toml").write_text(
+        "[research]\nenabled = true\n\n[items]\ndry_run = false\n\n[timeouts]\nboot_s = 240\n",
+        encoding="utf-8",
+    )
+    config = load_config(root=root)
+    assert config.timeouts.boot_s == 240
+
+
+def test_an_unknown_section_in_local_is_still_refused(tmp_path):
+    root = make_root(tmp_path)
+    (root / "config" / "local.toml").write_text("[nonsense]\nx = 1\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="nonsense: unknown section"):
+        load_config(root=root)
+
+
 def test_explicit_config_path_wins_over_local(tmp_path):
     root = make_root(tmp_path)
     (root / "config" / "local.toml").write_text(
