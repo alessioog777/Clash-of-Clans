@@ -310,6 +310,38 @@ backoff_s = 7200
 # How long a screen is waited for after a tap, in seconds.
 wait_s = 6.0
 
+[equipment]
+# Hero equipment upgraded with ore from the builder menu's anvil tab ("Hero Equipment"):
+# `cocbot equipment` and `cocbot run` (on village ticks, every interval_s). An upgrade
+# needs no builder and is done at once. Only ore is ever spent: a Confirm button that shows
+# anything but ore icons (a gem, an unknown icon) is never tapped, "Equip" never.
+# Off by default; turn it on in config/local.toml.
+enabled = false
+# Open the tab, tap the chosen row, check its dialog, log "would confirm", close: never
+# tap Confirm.
+dry_run = false
+# At least this long between two looks at the tab from `cocbot run` (seconds).
+interval_s = 1800
+# Equipped items in this order; the first whose price fits the reserves is upgraded.
+# Known: barbarian_puppet, earthquake_boots, giant_arrow, healer_puppet, dark_orb,
+# metal_pants, eternal_tome, rage_gem.
+priority = ["eternal_tome", "giant_arrow", "healer_puppet", "rage_gem", "earthquake_boots",
+            "barbarian_puppet", "dark_orb", "metal_pants"]
+# Shiny ore left after an upgrade must stay at least this much.
+shiny_reserve = 1500
+# Glowy ore left after an upgrade must stay at least this much.
+glowy_reserve = 100
+# Starry ore left after an upgrade (only with allow_starry).
+starry_reserve = 0
+# Starry ore is never spent unless this is true.
+allow_starry = false
+# Upgrades per call (one opening of the tab).
+max_upgrades_per_call = 2
+# Upgrades per sliding hour.
+max_upgrades_per_hour = 4
+# An item whose dialog failed a check is not tried again for this long (seconds).
+refused_backoff_s = 21600
+
 [logging]
 # Log level for the log file and the console: DEBUG, INFO, WARNING or ERROR.
 level = "INFO"
