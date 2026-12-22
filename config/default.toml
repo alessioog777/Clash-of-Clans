@@ -296,6 +296,20 @@ reserve_gold = 0
 reserve_elixir = 0
 reserve_dark = 0
 
+[apprentice]
+# The Builder's Apprentice (`cocbot apprentice`, `cocbot run`): when his label beside the
+# open builder menu reads "Available" and his dialog "Ready to work!", he is assigned to
+# the busy upgrade of the dialog's list that ends first (of the rows fully visible), and
+# "Confirm" (his face, no gem) is tapped on two looks. Never the "Upgrade <gems>" button,
+# never the "Keep assigned" box. Off by default: `cocbot run` sends him no input.
+enabled = false
+# At least this long between two looks at him (each opens and closes the builder menu).
+interval_s = 3600
+# After a refused call (a screen not proven, everything closed by its X): this long.
+backoff_s = 7200
+# How long a screen is waited for after a tap, in seconds.
+wait_s = 6.0
+
 [logging]
 # Log level for the log file and the console: DEBUG, INFO, WARNING or ERROR.
 level = "INFO"

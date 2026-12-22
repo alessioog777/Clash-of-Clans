@@ -6,6 +6,7 @@ expiry only when every glyph is a digit or one of the units it knows ("H", "M"; 
 "D" or seconds were never captured and read as unknown).
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cache
 
@@ -15,6 +16,7 @@ import numpy as np
 from cocbot.counters import (
     _candidates,
     _classify,
+    _Glyph,
     _prepare,
     _similarities,
     load_glyph_template,
@@ -267,6 +269,12 @@ def read_expiry(frame: Frame, region: Region) -> int | None:
     glyphs = _candidates(np.ascontiguousarray(region.crop(frame)))
     if not glyphs or any(glyph.edge for glyph in glyphs):
         return None
+    return glyph_minutes(glyphs)
+
+
+def glyph_minutes(glyphs: Sequence[_Glyph]) -> int | None:
+    """Minutes of the glyphs of a time such as "21H 52M" (digits as the counters read
+    them, the units by their own templates); None when any glyph is in doubt."""
     units = _unit_templates()
     names = sorted(units)
     total, number = 0, ""
