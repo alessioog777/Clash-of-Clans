@@ -225,6 +225,16 @@ def test_run_without_the_section_enabled_keeps_the_farm(config):
     assert wrap is farm
 
 
+def test_run_without_the_file_keeps_the_farm(config, tmp_path, monkeypatch, caplog):
+    monkeypatch.setattr("cocbot.obstacles_cli.find_root", lambda: tmp_path / "elsewhere")
+    args = cli.build_parser().parse_args(["run"])
+    farm = lambda village: village  # noqa: E731
+    clock = FakeClock()
+    wrap = obstacles_village_wrap(args, config, rig_classifier(), farm, clock.sleep, clock)
+    assert wrap is farm
+    assert "obstacles.toml is missing" in caplog.text
+
+
 def test_run_with_it_enabled_wraps_the_farm(tmp_path):
     local = tmp_path / "over.toml"
     local.write_text("[obstacles]\nenabled = true\n", encoding="utf-8")

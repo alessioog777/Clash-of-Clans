@@ -10,6 +10,7 @@ run``. ``--dry-run`` sends nothing at all: the first tap is logged and the call 
 
 import argparse
 import contextlib
+import logging
 import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -21,19 +22,21 @@ from cocbot.geometry import Frame
 from cocbot.handlers import DryRunDevice
 from cocbot.items_cli import dump_saver
 from cocbot.obstacles_bar import bar_problem, bar_shown, read_bar
-from cocbot.obstacles_config import ObstaclesConfig, load_obstacles_config
+from cocbot.obstacles_config import OBSTACLES_FILE, ObstaclesConfig, load_obstacles_config
 from cocbot.obstacles_look import read_builder_strip
 from cocbot.obstacles_result import FINE, ObstacleResult
 from cocbot.obstacles_run import make_flow_factory, make_obstacles
 from cocbot.obstacles_state import obstacle_log
 from cocbot.obstacles_vision import KINDS, find_obstacles
 from cocbot.screencap import decode_frame
-from cocbot.supervisor import Handler
+from cocbot.supervisor import Handler, format_event
 from cocbot.upgrade_layout import map_point_problem
 from cocbot.upgrade_run import UpgradeFiles, load_upgrade_files
 from cocbot.upgrade_view import view_fit
 from cocbot.village import read_resources
 from cocbot.vision import ScreenClassifier
+
+log = logging.getLogger("cocbot.obstacles")
 
 VillageWrap = Callable[[Handler], Handler]
 
@@ -159,7 +162,11 @@ def obstacles_village_wrap(
     clock: Callable[[], float],
 ) -> VillageWrap | None:
     """The village wrapper of ``cocbot run`` with the obstacles outside everything in it
-    (``farm``) when ``[obstacles] enabled``; else ``farm`` itself."""
+    (``farm``) when ``[obstacles] enabled``; else ``farm`` itself. Without the committed
+    file they are off: an optional routine never keeps the farm from running."""
+    if not (find_root() / OBSTACLES_FILE).is_file():
+        log.warning(format_event("obstacles_off") + f" - {OBSTACLES_FILE.as_posix()} is missing")
+        return farm
     cfg = obstacles_config(getattr(args, "config", None))
     save = dump_saver(config.capture.dir)
     routine = make_obstacles(config, classifier, cfg, save=save, sleep=sleep, clock=clock)
