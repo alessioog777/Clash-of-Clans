@@ -21,7 +21,7 @@ reference scale (``normalize``).
   Archer Tower to", "Upgrade Bomb to" no "Upgrade Air Bomb to" and the reverse.
   Masks are cut from the English captures (18.12.): archer_tower, barbarian_king,
   minion_prince, grand_warden, cannon, seeking_air_mine, skeleton_trap, spring_trap,
-  giant_bomb, air_bomb, bomb.
+  giant_bomb, air_bomb, bomb; archer_queen (22.12.).
 * Nothing white follows the question mark.
 
 A missing mask gives the score 0.0: a name never captured never passes.
@@ -30,6 +30,7 @@ A missing mask gives the score 0.0: a name never captured never passes.
 import os
 from dataclasses import dataclass
 from functools import cache
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -232,9 +233,15 @@ def title_known(name_id: str) -> bool:
     return mask(f"title_{name_id}") is not None
 
 
-def name_score(title: Title, name_id: str) -> float:
-    """How well the title's name is the name of ``name_id``; 0.0 when its mask is
-    missing, when it is not where the name must end, or when letters lie left of it."""
+@cache
+def _name_ids(folder: str) -> tuple[str, ...]:
+    """Every id with a title mask in ``folder`` (``title_*_en.png`` are words, no names)."""
+    ids = (path.stem.removeprefix("title_") for path in Path(folder).glob("title_*.png"))
+    return tuple(sorted(name for name in ids if name != "en" and not name.endswith("_en")))
+
+
+def _name_fit(title: Title, name_id: str) -> float:
+    """The correlation of one name's mask at the place the name must have, else 0.0."""
     tpl = mask(f"title_{name_id}")
     band = title.name_band
     if tpl is None or tpl.shape[0] > band.shape[0]:
@@ -249,5 +256,19 @@ def name_score(title: Title, name_id: str) -> float:
     inked = np.nonzero((band >= INK).any(axis=0))[0]
     # The title's first letter (the "U" of "Upgrade") starts where the mask starts.
     if not len(inked) or abs(int(inked[0]) - start) > LEFT_SLACK:
+        return 0.0
+    return score
+
+
+def name_score(title: Title, name_id: str) -> float:
+    """How well the title's name is the name of ``name_id``; 0.0 when its mask is
+    missing, when it is not where the name must end, when letters lie left of it, or
+    when the mask of another name fits better ("Archer Tower" and "Archer Queen" are as
+    wide and fit each other with 0.83)."""
+    score = _name_fit(title, name_id)
+    if score <= 0.0:
+        return 0.0
+    rivals = _name_ids(str(TEMPLATES_DIR / "menu"))
+    if any(_name_fit(title, other) > score for other in rivals if other != name_id):
         return 0.0
     return score

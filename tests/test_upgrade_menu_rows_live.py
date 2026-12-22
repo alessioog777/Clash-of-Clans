@@ -31,7 +31,7 @@ from cocbot.geometry import Frame
 from cocbot.upgrade_dialog_title import title_known
 from cocbot.upgrade_menu_caps import game_caps
 from cocbot.upgrade_menu_layout import RowKind
-from cocbot.upgrade_menu_listing import at_top
+from cocbot.upgrade_menu_listing import at_top, union_pages
 from cocbot.upgrade_menu_run import make_chooser
 from cocbot.upgrade_menu_snapshot import MenuSnapshot, event_discount, plan_row
 from cocbot.upgrade_menu_swipe import SWIPES, swipe_problem, untouchable
@@ -310,15 +310,33 @@ def test_an_untagged_crafting_station_does_not_hide_the_event():
 
 
 def test_a_hero_whose_dialog_title_was_never_cut_is_left_to_the_next_row():
-    # No dialog of the queen was captured: chosen, every call would abort at her dialog
-    # and the third stop the menu. Cut ``menu/title_archer_queen.png`` and she is first.
-    assert not title_known("archer_queen")
-    assert title_known("minion_prince") and title_known("grand_warden")
-    decision, why = decide(listed("barbarian_king"), dialog_known=title_known)
+    # Chosen, every call would abort at her dialog and the third stop the menu.
+    def without_queen(name_id: str) -> bool:
+        return name_id != "archer_queen" and title_known(name_id)
+
+    decision, why = decide(listed("barbarian_king"), dialog_known=without_queen)
     assert decision.item == "minion_prince"
     assert why["Archer Queen"] == "no_dialog_title"
     # The chooser of a run asks the title masks.
     assert make_chooser(DEFAULTS)._dialog_known is title_known
+
+
+def test_the_queen_is_first_once_no_hero_is_in_progress():
+    # Her title was captured on 22.12.; with the king still in progress no hero is taken.
+    assert title_known("archer_queen")
+    decision, _ = decide(listed("barbarian_king"), dialog_known=title_known)
+    assert decision.item == "archer_queen"
+    decision, why = decide(listed(), dialog_known=title_known)
+    assert decision.item != "archer_queen" and why["Archer Queen"] == "heroes_busy"
+
+
+def test_the_bots_own_swipe_joins_the_two_live_pages():
+    # Runs 79..83 ended "list gap": the old reader lost rows by their place on the page.
+    pages = [rows_of(rig.panel(name)) for name in ("menu_swipe300_0", "menu_swipe300_1")]
+    listing = union_pages(pages)
+    assert listing.moved and listing.reason != "gap"
+    names = [row.name_id for row in listing.rows if row.name_id == "archer_queen"]
+    assert names == ["archer_queen"]
 
 
 def test_a_queen_at_any_other_price_is_not_bought():
