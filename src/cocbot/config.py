@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, fields
 from pathlib import Path
 
+from cocbot.apprentice_config import ApprenticeConfig, parse_apprentice
 from cocbot.errors import ConfigError
 from cocbot.farm_config import FarmConfig, parse_farm
 from cocbot.geometry import Size
@@ -144,6 +145,7 @@ class Config:
     attack: AttackConfig
     farm: FarmConfig
     upgrade: UpgradeConfig
+    apprentice: ApprenticeConfig
     logging: LoggingConfig
     root: Path
 
@@ -170,6 +172,7 @@ _SECTIONS: dict[str, type] = {
     "attack": AttackConfig,
     "farm": FarmConfig,
     "upgrade": UpgradeConfig,
+    "apprentice": ApprenticeConfig,
     "logging": LoggingConfig,
 }
 
@@ -423,6 +426,7 @@ def parse_config(data: Mapping[str, object], root: Path) -> Config:
         attack=_parse_attack(section("attack")),
         farm=parse_farm(section("farm")),
         upgrade=parse_upgrade(section("upgrade")),
+        apprentice=parse_apprentice(section("apprentice")),
         logging=_parse_logging(section("logging")),
         root=root,
     )
