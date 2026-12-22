@@ -9,6 +9,12 @@ the blue "Confirm Wall Ring" of the wall dialog; ``ring_use``: the blue "1 [ring
 "Upgrade Wall! Use 1x Wall Ring to upgrade this Wall?") were measured on the live frames
 of 21.12. (``captures/en/wall``: 151956 wall12_bar, 152011 ring_after_tap, 152023
 ring_after_confirm, rings/r0..r16).
+
+The kinds of a whole row of walls (``upgrade_menu_wall_row``, ``captures/en/more``
+20261222-153841 wsel .. 153913 wbuy): ``wall_select_row`` ("Select Row" on the bar of one
+wall), ``wall_row_buy`` (the two beige "Upgrade" of the row's bar), ``wall_row_okay`` and
+``wall_row_cancel`` (the window "Upgrade Walls", no screen of its own), ``wall_reselect``
+(a wall row of the list again). "Rotate Row" and "Upgrade More" lie in no band.
 """
 
 from collections.abc import Mapping
@@ -26,6 +32,10 @@ from cocbot.upgrade_menu_points import (
     RING_BAND,
     RING_CONFIRM_POINT,
     RING_USE_POINT,
+    ROW_BUY_BANDS,
+    ROW_CANCEL_POINT,
+    ROW_OKAY_POINT,
+    SELECT_ROW_POINT,
     TH_BLOCKED_X_POINT,
     WALL_BAR_BAND,
     X_TOLERANCE,
@@ -63,14 +73,20 @@ KINDS: Mapping[str, KindRule] = {
     "ring_confirm": KindRule(Screen.UPGRADE_DIALOG, (_around(RING_CONFIRM_POINT),)),
     # The small "Upgrade Wall!" window over the menu: no screen of its own (unknown).
     "ring_use": KindRule(Screen.UNKNOWN, (_around(RING_USE_POINT),)),
+    "wall_select_row": KindRule(Screen.BUILDER_MENU, (_around(SELECT_ROW_POINT),)),
+    "wall_row_buy": KindRule(Screen.BUILDER_MENU, ROW_BUY_BANDS),
+    "wall_row_okay": KindRule(Screen.UNKNOWN, (_around(ROW_OKAY_POINT),)),
+    "wall_row_cancel": KindRule(Screen.UNKNOWN, (_around(ROW_CANCEL_POINT),)),
+    "wall_reselect": KindRule(Screen.BUILDER_MENU, (NAME_BAND,)),
 }
 # The menu or a window opened from it: nothing left of the panel is tapped.
 MENU_SCREENS = frozenset({Screen.BUILDER_MENU, Screen.UPGRADE_DIALOG, Screen.TH_BLOCKED})
 # Inputs of each kind one call may send, and of all kinds together. Code, not config.
 MENU_BUDGETS: Mapping[str, int] = {
     "menu_open": 1,
-    # Eight pages to read the list to its end, four back to the chosen row.
-    "menu_page": 12,
+    # 14 pages (``upgrade_menu_flow.PAGE_BUDGET``) are 13 swipes down, and the chosen row
+    # may lie on the first of them: 13 back. (Live 22.12.: nine down.)
+    "menu_page": 26,
     "menu_entry": 1,
     "menu_x": 1,
     "confirm": 1,
@@ -82,14 +98,35 @@ MENU_BUDGETS: Mapping[str, int] = {
     "wall_ring": 1,
     "ring_confirm": 1,
     "ring_use": 1,
+    "wall_select_row": 1,
+    "wall_row_buy": 1,
+    "wall_row_okay": 1,
+    "wall_row_cancel": 1,
+    # Another wall row, then the row itself.
+    "wall_reselect": 2,
 }
 # The open, every swipe, the longest wall round (the entry and a ring's three: wall_ring,
-# ring_confirm, ring_use) and one X to close what is left: 1 + 12 + 4 + 1.
-MENU_MAX_INPUTS = 18
+# ring_confirm, ring_use) and one X to close what is left: 1 + 26 + 4 + 1.
+MENU_MAX_INPUTS = 32
 # The kinds of one wall bought (or one ring used) in a call: each further wall round
 # (``MenuTapper.next_round``) has them again, and WALL_ROUND_INPUTS more inputs.
-WALL_ROUND_KINDS = ("menu_entry", "wall_bar", "confirm", "wall_ring", "ring_confirm", "ring_use")
+ROW_KINDS = ("wall_select_row", "wall_row_buy", "wall_row_okay", "wall_row_cancel")
+WALL_ROUND_KINDS = (
+    "menu_entry", "wall_bar", "confirm", "wall_ring", "ring_confirm", "ring_use",
+    *ROW_KINDS, "wall_reselect",
+)  # fmt: skip
 WALL_ROUND_INPUTS = 4
+# What "Select Row" adds to the inputs of the call (it is sent once per round at most):
+# itself, the row's button, "Okay" or "Cancel", two taps back to one wall.
+ROW_INPUTS = 5
+# After the purchase of a row the list jumps to its top (live 22.12.): the walls are paged
+# to again (``MenuTapper.more_pages``), each time with as many swipes as one read of the
+# list may take (13 of PAGE_BUDGET 14), at most MAX_RETURNS times in a call. Pages that do not
+# move are swallowed swipes (live 22.12., run 93) or the list's end: after RETURN_STILLS in a
+# row it is the end.
+RETURN_PAGES = 13
+RETURN_STILLS = 4
+MAX_RETURNS = 3
 # The most wall rounds of one call (``walls_max_per_call`` is at most 50).
 MAX_WALL_ROUNDS = 60
 # A row found again on frame B must lie this close to where frame A found it.

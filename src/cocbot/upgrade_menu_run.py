@@ -65,7 +65,13 @@ from cocbot.upgrade_menu_flow import MenuUpgrade
 from cocbot.upgrade_menu_home import MenuHome
 from cocbot.upgrade_menu_screens import read_builders, read_hud
 from cocbot.upgrade_menu_tap import MenuTapper
-from cocbot.upgrade_priority import WALL_PAY, PriorityChooser, UpgradeChooser, load_priority
+from cocbot.upgrade_priority import (
+    KEPT_FOR_WALLS,
+    WALL_PAY,
+    PriorityChooser,
+    UpgradeChooser,
+    load_priority,
+)
 from cocbot.upgrade_result import GOES_ON, MenuLocked, MenuResult, UpgradeStatus
 from cocbot.upgrade_tap import UpgradeTapper
 from cocbot.vision import ScreenClassifier
@@ -81,6 +87,10 @@ WallsDue = Callable[[TickContext], bool]
 Capture = Callable[[Frame, str], None]
 # Wait before an incomplete list is read again (a passing state, not a verdict).
 INCOMPLETE_RETRY_S = 900
+# The chooser's reasons when every builder is busy, or the last free one is kept for the
+# walls: passing states too. One more may be free long before menu_retry_s (six hours) is
+# over, so the list is read again like this.
+PASSING = ("no free builder", KEPT_FOR_WALLS)
 # Waits after the first and the second call in a row aborted for free; the third stops.
 FREE_ABORT_WAITS_S = (600.0, 1800.0)
 MAX_FREE_ABORTS = len(FREE_ABORT_WAITS_S) + 1
@@ -225,7 +235,8 @@ class MenuScheduler:
         elif result.status not in GOES_ON:
             self.stop(f"menu status {result.status.value}: {result.reason or '-'}")
         elif result.status is UpgradeStatus.NOTHING_ELIGIBLE or result.decided:
-            wait = self._cfg.menu_retry_s if result.complete else INCOMPLETE_RETRY_S
+            passing = not result.complete or result.reason in PASSING
+            wait = INCOMPLETE_RETRY_S if passing else self._cfg.menu_retry_s
             self._retry_at = ctx.now + wait
             self._reopen = {} if result.decided else dict(result.cheapest)
         return result

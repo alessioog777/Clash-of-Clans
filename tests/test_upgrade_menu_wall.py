@@ -9,6 +9,7 @@ import pytest
 import upgrade_rig as ur
 from test_upgrade_priority import DEFAULTS, live, table
 
+from cocbot import upgrade_menu_wall
 from cocbot.geometry import Point
 from cocbot.upgrade_dialog import MENU_WALL_SPEC, WALL_SPEC, check_dialog
 from cocbot.upgrade_layout import BANNER_BAND
@@ -40,12 +41,44 @@ def test_the_bar_of_e07_is_read_whole():
         ("e07", 11, 250_000, "banner_level 10 not 11"),
         ("e07", 10, 100_000, "price 250000 not 100000"),
         ("smudged", 10, 250_000, "price None not 250000"),
+        ("other_price", 10, 250_000, "price 550000 not 250000"),
     ],
 )
 def test_a_bar_that_is_not_the_expected_one_gives_no_button(bar, level, price, why):
     frame = wg.wall_frame(bar=bar)
     assert bar_problem(read_wall_bar(frame), level=level, resource="gold", price=price) == why
     assert wall_button(frame, level=level, resource="gold", price=price) is None
+
+
+# Price labels of real buttons over a bright map, each unread before 22.12.: the first two
+# ended two live calls in a row without a purchase ("price None not 250000").
+BRIGHT_LABELS = (250_000, 250_000, 750_000, 250_000, 500_000, 250_000)
+
+
+@pytest.mark.parametrize(("index", "price"), list(enumerate(BRIGHT_LABELS)))
+def test_a_price_over_a_bright_map_is_read(index, price):
+    height = upgrade_menu_wall.PRICE_LABEL.h
+    labels = frames.data("menu/walls/price_labels.png")
+    assert labels.shape[0] == height * len(BRIGHT_LABELS)
+    assert upgrade_menu_wall._price(labels[index * height : (index + 1) * height]) == price
+
+
+@pytest.mark.parametrize(
+    ("reads", "price"),
+    [
+        ((None, 250_000, None), 250_000),
+        ((250_000, 250_000, 250_000), 250_000),
+        ((250_000, None, 260_000), None),
+        ((None, None, None), None),
+    ],
+)
+def test_scales_that_disagree_read_no_price(monkeypatch, reads, price):
+    by_scale = dict(zip(upgrade_menu_wall.PRICE_SCALES, reads, strict=True))
+    monkeypatch.setattr(
+        upgrade_menu_wall, "_number", lambda image, scale, *, banner: by_scale[scale]
+    )
+    label = frames.data("menu/walls/price_labels.png")[: upgrade_menu_wall.PRICE_LABEL.h]
+    assert upgrade_menu_wall._price(label) == price
 
 
 def test_without_a_selected_wall_there_is_no_bar():

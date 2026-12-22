@@ -46,6 +46,19 @@ RING_CONFIRM_POINT = Point(855, 652)
 # its red X (152023, r0..r16 use).
 RING_USE_POINT = Point(597, 456)
 RING_USE_FORBIDDEN: Mapping[str, Region] = {"close_x": Region(795, 222, 65, 62)}
+# "Select Row" on the bar of one wall (live 22.12., 153841 wsel: its body 359..446 by
+# 531..617) and the two beige buttons of the bar of a selected row (153854 wrow: bodies
+# 360..446 and 466..552 by 567..651), tapped on their lower half. "Rotate Row" lies left of
+# them (252..337), "Upgrade More" of the one-wall bar above them (464..551 by 531..617).
+SELECT_ROW_POINT = Point(402, 561)
+ROW_BUY_BANDS = (Region(385, 618, 38, 24), Region(491, 618, 38, 24))
+# "Upgrade Walls: Do you really want ...": "Okay" and "Cancel" (153913 wbuy).
+ROW_OKAY_POINT = Point(720, 465)
+ROW_CANCEL_POINT = Point(478, 465)
+ROW_DIALOG_FORBIDDEN: Mapping[str, Mapping[str, Region]] = {
+    "wall_row_okay": {"cancel": Region(372, 415, 212, 100)},
+    "wall_row_cancel": {"okay": Region(616, 415, 210, 100)},
+}
 
 # -- Opening the menu (village, nothing selected) ----------------------------------------
 # The builder face above "4/5". "Build" right below it is the shop and never the open point.

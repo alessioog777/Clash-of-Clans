@@ -30,6 +30,10 @@ never the closest name:
 * right: after the gap the line is empty up to the end of the band (one building: count
   1) or holds exactly "x N" in the game font (``count``); anything else rejects the name,
   so "Cannon x 6" is the cannon with count 6 and "Wall x 273" the wall with count 273.
+* time: the upgrade time stands right-aligned before the clock on the same line. A wide one
+  ("20H", live 22.12.) starts 2 px inside the band; its columns are left out, and only
+  they: the last text of the line, ending where a time ends, short, after a wide gap
+  (``_time_start``). Any other text there still rejects the name.
 """
 
 import os
@@ -40,6 +44,7 @@ import cv2
 import numpy as np
 
 from cocbot.counters import (
+    _GLYPH_WIDTH,
     _candidates,
     _digit_sized,
     _digits_of,
@@ -97,6 +102,11 @@ END_SLACK = 2
 # "x N": the gap between the sign and the number (7 seen), the most digits.
 SIGN_GAP = (4, 10)
 MAX_COUNT_DIGITS = 3
+# The upgrade time ("3D", "8H", "20H"): on all 631 lit menus captured it ended at x 1164,
+# started at 1138 ("20H") to 1148 and had 77 empty columns or more in front of it. Its
+# letters lie at most TIME_LETTER_GAP apart.
+TIME_END, TIME_SLACK = 1164, 2
+TIME_MAX_WIDTH, TIME_LETTER_GAP, TIME_MIN_GAP = 30, 12, 30
 GLYPH_MIN_SCORE = 0.80
 GLYPH_MIN_MARGIN = 0.05
 
@@ -215,6 +225,23 @@ def _mask_score(band: np.ndarray, anchor_col: int, mask: np.ndarray) -> tuple[fl
     return float(best), left + int(location[0])
 
 
+def _time_start(frame: Frame, top: int) -> int:
+    """Where (x) the upgrade time of an idle row starts when it reaches into the name band;
+    the end of the band when no text there is proven to be the time."""
+    y0, y1 = top + NAME_BAND[0], top + NAME_BAND[1]
+    line = _without_specks(letter_mask(frame[y0:y1, NAME_X[0] : TIME_END + TIME_SLACK + 1]))
+    ink = np.nonzero(line.any(axis=0))[0]
+    if len(ink) == 0 or abs(NAME_X[0] + int(ink[-1]) + 1 - TIME_END) > TIME_SLACK:
+        return NAME_X[1]
+    gaps = np.nonzero(np.diff(ink) - 1 > TIME_LETTER_GAP)[0]
+    if len(gaps) == 0:
+        return NAME_X[1]
+    start, before = int(ink[gaps[-1] + 1]), int(ink[gaps[-1]])
+    if int(ink[-1]) + 1 - start > TIME_MAX_WIDTH or start - before - 1 < TIME_MIN_GAP:
+        return NAME_X[1]
+    return min(NAME_X[0] + start, NAME_X[1])
+
+
 def match_name(frame: Frame, top: int, anchor: int, *, busy: bool = False) -> NameMatch:
     """The whitelisted name of the row whose box starts at ``top``; ``anchor`` is where
     its first letter must be (x in the frame); ``busy``: a row of an upgrade in progress
@@ -243,21 +270,28 @@ def match_name(frame: Frame, top: int, anchor: int, *, busy: bool = False) -> Na
     end = end - END_INK + int(ink[-1]) + 1
     if columns[end : end + NAME_END_GAP].any():
         return NameMatch(None, score, reason=f"{best} does not end there")
-    rest = columns[end + NAME_END_GAP :]
+    limit = NAME_X[1] if busy else _time_start(frame, top)
+    rest = columns[end + NAME_END_GAP : len(columns) if busy else limit - x0]
     if not rest.any():
         return NameMatch(best, score, count=1)
-    found, count = (False, None) if busy else read_count(frame, top, x0 + end)
+    found, count = (False, None) if busy else read_count(frame, top, x0 + end, limit)
     if not found:
         return NameMatch(None, score, reason=f"text after {best}")
     return NameMatch(best, score, count=count)
 
 
-def read_count(frame: Frame, top: int, x: int) -> tuple[bool, int | None]:
-    """ "x N" right of ``x`` on the name line: (whether the line holds exactly a sign and
-    digit-sized glyphs, the number or None when a digit is not clearly read)."""
+def read_count(frame: Frame, top: int, x: int, right: int = NAME_X[1]) -> tuple[bool, int | None]:
+    """ "x N" between ``x`` and ``right`` on the name line: (whether the line holds
+    exactly a sign and digit-sized glyphs, the number or None when a digit is not clearly read)."""
     y0, y1 = top + NAME_BAND[0] - SHIFT, top + NAME_BAND[1] + 1
-    strip = np.ascontiguousarray(frame[y0:y1, x : NAME_X[1]])
+    strip = np.ascontiguousarray(frame[y0:y1, x:right])
     glyphs = _candidates(strip)
+    if any(glyph.w > _GLYPH_WIDTH[1] for glyph in glyphs):
+        # Wider than any digit: two digits that touch. The list scrolls by fractions of a
+        # pixel, and at some of them the foot of an "8" meets the "9" right of it at the
+        # corner of one pixel ("x 89", live 22.12.: 21 px wide). Parted at such corners
+        # only; every part must then pass all the checks below as a digit of its own.
+        glyphs = _candidates(strip, connectivity=4)
     if len(glyphs) < 2 or len(glyphs) > 1 + MAX_COUNT_DIGITS:
         return False, None
     if any(glyph.edge or not _digit_sized(glyph) for glyph in glyphs[1:]):

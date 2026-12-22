@@ -22,6 +22,7 @@ def test_the_defaults_are_off_and_only_decide(tmp_path, default_data):
     assert [cfg.reserve(name) for name in ("gold", "elixir", "dark_elixir")] == [0, 0, 0]
     assert cfg.priority_file == tmp_path / "config" / "upgrade_priority.toml"
     assert (cfg.walls_first_when_full, cfg.use_wall_rings, cfg.walls) == (False, False, False)
+    assert (cfg.walls_select_row, cfg.walls_keep_builder) == (False, False)
     assert (cfg.walls_until_fraction, cfg.walls_max_per_call, cfg.walls_max_per_hour) == (
         0.5,
         20,
@@ -69,6 +70,7 @@ def test_more_than_two_purchases_need_the_supervised_milestone(tmp_path, default
         ({"walls_max_per_call": 51}, "walls_max_per_call"),
         ({"walls_max_per_hour": 301}, "walls_max_per_hour"),
         ({"use_wall_rings": "yes"}, "use_wall_rings"),
+        ({"walls_select_row": 1}, "walls_select_row"),
         ({"walls_first_when_full": 1}, "walls_first_when_full"),
     ],
 )

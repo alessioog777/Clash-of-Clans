@@ -63,8 +63,15 @@ log = logging.getLogger("cocbot.upgrade")
 OPEN_S = 5.0
 # Pause after a swipe before the page is read (also the limiter's interval).
 PAGE_SETTLE_S = KEY_INTERVAL_S
-# Pages read to find the end of the list (the first one included).
-PAGE_BUDGET = 8
+# Pages read to find the end of the list (the first one included): the 27 rows of live
+# 22.12. take six, and two more prove their end (``END_STILLS``). Live the game swallows
+# swipes: three calls read their end on page 10 of 10, the fourth ended before it (run 93).
+# As many pages at most are looked at on the way back.
+PAGE_BUDGET = 14
+# Reads more of a page that does not join the ones before it (GAP), before the list is given
+# up: a light passing over one row leaves it unread for a moment, and the call would wait 15
+# minutes for the next one (live 22.12., run 94: the seven calls before read the same list).
+GAP_LOOKS = 3
 # The wait before a swipe back that left the list where it was is sent once more (live
 # 21.12., run 54: it panned the village behind the panel instead; no cause was found).
 BACK_RETRY_S = 2.0
@@ -118,6 +125,9 @@ class MenuUpgrade(WallRounds, FreePlacement, MenuFinish):
         self._buildings = buildings
         self._walls_bought = 0
         self._rings_used = 0
+        # Walls of the rows whose "Okay" went out; whether rows are given up in this call.
+        self._row_walls = 0
+        self._rows_off = False
         self._open_s = OPEN_S
         self._dump = dump
         self._row: MenuRow | None = None
@@ -180,6 +190,7 @@ class MenuUpgrade(WallRounds, FreePlacement, MenuFinish):
             danger=self._error,
             walls=self._walls_bought,
             rings=self._rings_used,
+            row_walls=self._row_walls,
         )
         log.info(
             format_event(
@@ -325,8 +336,18 @@ class MenuUpgrade(WallRounds, FreePlacement, MenuFinish):
         pages: list[tuple[MenuRow, ...]] = []
         listing = union_pages(pages)
         for number in range(PAGE_BUDGET):
+            before = self._looks[-1:]
             pages.append(self._page().rows)
             listing = union_pages(pages)
+            for _ in range(GAP_LOOKS):
+                if listing.reason != GAP:
+                    break
+                self._sleep(PAGE_SETTLE_S)
+                pages[-1] = self._page().rows
+                listing = union_pages(pages)
+            if listing.reason == GAP and self._capture is not None:
+                for _, frame in before + self._looks[-1:]:
+                    self._capture(frame, "menu_gap")
             if listing.complete or listing.reason == GAP or number == PAGE_BUDGET - 1:
                 break
             if self.tapper.remaining("menu_page") <= 0:
