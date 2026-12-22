@@ -6,11 +6,12 @@ and hero equipment), including alternate in-game spellings and uppercase charact
 width metrics for vision/OCR matching.
 """
 
-import json
 import re
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+
+from cocdata._json_utils import read_json
 
 DEFAULT_NAMES_EN_PATH = Path(__file__).resolve().parent / "data" / "names_en.json"
 
@@ -103,7 +104,7 @@ def _build_tables(
 ) -> tuple[dict[str, NameEntry], dict[str, str]]:
     if not path.is_file():
         raise FileNotFoundError(f"names_en.json not found at {path}")
-    raw = json.loads(path.read_text(encoding="utf-8"))
+    raw = read_json(path)
     entities_raw = raw.get("entities")
     if not isinstance(entities_raw, list) or not entities_raw:
         raise ValueError("names_en.json must contain a non-empty 'entities' list")

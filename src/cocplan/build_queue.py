@@ -102,6 +102,8 @@ def build_queue(
     if overrides:
         discount_pcts: list[int] = []
         for inst in instances:
+            if inst.pending_level is not None:
+                continue
             nxt_lvl = inst.current_level + 1
             if (inst.name, nxt_lvl) not in overrides:
                 continue
@@ -110,6 +112,11 @@ def build_queue(
                 normal_cost = gd.buildings[inst.name].get_level(nxt_lvl).cost
             elif inst.kind == "trap":
                 normal_cost = gd.traps[inst.name].get_level(nxt_lvl).cost
+            elif inst.kind == "weapon":
+                wp = next((w for w in gd.buildings["town_hall"].weapons if w.id == inst.name), None)
+                if wp is None:
+                    continue
+                normal_cost = wp.get_level(nxt_lvl).cost
             else:
                 normal_cost = gd.heroes[inst.name].get_level(nxt_lvl).cost
             if normal_cost > 0 and ov_price < normal_cost:
@@ -141,9 +148,20 @@ def build_queue(
     now = 0.0
     wall_budget = {"gold": 0.0, "elixir": 0.0}
     pending_cap_increases: list[tuple[float, str, float]] = []
+    for inst in instances:
+        if inst.kind == "building" and inst.pending_level is not None and inst.busy_until > _EPS:
+            cap_delta = storage_cap_delta(inst.name, inst.current_level, inst.pending_level, gd)
+            if cap_delta is not None:
+                pending_cap_increases.append((inst.busy_until, cap_delta[0], float(cap_delta[1])))
     scheduled: list[QueueItem] = []
     stalled = False
     stalled_reason: str | None = None
+
+    def _complete_pending() -> None:
+        for inst in instances:
+            if inst.pending_level is not None and inst.busy_until <= now + _EPS:
+                inst.current_level = max(inst.current_level, inst.pending_level)
+                inst.pending_level = None
 
     def _accrue_until(t_next: float) -> None:
         nonlocal now
@@ -161,6 +179,7 @@ def build_queue(
     def _advance(target_t: float) -> None:
         nonlocal pending_cap_increases
         if target_t <= now:
+            _complete_pending()
             return
         due = sorted(x for x in pending_cap_increases if x[0] <= target_t + _EPS)
         if due:
@@ -169,6 +188,7 @@ def build_queue(
                 _accrue_until(max(now, min(inc_t, target_t)))
                 caps[inc_res] += delta
         _accrue_until(target_t)
+        _complete_pending()
 
     def _next_future_completion() -> float | None:
         times = [t for t in builder_free_at if t > now + _EPS]
@@ -178,7 +198,11 @@ def build_queue(
             times.append(hero_busy_until)
         return min(times) if times else None
 
+    _complete_pending()
     while any(i.current_level < i.max_level for i in instances):
+        _complete_pending()
+        if not any(i.current_level < i.max_level for i in instances):
+            break
         free_builders = [b for b, t in enumerate(builder_free_at) if t <= now + _EPS]
         eligible = [
             i
@@ -199,8 +223,11 @@ def build_queue(
 
         blocked_res: set[str] = set()
         for inst in instances:
-            if inst.current_level < inst.max_level:
-                p_chk, r_chk, _ = next_step_spec(inst, gd, discount_factor, overrides)
+            eff_lvl = max(inst.current_level, inst.pending_level or inst.current_level)
+            if eff_lvl < inst.max_level:
+                p_chk, r_chk, _ = next_step_spec(
+                    inst, gd, discount_factor, overrides, from_level=eff_lvl
+                )
                 if r_chk in caps and p_chk > caps[r_chk]:
                     blocked_res.add(r_chk)
         blocked_frozen = frozenset(blocked_res)
@@ -292,7 +319,10 @@ def build_queue(
     else:
         ready_at = None
 
-    remaining_lvls = sum(max(0, i.max_level - i.current_level) for i in instances)
+    remaining_lvls = sum(
+        max(0, i.max_level - max(i.current_level, i.pending_level or i.current_level))
+        for i in instances
+    )
     return BuildQueue(
         town_hall=th,
         target_town_hall=target_th,

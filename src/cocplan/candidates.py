@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from cocdata import BuildingLevel, GameData, ResourceType
+from cocdata import BuildingLevel, GameData, ResourceType, TownHallWeaponLevel
 from cocplan.config import PlannerConfig
 from cocplan.models import BuildingInstance, VillageState
 
@@ -45,15 +45,16 @@ def fill_ratio(state: VillageState, resource: ResourceType) -> float | None:
 
 
 def ordered_resources_for_level(
-    lvl: BuildingLevel,
+    lvl: BuildingLevel | TownHallWeaponLevel,
     state: VillageState,
     *,
     require_affordable: bool,
 ) -> list[ResourceType]:
     """Return eligible payment resources for ``lvl`` ordered by highest fill ratio first."""
     options: list[ResourceType] = [lvl.resource]
-    if lvl.alt_resource is not None and lvl.alt_resource != lvl.resource:
-        options.append(lvl.alt_resource)
+    alt = getattr(lvl, "alt_resource", None)
+    if alt is not None and alt != lvl.resource:
+        options.append(alt)
 
     if require_affordable:
         options = [res for res in options if state.resource_amount(res) >= lvl.cost]
@@ -90,6 +91,14 @@ def is_village_maxed_for_th(
             return False
         if any(inst.level is None or inst.level < limit.max_level for inst in instances):
             return False
+
+    th_def = game_data.buildings["town_hall"]
+    for wp in th_def.weapons:
+        if wp.town_hall_level == state.town_hall_level and len(wp.levels) > 1:
+            w_insts = by_type.get(wp.id, [])
+            cur_w = w_insts[0].level if (w_insts and w_insts[0].level is not None) else 1
+            if cur_w < len(wp.levels):
+                return False
     return True
 
 
@@ -183,8 +192,39 @@ def collect_candidates(
             if btype == "wall":
                 break
 
-    # Town Hall upgrade (current TH -> TH + 1).
+    # Multi-level Town Hall weapon upgrades (if current TH weapon has > 1 level).
     th_def = game_data.buildings["town_hall"]
+    for wp in th_def.weapons:
+        if wp.town_hall_level != state.town_hall_level or len(wp.levels) <= 1:
+            continue
+        if any(a.building_type == wp.id for a in state.active_upgrades):
+            continue
+        w_existing = by_type.get(wp.id, [])
+        if any(idx in busy_indices for idx, _ in w_existing):
+            continue
+        cur_w = w_existing[0][1].level if (w_existing and w_existing[0][1].level is not None) else 1
+        if cur_w < len(wp.levels):
+            nxt_w = wp.get_level(cur_w + 1)
+            resources = ordered_resources_for_level(
+                nxt_w, state, require_affordable=require_affordable
+            )
+            if resources:
+                candidates.append(
+                    Candidate(
+                        building_type=wp.id,
+                        building_name=wp.name,
+                        current_level=cur_w,
+                        target_level=cur_w + 1,
+                        cost=nxt_w.cost,
+                        resource=resources[0],
+                        build_time_seconds=nxt_w.build_time_seconds,
+                        instance_id=w_existing[0][1].instance_id if w_existing else None,
+                        is_new_build=False,
+                        fallback_resource=None,
+                    )
+                )
+
+    # Town Hall upgrade (current TH -> TH + 1).
     next_th = state.town_hall_level + 1
     if not town_hall_upgrading and next_th <= len(th_def.levels):
         th_ready = (not config.max_before_town_hall) or is_village_maxed_for_th(

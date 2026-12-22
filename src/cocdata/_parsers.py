@@ -23,6 +23,7 @@ from cocdata.models import (
     HeroLevel,
     HeroType,
     TownHallWeapon,
+    TownHallWeaponLevel,
     TrapLevel,
     TrapType,
     TroopLevel,
@@ -37,165 +38,51 @@ from cocdata.validation import (
 )
 
 _BUILDING_KEYS = frozenset(
-    {
-        "id",
-        "name",
-        "name_de",
-        "name_de_verified",
-        "name_de_source",
-        "category",
-        "footprint",
-        "defense",
-        "gem_priced",
-        "weapons",
-        "levels",
-        "source",
-        "fetched_at",
-    }
+    "id name name_de name_de_verified name_de_source category footprint defense "
+    "gem_priced weapons levels source fetched_at".split()
 )
 _DEFENSE_KEYS = frozenset(
-    {
-        "range_tiles",
-        "min_range_tiles",
-        "target_type",
-        "splash_damage",
-        "splash_radius_tiles",
-        "attack_speed_seconds",
-    }
+    "range_tiles min_range_tiles target_type splash_damage splash_radius_tiles "
+    "attack_speed_seconds".split()
 )
 _WEAPON_KEYS = frozenset(
-    {
-        "town_hall_level",
-        "id",
-        "name",
-        "name_de",
-        "name_de_verified",
-        "name_de_source",
-        "dps",
-        "range_tiles",
-        "target_type",
-        "targets",
-        "death_damage",
-        "source",
-        "fetched_at",
-    }
+    "town_hall_level id name name_de name_de_verified name_de_source dps range_tiles "
+    "target_type targets death_damage levels source fetched_at".split()
+)
+_WEAPON_LEVEL_KEYS = frozenset(
+    "level cost resource build_time_seconds hitpoints dps death_damage".split()
 )
 _BUILDING_LEVEL_KEYS = frozenset(
-    {
-        "level",
-        "cost",
-        "resource",
-        "build_time_seconds",
-        "hitpoints",
-        "town_hall_required",
-        "dps",
-        "storage_capacity",
-        "dark_elixir_capacity",
-        "production_per_hour",
-        "housing_space",
-        "alt_resource",
-        "unlocked_hero",
-        "hero_slots",
-        "hero_level_caps",
-    }
+    "level cost resource build_time_seconds hitpoints town_hall_required dps "
+    "storage_capacity dark_elixir_capacity production_per_hour housing_space "
+    "alt_resource unlocked_hero hero_slots hero_level_caps".split()
 )
 _TRAP_KEYS = frozenset(
-    {
-        "id",
-        "name",
-        "name_de",
-        "name_de_verified",
-        "name_de_source",
-        "footprint",
-        "target_type",
-        "trigger_radius_tiles",
-        "levels",
-        "source",
-        "fetched_at",
-    }
+    "id name name_de name_de_verified name_de_source footprint target_type "
+    "trigger_radius_tiles levels source fetched_at".split()
 )
 _TRAP_LEVEL_KEYS = frozenset(
-    {
-        "level",
-        "cost",
-        "resource",
-        "build_time_seconds",
-        "town_hall_required",
-        "damage",
-        "spring_capacity",
-        "spawned_units",
-        "duration_seconds",
-    }
+    "level cost resource build_time_seconds town_hall_required damage "
+    "spring_capacity spawned_units duration_seconds".split()
 )
 _HERO_KEYS = frozenset(
-    {
-        "id",
-        "name",
-        "name_de",
-        "name_de_verified",
-        "name_de_source",
-        "resource",
-        "target_type",
-        "range_tiles",
-        "movement_speed",
-        "attack_speed_seconds",
-        "levels",
-        "source",
-        "fetched_at",
-    }
+    "id name name_de name_de_verified name_de_source resource target_type "
+    "range_tiles movement_speed attack_speed_seconds levels source fetched_at".split()
 )
 _HERO_LEVEL_KEYS = frozenset(
-    {
-        "level",
-        "cost",
-        "resource",
-        "upgrade_time_seconds",
-        "hitpoints",
-        "dps",
-        "hero_hall_required",
-        "town_hall_required",
-    }
+    "level cost resource upgrade_time_seconds hitpoints dps "
+    "hero_hall_required town_hall_required".split()
 )
 _TROOP_KEYS = frozenset(
-    {
-        "id",
-        "name",
-        "name_de",
-        "name_de_verified",
-        "name_de_source",
-        "troop_kind",
-        "is_super",
-        "base_troop",
-        "min_base_level",
-        "boost_cost",
-        "boost_resource",
-        "unlock_town_hall",
-        "dark_barracks_required",
-        "housing_space",
-        "movement_speed",
-        "favorite_target",
-        "damage_multiplier_vs_favorite",
-        "range_tiles",
-        "target_type",
-        "splash_damage",
-        "attack_speed_seconds",
-        "barracks_required",
-        "levels",
-        "source",
-        "fetched_at",
-    }
+    "id name name_de name_de_verified name_de_source troop_kind is_super base_troop "
+    "min_base_level boost_cost boost_resource unlock_town_hall dark_barracks_required "
+    "housing_space movement_speed favorite_target damage_multiplier_vs_favorite "
+    "range_tiles target_type splash_damage attack_speed_seconds barracks_required "
+    "levels source fetched_at".split()
 )
 _TROOP_LEVEL_KEYS = frozenset(
-    {
-        "level",
-        "hitpoints",
-        "dps",
-        "research_cost",
-        "research_resource",
-        "research_time_seconds",
-        "laboratory_required",
-        "healing_per_second",
-    }
+    "level hitpoints dps research_cost research_resource research_time_seconds "
+    "laboratory_required healing_per_second".split()
 )
 _BUILDING_LIMIT_KEYS = frozenset({"max_count", "max_level"})
 
@@ -228,12 +115,39 @@ def _parse_defense(raw: Any, ctx: str) -> DefenseStats | None:
     )
 
 
+def _parse_weapon_level(raw: Any, ctx: str) -> TownHallWeaponLevel:
+    if not isinstance(raw, dict):
+        raise DataValidationError(
+            f"{ctx}: weapon level must be an object, got {type(raw).__name__}"
+        )
+    reject_unknown_keys(raw, _WEAPON_LEVEL_KEYS, ctx)
+    dd = optional_int(raw, "death_damage", ctx)
+    return TownHallWeaponLevel(
+        level=require_int(raw, "level", ctx),
+        cost=require_int(raw, "cost", ctx),
+        resource=require_str(raw, "resource", ctx),  # type: ignore[arg-type]
+        build_time_seconds=require_int(raw, "build_time_seconds", ctx),
+        hitpoints=require_int(raw, "hitpoints", ctx),
+        dps=require_number(raw, "dps", ctx),
+        death_damage=0 if dd is None else dd,
+    )
+
+
 def _parse_weapon(raw: Any, ctx: str) -> TownHallWeapon:
     if not isinstance(raw, dict):
         raise DataValidationError(
             f"{ctx}: weapon entry must be an object, got {type(raw).__name__}"
         )
     reject_unknown_keys(raw, _WEAPON_KEYS, ctx)
+    levels_raw = raw.get("levels")
+    levels: tuple[TownHallWeaponLevel, ...] = ()
+    if levels_raw is not None:
+        if not isinstance(levels_raw, list):
+            raise DataValidationError(f"{ctx}: 'levels' must be a list")
+        levels = tuple(
+            _parse_weapon_level(entry, f"{ctx}.levels[{idx}]")
+            for idx, entry in enumerate(levels_raw)
+        )
     return TownHallWeapon(
         town_hall_level=require_int(raw, "town_hall_level", ctx),
         id=require_str(raw, "id", ctx),
@@ -248,6 +162,7 @@ def _parse_weapon(raw: Any, ctx: str) -> TownHallWeapon:
         death_damage=require_int(raw, "death_damage", ctx),
         source=require_str(raw, "source", ctx),
         fetched_at=require_str(raw, "fetched_at", ctx),
+        levels=levels,
     )
 
 

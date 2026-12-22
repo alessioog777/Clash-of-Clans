@@ -34,6 +34,19 @@ class DefenseStats:
 
 
 @dataclass(frozen=True, slots=True)
+class TownHallWeaponLevel:
+    """Stats and upgrade requirements for a single Town Hall weapon level."""
+
+    level: int
+    cost: int
+    resource: ResourceType
+    build_time_seconds: int
+    hitpoints: int
+    dps: float
+    death_damage: int = 0
+
+
+@dataclass(frozen=True, slots=True)
 class TownHallWeapon:
     """Built-in Town Hall weapon (Giga Tesla, Giga Inferno, Inferno Artillery)."""
 
@@ -50,6 +63,13 @@ class TownHallWeapon:
     source: str
     fetched_at: str
     name_de_source: str | None = None
+    levels: tuple[TownHallWeaponLevel, ...] = ()
+
+    def get_level(self, level: int) -> TownHallWeaponLevel:
+        """Return stats for a 1-based Town Hall weapon level."""
+        if level < 1 or level > len(self.levels):
+            raise KeyError(f"TownHallWeapon '{self.id}' has no level {level}")
+        return self.levels[level - 1]
 
 
 @dataclass(frozen=True, slots=True)

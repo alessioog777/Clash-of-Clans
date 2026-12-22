@@ -4,7 +4,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from cocdata import GameData, load_game_data
+from cocdata import GameData, TownHallWeapon, load_game_data
 from cocplan.account import HV_RESOURCES, AccountProfile
 from cocplan.build_queue_models import QueueKind
 from cocplan.menu_config import DEFAULT_DECO_ONLY_IDS, DEFAULT_MENU_PRIORITY_TIERS
@@ -36,7 +36,7 @@ STORAGE_CAPACITY_MAP: dict[str, tuple[str, str]] = {
 
 @dataclass
 class SimInstance:
-    """Mutable state of one building, trap, or hero instance during simulation."""
+    """Mutable state of one building, trap, hero, or TH weapon instance during simulation."""
 
     name: str
     kind: QueueKind
@@ -45,6 +45,27 @@ class SimInstance:
     max_level: int
     is_required_th: bool
     busy_until: float = 0.0
+    pending_level: int | None = None
+
+
+def _weapon_by_id(wid: str, gd: GameData) -> TownHallWeapon | None:
+    th_def = gd.buildings.get("town_hall")
+    if th_def is None:
+        return None
+    for w in th_def.weapons:
+        if w.id == wid:
+            return w
+    return None
+
+
+def _weapon_for_th(th: int, gd: GameData) -> TownHallWeapon | None:
+    th_def = gd.buildings.get("town_hall")
+    if th_def is None:
+        return None
+    for w in th_def.weapons:
+        if w.town_hall_level == th:
+            return w
+    return None
 
 
 def pr37_tier_lookup() -> dict[str, tuple[int, int, str]]:
@@ -64,6 +85,12 @@ def _resolve_entity_kind(name: str, gd: GameData) -> tuple[str, QueueKind] | Non
         return norm, "building"
     if norm in gd.traps:
         return norm, "trap"
+    th_def = gd.buildings.get("town_hall")
+    if th_def is not None:
+        low = name.strip().casefold()
+        for w in th_def.weapons:
+            if norm == w.id or low in (w.name.casefold(), w.name_de.casefold()):
+                return w.id, "weapon"
     return resolve_scan_entity(name.strip(), gd)
 
 
@@ -131,6 +158,11 @@ def priority_key(
         return ((2, 3, 0, inst.current_level, inst.name, inst.index), "fallback trap")
     if inst.kind == "hero":
         return ((2, 0, 0, inst.current_level, inst.name, inst.index), "hero upgrade")
+    if inst.kind == "weapon":
+        return (
+            (0, 0, 0, inst.current_level, inst.name, inst.index),
+            f"required for town hall {target_th}",
+        )
     bdef = gd.buildings[inst.name]
     if bdef.category == "defense":
         if bdef.defense is not None and bdef.defense.splash_damage:
@@ -169,14 +201,23 @@ def next_step_spec(
     gd: GameData,
     discount_factor: float | None,
     price_overrides: Mapping[tuple[str, int], int] | None = None,
+    *,
+    from_level: int | None = None,
 ) -> tuple[int, str, int]:
-    """Return ``(price, resource, duration_s)`` for ``inst.current_level + 1``."""
-    next_lvl = inst.current_level + 1
+    """Return ``(price, resource, duration_s)`` for ``(from_level or current_level) + 1``."""
+    base_lvl = inst.current_level if from_level is None else from_level
+    next_lvl = base_lvl + 1
     if inst.kind == "building":
         lv = gd.buildings[inst.name].get_level(next_lvl)
         dur = lv.build_time_seconds
     elif inst.kind == "trap":
         lv = gd.traps[inst.name].get_level(next_lvl)
+        dur = lv.build_time_seconds
+    elif inst.kind == "weapon":
+        weapon = _weapon_by_id(inst.name, gd)
+        if weapon is None:
+            raise KeyError(f"Unknown Town Hall weapon {inst.name!r}")
+        lv = weapon.get_level(next_lvl)
         dur = lv.build_time_seconds
     else:
         lv = gd.heroes[inst.name].get_level(next_lvl)
@@ -240,7 +281,60 @@ def collect_instances(profile: AccountProfile, gd: GameData) -> list[SimInstance
         if cur < lim.max_level:
             instances.append(SimInstance(hid, "hero", 1, cur, lim.max_level, False))
 
+    weapon = _weapon_for_th(th, gd)
+    if weapon is not None and len(weapon.levels) > 1:
+        placed_w = profile.buildings.get(weapon.id, ())
+        cur_w = placed_w[0] if placed_w else 1
+        if cur_w < len(weapon.levels):
+            instances.append(SimInstance(weapon.id, "weapon", 1, cur_w, len(weapon.levels), True))
+
     return instances
+
+
+def _pick_busy_instance(
+    instances: list[SimInstance],
+    eid: str,
+    kind: QueueKind,
+    target_level: int | None,
+    marked: set[int],
+) -> tuple[int, SimInstance] | None:
+    if target_level is not None:
+        for idx_i, inst in enumerate(instances):
+            if (
+                inst.name == eid
+                and inst.kind == kind
+                and idx_i not in marked
+                and inst.current_level == target_level - 1
+            ):
+                return idx_i, inst
+        for idx_i, inst in enumerate(instances):
+            if (
+                inst.name == eid
+                and inst.kind == kind
+                and idx_i not in marked
+                and inst.current_level < target_level
+            ):
+                return idx_i, inst
+    for idx_i, inst in enumerate(instances):
+        if inst.name == eid and inst.kind == kind and idx_i not in marked:
+            return idx_i, inst
+    return None
+
+
+def _full_upgrade_duration(eid: str, kind: QueueKind, target_lvl: int | None, gd: GameData) -> int:
+    if target_lvl is None or target_lvl < 1:
+        return 0
+    try:
+        if kind == "building":
+            return gd.buildings[eid].get_level(target_lvl).build_time_seconds
+        if kind == "trap":
+            return gd.traps[eid].get_level(target_lvl).build_time_seconds
+        if kind == "hero":
+            return gd.heroes[eid].get_level(target_lvl).upgrade_time_seconds
+        weapon = _weapon_by_id(eid, gd)
+        return weapon.get_level(target_lvl).build_time_seconds if weapon is not None else 0
+    except KeyError:
+        return 0
 
 
 def collect_initial_busy(
@@ -252,13 +346,13 @@ def collect_initial_busy(
     gd: GameData,
 ) -> tuple[list[float], dict[str, datetime | None], float, list[str]]:
     """Initialize builder/hero busy timers and warnings from profile + ``--busy`` flags."""
-    jobs: list[tuple[str, QueueKind, int | None]] = [
-        (u.name, u.kind, u.remaining_s) for u in profile.in_progress
+    jobs: list[tuple[str, QueueKind, int | None, int | None]] = [
+        (u.name, u.kind, u.remaining_s, u.target_level) for u in profile.in_progress
     ]
     seen_in_prog = {u.name for u in profile.in_progress}
     for hid, hstate in sorted(profile.heroes.items()):
         if hstate.status == "upgrading" and hid not in seen_in_prog:
-            jobs.append((hid, "hero", hstate.remaining_s))
+            jobs.append((hid, "hero", hstate.remaining_s, hstate.level + 1))
 
     overridden: set[int] = set()
     for entry in busy or ():
@@ -275,13 +369,14 @@ def collect_initial_busy(
             raise ValueError(f"busy entry must be 'name=dur' or (name, seconds), got {entry!r}")
 
         match_idx = next(
-            (i for i, (n, _, _) in enumerate(jobs) if n == eid and i not in overridden), None
+            (i for i, (n, _, _, _) in enumerate(jobs) if n == eid and i not in overridden), None
         )
         if match_idx is not None:
-            jobs[match_idx] = (eid, kind, rem_s)
+            old_target = jobs[match_idx][3]
+            jobs[match_idx] = (eid, kind, rem_s, old_target)
             overridden.add(match_idx)
         else:
-            jobs.append((eid, kind, rem_s))
+            jobs.append((eid, kind, rem_s, None))
 
     warnings: list[str] = []
     if profile.builders.busy > len(jobs):
@@ -295,17 +390,28 @@ def collect_initial_busy(
     hero_busy_until = 0.0
     marked_insts: set[int] = set()
 
-    for eid, kind, rem_s in jobs:
-        if rem_s is None:
-            slot_txt = (
-                "Bauarbeiter und Helden-Slot werden" if kind == "hero" else "Bauarbeiter wird"
+    for eid, kind, rem_s, target_level in jobs:
+        picked = _pick_busy_instance(instances, eid, kind, target_level, marked_insts)
+        inst = picked[1] if picked is not None else None
+        idx_i = picked[0] if picked is not None else None
+        eff_target = (
+            min(
+                inst.max_level, target_level if target_level is not None else inst.current_level + 1
             )
+            if inst is not None
+            else target_level
+        )
+        if rem_s is None:
+            est_s = _full_upgrade_duration(eid, kind, eff_target, gd)
             warnings.append(
                 f"Laufender Auftrag '{eid}' ({kind}) ohne bekannte Restzeit: "
-                f"{slot_txt} als frei angenommen."
+                f"volle Bauzeit als belegt angenommen."
             )
-            continue
+            rem_s = est_s
         if rem_s == 0:
+            if inst is not None and eff_target is not None and idx_i is not None:
+                inst.current_level = max(inst.current_level, eff_target)
+                marked_insts.add(idx_i)
             continue
         slot = next((b for b, t in enumerate(builder_free_at) if t <= EPS), None)
         if slot is None:
@@ -318,11 +424,10 @@ def collect_initial_busy(
         busy_until[str(slot + 1)] = start_dt + timedelta(seconds=rem_s)
         if kind == "hero":
             hero_busy_until = max(hero_busy_until, float(rem_s))
-        for idx_i, inst in enumerate(instances):
-            if inst.name == eid and inst.kind == kind and idx_i not in marked_insts:
-                inst.busy_until = max(inst.busy_until, float(rem_s))
-                marked_insts.add(idx_i)
-                break
+        if inst is not None and idx_i is not None:
+            inst.busy_until = max(inst.busy_until, float(rem_s))
+            inst.pending_level = eff_target
+            marked_insts.add(idx_i)
 
     return builder_free_at, busy_until, hero_busy_until, warnings
 

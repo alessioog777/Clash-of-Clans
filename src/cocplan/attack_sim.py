@@ -76,6 +76,7 @@ class _SimUnit:
     is_healer: bool
     ignores_walls: bool
     cloak_remaining: float = 0.0
+    scale: float = 1.0
 
 
 @dataclass
@@ -359,6 +360,7 @@ def simulate_attack(
                             is_h,
                             ign,
                             cloak,
+                            scale,
                         )
                     )
 
@@ -465,7 +467,7 @@ def simulate_attack(
                 if b.splash_radius > 0.0:
                     for u in alive_units:
                         if u.hp > 0.0 and hypot(u.x - best_u.x, u.y - best_u.y) <= b.splash_radius:
-                            u.hp = max(0.0, u.hp - dmg)
+                            u.hp = max(0.0, u.hp - dmg * u.scale)
                 else:
                     best_u.hp = max(0.0, best_u.hp - dmg)
 

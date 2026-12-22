@@ -63,6 +63,20 @@ class PricingAnalysis:
     warnings: tuple[str, ...]
 
 
+def _resolve_pricing_entity(name: str, gd: GameData) -> tuple[str, str] | None:
+    resolved = resolve_scan_entity(name, gd)
+    if resolved is not None:
+        return resolved
+    th_def = gd.buildings.get("town_hall")
+    if th_def is not None:
+        norm = name.strip().lower().replace(" ", "_")
+        low = name.strip().casefold()
+        for wp in th_def.weapons:
+            if norm == wp.id or low in (wp.name.casefold(), wp.name_de.casefold()):
+                return wp.id, "weapon"
+    return None
+
+
 def _cocdata_level_cost(
     entity_id: str,
     kind: str,
@@ -77,6 +91,12 @@ def _cocdata_level_cost(
         levels = gd.traps[entity_id].levels
     elif kind == "hero":
         levels = gd.heroes[entity_id].levels
+    elif kind == "weapon":
+        th_def = gd.buildings.get("town_hall")
+        wp = next((w for w in th_def.weapons if w.id == entity_id), None) if th_def else None
+        if wp is None:
+            return None
+        levels = wp.levels
     else:
         return None
     if target_level > len(levels):
@@ -128,7 +148,7 @@ def analyze_pricing(
         name = row.get("name")
         if not isinstance(name, str) or not name.strip():
             continue
-        resolved = resolve_scan_entity(name, gd)
+        resolved = _resolve_pricing_entity(name, gd)
         if resolved is None:
             continue
         eid, kind = resolved

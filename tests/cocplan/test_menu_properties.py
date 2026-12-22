@@ -23,8 +23,8 @@ def game_data():
 def _random_snapshot(rng: random.Random, game_data) -> tuple[MenuSnapshot, MenuDecisionConfig]:
     th = rng.choice([12, 13, 14, 15, 16, 17])
     th_limits = game_data.town_hall_limits[th]
-    discount = rng.choice([None, 0.5, 0.8])
-    mult = 1.0 if discount is None else discount
+    discount = rng.choice([None, 0.0, 0.2, 0.5])
+    mult = 1.0 if discount is None else round(1.0 - discount, 10)
 
     rows: list[MenuRow] = []
     # Mix valid buildings, heroes, traps, walls, new buildings, and adversarial rows.

@@ -165,8 +165,8 @@ class MenuDecisionConfig:
             pending upgrade in the menu for that resource.
         resource_reserves: Minimum loot amount to retain per resource after a
             paid upgrade (also subtracted from ``wall_budget``).
-        known_event_discounts: Extra discount multipliers in ``(0, 1]`` accepted
-            in addition to normal price (``1.0``) and ``snapshot.event_discount``.
+        known_event_discounts: Extra discount fractions in ``[0, 1)`` accepted
+            in addition to normal price (``0.0``) and ``snapshot.event_discount``.
         price_rounding_tolerance: Relative rounding tolerance (default 0.5 %)
             for Clash of Clans discounted price rounding.
         deco_only_ids: Entity IDs treated as optional/deco-only (they do not
@@ -222,11 +222,11 @@ class MenuDecisionConfig:
                     f"got {amount!r}"
                 )
             seen_res.add(res)
-        for mult in self.known_event_discounts:
-            if type(mult) not in (int, float) or not (0.0 < float(mult) <= 1.0):
+        for disc in self.known_event_discounts:
+            if type(disc) not in (int, float) or not (0.0 <= float(disc) < 1.0):
                 raise ValueError(
-                    f"MenuDecisionConfig.known_event_discounts entries must be in (0.0, 1.0], "
-                    f"got {mult!r}"
+                    f"MenuDecisionConfig.known_event_discounts entries must be in [0.0, 1.0), "
+                    f"got {disc!r}"
                 )
         if type(self.price_rounding_tolerance) not in (int, float) or not (
             0.0 <= float(self.price_rounding_tolerance) <= 0.05

@@ -1,7 +1,9 @@
 """Validation rules for Clash of Clans game data."""
 
 from datetime import date
+from typing import Any
 
+from cocdata._weapon_validation import validate_weapon_entry
 from cocdata.models import (
     BuildingType,
     DefenseStats,
@@ -22,14 +24,7 @@ STATIONARY_TROOPS = frozenset({"furnace"})
 NON_DAMAGING_TROOPS = frozenset({"healer", "druid", "furnace"})
 
 # Upgrades that genuinely cost the same as the level before (entity id, level).
-# Every other equal cost is treated as a copy/paste error.
-EQUAL_COST_ALLOWED = frozenset(
-    {
-        ("clan_castle", 8),
-        ("archer_tower", 21),
-    }
-)
-
+EQUAL_COST_ALLOWED = frozenset({("clan_castle", 8), ("archer_tower", 21)})
 # Buildings allowed to have cost == 0 on level 1 (genuinely free in the game).
 FREE_LEVEL1_BUILDINGS = frozenset(
     {"town_hall", "wall", "builder_hut", "bobs_hut", "crafting_station", "guardian_shrine"}
@@ -82,18 +77,15 @@ def _validate_defense_stats(building_id: str, defense: DefenseStats) -> None:
 
 
 def _validate_weapon(bid: str, weapon: TownHallWeapon, max_th: int) -> None:
-    ctx = f"{bid}.weapons[{weapon.id}]"
-    if not weapon.id or not weapon.name:
-        raise DataValidationError(f"{ctx}: weapon id and name must be non-empty")
-    _validate_metadata(ctx, weapon.source, weapon.fetched_at)
-    if weapon.town_hall_level < 1 or weapon.town_hall_level > max_th:
-        raise DataValidationError(f"{ctx}: town_hall_level {weapon.town_hall_level} out of range")
-    if weapon.dps <= 0 or weapon.range_tiles <= 0 or weapon.targets <= 0:
-        raise DataValidationError(f"{ctx}: dps, range_tiles and targets must be positive")
-    if weapon.death_damage < 0:
-        raise DataValidationError(f"{ctx}: death_damage cannot be negative")
-    if weapon.target_type not in VALID_TARGET_TYPES:
-        raise DataValidationError(f"{ctx}: invalid target_type {weapon.target_type!r}")
+    validate_weapon_entry(
+        bid,
+        weapon,
+        max_th,
+        error_cls=DataValidationError,
+        valid_target_types=VALID_TARGET_TYPES,
+        validate_metadata=_validate_metadata,
+        validate_resource=_validate_resource,
+    )
 
 
 def validate_building(building: BuildingType) -> None:
@@ -401,34 +393,42 @@ def validate_troop(troop: TroopType) -> None:
 def _validate_limit_section(
     th: int,
     section: str,
-    entries: dict[str, object],
-    catalog: dict[str, object] | None,
+    entries: dict[str, Any],
+    catalog: dict[str, Any] | None,
 ) -> None:
     singular = section[:-1] if section.endswith("s") else section
     for eid, limit in entries.items():
-        if limit.max_count < 0 or limit.max_level < 0:  # type: ignore[attr-defined]
+        if limit.max_count < 0 or limit.max_level < 0:
             raise DataValidationError(f"TH{th} {eid}: max_count and max_level must be non-negative")
-        if (limit.max_count == 0) != (limit.max_level == 0):  # type: ignore[attr-defined]
+        if (limit.max_count == 0) != (limit.max_level == 0):
             raise DataValidationError(
-                f"TH{th} {eid}: max_count ({limit.max_count}) and max_level "  # type: ignore[attr-defined]
-                f"({limit.max_level}) must either both be 0 or both be > 0"  # type: ignore[attr-defined]
+                f"TH{th} {eid}: max_count ({limit.max_count}) and max_level "
+                f"({limit.max_level}) must either both be 0 or both be > 0"
             )
-        if catalog is not None:
-            if eid not in catalog:
-                raise DataValidationError(f"TH{th}: unknown {singular} '{eid}'")
-            if limit.max_level > 0:  # type: ignore[attr-defined]
-                entity = catalog[eid]
-                levels = entity.levels  # type: ignore[attr-defined]
-                if limit.max_level > len(levels):  # type: ignore[attr-defined]
-                    raise DataValidationError(
-                        f"TH{th} {eid}: max_level {limit.max_level} exceeds defined levels "  # type: ignore[attr-defined]
-                        f"({len(levels)})"
-                    )
-                req_th = entity.get_level(limit.max_level).town_hall_required  # type: ignore[attr-defined]
-                if req_th > th:
-                    raise DataValidationError(
-                        f"TH{th} {eid}: max_level {limit.max_level} requires TH{req_th}"  # type: ignore[attr-defined]
-                    )
+        if catalog is None:
+            continue
+        if eid not in catalog:
+            raise DataValidationError(f"TH{th}: unknown {singular} '{eid}'")
+        if limit.max_level <= 0:
+            continue
+        entity = catalog[eid]
+        levels = entity.levels
+        if limit.max_level > len(levels):
+            raise DataValidationError(
+                f"TH{th} {eid}: max_level {limit.max_level} exceeds defined levels ({len(levels)})"
+            )
+        req_th = entity.get_level(limit.max_level).town_hall_required
+        if req_th > th:
+            raise DataValidationError(
+                f"TH{th} {eid}: max_level {limit.max_level} requires TH{req_th}"
+            )
+        if eid != "town_hall" and limit.max_level < len(levels):
+            next_req = entity.get_level(limit.max_level + 1).town_hall_required
+            if next_req <= th:
+                raise DataValidationError(
+                    f"TH{th} {eid}: max_level {limit.max_level} is too low; "
+                    f"level {limit.max_level + 1} only requires TH{next_req}"
+                )
 
 
 def validate_town_hall_limits(

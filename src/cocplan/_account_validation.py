@@ -213,13 +213,27 @@ def validate_account_profile(
 
     limits = gd.town_hall_limits[th]
 
-    # Buildings
+    # Buildings (plus optional multi-level Town Hall weapon for the current TH)
+    th_weapon = next(
+        (w for w in gd.buildings["town_hall"].weapons if w.town_hall_level == th),
+        None,
+    )
     for bid, levels in sorted(profile.buildings.items()):
         if bid in ("town_hall", "wall"):
             errors.append(
                 f"buildings[{bid!r}] must not appear in buildings "
                 f"(tracked separately via town_hall_level / walls)"
             )
+            continue
+        if th_weapon is not None and bid == th_weapon.id:
+            if len(levels) > 1:
+                errors.append(f"buildings[{bid!r}]: count {len(levels)} exceeds TH{th} limit of 1")
+            for idx, lvl in enumerate(levels):
+                if lvl > len(th_weapon.levels):
+                    errors.append(
+                        f"buildings[{bid!r}][{idx}]: level {lvl} exceeds TH{th} max level "
+                        f"{len(th_weapon.levels)}"
+                    )
             continue
         if bid not in gd.buildings:
             errors.append(f"buildings[{bid!r}]: unknown Home Village building ID")

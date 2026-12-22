@@ -110,10 +110,13 @@ def _level_build_time(lvl: LevelEntry) -> int:
 def _accepted_multipliers(snapshot: MenuSnapshot, config: MenuDecisionConfig) -> tuple[float, ...]:
     factors: list[float] = [1.0]
     if snapshot.event_discount is not None:
-        factors.append(float(snapshot.event_discount))
-    for mult in config.known_event_discounts:
-        if float(mult) not in factors:
-            factors.append(float(mult))
+        mult = round(1.0 - float(snapshot.event_discount), 10)
+        if mult not in factors:
+            factors.append(mult)
+    for disc in config.known_event_discounts:
+        mult = round(1.0 - float(disc), 10)
+        if mult not in factors:
+            factors.append(mult)
     return tuple(factors)
 
 

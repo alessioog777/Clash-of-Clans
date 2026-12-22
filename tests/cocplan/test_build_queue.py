@@ -338,7 +338,7 @@ def test_fallback_priority_order_and_cap_blocked_stall():
 
 
 def test_unknown_remaining_time_warns_and_busy_cli_flag_overrides(capsys):
-    # example_th12.json has archer_queen upgrading without remaining_s -> treated as free + warning
+    # example_th12.json has archer_queen upgrading without remaining_s -> treated as busy + warning
     profile = load_account_profile("example_th12.json")
     start_dt = datetime(2026, 12, 19, 16, 0)
     q_warn = build_queue(
@@ -348,7 +348,11 @@ def test_unknown_remaining_time_warns_and_busy_cli_flag_overrides(capsys):
         start=start_dt,
     )
     assert any("archer_queen" in w for w in q_warn.warnings)
-    assert all(v is None for v in q_warn.busy_until.values())
+    assert q_warn.busy_until["1"] is not None and q_warn.busy_until["1"] > start_dt
+    assert not any(
+        it.name == "archer_queen" and it.from_level == 49 and it.to_level == 50
+        for it in q_warn.items
+    )
     assert "Hinweise:" in format_queue_de(q_warn)
     assert json.loads(q_warn.to_json())["warnings"] == list(q_warn.warnings)
 

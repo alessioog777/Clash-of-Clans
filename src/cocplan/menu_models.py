@@ -88,8 +88,9 @@ class MenuSnapshot:
         free_builders: Number of currently idle builders.
         total_builders: Total number of builders in the village.
         town_hall_level: Current Town Hall level of the village.
-        event_discount: Active event price multiplier in ``(0, 1]`` (e.g.
-            ``0.5`` for a 50 % Hammer Jam discount), or ``None`` for normal prices.
+        event_discount: Active event discount fraction in ``[0, 1)`` (e.g.
+            ``0.5`` for 50 % off, ``0.2`` for 20 % off, ``0.0`` for normal prices),
+            or ``None`` if unspecified.
     """
 
     rows: Sequence[MenuRow]
@@ -150,10 +151,10 @@ class MenuSnapshot:
             )
         if self.event_discount is not None:
             if type(self.event_discount) not in (int, float) or not (
-                0.0 < float(self.event_discount) <= 1.0
+                0.0 <= float(self.event_discount) < 1.0
             ):
                 raise ValueError(
-                    f"MenuSnapshot.event_discount must be in (0.0, 1.0] or None, "
+                    f"MenuSnapshot.event_discount must be in [0.0, 1.0) or None, "
                     f"got {self.event_discount!r}"
                 )
 

@@ -22,8 +22,8 @@ __all__ = [
 QUEUE_SCHEMA_V1 = "cocplan.queue/1"
 QUEUE_SCHEMA_VERSION = "cocplan.queue/2"
 SUPPORTED_QUEUE_SCHEMAS: frozenset[str] = frozenset({QUEUE_SCHEMA_V1, QUEUE_SCHEMA_VERSION})
-QueueKind = Literal["building", "trap", "hero"]
-_VALID_KINDS: frozenset[str] = frozenset({"building", "trap", "hero"})
+QueueKind = Literal["building", "trap", "hero", "weapon"]
+_VALID_KINDS: frozenset[str] = frozenset({"building", "trap", "hero", "weapon"})
 
 
 def _fmt_iso_min(dt: datetime | None) -> str | None:

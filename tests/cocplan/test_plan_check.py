@@ -21,6 +21,51 @@ unit = "pekka"
 action = "deploy"
 points = [1]
 
+[[step]]
+unit = "barbarian_king"
+action = "deploy"
+points = [1]
+
+[[step]]
+unit = "archer_queen"
+action = "deploy"
+points = [1]
+
+[[step]]
+unit = "grand_warden"
+action = "deploy"
+points = [1]
+
+[[step]]
+unit = "minion_prince"
+action = "deploy"
+points = [1]
+
+[[step]]
+unit = "barbarian_king"
+action = "ability"
+at_s = 10
+
+[[step]]
+unit = "archer_queen"
+action = "ability"
+at_s = 10
+
+[[step]]
+unit = "grand_warden"
+action = "ability"
+at_s = 10
+
+[[step]]
+unit = "minion_prince"
+action = "ability"
+at_s = 10
+
+[[step]]
+action = "spells_left"
+points = [1]
+at_s = 20
+
 [[plan]]
 name = "dragons"
 when = ["dragon"]
@@ -255,8 +300,62 @@ def test_ability_before_deploy_is_flagged_as_error(tmp_path: Path):
 
 def test_real_repo_attack_plan_toml_is_checked_cleanly():
     report = check_plan_file(DEFAULT_ATTACK_PLAN_PATH, th=12)
-    assert report.ok is True
     assert "Angriffsplan-Prüfung (TH12" in format_plan_check_de(report)
-    dragons_plans = [p for p in report.plans if p.plan_name == "dragons"]
-    for dp in dragons_plans:
-        assert dp.ok is True
+    dragons = next(p for p in report.plans if p.plan_name == "dragons")
+    assert dragons.ok is True
+    # Live config/attack_plan.toml top-level 'pekka' plan is checked too and flags minion_prince.
+    pekka = next(p for p in report.plans if p.plan_name == "pekka")
+    assert pekka.ok is False
+    assert any(i.code == "missing_hero" and i.unit == "minion_prince" for i in pekka.issues)
+
+
+def test_non_meta_and_unnamed_default_plans_are_checked(tmp_path: Path):
+    # Top-level plan without `name` uses "default" (even if pekka appears) and checks heroes/steps.
+    plan_file = tmp_path / "custom.toml"
+    plan_file.write_text(
+        """
+edges = ["sw"]
+
+[[step]]
+unit = "pekka"
+action = "deploy"
+points = [1]
+
+[[plan]]
+name = "my_custom_hybrid"
+when = ["hog_rider"]
+
+  [[plan.step]]
+  unit = "hog_rider"
+  action = "deploy"
+  points = [1]
+
+  [[plan.step]]
+  unit = "barbarian_king"
+  action = "deploy"
+  points = [1]
+  at_s = 10
+
+  [[plan.step]]
+  unit = "barbarian_king"
+  action = "ability"
+  at_s = 5
+""",
+        encoding="utf-8",
+    )
+    report = check_plan_file(plan_file, th=12)
+    assert report.ok is False
+    names = [p.plan_name for p in report.plans]
+    assert names == ["default", "my_custom_hybrid"]
+
+    default_res = report.plans[0]
+    assert any(i.code == "archetype_not_th_meta" for i in default_res.issues)
+    assert any(i.code == "missing_hero" and i.unit == "minion_prince" for i in default_res.issues)
+    assert not any(i.code == "missing_troop" for i in default_res.issues)
+
+    custom_res = report.plans[1]
+    assert any(i.code == "archetype_not_th_meta" for i in custom_res.issues)
+    assert any(i.code == "unordered_step_time" for i in custom_res.issues)
+    assert any(i.code == "ability_before_deploy" for i in custom_res.issues)
+    assert any(i.code == "missing_hero" and i.unit == "archer_queen" for i in custom_res.issues)
+    assert any(i.code == "no_spells_in_plan" for i in custom_res.issues)

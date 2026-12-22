@@ -1,6 +1,7 @@
 """Strict loaders for validated Clash of Clans Home Village JSON game data."""
 
 import re
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -241,8 +242,7 @@ def _validate_unique_army_german_names(
             seen[key] = f"{kind}:{eid}"
 
 
-def load_game_data(data_dir: Path | None = None) -> GameData:
-    """Load and cross-validate all Home Village game data tables."""
+def _load_game_data_uncached(data_dir: Path | None) -> GameData:
     base_dir = DEFAULT_DATA_DIR if data_dir is None else data_dir
     buildings = load_buildings(base_dir)
     troops = load_troops(base_dir)
@@ -289,3 +289,15 @@ def load_game_data(data_dir: Path | None = None) -> GameData:
         hero_equipment=hero_equipment,
         army_meta=army_meta,
     )
+
+
+@lru_cache(maxsize=1)
+def _load_default_game_data() -> GameData:
+    return _load_game_data_uncached(None)
+
+
+def load_game_data(data_dir: Path | None = None) -> GameData:
+    """Load and cross-validate all Home Village game data tables (cached for default data)."""
+    if data_dir is None or data_dir.resolve() == DEFAULT_DATA_DIR.resolve():
+        return _load_default_game_data()
+    return _load_game_data_uncached(data_dir)

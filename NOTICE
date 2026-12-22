@@ -1,0 +1,25 @@
+NOTICE — Data Sources and Third-Party Licenses
+==============================================
+
+Game Data (src/cocdata/data/)
+-----------------------------
+Building, trap, hero, troop, spell, siege machine, pet, hero equipment,
+Town Hall limit, and Builder Base statistics are derived from the Clash of
+Clans Wiki on Fandom:
+
+- English Wiki: https://clashofclans.fandom.com/
+- German Wiki:  https://clashofclans.fandom.com/de/
+
+Content on the Clash of Clans Wiki (Fandom) is licensed under the Creative
+Commons Attribution-ShareAlike 3.0 Unported License (CC BY-SA 3.0):
+https://creativecommons.org/licenses/by-sa/3.0/
+
+Individual data files record their specific source URL (``source``) and fetch
+date (``fetched_at``).
+
+Trademarks
+----------
+Clash of Clans and related names are trademarks of Supercell Oy. This project
+is an independent, non-commercial personal automation and planning tool and is
+not affiliated with, endorsed, sponsored, or specifically approved by
+Supercell.

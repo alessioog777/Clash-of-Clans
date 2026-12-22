@@ -392,6 +392,7 @@ def advise(
         gd=gd,
         price_overrides=price_overrides,
         discount_factor=effective_discount,
+        hero_blocked=(heroes_in_upgrade >= 1),
     )
 
     army = choose_army(

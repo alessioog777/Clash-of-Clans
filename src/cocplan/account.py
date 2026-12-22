@@ -17,8 +17,8 @@ DEFAULT_PROFILE_DATA_DIR = Path(__file__).resolve().parent / "data"
 
 HeroStatus = Literal["ready", "upgrading"]
 VALID_HERO_STATUSES: frozenset[str] = frozenset({"ready", "upgrading"})
-InProgressKind = Literal["building", "trap", "hero"]
-VALID_IN_PROGRESS_KINDS: frozenset[str] = frozenset({"building", "trap", "hero"})
+InProgressKind = Literal["building", "trap", "hero", "weapon"]
+VALID_IN_PROGRESS_KINDS: frozenset[str] = frozenset({"building", "trap", "hero", "weapon"})
 HV_RESOURCES: tuple[str, ...] = ("gold", "elixir", "dark_elixir")
 BB_RESOURCES: tuple[str, ...] = ("builder_gold", "builder_elixir")
 

@@ -295,12 +295,19 @@ def build_resource_plan(
     *,
     price_overrides: Mapping[tuple[str, int], int] | None = None,
     discount_factor: float | None = None,
+    hero_blocked: bool = False,
 ) -> ResourcePlan:
     """Compute farming ETA for the next expensive upgrade and full-storage overflow advice."""
     next_exp: NextExpensiveUpgrade | None = None
+    block_heroes = hero_blocked or bool(profile.upgrading_heroes())
+    eta_pool = (
+        [u for u in unselected_candidates if u.entity_kind != "hero"]
+        if block_heroes
+        else list(unselected_candidates)
+    )
     target = next(
-        (u for u in unselected_candidates if u.cost > remaining_res.get(u.resource, 0)),
-        unselected_candidates[0] if unselected_candidates else None,
+        (u for u in eta_pool if u.cost > remaining_res.get(u.resource, 0)),
+        eta_pool[0] if eta_pool else None,
     )
     if target is not None:
         avail = remaining_res.get(target.resource, 0)
