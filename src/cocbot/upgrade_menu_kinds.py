@@ -121,8 +121,11 @@ WALL_ROUND_INPUTS = 4
 ROW_INPUTS = 5
 # After the purchase of a row the list jumps to its top (live 22.12.): the walls are paged
 # to again (``MenuTapper.more_pages``), each time with as many swipes as one read of the
-# list may take, at most MAX_RETURNS times in a call.
-RETURN_PAGES = 9
+# list may take (13 of PAGE_BUDGET 14), at most MAX_RETURNS times in a call. Pages that do not
+# move are swallowed swipes (live 22.12., run 93) or the list's end: after RETURN_STILLS in a
+# row it is the end.
+RETURN_PAGES = 13
+RETURN_STILLS = 4
 MAX_RETURNS = 3
 # The most wall rounds of one call (``walls_max_per_call`` is at most 50).
 MAX_WALL_ROUNDS = 60

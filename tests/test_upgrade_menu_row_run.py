@@ -63,6 +63,22 @@ def test_after_a_jump_to_the_top_the_cheapest_walls_are_paged_to_again(window_co
     assert_clean(game)
 
 
+@pytest.mark.parametrize("stuck", [(0, 1, 2, 3, 4), (1, 1)])
+def test_swallowed_swipes_on_the_way_back_do_not_end_the_call(window_config, stuck):
+    # A page shown once more for each swallowed swipe: five single ones, or two in a row.
+    class Swallowed(rg.RowGame):
+        def _to_top(self):
+            down = (rg.JUMP, *long.LONG[1:])
+            self.pages = tuple(p for i, p in enumerate(down) for _ in range(1 + stuck.count(i)))
+            self.page = 0
+
+    game = Swallowed(jump="any")
+    result = live_call(window_config, game, walls=3).run()
+    assert (result.status, result.reason) == (UpgradeStatus.DONE, "")
+    assert game.paid == [ONE] * 3 and result.walls == 3
+    assert_clean(game)
+
+
 def test_the_returns_of_one_call_are_limited(window_config):
     game = rg.RowGame(jump="any")
     result = live_call(window_config, game, walls=20).run()

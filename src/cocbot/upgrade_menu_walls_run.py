@@ -41,10 +41,9 @@ from dataclasses import dataclass, replace
 
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
-from cocbot.upgrade_menu_kinds import RETURN_PAGES
+from cocbot.upgrade_menu_kinds import RETURN_PAGES, RETURN_STILLS
 from cocbot.upgrade_menu_layout import RowKind
 from cocbot.upgrade_menu_listing import (
-    END_STILLS,
     MenuListing,
     full_rows,
     same_page,
@@ -264,7 +263,7 @@ class WallRounds(WallRows):
             if _holds(page, lowest):
                 return page
             stills = stills + 1 if same_page(before, page) else 0
-            if stills >= END_STILLS:
+            if stills >= RETURN_STILLS:
                 break
         return None
 

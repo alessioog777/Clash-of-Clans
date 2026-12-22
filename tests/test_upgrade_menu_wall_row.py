@@ -164,11 +164,22 @@ def test_the_composed_elixir_dialog_asks_elixir():
     assert row_dialog_problem(frame, total=rg.TOTAL, resource=GOLD) == "resource elixir not gold"
 
 
-def test_the_live_elixir_dialog_asks_its_total_in_elixir():
-    # 22.12., a row of 15 walls bought by hand (captures/en/more, 163602 e9).
-    frame = rg.dialog_frame(lw.crop("row_dlg_elixir75"))
-    assert row_dialog_problem(frame, total=7_500_000, resource=ELIXIR) == ""
-    assert row_dialog_problem(frame, total=7_500_000, resource=GOLD) == "resource elixir not gold"
+@pytest.mark.parametrize(
+    ("name", "total", "resource", "other"),
+    [
+        ("elixir75", 7_500_000, ELIXIR, GOLD),
+        # The "6" and the "9" were unread with digits scaled from other windows.
+        ("gold65", 6_500_000, GOLD, ELIXIR),
+        ("elixir975", 9_750_000, ELIXIR, GOLD),
+    ],
+)
+def test_the_live_dialogs_of_rows_bought_by_hand(name, total, resource, other):
+    # 22.12. (captures/en/more: 163602 e9, 163811 e12, 180344 g7).
+    frame = rg.dialog_frame(lw.crop(f"row_dlg_{name}"))
+    assert row_dialog_problem(frame, total=total, resource=resource) == ""
+    assert row_dialog_problem(frame, total=total, resource=other) == (
+        f"resource {resource} not {other}"
+    )
 
 
 def covered(x0, x1, y0, y1, colour=None):
