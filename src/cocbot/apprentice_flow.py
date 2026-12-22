@@ -13,7 +13,8 @@ From the plain village (or the open builder menu, or his open dialog):
 5. The popup "Speed up ...?" with the green "Confirm" (his face, no gem) on two looks at
    the same place: tap "Confirm", once. "Keep assigned until upgrade is complete." is
    never touched.
-6. Proven: his dialog shows "Job in progress" or "Time left:". Then his dialog's X, the
+6. Proven: his dialog shows "Job in progress" or "Time left:" (also straight after the
+   "Assign" when no popup comes: assigned, no Confirm sent). Then his dialog's X, the
    menu's X, and the plain village.
 
 Every input goes through ``_tap``: one per kind and call, inside the kind's band, never
@@ -158,6 +159,9 @@ class ApprenticeFlow:
     def _dialog_x(self, frame: Frame) -> Point | None:
         return found(frame, "dialog_x") if dialog_shown(frame) else None
 
+    def _proven(self, frame: Frame) -> bool:
+        return dialog_shown(frame) and working(frame)
+
     def _wait(self, shown: Callable[[Frame], bool]) -> Frame | None:
         """The first frame within ``wait_s`` on which ``shown`` holds."""
         deadline = self._clock() + self._wait_s
@@ -236,11 +240,17 @@ class ApprenticeFlow:
                 self._refuse("his dialog did not open", "apprentice_no_dialog")
         row = self._choose()
         self._tap("assign", row.button)
-        if self._wait(lambda f: confirm_button(f) is not None) is None:
+        shown = self._wait(lambda f: confirm_button(f) is not None or self._proven(f))
+        if shown is None:
             self._refuse("no Speed up popup with a green Confirm", "apprentice_no_popup")
+        assert shown is not None
+        if confirm_button(shown) is None:
+            # The Assign gave him the job at once (no popup): proven like a Confirm.
+            log.info(format_event("apprentice_assigned_without_popup", y=row.button.y))
+            return row.minutes or 0
         confirm = self._twice(confirm_button, "confirm")
         self._tap("confirm", confirm)
-        if self._wait(lambda f: dialog_shown(f) and working(f)) is None:
+        if self._wait(self._proven) is None:
             self._save(self._shot(), "apprentice_unproven")
             raise _Stop(Status.DANGER, "no job in progress after the Confirm")
         return row.minutes or 0

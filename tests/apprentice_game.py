@@ -17,10 +17,15 @@ player name is in any of them.
 ``ApprenticeGame`` serves the frame of its state and changes state on the taps the game
 would react to: the builder face opens the menu (``menu_game``'s frames), his face his
 dialog, "Assign" the popup, "Confirm" the job, each X closes its window.
+
+Faults on request: grey "Assign" buttons (``grey_assign``), a crop that lies elsewhere on
+every second screenshot (``wander``: the place in ``AT``), an "Assign" that gives him the
+job without a popup (``assign_direct``).
 """
 
 from dataclasses import dataclass, field
 
+import cv2
 import frames
 import menu_frames as mf
 import numpy as np
@@ -42,6 +47,8 @@ AT = {
 DIALOG_X = Point(1110, 57)
 POPUP_X = Point(900, 150)
 CONFIRM = Point(601, 565)
+# How far a wandering crop lies from its place.
+WANDER = Point(6, 4)
 # The rows of list_ready: the y of each "Assign" and the minutes of its timer.
 ROWS = ((310, 1074), (381, 735), (451, 384), (523, 341))
 
@@ -98,6 +105,9 @@ class ApprenticeGame:
     confirm_works: bool = True
     # A dry-run device: taps are logged, not sent (``device.sends_input``).
     dry_run: bool = False
+    grey_assign: bool = False
+    wander: str = ""
+    assign_direct: bool = False
     assigned_y: int | None = None
     actions: list[tuple] = field(default_factory=list)
     strays: list[Point] = field(default_factory=list)
@@ -114,9 +124,22 @@ class ApprenticeGame:
             return popup()
         return dialog(job=True)  # "working"
 
+    def _faulty(self, frame: Frame) -> Frame:
+        if self.grey_assign and self.state == "dialog":
+            area = ASSIGN_AREA.crop(frame)
+            grey = cv2.cvtColor(np.ascontiguousarray(area), cv2.COLOR_BGR2GRAY)
+            area[:] = cv2.cvtColor(grey, cv2.COLOR_GRAY2BGR)
+        shots = sum(1 for a in self.actions if a[0] == "screenshot")
+        shown = {"label": "menu", "popup_confirm": "popup"}
+        if self.wander and shots % 2 == 0 and self.state == shown[self.wander]:
+            name = f"label_{self.label}" if self.wander == "label" else self.wander
+            at = AT[self.wander]
+            frames.put(frame, crop(name), Point(at.x + WANDER.x, at.y + WANDER.y))
+        return frame
+
     def screenshot(self) -> Frame:
         self.actions.append(("screenshot",))
-        return self.frame()
+        return self._faulty(self.frame())
 
     def tap(self, point: Point) -> None:
         self.actions.append(("tap", point))
@@ -133,7 +156,10 @@ class ApprenticeGame:
             self.state = "dialog"
         elif state == "dialog" and not self.busy and _inside(point, ASSIGN_AREA):
             self.assigned_y = point.y
-            self.state = "popup" if self.popup_opens else state
+            if self.assign_direct:
+                self.state = "working"
+            else:
+                self.state = "popup" if self.popup_opens else state
         elif state == "popup" and _near(point, POPUP_X):
             self.state = "dialog"
         elif state == "popup" and _inside(point, AREAS["confirm"]):

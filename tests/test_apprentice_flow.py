@@ -5,6 +5,7 @@ import frames
 import pytest
 from fakes import FakeClock
 
+from cocbot import apprentice_flow as flow
 from cocbot.apprentice_flow import BANDS, ApprenticeFlow, Status, check_point
 from cocbot.apprentice_vision import GEM_BUTTON
 from cocbot.errors import UpgradeError
@@ -128,3 +129,65 @@ def test_a_point_outside_its_band_is_refused():
         check_point("assign", Point(700, 310))
     with pytest.raises(UpgradeError, match="no input kind"):
         check_point("upgrade", Point(1055, 310))
+
+
+def test_grey_assign_buttons_are_never_tapped():
+    game = ag.ApprenticeGame(grey_assign=True)
+    result, saved = call(game)
+    assert result.status is Status.REFUSED and saved == ["apprentice_rows"]
+    assert result.taps == ["menu_open", "face", "dialog_x", "menu_x"]
+    assert game.assigned_y is None and game.state == "home" and game.strays == []
+
+
+def test_a_face_that_moves_between_two_looks_is_not_tapped():
+    game = ag.ApprenticeGame(wander="label")
+    result, saved = call(game)
+    assert result.status is Status.REFUSED and saved == ["apprentice_face"]
+    assert result.taps == ["menu_open", "menu_x"]
+    assert game.state == "home" and game.strays == []
+
+
+def test_a_confirm_that_moves_between_two_looks_is_not_tapped():
+    game = ag.ApprenticeGame(wander="popup_confirm")
+    result, saved = call(game)
+    assert result.status is Status.REFUSED and saved == ["apprentice_confirm"]
+    assert result.taps == ["menu_open", "face", "assign", "popup_x", "dialog_x", "menu_x"]
+    assert game.state == "home" and game.strays == [] and no_gem(game)
+
+
+def test_an_assign_without_a_popup_that_gives_him_the_job_is_assigned():
+    game = ag.ApprenticeGame(assign_direct=True)
+    result, saved = call(game)
+    assert result.status is Status.ASSIGNED and result.minutes == 341, result.reason
+    assert result.taps == ["menu_open", "face", "assign", "dialog_x", "menu_x"]
+    assert game.state == "home" and saved == [] and no_gem(game)
+
+
+def _at_gem(real):
+    return lambda frame: None if real(frame) is None else GEM_PRICE
+
+
+@pytest.mark.parametrize(
+    ("name", "fake", "taps"),
+    [
+        ("available_face", lambda real: _at_gem(real), ["menu_open", "menu_x"]),
+        (
+            "assign_rows",
+            lambda real: lambda frame: [flow.AssignRow(GEM_PRICE, 5)] if real(frame) else [],
+            ["menu_open", "face", "dialog_x", "menu_x"],
+        ),
+        (
+            "confirm_button",
+            lambda real: _at_gem(real),
+            ["menu_open", "face", "assign", "popup_x", "dialog_x", "menu_x"],
+        ),
+    ],
+)
+def test_a_reader_that_points_at_the_gem_button_gets_no_tap(monkeypatch, name, fake, taps):
+    monkeypatch.setattr(flow, name, fake(getattr(flow, name)))
+    game = ag.ApprenticeGame()
+    result, _ = call(game)
+    assert result.status is Status.REFUSED and "gem button" in result.reason
+    assert result.taps == taps
+    assert no_gem(game) and GEM_PRICE not in game.taps and game.strays == []
+    assert game.state == "home"

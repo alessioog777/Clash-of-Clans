@@ -1,5 +1,6 @@
 """The apprentice in ``cocbot run``, its config section and ``cocbot apprentice --read``."""
 
+import contextlib
 import logging
 import shutil
 import tomllib
@@ -15,7 +16,7 @@ from cocbot.apprentice_config import ApprenticeConfig
 from cocbot.apprentice_flow import ApprenticeResult, Status
 from cocbot.apprentice_run import ApprenticeRoutine, chain, make_apprentice_routine
 from cocbot.config import parse_config
-from cocbot.errors import ConfigError
+from cocbot.errors import ConfigError, ScreenshotError
 from cocbot.state import GameState, Screen
 from cocbot.supervisor import TickContext
 from cocbot.vision import Classification, ScreenClassifier
@@ -87,6 +88,23 @@ def test_a_refusal_backs_off_and_a_skip_retries_soon():
     assert appr.next_at == 10.0 + 7200
     appr.handle(tick(10.0 + 7200))
     assert appr.next_at == 10.0 + 7200 + 60 and len(calls) == 2
+
+
+def test_an_error_out_of_the_call_backs_off():
+    calls = []
+
+    def start(device):
+        calls.append(device)
+        raise ScreenshotError("no frame")
+
+    appr = ApprenticeRoutine(CFG, 3.0, start)
+    for now in (10.0, 11.0, 12.0, 10.0 + 7199):
+        with contextlib.suppress(ScreenshotError):
+            appr.handle(tick(now))
+    assert len(calls) == 1 and appr.next_at == 10.0 + 7200
+    with pytest.raises(ScreenshotError):
+        appr.handle(tick(10.0 + 7200))
+    assert len(calls) == 2 and appr.next_at == 10.0 + 2 * 7200
 
 
 def test_the_routine_waits_away_from_the_village():

@@ -5,7 +5,8 @@ wraps them inside: upgrade, army) first, then one ``ApprenticeFlow`` call when o
 the village has been on screen for ``village.settle_s``, no collect tap was sent in this
 tick, and the next look is due. After a call the next look is due ``interval_s`` later
 (assigned, not ready), ``backoff_s`` later (refused), ``SKIP_S`` later (skipped: nothing
-was sent). A "Confirm" sent but not proven (``DANGER``) ends the routine for the run.
+was sent); an error out of the call backs off like a refusal. A "Confirm" sent but not
+proven (``DANGER``) ends the routine for the run.
 """
 
 import logging
@@ -106,6 +107,10 @@ class ApprenticeRoutine:
     def handle(self, ctx: TickContext) -> None:
         if self.not_now(ctx) is not None:
             return
+        # Backed off before the call: an error that escapes it (a screenshot, an input,
+        # a locked session) waits ``backoff_s`` like a refusal instead of a new call on
+        # every tick.
+        self.next_at = ctx.now + self._cfg.backoff_s
         result = self._start(ctx.device)
         self.results.append(result)
         delays = {
