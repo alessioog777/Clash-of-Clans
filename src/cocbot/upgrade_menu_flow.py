@@ -68,6 +68,10 @@ PAGE_SETTLE_S = KEY_INTERVAL_S
 # swipes: three calls read their end on page 10 of 10, the fourth ended before it (run 93).
 # As many pages at most are looked at on the way back.
 PAGE_BUDGET = 14
+# Reads more of a page that does not join the ones before it (GAP), before the list is given
+# up: a light passing over one row leaves it unread for a moment, and the call would wait 15
+# minutes for the next one (live 22.12., run 94: the seven calls before read the same list).
+GAP_LOOKS = 3
 # The wait before a swipe back that left the list where it was is sent once more (live
 # 21.12., run 54: it panned the village behind the panel instead; no cause was found).
 BACK_RETRY_S = 2.0
@@ -328,8 +332,18 @@ class MenuUpgrade(WallRounds, FreePlacement, MenuFinish):
         pages: list[tuple[MenuRow, ...]] = []
         listing = union_pages(pages)
         for number in range(PAGE_BUDGET):
+            before = self._looks[-1:]
             pages.append(self._page().rows)
             listing = union_pages(pages)
+            for _ in range(GAP_LOOKS):
+                if listing.reason != GAP:
+                    break
+                self._sleep(PAGE_SETTLE_S)
+                pages[-1] = self._page().rows
+                listing = union_pages(pages)
+            if listing.reason == GAP and self._capture is not None:
+                for _, frame in before + self._looks[-1:]:
+                    self._capture(frame, "menu_gap")
             if listing.complete or listing.reason == GAP or number == PAGE_BUDGET - 1:
                 break
             if self.tapper.remaining("menu_page") <= 0:
