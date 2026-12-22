@@ -21,6 +21,7 @@ import pytest
 from test_upgrade_menu_flow import captures, flow
 from test_upgrade_menu_walls_first import chooser, entries, row_of, village, walls_config
 
+from cocbot.upgrade_menu_vision import RowKind, read_page
 from cocbot.upgrade_menu_wall import read_wall_bar
 from cocbot.upgrade_menu_wall_flow import BUTTON_TRIES, settled_check
 from cocbot.upgrade_result import UpgradeStatus
@@ -193,3 +194,16 @@ def test_a_later_wall_whose_dialog_fails_its_check_stays_an_abort(window_config)
     upgrade, status, why = run_walls(config, game, budget=3)
     assert status is UpgradeStatus.ABORTED and why.startswith("dialog check")
     assert upgrade._walls_bought == 2 and game.taps[-1] == lw.BARE_ELIXIR
+
+
+def test_the_live_bar_of_wall_x_87_passes_every_check():
+    # 22.12., runs 90 to 92: the gold price was unread, and the gap of 8 px below the
+    # selected row (a Crafting Station follows) made it a box too high for a row.
+    frame = lw.panel("live_sel87")
+    lw.frames.put(frame, lw.crop("live_bar87"), lw.BAR_AT)
+    page = read_page(frame)
+    (row,) = [row for row in page.rows if row.selected]
+    assert (row.kind, row.count, row.badge, row.price) == (RowKind.WALL, 87, 11, 250_000)
+    for pay in ("gold", "elixir"):
+        check = settled_check(row, pay)
+        assert (check(frame), check(frame)) == ("", "")

@@ -215,7 +215,9 @@ def row_boxes(frame: Frame) -> list[RowBox]:
                 boxes.append(RowBox(top, below[0], True))
                 boxes.append(RowBox(below[1], bottom, partial=at_bottom))
                 continue
-            if bottom - white[-1] < WHITE_LINE_DEPTH and white[-1] - top > MIN_SPAN:
+            # What is left below its lower edge is the gap to the next row, too low for a row
+            # of its own (8 px above a Crafting Station, live 22.12., "Wall x 87").
+            if bottom - white[-1] < MIN_SPAN and white[-1] - top > MIN_SPAN:
                 bottom = white[-1]
         boxes.append(RowBox(top, bottom, selected, partial=at_top or at_bottom))
     return sorted(boxes, key=lambda box: box.top)
