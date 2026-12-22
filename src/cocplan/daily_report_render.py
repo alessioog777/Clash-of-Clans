@@ -156,6 +156,27 @@ def format_daily_report_de(report: DailyReport, *, title: str | None = None) -> 
         f"(Wartezeit {_fmt_runtime(ws.farm_backoff_wait_seconds)})"
     )
 
+    lines.extend(["", f"--- Spiel-Neustarts ({len(report.game_restarts)}) ---"])
+    if not report.game_restarts:
+        lines.append("  Keine Spiel-Neustarts (game_restart).")
+    else:
+        for gr in report.game_restarts:
+            ts_txt = gr.timestamp.strftime("%H:%M:%S") if gr.timestamp else "--:--:--"
+            extra_parts = [p for p in (gr.screen and f"screen={gr.screen}", gr.restarts) if p]
+            extra_txt = f" ({', '.join(extra_parts)})" if extra_parts else ""
+            lines.append(f"  - [{ts_txt}] {gr.why}{extra_txt}")
+
+    lines.extend(["", "--- Magische Gegenstände ---"])
+    if not report.magic_items:
+        lines.append("  Keine magischen Gegenstände erfasst.")
+    else:
+        for mi in report.magic_items:
+            other_txt = f" | {mi.other} sonstige" if mi.other else ""
+            lines.append(
+                f"  - {mi.item}: {mi.used} benutzt | {mi.unknown} unklar | "
+                f"{mi.nothing} nichts zu tun{other_txt}"
+            )
+
     lines.extend(["", "--- Wartegründe ---"])
     if not report.wait_reasons:
         lines.append("  Keine Wartezeiten erfasst.")

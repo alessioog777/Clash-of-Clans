@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 from cocplan._cli_subcommands import (
+    handle_heroes,
     handle_meta,
     handle_queue,
     handle_walls,
@@ -312,6 +313,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "walls":
         return handle_walls(args, parse_res_fn=_parse_resource_spec)
+
+    if args.command == "heroes":
+        return handle_heroes(args, load_profile_fn=_load_profile_or_menu)
 
     return 1
 

@@ -10,6 +10,7 @@ from typing import Any
 from cocplan.account import AccountProfile, load_account_profile, resolve_profile_path
 from cocplan.build_queue import build_queue, format_queue_de
 from cocplan.daily_report import report_from_logs
+from cocplan.heroes import format_hero_lineup_de, plan_hero_lineup
 from cocplan.meta import (
     compare_meta_research,
     format_meta_de,
@@ -27,6 +28,7 @@ from cocplan.walls import (
 
 __all__ = [
     "MISSING_LOOT_MSG",
+    "handle_heroes",
     "handle_meta",
     "handle_queue",
     "handle_walls",
@@ -165,6 +167,41 @@ def register_extra_subcommands(sub: Any) -> None:
         help="Maschinenlesbare JSON-Ausgabe (Schema cocplan.walls/1)",
     )
 
+    h = sub.add_parser("heroes", help="Helden-Aufstellung & Ersatz bei laufendem Ausbau")
+    h.add_argument("--th", type=int, default=12, help="Rathaus-Level (Standard: 12)")
+    h.add_argument(
+        "--archetype",
+        default="dragons",
+        help="Armee-Archetyp (z. B. dragons, zap_dragons, hydra, root_riders, hybrid)",
+    )
+    h.add_argument(
+        "--busy",
+        action="append",
+        default=[],
+        help="Held im Ausbau (kommagetrennt oder mehrfach, z. B. --busy barbarian_king)",
+    )
+    h.add_argument(
+        "--levels",
+        default=None,
+        help="Optionale Helden-Level als 'barbarian_king=41,archer_queen=49'",
+    )
+    h.add_argument(
+        "--profile",
+        default=None,
+        help="Optionales Profil/Menü-Scan (liest TH, busy-Helden und Level)",
+    )
+    h.add_argument(
+        "--base-profile",
+        default=None,
+        help="Optionales Basis-Profil für merge_profile bei Menü-Scan-Eingabe",
+    )
+    h.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Maschinenlesbare JSON-Ausgabe (Schema cocplan.heroes/1)",
+    )
+
 
 def handle_queue(
     args: argparse.Namespace,
@@ -268,4 +305,46 @@ def handle_walls(
         share=args.share,
     )
     print(plan.to_json() if args.as_json else format_walls_de(plan))
+    return 0
+
+
+def _parse_hero_levels(spec: str | None) -> dict[str, int]:
+    if spec is None or not spec.strip():
+        return {}
+    out: dict[str, int] = {}
+    for raw_part in spec.split(","):
+        part = raw_part.strip()
+        if not part:
+            continue
+        if "=" not in part:
+            raise ValueError(f"--levels erwartet 'hero=level', erhalten {part!r}")
+        hid, lvl_s = part.split("=", 1)
+        out[hid.strip().lower()] = int(lvl_s.strip())
+    return out
+
+
+def handle_heroes(
+    args: argparse.Namespace,
+    *,
+    load_profile_fn: Callable[[str, str | None], AccountProfile],
+) -> int:
+    """Execute ``python -m cocplan heroes``."""
+    available: dict[str, bool] = {}
+    levels: dict[str, int] = {}
+    th = args.th
+    if args.profile is not None:
+        prof = load_profile_fn(args.profile, args.base_profile)
+        th = prof.town_hall_level
+        for hid, hstate in prof.heroes.items():
+            available[hid] = hstate.status == "ready"
+            levels[hid] = hstate.level
+    for raw_busy in args.busy or ():
+        for part in raw_busy.split(","):
+            name = part.strip().lower().replace(" ", "_")
+            if name:
+                available[name] = False
+    levels.update(_parse_hero_levels(args.levels))
+
+    plan = plan_hero_lineup(args.archetype, th, available=available, levels=levels)
+    print(plan.to_json() if args.as_json else format_hero_lineup_de(plan))
     return 0
