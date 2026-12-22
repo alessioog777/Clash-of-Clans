@@ -223,11 +223,12 @@ def _cmd_run(
     extra: dict[str, object] = {} if upgrade is None else {"upgrade": upgrade}
     if args.army:
         extra["army"] = make_army_routine(config, classifier, sleep=sleep, clock=clock).wrap
-    if upgrade is not None and upgrade.menu is not None:
-        # The builder menu is on: a menu, placement or popup it left open is closed.
-        extra["closers"] = StrayCloser(classifier, clock).handlers()
     # Lab research (--research, [research] enabled) runs inside the farm's wrapper.
-    farm = research_village_wrap(args, config, classifier, farm, sleep, clock)
+    wrapped = research_village_wrap(args, config, classifier, farm, sleep, clock)
+    if (upgrade is not None and upgrade.menu is not None) or wrapped is not farm:
+        # The builder menu or research is on: a menu, placement or popup left open is closed.
+        extra["closers"] = StrayCloser(classifier, clock).handlers()
+    farm = wrapped
     registry = build_registry(config, classifier, sleep=sleep, farm=farm, **extra)
     session = session_factory()
     if args.dry_run:

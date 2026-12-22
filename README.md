@@ -486,7 +486,8 @@ at all: the screen is dumped and saved, `dry_run` or `aborted`. Home goes throug
 on any other screen after the row tap no input is sent and the supervisor takes over.
 `cocbot run --research` runs it inside farming when `enabled`; a busy lab or nothing to
 research waits `retry_s`, a dry run or any other end stops research for the run
-(`research_stopped`). `cocbot research --read IMAGE...` prints what a frame's lab tab
+(`research_stopped`); with research on, `cocbot run` also registers the stray closers, so a
+builder menu research left open is closed even without `--upgrade`. `cocbot research --read IMAGE...` prints what a frame's lab tab
 shows. Only 8 units have name masks so far (bowler, earthquake_spell, golem, hog_rider,
 lava_hound, lightning_spell, minion, witch); other rows stay unknown and are never tapped.
 Log events: `research_call`, `research_wait`, `lab_tap`, `lab_swipe`, `lab_would_tap`, `lab_tap_withheld`,
