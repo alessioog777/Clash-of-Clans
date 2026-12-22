@@ -1,7 +1,7 @@
 """Data models and complete known-event catalog for cocbot daily log reports."""
 
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -31,108 +31,33 @@ DEFAULT_HANG_THRESHOLD_SECONDS = 15 * 60
 DEFAULT_LOG_PATH = Path("logs/cocbot.log")
 RESOURCES: tuple[str, str, str] = ("gold", "elixir", "dark_elixir")
 
-# Complete catalog of known cocbot log events (live logs + menu events + open bot PRs).
+# Complete catalog of known cocbot log events (live logs + menu/items/army events + bot PRs).
 KNOWN_EVENTS: frozenset[str] = frozenset(
-    {
-        "army_end",
-        "army_heroes",
-        "army_wait",
-        "attack_bar",
-        "attack_commit",
-        "attack_end",
-        "attack_next_edge",
-        "attack_no_effect",
-        "attack_plan_chosen",
-        "attack_plan_stopped",
-        "attack_point_blocked",
-        "attack_result",
-        "attack_start",
-        "attack_step_ended",
-        "attack_step_skipped",
-        "attack_tap",
-        "attack_tap_withheld",
-        "attack_waiting",
-        "attack_zoom_view",
-        "attack_zoomed_out",
-        "collect_pass",
-        "collect_tap",
-        "counters_reset",
-        "dialog_tap",
-        "dry_tap",
-        "dry_wheel",
-        "escalation",
-        "farm_attack",
-        "farm_attack_end",
-        "farm_backoff",
-        "farm_home",
-        "farm_stopped",
-        "farm_wait",
-        "game_restart",
-        "hud_zoom_out",
-        "items_dump",
-        "items_log",
-        "items_result",
-        "items_rule",
-        "items_stopped",
-        "items_tap",
-        "items_would_use",
-        "menu_back_retry",
-        "menu_call",
-        "menu_confirmed",
-        "menu_decision",
-        "menu_end",
-        "menu_listing",
-        "menu_page_refused",
-        "menu_paid",
-        "menu_stopped",
-        "menu_swipe",
-        "menu_tap",
-        "menu_wait",
-        "recovered",
-        "resources",
-        "routine_interrupted",
-        "scout_end",
-        "scout_enemy",
-        "scout_start",
-        "scout_tap",
-        "scout_tap_ignored",
-        "scout_would_tap",
-        "screen",
-        "session_locked",
-        "session_unlocked",
-        "start",
-        "stop",
-        "system_dialog",
-        "unknown_check_disabled",
-        "unknown_dump",
-        "upgrade_bar_button",
-        "upgrade_call",
-        "upgrade_capture",
-        "upgrade_confirm_icon_missing",
-        "upgrade_decision",
-        "upgrade_deselect_skipped",
-        "upgrade_end",
-        "upgrade_idle_backoff",
-        "upgrade_maxed_backoff",
-        "upgrade_no_button",
-        "upgrade_paid",
-        "upgrade_stopped",
-        "upgrade_stuck",
-        "upgrade_tap",
-        "upgrade_tap_withheld",
-        "upgrade_view_kept",
-        "upgrade_wait",
-        "upgrade_wall_level",
-        "upgrade_wall_maxed",
-        "upgrade_wheel",
-        "upgrade_would_tap",
-        "upgrade_would_wheel",
-        "upgrade_zoomed_out",
-        "window_minimized",
-        "window_restored",
-        "window_stays_minimized",
-        "window_unminimized",
-    }
+    (
+        "army_end army_hero_upgrading army_heroes army_saved army_selected army_start "
+        "army_tap army_wait army_would_tap attack_bar attack_commit attack_end "
+        "attack_next_edge attack_no_effect attack_plan_chosen attack_plan_stopped "
+        "attack_point_blocked attack_result attack_speed attack_speed_frames "
+        "attack_start attack_step_ended attack_step_skipped attack_tap "
+        "attack_tap_withheld attack_waiting attack_zoom_view attack_zoomed_out "
+        "collect_pass collect_tap counters_reset dialog_tap dry_tap dry_wheel "
+        "escalation farm_attack farm_attack_end farm_backoff farm_home farm_stopped "
+        "farm_wait game_restart hud_zoom_out items_confirm items_dump items_log "
+        "items_result items_rule items_stopped items_tap items_treat items_wait "
+        "items_would_use menu_back_retry menu_backoff menu_call menu_confirmed "
+        "menu_decision menu_end menu_frames menu_listing menu_page_refused menu_paid "
+        "menu_row_missed menu_stopped menu_swipe menu_tap menu_wait recovered "
+        "resources routine_interrupted scout_end scout_enemy scout_start scout_tap "
+        "scout_tap_ignored scout_would_tap screen session_locked session_unlocked "
+        "start stop system_dialog unknown_check_disabled unknown_dump "
+        "upgrade_bar_button upgrade_call upgrade_capture upgrade_confirm_icon_missing "
+        "upgrade_decision upgrade_deselect_skipped upgrade_end upgrade_idle_backoff "
+        "upgrade_maxed_backoff upgrade_no_button upgrade_paid upgrade_stopped "
+        "upgrade_stuck upgrade_tap upgrade_tap_withheld upgrade_view_kept "
+        "upgrade_wait upgrade_wall_level upgrade_wall_maxed upgrade_wheel "
+        "upgrade_would_tap upgrade_would_wheel upgrade_zoomed_out window_minimized "
+        "window_restored window_stays_minimized window_unminimized"
+    ).split()
 )
 
 
@@ -315,6 +240,7 @@ class MagicItemStats:
     unknown: int
     nothing: int
     other: int = 0
+    other_statuses: dict[str, int] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -323,6 +249,7 @@ class MagicItemStats:
             "unknown": self.unknown,
             "nothing": self.nothing,
             "other": self.other,
+            "other_statuses": dict(self.other_statuses),
         }
 
 
@@ -357,11 +284,13 @@ class UpgradeSummary:
     menu_spent: dict[str, int]
     total_spent: dict[str, int]
     purchases: tuple[PurchaseRecord, ...] = ()
+    wall_skip_reasons: dict[str, int] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "wall_done": self.wall_done,
             "wall_skipped": self.wall_skipped,
+            "wall_skip_reasons": dict(self.wall_skip_reasons),
             "wall_spent": dict(self.wall_spent),
             "menu_done": self.menu_done,
             "menu_spent": dict(self.menu_spent),

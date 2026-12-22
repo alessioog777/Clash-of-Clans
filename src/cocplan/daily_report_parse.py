@@ -385,6 +385,9 @@ def analyze_log_entries(
             menu_spent=pst.menu_spent,
             total_spent={r: pst.wall_spent[r] + pst.menu_spent[r] for r in RESOURCES},
             purchases=tuple(pst.purchases),
+            wall_skip_reasons=dict(
+                sorted(pst.wall_skip_reasons.items(), key=lambda kv: (-kv[1], kv[0]))
+            ),
         ),
         collect_passes=collect_passes,
         collect_taps=collect_taps,

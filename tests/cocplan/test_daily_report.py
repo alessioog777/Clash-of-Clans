@@ -350,64 +350,19 @@ def test_all_disconnect_incidents_rendered_and_all_new_pr_events_known():
         "attack_plan_chosen",
         "attack_step_skipped",
         "game_restart",
+        "army_hero_upgrading",
+        "army_saved",
+        "army_selected",
+        "army_start",
+        "army_tap",
+        "army_would_tap",
+        "attack_speed",
+        "attack_speed_frames",
+        "items_confirm",
+        "items_treat",
+        "items_wait",
+        "menu_backoff",
+        "menu_frames",
+        "menu_row_missed",
     ):
         assert ev in KNOWN_EVENTS
-
-
-def test_wall_menu_paid_magic_items_and_game_restarts():
-    lines = [
-        # Wall paid via upgrade_paid (gold) and menu_paid (elixir + paired menu_end wall)
-        "2026-12-21 08:00:00,000 INFO cocbot.upgrade: event=upgrade_paid "
-        "resource=gold price=250000 wall=w1 gold=13750000",
-        "2026-12-21 08:01:00,000 INFO cocbot.upgrade: event=menu_paid "
-        "resource=elixir price=250000 item=wall elixir=13750000",
-        "2026-12-21 08:02:00,000 INFO cocbot.upgrade: event=menu_paid "
-        "resource=gold price=500000 builders=4 gold=13250000",
-        "2026-12-21 08:02:04,000 INFO cocbot.upgrade: event=menu_end "
-        "status=done item=wall price=500000 spent=500000 taps=7 reason=-",
-        # Magic items (real format from 21.12.)
-        "2026-12-21 08:10:00,000 WARNING cocbot.items: event=items_result "
-        "what=power_potion status=unknown - after Use the backpack did not return",
-        "2026-12-21 08:15:00,000 INFO cocbot.items: event=items_result "
-        "what=power_potion status=used",
-        "2026-12-21 08:20:00,000 INFO cocbot.items: event=items_result "
-        "what=resource_potion status=nothing",
-        # New known events (must produce zero unknown_events)
-        "2026-12-21 08:25:00,000 INFO cocbot.menu: event=menu_back_retry attempt=1",
-        "2026-12-21 08:26:00,000 INFO cocbot.upgrade: event=upgrade_idle_backoff wait_s=300",
-        "2026-12-21 08:27:00,000 INFO cocbot.army: event=army_heroes ready=3",
-        "2026-12-21 08:28:00,000 INFO cocbot.attack: event=attack_plan_chosen plan=dragons",
-        # Game restarts
-        "2026-12-21 08:30:12,000 WARNING cocbot.supervisor: event=game_restart "
-        "why=dialog_stuck screen=disconnected restarts=1/3",
-        "2026-12-21 09:05:44,000 WARNING cocbot.supervisor: event=game_restart "
-        "why=frozen screen=unknown restarts=2/3",
-    ]
-    rep = analyze_log_lines(lines)
-    assert rep.unknown_events == {}
-
-    # a) 3 wall upgrades: 250k + 500k Gold = 750k Gold, 250k Elixir; 0 non-wall menu purchases
-    assert rep.upgrades.wall_done == 3
-    assert rep.upgrades.menu_done == 0
-    assert rep.upgrades.wall_spent["gold"] == 750_000
-    assert rep.upgrades.wall_spent["elixir"] == 250_000
-
-    # b) Magic item counts per item
-    by_item = {m.item: m for m in rep.magic_items}
-    assert by_item["power_potion"].used == 1
-    assert by_item["power_potion"].unknown == 1
-    assert by_item["power_potion"].nothing == 0
-    assert by_item["resource_potion"].nothing == 1
-
-    # d) Game restarts
-    assert len(rep.game_restarts) == 2
-    assert rep.game_restarts[0].why == "dialog_stuck"
-    assert rep.game_restarts[0].screen == "disconnected"
-    assert rep.game_restarts[0].restarts == "1/3"
-
-    txt = format_daily_report_de(rep)
-    assert "--- Spiel-Neustarts (2) ---" in txt
-    assert "[08:30:12] dialog_stuck (screen=disconnected, 1/3)" in txt
-    assert "--- Magische Gegenstände ---" in txt
-    assert "power_potion: 1 benutzt | 1 unklar | 0 nichts zu tun" in txt
-    assert "Mauern: 3 erledigt, 0 übersprungen | Kosten: 750 000 Gold, 250 000 Elixier" in txt

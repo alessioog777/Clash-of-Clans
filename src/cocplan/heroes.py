@@ -1,4 +1,4 @@
-"""Hero battle lineup and substitute selection per Town Hall and attack archetype."""
+"""Hero battle lineup, in-place substitution, and real plan-step roles from attack_plan.toml."""
 
 import json
 import tomllib
@@ -10,6 +10,12 @@ from typing import Any
 
 from cocdata import GameData, display_name, load_game_data
 from cocplan.meta import DEFAULT_META_TOML
+from cocplan.plan_check import (
+    DEFAULT_ATTACK_PLAN_PATH,
+    ParsedAttackPlan,
+    PlanStep,
+    load_attack_plans,
+)
 
 __all__ = [
     "FALLBACK_HERO_SLOTS",
@@ -40,132 +46,6 @@ FALLBACK_HERO_SLOTS: dict[int, tuple[int, bool]] = {
     17: (4, False),
     18: (4, False),
     19: (4, False),
-}
-
-# Attack-plan step & ability guidance per hero (with optional archetype overrides).
-_DEFAULT_HERO_ROLES: dict[str, tuple[str, str, str]] = {
-    "barbarian_king": (
-        "funnel_edge",
-        "ability_at_18s",
-        "Funnel outer corner and tank edge defenses",
-    ),
-    "archer_queen": (
-        "funnel_edge",
-        "ability_at_12s",
-        "Funnel corner / snipe Air Defense with Giant Arrow",
-    ),
-    "grand_warden": (
-        "deploy_with_main",
-        "ability_at_22s",
-        "Follow main army and trigger Eternal Tome into core",
-    ),
-    "minion_prince": (
-        "deploy_with_main",
-        "ability_at_25s",
-        "Air support behind main push, Dark Orb into core",
-    ),
-    "royal_champion": (
-        "flank_cleanup",
-        "ability_at_35s",
-        "Flank backend defenses after core push starts",
-    ),
-    "dragon_duke": (
-        "deploy_with_main",
-        "ability_at_24s",
-        "Frontline air tanking alongside main push",
-    ),
-}
-
-_ARCHETYPE_ROLE_OVERRIDES: dict[str, dict[str, tuple[str, str, str]]] = {
-    "dragons": {
-        "grand_warden": (
-            "deploy_with_dragons",
-            "ability_at_22s",
-            "Air mode behind dragons, trigger Eternal Tome over core",
-        ),
-        "minion_prince": (
-            "deploy_with_dragons",
-            "ability_at_25s",
-            "Air push with dragons, trigger Dark Orb across core",
-        ),
-        "dragon_duke": (
-            "deploy_with_dragons",
-            "ability_at_24s",
-            "Lead air push alongside dragons",
-        ),
-        "archer_queen": (
-            "funnel_edge",
-            "ability_at_12s",
-            "Funnel edge / Giant Arrow across Air Defenses (replaces King on edge)",
-        ),
-    },
-    "zap_dragons": {
-        "grand_warden": (
-            "deploy_with_dragons",
-            "ability_at_22s",
-            "Air mode behind dragons, trigger Eternal Tome over core",
-        ),
-        "minion_prince": (
-            "deploy_with_dragons",
-            "ability_at_25s",
-            "Air push with dragons, trigger Dark Orb across core",
-        ),
-        "archer_queen": (
-            "funnel_edge",
-            "ability_at_12s",
-            "Funnel edge / Giant Arrow across Air Defenses (replaces King on edge)",
-        ),
-    },
-    "hydra": {
-        "grand_warden": (
-            "deploy_with_dragons",
-            "ability_at_16s",
-            "Air mode with Dragons, Dragon Riders, and Battle Blimp under Tome",
-        ),
-        "minion_prince": (
-            "deploy_with_dragons",
-            "ability_at_24s",
-            "Air support with Hydra push",
-        ),
-    },
-    "hybrid": {
-        "archer_queen": (
-            "queen_charge",
-            "ability_on_low_hp",
-            "Lead Queen Charge with Healers to create pathing",
-        ),
-        "grand_warden": (
-            "deploy_with_hybrid",
-            "ability_at_24s",
-            "Ground mode with Miners & Hog Riders through core",
-        ),
-    },
-    "root_riders": {
-        "grand_warden": (
-            "deploy_with_root_riders",
-            "ability_at_20s",
-            "Ground mode with Root Riders & Valkyries into core",
-        ),
-    },
-    "pekka": {
-        "grand_warden": (
-            "deploy_with_pekka",
-            "ability_at_22s",
-            "Ground mode with P.E.K.K.A smash into core",
-        ),
-    },
-    "lavaloon": {
-        "grand_warden": (
-            "deploy_with_balloons",
-            "ability_at_20s",
-            "Air mode behind Lava Hounds & Balloons into core",
-        ),
-        "minion_prince": (
-            "deploy_with_balloons",
-            "ability_at_24s",
-            "Air support behind Balloons",
-        ),
-    },
 }
 
 
@@ -210,18 +90,29 @@ def hero_slots_for_th(town_hall: int, game_data: GameData | None = None) -> tupl
     return 0, False
 
 
+def _find_plan_for_archetype(
+    plans: Mapping[str, ParsedAttackPlan],
+    arch_key: str,
+) -> ParsedAttackPlan | None:
+    if arch_key in plans:
+        return plans[arch_key]
+    if arch_key == "zap_dragons" and "dragons" in plans:
+        return plans["dragons"]
+    if arch_key == "dragons" and "zap_dragons" in plans:
+        return plans["zap_dragons"]
+    return None
+
+
 @dataclass(frozen=True, slots=True)
 class HeroAssignment:
-    """One hero selected for the battle lineup with its attack-plan role."""
+    """One hero in the battle lineup with its real steps from ``config/attack_plan.toml``."""
 
     hero_id: str
     slot: int
     is_substitute: bool
     replaced_hero: str | None
     level: int | None
-    plan_step: str
-    ability_hint: str
-    role_note: str
+    steps: tuple[PlanStep, ...]
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -230,15 +121,15 @@ class HeroAssignment:
             "is_substitute": self.is_substitute,
             "replaced_hero": self.replaced_hero,
             "level": self.level,
-            "plan_step": self.plan_step,
-            "ability_hint": self.ability_hint,
-            "role_note": self.role_note,
+            "steps": [
+                {"action": s.action, "points": list(s.points), "at_s": s.at_s} for s in self.steps
+            ],
         }
 
 
 @dataclass(frozen=True, slots=True)
 class HeroLineupPlan:
-    """Complete hero battle lineup and substitute plan (``cocplan.heroes/1``)."""
+    """Complete hero battle lineup, plan steps, and warnings (``cocplan.heroes/1``)."""
 
     town_hall: int
     archetype: str
@@ -248,6 +139,8 @@ class HeroLineupPlan:
     lineup: tuple[str, ...]
     assignments: tuple[HeroAssignment, ...]
     benched: tuple[str, ...]
+    plan_file: str | None = None
+    warnings: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -256,8 +149,10 @@ class HeroLineupPlan:
             "archetype": self.archetype,
             "hero_slots": self.hero_slots,
             "slots_verified": self.slots_verified,
+            "plan_file": self.plan_file,
             "busy": list(self.busy),
             "lineup": list(self.lineup),
+            "warnings": list(self.warnings),
             "assignments": [a.to_dict() for a in self.assignments],
             "benched": list(self.benched),
         }
@@ -266,24 +161,16 @@ class HeroLineupPlan:
         return json.dumps(self.to_dict(), indent=2, ensure_ascii=False)
 
 
-def _hero_role_for(archetype: str, hero_id: str) -> tuple[str, str, str]:
-    arch_map = _ARCHETYPE_ROLE_OVERRIDES.get(archetype, {})
-    if hero_id in arch_map:
-        return arch_map[hero_id]
-    return _DEFAULT_HERO_ROLES.get(
-        hero_id, ("deploy_with_main", "ability_on_core", "Support main push")
-    )
-
-
 def plan_hero_lineup(
     archetype: str,
     th: int,
     available: Mapping[str, bool] | None = None,
     levels: Mapping[str, int] | None = None,
     *,
+    plan_path: str | Path | None = DEFAULT_ATTACK_PLAN_PATH,
     game_data: GameData | None = None,
 ) -> HeroLineupPlan:
-    """Select battle heroes, substitutes, and attack-plan roles for ``archetype`` at ``th``."""
+    """Select battle heroes (substitutes keep replaced slot position) and load plan steps."""
     if not isinstance(archetype, str) or not archetype.strip():
         raise ValueError(f"archetype must be a non-empty string, got {archetype!r}")
     arch_key = archetype.strip().lower().replace(" ", "_").replace("-", "_")
@@ -317,42 +204,62 @@ def plan_hero_lineup(
 
     primary_cfg, subs_cfg = archetypes[arch_key]
     primary_unlocked = [h for h in primary_cfg if h in unlocked]
-    primary_set = set(primary_unlocked[:slots])
-
-    # Build candidate ranking:
-    # - Tier 0: primary archetype heroes in configured order.
-    # - Tier 1: substitute heroes (tie-broken by higher level first, then configured order).
+    primary_slots = primary_unlocked[:slots]
     sub_order = {h: idx for idx, h in enumerate(subs_cfg)}
-    busy_heroes: list[str] = []
-    ready_primary: list[tuple[int, str]] = []
-    ready_subs: list[tuple[int, int, str]] = []
 
-    for idx, hid in enumerate(primary_unlocked):
+    busy_heroes: list[str] = [h for h in primary_unlocked if not avail_map.get(h, True)]
+    ready_subs_ranked: list[tuple[int, int, str]] = []
+    for hid in sorted(unlocked - set(primary_slots)):
         if avail_map.get(hid, True):
-            ready_primary.append((idx, hid))
-        else:
+            ready_subs_ranked.append((-lvl_map.get(hid, 0), sub_order.get(hid, 99), hid))
+        elif hid not in busy_heroes:
             busy_heroes.append(hid)
+    ready_subs_ranked.sort(key=lambda x: (x[0], x[1], x[2]))
+    sub_pool = [h for _, _, h in ready_subs_ranked]
 
-    for hid in sorted(unlocked - set(primary_unlocked)):
-        if avail_map.get(hid, True):
-            ready_subs.append((-lvl_map.get(hid, 0), sub_order.get(hid, 99), hid))
+    # Build lineup IN PLACE: a substitute takes the exact position of the busy hero it replaces.
+    lineup_entries: list[tuple[str, bool, str | None]] = []
+    for prim_h in primary_slots:
+        if avail_map.get(prim_h, True):
+            lineup_entries.append((prim_h, False, None))
+        elif sub_pool:
+            sub_h = sub_pool.pop(0)
+            lineup_entries.append((sub_h, True, prim_h))
+
+    # Fill any remaining empty slots (e.g. TH13+ where archetype lists 3 primaries for 4 slots).
+    while len(lineup_entries) < slots and sub_pool:
+        sub_h = sub_pool.pop(0)
+        lineup_entries.append((sub_h, False, None))
+
+    chosen = [h for h, _, _ in lineup_entries]
+    benched = list(sub_pool)
+
+    warnings: list[str] = []
+    matched_plan: ParsedAttackPlan | None = None
+    plan_file_str: str | None = None
+    if plan_path is not None:
+        p = Path(plan_path)
+        plan_file_str = str(plan_path)
+        if p.is_file():
+            all_plans = load_attack_plans(p)
+            matched_plan = _find_plan_for_archetype(all_plans, arch_key)
+            if matched_plan is None:
+                warnings.append(
+                    f"Plan '{arch_key}' nicht in {plan_path} gefunden "
+                    f"(vorhanden: {', '.join(sorted(all_plans)) or 'keine'})."
+                )
         else:
-            busy_heroes.append(hid)
+            warnings.append(f"Angriffsplan-Datei nicht gefunden: {plan_path}")
 
-    ready_primary.sort(key=lambda x: x[0])
-    ready_subs.sort(key=lambda x: (x[0], x[1], x[2]))
-
-    ordered_ready = [h for _, h in ready_primary] + [h for _, _, h in ready_subs]
-    chosen = ordered_ready[:slots]
-    benched = ordered_ready[slots:]
-
-    missing_primaries = [h for h in primary_unlocked[:slots] if h not in chosen]
-    sub_queue = list(missing_primaries)
     assignments: list[HeroAssignment] = []
-    for slot_idx, hid in enumerate(chosen, start=1):
-        is_sub = hid not in primary_set
-        replaced = sub_queue.pop(0) if (is_sub and sub_queue) else None
-        plan_step, ability_hint, role_note = _hero_role_for(arch_key, hid)
+    for slot_idx, (hid, is_sub, replaced) in enumerate(lineup_entries, start=1):
+        h_steps = matched_plan.hero_steps(hid) if matched_plan is not None else ()
+        if matched_plan is not None and not h_steps:
+            pronoun = "sie" if hid in ("archer_queen", "royal_champion") else "er"
+            warnings.append(
+                f"{hid} hat keinen Schritt im Plan {matched_plan.name}: "
+                f"{pronoun} würde im Kampf nicht gesetzt"
+            )
         assignments.append(
             HeroAssignment(
                 hero_id=hid,
@@ -360,9 +267,7 @@ def plan_hero_lineup(
                 is_substitute=is_sub,
                 replaced_hero=replaced,
                 level=lvl_map.get(hid),
-                plan_step=plan_step,
-                ability_hint=ability_hint,
-                role_note=role_note,
+                steps=h_steps,
             )
         )
 
@@ -375,6 +280,8 @@ def plan_hero_lineup(
         lineup=tuple(chosen),
         assignments=tuple(assignments),
         benched=tuple(benched),
+        plan_file=plan_file_str,
+        warnings=tuple(warnings),
     )
 
 
@@ -384,18 +291,30 @@ def hero_lineup(
     available: Mapping[str, bool] | None = None,
     levels: Mapping[str, int] | None = None,
     *,
+    plan_path: str | Path | None = DEFAULT_ATTACK_PLAN_PATH,
     game_data: GameData | None = None,
 ) -> list[str]:
-    """Return ordered battle hero IDs (up to TH slots) for ``archetype``."""
+    """Return ordered battle hero IDs (substitutes keep replaced hero's position)."""
     return list(
         plan_hero_lineup(
-            archetype, th, available=available, levels=levels, game_data=game_data
+            archetype,
+            th,
+            available=available,
+            levels=levels,
+            plan_path=plan_path,
+            game_data=game_data,
         ).lineup
     )
 
 
+def _fmt_step(step: PlanStep) -> str:
+    pts = f" points={list(step.points)}" if step.points else ""
+    at = f" at_s={step.at_s:g}" if step.at_s else " at_s=0"
+    return f"{step.action}{pts}{at}"
+
+
 def format_hero_lineup_de(plan: HeroLineupPlan) -> str:
-    """Render ``HeroLineupPlan`` as a readable German summary."""
+    """Render ``HeroLineupPlan`` with real plan steps and missing-step warnings."""
     slot_note = "" if plan.slots_verified else " (Fallback, verified=false)"
     lines: list[str] = [
         f"=== Helden-Aufstellung Rathaus {plan.town_hall} "
@@ -410,20 +329,28 @@ def format_hero_lineup_de(plan: HeroLineupPlan) -> str:
 
     if not plan.assignments:
         lines.append("Keine einsatzbereiten Helden verfügbar.")
-        return "\n".join(lines)
+    else:
+        lines.append("")
+        for a in plan.assignments:
+            lvl_txt = f" L{a.level}" if a.level is not None else ""
+            sub_txt = (
+                f" [Ersatz für {_safe_display(a.replaced_hero)}]"
+                if a.is_substitute and a.replaced_hero
+                else (" [Ersatz]" if a.is_substitute else "")
+            )
+            step_txt = (
+                " | ".join(_fmt_step(s) for s in a.steps)
+                if a.steps
+                else "(kein Schritt im Angriffsplan)"
+            )
+            lines.append(
+                f"  {a.slot}. {_safe_display(a.hero_id)} ({a.hero_id}){lvl_txt}{sub_txt}\n"
+                f"     Plan-Schritte: {step_txt}"
+            )
 
-    lines.append("")
-    for a in plan.assignments:
-        lvl_txt = f" L{a.level}" if a.level is not None else ""
-        sub_txt = (
-            f" [Ersatz für {_safe_display(a.replaced_hero)}]"
-            if a.is_substitute and a.replaced_hero
-            else (" [Ersatz]" if a.is_substitute else "")
-        )
-        lines.append(
-            f"  {a.slot}. {_safe_display(a.hero_id)} ({a.hero_id}){lvl_txt}{sub_txt}\n"
-            f"     Plan-Schritt: {a.plan_step} | Fähigkeit: {a.ability_hint} — {a.role_note}"
-        )
+    if plan.warnings:
+        lines.extend(["", "Warnungen:"])
+        lines.extend(f"  - {w}" for w in plan.warnings)
 
     if plan.benched:
         lines.extend(["", "Auf der Bank: " + ", ".join(_safe_display(h) for h in plan.benched)])
