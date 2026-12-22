@@ -19,6 +19,7 @@ from cocbot.upgrade_dialog_title import name_score, read_title
 TITLES = {
     "title_d_prince": ("minion_prince", 37),
     "title_d_warden": ("grand_warden", 34),
+    "title_d_queen": ("archer_queen", 50),
     "title_d_cannon6": ("cannon", 15),
     "title_d_cannon14": ("cannon", 14),
     "title_d_seeking": ("seeking_air_mine", 3),
@@ -31,7 +32,12 @@ TITLES = {
     "title_e05": ("barbarian_king", 41),
 }
 NAMES = sorted({name for name, _ in TITLES.values()})
-HEROES = {"minion_prince": "dark_elixir", "grand_warden": "elixir", "barbarian_king": "dark_elixir"}
+HEROES = {
+    "minion_prince": "dark_elixir",
+    "archer_queen": "dark_elixir",
+    "grand_warden": "elixir",
+    "barbarian_king": "dark_elixir",
+}
 
 
 def title_frame(title: str):
@@ -88,6 +94,18 @@ def test_the_minion_prince_dialog_passes_the_hero_spec_for_dark_elixir_only():
     assert (verdict.ok, verdict.price) == (True, 21_000)
     assert check_dialog(frame, HERO_SPEC, resource="elixir", **args).reason == "resource"
     assert check_dialog(frame, MENU_SPEC, resource="dark_elixir", **args).reason == "title"
+
+
+def test_the_archer_queen_dialog_passes_the_hero_spec_for_dark_elixir_only():
+    frame = rig.dialog(lower="dialog_lower_d_queen", title="title_d_queen")
+    args = dict(storage=240_000, name_id="archer_queen", level=50, list_price=42_500)
+    verdict = check_dialog(frame, HERO_SPEC, resource="dark_elixir", **args)
+    assert (verdict.ok, verdict.price) == (True, 42_500)
+    assert check_dialog(frame, HERO_SPEC, resource="elixir", **args).reason == "resource"
+    # "Upgrade Archer Tower to" starts the same and is another name, both ways.
+    assert name_score(read_title(frame), "archer_tower") < HERO_SPEC.min_title_score
+    tower = read_title(title_frame("title_e03"))
+    assert name_score(tower, "archer_queen") < MENU_SPEC.min_title_score
 
 
 def test_the_grand_warden_dialog_passes_the_hero_spec_for_elixir_only():
