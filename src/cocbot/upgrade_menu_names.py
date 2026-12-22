@@ -40,6 +40,7 @@ import cv2
 import numpy as np
 
 from cocbot.counters import (
+    _GLYPH_WIDTH,
     _candidates,
     _digit_sized,
     _digits_of,
@@ -258,6 +259,12 @@ def read_count(frame: Frame, top: int, x: int) -> tuple[bool, int | None]:
     y0, y1 = top + NAME_BAND[0] - SHIFT, top + NAME_BAND[1] + 1
     strip = np.ascontiguousarray(frame[y0:y1, x : NAME_X[1]])
     glyphs = _candidates(strip)
+    if any(glyph.w > _GLYPH_WIDTH[1] for glyph in glyphs):
+        # Wider than any digit: two digits that touch. The list scrolls by fractions of a
+        # pixel, and at some of them the foot of an "8" meets the "9" right of it at the
+        # corner of one pixel ("x 89", live 22.12.: 21 px wide). Parted at such corners
+        # only; every part must then pass all the checks below as a digit of its own.
+        glyphs = _candidates(strip, connectivity=4)
     if len(glyphs) < 2 or len(glyphs) > 1 + MAX_COUNT_DIGITS:
         return False, None
     if any(glyph.edge or not _digit_sized(glyph) for glyph in glyphs[1:]):

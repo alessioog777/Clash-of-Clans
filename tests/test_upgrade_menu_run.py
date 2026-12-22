@@ -177,6 +177,17 @@ def test_an_incomplete_list_is_read_again_sooner_and_a_full_storage_reopens(wind
     assert len(rig.menu_calls.devices) == 3
 
 
+def test_a_whole_list_without_a_free_builder_is_read_again_sooner(window_config):
+    # Live 22.12.: 0/5, the first builder free in 2 h 22 min, menu_retry_s six hours.
+    busy = replace(NOTHING, reason="no free builder")
+    rig = Rig(window_config, busy, menu_retry_s=21600)
+    rig.tick(100.0)
+    rig.tick(100.0 + INCOMPLETE_RETRY_S - 1)
+    assert len(rig.menu_calls.devices) == 1
+    rig.tick(100.0 + INCOMPLETE_RETRY_S)
+    assert len(rig.menu_calls.devices) == 2
+
+
 def test_the_cheapest_too_expensive_price_is_kept_for_the_reopen(window_config):
     result = replace(NOTHING, cheapest={"gold": 5_000_000})
     rig = Rig(window_config, result)

@@ -133,7 +133,7 @@ def test_one_ring_on_the_dearest_row_is_spent_and_proven(window_config):
 
 
 def test_a_ring_after_a_long_list_read_keeps_room_for_its_use_and_the_x(window_config):
-    # The list read to its end and the swipes back used every menu_page swipe (8 + 4):
+    # The list read to its end and the swipes back used every menu_page swipe (9 + 9):
     # the ring's four inputs and the menu's X must still fit in the call.
     config = walls_config(window_config, use_wall_rings=True)
     game = lw.LiveWallGame(steps=lw.RING)

@@ -13,13 +13,26 @@ one row agrees in every field, and every row moved by the same distance (``OFFSE
 A page that was skipped shares no such run of rows, so it is still a gap. The merged row
 keeps whichever read says more.
 
+One row of such a run may have its name unread on one of the two pages (``_same_place``;
+live 22.12.: "Wall x 89", its count not read at one place of the scroll). The list is
+rigid, so it is the same row when its badge, price and resource are read alike on both
+pages, it has the same height, every other row of the run is an ``_anchor``, at least
+MIN_ANCHORS of them, and all moved by one distance. The merged row is the one with the
+name; a name unread on both pages stays unread.
+
 The listing is complete only when the end is proven: the list moved at least once, then
-a swipe did not move it (a page equal to the one before), and its last full row is the
-town hall (on TH12/TH13 the list ends with it), and the first page is proven to be the
-top of the list (``at_top``): the rows of upgrades in progress there (one per busy
-builder, p1_busy2: the cannon and the queen) tell which hero is busy, so a pass that
-began further down would miss them. Anything else is incomplete with a reason; a caller
-then must not act as if it knew every row.
+a swipe did not move it (a page equal to the one before) and its last full row is the
+town hall with empty room below it (``_town_hall_ends``). With enough gold the game sorts
+rows below the town hall (live 22.12.: walls and modules of the Crafting Station), so one
+swallowed swipe with the town hall as the last full row proves nothing by itself: a row
+cut below it is no end, and where the page does not show the room, END_STILLS swipes in a
+row must have left every row at its place. So must they for a list that has the town hall
+further up, with no row below the last full one (``_nothing_below``).
+
+And the first page is proven to be the top of the list (``at_top``): the rows of upgrades
+in progress there (one per busy builder, p1_busy2: the cannon and the queen) tell which
+hero is busy, so a pass that began further down would miss them. Anything else is
+incomplete with a reason; a caller then must not act as if it knew every row.
 """
 
 from collections.abc import Sequence
@@ -60,6 +73,19 @@ HEADER_GAP = (0, 3)
 # Two pages that share rows moved every shared row by one distance: 101 or 102 px on the
 # short swipe of 19.12. (the list scrolls by fractions of a pixel).
 OFFSET_SLACK = 2
+# The rows read alike in every field that must surround one row whose name is unread.
+MIN_ANCHORS = 3
+# Without empty room seen below the town hall: the swipes in a row that did not move the list
+# (one alone may have been swallowed), every row within SAME_PLACE_PX of where it was.
+END_STILLS = 2
+SAME_PLACE_PX = 1
+# Below the last row of the list only the panel's edge follows, 2 px below it (652, 655 live
+# 22.12.); the next row would begin 7 px or more below.
+END_STRIP_GAP = 3
+# A row below the town hall begins 8 or 9 px under it (live 22.12., pages 3 and 4). At the
+# end of a list that ends with it the panel's edge follows 15 or 16 px below (628, 644 on
+# 14 captures of 18. and 21.12.): that far down without a row, there is none.
+TOWN_HALL_ROOM = 14
 
 
 @dataclass(frozen=True)
@@ -142,6 +168,35 @@ def _anchor(a: MenuRow, b: MenuRow) -> bool:
     return a.signature() == b.signature() and (a.badge is not None or a.price is not None)
 
 
+def _same_place(a: MenuRow, b: MenuRow) -> bool:
+    """Exactly one of ``a`` and ``b`` has no name, and all else that identifies them was
+    read on both and is equal: one row, if the rows around them say so (see the module)."""
+    if (a.name_id is None) == (b.name_id is None) or a.in_progress or b.in_progress:
+        return False
+    nameless = a if a.name_id is None else b
+    if nameless.kind is not RowKind.UNKNOWN or a.partial or b.partial:
+        return False
+    if None in (a.badge, a.price) or Resource.UNKNOWN in (a.resource, b.resource):
+        return False
+    read_alike = (a.badge, a.price, a.resource, a.sale) == (b.badge, b.price, b.resource, b.sale)
+    return read_alike and abs((a.bottom - a.top) - (b.bottom - b.top)) <= OFFSET_SLACK
+
+
+def _joins(pairs: list[tuple[MenuRow, MenuRow]]) -> bool:
+    """Whether the rows of ``pairs`` are the same rows by what was read of them: all
+    ``_alike`` with one ``_anchor``, or one ``_same_place`` among MIN_ANCHORS anchors."""
+    strange = [(a, b) for a, b in pairs if not _alike(a, b)]
+    anchors = sum(_anchor(a, b) for a, b in pairs)
+    if not strange:
+        return anchors >= 1
+    return (
+        len(strange) == 1
+        and _same_place(*strange[0])
+        and anchors == len(pairs) - 1
+        and anchors >= MIN_ANCHORS
+    )
+
+
 def same_row(a: MenuRow, b: MenuRow) -> bool:
     """``a`` and ``b`` may be one row read at two places: ``_alike``, with the badge or
     the price read on both and equal (the rule of the loose join, for one pair), or
@@ -157,18 +212,38 @@ def same_row(a: MenuRow, b: MenuRow) -> bool:
 
 
 def _loose_overlap(previous: list[MenuRow], page: list[MenuRow]) -> int:
-    """The longest k whose rows are ``_alike`` pairwise, one pair an ``_anchor``,
-    every pair moved by one distance (see the module); 0 when there is none."""
+    """The longest k whose rows are the same pairwise (``_joins``), every pair moved by
+    one distance (see the module); 0 when there is none."""
     for k in range(min(len(previous), len(page)), 0, -1):
         pairs = list(zip(previous[-k:], page[:k], strict=True))
-        if not all(_alike(a, b) for a, b in pairs):
-            continue
-        if not any(_anchor(a, b) for a, b in pairs):
+        if not _joins(pairs):
             continue
         moves = [a.top - b.top for a, b in pairs]
         if max(moves) - min(moves) <= OFFSET_SLACK:
             return k
     return 0
+
+
+def _nothing_below(page: Sequence[MenuRow]) -> bool:
+    """Whether ``page`` shows no row, not even a cut one, below its last full row."""
+    rows = full_rows(page)
+    return bool(rows) and all(row.top - rows[-1].bottom <= END_STRIP_GAP for row in page)
+
+
+def _town_hall_ends(page: Sequence[MenuRow], stills: int) -> bool:
+    """Whether the list ends with the town hall, the last full row of ``page``, after a page
+    that did not move: the first box below it lies past where a next row would begin. A box
+    nearer than that is a cut row; with none, or only the panel's edge right below it, a
+    row may be hidden: then only END_STILLS still pages prove the end."""
+    last = full_rows(page)[-1]
+    gap = min((row.top - last.bottom for row in page if row.top > last.bottom), default=0)
+    return gap >= TOWN_HALL_ROOM or (gap <= END_STRIP_GAP and stills >= END_STILLS)
+
+
+def _stood_still(previous: list[MenuRow], page: list[MenuRow]) -> bool:
+    return len(previous) == len(page) and all(
+        abs(a.top - b.top) <= SAME_PLACE_PX for a, b in zip(previous, page, strict=True)
+    )
 
 
 def union_pages(pages: Sequence[Sequence[MenuRow]]) -> MenuListing:
@@ -179,10 +254,12 @@ def union_pages(pages: Sequence[Sequence[MenuRow]]) -> MenuListing:
     merged = list(rows_of[0])
     moved = False
     still_after_move = False
+    stills = 0
     for previous, page in zip(rows_of, rows_of[1:], strict=False):
         if [row.signature() for row in page] == [row.signature() for row in previous]:
             if moved:
                 still_after_move = True
+                stills = stills + 1 if _stood_still(previous, page) else 0
             continue
         k = _overlap(previous, page)
         if k == 0:
@@ -191,17 +268,30 @@ def union_pages(pages: Sequence[Sequence[MenuRow]]) -> MenuListing:
                 return MenuListing(tuple(merged), False, GAP, moved)
             start = len(merged) - k
             for i, row in enumerate(page[:k]):
-                if _unread(row) < _unread(merged[start + i]):
+                if (row.name_id is None, _unread(row)) < (
+                    merged[start + i].name_id is None,
+                    _unread(merged[start + i]),
+                ):
                     merged[start + i] = row
+            if moved and k == len(previous) and _stood_still(previous, page):
+                # Nothing moved, one page read a row better: a still page all the same.
+                still_after_move, stills = True, stills + 1
+                continue
         moved = True
-        still_after_move = False
+        still_after_move, stills = False, 0
         merged.extend(page[k:])
     if not moved:
         return MenuListing(tuple(merged), False, NEVER_MOVED, moved)
     if not still_after_move:
         return MenuListing(tuple(merged), False, NO_END_PROOF, moved)
-    if merged[-1].kind is not RowKind.TOWN_HALL:
-        return MenuListing(tuple(merged), False, NO_TOWN_HALL, moved)
+    if merged[-1].kind is RowKind.TOWN_HALL:
+        if not _town_hall_ends(pages[-1], stills):
+            return MenuListing(tuple(merged), False, NO_END_PROOF, moved)
+    else:
+        if not any(row.kind is RowKind.TOWN_HALL for row in merged):
+            return MenuListing(tuple(merged), False, NO_TOWN_HALL, moved)
+        if stills < END_STILLS or not _nothing_below(pages[-1]):
+            return MenuListing(tuple(merged), False, NO_END_PROOF, moved)
     if not at_top(pages[0]):
         return MenuListing(tuple(merged), False, NOT_AT_TOP, moved)
     return MenuListing(tuple(merged), True, COMPLETE, moved)
