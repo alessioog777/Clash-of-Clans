@@ -195,7 +195,8 @@ def test_read_menu_prints_the_rows_and_the_union_without_a_device(cfg, tmp_path,
         "sale=yes busy=False locked=False gem=no"
     ) in out
     assert (
-        "265-322 new crafting_station count=1 badge=- price=- free sale=no busy=- locked=- gem=no"
+        "265-322 new crafting_station count=1 badge=- price=- free sale=no "
+        "busy=False locked=False gem=no"
     ) in out
     union = out.index("== union of 5 pages: complete")
     assert len(out) - union - 1 == 20

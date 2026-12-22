@@ -290,8 +290,8 @@ def test_which_rows_an_entry_may_tap():
         assert entry_problem(replace(_row(), **{field: value})) != ""
     assert entry_problem(replace(_row(name="squad_barracks"), has_gem=True)) != ""
     # A "New" row needs busy and locked proven False like any row: the FREE crafting
-    # station (no price, no time) reads neither and is refused.
-    assert entry_problem(_row(name="crafting_station")) == "new row not proven idle"
+    # station (no price, no time: built at once) reads as idle and may be tapped.
+    assert entry_problem(_row(name="crafting_station")) == ""
     for field in ("busy", "locked"):
         squad = replace(_row(name="squad_barracks"), **{field: None})
         assert (

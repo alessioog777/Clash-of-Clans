@@ -233,7 +233,7 @@ def test_on_the_captured_list_the_cheaper_cannon_row_is_chosen():
     assert decision.reason == "priority defense/cannon"
     rejected = dict(decision.rejected)
     assert [rejected[i] for i in (0, 1, 4, 5)] == ["heroes_busy"] * 4
-    assert (rejected[2], rejected[3]) == ("new_off", "new_off")
+    assert (rejected[2], rejected[3]) == ("new_off", "free_off")
     assert [rejected[i] for i in (15, 16, 17, 18)] == ["walls_off"] * 4
     assert rejected[19] == "menu_town_hall_disabled"
     assert rejected[7] == "lower priority"
@@ -251,7 +251,7 @@ def test_a_second_busy_hero_allowed_makes_the_king_first():
 def test_with_new_buildings_the_squad_barracks_come_first_and_free_waits():
     decision = choose(live(), new_buildings=True)
     assert (decision.index, decision.item) == (2, "squad_barracks")
-    assert (3, "not_in_priority") in decision.rejected
+    assert (3, "free_off") in decision.rejected
     assert dict(choose(live()).rejected)[2] == "new_off"
 
 

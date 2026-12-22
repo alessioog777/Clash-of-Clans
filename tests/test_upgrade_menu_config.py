@@ -16,7 +16,8 @@ def test_the_defaults_are_off_and_only_decide(tmp_path, default_data):
     assert (cfg.enabled, cfg.decide_only, cfg.supervised) == (False, True, False)
     assert (cfg.menu_max_total, cfg.menu_max_per_hour, cfg.menu_retry_s) == (2, 3, 21600)
     assert (cfg.heroes, cfg.heroes_max_busy) == (True, 1)
-    assert (cfg.new_buildings, cfg.new_free, cfg.menu_walls) == (False, False, False)
+    # The free "New" rows are on (the user's order of 22.12.), on their own.
+    assert (cfg.new_buildings, cfg.new_free, cfg.menu_walls) == (False, True, False)
     assert (cfg.town_hall, cfg.town_hall_max_price) == (False, 0)
     assert [cfg.reserve(name) for name in ("gold", "elixir", "dark_elixir")] == [0, 0, 0]
     assert cfg.priority_file == tmp_path / "config" / "upgrade_priority.toml"
@@ -26,6 +27,12 @@ def test_the_defaults_are_off_and_only_decide(tmp_path, default_data):
         20,
         60,
     )
+
+
+def test_the_free_new_rows_need_no_new_buildings(tmp_path, default_data):
+    cfg = menu(tmp_path, default_data, new_free=True, new_buildings=False)
+    assert cfg.new_free and not cfg.new_buildings
+    assert not menu(tmp_path, default_data, new_free=False).new_free
 
 
 def test_walls_first_alone_turns_the_menu_walls_on(tmp_path, default_data):
@@ -48,7 +55,6 @@ def test_more_than_two_purchases_need_the_supervised_milestone(tmp_path, default
 @pytest.mark.parametrize(
     ("changes", "key"),
     [
-        ({"new_free": True}, "new_free"),
         ({"town_hall": True, "supervised": True}, "town_hall"),
         ({"town_hall": True, "town_hall_max_price": 5_000_000}, "town_hall"),
         ({"menu_max_total": 0}, "menu_max_total"),

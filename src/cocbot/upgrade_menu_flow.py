@@ -24,10 +24,10 @@ M9  verify: on the menu or the village (either HUD layout) the counter of the re
 M10 close: the dialog's X, the menu's X, the zoom-out and the grass (``MenuHome``).
     Not the plain village at the end: ``not_home`` (no blind tap).
 
-"New" rows (placement) and the town hall are not bought here: a decision for one of them
-ends the call and stops the menu path for the run. Walls are bought only while ``walls``
-(the call's wall budget of the scheduler) is above 0 and the menu's walls are on; a
-building or hero only while ``buildings`` (the menu's purchase limits leave room).
+A FREE "New" row is placed instead of M8/M9 (``upgrade_menu_place``). Paid "New" rows and
+the town hall are not bought here: a decision for one ends the call and stops the menu
+path for the run. Walls only while ``walls`` (the scheduler's wall budget) is above 0 and
+the menu's walls are on; a building or hero only while ``buildings`` (the limits).
 """
 
 import logging
@@ -43,6 +43,7 @@ from cocbot.upgrade_menu_config import MenuConfig
 from cocbot.upgrade_menu_dump import MenuDump
 from cocbot.upgrade_menu_home import MenuHome
 from cocbot.upgrade_menu_listing import GAP, MenuListing, same_page, same_row, union_pages
+from cocbot.upgrade_menu_place import FreePlacement
 from cocbot.upgrade_menu_snapshot import MenuSnapshot, snapshot
 from cocbot.upgrade_menu_tap import MenuTapper, entry_problem
 from cocbot.upgrade_menu_verify import LOOK_S, BuilderReader, Capture, HudReader, verify_payment
@@ -50,7 +51,7 @@ from cocbot.upgrade_menu_vision import MenuPage, MenuRow, is_builder_menu, read_
 from cocbot.upgrade_menu_wall_flow import wall_cap
 from cocbot.upgrade_menu_walls_run import PAGE_UNREAD, Village, WallRounds
 from cocbot.upgrade_menu_walls_run import MenuEnd as _End
-from cocbot.upgrade_priority import MenuDecision, UpgradeChooser, too_expensive
+from cocbot.upgrade_priority import MenuDecision, UpgradeChooser, is_free_row, too_expensive
 from cocbot.upgrade_result import MenuResult, UpgradeStatus
 from cocbot.upgrade_tap import KEY_INTERVAL_S, TOO_SOON, Outcome
 from cocbot.upgrade_vision import selection
@@ -71,11 +72,12 @@ BACK_RETRY_S = 2.0
 # Looks at one page until two in a row agree (the town hall's glow, 19.12.: 2 of 8 looks
 # read its row apart, so three looks often held no two alike).
 PAGE_LOOKS = 5
-# The kinds this routine buys.
+# The kinds this routine buys, and the inputs after which a call is no free abort.
 BOUGHT = ("building", "hero", "wall")
+COMMITS = frozenset({"menu_confirm", "menu_ring_use", "menu_place_confirm"})
 
 
-class MenuUpgrade(WallRounds):
+class MenuUpgrade(WallRounds, FreePlacement):
     def __init__(
         self,
         cfg: MenuConfig,
@@ -173,7 +175,7 @@ class MenuUpgrade(WallRounds):
             decided=self._decide_only and plan is not None,
             disable=bool(decision and decision.disable) or reason.startswith("menu_not_bought"),
             cheapest=too_expensive(snap, decision),
-            free_abort=free and not {"menu_confirm", "menu_ring_use"} & set(taps),
+            free_abort=free and not COMMITS & set(taps),
             away=self._away,
             danger=self._error,
             walls=self._walls_bought,
@@ -216,17 +218,20 @@ class MenuUpgrade(WallRounds):
         plan = self._snapshot.rows[decision.index]
         if self._decide_only:
             return UpgradeStatus.SKIPPED, f"decide_only: {decision.reason}"
-        if plan.kind not in BOUGHT:
+        free = self._cfg.new_free and is_free_row(plan.kind, plan.resource, decision.item)
+        if plan.kind not in BOUGHT and not free:
             return UpgradeStatus.SKIPPED, f"menu_not_bought: {plan.kind} rows are not bought yet"
         if plan.kind == "wall" and self._wall_budget <= 0:
             return UpgradeStatus.NOTHING_ELIGIBLE, "a wall, but walls are off or at the wall limits"
-        if plan.kind != "wall" and not self._buildings:
+        if plan.kind != "wall" and not self._buildings and not free:
             return UpgradeStatus.NOTHING_ELIGIBLE, "the menu's purchase limits are reached"
         row = listing.rows[decision.index]
         if sum(1 for other in listing.rows if same_row(other, row)) != 1:
             return UpgradeStatus.NOTHING_ELIGIBLE, "the chosen row looks like another row"
         self._row = row
         shown = self._go_to(row)
+        if free:
+            return self._place_free(shown)
         pay = decision.pay or plan.resource
         if plan.kind == "wall":
             return self._walls(shown, pay, before)
@@ -375,9 +380,7 @@ class MenuUpgrade(WallRounds):
 
     def _go_to(self, row: MenuRow) -> MenuRow:
         """Swipe back until ``row`` lies fully on the page, away from its edges; the row
-        as this page reads it (``same_row``: a field the union took from another page
-        may be unread here). The dialog still checks the name, badge and price of
-        ``row`` itself (``_on_dialog``)."""
+        as this page reads it (``same_row``; the dialog checks ``row`` itself)."""
         previous: MenuPage | None = None
         seen: list[tuple[str, Frame]] = []
         retried = False

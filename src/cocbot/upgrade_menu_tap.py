@@ -29,8 +29,9 @@ is three kinds, one input each per round (``upgrade_menu_ring``): ``wall_ring`` 
 blue ring button, its own carve-out), ``ring_confirm`` (the blue "Confirm Wall Ring")
 and ``ring_use`` (the blue "1" of the small window). ``next_round`` starts the next wall
 of a call (its kinds and the confirm again, a few inputs more, at most MAX_WALL_ROUNDS).
-``place_confirm`` is in the table so its point is already bound; its target comes with
-the placement.
+``place`` taps the green check of a FREE building being placed (``place_confirm``, once
+per call) where the caller's locator (``upgrade_menu_place``: the lit check beside the
+red X over a green footprint) finds it on frames A and B.
 """
 
 import logging
@@ -467,6 +468,11 @@ class MenuTapper:
         if outcome.sent:
             self.committed = True
         return outcome
+
+    def place(self, locate: Callable[[Frame], Point | None], target: str) -> Outcome:
+        """Tap the green check of a building being placed where ``locate`` finds it (None:
+        the placement fails a check of the caller) on frames A and B at the same place."""
+        return self._located("place_confirm", Screen.PLACEMENT, locate, None, target)
 
     def cancel_placement(self) -> Outcome:
         """Tap the red X of a building being placed (nothing is paid)."""

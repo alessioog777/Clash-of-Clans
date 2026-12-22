@@ -77,6 +77,8 @@ OVERLAYS = frozenset({Screen.DISCONNECTED, Screen.SYSTEM_DIALOG, Screen.POPUP})
 TOO_SOON = "too soon after the last input on it"
 # What ``home`` expects to be selected: nothing, a wall, or any building (a wall too).
 NOTHING, WALL, ANY = "nothing", "wall", "any"
+# Whatever is selected or not (a building just placed shows no bar the vision knows).
+EITHER = "either"
 
 
 @dataclass(frozen=True)
@@ -163,7 +165,7 @@ class UpgradeTapper:
     def home(self, frame: Frame, *, selected: str, view: bool = True) -> str:
         """ "" when ``frame`` is the lit village (with ``view``: the zoomed-out village the
         view probes find) with nothing over it and ``selected`` (NOTHING, WALL or ANY
-        building) selected; else why not."""
+        building, EITHER: no matter) selected; else why not."""
         screen = self.screen(frame)
         if screen is not Screen.VILLAGE:
             return f"the screen is {screen.value}"

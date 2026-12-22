@@ -4,7 +4,9 @@ Off by default and safe by default: ``enabled = false``; ``decide_only = true`` 
 list and logs its choice but never taps an entry; at most MAX_TOTAL_UNSUPERVISED
 purchases per run until ``supervised = true`` says a purchase through the menu was
 watched to its end; new buildings, the free (FREE) ones, walls from the menu and the
-town hall are off. The town hall needs a price ceiling and the supervised milestone.
+town hall are off. The free ones (``new_free``) stand on their own: paid "New" rows
+stay off without ``new_buildings``. The town hall needs a price ceiling and the
+supervised milestone.
 The open point of the menu is no setting (``upgrade_menu_points.OPEN_POINT``).
 """
 
@@ -40,7 +42,8 @@ class MenuConfig:
     heroes: bool
     # A hero is a candidate only while fewer hero rows are busy or not known idle.
     heroes_max_busy: int
-    # "New" rows of the list (placement + green check), and the free ones among them.
+    # Paid "New" rows of the list (placement + green check); the free (FREE) ones, on
+    # their own (``upgrade_menu_place``).
     new_buildings: bool
     new_free: bool
     menu_walls: bool
@@ -112,8 +115,6 @@ def parse_menu(section: MenuSectionReader) -> MenuConfig:
         reserve_elixir=section.integer("reserve_elixir", 0, MAX_RESERVE),
         reserve_dark=section.integer("reserve_dark", 0, MAX_RESERVE),
     )
-    if cfg.new_free and not cfg.new_buildings:
-        raise ConfigError("upgrade.menu.new_free: needs new_buildings = true")
     if cfg.town_hall and cfg.town_hall_max_price == 0:
         raise ConfigError("upgrade.menu.town_hall: needs a town_hall_max_price above 0")
     if cfg.town_hall and not cfg.supervised:

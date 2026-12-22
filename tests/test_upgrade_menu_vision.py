@@ -109,7 +109,7 @@ def test_only_the_tapped_row_is_selected(name):
 
 
 @pytest.mark.parametrize("name", rig.POSITIVES)
-def test_every_full_row_shows_the_idle_layout_except_the_free_one(name):
+def test_every_full_row_shows_the_idle_layout_the_free_one_too(name):
     for row in read_page(rig.panel(name)).rows:
         if row.partial or row.kind is RowKind.HEADER:
             continue
@@ -118,9 +118,8 @@ def test_every_full_row_shows_the_idle_layout_except_the_free_one(name):
             # The queen's upgrade in progress: busy, nothing else known.
             assert (row.name_id, row.busy, row.locked) == ("archer_queen", True, None)
             continue
-        # FREE shows no time: its layout is not the proven idle one.
-        expected = None if row.resource is Resource.FREE else False
-        assert (row.busy, row.locked) == (expected, expected), row
+        # A FREE "New" row shows no time (built at once): idle all the same.
+        assert (row.busy, row.locked) == (False, False), row
 
 
 def test_the_town_hall_row_and_its_level():

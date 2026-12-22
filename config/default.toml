@@ -258,11 +258,16 @@ menu_retry_s = 21600
 # Heroes; one is a candidate only while fewer hero rows than this are busy or unknown.
 heroes = true
 heroes_max_busy = 1
-# "New" rows of the list (placed and confirmed with the green check), and the free
-# (FREE) ones among them: off until one placement was watched. Not built yet: switched
-# off with a warning (`menu_not_implemented`) whatever is set here.
+# Paid "New" rows of the list (placed and confirmed with the green check). Not built
+# yet: switched off with a warning (`menu_not_implemented`) whatever is set here.
 new_buildings = false
-new_free = false
+# Free "New" rows (FREE, e.g. the Crafting Station): claimed and placed at the spot the
+# game offers, before anything else, with no resource (nor a builder when the game data
+# builds it at once). Only on two looks at the lit green check beside the red X over a
+# green footprint is the check tapped; else the red X (nothing paid). On its own: needs
+# no new_buildings. Placed per the user's order of 22.12. ("die free sachen immer direkt
+# holen und plazieren").
+new_free = true
 # Walls from the menu: only when no building or hero can be bought, the lowest wall level
 # first, paid from the fullest storage of [upgrade] resources (at least farm.full_fraction
 # full). The row selects a wall; its bar's beige button opens the wall dialog.
