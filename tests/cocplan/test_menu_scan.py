@@ -183,8 +183,8 @@ def test_merge_profile_overwrites_estimates_and_shrinks_estimated_field():
     assert merged.heroes["barbarian_king"] == HeroState(40, "ready")
     assert merged.heroes["grand_warden"] == HeroState(33, "ready")
     assert merged.heroes["minion_prince"] == HeroState(36, "ready")
-    # Archer Queen keeps known level 49 from old while status="upgrading" comes from scan
-    assert merged.heroes["archer_queen"] == HeroState(49, "upgrading")
+    # Archer Queen keeps known level 49 from old while status & remaining_s come from scan
+    assert merged.heroes["archer_queen"] == HeroState(49, "upgrading", remaining_s=252_000)
     assert "heroes.archer_queen" not in merged.estimated
 
     # Unscanned sections are preserved from old

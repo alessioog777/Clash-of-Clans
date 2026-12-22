@@ -23,6 +23,7 @@ where = ["src"]
 cocbot = ["assets/templates/**/*.png"]
 cocdata = ["data/**/*.json"]
 coclayout = ["data/**/*.json"]
+cocplan = ["data/**/*.json", "data/**/*.toml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,0 +1,293 @@
+# Meta farming/war armies for Town Halls 10-15 (bot cookbook + research + hero priorities).
+# Housing and spell capacities are validated against cocdata in tests and at load time.
+# Cookbook recipes not confirmed in the live game are marked verified = false.
+
+schema = "cocplan.meta/1"
+
+[th.10]
+archetype = "zap_dragons"
+plan_hint = "Destroy two Air Defenses with Lightning Spells, set a funnel with Baby Dragon and heroes on the closest corner, then deploy Balloons ahead of a line of Dragons and drop Rage over the core."
+research = [
+  "dragon",
+  "lightning_spell",
+  "balloon",
+  "rage_spell",
+  "baby_dragon",
+  "freeze_spell",
+  "earthquake_spell",
+  "archer",
+]
+
+[[th.10.cookbook]]
+title = "TH10 - Zap Dragons"
+verified = false
+
+[[th.10.cookbook]]
+title = "TH10 - Fire in the Sky"
+verified = false
+
+[th.10.units]
+siege = []
+heroes = ["archer_queen", "barbarian_king"]
+
+[th.10.units.troops]
+dragon = 10
+balloon = 6
+baby_dragon = 1
+
+[th.10.units.spells]
+lightning_spell = 9
+rage_spell = 1
+
+[th.10.heroes]
+upgrade_order = ["archer_queen", "barbarian_king", "minion_prince"]
+
+[th.10.heroes.equipment]
+archer_queen = ["giant_arrow", "invisibility_vial"]
+barbarian_king = ["earthquake_boots", "spiky_ball"]
+minion_prince = ["dark_orb", "metal_pants"]
+
+[th.11]
+archetype = "zap_dragons"
+plan_hint = "Zap two Air Defenses with Lightning and Earthquake, funnel the side edges with Baby Dragons and King/Queen, then send Balloons, Dragons, and Air Warden in a sweeping line with Rage into the Eagle."
+research = [
+  "dragon",
+  "balloon",
+  "lightning_spell",
+  "rage_spell",
+  "earthquake_spell",
+  "baby_dragon",
+  "freeze_spell",
+  "invisibility_spell",
+]
+
+[[th.11.cookbook]]
+title = "TH11 - Fire in the Sky"
+verified = false
+
+[[th.11.cookbook]]
+title = "TH11 - Zap Dragons"
+verified = false
+
+[th.11.units]
+siege = []
+heroes = ["grand_warden", "archer_queen", "barbarian_king"]
+
+[th.11.units.troops]
+dragon = 10
+balloon = 8
+baby_dragon = 2
+
+[th.11.units.spells]
+lightning_spell = 8
+earthquake_spell = 1
+rage_spell = 1
+
+[th.11.heroes]
+upgrade_order = ["grand_warden", "archer_queen", "barbarian_king", "minion_prince"]
+
+[th.11.heroes.equipment]
+grand_warden = ["eternal_tome", "rage_gem"]
+archer_queen = ["giant_arrow", "invisibility_vial"]
+barbarian_king = ["earthquake_boots", "spiky_ball"]
+minion_prince = ["dark_orb", "metal_pants"]
+
+[th.12]
+archetype = "zap_dragons"
+plan_hint = "Clear two Air Defenses with Lightning and Earthquake, trim both corners with Baby Dragons and King, then sweep Balloons, Dragons, Minion Prince, Air Warden, and Battle Blimp along the flat edge nearest the Eagle with Rage into the core."
+research = [
+  "dragon",
+  "balloon",
+  "lightning_spell",
+  "rage_spell",
+  "earthquake_spell",
+  "baby_dragon",
+  "battle_blimp",
+  "wall_wrecker",
+  "freeze_spell",
+  "overgrowth_spell",
+]
+
+[[th.12.cookbook]]
+title = "TH12 - Fire in the Sky 3"
+verified = true
+
+[[th.12.cookbook]]
+title = "TH12 - Fire in the Sky 2"
+verified = false
+
+[[th.12.cookbook]]
+title = "TH12 - Fire in the Sky 1"
+verified = false
+
+[th.12.units]
+siege = ["battle_blimp", "wall_wrecker"]
+heroes = ["barbarian_king", "minion_prince", "grand_warden"]
+
+[th.12.units.troops]
+balloon = 8
+dragon = 11
+baby_dragon = 2
+
+[th.12.units.spells]
+lightning_spell = 6
+rage_spell = 1
+earthquake_spell = 3
+
+[th.12.heroes]
+upgrade_order = ["grand_warden", "archer_queen", "barbarian_king", "minion_prince"]
+
+[th.12.heroes.equipment]
+grand_warden = ["eternal_tome", "rage_gem"]
+archer_queen = ["giant_arrow", "healer_puppet"]
+barbarian_king = ["earthquake_boots", "spiky_ball"]
+minion_prince = ["dark_orb", "metal_pants"]
+
+[th.13]
+archetype = "hydra"
+plan_hint = "Funnel one corner with King and Queen, deploy Balloons, Dragons, Dragon Riders, and Air Warden across the adjacent edge with Battle Blimp under Eternal Tome, then Clone/Rage the core and send Royal Champion on the flank."
+research = [
+  "dragon",
+  "dragon_rider",
+  "balloon",
+  "rage_spell",
+  "clone_spell",
+  "freeze_spell",
+  "battle_blimp",
+  "stone_slammer",
+  "lightning_spell",
+  "earthquake_spell",
+]
+
+[[th.13.cookbook]]
+title = "TH13 - Hydra Blimp"
+verified = false
+
+[[th.13.cookbook]]
+title = "TH13 - Fire in the Sky"
+verified = false
+
+[th.13.units]
+siege = ["battle_blimp", "stone_slammer"]
+heroes = ["grand_warden", "archer_queen", "royal_champion", "barbarian_king"]
+
+[th.13.units.troops]
+dragon = 8
+dragon_rider = 4
+balloon = 8
+
+[th.13.units.spells]
+clone_spell = 1
+rage_spell = 2
+freeze_spell = 4
+
+[th.13.heroes]
+upgrade_order = ["grand_warden", "royal_champion", "archer_queen", "barbarian_king", "minion_prince"]
+
+[th.13.heroes.equipment]
+grand_warden = ["eternal_tome", "rage_gem"]
+royal_champion = ["electro_boots", "rocket_spear"]
+archer_queen = ["giant_arrow", "healer_puppet"]
+barbarian_king = ["earthquake_boots", "spiky_ball"]
+minion_prince = ["dark_orb", "metal_pants"]
+
+[th.14]
+archetype = "dragons"
+plan_hint = "Set one side with Queen Giant Arrow and Baby Dragon, launch Balloons, Dragons, Air Warden, and Battle Blimp along the main edge, protect with Eternal Tome, and support the core push with Rage, Freeze, and Royal Champion."
+research = [
+  "dragon",
+  "balloon",
+  "rage_spell",
+  "freeze_spell",
+  "invisibility_spell",
+  "baby_dragon",
+  "battle_blimp",
+  "stone_slammer",
+  "dragon_rider",
+  "clone_spell",
+]
+
+[[th.14.cookbook]]
+title = "TH14 - Dragon Riders"
+verified = false
+
+[[th.14.cookbook]]
+title = "TH14 - Fire in the Sky"
+verified = false
+
+[th.14.units]
+siege = ["battle_blimp", "stone_slammer"]
+heroes = ["grand_warden", "royal_champion", "archer_queen", "barbarian_king"]
+
+[th.14.units.troops]
+dragon = 12
+balloon = 10
+baby_dragon = 1
+
+[th.14.units.spells]
+rage_spell = 2
+freeze_spell = 5
+invisibility_spell = 2
+
+[th.14.heroes]
+upgrade_order = ["grand_warden", "royal_champion", "archer_queen", "barbarian_king", "minion_prince"]
+
+[th.14.heroes.equipment]
+grand_warden = ["eternal_tome", "rage_gem"]
+royal_champion = ["electro_boots", "rocket_spear"]
+archer_queen = ["giant_arrow", "healer_puppet"]
+barbarian_king = ["earthquake_boots", "spiky_ball"]
+minion_prince = ["dark_orb", "metal_pants"]
+
+[th.15]
+archetype = "root_riders"
+plan_hint = "Open one flank with Siege Barracks and Wizards, send Root Riders, Valkyries, Apprentice Warden, and Ground Warden straight into the center, drop Overgrowth on a heavy side compartment, and fuel the core with Rage, Heal, Freeze, and Royal Champion."
+research = [
+  "root_rider",
+  "valkyrie",
+  "overgrowth_spell",
+  "rage_spell",
+  "healing_spell",
+  "freeze_spell",
+  "siege_barracks",
+  "log_launcher",
+  "apprentice_warden",
+  "wizard",
+  "poison_spell",
+]
+
+[[th.15.cookbook]]
+title = "TH15 - Root Rider Smash"
+verified = false
+
+[[th.15.cookbook]]
+title = "TH15 - Overgrowth Riders"
+verified = false
+
+[th.15.units]
+siege = ["siege_barracks", "log_launcher"]
+heroes = ["grand_warden", "royal_champion", "archer_queen", "barbarian_king"]
+
+[th.15.units.troops]
+root_rider = 8
+valkyrie = 14
+apprentice_warden = 1
+wizard = 7
+
+[th.15.units.spells]
+overgrowth_spell = 1
+rage_spell = 2
+healing_spell = 1
+freeze_spell = 2
+poison_spell = 1
+
+[th.15.heroes]
+upgrade_order = ["grand_warden", "royal_champion", "archer_queen", "barbarian_king", "minion_prince", "dragon_duke"]
+
+[th.15.heroes.equipment]
+grand_warden = ["eternal_tome", "healing_tome"]
+royal_champion = ["electro_boots", "haste_vial"]
+archer_queen = ["magic_mirror", "healer_puppet"]
+barbarian_king = ["spiky_ball", "earthquake_boots"]
+minion_prince = ["dark_orb", "metal_pants"]
+dragon_duke = ["electro_fangs", "fire_heart"]

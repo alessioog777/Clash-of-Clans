@@ -10,6 +10,7 @@ from cocplan.daily_report_models import (
     AttackResultStats,
     AttackSummary,
     DailyReport,
+    DisconnectIncident,
     EscalationRecord,
     IdleGap,
     LogEntry,
@@ -17,6 +18,7 @@ from cocplan.daily_report_models import (
     RecoveryRecord,
     ScoutSummary,
     UpgradeSummary,
+    WindowSessionSummary,
 )
 from cocplan.daily_report_parse import (
     analyze_by_day,
@@ -38,6 +40,7 @@ __all__ = [
     "AttackResultStats",
     "AttackSummary",
     "DailyReport",
+    "DisconnectIncident",
     "EscalationRecord",
     "IdleGap",
     "LogEntry",
@@ -45,6 +48,7 @@ __all__ = [
     "RecoveryRecord",
     "ScoutSummary",
     "UpgradeSummary",
+    "WindowSessionSummary",
     "analyze_by_day",
     "analyze_log_entries",
     "analyze_log_lines",

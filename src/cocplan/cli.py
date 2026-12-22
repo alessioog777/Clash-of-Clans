@@ -4,6 +4,7 @@ import argparse
 import json
 import sys
 from collections.abc import Sequence
+from datetime import datetime
 from pathlib import Path
 
 from cocplan.account import AccountProfile, load_account_profile, resolve_profile_path
@@ -13,6 +14,7 @@ from cocplan.advisor import (
     AdvisorMode,
     advise,
 )
+from cocplan.build_queue import build_queue, format_queue_de
 from cocplan.builder_base import BuilderBasePriority, advise_builder_base
 from cocplan.cli_format import format_advice_de
 from cocplan.daily_report import (
@@ -23,6 +25,14 @@ from cocplan.daily_report import (
     report_from_logs,
 )
 from cocplan.menu_scan import merge_profile, profile_from_menu
+from cocplan.meta import (
+    compare_meta_research,
+    format_meta_de,
+    format_meta_json,
+    format_meta_toml,
+    get_meta_army,
+    load_meta_catalog,
+)
 from cocplan.research import next_equipment, next_pet, next_research
 from cocplan.th_readiness import format_readiness_de, th_readiness
 
@@ -176,6 +186,94 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Maschinenlesbare JSON-Ausgabe",
     )
+
+    q = sub.add_parser("queue", help="Zeitlicher Bauplan bis zum nächsten Rathaus (ohne Mauern)")
+    q.add_argument(
+        "profile",
+        nargs="?",
+        default="example_th12.json",
+        help="Pfad zu AccountProfile-JSON oder Bauarbeiter-Menü-Scan-JSON",
+    )
+    q.add_argument(
+        "--base-profile",
+        default=None,
+        help="Optionales Basis-Profil für merge_profile bei Menü-Scan-Eingabe",
+    )
+    q.add_argument(
+        "--builders",
+        type=int,
+        default=5,
+        help="Anzahl paralleler Bauarbeiter (Standard: 5)",
+    )
+    q.add_argument(
+        "--log",
+        dest="log_path",
+        default=None,
+        help="Bot-Logdatei für Beute/h über aktive Stunden aus Teil 1",
+    )
+    q.add_argument(
+        "--loot-per-hour",
+        default=None,
+        help="Beute/h als 'gold=...,elixir=...,dark=...' oder 'gold,elixir,dark'",
+    )
+    q.add_argument(
+        "--start",
+        default=None,
+        help="Startzeitpunkt als 'YYYY-MM-DD HH:MM' (Standard: jetzt)",
+    )
+    q.add_argument(
+        "--stock",
+        default=None,
+        help="Startbestände als 'gold=...,elixir=...,dark=...'",
+    )
+    q.add_argument(
+        "--cap",
+        default=None,
+        help="Lagergrenzen als 'gold=...,elixir=...,dark=...'",
+    )
+    q.add_argument(
+        "--busy",
+        action="append",
+        default=[],
+        help="Laufender Auftrag als 'name=2d22h' (mehrfach erlaubt)",
+    )
+    q.add_argument(
+        "--discount",
+        type=float,
+        default=None,
+        help="Optionaler Event-Preisfaktor in (0, 1] (z. B. 0.5)",
+    )
+    q.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Maschinenlesbare JSON-Ausgabe (Schema cocplan.queue/2)",
+    )
+
+    m = sub.add_parser("meta", help="Meta-Armee, Cookbook-Rezepte und Forschung je Rathaus (10-15)")
+    m.add_argument("--th", type=int, default=None, help="Rathaus-Level (10..15)")
+    m.add_argument(
+        "--toml",
+        dest="as_toml",
+        action="store_true",
+        help="TOML-Schnipsel für die Bot-Konfiguration ([recipes] und [research])",
+    )
+    m.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Maschinenlesbare JSON-Ausgabe (Schema cocplan.meta/1)",
+    )
+    m.add_argument(
+        "--profile",
+        default=None,
+        help="AccountProfile- oder Menü-Scan-JSON für Forschungs-Abgleich",
+    )
+    m.add_argument(
+        "--base-profile",
+        default=None,
+        help="Optionales Basis-Profil für merge_profile bei Menü-Scan-Eingabe",
+    )
     return parser
 
 
@@ -195,8 +293,26 @@ def _load_profile_or_menu(path_str: str, base_profile: str | None) -> AccountPro
     return load_account_profile(Path(resolved))
 
 
-def _parse_loot_per_hour(spec: str) -> dict[str, float]:
+def _parse_resource_spec(spec: str, *, flag: str) -> dict[str, float]:
+    """Parse ``gold=...,elixir=...,dark=...`` or positional ``gold,elixir,dark``."""
     parts = [p.strip() for p in spec.split(",") if p.strip()]
+    if any("=" in p for p in parts):
+        out: dict[str, float] = {}
+        aliases = {
+            "gold": "gold",
+            "elixir": "elixir",
+            "dark": "dark_elixir",
+            "dark_elixir": "dark_elixir",
+        }
+        for part in parts:
+            if "=" not in part:
+                raise ValueError(f"{flag}: erwartet key=value, erhalten {part!r}")
+            k, v = part.split("=", 1)
+            key = aliases.get(k.strip().lower())
+            if key is None:
+                raise ValueError(f"{flag}: unbekannte Ressource {k!r}")
+            out[key] = float(v.strip())
+        return out
     if len(parts) == 1:
         val = float(parts[0])
         return {"gold": val, "elixir": val, "dark_elixir": val / 100.0}
@@ -206,7 +322,13 @@ def _parse_loot_per_hour(spec: str) -> dict[str, float]:
             "elixir": float(parts[1]),
             "dark_elixir": float(parts[2]),
         }
-    raise ValueError(f"--loot-per-hour expects 1 or 3 comma-separated numbers, got {spec!r}")
+    raise ValueError(f"{flag} erwartet key=value oder 1/3 Zahlen, erhalten {spec!r}")
+
+
+def _parse_start_time(raw: str | None) -> datetime | None:
+    if raw is None:
+        return None
+    return datetime.fromisoformat(raw.strip().replace(" ", "T"))
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -291,9 +413,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         profile = _load_profile_or_menu(args.profile, args.base_profile)
         lph: dict[str, float] | None = None
         if args.loot_per_hour is not None:
-            lph = _parse_loot_per_hour(args.loot_per_hour)
+            lph = _parse_resource_spec(args.loot_per_hour, flag="--loot-per-hour")
         elif args.log_path is not None:
-            lph = report_from_logs(args.log_path).effective_loot_per_hour()
+            lph = report_from_logs(args.log_path).effective_loot_per_hour(active=True)
         readiness = th_readiness(
             profile,
             builders=args.builders,
@@ -304,6 +426,57 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(readiness.to_json())
         else:
             print(format_readiness_de(readiness))
+        return 0
+
+    if args.command == "queue":
+        profile = _load_profile_or_menu(args.profile, args.base_profile)
+        lph = None
+        if args.loot_per_hour is not None:
+            lph = _parse_resource_spec(args.loot_per_hour, flag="--loot-per-hour")
+        elif args.log_path is not None:
+            lph = report_from_logs(args.log_path).effective_loot_per_hour(active=True)
+        stock_map = (
+            _parse_resource_spec(args.stock, flag="--stock") if args.stock is not None else None
+        )
+        cap_map = _parse_resource_spec(args.cap, flag="--cap") if args.cap is not None else None
+        q_res = build_queue(
+            profile,
+            builders=args.builders,
+            loot_per_hour=lph,
+            start=_parse_start_time(args.start),
+            stock=stock_map,
+            cap=cap_map,
+            busy=args.busy,
+            discount_factor=args.discount,
+        )
+        if args.as_json:
+            print(q_res.to_json())
+        else:
+            print(format_queue_de(q_res))
+        return 0
+
+    if args.command == "meta":
+        catalog = load_meta_catalog()
+        profile = (
+            _load_profile_or_menu(args.profile, args.base_profile)
+            if args.profile is not None
+            else None
+        )
+        th = args.th if args.th is not None else (profile.town_hall_level if profile else None)
+        selected = {th: get_meta_army(th)} if th is not None else catalog
+        prof_res = None
+        has_lab = None
+        if profile is not None and th is not None:
+            prof_res, has_lab = compare_meta_research(selected[th], profile)
+
+        if args.as_toml:
+            print(format_meta_toml(selected, town_hall=th))
+        elif args.as_json:
+            print(format_meta_json(selected, profile_research=prof_res, has_lab_data=has_lab))
+        elif th is not None:
+            print(format_meta_de(selected[th], profile_research=prof_res, has_lab_data=has_lab))
+        else:
+            print("\n\n".join(format_meta_de(a) for a in selected.values()))
         return 0
 
     return 1

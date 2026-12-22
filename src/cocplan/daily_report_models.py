@@ -1,4 +1,4 @@
-"""Data models and known-event catalog for cocbot daily log reports."""
+"""Data models and complete known-event catalog for cocbot daily log reports."""
 
 import json
 from dataclasses import asdict, dataclass
@@ -14,6 +14,7 @@ __all__ = [
     "AttackResultStats",
     "AttackSummary",
     "DailyReport",
+    "DisconnectIncident",
     "EscalationRecord",
     "IdleGap",
     "LogEntry",
@@ -21,13 +22,14 @@ __all__ = [
     "RecoveryRecord",
     "ScoutSummary",
     "UpgradeSummary",
+    "WindowSessionSummary",
 ]
 
 DEFAULT_HANG_THRESHOLD_SECONDS = 15 * 60
 DEFAULT_LOG_PATH = Path("logs/cocbot.log")
 RESOURCES: tuple[str, str, str] = ("gold", "elixir", "dark_elixir")
 
-# Complete catalog of known cocbot log events (56 supervisor/farm/attack/upgrade + 8 menu events).
+# Complete catalog of known cocbot log events (live logs + menu events + open bot PRs).
 KNOWN_EVENTS: frozenset[str] = frozenset(
     {
         "attack_bar",
@@ -35,6 +37,7 @@ KNOWN_EVENTS: frozenset[str] = frozenset(
         "attack_end",
         "attack_next_edge",
         "attack_no_effect",
+        "attack_plan_stopped",
         "attack_point_blocked",
         "attack_result",
         "attack_start",
@@ -43,6 +46,7 @@ KNOWN_EVENTS: frozenset[str] = frozenset(
         "attack_tap",
         "attack_tap_withheld",
         "attack_waiting",
+        "attack_zoom_view",
         "attack_zoomed_out",
         "collect_pass",
         "collect_tap",
@@ -53,47 +57,65 @@ KNOWN_EVENTS: frozenset[str] = frozenset(
         "escalation",
         "farm_attack",
         "farm_attack_end",
+        "farm_backoff",
         "farm_home",
         "farm_stopped",
         "farm_wait",
         "hud_zoom_out",
+        "menu_call",
+        "menu_confirmed",
         "menu_decision",
         "menu_end",
         "menu_listing",
         "menu_page_refused",
         "menu_paid",
+        "menu_stopped",
         "menu_swipe",
         "menu_tap",
+        "menu_wait",
         "recovered",
         "resources",
+        "routine_interrupted",
         "scout_end",
         "scout_enemy",
         "scout_start",
         "scout_tap",
+        "scout_tap_ignored",
         "scout_would_tap",
         "screen",
+        "session_locked",
+        "session_unlocked",
         "start",
         "stop",
         "system_dialog",
         "unknown_check_disabled",
+        "unknown_dump",
+        "upgrade_bar_button",
         "upgrade_call",
         "upgrade_capture",
         "upgrade_confirm_icon_missing",
         "upgrade_decision",
         "upgrade_deselect_skipped",
         "upgrade_end",
+        "upgrade_maxed_backoff",
         "upgrade_no_button",
         "upgrade_paid",
         "upgrade_stopped",
         "upgrade_stuck",
         "upgrade_tap",
         "upgrade_tap_withheld",
+        "upgrade_view_kept",
         "upgrade_wait",
+        "upgrade_wall_level",
         "upgrade_wall_maxed",
         "upgrade_wheel",
         "upgrade_would_tap",
         "upgrade_would_wheel",
         "upgrade_zoomed_out",
+        "window_minimized",
+        "window_restored",
+        "window_stays_minimized",
+        "window_unminimized",
     }
 )
 
@@ -134,19 +156,27 @@ class AttackResultStats:
 
     count: int
     stars_distribution: dict[int, int]
+    unknown_stars: int
     avg_percent: float | None
+    percent_count: int
     total_loot: dict[str, int]
     avg_loot: dict[str, float]
     loot_per_hour: dict[str, float]
+    active_loot_per_hour: dict[str, float]
 
     def to_dict(self) -> dict[str, Any]:
+        stars_out = {str(k): v for k, v in sorted(self.stars_distribution.items())}
+        stars_out["?"] = self.unknown_stars
         return {
             "count": self.count,
-            "stars_distribution": {str(k): v for k, v in sorted(self.stars_distribution.items())},
+            "stars_distribution": stars_out,
+            "unknown_stars": self.unknown_stars,
             "avg_percent": None if self.avg_percent is None else round(self.avg_percent, 1),
+            "percent_count": self.percent_count,
             "total_loot": dict(self.total_loot),
             "avg_loot": {k: round(v, 1) for k, v in self.avg_loot.items()},
             "loot_per_hour": {k: round(v, 1) for k, v in self.loot_per_hour.items()},
+            "active_loot_per_hour": {k: round(v, 1) for k, v in self.active_loot_per_hour.items()},
         }
 
 
@@ -160,6 +190,52 @@ class ScoutSummary:
 
     def to_dict(self) -> dict[str, int]:
         return asdict(self)
+
+
+@dataclass(frozen=True, slots=True)
+class DisconnectIncident:
+    """One contiguous ``screen=disconnected`` outage from first tick until next non-disconnected."""
+
+    start: datetime | None
+    end: datetime | None
+    duration_seconds: float
+    tick_count: int
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "start": _iso(self.start),
+            "end": _iso(self.end),
+            "duration_seconds": round(self.duration_seconds, 1),
+            "tick_count": self.tick_count,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class WindowSessionSummary:
+    """Aggregated window minimize/restore, OS session lock, and farm backoff metrics."""
+
+    session_locks: int
+    locked_seconds: float
+    window_minimized_count: int
+    minimized_seconds: float
+    window_restored_count: int
+    window_stays_minimized_count: int
+    farm_backoff_count: int
+    farm_backoff_wait_seconds: float
+    routine_interrupted_count: int
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "session_locks": self.session_locks,
+            "locked_seconds": round(self.locked_seconds, 1),
+            "window_minimized_count": self.window_minimized_count,
+            "minimized_seconds": round(self.minimized_seconds, 1),
+            "window_restored_count": self.window_restored_count,
+            "window_stays_minimized_count": self.window_stays_minimized_count,
+            "farm_backoff_count": self.farm_backoff_count,
+            "farm_backoff_wait_seconds": round(self.farm_backoff_wait_seconds, 1),
+            "routine_interrupted_count": self.routine_interrupted_count,
+        }
 
 
 @dataclass(frozen=True, slots=True)
@@ -265,6 +341,7 @@ class DailyReport:
     start_time: datetime | None
     end_time: datetime | None
     runtime_seconds: float | None
+    active_seconds: float | None
     attacks: AttackSummary
     attack_results: AttackResultStats
     looted_resources: dict[str, int]
@@ -276,6 +353,8 @@ class DailyReport:
     escalations: tuple[EscalationRecord, ...]
     recoveries: tuple[RecoveryRecord, ...]
     disconnect_reloads: int
+    disconnect_incidents: tuple[DisconnectIncident, ...]
+    window_session: WindowSessionSummary
     upgrade_stuck_reasons: tuple[str, ...]
     wait_reasons: dict[str, int]
     warnings: tuple[str, ...]
@@ -284,12 +363,20 @@ class DailyReport:
     event_counts: dict[str, int]
     unknown_events: dict[str, int]
 
-    def effective_loot_per_hour(self) -> dict[str, float]:
-        """Return ``attack_result`` loot/h when available, else storage-delta loot/h."""
+    def effective_loot_per_hour(self, *, active: bool = False) -> dict[str, float]:
+        """Return ``attack_result`` loot/h (active or total), else storage-delta loot/h."""
         if self.attack_results.count > 0:
-            return dict(self.attack_results.loot_per_hour)
-        if self.runtime_seconds and self.runtime_seconds > 0:
-            hours = self.runtime_seconds / 3_600.0
+            src = (
+                self.attack_results.active_loot_per_hour
+                if active
+                else self.attack_results.loot_per_hour
+            )
+            return dict(src)
+        secs = self.active_seconds if active else self.runtime_seconds
+        if secs is None or secs <= 0:
+            secs = self.runtime_seconds
+        if secs and secs > 0:
+            hours = secs / 3_600.0
             return {r: round(self.looted_resources[r] / hours, 1) for r in RESOURCES}
         return {r: 0.0 for r in RESOURCES}
 
@@ -302,6 +389,9 @@ class DailyReport:
             "runtime_seconds": None
             if self.runtime_seconds is None
             else round(self.runtime_seconds, 1),
+            "active_seconds": None
+            if self.active_seconds is None
+            else round(self.active_seconds, 1),
             "attacks": self.attacks.to_dict(),
             "attack_results": self.attack_results.to_dict(),
             "storage_delta_loot": dict(self.looted_resources),
@@ -314,6 +404,8 @@ class DailyReport:
             "escalations": [e.to_dict() for e in self.escalations],
             "recoveries": [r.to_dict() for r in self.recoveries],
             "disconnect_reloads": self.disconnect_reloads,
+            "disconnect_incidents": [d.to_dict() for d in self.disconnect_incidents],
+            "window_session": self.window_session.to_dict(),
             "upgrade_stuck_reasons": list(self.upgrade_stuck_reasons),
             "wait_reasons": dict(self.wait_reasons),
             "warnings_count": len(self.warnings),
