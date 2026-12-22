@@ -2,10 +2,12 @@
 and accounting beside the wall path, when it stops, and the switches that refuse."""
 
 import logging
+import tomllib
 from dataclasses import replace
 
 import frames
 import pytest
+from conftest import DEFAULT_TOML
 from fakes import FakeDevice
 from test_upgrade_run import Calls, Screens, cfg
 
@@ -256,8 +258,10 @@ def test_off_by_default_and_safe_defaults(window_config):
         False,
     )
     assert not (menu.new_buildings or menu.menu_walls or menu.town_hall)
-    # The free "New" rows are on, but nothing runs while the menu is off.
-    assert menu.new_free
+    # The free "New" rows are on by default (the fixture switches them off for the
+    # captured lists), but nothing runs while the menu is off.
+    with DEFAULT_TOML.open("rb") as handle:
+        assert tomllib.load(handle)["upgrade"]["menu"]["new_free"] is True
     files = load_upgrade_files(cfg(window_config))
     assert make_menu_scheduler(cfg(window_config), Screens(), files) is None
     assert make_upgrader(cfg(window_config), frames.shipped_classifier()).menu is None

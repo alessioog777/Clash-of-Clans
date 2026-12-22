@@ -1,4 +1,5 @@
-"""Which row of the builder menu to upgrade: a simple, swappable priority. Pure.
+"""Which row of the builder menu to upgrade: a simple, swappable priority. Pure but for
+the FREE items refused in this run (``refuse_free``).
 
 ``UpgradeChooser.choose(snapshot) -> MenuDecision`` is the whole interface; the flow
 knows nothing else, so the richer engine of ``cocplan`` can take this one's place.
@@ -16,9 +17,12 @@ and takes the first row that may be bought now:
   "New": only with new_buildings), with a price that is exactly the game data's price
   of its level (``upgrade_menu_caps``) and fits in its storage above the reserve;
 * a FREE "New" row (``_free``, only with new_free, on its own): BEFORE every other row
-  (walls first included), in no group of the table, idle, known to the game data at
-  cost 0; it needs no resource, nor a builder when the game data builds it at once, and
-  the menu's purchase limits do not hold it back (it is no purchase);
+  (walls first included), in no group of the table, idle, one of ``FREE_ITEMS`` (the game
+  data gives cost 0 to gem-priced ones too: the first Builder's Hut, a hero's level 1),
+  known to the game data at cost 0, not refused in this run (``refuse_free``: a
+  placement that did not show or was not confirmed leaves the list to the other rows
+  for the rest of the run); it needs no resource, nor a builder when the game data
+  builds it at once, and the menu's purchase limits do not hold it back (no purchase);
 * the town hall only by ``town_hall_problem`` (``upgrade_priority_th``);
 * a wall row (``_wall``): after every other row, the LOWEST level first; its price is
   exactly the game data's price of its badge (the game data's gold, whether the row
@@ -51,6 +55,9 @@ from cocbot.upgrade_priority_th import town_hall_problem
 NEW, HEROES = "new", "heroes"
 # The rank of a FREE "New" row: before walls first (-1) and every group.
 FREE_RANK = -2
+# The only FREE "New" rows that are placed: the game data's cost 0 alone does not tell a
+# free building from a gem-priced one (builder_hut 1, the heroes' level 1, bobs_hut).
+FREE_ITEMS = frozenset({"crafting_station"})
 # What a wall from the menu may be paid with (its row shows the coin).
 WALL_PAY = ("gold", "elixir")
 # Ids that belong to no group: they have rules of their own.
@@ -88,6 +95,13 @@ class MenuDecision:
 
 class UpgradeChooser(Protocol):
     def choose(self, snapshot: MenuSnapshot) -> MenuDecision: ...
+
+    def refuse_free(self, item: str) -> None: ...
+
+
+def is_free_row(kind: str, resource: str | None, item: str | None) -> bool:
+    """A FREE "New" row of ``FREE_ITEMS``: the only kind placed without a price."""
+    return kind == "new" and resource == FREE and item in FREE_ITEMS
 
 
 @runtime_checkable
@@ -172,6 +186,11 @@ class PriorityChooser:
         self._caps = caps
         self._wall_pay = tuple(name for name in wall_resources if name in WALL_PAY)
         self._wall_min_fill = wall_min_fill
+        self._free_refused: set[str] = set()
+
+    def refuse_free(self, item: str) -> None:
+        """``item``'s FREE row is not chosen again in this run (its placement failed)."""
+        self._free_refused.add(item)
 
     @property
     def wall_min_fill(self) -> float:
@@ -256,6 +275,10 @@ class PriorityChooser:
         item = self._caps.resolve(row.name)
         if item is None:
             return *none, "not_in_game_data"
+        if not is_free_row(row.kind, row.resource, item):
+            return *none, "free_not_allowed"
+        if item in self._free_refused:
+            return *none, "free_refused"
         if row.busy is not False or row.locked is not False:
             return *none, "busy"
         why = price_problem(

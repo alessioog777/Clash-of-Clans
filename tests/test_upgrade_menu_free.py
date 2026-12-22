@@ -31,6 +31,7 @@ from menu_rig import panel
 
 from cocbot.geometry import Point
 from cocbot.state import Screen
+from cocbot.upgrade_menu_caps import game_caps
 from cocbot.upgrade_menu_layout import Resource, RowKind
 from cocbot.upgrade_menu_place import (
     GREEN,
@@ -43,6 +44,7 @@ from cocbot.upgrade_menu_place import (
 from cocbot.upgrade_menu_screens import Placement, find_placement
 from cocbot.upgrade_menu_tap import entry_problem
 from cocbot.upgrade_menu_vision import read_page
+from cocbot.upgrade_priority import PriorityChooser
 
 PLACE_AT = Point(350, 482)
 CANCEL, CHECK = Point(439, 510), Point(529, 510)
@@ -117,6 +119,27 @@ def test_without_new_free_or_not_proven_idle_the_free_row_is_never_chosen():
     rows[3] = replace(snap.rows[3], name="")
     why = dict(tp.choose(replace(snap, rows=tuple(rows)), new_free=True).rejected)[3]
     assert why == "not_in_game_data"
+
+
+def test_only_the_allowed_free_rows_are_chosen_the_game_data_gives_gem_prices_cost_0():
+    # The first Builder's Hut costs gems, B.O.B's Hut and a hero's level 1 are no free
+    # buildings either: their game data cost is 0 as the Crafting Station's.
+    snap = tp.live()
+    for name in ("Builder's Hut", "B.O.B's Hut", "Barbarian King", "Guardian Shrine"):
+        rows = list(snap.rows)
+        rows[3] = replace(snap.rows[3], name=name, target_level=1)
+        decision = tp.choose(replace(snap, rows=tuple(rows)), new_free=True)
+        assert dict(decision.rejected)[3] == "free_not_allowed", name
+
+
+def test_a_refused_free_row_leaves_the_list_to_the_other_rows_for_the_run():
+    chooser = PriorityChooser(tp.table(), replace(tp.DEFAULTS, new_free=True), game_caps())
+    assert chooser.choose(tp.live()).item == "crafting_station"
+    chooser.refuse_free("crafting_station")
+    decision = chooser.choose(tp.live())
+    assert dict(decision.rejected)[3] == "free_refused"
+    assert (decision.index, decision.item) == tp.chosen(tp.live())
+    assert decision.item is not None
 
 
 # -- the placement view --------------------------------------------------------------------

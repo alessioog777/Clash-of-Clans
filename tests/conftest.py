@@ -69,6 +69,10 @@ def config(tmp_path: Path, default_data: dict) -> Config:
     shutil.copyfile(VILLAGE_TOML, tmp_path / "config" / "village.toml")
     shutil.copyfile(SCOUT_TOML, tmp_path / "config" / "scout.toml")
     shutil.copyfile(UPGRADE_TOML, tmp_path / "config" / "upgrade.toml")
+    # The committed default places FREE "New" rows first; the captured lists carry the
+    # Crafting Station's FREE row, which would take every menu test's place. The tests of
+    # the free rows switch it on (``new_free=True``).
+    default_data["upgrade"]["menu"]["new_free"] = False
     default_data["bot"]["backend"] = "emulator"
     default_data["emulator"]["ldconsole_path"] = str(tools / "ldconsole.exe")
     default_data["emulator"]["adb_path"] = str(tools / "adb.exe")
@@ -86,6 +90,10 @@ def window_config(tmp_path: Path, default_data: dict) -> Config:
     shutil.copyfile(VILLAGE_TOML, tmp_path / "config" / "village.toml")
     shutil.copyfile(SCOUT_TOML, tmp_path / "config" / "scout.toml")
     shutil.copyfile(UPGRADE_TOML, tmp_path / "config" / "upgrade.toml")
+    # The committed default places FREE "New" rows first; the captured lists carry the
+    # Crafting Station's FREE row, which would take every menu test's place. The tests of
+    # the free rows switch it on (``new_free=True``).
+    default_data["upgrade"]["menu"]["new_free"] = False
     default_data["bot"]["backend"] = "window"
     default_data["window"]["launcher_path"] = str(tools / "Bootstrapper.exe")
     return parse_config(default_data, tmp_path)

@@ -13,6 +13,7 @@ import test_upgrade_menu_flow as tf
 import test_upgrade_menu_free as tfree
 
 from cocbot.geometry import Point
+from cocbot.upgrade_menu_run import make_chooser
 from cocbot.upgrade_menu_vision import read_page
 from cocbot.upgrade_result import UpgradeStatus
 
@@ -173,3 +174,15 @@ def test_without_new_free_the_free_row_is_left_alone(window_config):
     result = tf.flow(tf.menu_config(window_config, new_free=False), game).run()
     assert result.item != "crafting_station"
     assert game.state != "placement" and not game.placed
+
+
+@pytest.mark.parametrize("spot", ["none", "red"])
+def test_a_refused_free_row_is_skipped_by_the_next_calls_of_the_run(window_config, logs, spot):
+    # One chooser lives for the run: the next call no longer picks the station.
+    conf = config(window_config)
+    chooser = make_chooser(conf.upgrade.menu)
+    first = tf.flow(conf, FreeGame(spot=spot), chooser=chooser).run()
+    assert first.status is UpgradeStatus.ABORTED and first.free_abort
+    assert "event=menu_new_free_skipped" in logs.text
+    second = tf.flow(conf, FreeGame(spot=spot), chooser=chooser, decide_only=True).run()
+    assert second.item not in (None, "crafting_station")

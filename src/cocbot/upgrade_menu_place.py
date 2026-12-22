@@ -22,8 +22,12 @@ building stands selected with its name banner).
 
 Anything else before the check (no placement, a red or unsure footprint, the check not
 lit): the frame is captured (``menu_new_free_*``), the red X is tapped (nothing is paid)
-and the call ends aborted for free (``menu_backoff``, not a stop for the run). After the
-check, a placement not proven ends ``unverified`` (the menu stops for the run).
+and the call ends aborted for free (``menu_backoff``, not a stop for the run) when it
+finds its way home; an entry that leads to another screen than the village, the menu or
+the placement ends ``stuck`` (the menu stops for the run, nothing more is tapped). After
+the check, a placement not proven ends ``unverified`` (the menu stops for the run). A
+call that did not end placed refuses the row for the rest of the run
+(``refuse_free``): the next calls choose among the other rows.
 """
 
 import logging
@@ -125,9 +129,27 @@ def confirm_point(frame: Frame) -> Point | None:
 
 class FreePlacement:
     """The placement of a FREE "New" row (mixed into ``MenuUpgrade``: its tapper, home,
-    waits, clock and capture)."""
+    waits, clock, capture, chooser and decision)."""
 
     def _place_free(self, row: MenuRow) -> Ended:
+        """``_claim``; a call that did not end placed refuses the row for the run (the
+        chooser leaves the list to the other rows), whatever ended it."""
+        try:
+            ended = self._claim(row)
+        except MenuEnd:
+            self._refuse_for_run()
+            raise
+        if ended[0] is not UpgradeStatus.DONE:
+            self._refuse_for_run()
+        return ended
+
+    def _refuse_for_run(self) -> None:
+        item = self._decision.item if self._decision is not None else None
+        if item:
+            self._chooser.refuse_free(item)
+            log.warning(format_event("menu_new_free_skipped", item=item) + " - for this run")
+
+    def _claim(self, row: MenuRow) -> Ended:
         log.info(format_event("menu_new_free_entry", item=row.name_id))
         outcome = self.tapper.entry(row.signature())
         if not outcome.sent:

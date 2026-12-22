@@ -51,7 +51,7 @@ from cocbot.upgrade_menu_vision import MenuPage, MenuRow, is_builder_menu, read_
 from cocbot.upgrade_menu_wall_flow import wall_cap
 from cocbot.upgrade_menu_walls_run import PAGE_UNREAD, Village, WallRounds
 from cocbot.upgrade_menu_walls_run import MenuEnd as _End
-from cocbot.upgrade_priority import MenuDecision, UpgradeChooser, too_expensive
+from cocbot.upgrade_priority import MenuDecision, UpgradeChooser, is_free_row, too_expensive
 from cocbot.upgrade_result import MenuResult, UpgradeStatus
 from cocbot.upgrade_tap import KEY_INTERVAL_S, TOO_SOON, Outcome
 from cocbot.upgrade_vision import selection
@@ -218,7 +218,7 @@ class MenuUpgrade(WallRounds, FreePlacement):
         plan = self._snapshot.rows[decision.index]
         if self._decide_only:
             return UpgradeStatus.SKIPPED, f"decide_only: {decision.reason}"
-        free = plan.kind == "new" and plan.resource == "free" and self._cfg.new_free
+        free = self._cfg.new_free and is_free_row(plan.kind, plan.resource, decision.item)
         if plan.kind not in BOUGHT and not free:
             return UpgradeStatus.SKIPPED, f"menu_not_bought: {plan.kind} rows are not bought yet"
         if plan.kind == "wall" and self._wall_budget <= 0:
