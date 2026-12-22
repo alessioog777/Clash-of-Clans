@@ -7,6 +7,7 @@ from obstacles_game import A, B, C, D, ObstacleGame, config, speed_up
 
 from cocbot.errors import SessionLocked
 from cocbot.handlers import DryRunDevice
+from cocbot.obstacles_bar import KIND_TITLES
 from cocbot.obstacles_result import ObstacleStatus as S
 from cocbot.obstacles_state import ObstacleLog
 
@@ -57,6 +58,24 @@ def test_two_obstacles_are_removed_one_after_the_other():
     assert memory.removed_today() == 2
 
 
+def test_trunks_firs_and_trees_are_removed_too():
+    game = ObstacleGame(
+        {
+            A: ("snow_trunk_a", "bar_trunk"),
+            B: ("snow_fir", "bar_fir"),
+            C: ("snow_tree", "bar_tree"),
+        }
+    )
+    result = game.flow().run(3)
+    assert result.status is S.REMOVED
+    assert {(r.title, r.price) for r in result.removed} == {
+        ("trunk", 1000),
+        ("tree", 2000),
+        ("tree", 7500),
+    }
+    assert game.elixir == 6_500_000 - 10_500 and game.obstacles == {}
+
+
 def test_the_limit_ends_the_call():
     game = ObstacleGame({A: BUSH, B: BUSH, C: BUSH})
     result = game.flow().run(1)
@@ -103,7 +122,8 @@ def test_a_building_is_left_and_remembered_and_the_next_target_taken():
     assert (result.status, result.taps) == (S.NOTHING, [])
 
 
-def test_a_known_title_on_a_kind_without_one_is_not_removed():
+def test_a_known_title_on_a_kind_without_one_is_not_removed(monkeypatch):
+    monkeypatch.delitem(KIND_TITLES, "trunk_a")
     game = ObstacleGame({C: ("snow_trunk_a", "bar_bush")})
     result = game.flow().run(3)
     assert result.status is S.NOTHING and game.removes == 0 and game.selected is None
@@ -111,6 +131,7 @@ def test_a_known_title_on_a_kind_without_one_is_not_removed():
 
 def test_an_unknown_title_is_saved_and_its_kind_left_for_the_day(monkeypatch):
     monkeypatch.setattr("cocbot.obstacles_bar.TITLES", ())
+    monkeypatch.delitem(KIND_TITLES, "trunk_a")
     game = ObstacleGame({A: ("snow_trunk_a", "bar_bush"), B: ("snow_trunk_a", "bar_bush")})
     saved, memory = [], ObstacleLog(None)
     result = game.flow(memory=memory, saved=saved).run(3)

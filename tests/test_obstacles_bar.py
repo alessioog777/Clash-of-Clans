@@ -10,8 +10,17 @@ from frames import data, put, template
 from obstacles_game import BAR_AT, with_bar
 
 from cocbot.geometry import Point, Region
-from cocbot.obstacles_bar import bar_problem, bar_shown, read_bar, read_title, same_bar
+from cocbot.obstacles_bar import (
+    KIND_TITLES,
+    TITLES,
+    bar_problem,
+    bar_shown,
+    read_bar,
+    read_title,
+    same_bar,
+)
 from cocbot.obstacles_tap import remove_problem
+from cocbot.obstacles_vision import KINDS
 
 STORAGES = {"gold": 1_000_000, "elixir": 6_500_000}
 TITLE = Region(440, 520, 320, 32)
@@ -35,7 +44,16 @@ def problem(frame, kind="bush", *, max_price=10_000, storages=None, reserve=None
 
 @pytest.mark.parametrize(
     ("bar", "title", "price"),
-    [("bar_bush", "bush", 250), ("bar_bush_plain", "bush", 250), ("bar_mushroom", "mushroom", 100)],
+    [
+        ("bar_bush", "bush", 250),
+        ("bar_bush_plain", "bush", 250),
+        ("bar_mushroom", "mushroom", 100),
+        # Live 23.12.2026: four digits stand on the bar without the usual gap.
+        ("bar_fir", "tree", 2000),
+        ("bar_tree", "tree", 7500),
+        ("bar_trunk", "trunk", 1000),
+        ("bar_log", "trunk", 1000),
+    ],
 )
 def test_the_real_bars_are_read(bar, title, price):
     seen = read_bar(frame_with(bar))
@@ -43,14 +61,32 @@ def test_the_real_bars_are_read(bar, title, price):
     assert seen.tap == Point(547, 605)
     assert (seen.removes, seen.body, seen.red, seen.gem, seen.others) == (1, True, False, False, 0)
     assert len(seen.blue) == 1
-    assert problem(frame_with(bar), title) == ""
+    kinds = [kind for kind, titles in KIND_TITLES.items() if title in titles]
+    assert kinds and all(problem(frame_with(bar), kind) == "" for kind in kinds)
     assert remove_problem(seen) == ""
 
 
 def test_a_title_must_fit_the_kind_that_was_tapped():
     assert problem(frame_with("bar_bush"), "mushroom") == "other_title"
-    # No bar of a trunk or a tree was ever captured: whatever is written there waits.
     assert problem(frame_with("bar_bush"), "tree") == "other_title"
+    assert problem(frame_with("bar_tree"), "trunk_a") == "other_title"
+    assert problem(frame_with("bar_trunk"), "fir") == "other_title"
+
+
+def test_every_kind_that_is_found_has_a_title():
+    assert set(KIND_TITLES) == set(KINDS)
+    assert {title for titles in KIND_TITLES.values() for title in titles} == set(TITLES)
+
+
+def test_four_digits_with_a_gap_or_a_lost_digit_are_no_price():
+    frame = frame_with("bar_tree")
+    # The second digit gone: "7 00" is neither 700 nor 7500.
+    label = PRICE.crop(frame)
+    white = np.flatnonzero((label.min(axis=2) >= 200).any(axis=0))
+    starts = [x for i, x in enumerate(white) if i == 0 or x - white[i - 1] > 1]
+    label[:, starts[1] - 1 : starts[2] - 1] = (120, 170, 190)
+    assert read_bar(frame).price is None
+    assert problem(frame, "tree") == "price_unread"
 
 
 def test_without_a_shovel_the_only_button_sits_in_the_middle():

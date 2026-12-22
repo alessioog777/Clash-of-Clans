@@ -25,6 +25,13 @@ from cocbot.upgrade_tap import UpgradeTapper
 from cocbot.upgrade_view import view_fit
 
 BAR_AT = Point(440, 512)
+PRICES = {
+    "bar_bush": 250,
+    "bar_mushroom": 100,
+    "bar_trunk": 1000,
+    "bar_fir": 2000,
+    "bar_tree": 7500,
+}
 REMOVE = Region(500, 555, 97, 95)
 MOVE = Region(606, 555, 97, 95)
 LAWN = Region(300, 120, 500, 380)
@@ -122,7 +129,7 @@ class ObstacleGame:
     ("": a tap there selects nothing)."""
 
     obstacles: dict[Point, tuple[str, str]]
-    prices: dict[str, int] = field(default_factory=lambda: {"bar_bush": 250, "bar_mushroom": 100})
+    prices: dict[str, int] = field(default_factory=lambda: dict(PRICES))
     elixir: int = 6_500_000
     gems: int = 2554
     free: int | None = 1

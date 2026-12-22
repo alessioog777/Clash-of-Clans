@@ -1,7 +1,7 @@
 """The bar of a selected obstacle: "Bush" over a beige "Remove" button. Pure, no input.
 
-Three real bars (20261222-163854 "e13": Bush, 250 elixir; 20261221-220119: Bush, 250;
-20261221-231915: Mushroom, 100) have one geometry whatever the zoom: the title centred
+Fourteen real bars (21.-23.12.2026: Bush 250, Mushroom 100, Trunk 1000, Tree 2000 for a fir
+and 7500 for a round tree, all elixir) have one geometry whatever the zoom: the title centred
 over the bar, the beige "Remove" with its white price and the icon of its resource, and
 right of it the blue "Move" (it spends a Shovel of Obstacles and is never tapped).
 Everything is measured from the label "Remove", never from fixed places: without a Shovel
@@ -15,14 +15,16 @@ without "Move" has neither, so the pale body of a button counts too.
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from functools import cache
+from itertools import pairwise
 
 import cv2
 import numpy as np
 
+from cocbot.counters import _GAP_INSIDE, _candidates, _digits_of
 from cocbot.geometry import Frame, Point, Region
 from cocbot.upgrade_bar import BEIGE, hammer_peaks
 from cocbot.upgrade_layout import BANNER_BAND, BAR_ROW, FRAME
-from cocbot.upgrade_menu_wall import _number, _shares
+from cocbot.upgrade_menu_wall import _digits, _number, _shares
 from cocbot.upgrade_vision import BLUE, GEM_LIMIT, _text_mask, color_share, gem_anywhere, selection
 from cocbot.vision import TEMPLATES_DIR, load_template
 
@@ -49,11 +51,12 @@ MIN_ICON_SHARE = 0.2
 MAX_OTHER_SHARE = 0.05
 # Scales the price is read at; at least one must read, and none may read another number.
 PRICE_SCALES = (0.95, 1.0, 1.05)
+MAX_FEET_SPREAD = 2
 MAX_RED_PIXELS = 12
 # Between two looks the button may move this far.
 BUTTON_PX = 3
 # The title: cream letters this tall whose feet stand on this row, centred on the bar.
-TITLES = ("bush", "mushroom")
+TITLES = ("bush", "mushroom", "tree", "trunk")
 LETTER_H = (14, 24)
 LETTER_FEET = (543, 549)
 WORD_GAP = 14
@@ -63,7 +66,15 @@ TITLE_WIDTH_PX = 3
 TITLE_MIN_SCORE = 0.85
 # The titles each kind of ``obstacles_vision`` may have. A kind without one is found and
 # selected, but never removed until its title was cut from a real bar.
-KIND_TITLES: Mapping[str, tuple[str, ...]] = {"bush": ("bush",), "mushroom": ("mushroom",)}
+KIND_TITLES: Mapping[str, tuple[str, ...]] = {
+    "bush": ("bush",),
+    "mushroom": ("mushroom",),
+    "trunk_a": ("trunk",),
+    "trunk_b": ("trunk",),
+    "log": ("trunk",),
+    "fir": ("tree",),
+    "tree": ("tree",),
+}
 
 
 @dataclass(frozen=True)
@@ -150,13 +161,33 @@ def _on_frame(region: Region) -> bool:
     )
 
 
+def _four_digits(strip: Frame, scale: float) -> int | None:
+    """A price of four digits: the bar writes "2000" without the gap that every other
+    number of the game has there ("2 000"), so ``_number`` refuses it."""
+    interpolation = cv2.INTER_AREA if scale < 1 else cv2.INTER_CUBIC
+    image = cv2.resize(strip, None, fx=scale, fy=scale, interpolation=interpolation)
+    glyphs = [glyph for glyph in _candidates(np.ascontiguousarray(image)) if not glyph.edge]
+    gaps = [b.x - (a.x + a.w) for a, b in pairwise(glyphs)]
+    feet = [glyph.y + glyph.h for glyph in glyphs]
+    if (
+        len(glyphs) != 4
+        or max(feet) - min(feet) > MAX_FEET_SPREAD
+        or not all(_GAP_INSIDE[0] <= gap <= _GAP_INSIDE[1] for gap in gaps)
+    ):
+        return None
+    text = _digits_of(glyphs, _digits(), 0.8, 0.05)
+    return None if text is None or text[0] == "0" else int(text)
+
+
 def _price(frame: Frame, region: Region) -> int | None:
     label = region.crop(frame).min(axis=2)
     white = np.where(label >= LABEL_WHITE, 255, 0).astype(np.uint8)
     # The digits and their own soft edge on black, as the wall bar's price is read.
     soft = np.where(cv2.dilate(white, np.ones((3, 3), np.uint8)) > 0, label, 0).astype(np.uint8)
     strip = np.dstack([soft, soft, soft])
-    values = {_number(strip, scale, banner=False) for scale in PRICE_SCALES} - {None}
+    values = {_number(strip, scale, banner=False) for scale in PRICE_SCALES}
+    values |= {_four_digits(strip, scale) for scale in PRICE_SCALES}
+    values -= {None}
     return values.pop() if len(values) == 1 else None
 
 
