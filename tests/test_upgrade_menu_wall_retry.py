@@ -3,9 +3,12 @@ two looks before passed, the next one did not read the price. Real crops of
 ``captures/en/wall/walls`` (``menu_live_walls``):
 
 - ``miss_gold_bar``: the bar of a level 10 wall (20:32, gold 250 000) whose gold price
-  the reader misses (the map shows through the button);
+  the reader missed (the map shows through the button);
 - ``live_bar1``: the real bar of the second wall of ``LIVE`` (15:32, level 9), whose
-  elixir price the reader misses.
+  elixir price the reader missed.
+
+Since 22.12. the reader reads both. ``missed`` covers the first digits of the paying price
+in white, so that it stays a price nobody can read.
 
 The button is tried again (two passing looks each time) and its frames are captured; a
 later wall whose button is never found ends the call ``done`` with the walls bought.
@@ -14,12 +17,16 @@ later wall whose button is never found ends the call ``done`` with the walls bou
 from dataclasses import replace
 
 import menu_live_walls as lw
+import pytest
 from test_upgrade_menu_flow import captures, flow
 from test_upgrade_menu_walls_first import chooser, entries, row_of, village, walls_config
 
 from cocbot.upgrade_menu_wall import read_wall_bar
 from cocbot.upgrade_menu_wall_flow import BUTTON_TRIES, settled_check
 from cocbot.upgrade_result import UpgradeStatus
+
+# Per crop: the paying resource, the wall's level and the price of both buttons.
+MISSES = {"miss_gold_bar": ("gold", 10, 250_000), "live_bar1": ("elixir", 9, 100_000)}
 
 
 def run_walls(config, game, *, budget, pay="elixir"):
@@ -28,6 +35,18 @@ def run_walls(config, game, *, budget, pay="elixir"):
     step = game.steps[0]
     status, why = upgrade._walls(row_of(step.menu, step.badge), pay, village(game))
     return upgrade, status, why
+
+
+def missed(name):
+    """The crop ``name`` (a key of ``MISSES``) with its paying price covered."""
+    pay, _, _ = MISSES[name]
+    frame = lw.np.zeros((750, 1200, 3), lw.np.uint8)
+    lw.frames.put(frame, lw.crop(name), lw.BAR_AT)
+    centre = next(b.centre for b in read_wall_bar(frame).buttons if b.resource == pay)
+    left, top = centre.x - 34 - lw.BAR_AT.x, centre.y - 38 - lw.BAR_AT.y
+    crop = lw.crop(name).copy()
+    crop[top : top + 12, left : left + 20] = 255
+    return crop
 
 
 def th_game(misses):
@@ -51,20 +70,20 @@ class Flicker(lw.LiveWallGame):
         if self.misses is not None and look not in self.misses:
             return super().frame()
         frame = lw.panel(self.current.sel)
-        lw.frames.put(frame, lw.crop(self.miss), lw.BAR_AT)
+        lw.frames.put(frame, missed(self.miss), lw.BAR_AT)
         return lw.mg.MenuGame.stamp(self, frame)
 
 
-def test_the_miss_crops_read_the_bar_but_not_the_paying_price():
-    for name, level, pay, price in (("miss_gold_bar", 10, "gold", 250_000),
-                                    ("live_bar1", 9, "elixir", 100_000)):  # fmt: skip
+@pytest.mark.parametrize("name", MISSES)
+def test_the_miss_crops_read_the_bar_but_not_the_paying_price(name):
+    pay, level, price = MISSES[name]
+    other = "elixir" if pay == "gold" else "gold"
+    for crop, paying in ((lw.crop(name), price), (missed(name), None)):
         frame = lw.np.zeros((750, 1200, 3), lw.np.uint8)
-        lw.frames.put(frame, lw.crop(name), lw.BAR_AT)
+        lw.frames.put(frame, crop, lw.BAR_AT)
         bar = read_wall_bar(frame)
         assert (bar.banner, bar.level, len(bar.buttons)) == (True, level, 2)
-        assert {b.resource: b.price for b in bar.buttons}[pay] is None
-        other = "elixir" if pay == "gold" else "gold"
-        assert {b.resource: b.price for b in bar.buttons}[other] == price
+        assert {b.resource: b.price for b in bar.buttons} == {pay: paying, other: price}
 
 
 def test_a_price_missed_on_frame_a_is_tried_again_and_the_wall_bought(window_config):

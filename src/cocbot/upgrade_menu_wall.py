@@ -18,7 +18,7 @@ and the blue wall-ring "Upgrade" with its count).
 * The buttons: the bar's hammer (``menu/wall_bar_hammer.png``, cut from c9; 0.93 on the
   elixir button, 0.24 at most elsewhere) gives each beige button; its body must be beige
   around the hammer, the icon right of its price is told by colour (coin yellow, elixir
-  purple) and the white price is read by the counters' digit reader at PRICE_SCALE.
+  purple) and the white price is read by the counters' digit reader (``_price``).
 * The wall-ring button: a blue body right of them while rings are owned (c9, e07); with
   no ring left the bar has none and the beige buttons sit further right (x 350 and 456,
   live 21.12.). Either layout passes; the ring is a target of the ``wall_ring`` kind
@@ -67,7 +67,13 @@ MAX_BLUE_SHARE = 0.02
 PRICE_LABEL = Region(-43, -43, 70, 22)
 ICON_BOX = Region(25, -39, 17, 16)
 MIN_ICON_SHARE = 0.2
-PRICE_SCALE = 1.4
+# The button's body is translucent: bright map behind it reaches 200..219 and touches the
+# digits (live 22.12., "250 000" on the gold button unread twice in a row). From 220 up only
+# the digits are left. One scale alone still misses some: a price is read when at least one
+# reads it and no other reads another number. Of 461 buttons of real wall bars 459 are read,
+# none wrongly (410 at 200 and 1.4 alone).
+PRICE_WHITE = 220
+PRICE_SCALES = (1.4, 1.45, 1.5)
 # The blue wall-ring button: a blue body at least this big right of the beige ones.
 RING_MIN_AREA = 2000
 RING_MIN_SIDE = 60
@@ -220,6 +226,18 @@ def _shares(frame: Frame, region: Region) -> tuple[float, float]:
     return float(coin.mean()), float(drop.mean())
 
 
+def _price(label: Frame) -> int | None:
+    """The white price on a button's ``label``; None when it is not read or the scales
+    disagree."""
+    lowest = label.min(axis=2)
+    white = np.where(lowest >= PRICE_WHITE, 255, 0).astype(np.uint8)
+    # The label's own soft white (digits and their edge), on black.
+    soft = np.where(cv2.dilate(white, np.ones((3, 3), np.uint8)) > 0, lowest, 0)
+    image = np.dstack([soft.astype(np.uint8)] * 3)
+    read = {_number(image, scale, banner=False) for scale in PRICE_SCALES} - {None}
+    return read.pop() if len(read) == 1 else None
+
+
 def _button(frame: Frame, centre: Point) -> WallButton:
     body = _at(centre, BODY)
     beige = (
@@ -230,13 +248,7 @@ def _button(frame: Frame, centre: Point) -> WallButton:
     resource = None
     if (coin >= MIN_ICON_SHARE) != (drop >= MIN_ICON_SHARE):
         resource = "gold" if coin >= MIN_ICON_SHARE else "elixir"
-    label = _at(centre, PRICE_LABEL).crop(frame)
-    white = np.where(label.min(axis=2) >= 200, 255, 0).astype(np.uint8)
-    # The label's own soft white (digits and their edge), on black.
-    soft = np.where(cv2.dilate(white, np.ones((3, 3), np.uint8)) > 0, label.min(axis=2), 0)
-    soft = soft.astype(np.uint8)
-    price = _number(np.dstack([soft, soft, soft]), PRICE_SCALE, banner=False)
-    return WallButton(centre, beige, resource, price)
+    return WallButton(centre, beige, resource, _price(_at(centre, PRICE_LABEL).crop(frame)))
 
 
 def _ring(frame: Frame, right_of: int) -> bool:
