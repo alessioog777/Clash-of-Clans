@@ -195,7 +195,9 @@ def build_registry(
     the village handler after the upgrade: chores, upgrade, army, attack.
     """
     registry = HandlerRegistry()
-    registry.register(Screen.UNKNOWN, handle_unknown)
+    closers = dict(closers or {})
+    # A closer for the unknown screen (equipment's tidy) wraps handle_unknown itself.
+    registry.register(Screen.UNKNOWN, closers.pop(Screen.UNKNOWN, handle_unknown))
     registry.register(Screen.LOADING, handle_loading)
     registry.register(Screen.SYSTEM_DIALOG, make_system_dialog_handler())
     limiter = TapLimiter(config.supervisor.tap_cooldown_s)
@@ -212,6 +214,6 @@ def build_registry(
     if army is not None:
         village = army(village)
     registry.register(Screen.VILLAGE, village if farm is None else farm(village))
-    for screen, handler in (closers or {}).items():
+    for screen, handler in closers.items():
         registry.register(screen, handler)
     return registry
