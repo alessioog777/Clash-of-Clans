@@ -128,11 +128,6 @@ def _maybe_busy_hero(row: MenuRow) -> bool:
     return row.kind == "unknown" and row.busy is True
 
 
-def _unread(row: MenuRow) -> bool:
-    """A part of the row that its purchase needs was not read."""
-    return None in (row.price, row.resource, row.target_level, row.busy, row.locked)
-
-
 def _fail(path: Path, message: str) -> UpgradeConfigError:
     return UpgradeConfigError(f"{path}: {message}")
 
@@ -285,9 +280,28 @@ class PriorityChooser:
             return False
         return snapshot.free_builders == 1 and any(
             row.kind == "wall"
-            and (_unread(row) or self._wall_problem(row, snapshot) in ("", "price_not_cap"))
+            and (
+                self._wall_problem(row, snapshot) in ("", "price_not_cap")
+                or self._wall_unread(row, snapshot)
+            )
             for row in snapshot.rows
         )
+
+    def _wall_unread(self, row: MenuRow, snapshot: MenuSnapshot) -> bool:
+        """A part of the wall ``row`` was not read, and what was read does not rule the
+        wall out: it is not locked, not in progress, not above the town hall's walls."""
+        if row.locked or row.busy:
+            return False
+        if None not in (row.price, row.resource, row.target_level, row.busy, row.locked):
+            return False
+        item = self._caps.resolve(row.name)
+        if item is None or row.target_level is None:
+            return item is not None
+        cost = self._caps.cost(item, row.target_level)
+        try:
+            return cost is not None and cost[0] <= wall_cost_cap(snapshot.town_hall_level)
+        except UpgradeConfigError:
+            return False
 
     def _group_of(self, row: MenuRow, position: int) -> str:
         if position == FREE_RANK:

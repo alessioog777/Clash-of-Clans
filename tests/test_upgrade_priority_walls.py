@@ -170,3 +170,19 @@ def test_a_wall_row_that_is_not_read_keeps_the_builder_too(unread):
     rows = tuple(replace(row, **unread) if row.kind == "wall" else row for row in snap.rows)
     decision = chooser(walls_keep_builder=True).choose(replace(snap, rows=rows))
     assert decision.reason == KEPT_FOR_WALLS
+
+
+@pytest.mark.parametrize(
+    "ruled_out",
+    [
+        {"locked": True, "price": None},
+        {"busy": True, "price": None},
+        {"locked": True, "target_level": None},
+        {"target_level": 14, "price": None},
+    ],
+)
+def test_a_wall_row_that_can_not_be_bought_never_holds_the_builder(ruled_out):
+    snap = live(builders=(1, 5))
+    rows = tuple(replace(row, **ruled_out) if row.kind == "wall" else row for row in snap.rows)
+    decision = chooser(walls_keep_builder=True).choose(replace(snap, rows=rows))
+    assert decision.reason != KEPT_FOR_WALLS and decision.index is not None
