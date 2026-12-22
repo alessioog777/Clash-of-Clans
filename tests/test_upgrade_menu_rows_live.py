@@ -28,9 +28,11 @@ import pytest
 from test_upgrade_priority import CAPS, DEFAULTS, FULL, table
 
 from cocbot.geometry import Frame
+from cocbot.upgrade_dialog_title import title_known
 from cocbot.upgrade_menu_caps import game_caps
 from cocbot.upgrade_menu_layout import RowKind
 from cocbot.upgrade_menu_listing import at_top
+from cocbot.upgrade_menu_run import make_chooser
 from cocbot.upgrade_menu_snapshot import MenuSnapshot, event_discount, plan_row
 from cocbot.upgrade_menu_swipe import SWIPES, swipe_problem, untouchable
 from cocbot.upgrade_menu_vision import MenuRow, read_page
@@ -239,7 +241,7 @@ def test_a_queen_without_her_name_is_unknown(name):
 # -- what the chooser does with the queen ------------------------------------------------
 
 
-def decide(rows: list[MenuRow], **changes):
+def decide(rows: list[MenuRow], *, dialog_known=lambda item: True, **changes):
     """The chooser on ``rows`` as one complete list, full storages, one free builder."""
     snap = MenuSnapshot(
         tuple(plan_row(row) for row in rows),
@@ -251,7 +253,8 @@ def decide(rows: list[MenuRow], **changes):
         12,
         event_discount(tuple(rows)),
     )
-    decision = PriorityChooser(table(), replace(DEFAULTS, **changes), game_caps()).choose(snap)
+    cfg = replace(DEFAULTS, **changes)
+    decision = PriorityChooser(table(), cfg, game_caps(), dialog_known=dialog_known).choose(snap)
     why = {snap.rows[index].name: reason for index, reason in decision.rejected}
     return decision, why
 
@@ -304,6 +307,18 @@ def test_an_untagged_crafting_station_does_not_hide_the_event():
         assert decision.index is None and why["Archer Queen"] == "discount_unknown"
     # Module rows alone prove no event either way.
     assert event_discount(tuple(row for row in rows if row.name_id == "crafting_station")) is None
+
+
+def test_a_hero_whose_dialog_title_was_never_cut_is_left_to_the_next_row():
+    # No dialog of the queen was captured: chosen, every call would abort at her dialog
+    # and the third stop the menu. Cut ``menu/title_archer_queen.png`` and she is first.
+    assert not title_known("archer_queen")
+    assert title_known("minion_prince") and title_known("grand_warden")
+    decision, why = decide(listed("barbarian_king"), dialog_known=title_known)
+    assert decision.item == "minion_prince"
+    assert why["Archer Queen"] == "no_dialog_title"
+    # The chooser of a run asks the title masks.
+    assert make_chooser(DEFAULTS)._dialog_known is title_known
 
 
 def test_a_queen_at_any_other_price_is_not_bought():

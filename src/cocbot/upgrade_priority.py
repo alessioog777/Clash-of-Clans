@@ -15,7 +15,9 @@ and takes the first row that may be bought now:
   busy row whose name is not read counts as a hero: the upgrades in progress at the top
   of the list may be a hero's);
   "New": only with new_buildings), with a price that is exactly the game data's price
-  of its level (``upgrade_menu_caps``) and fits in its storage above the reserve;
+  of its level (``upgrade_menu_caps``) and fits in its storage above the reserve; a
+  building or hero only when its dialog's title can be checked (``dialog_known``, else
+  ``no_dialog_title``: chosen first, it would abort every call at its dialog);
 * a FREE "New" row (``_free``, only with new_free, on its own): BEFORE every other row
   (walls first included), in no group of the table, idle, one of ``FREE_ITEMS`` (the game
   data gives cost 0 to gem-priced ones too: the first Builder's Hut, a hero's level 1),
@@ -40,7 +42,7 @@ and takes the first row that may be bought now:
 """
 
 import tomllib
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol, runtime_checkable
@@ -180,12 +182,14 @@ class PriorityChooser:
         *,
         wall_resources: tuple[str, ...] = ("gold",),
         wall_min_fill: float = 0.0,
+        dialog_known: Callable[[str], bool] = lambda item: True,
     ) -> None:
         self._table = table
         self._cfg = cfg
         self._caps = caps
         self._wall_pay = tuple(name for name in wall_resources if name in WALL_PAY)
         self._wall_min_fill = wall_min_fill
+        self._dialog_known = dialog_known
         self._free_refused: set[str] = set()
 
     def refuse_free(self, item: str) -> None:
@@ -338,6 +342,8 @@ class PriorityChooser:
                 return *none, "too_expensive"
             capacity = snapshot.storage_caps.get(row.resource)
             fill = held / capacity if capacity else 0.0
+        if row.kind in ("building", "hero") and not self._dialog_known(item):
+            return *none, "no_dialog_title"
         return (rank[0], rank[1], -fill, row.price or 0, index), item, ""
 
     def _wall_problem(self, row: MenuRow, snapshot: MenuSnapshot) -> str:
