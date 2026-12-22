@@ -6,7 +6,7 @@ import sys
 from collections.abc import Callable
 from dataclasses import replace
 
-from cocbot.attack import Attack, AttackStatus
+from cocbot.attack import Attack, AttackStatus, require_attack_screens
 from cocbot.attack_layout import load_attack_layout
 from cocbot.attack_plan import edge_first
 from cocbot.battle_layout import EDGES
@@ -19,6 +19,7 @@ from cocbot.loot import Loot, format_loot
 from cocbot.scout import Decision, ScoutedEnemy
 from cocbot.scout_cli import scout_layout
 from cocbot.vision import TEMPLATES_DIR, ScreenClassifier
+from cocbot.zoom_dump import bar_dump_for, speed_dump_for, zoom_dump_for
 
 EXIT_ATTACK_ABORTED = 3
 
@@ -69,6 +70,7 @@ def cmd_attack(
         layout = replace(layout, plan=edge_first(layout.plan, args.edge))
     if not classifier.has_definitions:
         raise VisionError(f"no screen definitions for {config.size} frames: nothing can be tapped")
+    require_attack_screens(classifier)
     device = connect()
     if args.dry_run:
         device = DryRunDevice(device)
@@ -86,6 +88,9 @@ def cmd_attack(
         sleep=sleep,
         clock=clock,
         on_enemy=show,
+        zoom_dump=zoom_dump_for(config.logging.dir),
+        speed_dump=speed_dump_for(config.logging.dir),
+        bar_dump=bar_dump_for(config.capture.dir),
     )
     result = attack.run(args.max_next, loot_rule(config.attack.min_loot))
     aborted = result.status is AttackStatus.ABORTED

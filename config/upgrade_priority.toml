@@ -1,0 +1,57 @@
+# What the builder menu upgrades first ([upgrade.menu] priority_file). Data only: the ids
+# are those of the game data (src/cocdata/data). Checked when loaded: every id must be
+# known, no id twice (except that a "new" id may also stand in another group), heroes
+# only in "heroes", walls and the town hall in no group (they have rules of their own),
+# and `groups` names every group exactly once.
+#
+# A row is ranked by the position of its group in `groups`, then by its position in the
+# group; rows of the same id: the fuller storage of their resource first, then the
+# cheaper one. A row whose id is in no group is never bought.
+
+groups = [
+  "new",
+  "heroes",
+  "lab",
+  "army",
+  "troop_buildings",
+  "storage",
+  "splash_air",
+  "defense",
+  "traps",
+  "collectors",
+]
+
+[group]
+# Paid "New" rows of the list (only with new_buildings = true). FREE "New" rows (the
+# Crafting Station) need no group: with new_free = true they come before everything.
+new = ["squad_barracks"]
+heroes = ["archer_queen", "barbarian_king", "minion_prince", "grand_warden"]
+lab = ["laboratory"]
+army = ["clan_castle", "army_camp"]
+troop_buildings = [
+  "barracks",
+  "dark_barracks",
+  "spell_factory",
+  "dark_spell_factory",
+  "workshop",
+  "hero_hall",
+]
+storage = ["gold_storage", "elixir_storage", "dark_elixir_storage"]
+splash_air = [
+  "inferno_tower",
+  "eagle_artillery",
+  "x_bow",
+  "wizard_tower",
+  "air_defense",
+  "bomb_tower",
+]
+defense = ["cannon", "archer_tower", "mortar", "air_sweeper", "hidden_tesla"]
+traps = [
+  "seeking_air_mine",
+  "skeleton_trap",
+  "spring_trap",
+  "giant_bomb",
+  "air_bomb",
+  "bomb",
+]
+collectors = ["gold_mine", "elixir_collector", "dark_elixir_drill"]

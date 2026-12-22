@@ -1,6 +1,6 @@
 """Two more readers of the game font, kept out of ``counters.py`` (near its size limit).
 
-* ``read_fraction``: the builder counter "F/T" above the "Bauen" button. Its digits are a
+* ``read_fraction``: the builder counter "F/T" above the hammer (shop) button. Its digits are a
   little larger than those of the resource counters, so the strip is scaled down first;
   the slash has a template of its own (``upgrade/builder_slash.png``).
 * ``read_green_number``: the green price on the confirm button of the upgrade dialog. The
@@ -10,6 +10,7 @@
 Both prefer no answer to a wrong one, as ``counters.read_number`` does.
 """
 
+from dataclasses import replace
 from functools import cache
 
 import cv2
@@ -77,19 +78,23 @@ def _is_slash(patch: np.ndarray) -> bool:
     return bool(scores[0] >= MIN_SCORE and scores[0] - scores[1:].max() >= MIN_MARGIN)
 
 
-def read_fraction(frame: Frame, region: Region) -> tuple[int, int] | None:
+def read_fraction(
+    frame: Frame, region: Region, scale: float = FRACTION_SCALE
+) -> tuple[int, int] | None:
     """Read "F/T" (one digit each) in ``region`` of ``frame``; None when unsure.
 
     Exactly three glyphs, none touching the strip's border: a digit, the slash and a
     digit, on one baseline and close together, with ``0 <= F <= T <= MAX_BUILDERS``.
+    ``scale`` brings the digits to the size of the counter templates (the builders tab
+    of the builder menu draws them smaller than the village does).
     """
     crop = _require(frame, region)
     strip = cv2.resize(
         np.ascontiguousarray(crop),
         None,
-        fx=FRACTION_SCALE,
-        fy=FRACTION_SCALE,
-        interpolation=cv2.INTER_AREA,
+        fx=scale,
+        fy=scale,
+        interpolation=cv2.INTER_AREA if scale < 1 else cv2.INTER_CUBIC,
     )
     glyphs = _candidates(strip)
     if len(glyphs) != 3 or any(glyph.edge for glyph in glyphs):
@@ -135,7 +140,9 @@ def read_green_number(frame: Frame, region: Region) -> int | None:
     # White glyphs on black: the font's black shadow below every stroke is given.
     strip = np.zeros((scaled.shape[0] + 2 * _PAD, scaled.shape[1] + 2 * _PAD, 3), np.uint8)
     strip[_PAD:-_PAD, _PAD:-_PAD] = (np.clip(scaled, 0, 1) * 255).astype(np.uint8)[:, :, None]
-    glyphs = _candidates(strip)
+    # The soft rim of a narrow "1" (its foot scaled to grey below the white core) would
+    # read as a missing shadow: on the black strip every column has it.
+    glyphs = [replace(glyph, shadow=glyph.w) for glyph in _candidates(strip)]
     if not glyphs:
         return None
     text = _digits_of(glyphs, _digits(), MIN_SCORE, MIN_MARGIN)

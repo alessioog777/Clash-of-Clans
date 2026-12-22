@@ -12,6 +12,9 @@ class Screen(StrEnum):
     ATTACK_MENU = "attack_menu"
     # The army window over the dimmed village; its green button starts the search.
     ARMY_WINDOW = "army_window"
+    # The same window opened by "Edit Army" of the attack menu (dimmed below it): tabs My
+    # Army, Saved Recipes and Cookbook. Only ``cocbot army`` acts on it.
+    ARMY_EDITOR = "army_editor"
     # The clouds while the game looks for an opponent or travels home.
     ATTACK_SEARCH = "attack_search"
     # An enemy village during the preparation countdown: "next" is still offered.
@@ -40,9 +43,19 @@ class Screen(StrEnum):
     POPUP = "popup"
     # A modal dialog of the game's standard style that is not one of the known dialogs.
     SYSTEM_DIALOG = "system_dialog"
-    # "<Building> auf Level N verbessern?": the confirmation of an upgrade. Its green button
+    # "Upgrade <Building> to Level N?": the confirmation of an upgrade. Its green button
     # pays; only ``cocbot upgrade`` (and ``cocbot run --upgrade``) acts on it.
     UPGRADE_DIALOG = "upgrade_dialog"
+    # The builder menu ("Builders & Heroes"): the panel at the right edge with the list
+    # of upgrades, opened from the builder face above "4/5". Read only (``cocbot upgrade
+    # --read-menu``); nothing acts on it yet.
+    BUILDER_MENU = "builder_menu"
+    # A new building being placed (tapped "New" row of the menu): the village with a red X
+    # and a green check over the building. Nothing is paid until the check is tapped.
+    PLACEMENT = "placement"
+    # "Upgrade Locked": the town hall needs a building first. Only its X is ever tapped,
+    # never "Okay".
+    TH_BLOCKED = "th_blocked"
 
 
 @dataclass(frozen=True)
@@ -77,12 +90,17 @@ class GameState:
     resources_at: float | None = None
     last_collect_at: float | None = None
     total_collect_taps: int = 0
+    # Taps a dialog handler sent to the current screen, and when the first was sent; both
+    # start afresh with the screen (``dialog_restart``).
+    dialog_taps: int = 0
+    dialog_first_tap_at: float | None = None
 
     def update_screen(self, screen: Screen, score: float, now: float) -> None:
         """Record the result of a screen classification made at time ``now``."""
         screen = Screen(screen)
         if self.screen_since is None or screen is not self.screen:
             self.screen_since = float(now)
+            self.forget_dialog_taps()
         self.screen = screen
         self.screen_score = float(score)
         self.observed_at = float(now)
@@ -92,3 +110,13 @@ class GameState:
         if self.screen_since is None:
             return 0.0
         return max(0.0, float(now) - self.screen_since)
+
+    def note_dialog_tap(self, now: float) -> None:
+        """Record a tap a dialog handler sent to the current screen at time ``now``."""
+        if self.dialog_taps == 0:
+            self.dialog_first_tap_at = float(now)
+        self.dialog_taps += 1
+
+    def forget_dialog_taps(self) -> None:
+        self.dialog_taps = 0
+        self.dialog_first_tap_at = None

@@ -2,12 +2,13 @@
 
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Protocol
 
 from cocbot.config import Config
 from cocbot.device import Device, require_swipe, require_wheel, sends_input
+from cocbot.farm_config import STORAGE_NAMES
 from cocbot.geometry import Frame, Point, require_point
 from cocbot.state import Screen
 from cocbot.supervisor import (
@@ -151,6 +152,7 @@ def make_dialog_tap_handler(screen: Screen, limiter: TapLimiter) -> Handler:
             )
             return
         ctx.device.tap(tap)
+        ctx.state.note_dialog_tap(ctx.now)  # a dialog that stays gets the game restarted
         if sends_input(ctx.device):
             log.info(format_event("dialog_tap", screen=screen.value, x=tap.x, y=tap.y))
 
@@ -162,6 +164,15 @@ def handle_village_without_layout(ctx: TickContext) -> None:
     log.debug(format_event("village_idle", age_s=ctx.state.screen_age(ctx.now)))
 
 
+def needed_counters(config: Config, *, farm: bool, upgrade: bool) -> tuple[str, ...]:
+    """The counters a routine of this run waits for: the farm the storages with a
+    configured capacity, the upgrade gold. ``hud_zoom.HudZoom`` zooms out for them."""
+    names = [n for n in STORAGE_NAMES if farm and config.farm.capacity(n) > 0]
+    if upgrade and "gold" not in names:
+        names.insert(0, "gold")
+    return tuple(names)
+
+
 def build_registry(
     config: Config,
     classifier: ScreenClassifier,
@@ -170,16 +181,23 @@ def build_registry(
     templates_dir: Path = TEMPLATES_DIR,
     farm: Callable[[Handler], Handler] | None = None,
     upgrade: UpgradeHook | None = None,
+    closers: Mapping[Screen, Handler] | None = None,
+    army: Callable[[Handler], Handler] | None = None,
 ) -> HandlerRegistry:
     """The handlers of ``cocbot run``: one per screen the bot acts on or waits at.
 
     ``farm`` (``cocbot run --attack``, see ``farm.make_farm``) wraps the village handler;
     ``upgrade`` (``cocbot run --upgrade``, see ``upgrade_run.make_upgrader``) wraps it
     inside the farm (chores, upgrade, attack) and closes a stray upgrade dialog. Without it
-    nothing acts on ``upgrade_dialog``.
+    nothing acts on ``upgrade_dialog``. ``closers`` (``upgrade_menu_close.StrayCloser``)
+    close a stray builder menu, placement or town-hall popup; without them nothing acts on
+    those screens. ``army`` (``cocbot run --army``, ``army_run.ArmyRoutine.wrap``) wraps
+    the village handler after the upgrade: chores, upgrade, army, attack.
     """
     registry = HandlerRegistry()
-    registry.register(Screen.UNKNOWN, handle_unknown)
+    closers = dict(closers or {})
+    # A closer for the unknown screen (equipment's tidy) wraps handle_unknown itself.
+    registry.register(Screen.UNKNOWN, closers.pop(Screen.UNKNOWN, handle_unknown))
     registry.register(Screen.LOADING, handle_loading)
     registry.register(Screen.SYSTEM_DIALOG, make_system_dialog_handler())
     limiter = TapLimiter(config.supervisor.tap_cooldown_s)
@@ -188,9 +206,14 @@ def build_registry(
     layout = load_village_layout(config.village.layout_file, templates_dir, config.size)
     village: Handler = handle_village_without_layout
     if layout is not None:
-        village = VillageRoutine(config.village, layout, classifier, sleep=sleep).run
+        needed = needed_counters(config, farm=farm is not None, upgrade=upgrade is not None)
+        village = VillageRoutine(config.village, layout, classifier, sleep=sleep, needed=needed).run
     if upgrade is not None:
         village = upgrade.wrap(village)
         registry.register(Screen.UPGRADE_DIALOG, upgrade.handle_dialog)
+    if army is not None:
+        village = army(village)
     registry.register(Screen.VILLAGE, village if farm is None else farm(village))
+    for screen, handler in closers.items():
+        registry.register(screen, handler)
     return registry

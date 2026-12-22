@@ -6,7 +6,15 @@ from dataclasses import replace
 
 import pytest
 from attack_rig import army, shipped_attack_layout
-from attack_tap_rig import FRAMES, SIZE, Recorder, every_input, tapper_for, with_state
+from attack_tap_rig import (
+    FRAMES,
+    SIZE,
+    SPEED_CENTER,
+    Recorder,
+    every_input,
+    tapper_for,
+    with_state,
+)
 from fakes import FakeClock
 
 from cocbot.attack_layout import CARD_ZONES, POPUP_CLOSE_AREAS, ZOOM_POINTS
@@ -51,6 +59,12 @@ def allowed(kind: str, target: str, point: Point, bar: TroopBar) -> bool:
         return contains(ENEMY_BUTTON_AREAS[SIZE]["end_battle"], point)
     if kind == "popup_close":
         return contains(POPUP_CLOSE_AREAS[SIZE], point)
+    if kind == "reward":
+        # The cards of the popup during a battle, nothing around them.
+        return contains(Region(240, 230, 745, 330), point)
+    if kind == "speed":
+        # Only the centre of the button where the game draws it.
+        return contains(RULE.speed, point) and point == SPEED_CENTER
     return contains(RULE.buttons[kind], point)
 
 
@@ -78,6 +92,9 @@ def forged_layout(rng: random.Random):
         card_inset=rng.randrange(-200, 200),
         card_y=rng.randrange(SIZE.height),
         buttons=buttons,
+        speed=replace(
+            battle.speed, region=Region(rng.randrange(1100), rng.randrange(650), 100, 100)
+        ),
     )
     end_battle = replace(
         layout.end_battle, tap=anywhere(), rect=Region(0, 0, SIZE.width, SIZE.height)

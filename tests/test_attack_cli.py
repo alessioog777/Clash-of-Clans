@@ -4,6 +4,7 @@ import logging
 import shutil
 from pathlib import Path
 
+import frames
 import pytest
 from attack_rig import AttackSim
 from conftest import ATTACK_TOML, DEFAULT_TOML, SCOUT_TOML, SCREENS_TOML, VILLAGE_TOML
@@ -14,6 +15,7 @@ from cocbot.attack_cli import loot_rule
 from cocbot.geometry import Frame, Point
 from cocbot.lock import InputLock
 from cocbot.loot import Loot
+from cocbot.state import Screen
 from cocbot.vision import ScreenClassifier
 
 CONFIG = DEFAULT_TOML.parent
@@ -25,6 +27,7 @@ FILES = (
     ATTACK_TOML,
     CONFIG / "battle.toml",
     CONFIG / "attack_plan.toml",
+    CONFIG / "reward.toml",
 )
 
 
@@ -93,6 +96,8 @@ def game(monkeypatch):
     # The classifier is the one the command builds from the copied files; it only
     # remembers its answers. The model shows the same few frames thousands of times, and
     # the stamp of the troop bar is not on the grid of the key (see attack_rig).
+    # No English capture of the battle screens exists: the command gets the stand-ins.
+    monkeypatch.setattr(cli, "_build_classifier", frames.classifier_with_stand_ins)
     for name in ("classify", "shows"):
         monkeypatch.setattr(ScreenClassifier, name, _remembering(getattr(ScreenClassifier, name)))
     return clock, GameWindowApi(sim)
@@ -142,13 +147,13 @@ def test_attack_attacks_the_first_village_with_enough_loot_and_returns_home(
     captured = capsys.readouterr()
     assert captured.out.splitlines() == [
         "enemy 1: gold=229459 elixir=260081 dark_elixir=4227 -> attack",
-        "done: 22 unit(s) deployed, 0 tap(s) without effect, home village: yes",
+        "done: 26 unit(s) deployed, 0 tap(s) without effect, home village: yes",
         "result: stars=3 percent=100 gold=535150 elixir=513161 dark_elixir=3934",
     ]
     sim = api.sim
     assert sim.bad == [] and sim.state == "village"
-    assert len(sim.deployed) == 22 and len(sim.wheels) == 9
-    assert "event=attack_end status=done committed=True deployed=22" in captured.err
+    assert len(sim.deployed) == 26 and len(sim.wheels) == 9
+    assert "event=attack_end status=done committed=True deployed=26" in captured.err
     assert runner.calls == []
     # The window backend sends the wheel as posted messages over the middle of the map.
     wheels = [call for call in api.posted() if call[0] == "mouse_wheel"]
@@ -210,7 +215,24 @@ def test_attack_rejects_a_limit_outside_the_cap(project, runner, capsys, value):
     assert api.calls == []
 
 
-def test_attack_does_not_start_the_game(project, runner, capsys):
+def test_attack_is_refused_without_the_screens_after_the_first_deploy(project, runner, capsys):
+    # A screens file without the "Surrender" battle and the result screen: an attack would
+    # deploy one unit, see only unknown frames and lose the battle.
+    screens = project / "config" / "screens.toml"
+    chunks = screens.read_text(encoding="utf-8").split("[[screen]]")
+    needed = ('id = "battle_active"', 'id = "battle_result"')
+    kept = [chunk for chunk in chunks if not any(screen in chunk for screen in needed)]
+    assert len(kept) == len(chunks) - 2
+    screens.write_text("[[screen]]".join(kept), encoding="utf-8")
+    api = FakeWindowApi([FakeWindow()])
+    assert run(["attack"], runner, api) == 1
+    err = capsys.readouterr().err
+    assert "battle_active" in err and "battle_result" in err
+    assert api.calls == []
+
+
+def test_attack_does_not_start_the_game(project, runner, capsys, monkeypatch):
+    monkeypatch.setattr(cli, "_build_classifier", frames.classifier_with_stand_ins)
     api = FakeWindowApi([])
     assert run(["attack"], runner, api) == 3
     assert "cocbot start" in capsys.readouterr().err
@@ -231,7 +253,7 @@ def test_attack_puts_the_troops_on_the_edge_it_is_told(project, runner, capsys, 
     assert run(["attack", "--max-next", "2", "--edge", edge], runner, api, clock) == 0
     captured = capsys.readouterr()
     assert captured.out.splitlines()[1] == (
-        "done: 22 unit(s) deployed, 0 tap(s) without effect, home village: yes"
+        "done: 26 unit(s) deployed, 0 tap(s) without effect, home village: yes"
     )
     sim = api.sim
     assert sim.bad == [] and sim.state == "village"
@@ -250,3 +272,16 @@ def test_a_refused_first_edge_falls_back_to_the_plans_order(project, runner, cap
     assert "event=attack_next_edge edge=sw" in captured.err
     assert "event=attack_commit edge=sw" in captured.err
     assert api.sim.bad == [] and api.sim.state == "village"
+
+
+def test_run_attack_is_refused_without_the_battle_screens(window_config):
+    # make_farm builds the farm of `cocbot run --attack` before the run starts.
+    from cocbot.errors import VisionError
+    from cocbot.farm import make_farm
+
+    # The shipped definitions without the "Surrender" battle and the result screen.
+    needed = {Screen.BATTLE_ACTIVE, Screen.BATTLE_RESULT}
+    shipped = frames.shipped_classifier()
+    kept = [d for d in shipped._definitions if d.screen not in needed]
+    with pytest.raises(VisionError, match="battle_active, battle_result"):
+        make_farm(window_config, ScreenClassifier(kept))

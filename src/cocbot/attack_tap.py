@@ -16,6 +16,9 @@ frame, classified), looks again right before sending, and sends only when
 * the budget of the run for that kind of target is not used up, and the same target was
   not tapped within the limiter's interval.
 
+The speed button of a running battle (``battle_speed``) is found by the tapper itself, in
+both frames, and tapped at its centre only when both show the same look at one place.
+
 After the first tap on the map the free "end battle" button is locked unless the troop
 bar is read, twice, exactly as it was before: untouched.
 """
@@ -25,18 +28,28 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from cocbot.attack_layout import (
+    MAX_ZOOM_TESTS,
     ZOOM_NOTCHES,
     AttackLayout,
     card_point,
     check_popup_close,
     zoom_point,
 )
-from cocbot.battle_layout import MAP_SCREENS, check_button, check_deploy_point, check_map_point
+from cocbot.battle_layout import (
+    MAP_SCREENS,
+    MAX_SPEED_TAPS,
+    check_button,
+    check_deploy_point,
+    check_map_point,
+    check_speed_point,
+)
+from cocbot.battle_speed import SPEED_SCREENS, UNKNOWN, SpeedSeen, find_speed, green_button
 from cocbot.device import Device, sends_input
 from cocbot.dimming import is_dimmed
 from cocbot.errors import AttackError, InputError, ScoutError
-from cocbot.geometry import Frame, Point
+from cocbot.geometry import Frame, Point, Region
 from cocbot.handlers import TapLimiter
+from cocbot.reward_cards import Card, check_reward_point
 from cocbot.scout_layout import check_button as check_scout_button
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
@@ -54,7 +67,8 @@ log = logging.getLogger("cocbot.attack")
 
 # How many inputs of each kind one run may send. Code, not configuration.
 BUDGETS: Mapping[str, int] = {
-    "zoom": 4,
+    # The notch in, the turn out and the test turns.
+    "zoom": 2 + MAX_ZOOM_TESTS,
     "card": 40,
     "deploy": 70,
     "spell": 12,
@@ -66,6 +80,9 @@ BUDGETS: Mapping[str, int] = {
     "popup_close": 3,
     "chest": 8,
     "chest_continue": 3,
+    "speed": MAX_SPEED_TAPS,
+    # A card of the reward popup: the one during a battle and the one after it.
+    "reward": 2,
 }
 # Minimum time between two taps on the same button after a battle, in seconds.
 BUTTON_INTERVAL_S = 2.0
@@ -87,6 +104,8 @@ OVERLAYS = frozenset(
 )
 
 BarReader = Callable[[Frame], TroopBar | None]
+RewardPick = Callable[[Frame], Card | None]
+_REWARD = frozenset({Screen.REWARD_POPUP})
 
 
 @dataclass(frozen=True)
@@ -165,6 +184,9 @@ class AttackTapper:
         # True from the first tap on the map on: a troop may be out.
         self.committed = False
         self._map_tap_at = 0.0
+        self._speed = TapLimiter(layout.battle.speed.min_interval_s)
+        # Where the speed button was last found by its picture.
+        self._speed_rect: Region | None = None
 
     # -- looking ---------------------------------------------------------------------
 
@@ -211,12 +233,18 @@ class AttackTapper:
     # -- sending ---------------------------------------------------------------------
 
     def _send(
-        self, kind: str, target: str, point: Point, sight: Sight, limiter: TapLimiter
+        self,
+        kind: str,
+        target: str,
+        point: Point,
+        sight: Sight,
+        limiter: TapLimiter,
+        key: str | None = None,
     ) -> Outcome:
         if self._used.get(kind, 0) >= BUDGETS[kind]:
             raise AttackError(f"the budget of this run for {kind!r} ({BUDGETS[kind]}) is used up")
         now = self._clock()
-        if not limiter.allow(f"{kind}:{target}", now):
+        if not limiter.allow(key or f"{kind}:{target}", now):
             return Outcome(False, sight, "too soon after the last tap on it")
         self._used[kind] = self._used.get(kind, 0) + 1
         if kind in ("deploy", "spell"):
@@ -288,6 +316,20 @@ class AttackTapper:
         if not same or (self.committed and not untouched(bar, self.reference)):
             return self._withheld("end_battle", "end_battle", sight)
         return self._send("end_battle", "end_battle", button.tap, sight, self._buttons)
+
+    def reward(self, pick: RewardPick) -> Outcome:
+        """Tap the card of a reward popup that ``pick`` chooses, when a second frame, still
+        the popup, has the same card chosen at the same place."""
+        sight = self.look()
+        card = pick(sight.frame) if sight.screen is Screen.REWARD_POPUP else None
+        if card is None:
+            return Outcome(False, sight, f"no card to choose on {sight.screen.value}")
+        check_reward_point(card.point, self._layout.size)
+        frame = self._device.screenshot()
+        again = pick(frame) if self._holds(frame, _REWARD, False) else None
+        if again is None or again.name != card.name or again.point != card.point:
+            return self._withheld("reward", card.name, sight)
+        return self._send("reward", card.name, card.point, sight, self._buttons)
 
     # -- the enemy village -----------------------------------------------------------
 
@@ -404,3 +446,41 @@ class AttackTapper:
         except InputError as exc:
             raise AttackError(str(exc)) from exc
         return self._put("spell", unit, f"spell{number}", point)
+
+    # -- the speed button of a running battle ------------------------------------------
+
+    def speed_look(self, frame: Frame) -> SpeedSeen:
+        """What the speed button region of ``frame`` shows (see ``battle_speed``)."""
+        looks = self._layout.speed
+        if looks is None:
+            return SpeedSeen(None)
+        seen = find_speed(frame, self._layout.battle.speed.region, looks)
+        if seen.look is not None:
+            self._speed_rect = seen.rect
+            return seen
+        if self._speed_rect is not None and green_button(frame, self._speed_rect):
+            return SpeedSeen(UNKNOWN, self._speed_rect)
+        return seen
+
+    def speed(self, looks: frozenset[str]) -> Outcome:
+        """Tap the speed button at its centre while it shows one of ``looks``, on a lit
+        running battle with troops out."""
+        settings = self._layout.battle.speed
+        sight = self.look()
+        if not settings.enabled or self._layout.speed is None:
+            return Outcome(False, sight, "the speed button is not tapped")
+        if sight.screen not in SPEED_SCREENS or sight.dimmed is not False or not self.committed:
+            return Outcome(False, sight, "no lit running battle")
+        seen = self.speed_look(sight.frame)
+        point = seen.center
+        if seen.look not in looks or point is None:
+            return Outcome(False, sight, f"the speed button shows {seen.look or 'nothing'}")
+        try:
+            check_speed_point(point, settings.region, self._layout.size)
+        except InputError as exc:
+            raise AttackError(str(exc)) from exc
+        frame = self._device.screenshot()
+        again = self.speed_look(frame) if self._holds(frame, SPEED_SCREENS, True) else None
+        if again is None or again.look != seen.look or again.center != point:
+            return self._withheld("speed", seen.look, sight)
+        return self._send("speed", seen.look, point, sight, self._speed, key="speed")

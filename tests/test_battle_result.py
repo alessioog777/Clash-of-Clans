@@ -2,6 +2,7 @@ import battle_frames
 import frames
 import numpy as np
 import pytest
+from frames import Point
 
 from cocbot.battle_result import (
     BattleResult,
@@ -125,3 +126,37 @@ def test_bad_input(templates, tmp_path):
     assert read_battle_result(np.zeros((720, 1280, 3), np.uint8), templates) == BattleResult()
     with pytest.raises(VisionError):
         load_result_templates(tmp_path)
+
+
+# The English result screen (captures/en/atk2 f06, loot event: the numbers are yellow, read
+# in test_result_stars): "Victory", three stars, "Total damage: 100%" without a space.
+VICTORY_EN = "en/result_victory_f06.png"
+
+
+def english_result(seed: int = 0):
+    frame = battle_frames.dimmed(frames.texture(seed + 330))
+    frames.put(frame, frames.data(VICTORY_EN), Point(400, 20))
+    return frame
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_the_english_result_gives_stars_and_damage(templates, seed):
+    result = read_battle_result(english_result(seed), templates)
+    assert (result.stars, result.percent) == (3, 100)
+    assert format_result(confirm_result(result, result)).startswith("stars=3 percent=100 ")
+
+
+def test_an_english_damage_without_its_sign_is_not_read(templates):
+    frame = english_result()
+    frame[108:134, 616:637] = frame[175:176, 600:601]
+    result = read_battle_result(frame, templates)
+    assert result.percent is None and result.stars == 3
+
+
+def test_an_english_digit_in_the_place_of_the_sign_is_not_read(templates):
+    # "1000" is no damage: the last box must be a percent sign.
+    frame = english_result()
+    zero = frame[108:134, 597:616].copy()
+    frame[108:134, 616:637] = frame[175:176, 600:601]
+    frame[108:134, 617:636] = zero
+    assert read_battle_result(frame, templates).percent is None

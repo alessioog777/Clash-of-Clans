@@ -26,9 +26,11 @@ from cocbot.battle_layout import (
     load_battle_layout,
 )
 from cocbot.battle_result import ResultTemplates, load_result_templates
+from cocbot.battle_speed import SpeedLooks, load_speed_looks
 from cocbot.config import Config
 from cocbot.errors import AttackError, InputError, VisionError
 from cocbot.geometry import Frame, Point, Region, Size
+from cocbot.reward_cards import RewardRules, load_reward_rules
 from cocbot.scout_layout import Button as ScoutButton
 from cocbot.scout_layout import ScoutLayout, check_button, load_scout_layout
 from cocbot.troop_bar import TroopBarLayout, load_troop_bar_layout
@@ -58,13 +60,23 @@ ZOOM_IN_NOTCHES = 1
 ZOOM_OUT_NOTCHES = -6
 ZOOM_TEST_NOTCHES = -2
 ZOOM_NOTCHES = (ZOOM_IN_NOTCHES, ZOOM_OUT_NOTCHES, ZOOM_TEST_NOTCHES)
-# The part of the map that tells whether the view moved (no HUD, no troop bar), the
-# factor it is shrunk by, and the mean difference of two such pictures (0..255) above
-# which the view has changed. Measured: 2 and less between frames of a resting view
-# during the countdown, 9.5 for a zoom step of 1 %.
+# Test turns after the turn out, at most. A village can arrive zoomed in further than the
+# six notches out take back (the home village was seen ten notches deep): the test turns
+# go on zooming out until one of them does not move the view.
+MAX_ZOOM_TESTS = 5
+# The part of the map that tells whether the view moved (no HUD, no troop bar) and the
+# factor it is shrunk by. The view moved when the median difference of the two pictures
+# (0..255) is above ``ZOOM_MOVED`` or more than ``ZOOM_MOVED_SHARE`` of their blocks
+# differ by more than ``ZOOM_BLOCK_CHANGED``. Measured on a recorded battle
+# (captures/en/zoomatk): a resting view 0.0 and 3 %, one notch 27 and 73 %; a zoom of
+# 0.5 % (a notch is 10 %) still 4.5. The median ignores animated parts of the map (an
+# event decoration, fireworks, a troop in a corner): a third of the map that changes
+# keeps both below the limits, where the mean used before rose to 21.
 ZOOM_PROBES: Mapping[Size, Region] = {Size(1200, 750): Region(280, 60, 720, 500)}
 ZOOM_SHRINK = 4
-ZOOM_MOVED = 5.0
+ZOOM_MOVED = 3.0
+ZOOM_BLOCK_CHANGED = 12.0
+ZOOM_MOVED_SHARE = 0.5
 # The red X of a news or offer window over the village.
 POPUP_CLOSE_AREAS: Mapping[Size, Region] = {Size(1200, 750): Region(640, 40, 500, 320)}
 
@@ -78,6 +90,10 @@ class AttackLayout:
     plan: AttackPlan
     result: ResultTemplates
     size: Size
+    # The pictures of the speed button; None: it is never tapped.
+    speed: SpeedLooks | None = None
+    # The cards of the reward popup and which one to choose; None: none is tapped.
+    reward: RewardRules | None = None
 
 
 def check_card_tap(point: Point, card: Region, size: Size) -> None:
@@ -134,25 +150,42 @@ def view_signature(frame: Frame, size: Size) -> np.ndarray | None:
     return blocks.reshape(rows, ZOOM_SHRINK, cols, ZOOM_SHRINK).mean(axis=(1, 3))
 
 
-def view_moved(before: np.ndarray | None, after: np.ndarray | None) -> bool | None:
-    """Whether the view of the map changed between two signatures; None when unknown."""
+def view_change(before: np.ndarray | None, after: np.ndarray | None) -> tuple[float, float] | None:
+    """(median difference, share of changed blocks) of two signatures; None when unknown."""
     if before is None or after is None or before.shape != after.shape:
         return None
-    return float(np.abs(before - after).mean()) > ZOOM_MOVED
+    diff = np.abs(before - after)
+    return float(np.median(diff)), float((diff > ZOOM_BLOCK_CHANGED).mean())
+
+
+def view_moved(before: np.ndarray | None, after: np.ndarray | None) -> bool | None:
+    """Whether the view of the map changed between two signatures; None when unknown."""
+    change = view_change(before, after)
+    if change is None:
+        return None
+    median, share = change
+    return median > ZOOM_MOVED or share > ZOOM_MOVED_SHARE
 
 
 def _check_plan(plan: AttackPlan, battle: BattleLayout, bar: TroopBarLayout, where: Path) -> None:
     units = {icon.unit for icon in bar.icons}
     edge_points = min(len(edge.points) for edge in battle.deploy.values())
-    for number, step in enumerate(plan.steps, start=1):
-        if step.unit not in units:
-            raise VisionError(f"{where}: step {number}: unknown unit {step.unit!r}")
-        limit = len(battle.spells) if step.action is Action.SPELL else edge_points
-        if any(point > limit for point in step.points):
-            raise VisionError(
-                f"{where}: step {number} {step.unit!r}: the battle layout has only "
-                f"{limit} such point(s)"
-            )
+    for one in (plan, *plan.others):
+        prefix = f"{where}: " if one is plan else f"{where}: plan {one.name!r}: "
+        for key, named in (("when", one.when), ("unless", one.unless)):
+            for unit in named:
+                if unit not in units:
+                    raise VisionError(f"{prefix}{key}: unknown unit {unit!r}")
+        for number, step in enumerate(one.steps, start=1):
+            if step.unit not in units and step.action is not Action.SPELLS_LEFT:
+                raise VisionError(f"{prefix}step {number}: unknown unit {step.unit!r}")
+            spell = step.action in (Action.SPELL, Action.SPELLS_LEFT)
+            limit = len(battle.spells) if spell else edge_points
+            if any(point > limit for point in step.points):
+                raise VisionError(
+                    f"{prefix}step {number} {step.unit!r}: the battle layout has only "
+                    f"{limit} such point(s)"
+                )
 
 
 def build_attack_layout(
@@ -162,6 +195,8 @@ def build_attack_layout(
     plan: AttackPlan,
     result: ResultTemplates,
     where: Path = Path("attack plan"),
+    speed: SpeedLooks | None = None,
+    reward: RewardRules | None = None,
 ) -> AttackLayout:
     """Bundle the already loaded parts; raises ``VisionError`` when they do not fit."""
     if not battle.size == scout.size == bar.size:
@@ -175,7 +210,9 @@ def build_attack_layout(
     except Exception as exc:
         raise VisionError(str(exc)) from exc
     _check_plan(plan, battle, bar, where)
-    layout = AttackLayout(battle, end_battle, scout.forbidden, bar, plan, result, size)
+    layout = AttackLayout(
+        battle, end_battle, scout.forbidden, bar, plan, result, size, speed, reward
+    )
     try:
         zoom_point(layout)
         # The card tap of the file, on a card at the left end of the bar: a file the
@@ -196,4 +233,8 @@ def load_attack_layout(config: Config, templates_dir: Path) -> AttackLayout:
         raise VisionError(f"the layout files of an attack do not fit {size} frames")
     plan = load_attack_plan(config.attack.plan_file)
     result = load_result_templates(templates_dir)
-    return build_attack_layout(battle, scout, bar, plan, result, config.attack.plan_file)
+    speed = load_speed_looks(templates_dir)
+    reward = load_reward_rules(config.attack.reward_file, templates_dir)
+    return build_attack_layout(
+        battle, scout, bar, plan, result, config.attack.plan_file, speed, reward
+    )

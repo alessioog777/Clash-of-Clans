@@ -3,6 +3,7 @@ import shutil
 import tomllib
 from pathlib import Path
 
+import frames
 import pytest
 from conftest import DEFAULT_TOML, REPO_ROOT, SCREENS_TOML
 
@@ -51,21 +52,27 @@ def test_committed_screens_file_is_for_the_window_backend_only(default_data):
         "loading",
         "popup",
         "upgrade_dialog",
+        "builder_menu",
+        "placement",
+        "th_blocked",
         "system_dialog",
         "disconnected",
+        "star_bonus",
         "attack_menu",
         "army_window",
+        "army_editor",
         "attack_search",
         "battle",
         "scout",
         "battle_active",
         "reward_popup",
         "battle_result",
-        "notification_popup",
-        "star_bonus",
         "bonus_chest",
         "chest_reward",
     ]
+    # Not defined until an English capture exists (tests/data/stand_in/screens.toml).
+    stand_ins = ["notification_popup"]
+    assert [d.screen.value for d in frames.stand_in_definitions()] == stand_ins
     default_data["bot"]["backend"] = "emulator"
     emulator = parse_config(default_data, REPO_ROOT)
     assert load_screens(SCREENS_TOML, TEMPLATES_DIR, emulator.vision, emulator.size) == []
@@ -90,6 +97,24 @@ def test_local_override_is_deep_merged(tmp_path):
     # Keys that the override does not mention keep their default value.
     assert config.emulator.width == 1280
     assert config.timeouts.command_s == 15
+
+
+def test_local_may_hold_the_sections_of_their_own_loaders(tmp_path):
+    # Live 22.12.: [research] in local.toml stopped `cocbot run` with "unknown section".
+    root = make_root(tmp_path)
+    (root / "config" / "local.toml").write_text(
+        "[research]\nenabled = true\n\n[items]\ndry_run = false\n\n[timeouts]\nboot_s = 240\n",
+        encoding="utf-8",
+    )
+    config = load_config(root=root)
+    assert config.timeouts.boot_s == 240
+
+
+def test_an_unknown_section_in_local_is_still_refused(tmp_path):
+    root = make_root(tmp_path)
+    (root / "config" / "local.toml").write_text("[nonsense]\nx = 1\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="nonsense: unknown section"):
+        load_config(root=root)
 
 
 def test_explicit_config_path_wins_over_local(tmp_path):

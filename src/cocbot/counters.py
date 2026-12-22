@@ -45,7 +45,8 @@ _MAX_RIGHT_SLACK = 12
 # A left-aligned number starts this close to the strip's left edge.
 _MAX_LEFT_SLACK = 10
 # Darkest channel value of a glyph tint that can still be scaled to white.
-_MIN_TINT = 128
+MIN_TINT = 96
+_MIN_TINT = MIN_TINT
 _KERNEL = np.ones((3, 3), np.uint8)
 # The font's outline is black below every stroke: within _SHADOW_DEPTH pixels under the
 # lowest pixel of a glyph column the max channel drops to _SHADOW_MAX or less. Something
@@ -215,6 +216,35 @@ def _digit_sized(glyph: _Glyph) -> bool:
     )
 
 
+def _to_white(strip: Frame, tint: tuple[int, int, int]) -> Frame:
+    """``strip`` with the colour ``tint`` scaled to white (checks the tint)."""
+    if len(tint) != 3 or any(type(c) is not int or not _MIN_TINT <= c <= 255 for c in tint):
+        raise VisionError(f"a tint must be three integers {_MIN_TINT}..255 [b, g, r]")
+    if tint == (255, 255, 255):
+        return strip
+    scale = 255.0 / np.array(tint, dtype=np.float32)
+    return np.clip(np.rint(strip.astype(np.float32) * scale), 0, 255).astype(np.uint8)
+
+
+def _maybe_digit(glyph: _Glyph) -> bool:
+    """A digit's width and at least a digit's height, with no upper height limit: snow
+    can make a digit taller, also away from the strip's edge. Wider glyphs (the cake
+    marker itself, 20 px) do not count."""
+    return glyph.h >= _GLYPH_HEIGHT[0] and _GLYPH_WIDTH[0] <= glyph.w <= _GLYPH_WIDTH[1]
+
+
+def digit_shape_between(strip: Frame, tint: tuple[int, int, int], start: int, end: int) -> bool:
+    """Whether a glyph that may be a digit (in ``tint``) covers any of the columns
+    ``start <= x < end`` of ``strip``, also one cut through by ``start``. Used to prove
+    that a marker found right of a number covers no digit of it and that cutting the strip
+    at the marker splits none; a doubtful glyph counts (the row is then not read)."""
+    _require_strip(strip)
+    return any(
+        _maybe_digit(glyph) and glyph.x + glyph.w > start and glyph.x < end
+        for glyph in _candidates(_to_white(strip, tint))
+    )
+
+
 def _digits_of(
     glyphs: Sequence[_Glyph], digits: Mapping[str, np.ndarray], min_score: float, min_margin: float
 ) -> str | None:
@@ -236,13 +266,15 @@ def read_number(
     strip: Frame,
     digits: Mapping[str, np.ndarray],
     *,
+    tint: tuple[int, int, int] = (255, 255, 255),
     min_score: float = 0.80,
     min_margin: float = 0.05,
 ) -> int | None:
-    """Read the right-aligned number in ``strip`` (BGR); ``None`` when unsure."""
+    """Read the right-aligned number in ``strip`` (BGR); ``None`` when unsure. ``tint`` is
+    the colour of the glyph cores, scaled to white first (see ``read_left_number``)."""
     _require_strip(strip)
     _require_digits(digits)
-    glyphs = _candidates(strip)
+    glyphs = _candidates(_to_white(strip, tint))
     if not glyphs:
         return None
     text = _digits_of(glyphs, digits, min_score, min_margin)
@@ -332,11 +364,7 @@ def read_left_number(
     """
     _require_strip(strip)
     _require_digits(digits)
-    if len(tint) != 3 or any(type(c) is not int or not _MIN_TINT <= c <= 255 for c in tint):
-        raise VisionError(f"a tint must be three integers {_MIN_TINT}..255 [b, g, r]")
-    if tint != (255, 255, 255):
-        scale = 255.0 / np.array(tint, dtype=np.float32)
-        strip = np.clip(np.rint(strip.astype(np.float32) * scale), 0, 255).astype(np.uint8)
+    strip = _to_white(strip, tint)
     found = _candidates(strip)
     # A bright component that reaches the border of the strip is map (snow, light stone),
     # not a glyph: the black outline of the font keeps every digit away from it.

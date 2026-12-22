@@ -15,6 +15,14 @@ from cocbot.handlers import build_registry
 from cocbot.state import GameState, Resources, Screen
 from cocbot.supervisor import _TRANSIENT_SCREENS, TickContext, handle_unknown
 from cocbot.upgrade import UpgradeResult, UpgradeStatus
+from cocbot.upgrade_backoff import (
+    IDLE_ZOOM_BACKOFF_S,
+    MAX_BACKOFF_S,
+    MAX_IDLE_BACKOFFS,
+    MAX_IDLE_ZOOMS,
+    MAX_NO_BUTTON_CALLS,
+    NO_BUTTON_BACKOFF_S,
+)
 from cocbot.upgrade_run import Upgrader, make_upgrader
 from cocbot.vision import Classification
 
@@ -215,26 +223,147 @@ def test_an_unverified_confirm_counts_as_an_upgrade(window_config):
 ZOOMED = ("zoom", "zoom", "zoom", "zoom")
 
 
-def test_three_skipped_calls_in_a_row_that_only_turned_the_wheel_stop_upgrading(
-    window_config, logs
-):
-    idle = UpgradeResult(UpgradeStatus.SKIPPED, reason="the view is not ok", taps=ZOOMED)
+IDLE = UpgradeResult(UpgradeStatus.SKIPPED, reason="the view is not ok", taps=ZOOMED)
+
+
+def test_three_skipped_calls_in_a_row_that_only_turned_the_wheel_back_off(window_config, logs):
     early = UpgradeResult(UpgradeStatus.SKIPPED, reason="no free builder")
     tried = UpgradeResult(UpgradeStatus.SKIPPED, reason="w1: bar", taps=(*ZOOMED, "wall"))
-    calls = Calls(idle, idle, early, tried, idle, idle, idle, idle)
+    calls = Calls(IDLE, IDLE, early, tried, IDLE, IDLE, IDLE, IDLE)
     rig = Harness(cfg(window_config), calls)
     counts = []
     for now in range(100, 900, 100):
         rig.refill()
         rig.tick(float(now))
         counts.append(rig.upgrader.idle_zooms)
-    # A call without a wheel turn leaves the count, a wall tap resets it.
-    assert counts == [1, 2, 2, 0, 1, 2, 3, 3]
+    # A call without a wheel turn leaves the count, a wall tap resets it; the third in a
+    # row makes the next call wait IDLE_ZOOM_BACKOFF_S (live 21.12.: it stopped walls).
+    assert counts == [1, 2, 2, 0, 1, 2, 0, 0]
     assert len(calls.devices) == 7
+    assert (rig.upgrader.stopped, rig.upgrader.idle_backoffs) == (None, 1)
+    assert "event=upgrade_idle_backoff waits=1 wait_s=1800" in logs.text
+    assert "upgrade_stopped" not in logs.text
+    rig.refill()
+    assert rig.upgrader.not_now(rig.ctx(700.0 + IDLE_ZOOM_BACKOFF_S - 1)) == "idle_zoom_backoff"
+    rig.tick(700.0 + IDLE_ZOOM_BACKOFF_S)
+    assert (len(calls.devices), rig.upgrader.idle_zooms) == (8, 1)
+
+
+def test_the_third_idle_backoff_in_a_row_stops_upgrading(window_config, logs):
+    calls = Calls(*([IDLE] * (MAX_IDLE_ZOOMS * MAX_IDLE_BACKOFFS + 1)))
+    rig = Harness(cfg(window_config), calls)
+    now = 100.0
+    for _ in range(MAX_IDLE_ZOOMS * MAX_IDLE_BACKOFFS + 1):
+        rig.refill()
+        rig.tick(now)
+        now += IDLE_ZOOM_BACKOFF_S
+    assert len(calls.devices) == MAX_IDLE_ZOOMS * MAX_IDLE_BACKOFFS
+    assert logs.text.count("upgrade_idle_backoff") == MAX_IDLE_BACKOFFS - 1
     assert rig.upgrader.stopped == (
-        "3 calls in a row turned the wheel and tapped no wall (last: the view is not ok)"
+        "3 calls in a row turned the wheel and tapped no wall (last: the view is not ok),"
+        " 3 times in a row"
     )
     assert logs.text.count("upgrade_stopped") == 1
+
+
+def test_a_wall_tap_between_idle_backoffs_resets_them(window_config):
+    tried = UpgradeResult(UpgradeStatus.SKIPPED, reason="w1: bar", taps=(*ZOOMED, "wall"))
+    calls = Calls(IDLE, IDLE, IDLE, tried, IDLE, IDLE, IDLE)
+    rig = Harness(cfg(window_config), calls)
+    now = 100.0
+    for _ in range(7):
+        rig.refill()
+        rig.tick(now)
+        now += IDLE_ZOOM_BACKOFF_S
+    assert (rig.upgrader.stopped, rig.upgrader.idle_backoffs, rig.upgrader.idle_wait) == (
+        None,
+        1,
+        True,
+    )
+
+
+NO_BUTTON = UpgradeResult(
+    UpgradeStatus.SKIPPED,
+    reason="wall w2 showed no elixir button",
+    taps=(*ZOOMED, "wall", "deselect", "wall", "deselect"),
+    no_button=True,
+)
+
+
+def test_a_wall_without_a_button_goes_on_after_a_growing_wait_and_stops_the_third_time(
+    window_config, logs
+):
+    rig = Harness(cfg(window_config), Calls(NO_BUTTON))
+    rig.tick(100.0)
+    # Back home with the wall deselected: upgrading goes on, after NO_BUTTON_BACKOFF_S.
+    assert (rig.upgrader.stopped, rig.upgrader.no_button_calls) == (None, 1)
+    assert "event=upgrade_no_button_backoff calls=1 wait_s=600" in logs.text
+    rig.refill()
+    assert rig.upgrader.not_now(rig.ctx(100.0 + NO_BUTTON_BACKOFF_S - 1)) == "no_button_backoff"
+    rig.tick(100.0 + NO_BUTTON_BACKOFF_S)
+    assert (len(rig.calls.devices), rig.upgrader.no_button_calls) == (2, 2)
+    second = rig.upgrader.started[-1]
+    rig.refill()
+    assert rig.upgrader.not_now(rig.ctx(second + 2 * NO_BUTTON_BACKOFF_S - 1)) is not None
+    rig.tick(second + 2 * NO_BUTTON_BACKOFF_S)
+    assert len(rig.calls.devices) == 3
+    assert rig.upgrader.stopped == f"{MAX_NO_BUTTON_CALLS} calls in a row found no upgrade button"
+
+
+def test_a_call_that_tapped_an_upgrade_button_ends_the_backoff(window_config):
+    paid = UpgradeResult(UpgradeStatus.DONE, price=1, spent=1, taps=PAID, no_button=True)
+    rig = Harness(cfg(window_config), Calls(NO_BUTTON, paid, NO_BUTTON))
+    for now in (100.0, 100.0 + NO_BUTTON_BACKOFF_S, 200.0 + NO_BUTTON_BACKOFF_S):
+        rig.refill()
+        rig.tick(now)
+    assert len(rig.calls.devices) == 3
+    assert (rig.upgrader.stopped, rig.upgrader.no_button_calls) == (None, 1)
+
+
+MAXED = UpgradeResult(
+    UpgradeStatus.SKIPPED,
+    reason="wall w2 is at level 13, the town hall's last",
+    taps=(*ZOOMED, "wall", "deselect", "wall", "deselect"),
+    maxed=2,
+)
+
+
+def test_maxed_walls_back_off_after_four_in_a_row_and_never_stop(window_config, logs):
+    rig = Harness(cfg(window_config), Calls(MAXED))
+    rig.tick(100.0)
+    assert (rig.upgrader.maxed_in_row, rig.upgrader.backoff_s()) == (2, 0.0)
+    rig.refill()
+    rig.tick(200.0)
+    assert (rig.upgrader.maxed_in_row, rig.upgrader.backoff_s()) == (4, NO_BUTTON_BACKOFF_S)
+    assert "event=upgrade_maxed_backoff walls=4 wait_s=600" in logs.text
+    rig.refill()
+    assert rig.upgrader.not_now(rig.ctx(200.0 + NO_BUTTON_BACKOFF_S - 1)) == "maxed_backoff"
+    for now in (200.0 + NO_BUTTON_BACKOFF_S, 200.0 + 2 * NO_BUTTON_BACKOFF_S):
+        rig.refill()
+        rig.tick(now)
+    assert len(rig.calls.devices) == 4
+    assert (rig.upgrader.maxed_in_row, rig.upgrader.backoff_s()) == (8, 2 * NO_BUTTON_BACKOFF_S)
+    assert rig.upgrader.stopped is None
+    rig.upgrader.maxed_in_row = 400
+    assert rig.upgrader.backoff_s() == MAX_BACKOFF_S
+
+
+def test_a_paid_wall_ends_the_maxed_backoff(window_config):
+    rig = Harness(
+        cfg(window_config), Calls(MAXED, MAXED, UpgradeResult(UpgradeStatus.DONE, taps=PAID))
+    )
+    for now in (100.0, 200.0, 200.0 + NO_BUTTON_BACKOFF_S):
+        rig.refill()
+        rig.tick(now)
+    assert len(rig.calls.devices) == 3
+    assert (rig.upgrader.maxed_in_row, rig.upgrader.backoff_s()) == (0, 0.0)
+
+
+def test_a_wall_left_selected_still_stops_upgrading(window_config):
+    left = replace(NO_BUTTON, status=UpgradeStatus.NOT_HOME)
+    rig = Harness(cfg(window_config), Calls(left))
+    rig.tick(100.0)
+    assert rig.upgrader.stopped.startswith("upgrade status not_home")
 
 
 def test_a_skipped_call_goes_on_and_the_village_is_verified(window_config):

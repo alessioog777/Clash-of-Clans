@@ -6,6 +6,15 @@
 # The default is the attack that won three stars on one Town Hall 10 village with the army
 # of config/attack.toml (11 P.E.K.K.A, 5 Archers, Wall Wrecker, three heroes, Overgrowth,
 # Rage). A unit that is not in the troop bar is left out; nothing else is deployed.
+#
+# Further plans for other armies follow at the end ([[plan]]). A battle plays the first of
+# them whose `when` units are all in the troop bar and none of whose `unless` units is
+# (optional), else the plan of the top of the file; the log says which one
+# (attack_plan_chosen name=...). All plans share `edges` and [timing].
+
+# The name of the plan of the top of the file (the one a battle plays when no [[plan]]
+# fits the troop bar).
+name = "pekka"
 
 # The sides of the map that are tried, in order. The next one is used only while nothing
 # is deployed and the game refuses the points of the one before.
@@ -33,9 +42,19 @@ home_timeout_s = 60
 #   action  "deploy": select the card and put `each` units on every point of `points`
 #                     (numbers of the edge's points in config/battle.toml, 1 = first);
 #           "spell":  the same on the spell points of config/battle.toml;
-#           "ability": tap the card of a deployed hero.
+#           "ability": tap the card of a deployed hero;
+#           "spells_left": no unit: every spell card the troop bar still holds, one spell
+#                     after the other, on the spell points of `points` in turn, until
+#                     the card is empty. A spell no step names (or whose step was
+#                     skipped) is used here instead of being left in the bar.
 # Points 2, 3, 6, 1, 7, 4, 5 of an edge form a line along it, two tiles outside the
 # buildings; 6 and 7 lie on either side of its middle point 1.
+#
+# Overgrowth roots the buildings in its radius (about 6 tiles) for 22 to 26 s: they do
+# not shoot and the troops pass them by. One spell is dropped while the P.E.K.K.A walk
+# in; the next ones follow every 22 s on the two spell points in turn, so the middle of
+# the village stays rooted while the troops push towards it. Whatever is left (a fifth
+# Overgrowth, a spell the army has but the plan does not name) goes at 88 s.
 
 [[step]]
 unit = "barbarian_king"
@@ -86,6 +105,12 @@ points = [5]
 each = 3
 
 [[step]]
+unit = "overgrowth_spell"
+action = "spell"
+points = [2]
+at_s = 22
+
+[[step]]
 unit = "barbarian_king"
 action = "ability"
 at_s = 30
@@ -105,3 +130,155 @@ at_s = 36
 unit = "archer_queen"
 action = "ability"
 at_s = 40
+
+[[step]]
+unit = "overgrowth_spell"
+action = "spell"
+points = [1]
+at_s = 44
+
+[[step]]
+unit = "overgrowth_spell"
+action = "spell"
+points = [2]
+at_s = 66
+
+[[step]]
+action = "spells_left"
+points = [1, 2]
+at_s = 88
+
+# ---------------------------------------------------------------------------------------
+# Dragons: the army of the cookbook recipe "TH12 - Fire in the Sky 3" (11 Dragons, 2 Baby
+# Dragons, 8 Balloons, King, Minion Prince, Warden, 6 Lightning, 1 Rage, 3 Earthquake;
+# the siege card is the Wall Wrecker of the clan castle, else the Battle Blimp). The bot
+# cannot find the air defenses, so it plays a line drop along the edge: the Dragons spread
+# over the whole edge clear it side by side, the Baby Dragons on both ends keep them from
+# bunching up, the heroes follow a few seconds behind the middle, the Balloons go in once
+# the Dragons have cleared the edge, the Rage goes on the line once the Dragons are inside.
+# Lightning and Earthquake go on the spell points (the middle of the village, where the
+# town hall and most air defenses stand) and whatever is left at the end goes by
+# "spells_left".
+# Spell point 2 lies between the middle and the "sw" edge, the first edge tried.
+[[plan]]
+name = "dragons"
+when = ["dragon"]
+# A P.E.K.K.A army with one Dragon (say, donated into the clan castle) keeps the P.E.K.K.A
+# plan: this plan has no step for P.E.K.K.A, Archers or the Queen.
+unless = ["pekka"]
+
+  # Eleven Dragons: one on every point of the line, then four more between the ends and
+  # the middle.
+  [[plan.step]]
+  unit = "dragon"
+  action = "deploy"
+  points = [2, 3, 6, 1, 7, 4, 5]
+
+  [[plan.step]]
+  unit = "dragon"
+  action = "deploy"
+  points = [3, 6, 7, 4]
+
+  # The Baby Dragons on both flanks of the line.
+  [[plan.step]]
+  unit = "baby_dragon"
+  action = "deploy"
+  points = [2, 5]
+
+  [[plan.step]]
+  unit = "barbarian_king"
+  action = "deploy"
+  points = [6]
+  at_s = 4
+
+  # The Archer Queen takes the King's place while he is upgrading (three hero slots:
+  # the army brings her instead); a battle has only one of them in the bar, the step of
+  # the other is skipped (why=not_in_bar).
+  [[plan.step]]
+  unit = "archer_queen"
+  action = "deploy"
+  points = [6]
+  at_s = 4
+
+  [[plan.step]]
+  unit = "grand_warden"
+  action = "deploy"
+  points = [1]
+  at_s = 4
+
+  [[plan.step]]
+  unit = "minion_prince"
+  action = "deploy"
+  points = [7]
+  at_s = 4
+
+  # The siege card: the Wall Wrecker of the clan castle, or the Battle Blimp when the
+  # clan castle is empty. A battle has one of them; the step of the other is skipped
+  # (attack_step_skipped why=not_in_bar).
+  [[plan.step]]
+  unit = "wall_wrecker"
+  action = "deploy"
+  points = [1]
+  at_s = 6
+
+  [[plan.step]]
+  unit = "battle_blimp"
+  action = "deploy"
+  points = [1]
+  at_s = 6
+
+  # The Balloons behind the Dragons, once the defenses of the edge are down.
+  [[plan.step]]
+  unit = "balloon"
+  action = "deploy"
+  points = [3, 6, 7, 4]
+  each = 2
+  at_s = 16
+
+  [[plan.step]]
+  unit = "rage_spell"
+  action = "spell"
+  points = [2]
+  at_s = 20
+
+  [[plan.step]]
+  unit = "barbarian_king"
+  action = "ability"
+  at_s = 22
+
+  [[plan.step]]
+  unit = "archer_queen"
+  action = "ability"
+  at_s = 22
+
+  # The Minion Prince's card has the same two forms as the other heroes: coloured while
+  # he is out, grey with his health bar once his ability is used (captures/en/dragon2:
+  # it turned grey by itself about 30 s after he went in, before he fell).
+  [[plan.step]]
+  unit = "minion_prince"
+  action = "ability"
+  at_s = 22
+
+  [[plan.step]]
+  unit = "earthquake_spell"
+  action = "spell"
+  points = [1]
+  each = 3
+  at_s = 24
+
+  [[plan.step]]
+  unit = "lightning_spell"
+  action = "spell"
+  points = [1, 2]
+  each = 3
+  at_s = 26
+
+  [[plan.step]]
+  unit = "grand_warden"
+  action = "ability"
+  at_s = 30
+
+  [[plan.step]]
+  action = "spells_left"
+  points = [1, 2]
+  at_s = 40

@@ -10,6 +10,12 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from cocbot import __version__
+from cocbot.apprentice_cli import add_parsers as add_apprentice_parsers
+from cocbot.apprentice_cli import cmd_apprentice
+from cocbot.apprentice_run import chain, make_apprentice_routine
+from cocbot.army_cli import add_parser as add_army_parser
+from cocbot.army_cli import cmd_army
+from cocbot.army_run import make_army_routine
 from cocbot.attack_cli import add_parsers as add_attack_parsers
 from cocbot.attack_cli import cmd_attack
 from cocbot.capture_cli import add_parser as add_capture_parser
@@ -19,17 +25,20 @@ from cocbot.config import Config, LoggingConfig, load_config
 from cocbot.device import require_swipe
 from cocbot.doctor import format_results, run_checks
 from cocbot.emulator import build_session
-from cocbot.errors import (
-    BotError,
-    InputError,
-    VisionError,
-)
+from cocbot.equipment_cli import add_equipment_parser, add_to_run, cmd_equipment
+from cocbot.errors import BotError, InputError, VisionError
 from cocbot.farm import make_farm
 from cocbot.game import AdbGame
 from cocbot.geometry import Frame, Point, require_point
 from cocbot.handlers import DryRunSession, build_registry
+from cocbot.items_cli import add_parsers as add_items_parsers
+from cocbot.items_cli import add_run_flag as add_items_flag
+from cocbot.items_cli import cmd_items, items_for_run, items_village_wrap
 from cocbot.lock import InputLock
 from cocbot.proc import Runner, run_command
+from cocbot.research_cli import add_parsers as add_research_parsers
+from cocbot.research_cli import add_run_flag as add_research_flag
+from cocbot.research_cli import cmd_research, research_village_wrap
 from cocbot.scout_cli import add_parsers as add_scout_parsers
 from cocbot.scout_cli import cmd_loot, cmd_scout
 from cocbot.screencap import decode_frame, require_label, save_png
@@ -37,8 +46,10 @@ from cocbot.state import GameState
 from cocbot.supervisor import Supervisor
 from cocbot.troops_cli import add_parsers as add_troops_parsers
 from cocbot.troops_cli import cmd_troops
+from cocbot.unknown_dump import unknown_dump_for
 from cocbot.upgrade_cli import add_parsers as add_upgrade_parsers
 from cocbot.upgrade_cli import cmd_upgrade
+from cocbot.upgrade_menu_close import StrayCloser
 from cocbot.upgrade_run import make_upgrader
 from cocbot.village import VillageLayout, format_resources, load_village_layout, read_resources
 from cocbot.vision import TEMPLATES_DIR, ScreenClassifier, load_screens
@@ -137,6 +148,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run.add_argument("--attack", action="store_true", help="also farm: attack by [farm] rules")
     run.add_argument("--upgrade", action="store_true", help="also spend full gold on walls")
+    add_items_flag(run)
+    run.add_argument("--army", action="store_true", help="also select the army (config/army.toml)")
+    add_research_flag(run)
 
     resources = commands.add_parser("resources", help="read the resource counters of the village")
     resources.add_argument("--image", type=Path, metavar="PATH", help="read a PNG file instead")
@@ -154,6 +168,11 @@ def build_parser() -> argparse.ArgumentParser:
     add_troops_parsers(commands)
     add_attack_parsers(commands)
     add_upgrade_parsers(commands)
+    add_items_parsers(commands)
+    add_apprentice_parsers(commands)
+    add_army_parser(commands)
+    add_research_parsers(commands)
+    add_equipment_parser(commands)
     return parser
 
 
@@ -197,20 +216,40 @@ def _cmd_run(
     if args.max_ticks is not None and args.max_ticks < 1:
         raise InputError(f"--max-ticks must be at least 1, got {args.max_ticks}")
     classifier = _build_classifier(config)
-    farm = make_farm(config, classifier, sleep=sleep, clock=clock) if args.attack else None
+    # Magic items (--items, [items] enabled): potions before an attack, treats, inside the farm.
+    items = items_for_run(args, config, classifier, sleep, clock)
+    hook = {} if items is None else {"before_attack": items.before_attack}
+    farm = make_farm(config, classifier, sleep=sleep, clock=clock, **hook) if args.attack else None
+    farm = items_village_wrap(items, farm)
     upgrade = make_upgrader(config, classifier, sleep=sleep, clock=clock) if args.upgrade else None
-    extra = {} if upgrade is None else {"upgrade": upgrade}  # without it: built as before
+    extra: dict[str, object] = {} if upgrade is None else {"upgrade": upgrade}
+    if args.army:
+        extra["army"] = make_army_routine(config, classifier, sleep=sleep, clock=clock).wrap
+    # Lab research (--research, [research] enabled) runs inside the farm's wrapper.
+    wrapped = research_village_wrap(args, config, classifier, farm, sleep, clock)
+    apprentice = make_apprentice_routine(config, classifier, sleep=sleep, clock=clock)
+    if apprentice is not None:  # [apprentice] enabled: after the army, before the attack
+        extra["army"] = chain(extra.get("army"), apprentice.wrap)  # type: ignore[arg-type]
+    if (upgrade is not None and upgrade.menu is not None) or wrapped is not farm:
+        # The builder menu or research is on: a menu, placement or popup left open is closed.
+        extra["closers"] = StrayCloser(classifier, clock).handlers()
+    add_to_run(config, classifier, extra, sleep, clock)  # [equipment] enabled: after them
+    farm = wrapped
     registry = build_registry(config, classifier, sleep=sleep, farm=farm, **extra)
     session = session_factory()
     if args.dry_run:
         session = DryRunSession(session)
         log.info("dry run: taps, swipes and watchdog restarts are logged, not carried out")
 
+    lock_state = None
     if config.bot.backend == "window":
         # The window backend has one game object for the whole run: it is not tied to a
         # device connection.
         def game_factory(_device):
             return session.game
+
+        # Input is ignored while the Windows session is locked: the loop pauses then.
+        lock_state = session.lock_state
     else:
 
         def game_factory(device):
@@ -231,6 +270,8 @@ def _cmd_run(
         sleep=sleep,
         clock=clock,
         dry_run=args.dry_run,
+        unknown_dump=unknown_dump_for(config.capture.dir),
+        lock_state=lock_state,
     )
     try:
         supervisor.run(args.max_ticks)
@@ -402,6 +443,22 @@ def _dispatch(
     if command == "upgrade":
         connect = lambda: session_factory().connect()  # noqa: E731
         return cmd_upgrade(args, config, _build_classifier(config), connect, locked, sleep, clock)
+    if command in ("items", "equipment"):
+        connect = lambda: session_factory().connect()  # noqa: E731
+        cmd = cmd_items if command == "items" else cmd_equipment
+        return cmd(args, config, _build_classifier(config), connect, locked, sleep, clock)
+    if command == "apprentice":
+        connect = lambda: session_factory().connect()  # noqa: E731
+        classifier = _build_classifier(config)
+        return cmd_apprentice(args, config, classifier, connect, locked, sleep, clock)
+    if command == "army":
+        connect = lambda: session_factory().connect()  # noqa: E731
+        frame = lambda: _frame_for(args, config, session_factory)  # noqa: E731
+        classifier = _build_classifier(config)
+        return cmd_army(args, config, classifier, frame, connect, locked, sleep, clock)
+    if command == "research":
+        connect = lambda: session_factory().connect()  # noqa: E731
+        return cmd_research(args, config, _build_classifier(config), connect, locked, sleep, clock)
     raise InputError(f"unknown command: {command}")
 
 

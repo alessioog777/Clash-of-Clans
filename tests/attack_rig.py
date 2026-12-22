@@ -24,6 +24,7 @@ from cocbot.attack_layout import AttackLayout, build_attack_layout
 from cocbot.attack_plan import load_attack_plan
 from cocbot.battle_layout import RULES, contains, load_battle_layout
 from cocbot.battle_result import load_result_templates
+from cocbot.battle_speed import load_speed_looks
 from cocbot.errors import BotError
 from cocbot.geometry import Frame, Point, Region
 from cocbot.state import Screen
@@ -39,6 +40,13 @@ KINDS = {
     "grand_warden": (SlotKind.HERO, None),
     "overgrowth_spell": (SlotKind.SPELL, 5),
     "rage_spell": (SlotKind.SPELL, 1),
+    # The dragon army (frames.DRAGON_ARMY).
+    "balloon": (SlotKind.TROOP, 8),
+    "dragon": (SlotKind.TROOP, 11),
+    "baby_dragon": (SlotKind.TROOP, 2),
+    "minion_prince": (SlotKind.HERO, None),
+    "lightning_spell": (SlotKind.SPELL, 6),
+    "earthquake_spell": (SlotKind.SPELL, 3),
 }
 VIEW = Region(280, 60, 720, 500)
 HUD = RULES[frames.SIZE].hud
@@ -59,19 +67,24 @@ def shipped_attack_layout() -> AttackLayout:
         frames.shipped_troop_bar_layout(),
         load_attack_plan(config / "attack_plan.toml"),
         load_result_templates(TEMPLATES_DIR),
+        speed=load_speed_looks(TEMPLATES_DIR),
     )
 
 
 class QuickClassifier:
-    """The shipped classifier with a memory keyed on every 16th pixel: the model shows
+    """The shipped classifier with the stand-in battle screens (``frames.rig_classifier``)
+    and a memory keyed on every 16th pixel: the model shows
     the same few frames thousands of times (the stamp of the troop bar is not on that
     grid, so it does not make a new frame)."""
 
     def __init__(self) -> None:
-        self._inner = frames.shipped_classifier()
+        self._inner = frames.rig_classifier()
         self._seen: dict[bytes, Classification] = {}
         self._shown: dict[tuple[bytes, frozenset[Screen]], bool] = {}
         self.has_definitions = True
+
+    def defines(self, screen: Screen) -> bool:
+        return self._inner.defines(screen)
 
     def classify(self, frame: Frame) -> Classification:
         key = frame[::16, ::16].tobytes()
@@ -126,7 +139,7 @@ def _enemy(enemy: str, label: str, view: int) -> Frame:
         blank = frames.texture(int(enemy[1:]) + 200)
         box = Region(0, 560, 200, 70)
         frame[box.y : box.y + box.h, box.x : box.x + box.w] = box.crop(blank)
-        frames.put(frame, frames.template("battle/surrender_de.png"), battle_frames.SURRENDER_AT)
+        frames.put(frame, frames.data(battle_frames.SURRENDER), battle_frames.SURRENDER_AT)
     else:
         frame = frames.enemy_frame(int(enemy[1:]), strips, battle=label == "battle")
     frame[VIEW.y : VIEW.y + VIEW.h, VIEW.x : VIEW.x + VIEW.w] = VIEW.crop(
@@ -146,10 +159,10 @@ def _stamped(enemy: str, label: str, view: int, serial: int) -> Frame:
 @cache
 def _popup(enemy: str, label: str, view: int, end: bool) -> Frame:
     frame = battle_frames.dimmed(_enemy(enemy, label, view))
-    banner = "battle/reward_banner_end_de.png" if end else "battle/reward_banner_de.png"
+    banner = battle_frames.BANNER_END if end else battle_frames.BANNER
     frames.put(
         frame,
-        frames.template(banner),
+        frames.data(banner),
         battle_frames.BANNER_END_AT if end else battle_frames.BANNER_AT,
     )
     return frame
@@ -196,7 +209,7 @@ class AttackSim(GameSim):
         self.popups: list[float] = []
         self.popup_s = 21.0
         self.star_at = 30.0
-        self.battle_s = 60.0
+        self.battle_s = 120.0
         self.end_popup_s = 8.0
         # What the game shows after the clouds that lead home, in order.
         self.homecoming: list[str] = ["notification", "chest"]
@@ -358,7 +371,8 @@ class AttackSim(GameSim):
         elif state == "notification":
             self._button(point, "notification_close", "village")
         elif state == "star_bonus":
-            self._button(point, "star_bonus_claim", "village")
+            # As in the game (captures/en/star): "Claim" opens the star bonus chest.
+            self._button(point, "star_bonus_claim", "chest")
         elif state == "news":
             if not contains(Region(frames.POPUP_X_AT.x, frames.POPUP_X_AT.y, 34, 36), point):
                 self.bad.append(("news", state, point))

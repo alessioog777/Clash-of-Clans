@@ -1,0 +1,248 @@
+"""Several plans in one plan file: which one a battle plays, and the dragon plan played
+through the model of a whole attack (tests/attack_rig.py)."""
+
+import logging
+from dataclasses import replace
+from pathlib import Path
+
+import frames
+import pytest
+from attack_rig import KINDS, AttackSim, Card, quick_classifier, shipped_attack_layout
+from test_attack_plan import rebuilt
+
+from cocbot.attack import Attack, AttackStatus
+from cocbot.attack_plan import (
+    ANY_SPELL,
+    Action,
+    Step,
+    choose_plan,
+    edge_first,
+    load_attack_plan,
+)
+from cocbot.errors import VisionError
+from cocbot.troop_bar import CardState
+
+PLAN_TOML = frames.REPO_ROOT / "config" / "attack_plan.toml"
+PEKKA_UNITS = [unit for unit, _ in frames.ARMY]
+DRAGON_UNITS = [unit for unit, _ in frames.DRAGON_ARMY]
+HEAD = """
+edges = ["sw", "se"]
+[timing]
+poll_interval_s = 0.2
+tap_min_interval_s = 0.3
+effect_timeout_s = 2.0
+zoom_settle_s = 4.0
+popup_timeout_s = 60
+battle_timeout_s = 300
+home_timeout_s = 60
+[[step]]
+unit = "pekka"
+action = "deploy"
+points = [1]
+"""
+WHEN = 'when = ["dragon"]'
+DRAGONS = """
+[[plan]]
+name = "dragons"
+when = ["dragon"]
+  [[plan.step]]
+  unit = "dragon"
+  action = "deploy"
+  points = [1, 2]
+"""
+
+
+def load_text(tmp_path: Path, text: str):
+    path = tmp_path / "attack_plan.toml"
+    path.write_text(text, encoding="utf-8")
+    return load_attack_plan(path)
+
+
+# --- the file -----------------------------------------------------------------------------
+
+
+def test_a_file_without_further_plans_is_one_default_plan(tmp_path):
+    plan = load_text(tmp_path, HEAD)
+    assert (plan.name, plan.when, plan.others) == ("default", (), ())
+    assert choose_plan(plan, DRAGON_UNITS) is plan
+
+
+def test_further_plans_share_the_edges_and_the_timing(tmp_path):
+    plan = load_text(tmp_path, 'name = "pekka"\n' + HEAD + DRAGONS)
+    (dragons,) = plan.others
+    assert (plan.name, dragons.name, dragons.when) == ("pekka", "dragons", ("dragon",))
+    assert (dragons.edges, dragons.timing) == (plan.edges, plan.timing)
+    assert dragons.steps == (Step("dragon", Action.DEPLOY, (1, 2)),)
+    assert dragons.others == ()
+    moved = edge_first(plan, "se")
+    assert moved.edges == moved.others[0].edges == ("se", "sw")
+
+
+@pytest.mark.parametrize(
+    ("extra", "message"),
+    [
+        (DRAGONS.replace('name = "dragons"', 'name = "default"'), "a name of its own"),
+        (DRAGONS.replace('when = ["dragon"]', "when = []"), "when: needs one or more"),
+        (DRAGONS.replace('when = ["dragon"]', 'when = ["Dragon"]'), "must be a unit name"),
+        (DRAGONS.replace('when = ["dragon"]', 'when = ["dragon", "dragon"]'), "each once"),
+        (DRAGONS.replace('when = ["dragon"]\n', ""), "missing key 'when'"),
+        (DRAGONS.replace(WHEN, WHEN + '\nunless = "pekka"'), "unless: needs a list"),
+        (DRAGONS.replace(WHEN, WHEN + '\nunless = ["pekka", "pekka"]'), "each once"),
+        (DRAGONS.replace(WHEN, WHEN + '\nunless = ["Pekka"]'), "must be a unit name"),
+        (DRAGONS.replace(WHEN, WHEN + '\nunless = ["dragon"]'), "in both when and unless"),
+        (DRAGONS.replace('action = "deploy"', 'action = "ability"'), "has no points"),
+        (DRAGONS + 'edges = ["sw"]\n', "unknown key"),
+        (DRAGONS.split("  [[plan.step]]")[0], "missing key 'step'"),
+    ],
+)
+def test_a_further_plan_is_validated_like_the_first(tmp_path, extra, message):
+    with pytest.raises(VisionError, match=message):
+        load_text(tmp_path, HEAD + extra)
+
+
+def test_a_further_plan_must_fit_the_other_files():
+    plan = shipped_attack_layout().plan
+    dragons = plan.others[0]
+    unknown_when = replace(dragons, when=("hog_rider",))
+    with pytest.raises(VisionError, match="plan 'dragons': when: unknown unit 'hog_rider'"):
+        rebuilt(replace(plan, others=(unknown_when,)))
+    unknown_unless = replace(dragons, unless=("hog_rider",))
+    with pytest.raises(VisionError, match="plan 'dragons': unless: unknown unit 'hog_rider'"):
+        rebuilt(replace(plan, others=(unknown_unless,)))
+    far = replace(dragons, steps=(Step("dragon", Action.DEPLOY, (8,)),))
+    with pytest.raises(VisionError, match="plan 'dragons': step 1 'dragon': .* only 7"):
+        rebuilt(replace(plan, others=(far,)))
+
+
+# --- the choice ---------------------------------------------------------------------------
+
+
+def test_the_shipped_file_has_a_pekka_plan_and_a_dragon_plan():
+    plan = load_attack_plan(PLAN_TOML)
+    assert plan.name == "pekka" and [o.name for o in plan.others] == ["dragons"]
+    assert choose_plan(plan, DRAGON_UNITS).name == "dragons"
+    assert choose_plan(plan, PEKKA_UNITS) is plan
+    # Nothing the plans know (or nothing at all): the plan of the top, as before.
+    assert choose_plan(plan, ["archer"]) is plan
+    assert choose_plan(plan, []) is plan
+    # One stray Dragon (a clan castle card) in a P.E.K.K.A army: still the P.E.K.K.A plan.
+    assert choose_plan(plan, [*PEKKA_UNITS, "dragon"]) is plan
+    assert choose_plan(plan, ["pekka", "dragon"]) is plan
+    assert plan.others[0].unless == ("pekka",)
+
+
+def test_unless_rules_a_plan_out(tmp_path):
+    extra = DRAGONS.replace(WHEN, WHEN + '\nunless = ["pekka"]')
+    plan = load_text(tmp_path, HEAD + extra)
+    assert plan.others[0].unless == ("pekka",)
+    assert choose_plan(plan, ["dragon", "balloon"]).name == "dragons"
+    assert choose_plan(plan, ["dragon", "pekka"]) is plan
+    # Without unless, the plan stays as it was: no unit rules it out.
+    assert load_text(tmp_path, HEAD + DRAGONS).others[0].unless == ()
+
+
+def test_the_dragon_plan_uses_every_card_of_the_dragon_army():
+    dragons = load_attack_plan(PLAN_TOML).others[0]
+    named = {step.unit for step in dragons.steps} - {ANY_SPELL}
+    # The siege card is the Wall Wrecker of the clan castle or else the Battle Blimp; the
+    # Archer Queen takes the King's slot while he is upgrading.
+    assert named == {*DRAGON_UNITS, "battle_blimp", "archer_queen"}
+    sieges = [s for s in dragons.steps if s.unit in ("wall_wrecker", "battle_blimp")]
+    assert [(s.unit, s.points, s.at_s) for s in sieges] == [
+        ("wall_wrecker", (1,), 6.0),
+        ("battle_blimp", (1,), 6.0),
+    ]
+    deploys = [s for s in dragons.steps if s.unit == "dragon"]
+    assert sum(len(s.points) * s.each for s in deploys) == KINDS["dragon"][1]
+    balloons = [s for s in dragons.steps if s.unit == "balloon"]
+    assert sum(len(s.points) * s.each for s in balloons) == KINDS["balloon"][1]
+    assert all(s.at_s >= 15 for s in balloons)
+    assert [s.unit for s in dragons.steps if s.action is Action.ABILITY] == [
+        "barbarian_king",
+        "archer_queen",
+        "minion_prince",
+        "grand_warden",
+    ]
+    queen = [(s.action, s.points, s.at_s) for s in dragons.steps if s.unit == "archer_queen"]
+    king = [(s.action, s.points, s.at_s) for s in dragons.steps if s.unit == "barbarian_king"]
+    assert queen == king
+    assert dragons.steps[-1].action is Action.SPELLS_LEFT
+    # Done long before the battle clock shows its last minute (and the speed button).
+    assert dragons.steps[-1].at_s <= 60
+
+
+# --- whole attacks ------------------------------------------------------------------------
+
+
+@pytest.fixture
+def logs(caplog, monkeypatch):
+    monkeypatch.setattr(logging.getLogger("cocbot"), "propagate", True)
+    caplog.set_level(logging.DEBUG, logger="cocbot")
+    return caplog
+
+
+def attack(config, sim, clock):
+    return Attack(
+        config.scout,
+        shipped_attack_layout(),
+        frames.shipped_scout_layout(),
+        quick_classifier(),
+        sim,
+        sleep=sim.sleep,
+        clock=clock,
+        read_bar=sim.read_bar,
+    ).run(0, lambda _loot: True)
+
+
+def chosen(logs) -> list[str]:
+    return [r.getMessage() for r in logs.records if "event=attack_plan_chosen" in r.getMessage()]
+
+
+def test_the_dragon_army_is_played_by_the_dragon_plan_to_the_last_card(config, clock, logs):
+    sim = AttackSim(clock)
+    sim.cards = [Card(unit, x, *KINDS[unit]) for unit, x in frames.DRAGON_ARMY]
+    result = attack(config, sim, clock)
+    assert result.status is AttackStatus.DONE and sim.bad == [] and result.report.wasted == []
+    assert chosen(logs) == ["event=attack_plan_chosen name=dragons"]
+    assert result.report.deployed == {
+        "dragon": 11,
+        "baby_dragon": 2,
+        "barbarian_king": 1,
+        "grand_warden": 1,
+        "minion_prince": 1,
+        "wall_wrecker": 1,
+        "balloon": 8,
+        "rage_spell": 1,
+        "earthquake_spell": 3,
+        "lightning_spell": 6,
+    }
+    assert result.report.abilities == ["barbarian_king", "minion_prince", "grand_warden"]
+    assert sim.abilities == ["barbarian_king", "minion_prince", "grand_warden"]
+    # Nothing is left in the bar.
+    for card in sim.cards:
+        assert card.state in (CardState.EMPTY, CardState.DEPLOYED, CardState.SPENT), card
+    # The Dragons go first, spread over every point of the first edge; then the rest.
+    units = [unit for unit, _ in sim.deployed]
+    assert units[:11] == ["dragon"] * 11
+    first = {point for unit, point in sim.deployed[:7]}
+    assert len(first) == 7 and {sim.edge_of(point) for point in first} == {"sw"}
+    assert units.index("balloon") > units.index("minion_prince")
+
+
+def test_the_pekka_army_is_still_played_by_the_plan_of_the_top(config, clock, logs):
+    sim = AttackSim(clock)
+    result = attack(config, sim, clock)
+    assert result.status is AttackStatus.DONE and sim.bad == []
+    assert chosen(logs) == ["event=attack_plan_chosen name=pekka"]
+    assert result.report.deployed["pekka"] == 11
+
+
+def test_an_army_no_plan_knows_gets_the_plan_of_the_top(config, clock, logs):
+    # Only Archers and a Rage: no plan names this army; the top plan plays what it can.
+    sim = AttackSim(clock)
+    sim.cards = [Card(unit, x, *KINDS[unit]) for unit, x in frames.ARMY if unit in ("archer",)]
+    sim.cards.append(Card("rage_spell", 745, *KINDS["rage_spell"]))
+    result = attack(config, sim, clock)
+    assert result.status is AttackStatus.DONE and sim.bad == []
+    assert chosen(logs) == ["event=attack_plan_chosen name=pekka"]
+    assert result.report.deployed == {"archer": 5, "rage_spell": 1}

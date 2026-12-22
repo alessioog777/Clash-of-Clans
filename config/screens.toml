@@ -8,9 +8,7 @@
 # size gets no definitions from this file (every frame is then "unknown").
 #
 # Screen keys:
-#   id        loading, village, attack_menu, army_window, attack_search, scout, battle,
-#             battle_active, reward_popup, battle_result, notification_popup, star_bonus, bonus_chest,
-#             chest_reward, disconnected, popup, system_dialog, upgrade_dialog
+#   id        a value of `Screen` in src/cocbot/state.py except "unknown"
 #   priority  0..100, default 0
 #   tap       [x, y]: the one safe button that leaves the screen (optional)
 #   tap_anchor  instead of `tap`: name of a template anchor of this screen; the button is
@@ -20,7 +18,7 @@
 #   region    [x, y, w, h]: where the anchor is searched
 #   threshold score the anchor needs, default vision.min_score
 #   template  PNG below src/cocbot/assets/templates, or a list of PNGs that show the same
-#             element in different languages (the best one counts)
+#             element in different sizes or looks (the best one counts)
 #   max_diff  template only: largest mean absolute pixel difference at the best match;
 #             rejects a dimmed copy that normalised correlation would still accept
 #   color     [b, g, r]: the score is the share of region pixels of that colour
@@ -98,13 +96,15 @@ tap_anchor = "close_x"
   threshold = 0.9
   max_diff = 12
 
-# "<Building> auf Level N verbessern?": the confirmation of an upgrade (opened by the gold
-# "Verbessern" button of a selected building). Its green button pays, so the screen has
-# no tap: only `cocbot upgrade` / `cocbot run --upgrade` act on it, through their own
-# checks. The anchors are the red X at the top right, the end of the title
-# ("verbessern?", German) and the "Benötigte Zeit" box, cut from a wall dialog and from an
-# archer tower dialog. Below popup and system_dialog (a window over the upgrade dialog
-# wins: the routine never taps it), above the village and the battle screens.
+# "Upgrade <Building> to Level N?": the confirmation of an upgrade (opened by the gold
+# "Upgrade" button of a selected building). Its green button pays, so the screen has no
+# tap: only `cocbot upgrade` / `cocbot run --upgrade` act on it, through their own checks.
+# The anchors are the red X at the top right, "to Level" of the title (searched along the
+# title: its place moves with the name) and the "Upgrade time" label, cut from the wall
+# dialog (captures/en e08); they match the archer tower and the hero dialog as well. The
+# "Upgrade Locked" window of the town hall has neither. Below popup and system_dialog (a
+# window over the upgrade dialog wins: the routine never taps it), above the village and
+# the battle screens.
 [[screen]]
 id = "upgrade_dialog"
 priority = 4
@@ -117,18 +117,105 @@ priority = 4
   max_diff = 20
 
   [[screen.anchor]]
-  name = "suffix"
-  # The title shrinks with a long building name: the second crop is the size of a
-  # list-entry dialog of an archer tower ("Bogenschützenturm auf Level 15 verbessern?").
-  template = ["upgrade/dialog_suffix_de.png", "upgrade/dialog_suffix_small_de.png"]
-  region = [240, 28, 740, 50]
+  # Measured: 1.0 on the wall dialog, 0.95 (difference 8 to 10) on the archer tower and
+  # the hero dialog, whose title sits half a pixel elsewhere.
+  name = "to_level"
+  template = "upgrade/dialog_to_level_en.png"
+  region = [60, 28, 1020, 50]
   threshold = 0.9
   max_diff = 20
 
   [[screen.anchor]]
   name = "time_label"
-  template = "upgrade/time_label_de.png"
+  template = "upgrade/time_label_en.png"
   region = [985, 615, 150, 40]
+  threshold = 0.9
+  max_diff = 20
+
+# The builder menu ("Builders & Heroes"): a panel at the right edge (x >= 808) with the
+# list of upgrades. The anchors are its red X, its title, the filter button and the
+# builder face of the active builders tab, all inside the panel. max_diff makes it a lit
+# check: a popup over the menu dims the panel (difference 60 and more), a dialog over it
+# hides the title. Below the upgrade dialog (which opens over the menu) and every window.
+[[screen]]
+id = "builder_menu"
+priority = 3
+
+  [[screen.anchor]]
+  name = "close_x"
+  template = "menu/close_x.png"
+  region = [1150, 3, 50, 48]
+  threshold = 0.9
+  max_diff = 15
+
+  [[screen.anchor]]
+  name = "title"
+  template = "menu/title_en.png"
+  region = [893, 7, 218, 40]
+  threshold = 0.9
+  max_diff = 15
+
+  [[screen.anchor]]
+  name = "filter"
+  template = "menu/filter.png"
+  region = [826, 6, 46, 40]
+  threshold = 0.9
+  max_diff = 15
+
+  [[screen.anchor]]
+  name = "builders_tab"
+  template = "menu/tab_builders.png"
+  region = [830, 660, 47, 50]
+  threshold = 0.9
+  max_diff = 15
+
+# A new building being placed (a "New" row of the builder menu was tapped): the lit
+# village HUD and the red X of the placement over the map; it moves with the free spot the
+# game picked, so it is searched over the map. No tap: only the builder-menu feature acts
+# on it (`upgrade_menu_screens.find_placement`). Above the village.
+[[screen]]
+id = "placement"
+priority = 2
+
+  [[screen.anchor]]
+  name = "attack_sword"
+  template = "village/attack_sword.png"
+  region = [24, 628, 100, 90]
+  threshold = 0.8
+  max_diff = 22
+
+  [[screen.anchor]]
+  name = "build_hammer"
+  template = "village/build_hammer.png"
+  region = [1078, 626, 102, 92]
+  threshold = 0.9
+  max_diff = 10
+
+  [[screen.anchor]]
+  name = "cancel"
+  template = "menu/place_cancel.png"
+  region = [40, 50, 1020, 560]
+  threshold = 0.9
+  max_diff = 20
+
+# "Upgrade Locked" (the town hall needs a building first, e10): a popup over the dimmed
+# menu or village. The anchors are its title and its red X. No tap: its X is tapped by the
+# builder-menu feature only, its other button never. Above every popup.
+[[screen]]
+id = "th_blocked"
+priority = 8
+
+  [[screen.anchor]]
+  name = "title"
+  template = "menu/th_locked_title_en.png"
+  region = [300, 60, 600, 75]
+  threshold = 0.9
+  max_diff = 20
+
+  [[screen.anchor]]
+  name = "close_x"
+  template = "menu/th_blocked_x.png"
+  region = [915, 60, 95, 80]
   threshold = 0.9
   max_diff = 20
 
@@ -151,15 +238,15 @@ priority = 10
   region = [834, 312, 14, 128]
   threshold = 0.98
 
-# "Disconnected because of inactivity": the same box with one line of body text and a
-# single button on the left. Only the title text tells it from other dialogs of that
-# shape (for example "another device is connecting", which must not be answered with a
-# reload), so the title is matched as an image. For another game language add its title
-# crop to the `template` list of the "title" anchor.
+# "Anyone there? You have been disconnected due to inactivity.": the same dark box with a
+# single text button, "RELOAD GAME", on the left (captures/en/atk2 f01). Only the title
+# tells it from other dialogs of that shape (for example another device connecting, which
+# must not be answered with a reload), so the title is matched as an image; the button is
+# tapped in the middle of its match (419, 427 on the capture).
 [[screen]]
 id = "disconnected"
 priority = 20
-tap = [400, 427]
+tap_anchor = "reload"
 
   [[screen.anchor]]
   name = "pad_left"
@@ -173,33 +260,79 @@ tap = [400, 427]
   region = [834, 312, 14, 128]
   threshold = 0.98
 
+  # Empty box between the body line and the button, and right of the button: there is
+  # exactly one button and it is on the left.
   [[screen.anchor]]
   name = "body_gap"
   color = [30, 28, 25]
-  region = [372, 372, 460, 40]
+  region = [372, 370, 460, 42]
   threshold = 0.98
 
-  # Empty space right of the button: there is exactly one button and it is on the left.
   [[screen.anchor]]
   name = "button_row_right"
   color = [30, 28, 25]
-  region = [520, 415, 320, 30]
+  region = [500, 412, 330, 34]
   threshold = 0.98
 
   [[screen.anchor]]
   name = "title"
-  template = ["disconnected/title_de.png"]
-  region = [366, 308, 124, 30]
+  template = "dialog/disconnected_title_en.png"
+  region = [356, 300, 170, 50]
   threshold = 0.9
-  max_diff = 10
+  max_diff = 12
+
+  [[screen.anchor]]
+  name = "reload"
+  template = "dialog/reload_game_en.png"
+  region = [356, 408, 140, 40]
+  threshold = 0.9
+  max_diff = 12
+
+# "Star Bonus received!": a window over the village after the battle that won the
+# fifth star of the day (captures/en/star, captures/unknown 20261219-021651). Its title,
+# the label of its one button and the flat green of that button right of the label: the
+# button is tapped only while it is green. "Claim" is free and leads to the star bonus
+# chest ("bonus_chest"). Above the village, whose HUD stays visible beside the window,
+# and above "popup".
+[[screen]]
+id = "star_bonus"
+priority = 7
+tap_anchor = "claim"
+
+  [[screen.anchor]]
+  name = "title"
+  template = "dialog/star_bonus_title_en.png"
+  region = [340, 120, 520, 80]
+  threshold = 0.9
+  max_diff = 12
+
+  [[screen.anchor]]
+  name = "claim"
+  template = "dialog/star_bonus_claim_en.png"
+  region = [560, 555, 130, 65]
+  threshold = 0.9
+  max_diff = 12
+
+  [[screen.anchor]]
+  name = "claim_green"
+  color = [58, 212, 139]
+  region = [664, 584, 28, 28]
+  threshold = 0.9
+
+# Not defined, because no English capture exists yet: the notification question and the
+# surrender confirmation. Such a frame is "system_dialog" or "unknown": nothing is
+# tapped. The supervisor saves the first frames of unknown screens to captures/unknown/
+# so that they can be cut.
 
 # --- Attack search (stage 3a). Only `cocbot scout` acts on these screens. ---
 
 # Attack menu, multiplayer tab: a wooden panel over the left half of the frame. The
 # anchors are the crossed swords of the active tab and the gold coin on the button that
 # starts the normal search, each searched only a few pixels around its place: when both
-# match, the button is where the scout routine taps. A tutorial hint dims the panel; the
-# max_diff of the anchors then makes the screen "unknown" and nothing is tapped.
+# match, the button is where the scout routine taps. The button was seen in two looks (a
+# paler and a lit orange, captures/en atk03 and atk2 f02), hence two coins. A tutorial
+# hint dims the panel; the max_diff of the anchors then makes the screen "unknown" and
+# nothing is tapped.
 [[screen]]
 id = "attack_menu"
 
@@ -212,7 +345,7 @@ id = "attack_menu"
 
   [[screen.anchor]]
   name = "find_coin"
-  template = "attack/find_coin.png"
+  template = ["attack/find_coin.png", "attack/find_coin_lit.png"]
   region = [182, 521, 38, 38]
   threshold = 0.9
   max_diff = 10
@@ -239,6 +372,16 @@ priority = 6
   threshold = 0.9
   max_diff = 10
 
+# Army editor: the army window opened by "Edit Army", dimmed below it. Only `cocbot army`.
+[[screen]]
+id = "army_editor"
+priority = 6
+anchor = [
+  { name = "close_x", template = "attack/army_close_x.png", region = [1082, 102, 48, 48], threshold = 0.9, max_diff = 10 },
+  { name = "edit_army_dim", template = "army/edit_army_dim.png", region = [50, 684, 100, 60], threshold = 0.9, max_diff = 12 },
+  { name = "tab_my_army", template = "army/tab_my_army.png", region = [222, 116, 110, 34], threshold = 0.9, max_diff = 16 },
+]
+
 # Clouds: nearly the whole frame is white (0.95 and more; every other screen 0.04 and
 # less, a frame that fades in or out lies in between and is "unknown"). A frame of one
 # flat colour (a window that is not drawn yet) is no screen at all: the classifier calls
@@ -254,14 +397,13 @@ id = "attack_search"
   threshold = 0.9
 
 # Enemy village with the battle timer running and nothing deployed: the red button that
-# ends the battle is the only button. Its label is text: for another game language add
-# its crop to the `template` list.
+# ends the battle ("End Battle") is the only button.
 [[screen]]
 id = "battle"
 
   [[screen.anchor]]
   name = "end_battle"
-  template = ["attack/end_battle_de.png"]
+  template = "attack/end_battle_en.png"
   region = [14, 568, 132, 46]
   threshold = 0.9
   max_diff = 12
@@ -274,7 +416,7 @@ priority = 1
 
   [[screen.anchor]]
   name = "end_battle"
-  template = ["attack/end_battle_de.png"]
+  template = "attack/end_battle_en.png"
   region = [14, 568, 132, 46]
   threshold = 0.9
   max_diff = 12
@@ -286,109 +428,72 @@ priority = 1
   threshold = 0.9
   max_diff = 12
 
-# --- Battle and what follows it (stage 3b). None of these screens has a `tap`: only
-# --- `cocbot attack` acts on them, by its own layout (config/battle.toml), and `cocbot
-# --- run` only waits and treats a game that stays on one like an unknown screen. Their
-# --- anchors are labels, so every other game language needs its own crops in the
-# --- `template` lists.
+# --- Battle and what follows it (stage 3b), cut from one won battle (captures/en/atk2).
+# --- None of these screens has a `tap`: only `cocbot attack` acts on them, by its own
+# --- layout (config/battle.toml), and `cocbot run` only waits.
 
 # A battle in which something is deployed and no star is won yet: the red button now says
-# "surrender". With the first star it says "end battle" again (screen "battle").
+# "Surrender". With the first star it says "End Battle" again (screen "battle"). Under the
+# reward popup the button is dimmed (difference 70): that frame is "reward_popup".
 [[screen]]
 id = "battle_active"
 
   [[screen.anchor]]
   name = "surrender"
-  template = ["battle/surrender_de.png"]
+  template = "battle/surrender_en.png"
   region = [14, 568, 132, 46]
   threshold = 0.9
   max_diff = 12
 
-# "Choose a reward": a red banner over three cards, everything else dimmed. It appears
+# "Pick a Reward!": a red banner over three cards, everything else dimmed. It appears
 # during a battle (banner high, a countdown bar below it) and once more when the battle
-# is over (banner lower and a little smaller, hence two crops). It closes by itself. The
-# cards are never tapped.
+# is over (banner lower, under the stars, and larger: hence two crops). It closes by
+# itself; one card may be tapped (config/reward.toml). It wins over the battle screens.
 [[screen]]
 id = "reward_popup"
 priority = 2
 
   [[screen.anchor]]
   name = "banner"
-  template = ["battle/reward_banner_de.png", "battle/reward_banner_end_de.png"]
+  template = ["battle/reward_banner_en.png", "battle/reward_banner_end_en.png"]
   region = [430, 100, 345, 135]
   threshold = 0.9
   max_diff = 12
 
-# Result of a battle: the label of the green button that leads home.
+# Result of a battle: the label of the green "Return Home" button. Only the button is
+# matched, not the "Victory" banner, so that a lost battle (not captured yet, assumed to
+# show the same button) is recognised as well. While the screen fades in the label differs
+# by 77 and is not accepted.
 [[screen]]
 id = "battle_result"
 
   [[screen.anchor]]
-  name = "go_home"
-  template = ["battle/go_home_de.png"]
-  region = [520, 618, 165, 48]
+  name = "return_home"
+  template = "battle/return_home_en.png"
+  region = [515, 605, 175, 70]
   threshold = 0.9
   max_diff = 12
 
-# The game asks to turn on notifications: a window over the dimmed village, seen after a
-# battle. Its close button is smaller than that of "popup"; it wins over "popup" all the
-# same, so that it is never closed by a tap that was meant for another window.
-[[screen]]
-id = "notification_popup"
-priority = 7
-
-  [[screen.anchor]]
-  name = "build_hammer_dimmed"
-  template = "popup/build_hammer_dim.png"
-  region = [1078, 626, 102, 92]
-  threshold = 0.9
-  max_diff = 6
-
-  [[screen.anchor]]
-  name = "title"
-  template = ["battle/notifications_title_de.png"]
-  region = [458, 178, 296, 50]
-  threshold = 0.9
-  max_diff = 12
-
-# "Star bonus earned": a window over the dimmed village after the battle that won the
-# fifth star. Its title and the label of its one button, which claims the bonus.
-[[screen]]
-id = "star_bonus"
-priority = 7
-
-  [[screen.anchor]]
-  name = "title"
-  template = ["battle/star_bonus_title_de.png"]
-  region = [350, 130, 505, 60]
-  threshold = 0.9
-  max_diff = 12
-
-  [[screen.anchor]]
-  name = "claim"
-  template = ["battle/star_bonus_claim_de.png"]
-  region = [555, 565, 145, 48]
-  threshold = 0.9
-  max_diff = 12
-
-# Star bonus chest on its table: the word "tap!" above it.
+# Star bonus chest on its table: the word "Tap!" above it. The word pulses, so a poll can
+# miss it (f07_home_3, 6 s into the scene: difference 22, not accepted) and stay unknown.
 [[screen]]
 id = "bonus_chest"
 
   [[screen.anchor]]
   name = "tap_hint"
-  template = ["battle/chest_tap_de.png"]
-  region = [500, 140, 160, 76]
+  template = "battle/chest_tap_en.png"
+  region = [490, 130, 180, 90]
   threshold = 0.9
   max_diff = 12
 
-# What the chest held: the label of the green button that continues.
+# What the chest held ("Item delivered to the Temporary Storage."): the label of the
+# green "Continue" button.
 [[screen]]
 id = "chest_reward"
 
   [[screen.anchor]]
   name = "continue"
-  template = ["battle/chest_continue_de.png"]
-  region = [520, 584, 136, 58]
+  template = "battle/chest_continue_en.png"
+  region = [495, 580, 185, 66]
   threshold = 0.9
   max_diff = 12

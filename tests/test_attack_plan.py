@@ -22,6 +22,7 @@ from cocbot.attack_layout import (
     zoom_point,
 )
 from cocbot.attack_plan import (
+    ANY_SPELL,
     MAX_EACH,
     MAX_STEPS,
     Action,
@@ -67,7 +68,16 @@ def test_the_shipped_plan():
         "grand_warden",
         "archer_queen",
     ]
-    assert plan.steps[-1].at_s == 40.0
+    # Every Overgrowth is cast, one after the other: 22 s apart, on the two spell points in
+    # turn; a last step casts whatever spell is still in the bar.
+    overgrowth = [s for s in plan.steps if s.unit == "overgrowth_spell"]
+    assert [(s.points, s.at_s) for s in overgrowth] == [
+        ((1,), 0.0),
+        ((2,), 22.0),
+        ((1,), 44.0),
+        ((2,), 66.0),
+    ]
+    assert plan.steps[-1] == Step(ANY_SPELL, Action.SPELLS_LEFT, (1, 2), 1, 88.0)
     timing = plan.timing
     assert (timing.poll_interval_s, timing.effect_timeout_s, timing.battle_timeout_s) == (
         0.2,
@@ -79,7 +89,7 @@ def test_the_shipped_plan():
     for step in plan.steps:
         if step.action is not Action.ABILITY:
             asked[step.unit] = asked.get(step.unit, 0) + len(step.points) * step.each
-    assert asked["pekka"] == 11 and asked["archer"] == 5 and asked["overgrowth_spell"] == 1
+    assert asked["pekka"] == 11 and asked["archer"] == 5 and asked["overgrowth_spell"] == 4
 
 
 @pytest.mark.parametrize(
@@ -106,10 +116,20 @@ def test_the_shipped_plan():
         ("at_s = 40", "at_s = 1", "order of their at_s"),
         ('action = "ability"\nat_s = 40', 'action = "ability"\npoints = [1]\nat_s = 40', "ability"),
         ("points = [6]", "points = [6]\ntap = [1, 2]", "unknown key 'tap'"),
+        ('action = "spells_left"', 'unit = "rage_spell"\naction = "spells_left"', "no unit"),
+        ('action = "spells_left"', 'action = "spells_left"\neach = 2', "no unit and no 'each'"),
+        ("points = [1, 2]\nat_s = 88", "at_s = 88", "needs at least one point"),
+        ("points = [1, 2]\nat_s = 88", "points = [1, 3]\nat_s = 88", None),
     ],
 )
 def test_a_broken_plan_is_rejected(tmp_path, text, old, new, message):
     assert old in text
+    if message is None:
+        # Fine for the plan alone; the bundle refuses it (see below).
+        plan = load_text(tmp_path, text.replace(old, new, 1))
+        with pytest.raises(VisionError, match="only 2 such point"):
+            rebuilt(plan)
+        return
     with pytest.raises(VisionError, match=message):
         load_text(tmp_path, text.replace(old, new, 1))
 
@@ -144,12 +164,14 @@ def rebuilt(plan):
 def test_a_plan_must_fit_the_other_files():
     layout = shipped_attack_layout()
     plan = layout.plan
-    with pytest.raises(VisionError, match="unknown unit 'dragon'"):
-        rebuilt(replace(plan, steps=(Step("dragon", Action.DEPLOY, (1,)),)))
+    with pytest.raises(VisionError, match="unknown unit 'hog_rider'"):
+        rebuilt(replace(plan, steps=(Step("hog_rider", Action.DEPLOY, (1,)),)))
     with pytest.raises(VisionError, match="only 7 such point"):
         rebuilt(replace(plan, steps=(Step("pekka", Action.DEPLOY, (8,)),)))
     with pytest.raises(VisionError, match="only 2 such point"):
         rebuilt(replace(plan, steps=(Step("rage_spell", Action.SPELL, (3,)),)))
+    with pytest.raises(VisionError, match="only 2 such point"):
+        rebuilt(replace(plan, steps=(Step(ANY_SPELL, Action.SPELLS_LEFT, (3,)),)))
     assert rebuilt(plan).plan is plan
 
 
@@ -234,7 +256,7 @@ def test_a_view_that_changed_is_told_from_one_that_rests():
     assert view_moved(first, view_signature(still, frames.SIZE)) is False
     assert view_moved(first, view_signature(noisy, frames.SIZE)) is False
     assert view_moved(first, view_signature(moved, frames.SIZE)) is True
-    assert ZOOM_MOVED == 5.0
+    assert ZOOM_MOVED == 3.0
     # Changes outside the map area (the HUD, the troop bar) do not count.
     hud = still.copy()
     hud[620:] = 0

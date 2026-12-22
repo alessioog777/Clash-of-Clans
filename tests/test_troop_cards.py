@@ -26,11 +26,25 @@ STATES = {
     "pekka_selected": (T, "pekka", 11, SELECTED),
     "archer_selected": (T, "archer", 5, SELECTED),
     "barbarian_king_selected": (H, "barbarian_king", None, SELECTED),
+    # Scaled back, her picture missed the icon limits (difference 14.6 over 14): the live
+    # dragon battle of 2026-12-21 lost her card right after the tap. Her picture scaled
+    # up like the card is found (captures of 2026-12-16).
+    "archer_queen_selected": (H, "archer_queen", None, SELECTED),
     "rage_spell_selected": (P, "rage_spell", 1, SELECTED),
     # Its picture hangs over the left side of the white outline.
     "overgrowth_spell_selected": (P, "overgrowth_spell", 5, SELECTED),
+    # The dragon army (the second live battle, 2026-12-21). A selected card has a lighter
+    # header: scaled by area, the black outline under the "7" of the Balloons faded and the
+    # count was not read, so the bot took the first deployed Balloon for no effect.
+    "balloon_selected": (T, "balloon", 8, SELECTED),
+    "balloon_selected_x7": (T, "balloon", 7, SELECTED),
+    "dragon_selected": (T, "dragon", 7, SELECTED),
+    "lightning_spell_selected": (P, "lightning_spell", 4, SELECTED),
+    "earthquake_spell_selected": (P, "earthquake_spell", 2, SELECTED),
     "pekka_empty": (T, "pekka", 0, EMPTY),
     "rage_spell_empty": (P, "rage_spell", 0, EMPTY),
+    # Its grey rim starts 3 pixels right of its picture (dragon army, 2026-12-21).
+    "earthquake_spell_empty": (P, "earthquake_spell", 0, EMPTY),
     # The picture of a deployed card changes: its unit is not read.
     "barbarian_king_deployed": (H, None, None, DEPLOYED),
     "wall_wrecker_deployed": (S, None, None, DEPLOYED),
@@ -95,7 +109,7 @@ def test_a_bar_in_the_middle_of_a_battle(layout):
         (H, "archer_queen", None, READY, 474),
         (H, None, None, SPENT, 557),
         (P, "overgrowth_spell", 5, READY, 652),
-        (P, "rage_spell", 0, EMPTY, 746),
+        (P, "rage_spell", 0, EMPTY, 745),
     ]
     assert bar.clean and bar.complete
     assert [slot.index for slot in bar.slots] == list(range(1, 9))
@@ -222,15 +236,48 @@ def test_known_units_are_carried_over_by_place():
 def test_known_units_are_not_carried_to_another_bar():
     assert with_known_units(None, REFERENCE) is None
     assert with_known_units(REFERENCE, None) is None
-    # A card where the reference has none, or more than two pixels away.
-    assert with_known_units(bar_of((H, None, None, DEPLOYED, 474)), REFERENCE) is None
-    assert with_known_units(bar_of((H, None, None, DEPLOYED, 393)), REFERENCE) is None
-    # What the read itself says contradicts the reference.
-    assert with_known_units(bar_of((S, None, None, DEPLOYED, 390)), REFERENCE) is None
-    assert with_known_units(bar_of((T, "pekka", 2, READY, 118)), REFERENCE) is None
+    # A card where the reference has none (not even one or two cards to the left), more
+    # than two pixels away, or whose kind contradicts the card there: it keeps what it
+    # read (a card the game added), and no unit is carried over.
+    for alone in (
+        bar_of((H, None, None, DEPLOYED, 440)),
+        bar_of((H, None, None, DEPLOYED, 393)),
+        bar_of((S, None, None, DEPLOYED, 390)),
+        bar_of((T, "pekka", 2, READY, 118)),
+    ):
+        assert with_known_units(alone, REFERENCE) == alone
+    # A unit of the reference read where it cannot be: no bar.
+    assert with_known_units(bar_of((T, "archer", 2, READY, 300)), REFERENCE) is None
+    assert with_known_units(bar_of((T, "archer", 2, READY, 60)), REFERENCE) is None
+    # Out of order: the King left of the Archers.
+    backwards = bar_of((H, "barbarian_king", None, SELECTED, 118), (T, "archer", 5, READY, 202))
+    assert with_known_units(backwards, REFERENCE) is None
     unclear = replace(REFERENCE, clean=False)
     assert with_known_units(REFERENCE, unclear) is None
     assert with_known_units(unclear, REFERENCE) is None
+
+
+def test_known_units_follow_the_cards_when_the_game_adds_one_in_front():
+    # Every card one card (84 pixels) to the right, an unknown card in front of them.
+    now = bar_of(
+        (None, None, None, READY, 118),
+        (T, "archer", 3, READY, 202),
+        (S, None, None, DEPLOYED, 386),
+        (H, None, None, DEPLOYED, 474),
+    )
+    assert with_known_units(now, REFERENCE) == bar_of(
+        (None, None, None, READY, 118),
+        (T, "archer", 3, READY, 202),
+        (S, "wall_wrecker", None, DEPLOYED, 386),
+        (H, "barbarian_king", None, DEPLOYED, 474),
+    )
+    # A card added between the Wall Wrecker and the King moves the King only.
+    between = bar_of((T, "archer", 3, READY, 118), (H, None, None, DEPLOYED, 474))
+    assert with_known_units(between, REFERENCE).slot("barbarian_king").rect.x == 474
+    # Without a named card the smaller shift wins: the King where it was.
+    assert with_known_units(bar_of((H, None, None, DEPLOYED, 391)), REFERENCE) == bar_of(
+        (H, "barbarian_king", None, DEPLOYED, 391)
+    )
 
 
 def test_a_real_read_gets_its_units_from_the_untouched_bar(layout):
@@ -251,3 +298,14 @@ def test_a_real_read_gets_its_units_from_the_untouched_bar(layout):
         ("overgrowth_spell", READY),
         ("rage_spell", EMPTY),
     ]
+
+
+def test_the_selected_queen_is_named_only_by_her_scaled_up_picture(layout):
+    frame = one_card("archer_queen_selected", 479)
+    without = replace(
+        layout, icons=tuple(icon for icon in layout.icons if icon.unit != "archer_queen")
+    )
+    (slot,) = read_troop_bar(frame, without).slots
+    assert (slot.kind, slot.unit, slot.state) == (H, None, SELECTED)
+    (slot,) = read_troop_bar(frame, layout).slots
+    assert (slot.kind, slot.unit, slot.state) == (H, "archer_queen", SELECTED)
