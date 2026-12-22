@@ -22,14 +22,17 @@ name; a name unread on both pages stays unread.
 
 The listing is complete only when the end is proven: the list moved at least once, then
 a swipe did not move it (a page equal to the one before) and its last full row is the
-town hall. With enough gold the game sorts rows below the town hall (live 22.12.: walls
-and modules of the Crafting Station): a list that has the town hall further up needs
-END_STILLS swipes in a row that left every row at its place, and no row below the last
-full one (``_nothing_below``). And the first page is proven to be the
-top of the list (``at_top``): the rows of upgrades in progress there (one per busy
-builder, p1_busy2: the cannon and the queen) tell which hero is busy, so a pass that
-began further down would miss them. Anything else is incomplete with a reason; a caller
-then must not act as if it knew every row.
+town hall with empty room below it (``_town_hall_ends``). With enough gold the game sorts
+rows below the town hall (live 22.12.: walls and modules of the Crafting Station), so one
+swallowed swipe with the town hall as the last full row proves nothing by itself: a row
+cut below it is no end, and where the page does not show the room, END_STILLS swipes in a
+row must have left every row at its place. So must they for a list that has the town hall
+further up, with no row below the last full one (``_nothing_below``).
+
+And the first page is proven to be the top of the list (``at_top``): the rows of upgrades
+in progress there (one per busy builder, p1_busy2: the cannon and the queen) tell which
+hero is busy, so a pass that began further down would miss them. Anything else is
+incomplete with a reason; a caller then must not act as if it knew every row.
 """
 
 from collections.abc import Sequence
@@ -72,13 +75,17 @@ HEADER_GAP = (0, 3)
 OFFSET_SLACK = 2
 # The rows read alike in every field that must surround one row whose name is unread.
 MIN_ANCHORS = 3
-# Without the town hall as the last row: the swipes in a row that did not move the list (one
-# alone may have been swallowed), every row within SAME_PLACE_PX of where it was.
+# Without empty room seen below the town hall: the swipes in a row that did not move the list
+# (one alone may have been swallowed), every row within SAME_PLACE_PX of where it was.
 END_STILLS = 2
 SAME_PLACE_PX = 1
 # Below the last row of the list only the panel's edge follows, 2 px below it (652, 655 live
 # 22.12.); the next row would begin 7 px or more below.
 END_STRIP_GAP = 3
+# A row below the town hall begins 8 or 9 px under it (live 22.12., pages 3 and 4). At the
+# end of a list that ends with it the panel's edge follows 15 or 16 px below (628, 644 on
+# 14 captures of 18. and 21.12.): that far down without a row, there is none.
+TOWN_HALL_ROOM = 14
 
 
 @dataclass(frozen=True)
@@ -223,6 +230,16 @@ def _nothing_below(page: Sequence[MenuRow]) -> bool:
     return bool(rows) and all(row.top - rows[-1].bottom <= END_STRIP_GAP for row in page)
 
 
+def _town_hall_ends(page: Sequence[MenuRow], stills: int) -> bool:
+    """Whether the list ends with the town hall, the last full row of ``page``, after a page
+    that did not move: the first box below it lies past where a next row would begin. A box
+    nearer than that is a cut row; with none, or only the panel's edge right below it, a
+    row may be hidden: then only END_STILLS still pages prove the end."""
+    last = full_rows(page)[-1]
+    gap = min((row.top - last.bottom for row in page if row.top > last.bottom), default=0)
+    return gap >= TOWN_HALL_ROOM or (gap <= END_STRIP_GAP and stills >= END_STILLS)
+
+
 def _stood_still(previous: list[MenuRow], page: list[MenuRow]) -> bool:
     return len(previous) == len(page) and all(
         abs(a.top - b.top) <= SAME_PLACE_PX for a, b in zip(previous, page, strict=True)
@@ -267,7 +284,10 @@ def union_pages(pages: Sequence[Sequence[MenuRow]]) -> MenuListing:
         return MenuListing(tuple(merged), False, NEVER_MOVED, moved)
     if not still_after_move:
         return MenuListing(tuple(merged), False, NO_END_PROOF, moved)
-    if merged[-1].kind is not RowKind.TOWN_HALL:
+    if merged[-1].kind is RowKind.TOWN_HALL:
+        if not _town_hall_ends(pages[-1], stills):
+            return MenuListing(tuple(merged), False, NO_END_PROOF, moved)
+    else:
         if not any(row.kind is RowKind.TOWN_HALL for row in merged):
             return MenuListing(tuple(merged), False, NO_TOWN_HALL, moved)
         if stills < END_STILLS or not _nothing_below(pages[-1]):

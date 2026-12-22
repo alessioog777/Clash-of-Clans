@@ -3,7 +3,7 @@
 the row was unread and the page joined nothing. Nor could the list have been complete: the
 town hall is not its last row. The real pages (``menu_long_game``), end to end."""
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from functools import cache
 
 import cv2
@@ -170,6 +170,50 @@ def test_a_page_that_moved_a_little_is_no_still_page():
     assert union_pages([*pages(1, 2, 3, 4, 5, 6), moved, end]).reason == NO_END_PROOF
 
 
+# -- a town hall that is only the last full row on the screen ------------------------------------
+
+
+def between(shift):
+    """The list between pages 2 and 3, ``shift`` px less far down than page 3: the town hall
+    is the last full row, the Seeking Air Mine below it is cut or hidden
+    (from 93 on; from 99 on the town hall itself is cut)."""
+    two, three = rig.panel(long.LONG[1]), rig.panel(long.LONG[2])
+    frame = three.copy()
+    frame[62 + shift : 652] = three[62 : 652 - shift]
+    frame[62 : 64 + shift] = two[322 - shift : 324]
+    return frame
+
+
+@pytest.mark.parametrize("shift", [36, 60, 76, 88, *range(90, 100), 107])
+def test_one_swallowed_swipe_at_the_town_hall_is_never_the_end(shift):
+    page = long.read_page(between(shift)).rows
+    assert full_rows(page)[-1].kind is RowKind.TOWN_HALL
+    assert union_pages([*pages(1, 2), page, page]).reason == NO_END_PROOF
+    # The next swipe moves the list again: it is read to its true end.
+    listing = union_pages([*pages(1, 2), page, page, *pages(3, 4, 5, 6, 7, 8)])
+    assert listing.complete and len(listing.rows) == len(IDLE) + 5
+
+
+@pytest.mark.parametrize("shift", [40, 60, 80])
+def test_a_cut_row_below_the_town_hall_is_no_end_however_still(shift):
+    page = long.read_page(between(shift)).rows
+    assert [row.partial for row in page if row.top > full_rows(page)[-1].bottom] == [True]
+    assert union_pages([*pages(1, 2), page, page, page, page]).reason == NO_END_PROOF
+
+
+def test_a_town_hall_without_room_seen_below_it_needs_two_still_pages():
+    first = pages(1, 2)
+    page = long.read_page(between(60)).rows
+    hall = full_rows(page)[-1]
+    above = tuple(row for row in page if row.top <= hall.top)
+    for gap, stills, reason in (
+        (None, 1, NO_END_PROOF), (None, 2, COMPLETE), (2, 1, NO_END_PROOF), (2, 2, COMPLETE),
+        (9, 2, NO_END_PROOF), (13, 2, NO_END_PROOF), (15, 1, COMPLETE),
+    ):  # fmt: skip
+        edge = () if gap is None else (replace(page[-1], top=hall.bottom + gap),)
+        assert union_pages([*first, *[above + edge] * (1 + stills)]).reason == reason
+
+
 # -- one unread row in the join ------------------------------------------------------------
 
 
@@ -269,6 +313,25 @@ def test_every_builder_busy_buys_nothing(window_config):
     result = live_call(window_config, game).run()
     assert (result.status, result.reason) == (UpgradeStatus.NOTHING_ELIGIBLE, "no free builder")
     assert result.complete and game.paid == [] and (game.state, game.strays) == ("home", [])
+
+
+@dataclass
+class SwallowedSwipe(long.LongGame):
+    """The third page rests ``shift`` px short of page 3, and the swipe on it is lost."""
+
+    pages: tuple[str, ...] = (*long.LONG[:2], *[long.LONG[2]] * 3, *long.LONG[3:7])
+    shift: int = 60
+
+    def _panel(self):
+        return between(self.shift) if self.page in (2, 3) else rig.panel(self.pages[self.page])
+
+
+@pytest.mark.parametrize("shift", [40, 60, 80])
+def test_a_swallowed_swipe_at_the_town_hall_still_buys_a_wall(window_config, shift):
+    game = SwallowedSwipe(shift=shift)
+    result = live_call(window_config, game, walls=1).run()
+    assert (result.status, result.complete, result.walls) == (UpgradeStatus.DONE, True, 1)
+    assert (game.paid, game.strays) == ([long.PRICE], [])
 
 
 class Pick:
