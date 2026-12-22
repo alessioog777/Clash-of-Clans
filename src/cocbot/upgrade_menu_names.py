@@ -5,9 +5,14 @@ The game runs in English. Every name the captures show has a letter mask
 is 200 or more, from the first column of the name to its last; cut from
 ``captures/en/*_e01_menu_p1..p5``). The ids are those of the game data (``cocdata``). An
 upgrade in progress (the low rows at the top of the list) shows its name in a smaller
-font: ``menu/busy_<id>.png`` (the queen's from e01, the cannon's from p1_busy2). A name
-whose mask was never cut (the queen's normal row, every other busy name) is never
-matched: its row is unknown (a busy row stays busy). A row's name is
+font: ``menu/busy_<id>.png`` (the queen's from e01, the cannon's from p1_busy2, the archer
+tower's and the king's from live 22.12.). The queen's idle row was cut on live 22.12.
+(``captures/en/more/20261222-080731-591_newrow``). A name may have further cuts of the
+same letters, ``<prefix>_<id>@2.png`` and up: the plain "Crafting Station" with a subtitle
+line (live 22.12., "Hero Hunter Hitpoints" below it) scored 0.83 on the mask cut from the
+blue "New" row; its own cut is ``name_crafting_station@2``. A name scores the best of its
+cuts. A name whose mask was never cut (every other busy name) is never matched: its row
+is unknown (a busy row stays busy). A row's name is
 the one mask that fits and that every rule below accepts; anything else is unknown,
 never the closest name:
 
@@ -130,6 +135,23 @@ def name_mask(name_id: str, busy: bool = False) -> np.ndarray | None:
     return _load_mask(str(TEMPLATES_DIR / "menu" / f"{prefix}_{name_id}.png"))
 
 
+def name_masks(name_id: str, busy: bool = False) -> tuple[np.ndarray, ...]:
+    """Every cut of ``name_id``: ``name_mask`` first, then ``<prefix>_<id>@2.png`` and up
+    (as long as they follow each other); () when the name was never cut."""
+    first = name_mask(name_id, busy)
+    if first is None:
+        return ()
+    prefix = "busy" if busy else "name"
+    masks, number = [first], 2
+    while True:
+        mask = _load_mask(str(TEMPLATES_DIR / "menu" / f"{prefix}_{name_id}@{number}.png"))
+        if mask is None:
+            break
+        masks.append(mask)
+        number += 1
+    return tuple(masks)
+
+
 @cache
 def _digits() -> dict[str, np.ndarray]:
     return load_digit_templates(TEMPLATES_DIR / "digits")
@@ -162,29 +184,34 @@ def _band(frame: Frame, top: int, busy: bool = False) -> np.ndarray:
 
 def mask_scores(
     band: np.ndarray, anchor_col: int, busy: bool = False
-) -> dict[str, tuple[float, int]]:
-    """For every name: its best correlation with ``band`` at ``anchor_col`` (+-SHIFT) and
-    the column (in ``band``) where it matched best; 0.0 without a mask."""
-    scores: dict[str, tuple[float, int]] = {}
+) -> dict[str, tuple[float, int, int]]:
+    """For every name: its best correlation with ``band`` at ``anchor_col`` (+-SHIFT) over
+    its cuts (``name_masks``), the column (in ``band``) where it matched best and the
+    width of the cut that did; 0.0 without a mask."""
+    scores: dict[str, tuple[float, int, int]] = {}
     for name_id in NAMES:
-        mask = name_mask(name_id, busy)
-        if mask is None:
-            scores[name_id] = (0.0, anchor_col)
-            continue
-        height, width = mask.shape
-        left = max(anchor_col - SHIFT, 0)
-        right = anchor_col + SHIFT + width
-        if right > band.shape[1] or height > band.shape[0]:
-            scores[name_id] = (0.0, anchor_col)
-            continue
-        window = band[:, left:right]
-        if float(window.std()) == 0.0:
-            scores[name_id] = (0.0, anchor_col)
-            continue
-        result = np.nan_to_num(cv2.matchTemplate(window, mask, cv2.TM_CCOEFF_NORMED))
-        _, best, _, location = cv2.minMaxLoc(result)
-        scores[name_id] = (float(best), left + int(location[0]))
+        scores[name_id] = (0.0, anchor_col, 0)
+        for mask in name_masks(name_id, busy):
+            found = _mask_score(band, anchor_col, mask)
+            if found is not None and found[0] > scores[name_id][0]:
+                scores[name_id] = (*found, mask.shape[1])
     return scores
+
+
+def _mask_score(band: np.ndarray, anchor_col: int, mask: np.ndarray) -> tuple[float, int] | None:
+    """(the best correlation of ``mask`` at ``anchor_col`` +-SHIFT, its column); None when
+    it does not fit in ``band`` or the window has no contrast."""
+    height, width = mask.shape
+    left = max(anchor_col - SHIFT, 0)
+    right = anchor_col + SHIFT + width
+    if right > band.shape[1] or height > band.shape[0]:
+        return None
+    window = band[:, left:right]
+    if float(window.std()) == 0.0:
+        return None
+    result = np.nan_to_num(cv2.matchTemplate(window, mask, cv2.TM_CCOEFF_NORMED))
+    _, best, _, location = cv2.minMaxLoc(result)
+    return float(best), left + int(location[0])
 
 
 def match_name(frame: Frame, top: int, anchor: int, *, busy: bool = False) -> NameMatch:
@@ -208,9 +235,7 @@ def match_name(frame: Frame, top: int, anchor: int, *, busy: bool = False) -> Na
         return NameMatch(None, score, reason="no name fits")
     if score - scores[second][0] < MIN_MARGIN:
         return NameMatch(None, score, reason=f"{best} or {second}")
-    mask = name_mask(best, busy)
-    assert mask is not None
-    end = scores[best][1] + mask.shape[1]
+    end = scores[best][1] + scores[best][2]
     ink = np.nonzero(columns[end - END_INK : end + END_SLACK])[0]
     if len(ink) == 0:
         return NameMatch(None, score, reason=f"{best} does not end there")

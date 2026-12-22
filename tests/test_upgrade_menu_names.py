@@ -6,13 +6,27 @@ import numpy as np
 import pytest
 
 from cocbot import upgrade_menu_names as names
-from cocbot.upgrade_menu_layout import BUSY_NAME_ANCHOR, NAME_ANCHOR, NAME_BAND, NEW_NAME_ANCHOR
-from cocbot.upgrade_menu_names import NAMES, match_name, name_mask
+from cocbot.upgrade_menu_layout import (
+    BUSY_NAME_ANCHOR,
+    BUSY_NAME_BAND,
+    NAME_ANCHOR,
+    NAME_BAND,
+    NEW_NAME_ANCHOR,
+)
+from cocbot.upgrade_menu_names import NAMES, match_name, name_mask, name_masks
 
 TOP = 200
-# The names with a mask in the font of an idle row (the Archer Queen was only captured
-# busy: her row is read in the font of a row in progress).
+# The names with a mask in the font of an idle row: every name (the Archer Queen's idle
+# row was cut on live 22.12.).
 MASKED = [name_id for name_id in NAMES if name_mask(name_id) is not None]
+# Every cut of a name: (name, cut number, mask). Further cuts: name_crafting_station@2.
+CUTS = [
+    (name_id, number, mask)
+    for name_id in MASKED
+    for number, mask in enumerate(name_masks(name_id), start=1)
+]
+# The names cut in the font of a row in progress.
+BUSY = [name_id for name_id in NAMES if name_mask(name_id, busy=True) is not None]
 
 
 def _line(mask: np.ndarray, x: int = NAME_ANCHOR) -> np.ndarray:
@@ -30,9 +44,12 @@ def _cuts(mask: np.ndarray) -> list[int]:
     return [x for x in range(1, mask.shape[1] - 1) if columns[x - 1] and not columns[x]]
 
 
-def test_only_the_queen_has_no_idle_mask_and_she_has_a_busy_one():
-    assert set(NAMES) - set(MASKED) == {"archer_queen"}
-    assert name_mask("archer_queen", busy=True) is not None
+def test_every_name_has_an_idle_mask_and_the_busy_ones_are_known():
+    assert set(MASKED) == set(NAMES)
+    assert set(BUSY) == {"archer_queen", "cannon", "archer_tower", "barbarian_king"}
+    assert [len(name_masks(name_id)) for name_id in MASKED].count(1) == len(MASKED) - 1
+    assert len(name_masks("crafting_station")) == 2
+    assert name_masks("archer_queen", busy=True)[0] is name_mask("archer_queen", busy=True)
 
 
 @pytest.mark.parametrize("name_id", MASKED)
@@ -134,3 +151,44 @@ def test_the_busy_queen_is_read_in_the_font_of_a_row_in_progress():
     assert (found.name_id, found.count) == ("archer_queen", 1)
     # In the font of an idle row nothing fits there.
     assert match_name(rig.panel("menu_e01_p1"), 65, NAME_ANCHOR).name_id is None
+
+
+@pytest.mark.parametrize(("name_id", "number"), [(n, k) for n, k, _ in CUTS])
+def test_every_cut_reads_as_its_name_and_no_other_comes_near(name_id, number):
+    mask = name_masks(name_id)[number - 1]
+    found = match_name(_line(mask), TOP, NAME_ANCHOR)
+    assert (found.name_id, found.count) == (name_id, 1)
+    band = names._band(_line(mask), TOP)
+    first = int(np.argmax(band[names.SHIFT : -names.SHIFT].any(axis=0)))
+    scores = names.mask_scores(band, first)
+    assert max(scores[other][0] for other in NAMES if other != name_id) < names.MIN_SCORE
+
+
+@pytest.mark.parametrize(("name_id", "number"), [(n, k) for n, k, _ in CUTS])
+def test_no_cut_between_two_letters_is_a_name(name_id, number):
+    mask = name_masks(name_id)[number - 1]
+    for width in _cuts(mask):
+        assert match_name(_line(mask[:, :width]), TOP, NAME_ANCHOR).name_id is None, width
+
+
+def _busy_line(mask: np.ndarray) -> np.ndarray:
+    frame = np.full((750, 1200, 3), 40, np.uint8)
+    height, width = mask.shape
+    y = TOP + BUSY_NAME_BAND[0]
+    frame[y : y + height, BUSY_NAME_ANCHOR : BUSY_NAME_ANCHOR + width][mask > 0] = 255
+    return frame
+
+
+@pytest.mark.parametrize("name_id", BUSY)
+def test_every_busy_name_reads_as_itself_and_no_prefix_does(name_id):
+    # "Archer" of the busy tower is neither the tower nor the busy queen.
+    mask = name_mask(name_id, busy=True)
+    found = match_name(_busy_line(mask), TOP, BUSY_NAME_ANCHOR, busy=True)
+    assert (found.name_id, found.score) == (name_id, pytest.approx(1.0))
+    band = names._band(_busy_line(mask), TOP, busy=True)
+    first = int(np.argmax(band[names.SHIFT : -names.SHIFT].any(axis=0)))
+    scores = names.mask_scores(band, first, busy=True)
+    assert max(scores[other][0] for other in BUSY if other != name_id) < names.MIN_SCORE
+    for width in _cuts(mask):
+        cut = _busy_line(mask[:, :width])
+        assert match_name(cut, TOP, BUSY_NAME_ANCHOR, busy=True).name_id is None, width
