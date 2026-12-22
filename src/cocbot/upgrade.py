@@ -48,7 +48,15 @@ from cocbot.upgrade_layout import BANNER_BAND, BUILDER_STRIP, UpgradeLayout
 from cocbot.upgrade_menu_wall import banner_level
 from cocbot.upgrade_result import GOES_ON, UpgradeResult, UpgradeStatus
 from cocbot.upgrade_storage import StorageChoice, choose_storage
-from cocbot.upgrade_tap import ANY, KEY_INTERVAL_S, NOTHING, TOO_SOON, WALL, UpgradeTapper
+from cocbot.upgrade_tap import (
+    ANY,
+    KEY_INTERVAL_S,
+    NOTHING,
+    OVERLAYS,
+    TOO_SOON,
+    WALL,
+    UpgradeTapper,
+)
 from cocbot.upgrade_vision import dialog_verdict, hall_required, selection, wall_banner
 from cocbot.upgrade_zoom import NotZoomed, Passing, ZoomOut
 from cocbot.vision import ScreenClassifier
@@ -125,12 +133,14 @@ class Upgrade:
         self._max_level = max_wall_level(th) if th else None
         self._maxed = 0
         self._next_why = ""
+        self._overlay = False
 
     # -- the call --------------------------------------------------------------------
 
     def run(self) -> UpgradeResult:
         if self._cfg.town_hall_level == 0 or self._cost_cap is None:
             return self._end(UpgradeStatus.SKIPPED, "town_hall_level unset")
+        passing = False
         try:
             status, reason = self._flow()
         except _Stuck as exc:
@@ -138,10 +148,15 @@ class Upgrade:
         except NotZoomed as exc:
             status, reason = UpgradeStatus.ABORTED, str(exc)
         except Passing as exc:
-            status, reason = UpgradeStatus.SKIPPED, str(exc)
+            status, reason, passing = UpgradeStatus.SKIPPED, str(exc), True
         if status not in (UpgradeStatus.STUCK, UpgradeStatus.DRY_RUN):
-            why = self._not_home()
-            if why:
+            screen, why = self._not_home()
+            if why and passing and screen in OVERLAYS and self.tapper.taps:
+                # Wheel turns at most went out (no wall tap): the supervisor deals with
+                # the overlay, upgrading goes on (live 22.12.: a disconnect while zooming).
+                # Without input the call is ``silent_call``'s.
+                self._overlay, reason = True, f"{reason}; {why}"
+            elif why:
                 status, reason = UpgradeStatus.NOT_HOME, f"{reason}; {why}" if reason else why
         return self._end(status, reason)
 
@@ -158,6 +173,7 @@ class Upgrade:
             taps,
             self._no_button,
             self._maxed,
+            self._overlay,
         )
         log.info(
             format_event(
@@ -217,6 +233,10 @@ class Upgrade:
         reads: list[tuple[tuple[int, int] | None, dict[str, int | None]]] = []
         for frame in (first, second):
             screen = self.tapper.screen(frame)
+            if view and screen in OVERLAYS:
+                # After the wheel, before any wall tap: passing, as while zooming (before
+                # the wheel a call without input is ``silent_call``'s).
+                raise Passing(f"the screen is {screen.value}, not the village")
             if screen is not Screen.VILLAGE:
                 self._stuck(frame, f"the screen is {screen.value}, not the village")
             why = self.tapper.home(frame, selected=NOTHING, view=view)
@@ -422,15 +442,17 @@ class Upgrade:
         # Whether it worked is the end check's question (run: not_home otherwise).
         self._sleep(self._cfg.after_tap_s)
 
-    def _not_home(self) -> str:
+    def _not_home(self) -> tuple[Screen, str]:
+        """The last screen, and why it is not the plain village ("" when it is)."""
         frame = self.tapper.shot()
         screen = self.tapper.screen(frame)
         if screen is not Screen.VILLAGE:
-            return f"the last screen is {screen.value}"
+            return screen, f"the last screen is {screen.value}"
         shown = selection(frame)
         if shown:
-            return "a wall is still selected" if shown == WALL else "a building is still selected"
-        return ""
+            selected = "a wall" if shown == WALL else "a building"
+            return screen, f"{selected} is still selected"
+        return screen, ""
 
     def _stuck(self, frame: Frame, why: str) -> NoReturn:
         log.warning(format_event("upgrade_stuck", why=why))

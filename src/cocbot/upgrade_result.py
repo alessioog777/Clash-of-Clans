@@ -46,6 +46,10 @@ class UpgradeResult:
     # Selected walls found at the last level the town hall allows (by the bar's title or
     # the dialog): ``Upgrader`` backs off after a few in a row.
     maxed: int = 0
+    # Skipped as a disconnect, system dialog or popup (``upgrade_tap.OVERLAYS``) came over
+    # the game after wheel turns at most (live 22.12.): the supervisor deals with it, the
+    # end check at the village is not made, upgrading goes on.
+    overlay: bool = False
 
 
 @dataclass(frozen=True)
@@ -83,6 +87,10 @@ class MenuResult:
     # Walls upgraded in this call (proven), and how many of them by a wall ring.
     walls: int = 0
     rings: int = 0
+    # A free abort that a disconnect, system dialog or popup (``upgrade_tap.OVERLAYS``) over
+    # the game ended before any commit (live 22.12.): backed off like one at home, no stop
+    # for the run, the village is not checked after it (the supervisor deals with it).
+    overlay: bool = False
 
     @property
     def wall_inputs(self) -> int:

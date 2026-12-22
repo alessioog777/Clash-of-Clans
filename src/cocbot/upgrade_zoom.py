@@ -3,7 +3,9 @@
 On the plain village: wheel -10, +1 (must move the view), -2 (must move it back to where
 -10 left it), -2 (must not move it). A turn that did otherwise raises ``NotZoomed`` (the
 call ends as aborted); a turn withheld (a popup, a dimmed frame) or a view that does not
-come to rest raises ``Passing`` (the call ends as skipped). With --dry-run the four turns
+come to rest raises ``Passing`` (the call ends as skipped), and so does a disconnect,
+system dialog or popup over the game while the view comes to rest (``upgrade_tap.OVERLAYS``;
+any other screen ends the call as stuck). With --dry-run the four turns
 are logged and not checked. Kept out of ``upgrade.py`` (its size limit).
 """
 
@@ -19,7 +21,7 @@ from cocbot.geometry import Frame, Size
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
 from cocbot.upgrade_layout import ZOOM_IN_NOTCHES, ZOOM_OUT_NOTCHES, ZOOM_TEST_NOTCHES
-from cocbot.upgrade_tap import KEY_INTERVAL_S, NOTHING, TOO_SOON, UpgradeTapper
+from cocbot.upgrade_tap import KEY_INTERVAL_S, NOTHING, OVERLAYS, TOO_SOON, UpgradeTapper
 
 log = logging.getLogger("cocbot.upgrade")
 
@@ -113,6 +115,11 @@ class ZoomOut:
             self._sleep(REST_S)
             frame = self._tapper.shot()
             screen = self._tapper.screen(frame)
+            if screen in OVERLAYS:
+                # A disconnect, system dialog or popup comes and goes (the supervisor taps
+                # it away): no reason to stop upgrading for the rest of the run (live
+                # 22.12.: a disconnect after -10, +1, -2 stopped walls for hours).
+                raise Passing(f"while zooming the screen is {screen.value}")
             if screen is not Screen.VILLAGE:
                 self._stuck(frame, f"while zooming the screen is {screen.value}")
             views.append(view_signature(frame, self._size))
