@@ -88,8 +88,9 @@ class MenuResult:
     walls: int = 0
     rings: int = 0
     # A free abort that a disconnect, system dialog or popup (``upgrade_tap.OVERLAYS``) over
-    # the game ended before any commit (live 22.12.): backed off like one at home, no stop
-    # for the run, the village is not checked after it (the supervisor deals with it).
+    # the game ended before any commit or selection, still shown on the call's last look
+    # (live 22.12.): backed off like one at home, no stop for the run, the village is not
+    # checked after it (the supervisor deals with it).
     overlay: bool = False
 
     @property

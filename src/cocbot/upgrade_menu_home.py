@@ -19,10 +19,13 @@ unless a call that bought nothing then sees the plain village after all
 
 ``MenuFinish`` (mixed into ``MenuUpgrade``) ends a call that way. A disconnect, system
 dialog or popup over the game (``upgrade_tap.OVERLAYS``) where the call would end stuck
-or not home, with no confirm, ring use or placement sent, ends it as a free abort marked
-``overlay`` instead (no input after the look that saw it): the supervisor deals with it,
-the menu backs off, nothing stops (live 22.12.: a disconnect while the wall path zoomed
-out stopped upgrading for hours).
+or not home, with nothing committed (confirm, ring use, placement) and nothing selected
+(no entry, wall bar, ring or ring confirm: no deselect would follow), ends it as a free
+abort marked ``overlay`` instead, when the last look of M10 still shows the overlay (no
+input after the look that saw it): the supervisor deals with it, the menu backs off,
+nothing stops (live 22.12.: a disconnect while the wall path zoomed out stopped upgrading
+for hours). A popup dismissed over the open menu leaves the menu behind: the stray
+closer shuts it once a run, after that the watchdog (the menu still backs off).
 """
 
 import logging
@@ -55,6 +58,8 @@ SELECTED = ("a building is selected", "a wall is selected")
 LATE_HOME_S = 6.0
 # The inputs after which a call is no free abort (a payment, a ring, a placement).
 COMMITS = frozenset({"menu_confirm", "menu_ring_use", "menu_place_confirm"})
+# The inputs that may leave a building or wall selected: no overlay abort after them.
+SELECTS = frozenset({"menu_entry", "menu_wall_bar", "menu_wall_ring", "menu_ring_confirm"})
 
 
 class MenuHome:
@@ -189,12 +194,15 @@ class MenuFinish:
             return status, joined
         screen = self.tapper.screen(self.tapper.shot())
         if self._passing(screen):
+            # The verdict of the call (an overlay that turned unknown is not home).
+            self._overlay = True
             return UpgradeStatus.ABORTED, f"{joined}; the screen is {screen.value} (passing)"
         return UpgradeStatus.NOT_HOME, joined
 
     def _stuck(self, frame: Frame, why: str) -> None:
         if self._passing(self.tapper.screen(frame)):
-            # No input on it: M10 waits for the game to come back (no input while it stays).
+            # No input on it: M10 waits for the game to come back (no input while it stays)
+            # and marks the call ``overlay`` only when its last look still shows one.
             log.warning(format_event("menu_overlay", why=why))
             raise MenuEnd(UpgradeStatus.ABORTED, why)
         log.warning(format_event("menu_stuck", why=why))
@@ -203,10 +211,7 @@ class MenuFinish:
         raise MenuEnd(UpgradeStatus.STUCK, why)
 
     def _passing(self, screen: Screen) -> bool:
-        """Whether ``screen`` is an overlay that ends this call as a free abort: nothing
-        committed, no UpgradeError (marks the call ``overlay``)."""
+        """Whether ``screen`` is an overlay that may end this call as a free abort: nothing
+        committed or selected, no UpgradeError."""
         taps = {f"menu_{r.kind.removeprefix('menu_')}" for r in self.tapper.taps}
-        if screen not in OVERLAYS or self._error or COMMITS & taps:
-            return False
-        self._overlay = True
-        return True
+        return screen in OVERLAYS and not self._error and not (COMMITS | SELECTS) & taps

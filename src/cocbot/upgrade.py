@@ -58,7 +58,7 @@ from cocbot.upgrade_tap import (
     UpgradeTapper,
 )
 from cocbot.upgrade_vision import dialog_verdict, hall_required, selection, wall_banner
-from cocbot.upgrade_zoom import NotZoomed, Passing, ZoomOut
+from cocbot.upgrade_zoom import NotZoomed, Passing, ZoomOut, through_fade
 from cocbot.vision import ScreenClassifier
 
 __all__ = [
@@ -140,7 +140,6 @@ class Upgrade:
     def run(self) -> UpgradeResult:
         if self._cfg.town_hall_level == 0 or self._cost_cap is None:
             return self._end(UpgradeStatus.SKIPPED, "town_hall_level unset")
-        passing = False
         try:
             status, reason = self._flow()
         except _Stuck as exc:
@@ -148,13 +147,14 @@ class Upgrade:
         except NotZoomed as exc:
             status, reason = UpgradeStatus.ABORTED, str(exc)
         except Passing as exc:
-            status, reason, passing = UpgradeStatus.SKIPPED, str(exc), True
+            status, reason = UpgradeStatus.SKIPPED, str(exc)
         if status not in (UpgradeStatus.STUCK, UpgradeStatus.DRY_RUN):
-            screen, why = self._not_home()
-            if why and passing and screen in OVERLAYS and self.tapper.taps:
-                # Wheel turns at most went out (no wall tap): the supervisor deals with
-                # the overlay, upgrading goes on (live 22.12.: a disconnect while zooming).
-                # Without input the call is ``silent_call``'s.
+            wheel = self._wheel_only()
+            screen, why = self._not_home(fade=wheel)
+            if why and wheel and status is UpgradeStatus.SKIPPED and screen in OVERLAYS:
+                # Wheel turns at most went out (no wall tap), whatever skipped the call:
+                # the supervisor deals with the overlay, upgrading goes on (live 22.12.: a
+                # disconnect while zooming). Without input the call is ``silent_call``'s.
                 self._overlay, reason = True, f"{reason}; {why}"
             elif why:
                 status, reason = UpgradeStatus.NOT_HOME, f"{reason}; {why}" if reason else why
@@ -233,10 +233,13 @@ class Upgrade:
         reads: list[tuple[tuple[int, int] | None, dict[str, int | None]]] = []
         for frame in (first, second):
             screen = self.tapper.screen(frame)
-            if view and screen in OVERLAYS:
-                # After the wheel, before any wall tap: passing, as while zooming (before
-                # the wheel a call without input is ``silent_call``'s).
-                raise Passing(f"the screen is {screen.value}, not the village")
+            if view:
+                # After the wheel, before any wall tap: an overlay (maybe after the dimmed
+                # frame of its fade-in) is passing, as while zooming (before the wheel a
+                # call without input is ``silent_call``'s).
+                frame, screen = through_fade(self.tapper, self._sleep, self._clock, frame)
+                if screen in OVERLAYS:
+                    raise Passing(f"the screen is {screen.value}, not the village")
             if screen is not Screen.VILLAGE:
                 self._stuck(frame, f"the screen is {screen.value}, not the village")
             why = self.tapper.home(frame, selected=NOTHING, view=view)
@@ -442,10 +445,17 @@ class Upgrade:
         # Whether it worked is the end check's question (run: not_home otherwise).
         self._sleep(self._cfg.after_tap_s)
 
-    def _not_home(self) -> tuple[Screen, str]:
-        """The last screen, and why it is not the plain village ("" when it is)."""
+    def _wheel_only(self) -> bool:
+        """Whether input went out and all of it was wheel turns."""
+        return bool(self.tapper.taps) and all(r.kind == "zoom" for r in self.tapper.taps)
+
+    def _not_home(self, *, fade: bool = False) -> tuple[Screen, str]:
+        """The last screen, and why it is not the plain village ("" when it is); ``fade``:
+        an unknown screen is looked at again (``through_fade``)."""
         frame = self.tapper.shot()
         screen = self.tapper.screen(frame)
+        if fade:
+            frame, screen = through_fade(self.tapper, self._sleep, self._clock, frame)
         if screen is not Screen.VILLAGE:
             return screen, f"the last screen is {screen.value}"
         shown = selection(frame)

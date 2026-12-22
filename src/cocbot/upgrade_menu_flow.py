@@ -23,7 +23,7 @@ M9  verify: on the menu or the village (either HUD layout) the counter of the re
     reads. Any other screen: capture ``menu_after_confirm``, ``stop_supervised``.
 M10 close: the dialog's X, the menu's X, the zoom-out and the grass (``MenuHome``).
     Not the plain village at the end: ``not_home`` (no blind tap); a disconnect, system
-    dialog or popup before any commit: a free abort (``MenuFinish``, live 22.12.).
+    dialog or popup before any commit or selection: a free abort (``MenuFinish``, 22.12.).
 
 A FREE "New" row is placed instead of M8/M9 (``upgrade_menu_place``). Paid "New" rows and
 the town hall are not bought here: a decision for one ends the call and stops the menu
