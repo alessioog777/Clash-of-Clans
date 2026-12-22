@@ -87,6 +87,8 @@ class MenuResult:
     # Walls upgraded in this call (proven), and how many of them by a wall ring.
     walls: int = 0
     rings: int = 0
+    # Walls of the whole rows whose "Okay" went out (proven or not; one tap, many walls).
+    row_walls: int = 0
     # A free abort that a disconnect, system dialog or popup (``upgrade_tap.OVERLAYS``) over
     # the game ended before any commit or selection, still shown on the call's last look
     # (live 22.12.): backed off like one at home, no stop for the run, the village is not
@@ -95,11 +97,16 @@ class MenuResult:
 
     @property
     def wall_inputs(self) -> int:
-        """Walls this call may have upgraded: every confirm and ring use that went out
-        (proven or not) of a call that bought walls."""
+        """Walls this call may have upgraded: every confirm and ring use that went out and
+        every wall of a confirmed row (proven or not) of a call that bought walls."""
         if self.kind != "wall":
             return 0
-        return sum(1 for tap in self.taps if tap in ("menu_confirm", "menu_ring_use"))
+        single = sum(1 for tap in self.taps if tap in ("menu_confirm", "menu_ring_use"))
+        return single + self.row_walls
+
+
+# The inputs after which something of the menu may be paid (a free placement pays nothing).
+MENU_PAID = frozenset({"menu_confirm", "menu_ring_use", "menu_wall_row_okay"})
 
 
 class MenuLocked(SessionLocked):
@@ -114,4 +121,4 @@ class MenuLocked(SessionLocked):
     def confirmed(self) -> bool:
         """A confirm or a wall ring's use went out before the lock: something may be
         bought (a ring spends no resource, but its wall counts toward the wall limits)."""
-        return bool({"menu_confirm", "menu_ring_use"} & set(self.result.taps))
+        return bool(MENU_PAID & set(self.result.taps))
