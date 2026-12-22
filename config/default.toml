@@ -197,8 +197,11 @@ max_attacks_per_hour = 4
 # counts as skipped and the next one waits min_interval_s again. 0 = never skip.
 min_troops = 10
 # A storage counts as full from this fraction of its capacity on. No attack is started
-# while every storage with a capacity below is full.
+# while every storage with a capacity below is full (see full_interval_s).
 full_fraction = 0.95
+# While all of them are full: at least this long between two attacks, in seconds. Such an
+# attack brings no loot, but ore, the star bonus and event points. 0 = no attack then.
+full_interval_s = 0
 # Capacities of the storages; 0 = not known: that storage never counts as full. With all
 # three at 0 the storages are not checked. Gold storage capacity:
 gold_capacity = 0
