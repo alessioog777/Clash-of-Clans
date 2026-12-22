@@ -3,8 +3,11 @@
 On the plain village: wheel -10, +1 (must move the view), -2 (must move it back to where
 -10 left it), -2 (must not move it). A turn that did otherwise raises ``NotZoomed`` (the
 call ends as aborted); a turn withheld (a popup, a dimmed frame) or a view that does not
-come to rest raises ``Passing`` (the call ends as skipped). With --dry-run the four turns
-are logged and not checked. Kept out of ``upgrade.py`` (its size limit).
+come to rest raises ``Passing`` (the call ends as skipped), and so does a disconnect,
+system dialog or popup over the game while the view comes to rest (``upgrade_tap.OVERLAYS``;
+an unknown screen is looked at again for FADE_S first, ``through_fade``: a window sliding in
+dims the village before it shows; any other screen ends the call as stuck). With --dry-run
+the four turns are logged and not checked. Kept out of ``upgrade.py`` (its size limit).
 """
 
 import logging
@@ -19,7 +22,7 @@ from cocbot.geometry import Frame, Size
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
 from cocbot.upgrade_layout import ZOOM_IN_NOTCHES, ZOOM_OUT_NOTCHES, ZOOM_TEST_NOTCHES
-from cocbot.upgrade_tap import KEY_INTERVAL_S, NOTHING, TOO_SOON, UpgradeTapper
+from cocbot.upgrade_tap import KEY_INTERVAL_S, NOTHING, OVERLAYS, TOO_SOON, UpgradeTapper
 
 log = logging.getLogger("cocbot.upgrade")
 
@@ -30,6 +33,9 @@ log = logging.getLogger("cocbot.upgrade")
 REST_S = 0.5
 ZOOM_SETTLE_S = 10.0
 ZOOM_SEQUENCE = (ZOOM_OUT_NOTCHES, ZOOM_IN_NOTCHES, ZOOM_TEST_NOTCHES, ZOOM_TEST_NOTCHES)
+# A window sliding in over the game dims the village first (it reads unknown): after wheel
+# turns only, an unknown screen is looked at again this long (no input) before it counts.
+FADE_S = 2.0
 
 # Saves the frame and ends the call as stuck (an unexpected screen).
 Stuck = Callable[[Frame, str], NoReturn]
@@ -42,6 +48,23 @@ class NotZoomed(Exception):
 class Passing(Exception):
     """The zoom-out was interrupted by a passing state (no input was refused for a
     reason that would last): no more input in this call, upgrading may go on."""
+
+
+def through_fade(
+    tapper: UpgradeTapper,
+    sleep: Callable[[float], None],
+    clock: Callable[[], float],
+    frame: Frame,
+) -> tuple[Frame, Screen]:
+    """``frame`` and its screen; when that is unknown, the first look within FADE_S that
+    is not (the village again, an overlay), else the last look. No input."""
+    screen = tapper.screen(frame)
+    deadline = clock() + FADE_S
+    while screen is Screen.UNKNOWN and clock() < deadline:
+        sleep(REST_S)
+        frame = tapper.shot()
+        screen = tapper.screen(frame)
+    return frame, screen
 
 
 class ZoomOut:
@@ -111,8 +134,14 @@ class ZoomOut:
         views: list[np.ndarray | None] = []
         while True:
             self._sleep(REST_S)
-            frame = self._tapper.shot()
-            screen = self._tapper.screen(frame)
+            frame, screen = through_fade(
+                self._tapper, self._sleep, self._clock, self._tapper.shot()
+            )
+            if screen in OVERLAYS:
+                # A disconnect, system dialog or popup comes and goes (the supervisor taps
+                # it away): no reason to stop upgrading for the rest of the run (live
+                # 22.12.: a disconnect after -10, +1, -2 stopped walls for hours).
+                raise Passing(f"while zooming the screen is {screen.value}")
             if screen is not Screen.VILLAGE:
                 self._stuck(frame, f"while zooming the screen is {screen.value}")
             views.append(view_signature(frame, self._size))

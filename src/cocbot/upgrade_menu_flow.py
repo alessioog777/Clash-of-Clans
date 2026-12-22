@@ -22,7 +22,8 @@ M9  verify: on the menu or the village (either HUD layout) the counter of the re
     dropped by exactly the price and the builders by one (a wall: none), on two equal
     reads. Any other screen: capture ``menu_after_confirm``, ``stop_supervised``.
 M10 close: the dialog's X, the menu's X, the zoom-out and the grass (``MenuHome``).
-    Not the plain village at the end: ``not_home`` (no blind tap).
+    Not the plain village at the end: ``not_home`` (no blind tap); a disconnect, system
+    dialog or popup before any commit or selection: a free abort (``MenuFinish``, 22.12.).
 
 A FREE "New" row is placed instead of M8/M9 (``upgrade_menu_place``). Paid "New" rows and
 the town hall are not bought here: a decision for one ends the call and stops the menu
@@ -41,7 +42,7 @@ from cocbot.supervisor import format_event
 from cocbot.upgrade_dialog import HERO_SPEC, MENU_SPEC, MENU_WALL_SPEC, check_dialog
 from cocbot.upgrade_menu_config import MenuConfig
 from cocbot.upgrade_menu_dump import MenuDump
-from cocbot.upgrade_menu_home import MenuHome
+from cocbot.upgrade_menu_home import COMMITS, MenuFinish, MenuHome
 from cocbot.upgrade_menu_listing import GAP, MenuListing, same_page, same_row, union_pages
 from cocbot.upgrade_menu_place import FreePlacement
 from cocbot.upgrade_menu_snapshot import MenuSnapshot, snapshot
@@ -60,8 +61,6 @@ log = logging.getLogger("cocbot.upgrade")
 
 # How long the menu or a dialog may take to show after its tap, in seconds.
 OPEN_S = 5.0
-# An aborted call that did not get home looks this long for the plain village.
-LATE_HOME_S = 6.0
 # Pause after a swipe before the page is read (also the limiter's interval).
 PAGE_SETTLE_S = KEY_INTERVAL_S
 # Pages read to find the end of the list (the first one included).
@@ -72,12 +71,11 @@ BACK_RETRY_S = 2.0
 # Looks at one page until two in a row agree (the town hall's glow, 19.12.: 2 of 8 looks
 # read its row apart, so three looks often held no two alike).
 PAGE_LOOKS = 5
-# The kinds this routine buys, and the inputs after which a call is no free abort.
+# The kinds this routine buys.
 BOUGHT = ("building", "hero", "wall")
-COMMITS = frozenset({"menu_confirm", "menu_ring_use", "menu_place_confirm"})
 
 
-class MenuUpgrade(WallRounds, FreePlacement):
+class MenuUpgrade(WallRounds, FreePlacement, MenuFinish):
     def __init__(
         self,
         cfg: MenuConfig,
@@ -132,6 +130,7 @@ class MenuUpgrade(WallRounds, FreePlacement):
         self._builders: int | None = None
         self._error = False
         self._away = False
+        self._overlay = False
 
     # -- the call --------------------------------------------------------------------
 
@@ -177,6 +176,7 @@ class MenuUpgrade(WallRounds, FreePlacement):
             cheapest=too_expensive(snap, decision),
             free_abort=free and not COMMITS & set(taps),
             away=self._away,
+            overlay=self._overlay,
             danger=self._error,
             walls=self._walls_bought,
             rings=self._rings_used,
@@ -473,27 +473,3 @@ class MenuUpgrade(WallRounds, FreePlacement):
         if status is UpgradeStatus.DONE:
             self._spent, self._builders = price, builders
         return status, why
-
-    # -- M9 .. M10 -------------------------------------------------------------------
-
-    def _finish(self, status: UpgradeStatus, reason: str) -> tuple[UpgradeStatus, str]:
-        """M10: back to the plain village; not_home (or the worse status) when not."""
-        why = self.home.leave(self.tapper, OPEN_S + self._verify_s)
-        if not why:
-            return status, reason
-        log.warning(format_event("menu_not_home", why=why))
-        if self._capture is not None:
-            self._capture(self.tapper.shot(), "menu_not_home")
-        joined = f"{reason}; {why}" if reason else why
-        if status is UpgradeStatus.ABORTED and self.home.home_after_all(LATE_HOME_S):
-            log.info(format_event("menu_home_after_all"))
-            return status, f"{joined}; home after all"
-        if status in (UpgradeStatus.STOP_SUPERVISED, UpgradeStatus.UNVERIFIED):
-            return status, joined
-        return UpgradeStatus.NOT_HOME, joined
-
-    def _stuck(self, frame: Frame, why: str) -> None:
-        log.warning(format_event("menu_stuck", why=why))
-        if self._capture is not None:
-            self._capture(frame, "menu_stuck")
-        raise _End(UpgradeStatus.STUCK, why)

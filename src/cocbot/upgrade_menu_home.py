@@ -16,6 +16,16 @@ Either way the village must then show with nothing selected (the bar gone). When
 is refused nothing else is sent and the reason is returned: the caller ends as not home,
 unless a call that bought nothing then sees the plain village after all
 (``home_after_all``, no input): a free abort, backed off, never a stop for the run.
+
+``MenuFinish`` (mixed into ``MenuUpgrade``) ends a call that way. A disconnect, system
+dialog or popup over the game (``upgrade_tap.OVERLAYS``) where the call would end stuck
+or not home, with nothing committed (confirm, ring use, placement) and nothing selected
+(no entry, wall bar, ring or ring confirm: no deselect would follow), ends it as a free
+abort marked ``overlay`` instead, when the last look of M10 still shows the overlay (no
+input after the look that saw it): the supervisor deals with it, the menu backs off,
+nothing stops (live 22.12.: a disconnect while the wall path zoomed out stopped upgrading
+for hours). A popup dismissed over the open menu leaves the menu behind: the stray
+closer shuts it once a run, after that the watchdog (the menu still backs off).
 """
 
 import logging
@@ -25,12 +35,15 @@ import numpy as np
 
 from cocbot.attack_layout import view_moved, view_signature
 from cocbot.errors import UpgradeError
-from cocbot.geometry import Size
+from cocbot.geometry import Frame, Size
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
 from cocbot.upgrade_layout import ZOOM_OUT_NOTCHES
 from cocbot.upgrade_menu_tap import MenuTapper
-from cocbot.upgrade_tap import ANY, KEY_INTERVAL_S, NOTHING, TOO_SOON, UpgradeTapper
+from cocbot.upgrade_menu_verify import Capture
+from cocbot.upgrade_menu_walls_run import MenuEnd
+from cocbot.upgrade_result import UpgradeStatus
+from cocbot.upgrade_tap import ANY, KEY_INTERVAL_S, NOTHING, OVERLAYS, TOO_SOON, UpgradeTapper
 from cocbot.upgrade_view import NO_VIEW
 
 log = logging.getLogger("cocbot.upgrade")
@@ -41,6 +54,12 @@ ZOOM_SETTLE_S = 10.0
 # Wait before the second try at the grass when it was not plain.
 GRASS_RETRY_S = 1.5
 SELECTED = ("a building is selected", "a wall is selected")
+# An aborted call that did not get home looks this long for the plain village.
+LATE_HOME_S = 6.0
+# The inputs after which a call is no free abort (a payment, a ring, a placement).
+COMMITS = frozenset({"menu_confirm", "menu_ring_use", "menu_place_confirm"})
+# The inputs that may leave a building or wall selected: no overlay abort after them.
+SELECTS = frozenset({"menu_entry", "menu_wall_bar", "menu_wall_ring", "menu_ring_confirm"})
 
 
 class MenuHome:
@@ -145,3 +164,54 @@ class MenuHome:
                 return ""
             if self._clock() >= deadline:
                 return "the view did not come to rest after the zoom-out"
+
+
+class MenuFinish:
+    """M10 and the stuck end of a ``MenuUpgrade`` call (mixed into it: its tappers, home,
+    capture, the menu's open and verify times, whether an UpgradeError ended it)."""
+
+    tapper: MenuTapper
+    home: MenuHome
+    _capture: Capture | None
+    _open_s: float
+    _verify_s: float
+    _error: bool
+    _overlay: bool
+
+    def _finish(self, status: UpgradeStatus, reason: str) -> tuple[UpgradeStatus, str]:
+        """M10: back to the plain village; not_home (or the worse status) when not."""
+        why = self.home.leave(self.tapper, self._open_s + self._verify_s)
+        if not why:
+            return status, reason
+        log.warning(format_event("menu_not_home", why=why))
+        if self._capture is not None:
+            self._capture(self.tapper.shot(), "menu_not_home")
+        joined = f"{reason}; {why}" if reason else why
+        if status is UpgradeStatus.ABORTED and self.home.home_after_all(LATE_HOME_S):
+            log.info(format_event("menu_home_after_all"))
+            return status, f"{joined}; home after all"
+        if status in (UpgradeStatus.STOP_SUPERVISED, UpgradeStatus.UNVERIFIED):
+            return status, joined
+        screen = self.tapper.screen(self.tapper.shot())
+        if self._passing(screen):
+            # The verdict of the call (an overlay that turned unknown is not home).
+            self._overlay = True
+            return UpgradeStatus.ABORTED, f"{joined}; the screen is {screen.value} (passing)"
+        return UpgradeStatus.NOT_HOME, joined
+
+    def _stuck(self, frame: Frame, why: str) -> None:
+        if self._passing(self.tapper.screen(frame)):
+            # No input on it: M10 waits for the game to come back (no input while it stays)
+            # and marks the call ``overlay`` only when its last look still shows one.
+            log.warning(format_event("menu_overlay", why=why))
+            raise MenuEnd(UpgradeStatus.ABORTED, why)
+        log.warning(format_event("menu_stuck", why=why))
+        if self._capture is not None:
+            self._capture(frame, "menu_stuck")
+        raise MenuEnd(UpgradeStatus.STUCK, why)
+
+    def _passing(self, screen: Screen) -> bool:
+        """Whether ``screen`` is an overlay that may end this call as a free abort: nothing
+        committed or selected, no UpgradeError."""
+        taps = {f"menu_{r.kind.removeprefix('menu_')}" for r in self.tapper.taps}
+        return screen in OVERLAYS and not self._error and not (COMMITS | SELECTS) & taps

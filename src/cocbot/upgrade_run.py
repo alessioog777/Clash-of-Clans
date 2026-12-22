@@ -195,6 +195,10 @@ class Upgrader(WallBackoff):
             done = (UpgradeStatus.NOTHING_ELIGIBLE, UpgradeStatus.SKIPPED)
             return result.away or result.status not in done
         # Input was sent: the next tick classifies and settles again before any wall call.
+        if result.overlay:
+            # An overlay ended the call before any commit (backed off): the supervisor
+            # deals with it, no village check, nothing stops (live 22.12.).
+            return True
         if not self._at_village(ctx, "the menu call") and self.menu.stopped is None:
             # The menu's input left the village (a placement may be open): both stop.
             self.menu.stop(f"after its call: {self.stopped}")
@@ -302,6 +306,11 @@ class Upgrader(WallBackoff):
             return
         self._count_maxed(result)
         if not self._count_idle(result):
+            return
+        if result.overlay:
+            # A disconnect, system dialog or popup came over the game: the supervisor
+            # deals with it, the next call settles at the village first (live 22.12.).
+            log.info(format_event("upgrade_retry_later", status=result.status.value, why="overlay"))
             return
         self._at_village(ctx, "the upgrade")
 
