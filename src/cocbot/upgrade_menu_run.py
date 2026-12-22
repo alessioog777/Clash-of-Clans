@@ -81,6 +81,9 @@ WallsDue = Callable[[TickContext], bool]
 Capture = Callable[[Frame, str], None]
 # Wait before an incomplete list is read again (a passing state, not a verdict).
 INCOMPLETE_RETRY_S = 900
+# The chooser's reason when every builder is busy: a passing state too. One may be free
+# long before menu_retry_s (six hours) is over, so the list is read again like this.
+NO_FREE_BUILDER = "no free builder"
 # Waits after the first and the second call in a row aborted for free; the third stops.
 FREE_ABORT_WAITS_S = (600.0, 1800.0)
 MAX_FREE_ABORTS = len(FREE_ABORT_WAITS_S) + 1
@@ -225,7 +228,8 @@ class MenuScheduler:
         elif result.status not in GOES_ON:
             self.stop(f"menu status {result.status.value}: {result.reason or '-'}")
         elif result.status is UpgradeStatus.NOTHING_ELIGIBLE or result.decided:
-            wait = self._cfg.menu_retry_s if result.complete else INCOMPLETE_RETRY_S
+            passing = not result.complete or result.reason == NO_FREE_BUILDER
+            wait = INCOMPLETE_RETRY_S if passing else self._cfg.menu_retry_s
             self._retry_at = ctx.now + wait
             self._reopen = {} if result.decided else dict(result.cheapest)
         return result

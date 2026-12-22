@@ -58,6 +58,8 @@ Ended = tuple[UpgradeStatus, str]
 RING_USED, NO_RING = "ring_used", "no_ring"
 RING_COUNTERS = ("gold", "elixir")
 PAGE_UNREAD = "the page was not read twice alike"
+# Why a row with the wall's name is unread (``upgrade_menu_names.match_name``).
+WALL_UNREAD = "text after wall"
 # The inputs of a wall round past its row tap: once one was sent, an abort stays one.
 ROUND_BUTTONS = ("wall_bar", "wall_ring", "ring_confirm", "ring_use", "confirm")
 
@@ -82,7 +84,8 @@ class Village:
 
 def wall_block(page: MenuPage) -> tuple[MenuRow, ...] | None:
     """The wall rows of ``page`` when all of them lie on it: a full row that is no wall
-    right above and right below them, none of them cut; None otherwise."""
+    right above and right below them, none of them cut; None otherwise. An unread row
+    whose name is the wall's (its count was not read) is a wall row that is missing."""
     rows = [row for row in page.rows if row.kind is not RowKind.HEADER]
     walls = [i for i, row in enumerate(rows) if row.kind is RowKind.WALL]
     if not walls or walls != list(range(walls[0], walls[-1] + 1)):
@@ -90,6 +93,8 @@ def wall_block(page: MenuPage) -> tuple[MenuRow, ...] | None:
     if walls[0] == 0 or walls[-1] == len(rows) - 1:
         return None
     above, below = rows[walls[0] - 1], rows[walls[-1] + 1]
+    if WALL_UNREAD in (above.reason, below.reason):
+        return None
     if above.partial or below.partial or any(rows[i].partial for i in walls):
         return None
     return tuple(rows[i] for i in walls)

@@ -133,11 +133,12 @@ def _require_digits(digits: Mapping[str, np.ndarray]) -> None:
         raise VisionError("digit templates must be exactly the ten digits 0..9")
 
 
-def _glyphs(strip: Frame) -> list[_Glyph]:
-    """Connected near-white components of ``strip``, left to right."""
+def _glyphs(strip: Frame, connectivity: int = 8) -> list[_Glyph]:
+    """Connected near-white components of ``strip``, left to right (``connectivity`` 4:
+    two components that touch at the corner of a pixel only stay two)."""
     lowest = np.pad(strip.min(axis=2), _PAD)
     count, labels, stats, _ = cv2.connectedComponentsWithStats(
-        (lowest >= _WHITE).astype(np.uint8), connectivity=8
+        (lowest >= _WHITE).astype(np.uint8), connectivity=connectivity
     )
     soft_all = np.clip((lowest.astype(np.float32) - _SOFT_LOW) / (255 - _SOFT_LOW), 0, 1)
     # Outside the strip nothing counts as shadow.
@@ -200,11 +201,11 @@ def _require_strip(strip: object) -> None:
         raise VisionError("a counter strip must be a uint8 BGR image")
 
 
-def _candidates(strip: Frame) -> list[_Glyph]:
+def _candidates(strip: Frame, connectivity: int = 8) -> list[_Glyph]:
     """The components of ``strip`` that are big enough to be a glyph, left to right."""
     return [
         glyph
-        for glyph in _glyphs(strip)
+        for glyph in _glyphs(strip, connectivity)
         if not (glyph.h < _SPECK_MAX_HEIGHT and glyph.area < _SPECK_MAX_AREA)
     ]
 

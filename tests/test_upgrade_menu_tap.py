@@ -113,7 +113,7 @@ def sent(device):
 
 def test_every_kind_has_a_rule_and_a_budget():
     assert set(KINDS) == set(MENU_BUDGETS) == set(ALLOWED)
-    assert MENU_MAX_INPUTS == 18
+    assert MENU_MAX_INPUTS == 24
 
 
 @pytest.mark.parametrize("kind", sorted(ALLOWED))
@@ -453,7 +453,7 @@ def test_the_limiter_and_the_budgets(monkeypatch):
         clock.advance(5.0)
         assert t.page(forward=True).sent
     clock.advance(5.0)
-    with pytest.raises(UpgradeError, match="18 menu inputs"):
+    with pytest.raises(UpgradeError, match="24 menu inputs"):
         t.page(forward=True)
     assert len(sent(device)) == MENU_MAX_INPUTS
 
