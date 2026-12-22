@@ -34,6 +34,9 @@ and takes the first row that may be bought now:
   its reserve and is at least ``wall_min_fill`` full (``farm.full_fraction``; below it:
   ``not_full``); the decision names it (``pay``). With ``walls_first_when_full`` such a
   wall comes BEFORE every other row, and only with a free builder (the game wants one);
+* with ``walls_keep_builder`` the last free builder is for the walls (``_kept``): while a
+  wall may still be upgraded, whatever the storages hold, no other row but a FREE one is
+  bought with it (``KEPT_FOR_WALLS``);
 * what the call may still buy (``walls_allowed``, ``buildings_allowed`` of the snapshot:
   the wall budget, the menu's purchase limits): the other rows are ``wall_limit`` or
   ``menu_limit``, so a wall at its limits never hides a building, nor the reverse;
@@ -55,6 +58,8 @@ from cocbot.upgrade_menu_snapshot import MenuRow, MenuSnapshot
 from cocbot.upgrade_priority_th import town_hall_problem
 
 NEW, HEROES = "new", "heroes"
+# Why a row waits for a second free builder (``walls_keep_builder``).
+KEPT_FOR_WALLS = "the last free builder is for the walls"
 # The rank of a FREE "New" row: before walls first (-1) and every group.
 FREE_RANK = -2
 # The only FREE "New" rows that are placed: the game data's cost 0 alone does not tell a
@@ -218,6 +223,7 @@ class PriorityChooser:
                     disable=True,
                 )
         idle = snapshot.free_builders is not None and snapshot.free_builders >= 1
+        kept = self._kept(snapshot)
         hero_busy = sum(1 for row in snapshot.rows if _maybe_busy_hero(row))
         ranked: list[tuple[tuple[float, ...], int, str, str | None]] = []
         rejected: list[tuple[int, str]] = []
@@ -234,6 +240,8 @@ class PriorityChooser:
                 key, item, why, pay = None, None, "menu_limit", None
             elif not idle:
                 key, item, why, pay = None, None, "no free builder", None
+            elif kept and row.kind != "wall":
+                key, item, why, pay = None, None, KEPT_FOR_WALLS, None
             else:
                 (key, item, why), pay = self._candidate(row, index, snapshot, hero_busy), None
             if why:
@@ -245,6 +253,8 @@ class PriorityChooser:
             why = town_hall_problem(snapshot, index, self._cfg, self._caps)
             if not why and not snapshot.buildings_allowed:
                 why = "menu_limit"
+            if not why and kept:
+                why = KEPT_FOR_WALLS
             if not why and any(key[0] == FREE_RANK for key, _, _, _ in ranked):
                 why = "lower priority"
             if not why:
@@ -253,6 +263,8 @@ class PriorityChooser:
         rejected.sort()
         if not ranked:
             why = "nothing eligible" if idle else "no free builder"
+            if any(reason == KEPT_FOR_WALLS for _, reason in rejected):
+                why = KEPT_FOR_WALLS
             return MenuDecision(None, None, why, tuple(rejected))
         key, index, item, pay = min(ranked)
         others = tuple(
@@ -260,6 +272,14 @@ class PriorityChooser:
         )
         group = self._group_of(snapshot.rows[index], int(key[0]))
         return MenuDecision(index, item, f"priority {group}/{item}", others, pay=pay)
+
+    def _kept(self, snapshot: MenuSnapshot) -> bool:
+        """The one free builder is kept for a wall of the list that may be upgraded."""
+        if not (self._cfg.walls_keep_builder and self._cfg.walls):
+            return False
+        return snapshot.free_builders == 1 and any(
+            row.kind == "wall" and not self._wall_problem(row, snapshot) for row in snapshot.rows
+        )
 
     def _group_of(self, row: MenuRow, position: int) -> str:
         if position == FREE_RANK:

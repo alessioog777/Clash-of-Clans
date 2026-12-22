@@ -22,6 +22,7 @@ from cocbot.upgrade_menu_run import (
     make_menu_scheduler,
     walls_due_for,
 )
+from cocbot.upgrade_priority import KEPT_FOR_WALLS
 from cocbot.upgrade_result import MenuResult
 from cocbot.upgrade_run import Upgrader, load_upgrade_files, make_upgrader
 from cocbot.vision import Classification
@@ -177,9 +178,10 @@ def test_an_incomplete_list_is_read_again_sooner_and_a_full_storage_reopens(wind
     assert len(rig.menu_calls.devices) == 3
 
 
-def test_a_whole_list_without_a_free_builder_is_read_again_sooner(window_config):
+@pytest.mark.parametrize("why", ["no free builder", KEPT_FOR_WALLS])
+def test_a_whole_list_without_a_builder_to_spare_is_read_again_sooner(window_config, why):
     # Live 22.12.: 0/5, the first builder free in 2 h 22 min, menu_retry_s six hours.
-    busy = replace(NOTHING, reason="no free builder")
+    busy = replace(NOTHING, reason=why)
     rig = Rig(window_config, busy, menu_retry_s=21600)
     rig.tick(100.0)
     rig.tick(100.0 + INCOMPLETE_RETRY_S - 1)
