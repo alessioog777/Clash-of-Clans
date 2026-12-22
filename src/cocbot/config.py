@@ -157,6 +157,10 @@ class Config:
         return Size(self.emulator.width, self.emulator.height)
 
 
+# Sections of the override file that a loader of their own reads (items_config,
+# research_config): load_config leaves them to it.
+OWN_LOADER_SECTIONS = frozenset({"items", "research"})
+
 _SECTIONS: dict[str, type] = {
     "bot": BotConfig,
     "window": WindowConfig,
@@ -473,5 +477,8 @@ def load_config(config_path: Path | None = None, *, root: Path | None = None) ->
     local = root / "config" / "local.toml"
     override = Path(config_path) if config_path is not None else local
     if config_path is not None or local.is_file():
-        data = _deep_merge(data, _read_toml(override))
+        extra = _read_toml(override)
+        # [items] and [research] are read from the same file by their own loaders.
+        extra = {k: v for k, v in extra.items() if k not in OWN_LOADER_SECTIONS}
+        data = _deep_merge(data, extra)
     return parse_config(data, root)
