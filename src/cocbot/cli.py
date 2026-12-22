@@ -10,6 +10,9 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from cocbot import __version__
+from cocbot.apprentice_cli import add_parsers as add_apprentice_parsers
+from cocbot.apprentice_cli import cmd_apprentice
+from cocbot.apprentice_run import chain, make_apprentice_routine
 from cocbot.army_cli import add_parser as add_army_parser
 from cocbot.army_cli import cmd_army
 from cocbot.army_run import make_army_routine
@@ -165,6 +168,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_attack_parsers(commands)
     add_upgrade_parsers(commands)
     add_items_parsers(commands)
+    add_apprentice_parsers(commands)
     add_army_parser(commands)
     return parser
 
@@ -218,6 +222,9 @@ def _cmd_run(
     extra: dict[str, object] = {} if upgrade is None else {"upgrade": upgrade}
     if args.army:
         extra["army"] = make_army_routine(config, classifier, sleep=sleep, clock=clock).wrap
+    apprentice = make_apprentice_routine(config, classifier, sleep=sleep, clock=clock)
+    if apprentice is not None:  # [apprentice] enabled: after the army, before the attack
+        extra["army"] = chain(extra.get("army"), apprentice.wrap)  # type: ignore[arg-type]
     if upgrade is not None and upgrade.menu is not None:
         # The builder menu is on: a menu, placement or popup it left open is closed.
         extra["closers"] = StrayCloser(classifier, clock).handlers()
@@ -432,6 +439,10 @@ def _dispatch(
     if command == "items":
         connect = lambda: session_factory().connect()  # noqa: E731
         return cmd_items(args, config, _build_classifier(config), connect, locked, sleep, clock)
+    if command == "apprentice":
+        connect = lambda: session_factory().connect()  # noqa: E731
+        classifier = _build_classifier(config)
+        return cmd_apprentice(args, config, classifier, connect, locked, sleep, clock)
     if command == "army":
         connect = lambda: session_factory().connect()  # noqa: E731
         frame = lambda: _frame_for(args, config, session_factory)  # noqa: E731
