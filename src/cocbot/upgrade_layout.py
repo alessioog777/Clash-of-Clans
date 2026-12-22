@@ -31,11 +31,11 @@ FRAME = Size(1200, 750)
 
 # Never tapped by this feature, whatever screen is shown (x, y, w, h).
 FORBIDDEN: Mapping[str, Region] = {
-    # The "Bauen" hammer button: the shop.
+    # The hammer button: the shop.
     "bauen_shop": Region(1060, 615, 140, 135),
     # The builder and apprentice counters right above it (open the builder list).
     "builder_counters": Region(1060, 555, 140, 65),
-    # The "Gratis!" offer button.
+    # The free offer button of the shop.
     "gratis": Region(1085, 325, 115, 100),
     # The gem counter and its green plus buttons (shop).
     "gem_and_plus": Region(995, 135, 205, 95),
@@ -48,11 +48,14 @@ FORBIDDEN: Mapping[str, Region] = {
 }
 # Never tapped while the upgrade dialog is open.
 DIALOG_FORBIDDEN: Mapping[str, Region] = {
-    # "Mit dem Goldpass sparst du ...": may lead to the gold pass shop.
+    # The gold pass banner: may lead to the gold pass shop.
     "goldpass_banner": Region(558, 512, 582, 90),
-    # "Bestätigen / Hammer des Bauens": spends a magic item (seen on a list-entry dialog).
+    # "Confirm" with the "Hammer of Building": spends a magic item (a list-entry dialog).
     "blue_confirm": Region(558, 605, 195, 95),
 }
+# The red hint box of a wall level the town hall does not allow yet (the town hall must
+# be upgraded first; its button lies in "goldpass_banner" above).
+HALL_HINT_BOX = Region(560, 515, 578, 85)
 # The green resource confirm of the dialog and the one point of it that is tapped.
 CONFIRM_AREA = Region(765, 610, 207, 88)
 CONFIRM_POINT = Point(868, 653)
@@ -63,12 +66,13 @@ BAR_ROW = Region(120, 550, 960, 110)
 BANNER_BAND = Region(200, 512, 800, 50)
 # The green price above the crossed-out old price of the dialog's confirm. Every captured
 # dialog showed such a discount; an undiscounted price is not read (price_unreadable).
-PRICE_STRIP = Region(790, 638, 120, 26)
-# "Benötigte Zeit" and the time below it ("Keine" for walls).
+# From the button's left edge to the icon (COIN_SPOT): "3 700 000" (d_warden) fits.
+PRICE_STRIP = Region(770, 638, 155, 26)
+# "Upgrade time" and the time below it ("None" for walls).
 TIME_BOX = Region(985, 615, 150, 75)
-# The title line of the dialog ("Mauer auf Level 11 verbessern?").
+# The title line of the dialog ("Upgrade Wall to Level 11?").
 TITLE_BAND = Region(60, 28, 1020, 50)
-# The builder counter "F/T" above the "Bauen" button (read, never tapped).
+# The builder counter "F/T" above the "Build" button (read, never tapped).
 BUILDER_STRIP = Region(1072, 594, 52, 26)
 # Where a gem may hide in the dialog's lower right part.
 DIALOG_GEM_AREA = Region(555, 600, 585, 105)
@@ -83,10 +87,11 @@ ZOOM_IN_NOTCHES = 1
 ZOOM_TEST_NOTCHES = -2
 ZOOM_NOTCHES = (ZOOM_OUT_NOTCHES, ZOOM_IN_NOTCHES, ZOOM_TEST_NOTCHES)
 
-# The only resource of v1: no elixir confirm dialog was ever captured.
-SUPPORTED_RESOURCES = ("gold",)
+# What a wall may be paid with (the elixir confirm icon upgrade/confirm_drop.png was cut
+# from a live dialog on 17.12.); dark elixir does not pay for walls.
+SUPPORTED_RESOURCES = ("gold", "elixir")
 _KEYS = {"frame_size", "view_probe", "deselect", "wall"}
-MAX_WALLS = 20
+MAX_WALLS = 40
 MIN_PROBE_DISTANCE = 400
 
 
@@ -206,12 +211,11 @@ def _probes(value: object, templates_dir: Path) -> tuple[ViewProbe, ...]:
 
 
 def check_resources(resources: Sequence[str]) -> tuple[str, ...]:
-    """v1 spends gold only: elixir needs a capture of its confirm icon first."""
+    """Walls are paid with gold or elixir; dark elixir is refused."""
     values = tuple(resources)
     if not values or any(value not in SUPPORTED_RESOURCES for value in values):
         raise UpgradeConfigError(
-            f"upgrade.resources: only {list(SUPPORTED_RESOURCES)} is supported until a "
-            f"capture adds upgrade/confirm_drop.png, got {list(values)}"
+            f"upgrade.resources: only {list(SUPPORTED_RESOURCES)} pay for walls, got {list(values)}"
         )
     return values
 

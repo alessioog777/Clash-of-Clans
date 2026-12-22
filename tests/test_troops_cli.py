@@ -73,7 +73,8 @@ def test_the_shipped_layout():
     assert (layout.min_score, layout.min_margin) == (0.80, 0.05)
     assert (layout.min_icon_score, layout.max_icon_diff, layout.icon_slack) == (0.90, 14.0, 2)
     assert sorted(layout.digits) == list("0123456789")
-    assert len(layout.icons) == 8
+    # The P.E.K.K.A army (8), the six new cards of the dragon army and the Battle Blimp.
+    assert len(layout.icons) == 15
     assert all(icon.offset == Point(8, 23) for icon in layout.icons if icon.kind != "siege")
 
 

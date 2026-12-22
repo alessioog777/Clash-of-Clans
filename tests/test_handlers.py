@@ -20,16 +20,14 @@ from cocbot.handlers import (
 )
 from cocbot.state import Resources, Screen
 from cocbot.supervisor import handle_unknown
-from cocbot.vision import TEMPLATES_DIR, ScreenClassifier, load_screens
 from cocbot.watchdog import Action
 
 GOLD_AT = Point(450, 260)
 
 
-def shipped_classifier(config) -> ScreenClassifier:
-    vision = config.vision
-    definitions = load_screens(vision.screens_file, TEMPLATES_DIR, vision, config.size)
-    return ScreenClassifier(definitions, config.vision.min_score, config.vision.ambiguity_margin)
+# The screens file of the config plus the stand-in "disconnected" screen: the handlers of
+# the inactivity dialog stay tested until an English capture of it exists.
+shipped_classifier = frames.classifier_with_stand_ins
 
 
 @pytest.fixture
@@ -56,6 +54,10 @@ def taps(device: FakeDevice) -> list[Point]:
     return [action[1] for action in device.actions if action[0] == "tap"]
 
 
+def no_dialog_restart(config):
+    return replace(config, watchdog=replace(config.watchdog, dialog_restart_taps=0))
+
+
 def test_tap_limiter():
     limiter = TapLimiter(20)
     assert limiter.allow("a", 100.0) is True
@@ -78,7 +80,7 @@ def test_the_inactivity_dialog_is_tapped_once_per_cooldown(rig, supervisor_logs)
     assert len(taps(r.device)) == 2
     records = events(supervisor_logs, "dialog_tap")
     assert [record.levelno for record in records] == [logging.INFO] * 2
-    assert records[0].getMessage() == "event=dialog_tap screen=disconnected x=400 y=427"
+    assert records[0].getMessage() == "event=dialog_tap screen=disconnected x=419 y=427"
     assert r.supervisor.state.screen is Screen.DISCONNECTED
 
 
@@ -101,8 +103,11 @@ def test_the_loading_screen_is_never_tapped(rig, supervisor_logs):
 
 
 @pytest.mark.parametrize("builder", [frames.loading_frame, frames.dialog_frame])
-def test_a_loading_or_disconnected_screen_that_stays_escalates(rig, supervisor_logs, builder):
-    r = rig([builder(seed) for seed in range(4)])
+def test_a_loading_or_disconnected_screen_that_stays_escalates(
+    rig, supervisor_logs, builder, window_config
+):
+    # Without the dialog restart (test_dialog_restart.py) the watchdog takes the dialog.
+    r = rig([builder(seed) for seed in range(4)], config=no_dialog_restart(window_config))
     assert r.ticks(61) == [Action.NONE] * 60 + [Action.RESTART_GAME]  # t = 120
     (escalation,) = events(supervisor_logs, "escalation")
     assert "symptom=stuck_screen duration_s=120.0 action=restart_game" in escalation.getMessage()
@@ -185,8 +190,9 @@ def test_a_dimmed_village_without_a_close_button_is_never_tapped(rig):
     assert taps(r.device) == []
 
 
-def test_a_popup_that_stays_escalates_like_a_dialog(rig):
-    r = rig([frames.popup_frame(seed) for seed in range(4)])
+def test_a_popup_that_stays_escalates_like_a_dialog(rig, window_config):
+    popups = [frames.popup_frame(seed) for seed in range(4)]
+    r = rig(popups, config=no_dialog_restart(window_config))
     assert r.ticks(61) == [Action.NONE] * 60 + [Action.RESTART_GAME]
 
 

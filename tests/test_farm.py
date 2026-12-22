@@ -46,6 +46,9 @@ class ScreenSequence:
         self.calls = 0
         self.has_definitions = True
 
+    def defines(self, screen: Screen) -> bool:
+        return True
+
     def classify(self, frame) -> Classification:
         screen = self.screens[min(self.calls, len(self.screens) - 1)]
         self.calls += 1
@@ -477,7 +480,7 @@ def test_make_farm_loads_every_file_of_an_attack_before_the_run(window_config):
     from cocbot.errors import VisionError
     from cocbot.farm import make_farm
 
-    for name in ("attack.toml", "battle.toml", "attack_plan.toml"):
+    for name in ("attack.toml", "battle.toml", "attack_plan.toml", "reward.toml"):
         shutil.copyfile(frames.REPO_ROOT / "config" / name, window_config.root / "config" / name)
     wrap = make_farm(window_config, ScreenSequence())
     handler = wrap(lambda ctx: None)

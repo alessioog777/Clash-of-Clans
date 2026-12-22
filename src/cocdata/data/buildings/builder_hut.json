@@ -1,0 +1,105 @@
+{
+  "id": "builder_hut",
+  "name": "Builder's Hut",
+  "name_de": "Bauhütte",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Bauhütte",
+  "category": "defense",
+  "footprint": [
+    2,
+    2
+  ],
+  "defense": {
+    "range_tiles": 7.0,
+    "min_range_tiles": 0.0,
+    "target_type": "ground_and_air",
+    "splash_damage": false,
+    "splash_radius_tiles": null,
+    "attack_speed_seconds": 0.4
+  },
+  "source": "https://clashofclans.fandom.com/wiki/Builder's_Hut",
+  "fetched_at": "2026-12-17",
+  "gem_priced": true,
+  "levels": [
+    {
+      "level": 1,
+      "cost": 0,
+      "resource": "gold",
+      "build_time_seconds": 0,
+      "hitpoints": 250,
+      "town_hall_required": 1
+    },
+    {
+      "level": 2,
+      "cost": 3000000,
+      "resource": "gold",
+      "build_time_seconds": 172800,
+      "hitpoints": 1000,
+      "town_hall_required": 14,
+      "dps": 80.0
+    },
+    {
+      "level": 3,
+      "cost": 3400000,
+      "resource": "gold",
+      "build_time_seconds": 216000,
+      "hitpoints": 1300,
+      "town_hall_required": 14,
+      "dps": 100.0
+    },
+    {
+      "level": 4,
+      "cost": 5000000,
+      "resource": "gold",
+      "build_time_seconds": 302400,
+      "hitpoints": 1600,
+      "town_hall_required": 14,
+      "dps": 120.0
+    },
+    {
+      "level": 5,
+      "cost": 5500000,
+      "resource": "gold",
+      "build_time_seconds": 345600,
+      "hitpoints": 1800,
+      "town_hall_required": 15,
+      "dps": 135.0
+    },
+    {
+      "level": 6,
+      "cost": 7000000,
+      "resource": "gold",
+      "build_time_seconds": 388800,
+      "hitpoints": 1900,
+      "town_hall_required": 16,
+      "dps": 150.0
+    },
+    {
+      "level": 7,
+      "cost": 13500000,
+      "resource": "gold",
+      "build_time_seconds": 604800,
+      "hitpoints": 2000,
+      "town_hall_required": 17,
+      "dps": 165.0
+    },
+    {
+      "level": 8,
+      "cost": 20000000,
+      "resource": "gold",
+      "build_time_seconds": 950400,
+      "hitpoints": 2100,
+      "town_hall_required": 18,
+      "dps": 180.0
+    },
+    {
+      "level": 9,
+      "cost": 26000000,
+      "resource": "gold",
+      "build_time_seconds": 1209600,
+      "hitpoints": 2200,
+      "town_hall_required": 19,
+      "dps": 195.0
+    }
+  ]
+}

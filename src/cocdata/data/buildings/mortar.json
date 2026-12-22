@@ -1,6 +1,9 @@
 {
   "id": "mortar",
   "name": "Mortar",
+  "name_de": "Minenwerfer",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Minenwerfer",
   "category": "defense",
   "footprint": [
     3,
@@ -15,7 +18,7 @@
     "attack_speed_seconds": 5.0
   },
   "source": "https://clashofclans.fandom.com/wiki/Mortar",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-17",
   "levels": [
     {
       "level": 1,
@@ -124,6 +127,60 @@
       "hitpoints": 1500,
       "town_hall_required": 12,
       "dps": 38.0
+    },
+    {
+      "level": 13,
+      "cost": 2800000,
+      "resource": "gold",
+      "build_time_seconds": 172800,
+      "hitpoints": 1700,
+      "town_hall_required": 13,
+      "dps": 42.0
+    },
+    {
+      "level": 14,
+      "cost": 3400000,
+      "resource": "gold",
+      "build_time_seconds": 194400,
+      "hitpoints": 1950,
+      "town_hall_required": 14,
+      "dps": 48.0
+    },
+    {
+      "level": 15,
+      "cost": 5000000,
+      "resource": "gold",
+      "build_time_seconds": 259200,
+      "hitpoints": 2150,
+      "town_hall_required": 15,
+      "dps": 54.0
+    },
+    {
+      "level": 16,
+      "cost": 7000000,
+      "resource": "gold",
+      "build_time_seconds": 345600,
+      "hitpoints": 2300,
+      "town_hall_required": 16,
+      "dps": 60.0
+    },
+    {
+      "level": 17,
+      "cost": 8500000,
+      "resource": "gold",
+      "build_time_seconds": 367200,
+      "hitpoints": 2450,
+      "town_hall_required": 17,
+      "dps": 66.0
+    },
+    {
+      "level": 18,
+      "cost": 15500000,
+      "resource": "gold",
+      "build_time_seconds": 734400,
+      "hitpoints": 2550,
+      "town_hall_required": 18,
+      "dps": 72.0
     }
   ]
 }

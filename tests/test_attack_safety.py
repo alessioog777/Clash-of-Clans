@@ -265,14 +265,14 @@ def test_the_budgets_of_a_run():
     clock.advance(1)
     with pytest.raises(AttackError, match="budget"):
         tapper.zoom(-2)
-    assert len(device.sent) == BUDGETS["zoom"] == 4
+    assert len(device.sent) == BUDGETS["zoom"] == 7
     for _ in range(BUDGETS["card"]):
         clock.advance(1)
         assert tapper.card("pekka").sent
     clock.advance(1)
     with pytest.raises(AttackError, match="budget"):
         tapper.card("pekka")
-    assert len(device.sent) == 4 + BUDGETS["card"]
+    assert len(device.sent) == BUDGETS["zoom"] + BUDGETS["card"]
 
 
 def test_the_same_target_is_not_tapped_twice_at_once():
@@ -329,7 +329,7 @@ def test_every_battle_input_follows_a_last_look_after_the_troop_bar_was_read():
 def dialog_over(frame):
     """The inactivity dialog over ``frame``: the anchors outside it stay visible."""
     frame = frame.copy()
-    frames.put(frame, frames.data("dialog_inactivity_de.png"), frames.DIALOG_AT)
+    frames.put(frame, frames.data(frames.INACTIVITY_DIALOG), frames.DIALOG_AT)
     return frame
 
 

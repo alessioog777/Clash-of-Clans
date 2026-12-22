@@ -1,13 +1,17 @@
 {
   "id": "spell_factory",
   "name": "Spell Factory",
+  "name_de": "Zauberfabrik",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Zauberfabrik",
   "category": "army",
   "footprint": [
     3,
     3
   ],
+  "defense": null,
   "source": "https://clashofclans.fandom.com/wiki/Spell_Factory",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-17",
   "levels": [
     {
       "level": 1,
@@ -56,6 +60,38 @@
       "build_time_seconds": 432000,
       "hitpoints": 840,
       "town_hall_required": 11
+    },
+    {
+      "level": 7,
+      "cost": 9000000,
+      "resource": "elixir",
+      "build_time_seconds": 604800,
+      "hitpoints": 960,
+      "town_hall_required": 13
+    },
+    {
+      "level": 8,
+      "cost": 14000000,
+      "resource": "elixir",
+      "build_time_seconds": 691200,
+      "hitpoints": 1080,
+      "town_hall_required": 15
+    },
+    {
+      "level": 9,
+      "cost": 16000000,
+      "resource": "elixir",
+      "build_time_seconds": 777600,
+      "hitpoints": 1150,
+      "town_hall_required": 16
+    },
+    {
+      "level": 10,
+      "cost": 18500000,
+      "resource": "elixir",
+      "build_time_seconds": 907200,
+      "hitpoints": 1220,
+      "town_hall_required": 17
     }
   ]
 }

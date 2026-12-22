@@ -1,7 +1,6 @@
 """Main loop of the bot: screenshot -> classify -> dispatch, guarded by the watchdog."""
 
 import hashlib
-import json
 import logging
 import time
 from collections.abc import Callable
@@ -10,51 +9,48 @@ from typing import Protocol
 
 from cocbot.config import Config
 from cocbot.device import Device
+from cocbot.dialog_restart import DialogRestart
 from cocbot.errors import (
     BotError,
-    ConfigError,
     DeviceNotFound,
-    DeviceUnauthorized,
     GameNotInstalled,
-    InputError,
-    InstanceNotFound,
-    ProtectedInstanceError,
     ScreenshotError,
-    ToolNotFoundError,
-    VisionError,
+    SessionLocked,
     WatchdogGaveUp,
+    WindowMinimized,
     WrongResolutionError,
 )
+from cocbot.events import error_text as _error_text
+from cocbot.events import format_event, is_fatal
 from cocbot.game import GameApp
 from cocbot.geometry import Frame
+from cocbot.session_lock import LockState
 from cocbot.state import GameState, Screen
+from cocbot.unknown_dump import UnknownDump
 from cocbot.vision import Classification, ScreenClassifier
 from cocbot.watchdog import Action, Decision, Symptom, Watchdog
+from cocbot.window_pause import MinimizedPause
 
 log = logging.getLogger("cocbot.supervisor")
 
-# Errors that no restart can cure: wrong setup, wrong input or a bug.
-_FATAL = (
-    ConfigError,
-    ToolNotFoundError,
-    ProtectedInstanceError,
-    InstanceNotFound,
-    WrongResolutionError,
-    DeviceUnauthorized,
-    GameNotInstalled,
-    VisionError,
-    InputError,
-    WatchdogGaveUp,
-)
-
-
 # Screens that must not last: an endless loading screen, a reload that does not work, a
 # popup or an upgrade dialog that does not close (without --upgrade nothing taps the
-# latter: the game is restarted when it stays).
-_TRANSIENT_SCREENS = (Screen.LOADING, Screen.DISCONNECTED, Screen.POPUP, Screen.UPGRADE_DIALOG)
+# latter: the game is restarted when it stays). The placement of a new building and the
+# "Upgrade Locked" popup of the town hall are left only through the
+# builder-menu feature (its stray closers): when they stay, the game is restarted, which
+# drops an unpaid placement.
+_TRANSIENT_SCREENS = (
+    Screen.LOADING,
+    Screen.DISCONNECTED,
+    Screen.POPUP,
+    Screen.UPGRADE_DIALOG,
+    Screen.PLACEMENT,
+    Screen.TH_BLOCKED,
+)
 # Screens of the attack search and of a battle. This loop has no routine for them (only
 # `cocbot scout` walks through the first five): a game that sits on one of them counts as
-# an unknown screen, and nothing on them is ever tapped from here.
+# an unknown screen, and nothing on them is ever tapped from here. The builder menu is
+# one too: it was "unknown" before it had a screen, and nothing acts on it yet.
 _UNATTENDED_SCREENS = (
     Screen.ATTACK_MENU,
     Screen.ARMY_WINDOW,
@@ -68,27 +64,8 @@ _UNATTENDED_SCREENS = (
     Screen.STAR_BONUS,
     Screen.BONUS_CHEST,
     Screen.CHEST_REWARD,
+    Screen.BUILDER_MENU,
 )
-
-
-def format_event(event: str, **fields: object) -> str:
-    """Format one structured log line: ``event=<name> key=value ...`` in keyword order."""
-    parts = [f"event={event}"]
-    for key, value in fields.items():
-        text = f"{value:.1f}" if isinstance(value, float) else str(value)
-        if text == "" or any(char.isspace() or char in '"=' for char in text):
-            text = json.dumps(text)
-        parts.append(f"{key}={text}")
-    return " ".join(parts)
-
-
-def is_fatal(exc: BotError) -> bool:
-    """Whether ``exc`` ends the run at once instead of being handed to the watchdog."""
-    return isinstance(exc, _FATAL)
-
-
-def _error_text(exc: BaseException) -> str:
-    return " ".join(str(exc).split())[:300]
 
 
 class EmulatorControl(Protocol):
@@ -171,8 +148,16 @@ class Supervisor:
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
         dry_run: bool = False,
+        unknown_dump: UnknownDump | None = None,
+        lock_state: Callable[[], LockState] | None = None,
     ) -> None:
         self._config = config
+        # Saves a few frames of unknown screens (captures/unknown) to cut templates from.
+        self._unknown_dump = unknown_dump
+        # Asks whether the Windows session is locked (window backend); None: never is.
+        self._lock_state = lock_state
+        # When the session was found locked; None while it is not.
+        self.locked_since: float | None = None
         # A dry run only logs what the watchdog would do: nothing is restarted or stopped.
         self._dry_run = dry_run
         self._session = session
@@ -188,10 +173,12 @@ class Supervisor:
         self.state = GameState()
         # Without screen definitions every frame is "unknown": that check would be noise.
         self.watchdog = Watchdog(config.watchdog, check_unknown=classifier.has_definitions)
+        self.dialog_restart = DialogRestart(config.watchdog)
         self.ticks = 0
         # Recovery attempts (successful or not) since the counters were last reset.
         self._attempted_game_restarts = 0
         self._attempted_emulator_restarts = 0
+        self.minimized = MinimizedPause()
 
     def startup(self) -> None:
         """Start the emulator, connect and bring the game to the foreground.
@@ -232,7 +219,15 @@ class Supervisor:
     def _observe_device(self, symptoms: set[Symptom]) -> Frame | None:
         """Check the foreground app and take a frame; add the symptoms that were seen."""
         assert self._device is not None and self._game is not None
-        foreground = self._game.is_foreground()
+        try:
+            foreground = self._game.is_foreground()
+        except WindowMinimized as exc:
+            self.minimized.enter(self._clock(), exc)
+            return None
+        now = self._clock()
+        if self.minimized.leave(now, getattr(self._game, "window_restores", 0)):
+            self._last_digest = self._last_screen = self.state.screen_since = None
+            self.watchdog.settle(now)
         self.state.foreground = foreground
         if not foreground:
             symptoms.add(Symptom.NOT_FOREGROUND)
@@ -248,6 +243,8 @@ class Supervisor:
     def tick(self) -> Decision:
         """Run one iteration of the loop and return what the watchdog decided."""
         now = self._clock()
+        if self._paused_by_lock(now):
+            return Decision(Action.NONE)
         symptoms: set[Symptom] = set()
         frame: Frame | None = None
         classification: Classification | None = None
@@ -257,6 +254,8 @@ class Supervisor:
             except BotError as exc:
                 if is_fatal(exc):
                     raise
+                if isinstance(exc, WindowMinimized):
+                    self.minimized.enter(now, exc)
                 log.debug(format_event("reconnect_failed", error=_error_text(exc)))
                 symptoms = {Symptom.DEVICE_LOST}
             else:
@@ -271,6 +270,8 @@ class Supervisor:
                 self._drop_device()
                 symptoms = {Symptom.DEVICE_LOST}
                 frame = None
+        if self.minimized.active:  # nothing is sent and no symptom ages meanwhile
+            return Decision(Action.NONE)
         if frame is None:
             self._last_digest = None
         else:
@@ -281,6 +282,8 @@ class Supervisor:
             self._last_digest = digest
             classification = self._classifier.classify(frame)
             self.state.update_screen(classification.screen, classification.score, now)
+            if self._unknown_dump is not None:
+                self._unknown_dump.observe(frame, classification.screen, now)
             if classification.screen is not self._last_screen:
                 self._last_screen = classification.screen
                 log.info(
@@ -307,7 +310,10 @@ class Supervisor:
         if decision.action is not Action.NONE:
             self._recover(decision)
         elif frame is not None and classification is not None:
-            self._dispatch(frame, classification, now)
+            if self.dialog_restart.due(self.state, now):
+                self._restart_for_dialog(now)
+            else:
+                self._dispatch(frame, classification, now)
         return decision
 
     def _dispatch(self, frame: Frame, classification: Classification, now: float) -> None:
@@ -316,7 +322,21 @@ class Supervisor:
         context = TickContext(self._device, self._game, self.state, frame, classification, now)
         try:
             handler(context)
+        except SessionLocked as exc:
+            # The lock came while a routine was on its way: its step ends here, its state
+            # stays, and the screen is looked at afresh after the unlock.
+            log.warning(
+                format_event(
+                    "routine_interrupted",
+                    screen=classification.screen.value,
+                    reason="session_locked",
+                )
+            )
+            self._enter_lock(self._clock(), _error_text(exc))
         except BotError as exc:
+            if isinstance(exc, WindowMinimized):  # the step ends before its input
+                self.minimized.enter(self._clock(), exc)
+                return
             if is_fatal(exc):
                 raise
             log.warning(
@@ -324,6 +344,31 @@ class Supervisor:
                     "handler_error", screen=classification.screen.value, error=_error_text(exc)
                 )
             )
+
+    def _paused_by_lock(self, now: float) -> bool:
+        """Whether this tick is skipped because the Windows session is locked.
+
+        While it is locked nothing is captured, sent or restarted, and the watchdog sees
+        no tick, so no symptom ages: its observation starts afresh after the unlock.
+        """
+        state = None if self._lock_state is None else self._lock_state()
+        if state is not None and state.locked:
+            self._enter_lock(now, state.detail)
+            return True
+        if self.locked_since is not None:
+            log.info(format_event("session_unlocked", locked_s=float(now - self.locked_since)))
+            self.locked_since = None
+            # Nothing seen before the lock counts: frame, screen and its age, symptoms.
+            self._last_digest = None
+            self._last_screen = None
+            self.state.screen_since = None
+            self.watchdog.settle(now)
+        return False
+
+    def _enter_lock(self, now: float, detail: str) -> None:
+        if self.locked_since is None:
+            self.locked_since = now
+            log.warning(format_event("session_locked", detail=detail))
 
     def _mirror_counters(self) -> None:
         self.state.consecutive_game_restarts = self.watchdog.game_restarts
@@ -341,6 +386,25 @@ class Supervisor:
         self._connect()
         assert self._game is not None
         self._game.launch()
+
+    def _restart_for_dialog(self, now: float) -> None:
+        """Close and start the game again for a tapped dialog that stays (``dialog_restart``):
+        the window backend like ``cocbot stop`` + ``cocbot start`` (a session restart), the
+        emulator backend the game app. Past the hourly cap ``WatchdogGaveUp``."""
+        if not self.dialog_restart.begin(self.state, now, dry_run=self._dry_run):
+            return  # a dry run only logs it; the watchdog goes on as without it
+        try:
+            window = self._config.bot.backend == "window"
+            (self._restart_emulator if window else self._restart_game)()
+        except BotError as exc:
+            if is_fatal(exc):
+                raise
+            log.warning(format_event("game_restart_failed", error=_error_text(exc)))
+        else:
+            self.state.total_game_restarts += 1
+            self.state.last_recovery_at = self._clock()
+        self._last_digest = None
+        self.watchdog.settle(self._clock())
 
     def _recover(self, decision: Decision) -> None:
         """Carry out ``decision``; a failed step escalates at once to the next one."""
@@ -389,6 +453,9 @@ class Supervisor:
                     self._attempted_emulator_restarts += 1
                     self._restart_emulator()
             except BotError as exc:
+                if isinstance(exc, WindowMinimized):  # no further restart would help
+                    self.minimized.enter(self._clock(), exc)
+                    return
                 if is_fatal(exc):
                     raise
                 log.warning(
@@ -424,9 +491,9 @@ class Supervisor:
     def run(self, max_ticks: int | None = None) -> None:
         """Start up and loop until ``max_ticks`` is reached. Ctrl+C is left to the caller."""
         self.startup()
-        interval = self._config.supervisor.tick_interval_s
+        cfg = self._config.supervisor
         while max_ticks is None or self.ticks < max_ticks:
             self.tick()
             self.ticks += 1
-            self._sleep(interval)
+            self._sleep(cfg.tick_interval_s if self.locked_since is None else cfg.lock_poll_s)
         self.log_stop("max_ticks")

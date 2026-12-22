@@ -1,0 +1,49 @@
+{
+  "id": "giga_bomb",
+  "name": "Giga Bomb",
+  "name_de": "Gigabombe",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Fallen",
+  "footprint": [
+    2,
+    2
+  ],
+  "target_type": "ground_and_air",
+  "trigger_radius_tiles": 3.5,
+  "source": "https://clashofclans.fandom.com/wiki/Giga_Bomb",
+  "fetched_at": "2026-12-17",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 4500000,
+      "resource": "gold",
+      "build_time_seconds": 0,
+      "town_hall_required": 17,
+      "damage": 1100
+    },
+    {
+      "level": 2,
+      "cost": 8500000,
+      "resource": "gold",
+      "build_time_seconds": 345600,
+      "town_hall_required": 17,
+      "damage": 1200
+    },
+    {
+      "level": 3,
+      "cost": 12500000,
+      "resource": "gold",
+      "build_time_seconds": 432000,
+      "town_hall_required": 17,
+      "damage": 1300
+    },
+    {
+      "level": 4,
+      "cost": 14000000,
+      "resource": "gold",
+      "build_time_seconds": 648000,
+      "town_hall_required": 18,
+      "damage": 1400
+    }
+  ]
+}

@@ -10,13 +10,15 @@ from cocbot.geometry import Point, Region
 from cocbot.glyphs import read_fraction, read_green_number
 from cocbot.state import Screen
 from cocbot.upgrade_layout import BUILDER_STRIP, PRICE_STRIP
-from cocbot.upgrade_view import VIEW_SAME_PX, VIEW_SCALES, ViewFit, view_fit
+from cocbot.upgrade_view import VIEW_SAME_PX, VIEW_SCALES, ViewFit, is_grass, view_fit
 from cocbot.upgrade_vision import (
+    BANNER_MIN_SCORE,
     body_color,
     dialog_verdict,
     eligible_button,
     find_bar_buttons,
-    is_grass,
+    hall_required,
+    selection,
     wall_banner,
 )
 
@@ -49,7 +51,14 @@ def test_a_builder_strip_with_its_digits_shifted_apart_reads_nothing():
 
 
 @pytest.mark.parametrize(
-    ("lower", "price"), [("dialog_lower_s5x12", 250_000), ("dialog_lower_s5x17", 650_000)]
+    ("lower", "price"),
+    [
+        ("dialog_lower_e08", 250_000),
+        ("dialog_lower_e03", 650_000),
+        # A narrow "1" and a price as wide as seven digits.
+        ("dialog_lower_d_prince", 21_000),
+        ("dialog_lower_d_warden", 3_700_000),
+    ],
 )
 def test_the_green_price_of_the_confirm_is_read(lower, price):
     assert read_green_number(rig.dialog(lower=lower), PRICE_STRIP) == price
@@ -151,6 +160,42 @@ def test_the_wall_banner_is_seen_on_a_wall_bar_only():
     assert not wall_banner(rig.selected(bar="bar_s5x18")).ok
 
 
+def test_the_live_level_12_wall_bar_is_a_wall():
+    # Recorded live (level 12, the buttons "Reihe wählen" and "Mehr verbessern"), its
+    # banner covered with the English one as the rig does.
+    frame = rig.put_bar(rig.home(), "bar_live12", Point(280, 515))
+    assert wall_banner(frame).ok
+    assert selection(frame) == "wall"
+
+
+def test_the_wall_banner_over_other_map_is_seen():
+    # The letters alone decide: other map behind them changes nothing.
+    noisy = rig.home(seed=7)
+    rig.put_bar(noisy, "bar_s5x10", Point(280, 515))
+    assert wall_banner(noisy).ok
+    assert selection(noisy) == "wall"
+
+
+@pytest.mark.parametrize("banner", ["banner_e04_tower", "banner_e06_hall"])
+def test_the_banner_of_another_building_is_no_wall(banner):
+    # Captured: "Archer Tower (Level 14)" (e04) and "Hero Hall (Level 6)" (e06); "Hall (Lev"
+    # is the closest any banner came to "Wall (Lev" (0.776).
+    for seed in (0, 7):
+        frame = rig.home(seed=seed)
+        frames.put(frame, frames.data(f"upgrade/{banner}.png"), Point(300, 514))
+        verdict = wall_banner(frame)
+        assert not verdict.ok
+        assert verdict.score < BANNER_MIN_SCORE
+        assert selection(frame) != "wall"
+
+
+def test_a_banner_without_its_letters_is_no_wall():
+    frame = rig.selected()
+    band = frame[512:562, 200:1000]
+    band[band.astype(int).sum(axis=2) > 600] = (40, 90, 40)
+    assert not wall_banner(frame).ok
+
+
 def test_the_bar_of_a_wall_has_exactly_one_eligible_gold_button():
     buttons = find_bar_buttons(rig.selected())
     assert [(b.bg, b.icon, b.price_red) for b in buttons] == [
@@ -158,7 +203,7 @@ def test_the_bar_of_a_wall_has_exactly_one_eligible_gold_button():
         ("beige", "drop", False),
         ("blue", None, False),
     ]
-    choice, why = eligible_button(rig.selected())
+    choice, why = eligible_button(rig.selected(), "gold")
     assert why == ""
     assert choice.centre == rig.GOLD_BUTTON
     assert body_color(rig.selected(), choice.centre) == "beige"
@@ -168,9 +213,9 @@ def test_the_bar_of_a_wall_selected_on_the_zoomed_out_village_is_the_same():
     # Recorded live after a reload, the village zoomed out (scale 1.045): bar and banner
     # are drawn at the size of the default zoom, at the same place.
     frame = rig.home(view="zr")
-    frames.put(frame, frames.data("upgrade/bar_zr.png"), Point(280, 515))
+    rig.put_bar(frame, "bar_zr", Point(280, 515))
     assert wall_banner(frame).ok
-    choice, why = eligible_button(frame)
+    choice, why = eligible_button(frame, "gold")
     assert (choice.centre, why) == (rig.GOLD_BUTTON, "")
     assert _fit(frame).ok
 
@@ -184,7 +229,7 @@ def test_a_blue_button_is_never_the_choice():
 def test_a_gem_in_the_bar_blocks_the_button():
     frame = rig.selected()
     frames.put(frame, frames.template("upgrade/gem_button.png"), Point(400, 600))
-    choice, why = eligible_button(frame)
+    choice, why = eligible_button(frame, "gold")
     assert choice is None
     assert "gem" in why
 
@@ -192,7 +237,7 @@ def test_a_gem_in_the_bar_blocks_the_button():
 def test_a_red_price_is_not_eligible():
     frame = rig.selected()
     frame[555:580, 600:640] = (40, 40, 220)
-    assert eligible_button(frame) == (None, "0 beige gold buttons with a white price")
+    assert eligible_button(frame, "gold") == (None, "0 beige gold buttons with a white price")
 
 
 def test_the_deselect_point_is_grass_only_on_grass():
@@ -224,18 +269,23 @@ def test_a_price_over_the_cap_or_the_storage_is_refused(kwargs, reason):
     assert (verdict.ok, verdict.reason) == (False, reason)
 
 
-def test_elixir_is_not_supported():
-    verdict = dialog_verdict(rig.dialog(), "elixir", cost_cap=CAP, storage=rig.CAPACITY)
+def test_dark_elixir_never_pays_for_a_wall():
+    verdict = dialog_verdict(rig.dialog(), "dark_elixir", cost_cap=CAP, storage=rig.CAPACITY)
     assert verdict.reason == "resource"
 
 
+def test_the_gold_dialog_is_no_elixir_dialog():
+    verdict = dialog_verdict(rig.dialog(), "elixir", cost_cap=CAP, storage=rig.CAPACITY)
+    assert (verdict.ok, verdict.reason) == (False, "confirm_icon")
+
+
 def test_the_dialog_of_another_building_fails_on_the_title():
-    frame = rig.dialog(lower="dialog_lower_s5x17", title="title_s5x17")
+    frame = rig.dialog(lower="dialog_lower_e03", title="title_e03")
     assert dialog_verdict(frame, "gold", cost_cap=CAP, storage=rig.CAPACITY).reason == "title"
 
 
 def test_a_dialog_with_build_time_and_a_magic_item_confirm_is_refused():
-    frame = rig.dialog(lower="dialog_lower_s5x17")
+    frame = rig.dialog(lower="dialog_lower_e03")
     verdict = dialog_verdict(frame, "gold", cost_cap=CAP, storage=rig.CAPACITY)
     assert not verdict.ok
     assert verdict.reason == "time"
@@ -243,8 +293,8 @@ def test_a_dialog_with_build_time_and_a_magic_item_confirm_is_refused():
 
 def test_a_blue_confirm_beside_the_green_one_is_refused():
     frame = rig.dialog()
-    lower = frames.data("upgrade/dialog_lower_s5x17.png")
-    # The blue "Hammer des Bauens" confirm of s5x_17, at its place in the s5x_12 dialog.
+    lower = frames.data("upgrade/dialog_lower_e03.png")
+    # The blue "Hammer of Building" confirm of e03, at its place in the e08 dialog.
     frame[605:700, 558:753] = lower[100:195, 3:198]
     verdict = dialog_verdict(frame, "gold", cost_cap=CAP, storage=rig.CAPACITY)
     assert verdict.reason == "blue_confirm"
@@ -260,7 +310,7 @@ def test_a_missing_coin_is_refused():
     frame = rig.dialog()
     frame[640:691, 925:971] = (60, 200, 90)
     reason = dialog_verdict(frame, "gold", cost_cap=CAP, storage=rig.CAPACITY).reason
-    assert reason in ("confirm_coin", "price_unreadable")
+    assert reason in ("confirm_icon", "price_unreadable")
 
 
 # -- the classifier ----------------------------------------------------------------------
@@ -268,7 +318,7 @@ def test_a_missing_coin_is_refused():
 
 @pytest.mark.parametrize(
     "frame",
-    [rig.dialog(), rig.dialog(lower="dialog_lower_s5x17", title="title_s5x17")],
+    [rig.dialog(), rig.dialog(lower="dialog_lower_e03", title="title_e03")],
     ids=["wall", "archer_tower"],
 )
 def test_an_upgrade_dialog_is_classified_as_such(frame):
@@ -318,3 +368,17 @@ def test_the_view_probes_on_the_recorded_frames_when_the_captures_are_there():
     for name, path in found.items():
         fit = _fit(frames.cv2.imread(str(path)))
         assert (fit.scale if fit.ok else None) == expected[name], name
+
+
+def test_the_dialog_of_a_wall_at_its_town_halls_last_level_is_recognised():
+    # Live 17.12.: the red hint box (town hall level 13 needed), grey confirm. The check
+    # is by colour only: the pre-made English lower and the German one with its texts
+    # covered by the rig are both recognised.
+    assert hall_required(rig.dialog(lower="dialog_lower_hall13_en"))
+    assert hall_required(rig.dialog(lower="dialog_lower_hall13"))
+    assert not hall_required(rig.dialog())
+    assert not hall_required(rig.dialog(lower="dialog_lower_e03", title="title_e03"))
+    verdict = dialog_verdict(
+        rig.dialog(lower="dialog_lower_hall13_en"), "gold", cost_cap=CAP, storage=rig.CAPACITY
+    )
+    assert not verdict.ok

@@ -41,6 +41,13 @@ def sends_input(device: object) -> bool:
     return not getattr(device, "dry_run", False)
 
 
+def session_locked(device: object) -> bool:
+    """Whether ``device`` reports a locked Windows session (the window backend; a device
+    without the probe never does)."""
+    probe = getattr(device, "session_locked", None)
+    return bool(probe()) if callable(probe) else False
+
+
 def require_swipe(start: Point, end: Point, duration_ms: int, size: Size) -> None:
     """Raise ``InputError`` unless the swipe lies on the screen and has a sane duration."""
     require_point(start, size)

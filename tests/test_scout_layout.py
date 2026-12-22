@@ -124,6 +124,13 @@ def test_check_button_rejects_a_tap_outside_the_button():
         ("max_left_slack = 10", "max_left_slack = 100", "max_left_slack"),
         ('digits_dir = "digits"', 'digits_dir = "../digits"', "leaves the templates directory"),
         ("icon_tolerance = 30", "", "missing key 'icon_tolerance'"),
+        ("tint = [102, 255, 255]", "tint = [90, 255, 255]", "boost tint.*at least 96"),
+        ("min_score = 0.65", "min_score = 0.4", "boost min_score.*at least 0.5"),
+        ("min_score = 0.65", "min_score = 1.5", "boost min_score"),
+        ("min_score = 0.65\n", "min_score = 0.65\nwidth = 3\n", "unknown key 'width'"),
+        ('"loot/boost_cake.png"', '"../loot/boost_cake.png"', "leaves the templates directory"),
+        ('"loot/boost_cake.png"', '"loot/none.png"', "cannot read template"),
+        ('"loot/boost_cake.png"', '"village/build_hammer.png"', "larger than the band"),
     ],
 )
 def test_an_invalid_layout_is_rejected(tmp_path, text, old, new, message):
@@ -193,6 +200,14 @@ def test_another_frame_size_gets_no_layout(tmp_path, text, caplog):
     assert "is not used" in caplog.text
 
 
+def test_a_layout_without_the_boost_reads_without_it(tmp_path, text):
+    start = text.index("[loot.boost]")
+    end = text.index("tint = [102, 255, 255]") + len("tint = [102, 255, 255]")
+    layout = load_text(tmp_path, text[:start] + text[end:])
+    assert layout is not None
+    assert layout.loot.boost is None
+
+
 def test_the_loot_rows_of_the_shipped_layout():
     loot = frames.shipped_scout_layout().loot
     assert [row.name for row in loot.rows] == ["gold", "elixir", "dark_elixir"]
@@ -221,6 +236,8 @@ def test_the_loot_rows_of_the_shipped_layout():
         (frames.village_frame(2), Screen.VILLAGE),
         (frames.popup_frame(2), Screen.POPUP),
         (frames.dialog_frame(2), Screen.DISCONNECTED),
+        # A dialog of that shape with another title: a plain dialog, never tapped.
+        (frames.dialog_frame(2, title=False), Screen.SYSTEM_DIALOG),
         (frames.loading_frame(2), Screen.LOADING),
     ],
 )
@@ -249,7 +266,7 @@ def test_the_army_window_wins_over_a_popup_with_the_same_close_button():
 
 def test_a_dialog_over_an_enemy_village_wins():
     frame = frames.enemy_frame(2)
-    frames.put(frame, frames.data("dialog_inactivity_de.png"), frames.DIALOG_AT)
+    frames.put(frame, frames.data(frames.INACTIVITY_DIALOG), frames.DIALOG_AT)
     assert frames.shipped_classifier().classify(frame).screen is Screen.DISCONNECTED
     region = frames.DIALOG_TITLE
     frame[region.y : region.y + region.h, region.x : region.x + region.w] = frames.DIALOG_FILL

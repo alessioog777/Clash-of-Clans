@@ -1,6 +1,9 @@
 {
   "id": "eagle_artillery",
   "name": "Eagle Artillery",
+  "name_de": "Adlerartillerie",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Adlerartillerie",
   "category": "defense",
   "footprint": [
     4,
@@ -11,11 +14,11 @@
     "min_range_tiles": 7.0,
     "target_type": "ground_and_air",
     "splash_damage": true,
-    "splash_radius_tiles": 0.75,
+    "splash_radius_tiles": 3.0,
     "attack_speed_seconds": 10.0
   },
   "source": "https://clashofclans.fandom.com/wiki/Eagle_Artillery",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-17",
   "levels": [
     {
       "level": 1,
@@ -43,6 +46,42 @@
       "hitpoints": 4800,
       "town_hall_required": 12,
       "dps": 82.5
+    },
+    {
+      "level": 4,
+      "cost": 10000000,
+      "resource": "gold",
+      "build_time_seconds": 561600,
+      "hitpoints": 5200,
+      "town_hall_required": 13,
+      "dps": 105.0
+    },
+    {
+      "level": 5,
+      "cost": 12000000,
+      "resource": "gold",
+      "build_time_seconds": 604800,
+      "hitpoints": 5600,
+      "town_hall_required": 14,
+      "dps": 127.5
+    },
+    {
+      "level": 6,
+      "cost": 13000000,
+      "resource": "gold",
+      "build_time_seconds": 691200,
+      "hitpoints": 5900,
+      "town_hall_required": 15,
+      "dps": 142.5
+    },
+    {
+      "level": 7,
+      "cost": 14000000,
+      "resource": "gold",
+      "build_time_seconds": 777600,
+      "hitpoints": 6200,
+      "town_hall_required": 16,
+      "dps": 157.5
     }
   ]
 }

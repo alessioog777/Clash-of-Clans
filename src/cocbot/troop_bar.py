@@ -64,6 +64,16 @@ log = logging.getLogger("cocbot.troop_bar")
 
 # Two reads of the same card may differ by this many pixels.
 _CONFIRM_SHIFT = 2
+# A card the game adds during a battle moves every card right of it this many pixels
+# (84 and 85 were measured), give or take ``_SHIFT_SLACK`` (a grey card is placed by its
+# rim, an untouched one by its picture: 3 apart were measured); at most ``MAX_ADDED``.
+CARD_PITCH = 84
+_SHIFT_SLACK = 3
+MAX_ADDED = 2
+# The states whose picture is no longer the unit's: only a card in one of them gets a
+# unit carried over. A READY or SELECTED card shows its unit; one that read none (or
+# whose state is unclear) stays unnamed, so a card the game added is never named.
+_CARRIED = frozenset({CardState.DEPLOYED, CardState.EMPTY, CardState.SPENT})
 
 
 @dataclass(frozen=True)
@@ -74,7 +84,8 @@ class Slot:
     # the reader did not find shifts every index. Tell cards apart by unit and rect.
     index: int
     # The place of the card while it is untouched, in frame coordinates. A selected or a
-    # deployed card is drawn larger than this; cards never move sideways.
+    # deployed card is drawn larger than this. A card the game adds during a battle moves
+    # every card right of it one card to the right (``with_known_units``).
     rect: Region
     kind: SlotKind | None
     unit: str | None
@@ -209,34 +220,127 @@ def confirm_bar(previous: TroopBar | None, current: TroopBar | None) -> TroopBar
 def with_known_units(bar: TroopBar | None, reference: TroopBar | None) -> TroopBar | None:
     """``bar`` with the kind and unit of ``reference`` for the cards it could not name.
 
-    The cards of a bar never move sideways, and the picture of a deployed card changes:
-    ``reference`` is a read of the same bar from before the battle (untouched, confirmed).
-    None unless both are clean and every card of ``bar`` lies at the place of a card of
-    ``reference`` whose kind and unit do not contradict what ``bar`` itself read; cards of
-    ``reference`` that ``bar`` does not show stay missing.
+    The picture of a deployed card changes, so its unit is carried over from
+    ``reference``: a read of the same bar from before the battle (untouched, confirmed).
+    The cards keep their order, but not always their place: the game may add a card
+    during a battle (the first live battle with the dragon army: a red card "x2" in front
+    of the Balloons), and every card right of it moves one card (``CARD_PITCH``) to the
+    right. So every card of ``bar`` is matched to a card of ``reference`` that lies 0, 1
+    or 2 cards (``MAX_ADDED``) left of it, the shift never smaller than that of a card
+    further left, the order kept, and kind and unit not contradicting what ``bar`` read.
+    A card whose unit is not one of ``reference`` may stay unmatched (a card that was
+    added); a card that read a unit of ``reference`` must be matched to it, unless
+    another card of the bar read the same unit (an added card of a unit of the army: the
+    unit is then on two cards, and ``TroopBar.slot`` names neither). Only a card whose
+    picture no longer shows its unit (``_CARRIED``) is matched without a unit of its own:
+    an unnamed READY, SELECTED or unclear card stays unmatched and unnamed.
+
+    Of the matchings, those with the most matched cards and then the smallest shifts
+    win; where they disagree about a card, it keeps what ``bar`` read. None unless both
+    bars are clean and some matching exists. The places in the result are those of
+    ``bar``: where the cards are now.
     """
     if bar is None or reference is None or not (bar.clean and reference.clean):
         return None
-    slots: list[Slot] = []
-    for slot in bar.slots:
-        known = [
-            other for other in reference.slots if abs(other.rect.x - slot.rect.x) <= _CONFIRM_SHIFT
+    slots, cards = bar.slots, reference.slots
+    # Per slot and shift: the indexes of the reference cards it may be.
+    options = [
+        [
+            [
+                index
+                for index, card in enumerate(cards)
+                if abs(slot.rect.x - shift * CARD_PITCH - card.rect.x)
+                <= (_CONFIRM_SHIFT if shift == 0 else _SHIFT_SLACK)
+                and _agrees(slot, card)
+                and (slot.unit is not None or slot.state in _CARRIED)
+            ]
+            for shift in range(MAX_ADDED + 1)
         ]
-        if len(known) != 1:
-            return None
-        other = known[0]
-        if (slot.kind is not None and other.kind is not None and slot.kind is not other.kind) or (
-            slot.unit is not None and other.unit is not None and slot.unit != other.unit
-        ):
-            return None
-        slots.append(
+        for slot in slots
+    ]
+    read = [slot.unit for slot in slots if slot.unit is not None]
+    known = {card.unit for card in cards if card.unit is not None}
+    # A unit read on two cards may stay unmatched on one of them.
+    known -= {unit for unit in read if read.count(unit) > 1}
+    chosen = _best_matches(slots, options, len(cards), known)
+    if chosen is None:
+        return None
+    result: list[Slot] = []
+    for number, slot in enumerate(slots):
+        index = next(iter(chosen[number])) if len(chosen[number]) == 1 else None
+        if index is None:
+            result.append(slot)
+            continue
+        card = cards[index]
+        result.append(
             replace(
                 slot,
-                kind=other.kind if slot.kind is None else slot.kind,
-                unit=other.unit if slot.unit is None else slot.unit,
+                kind=card.kind if slot.kind is None else slot.kind,
+                unit=card.unit if slot.unit is None else slot.unit,
             )
         )
-    return TroopBar(tuple(slots))
+    return TroopBar(tuple(result))
+
+
+def _agrees(slot: Slot, card: Slot) -> bool:
+    """Whether what ``slot`` read does not contradict the reference ``card``."""
+    if slot.kind is not None and card.kind is not None and slot.kind is not card.kind:
+        return False
+    return slot.unit is None or card.unit is None or slot.unit == card.unit
+
+
+# The cost of a matching: every matched card saves this much, every card of shift k costs
+# k (more matched cards first, then the smaller shifts).
+_MATCHED = 1000
+_State = tuple[int, int]  # (shift of the last matched card, index of its reference card)
+
+
+def _best_matches(
+    slots: tuple[Slot, ...], options: list[list[list[int]]], cards: int, known: set[str]
+) -> list[set[int | None]] | None:
+    """Per slot: the reference cards (None: unmatched) it has in the best matchings; None
+    when there is no matching at all."""
+    count = len(slots)
+
+    def steps(number: int, state: _State) -> list[tuple[int | None, _State, int]]:
+        shift, last = state
+        found: list[tuple[int | None, _State, int]] = []
+        for later in range(shift, MAX_ADDED + 1):
+            for index in options[number][later]:
+                if index > last:
+                    found.append((index, (later, index), later - _MATCHED))
+        if slots[number].unit not in known:
+            found.append((None, state, 0))
+        return found
+
+    states = [(shift, last) for shift in range(MAX_ADDED + 1) for last in range(-1, cards)]
+    infinity = float("inf")
+    after: list[dict[_State, float]] = [{} for _ in range(count + 1)]
+    after[count] = {state: 0 for state in states}
+    for number in range(count - 1, -1, -1):
+        for state in states:
+            after[number][state] = min(
+                (cost + after[number + 1][then] for _, then, cost in steps(number, state)),
+                default=infinity,
+            )
+    best = after[0][(0, -1)]
+    if best == infinity:
+        return None
+    chosen: list[set[int | None]] = []
+    before: dict[_State, float] = {(0, -1): 0}
+    for number in range(count):
+        here: set[int | None] = set()
+        reached: dict[_State, float] = {}
+        for state, spent in before.items():
+            for index, then, cost in steps(number, state):
+                total = spent + cost
+                if total + after[number + 1][then] == best:
+                    here.add(index)
+                if total < reached.get(then, infinity):
+                    reached[then] = total
+        chosen.append(here)
+        before = reached
+    return chosen
 
 
 def format_slot(slot: Slot) -> str:

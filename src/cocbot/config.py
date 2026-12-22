@@ -10,6 +10,7 @@ from cocbot.errors import ConfigError
 from cocbot.farm_config import FarmConfig, parse_farm
 from cocbot.geometry import Size
 from cocbot.upgrade_config import UpgradeConfig, parse_upgrade
+from cocbot.watchdog_config import WatchdogConfig, parse_watchdog
 
 _NAME_RE = re.compile(r"[A-Za-z0-9_-]{1,32}")
 _SERIAL_RE = re.compile(r"emulator-\d{4,5}|127\.0\.0\.1:\d{4,5}")
@@ -73,18 +74,7 @@ class GameConfig:
 class SupervisorConfig:
     tick_interval_s: float
     tap_cooldown_s: float
-
-
-@dataclass(frozen=True)
-class WatchdogConfig:
-    unknown_screen_s: float
-    frozen_s: float
-    not_foreground_s: float
-    device_lost_s: float
-    max_game_restarts: int
-    max_emulator_restarts: int
-    healthy_reset_s: float
-    stuck_screen_s: float
+    lock_poll_s: float
 
 
 @dataclass(frozen=True)
@@ -103,6 +93,7 @@ class VillageConfig:
     max_taps_per_pass: int
     after_tap_s: float
     no_effect_backoff_s: float
+    hud_zoom_interval_s: float
 
 
 @dataclass(frozen=True)
@@ -126,6 +117,7 @@ class AttackConfig:
     battle_file: Path
     plan_file: Path
     min_loot: int
+    reward_file: Path
 
 
 @dataclass(frozen=True)
@@ -249,6 +241,10 @@ class _Section:
                 raise self._fail(key, "must contain only non-empty strings")
         return tuple(value)
 
+    def table(self, key: str, cls: type) -> "_Section":
+        """The nested table ``key``, read with the keys of ``cls``."""
+        return _Section(f"{self._name}.{key}", self._table[key], cls, self._root)
+
 
 def _parse_bot(section: _Section) -> BotConfig:
     backend = section.string("backend")
@@ -332,22 +328,7 @@ def _parse_supervisor(section: _Section) -> SupervisorConfig:
     return SupervisorConfig(
         tick_interval_s=section.number("tick_interval_s", 0, 60, low_open=True),
         tap_cooldown_s=section.number("tap_cooldown_s", 0, 600, low_open=True),
-    )
-
-
-def _parse_watchdog(section: _Section) -> WatchdogConfig:
-    def seconds(key: str) -> float:
-        return section.number(key, 0, 86400, low_open=True)
-
-    return WatchdogConfig(
-        unknown_screen_s=seconds("unknown_screen_s"),
-        frozen_s=seconds("frozen_s"),
-        not_foreground_s=seconds("not_foreground_s"),
-        device_lost_s=seconds("device_lost_s"),
-        max_game_restarts=section.integer("max_game_restarts", 0, 20),
-        max_emulator_restarts=section.integer("max_emulator_restarts", 0, 10),
-        healthy_reset_s=seconds("healthy_reset_s"),
-        stuck_screen_s=seconds("stuck_screen_s"),
+        lock_poll_s=section.number("lock_poll_s", 0, 600, low_open=True),
     )
 
 
@@ -368,6 +349,7 @@ def _parse_village(section: _Section) -> VillageConfig:
         max_taps_per_pass=section.integer("max_taps_per_pass", 1, 5),
         after_tap_s=section.number("after_tap_s", 0, 10, low_open=True),
         no_effect_backoff_s=section.number("no_effect_backoff_s", 0, 86400, low_open=True),
+        hud_zoom_interval_s=section.number("hud_zoom_interval_s", 0, 3600),
     )
 
 
@@ -396,6 +378,7 @@ def _parse_attack(section: _Section) -> AttackConfig:
         battle_file=section.path("battle_file"),
         plan_file=section.path("plan_file"),
         min_loot=section.integer("min_loot", 0, 100_000_000),
+        reward_file=section.path("reward_file"),
     )
 
 
@@ -433,7 +416,7 @@ def parse_config(data: Mapping[str, object], root: Path) -> Config:
         capture=_parse_capture(section("capture")),
         game=_parse_game(section("game")),
         supervisor=_parse_supervisor(section("supervisor")),
-        watchdog=_parse_watchdog(section("watchdog")),
+        watchdog=parse_watchdog(section("watchdog")),
         vision=_parse_vision(section("vision")),
         village=_parse_village(section("village")),
         scout=_parse_scout(section("scout")),
@@ -479,16 +462,12 @@ def _deep_merge(base: dict[str, object], override: Mapping[str, object]) -> dict
 
 
 def load_config(config_path: Path | None = None, *, root: Path | None = None) -> Config:
-    """Load ``config/default.toml`` and merge one override file over it.
-
-    The override is ``config_path`` when given, else ``config/local.toml`` when present.
-    """
+    """Load ``config/default.toml`` and merge one override file over it: ``config_path``
+    when given, else ``config/local.toml`` when present."""
     root = root if root is not None else find_root()
     data = _read_toml(root / "config" / "default.toml")
-    if config_path is not None:
-        data = _deep_merge(data, _read_toml(Path(config_path)))
-    else:
-        local = root / "config" / "local.toml"
-        if local.is_file():
-            data = _deep_merge(data, _read_toml(local))
+    local = root / "config" / "local.toml"
+    override = Path(config_path) if config_path is not None else local
+    if config_path is not None or local.is_file():
+        data = _deep_merge(data, _read_toml(override))
     return parse_config(data, root)

@@ -1,13 +1,17 @@
 {
   "id": "dark_spell_factory",
   "name": "Dark Spell Factory",
+  "name_de": "Fabrik für Dunkle Zauber",
+  "name_de_verified": true,
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Fabrik_für_Dunkle_Zauber",
   "category": "army",
   "footprint": [
     3,
     3
   ],
+  "defense": null,
   "source": "https://clashofclans.fandom.com/wiki/Dark_Spell_Factory",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-17",
   "levels": [
     {
       "level": 1,
@@ -56,6 +60,22 @@
       "build_time_seconds": 518400,
       "hitpoints": 950,
       "town_hall_required": 12
+    },
+    {
+      "level": 7,
+      "cost": 11000000,
+      "resource": "elixir",
+      "build_time_seconds": 604800,
+      "hitpoints": 1010,
+      "town_hall_required": 14
+    },
+    {
+      "level": 8,
+      "cost": 18000000,
+      "resource": "elixir",
+      "build_time_seconds": 864000,
+      "hitpoints": 1070,
+      "town_hall_required": 15
     }
   ]
 }

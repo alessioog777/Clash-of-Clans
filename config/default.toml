@@ -67,6 +67,9 @@ stop_timeout_s = 10
 tick_interval_s = 2
 # Minimum time between two taps a dialog handler sends for the same screen, in seconds.
 tap_cooldown_s = 20
+# While the Windows session is locked the game ignores input: the bot sends none, pauses
+# the watchdog and checks the lock again after this many seconds.
+lock_poll_s = 10
 
 [watchdog]
 # Restart the game when the screen stays unrecognised this long, in seconds.
@@ -87,6 +90,18 @@ healthy_reset_s = 600
 # Restart the game when the loading screen, the "disconnected" dialog or a popup stays
 # this long, in seconds.
 stuck_screen_s = 120
+# A dialog that the bot taps and that stays (RELOAD GAME of the "disconnected" dialog
+# that does nothing): after this many taps on it, the first at least dialog_restart_s
+# seconds ago, the game is closed and started again like `cocbot stop` + `cocbot start`,
+# without waiting for stuck_screen_s. 0 = never (stuck_screen_s alone). These restarts
+# have their own cap below: max_game_restarts = 0 or max_emulator_restarts = 0 do NOT turn
+# them off, only dialog_restart_taps = 0 does.
+dialog_restart_taps = 3
+# The time from the first of those taps, in seconds (with tap_cooldown_s = 20 the third
+# tap comes at 40 s: the restart then follows if the dialog is still there at 45 s).
+dialog_restart_s = 45
+# At most this many of those restarts per sliding hour; the next stuck dialog stops the run.
+max_dialog_restarts_per_hour = 3
 
 [vision]
 # File with the screen definitions (relative to the project root).
@@ -113,6 +128,11 @@ after_tap_s = 1.5
 # How long a resource kind is left alone after a tap that changed nothing (storage full),
 # in seconds.
 no_effect_backoff_s = 600
+# When a resource counter that the farm or the upgrade needs cannot be read on the village
+# (bright scenery behind the semi-transparent HUD bars of a zoomed-in view), the view is
+# zoomed out with the mouse wheel and read again: at most once in this many seconds.
+# 0 = never.
+hud_zoom_interval_s = 60
 
 [scout]
 # File with the buttons, the forbidden regions and the loot rows of the scout routine
@@ -158,6 +178,9 @@ plan_file = "config/attack_plan.toml"
 # `cocbot attack` attacks the first village whose gold plus elixir is at least this much;
 # a value that could not be read counts as 0. Every other village is skipped.
 min_loot = 300000
+# File with the choice of a card of the "Pick a Reward!" popup (relative to the project
+# root).
+reward_file = "config/reward.toml"
 
 [farm]
 # When `cocbot run --attack` starts an attack (the one of `cocbot attack`) from the home
@@ -185,8 +208,8 @@ elixir_capacity = 0
 dark_elixir_capacity = 0
 
 [upgrade]
-# `cocbot upgrade` and `cocbot run --upgrade`: spend a full gold storage on one wall
-# upgrade per call, through the wall's button bar and the upgrade dialog. Every tap is
+# `cocbot upgrade` and `cocbot run --upgrade`: spend a full gold or elixir storage on one
+# wall upgrade per call, through the wall's button bar and the upgrade dialog. Every tap is
 # checked twice; see README.md. Each call first zooms the village out with the mouse
 # wheel, and it stays zoomed out.
 # File with the wall points, the deselect point and the view probes (relative to the
@@ -194,9 +217,13 @@ dark_elixir_capacity = 0
 layout_file = "config/upgrade.toml"
 # Town hall level of the village; it caps the price a wall may cost (the highest wall
 # upgrade cost at this level in the game data). 0 = not set: the routine refuses to run.
+# The CURRENT level: the builder menu's town hall row shows the NEXT level (current + 1);
+# a value that does not match that row stops the menu for the run (menu_th_mismatch).
 town_hall_level = 0
-# What an upgrade may be paid with. Only "gold" is supported (no elixir confirm dialog
-# was captured yet).
+# What an upgrade may be paid with: "gold" and/or "elixir" (each call takes the fullest
+# one that is full and at least the cost cap; ties: the one listed first). The elixir
+# confirm needs its drop (upgrade/confirm_drop.png); a dialog that fails a check is saved
+# to captures/ and closed unconfirmed.
 resources = ["gold"]
 # At most this many upgrades per run of `cocbot run --upgrade` (never more than 50).
 max_upgrades = 10
@@ -206,9 +233,68 @@ max_upgrades_per_hour = 6
 min_interval_s = 60
 # Pause after each tap before the next look, in seconds.
 after_tap_s = 1.0
-# How long the paid upgrade is looked for after the confirm (the gold counter must drop
-# by exactly the price), in seconds.
+# How long the paid upgrade is looked for after the confirm (the counter of the resource
+# paid must drop by exactly the price), in seconds.
 verify_s = 6.0
+
+[upgrade.menu]
+# Upgrades chosen from the builder menu ("Builders & Heroes", English game), opened at the
+# builder face above "4/5". OFF by default; walls keep their own path either way (they run after a
+# menu call that bought nothing). `cocbot upgrade --menu [--decide-only]` runs one call;
+# with enabled = false that explicit call still opens, scrolls and closes the menu on the
+# device but only decides (never buys); `cocbot run` sends the menu no input at all.
+enabled = false
+# Read the whole list, choose, log `menu_decision` and close the menu: never tap an entry.
+decide_only = true
+# The priority groups and their order (relative to the project root).
+priority_file = "config/upgrade_priority.toml"
+# Purchases through the menu per sliding hour and per run. Until `supervised = true`
+# (a purchase through the menu was watched to its end) at most 2 per run.
+menu_max_per_hour = 3
+menu_max_total = 2
+supervised = false
+# A list that offered nothing is reopened after this long at the latest, in seconds.
+menu_retry_s = 21600
+# Heroes; one is a candidate only while fewer hero rows than this are busy or unknown.
+heroes = true
+heroes_max_busy = 1
+# Paid "New" rows of the list (placed and confirmed with the green check). Not built
+# yet: switched off with a warning (`menu_not_implemented`) whatever is set here.
+new_buildings = false
+# Free "New" rows (FREE, e.g. the Crafting Station): claimed and placed at the spot the
+# game offers, before anything else, with no resource (nor a builder when the game data
+# builds it at once). Only on two looks at the lit green check beside the red X over a
+# green footprint is the check tapped; else the red X (nothing paid). On its own: needs
+# no new_buildings. Placed per the user's order of 22.12. ("die free sachen immer direkt
+# holen und plazieren").
+new_free = true
+# Walls from the menu: only when no building or hero can be bought, the lowest wall level
+# first, paid from the fullest storage of [upgrade] resources (at least farm.full_fraction
+# full). The row selects a wall; its bar's beige button opens the wall dialog.
+menu_walls = false
+# Walls first while a storage is full: when gold or elixir is at least farm.full_fraction
+# full, the menu buys wall rows before any building or hero (the cheapest wall row first,
+# paid from the fullest full storage; one free builder is needed) and goes on buying walls
+# in the same call until that storage is below walls_until_fraction or walls_max_per_call
+# walls were bought. Turns walls from the menu on by itself.
+walls_first_when_full = false
+walls_until_fraction = 0.5
+# Walls from the menu have limits of their own: they never count toward menu_max_total,
+# menu_max_per_hour, max_upgrades or max_upgrades_per_hour.
+walls_max_per_call = 20
+walls_max_per_hour = 60
+# Wall rings: when a wall's bar shows the blue ring button, one ring per wall on the
+# dearest wall row the town hall allows, before any gold or elixir is paid.
+use_wall_rings = false
+# The town hall, once, only when nothing but walls or busy rows is left; needs
+# `supervised = true` and a price ceiling (0 = never). Not built yet: switched off with a
+# warning.
+town_hall = false
+town_hall_max_price = 0
+# Kept in each storage (a price must fit in what is above it).
+reserve_gold = 0
+reserve_elixir = 0
+reserve_dark = 0
 
 [logging]
 # Log level for the log file and the console: DEBUG, INFO, WARNING or ERROR.

@@ -79,6 +79,23 @@ Every escalation is logged as one `event=escalation symptom=... action=...` line
 Timings and limits live in the `[game]`, `[supervisor]` and `[watchdog]` sections of
 `config/default.toml`.
 
+A locked Windows session (lock screen) pauses the window backend: the game then ignores
+every posted input although screenshots still arrive. Every tap, swipe and wheel turn is
+refused before it is sent (`cocbot tap`/`swipe` exit with code 6), `cocbot run` logs
+`event=session_locked` once, sends nothing, restarts nothing and checks again every
+`supervisor.lock_poll_s` seconds; the watchdog sees no tick meanwhile. A step that the lock
+interrupts (an attack, an upgrade, a builder-menu call, a HUD zoom) ends without stopping
+its routine; a menu call that the lock ends (`event=menu_interrupted`) counts toward no
+limit unless its confirm went out before the lock, a confirm is never sent while locked,
+and a menu call that fails while the session is locked (a tap the game swallowed as it
+locked: "the menu did not open") is read as the lock, not as a failure; so is a wall call
+that ends aborted, stuck or not_home, or a screen other than the village after a wall or
+menu call, while the session is locked (`event=upgrade_interrupted`). After the unlock
+(`event=session_unlocked locked_s=...`) the screen is looked at afresh. `cocbot doctor`
+shows the lock in its `session` row. The lock is read from the input desktop (`Default`
+while the user works, `Winlogon` on the lock screen), with the lock flag of the session
+as the second opinion when the desktop gives no answer.
+
 ## Stage 2b
 
 First real screens and the first game logic, for the window backend (1200x750 frames).
@@ -127,92 +144,39 @@ Village routine:
   left alone for `village.no_effect_backoff_s`. Collecting neither pans nor zooms: the
   bubbles are matched at the size of the default view (after loading) and 5 % smaller
   (the village `cocbot upgrade` leaves zoomed out); `village.collect_enabled = false`
-  turns collecting off.
+  turns collecting off. The HUD bars are semi-transparent: on a zoomed-in village bright
+  scenery behind them can hide digits. When a counter that `--attack` or `--upgrade`
+  waits for is unreadable, the village is zoomed out with one wheel turn (the turn of the
+  upgrade routine, after two looks at the plain lit village) and read again on a fresh
+  frame (`event=hud_zoom_out reason=unreadable:...`), at most once per
+  `village.hud_zoom_interval_s` (0 = never); a dry run only logs `hud_would_zoom_out`.
 
-Language: the village, loading and popup anchors are icons, the counters are digits and
-the dialog shape is geometry, so they do not depend on the game language. Only the title text
-tells the inactivity dialog from other dialogs. The shipped title template is German
-(`disconnected/title_de.png`). For English, cut the title line of the dialog out of a
-screenshot (the region `[370, 312, 116, 22]` of a 1200x750 frame, text left-aligned at
-x = 372), save it as `src/cocbot/assets/templates/disconnected/title_en.png` and add it
-to the `template` list of the `title` anchor in `config/screens.toml`. Until then an
-English inactivity dialog is a `system_dialog`: the bot waits and logs.
+Language: the game runs in English (decision of 18.12.); German is no longer supported.
+The village, loading and popup anchors are icons, the counters are digits and the dialog
+shape is geometry, so they do not depend on the language. Only the title text tells the
+inactivity dialog from other dialogs: `disconnected` matches the title "Anyone there?"
+(`dialog/disconnected_title_en.png`) and the button "RELOAD GAME"
+(`dialog/reload_game_en.png`), and taps the middle of the button where it was found
+(419, 427 on the capture). A dialog of that shape with another title stays a
+`system_dialog`: the bot waits and logs (the watchdog decides).
 
-Popups: the definition comes from the one news popup seen so far. It needs the attack and
-build buttons visible (dimmed) left and right of the window and the red X somewhere in the
-upper right part of the frame; a popup that hides them or has no X is `unknown`: the bot
-waits and taps nothing. Other game windows that dim the village and have the same X
-(opened by hand while the bot runs) are closed the same way. An overlay that neither dims
-the village nor is a dialog box of the game's style would still be `village`; none has
-been seen, and collecting would go on beside it.
-
-## Stage 3a
-
-This stage finds opponents and reads their loot. It never attacks: no troop, spell, hero
-or siege machine is deployed. It is a command of its own, `cocbot scout`, and is not part
-of `cocbot run` yet.
-
-- New screens in `config/screens.toml`: `attack_menu` (the menu behind the attack button),
-  `army_window` (the army window whose green button starts the search), `attack_search`
-  (the clouds), `scout` (an enemy village during the 30 s preparation countdown) and
-  `battle` (the same village with the red "end battle" button and no "next": after the
-  countdown with nothing deployed, and also a running battle from its first star on, see
-  stage 3b). `cocbot run` taps on none of them and restarts the game when one of them
-  stays, as for an unknown screen.
-- Loot reader (`cocbot loot`): gold, elixir and dark elixir of the enemy village on
-  screen, with the digit templates of the village counters. The numbers are left-aligned,
-  tinted per resource and written straight over the map, so the reader takes the run of
-  digits at the left edge and gives no answer (`unknown`) when a glyph is not clearly a
-  digit, when the spacing is not that of a number or when the resource icon is missing.
-  Bright map behind the row (snow, light stone) is told from the digits by reaching the
-  border of the row; a digit that merges with it makes the value `unknown`. Known limit:
-  something dark with a sharp edge over the right part of a number would leave its start,
-  which can read as a shorter number (nothing in the game is drawn over the loot).
-- `cocbot scout [--max-next N]`: from the home village tap the attack button, "find a
-  match" and the green button of the army window (this starts the search and costs the
-  search fee), wait through the clouds, read the loot (every value twice in a row), print
-  one line per village (`enemy 1: gold=... elixir=... dark_elixir=... -> skip`, no names),
-  tap "next" and so on. After at most `N` taps on "next" (default `scout.max_next` = 5,
-  never more than 20; a tap the game ignored counts too) it ends the battle, which is
-  free while nothing is deployed, and waits for the home village. The decision whether a
-  village is good enough is a callback of the routine; the command always skips.
-
-What keeps the routine from tapping the wrong thing: it has exactly five buttons
-(`config/scout.toml`) and can only press one of them by name. A press takes a fresh frame
-and sends the tap only if that frame shows the screen the button belongs to (attack -
-village, find a match - attack menu, start - army window, next - scout, end battle - scout
-or battle) and a second frame, taken right before the tap, still shows the anchors of
-that screen (classifying the first one takes a few hundred milliseconds), not more often
-than every `scout.tap_min_interval_s` per button and within a fixed number of taps per
-run. The tap points of the two enemy-village buttons are checked against the forbidden
-regions of the layout file (the map and the troop bar: the whole frame except those two
-buttons) and against the areas of the two buttons that are fixed in the code, when the
-file is loaded and again before every tap; no edit of the layout file can move such a tap
-onto the map. "next" is tapped only within `scout.next_deadline_s` after the clouds were
-last seen, however late the village was recognised. Every wait has a time-out (`[scout]`
-in `config/default.toml`). On anything unexpected the routine stops walking: it ends a
-battle that is on screen, waits for the home village and otherwise taps nothing; the last
-line and the exit code (3) say when the village was not reached. The red button is
-pressed only where that is known to be free: during the countdown (`scout`), and on
-`battle` only when this run itself started the search (it deploys nothing). A battle it
-did not start can have troops out behind the same button: it is left to end by itself
-(`event=scout_end_withheld`). The same happens on
-Ctrl+C and on any other exception (a second Ctrl+C stops at once). While the clouds or an
-enemy village are on screen the way home is not given up after `scout.home_timeout_s`
-but only after 10 minutes, and the routine then says in a warning that the game was left
-there. A tutorial hint over the attack menu, a warning dialog (for example about a
-shield) or the attack menu staying open are cases without a way home: the routine has no
-button to close them. `cocbot scout --dry-run` logs the first tap instead of sending it
-and stops.
+Unknown screens are collected live: `cocbot run` saves a frame of an `unknown` or
+`system_dialog` screen that stays for 2 s to `captures/unknown/` (gitignored, full frames
+show names), at most one per minute and 20 per run.
 
 Only one command at a time sends input to the game: `cocbot run`, `cocbot scout`, `cocbot attack`,
 `cocbot tap` and `cocbot swipe` hold the lock file `logs/input.lock` while they run and
 refuse to start (exit code 3) while another one holds it. Stop `cocbot run` before
 scouting. `cocbot doctor` also checks the scout layout file.
 
-The button labels are German in the shipped templates only where a button has no icon:
-the "end battle" button (`attack/end_battle_de.png`). For another game language add a
-crop of that button to the `template` lists of the `battle` and `scout` screens.
+The only labels the attack search matches as text are English: the "End Battle" button
+(`attack/end_battle_en.png`, `battle` and `scout` screens). The "Find a Match" button was
+seen in two looks (pale and lit), so its gold coin has two crops.
+
+`cocbot attack` and `cocbot run --attack` refuse to start (exit code 1) while the screens
+config defines no `battle_active` ("Surrender" button) or `battle_result` ("Return Home")
+screen: without them every frame after the first deploy is `unknown`, so an attack would
+put down one unit, wait and lose the battle. The shipped config defines both.
 
 ## Stage 3b
 
@@ -294,11 +258,18 @@ starts the same routine between its village chores.
   (it claims the bonus, which is free), opens the star bonus chest and ends when the
   village has stayed on screen for some seconds. Ctrl+C and errors take the same way
   home first.
-- New screens in `config/screens.toml`: `battle_active` (troops out, the red button says
-  "surrender"; with the first star it says "end battle" again and the screen is
-  `battle`), `reward_popup` (the event window that dims and stops a battle),
-  `battle_result`, `notification_popup`, `star_bonus`, `bonus_chest` and `chest_reward`.
-  Only `cocbot attack` acts on them. `cocbot run` taps on none of them and restarts the
+- New screens: `battle_active` (troops out, the red button says "surrender"; with the
+  first star it says "end battle" again and the screen is `battle`), `reward_popup` (the
+  event window that dims and stops a battle), `battle_result`, `notification_popup`,
+  `star_bonus`, `bonus_chest` and `chest_reward`. Their anchors are labels. `battle_active`
+  ("Surrender"), `reward_popup` ("Pick a Reward!", two sizes), `battle_result` ("Return
+  Home", the button only, so a lost battle should match too; only a victory was seen),
+  `bonus_chest` ("Tap!") and `chest_reward` ("Continue") are cut from one English battle
+  (captures/en/atk2) and matched on every frame of it only where they belong.
+  `notification_popup` and `star_bonus` (and a defeat result, a surrender confirmation)
+  have no English capture yet: they are NOT defined (their frames are `unknown`, nothing
+  is tapped); their German crops live on as test-only stand-ins (`tests/data/stand_in`)
+  that keep the logic tested. Only `cocbot attack` acts on them. `cocbot run` taps on none of them and restarts the
   game when one of them stays, as for an unknown screen. While a star bonus waits a flame
   circles the attack button of the village, so the `village` screen accepts a weaker
   match of that one icon (score 0.8 instead of 0.9, difference 22 instead of 10).
@@ -352,12 +323,13 @@ ends farming for that run. Log events: `farm_wait why=...` (when the reason chan
 
 Not verified live: everything of this stage is tested offline only (models of the game).
 
-## Stage 5: `cocbot upgrade` (walls with gold)
+## Stage 5: `cocbot upgrade` (walls with gold or elixir)
 
-`cocbot upgrade` spends a full gold storage on ONE wall upgrade per call: zoom the village
-out, tap a wall segment, tap the beige gold "Verbessern" button of its bar, check the
-confirmation dialog, tap its green confirm, prove the payment by the gold counter, tap
-grass to deselect. Off by default in `cocbot run`; `cocbot run --upgrade` does one call
+`cocbot upgrade` spends a full gold or elixir storage on ONE wall upgrade per call: zoom
+the village out, tap a wall segment, tap the beige "Upgrade" button of its bar that pays
+with the chosen resource (coin icon: gold, drop icon: elixir), check the confirmation
+dialog, tap its green confirm, prove the payment by that resource's counter, tap grass to
+deselect. Off by default in `cocbot run`; `cocbot run --upgrade` does one call
 between the village chores (with `--attack`: chores, upgrade, attack).
 
 - **Zoom-out.** When the village checks pass, the wheel turns at (600, 330): -10, +1 (must
@@ -369,50 +341,128 @@ between the village chores (with `--attack`: chores, upgrade, attack).
   offset up to 60 pixels); map points are mapped onto the view frames A and B found (both
   within 2 pixels) and checked again. The village stays zoomed out (collecting also searches
   bubbles 5 % smaller).
-- Set `upgrade.town_hall_level` (default 0: `cocbot upgrade` refuses with exit code 2) and
-  `farm.gold_capacity` (gold must hold `farm.full_fraction` of it). The level caps the
-  price at the highest wall cost of that level in the game data (1,500,000 at town hall
-  12); gold must also be at least that cap. Wall points (`[[wall]]`) outside the collect
-  safe region or in a forbidden area are refused (loader and each tap); a point whose
-  plain bar shows no gold button on two looks is skipped for the rest of the run.
+- Set `upgrade.town_hall_level` (default 0: `cocbot upgrade` refuses with exit code 2),
+  `upgrade.resources` (`["gold"]` by default; `"gold"` and/or `"elixir"`, dark elixir is
+  refused) and the capacity of each, `farm.gold_capacity` / `farm.elixir_capacity` (a
+  storage must hold `farm.full_fraction` of it). The level caps the price at the highest
+  wall cost of that level in the game data (1,500,000 at town hall 12); the storage must
+  also be at least that cap. Of the configured storages that qualify, the fullest (value /
+  capacity) pays; on a tie the one listed first. `--resource gold|elixir` forces one.
+  Wall points (`[[wall]]`) outside the collect safe region or in a forbidden area are
+  refused (loader and each tap). A point whose plain bar shows, on two looks, no button of
+  the chosen resource is skipped for the rest of the run only when it shows no button of
+  any configured resource either, the second time in a run (the bar is saved as
+  `upgrade_no_button`; once may be a bar that was not read); otherwise the call ends
+  `skipped` and the point stays. A bar price read over the cost cap counts as no button.
+  The buttons are found by the hammer alone (the map shows through their bodies: live
+  19.12., English "Wall (Level 13)", the elixir button was missed by the whole template),
+  and the deselect after a wall tap may use the view of that tap when snow keeps the view
+  probes from being found but both still stand where the tap found them.
+  A wall tap after which the selection check sees nothing (no banner, hammer or blue
+  button; live 17.12.: w5, a disconnect followed within seconds) ends the call
+  `skipped` without a deselect tap and saves the frame (`upgrade_no_selection`,
+  `upgrade_wall_missed`); the second such miss of a point in a run skips it for the rest
+  of the run. Such a miss may have selected an object whose bar the check does not know
+  (an obstacle, a decoration); no upgrade can follow, the next wall tap replaces it. A tap
+  that visibly selects anything but a wall ends the call `aborted` (deselected, the point
+  skipped for the run).
+- **The elixir confirm** is checked by its drop at the place of the gold coin
+  (`confirm_icon`, `assets/templates/upgrade/confirm_drop.png`, cut from a live dialog on
+  17.12.: wall to level 13, 750 000 elixir). Without that file every elixir dialog is
+  closed with its X unconfirmed and a run warns once (`upgrade_confirm_icon_missing`).
+  Any failed dialog check saves its frame to `captures/` (`upgrade_dialog_<reason>`).
 
 Every input: frame A, frame B right before the send, the limiter (2 s per target) and the
-budget of the call (wheel 4, wall 2, gold button 1, confirm 1, dialog X 1, deselect 2, 11
-in all). Checked: the village (lit, zoomed out, nothing covering it or selected, a free
-builder and the gold counter each read twice alike, gold full and at least the cap); the
-bar (the wall banner "Mauer (Level n)", exactly one beige button with the coin icon and a
-white price, no gem; frame B finds it within 3 pixels); the dialog (`upgrade_dialog`, no
-popup or system dialog over it, a wall title, build time "Keine", the green "Bestätigen"
-with its coin, no gem, no blue magic-item confirm, a green price at most the cap and the
-gold; frames A and B show the same price, frame C right before the send repeats the quick
-checks; the confirm is sent at most once and never retried); the payment (the gold counter
-drops by exactly the price, two equal reads, within `upgrade.verify_s`). Never tapped:
+budget of the call (wheel 4, wall 2, upgrade button 1, confirm 1, dialog X 1, deselect 2,
+11 in all). Checked: the village (lit, zoomed out, nothing covering it or selected, a free
+builder and the counters of the configured resources each read twice alike, the chosen
+one full and at least the cap); the bar (the wall banner "Wall (Level n)" with no word in
+front of it, so "Town Hall" never passes, exactly one beige button with the icon of the
+chosen resource and a white price, no gem; frame B finds it within 3 pixels); the dialog
+(`upgrade_dialog`, no popup or system dialog over it, the title "Upgrade Wall to" where a
+centred wall title starts and "to Level" right after it, build time "None", the green
+"Confirm" with the icon of the resource, no gem, no blue magic-item confirm, a green price
+at most the cap and that resource's storage; frames A and B show the same price, frame C
+right before the send repeats the quick checks; the confirm is sent at most once and never
+retried); the payment (the counter of that resource drops by exactly the price, two equal
+reads, within `upgrade.verify_s`). Never tapped:
 anything blue or with a gem, the gold-pass banner, shop, builder counter, gem areas,
 attack, chat, event arrow (forbidden rectangles in `src/cocbot/upgrade_layout.py`), and
 any unexpected screen: that ends the call as `stuck` with a capture in `captures/`.
 
-Outcomes: `done`, `skipped` (not full, no builder, no gold button, a passing popup...),
+Outcomes: `done`, `skipped` (not full, no builder, no button, a passing popup...),
 `dry_run` (`--dry-run` logs the turns and the wall tap on the view as it is; zoomed in:
 `skipped`), `aborted` (zoom-out not proven, or a check failed after a tap: the dialog is
 closed with its X, the selection deselected), `stuck`, `unverified` (confirm sent, exact
-gold drop not seen), `not_home` (a building still selected, or off the village). Exit code
-0 for the first three, 3 for the rest. `--read IMAGE` prints every check of a saved frame;
-`--wall NAME` uses one point. In `cocbot run --upgrade`, `max_upgrades` and
+drop of the counter not seen), `not_home` (a building still selected, or off the village). Exit code
+0 for the first three, 3 for the rest. `--read IMAGE` prints every check of a saved frame
+(each bar button with its icon and whether it pays each configured resource, the dialog
+verdict per resource); `--wall NAME` uses one point. In `cocbot run --upgrade`, `max_upgrades` and
 `max_upgrades_per_hour` count calls that sent the confirm, `min_interval_s` spaces all
 calls; anything but `done` or `skipped`, or 3 skipped calls in a row that turned the wheel
-and tapped no wall, stops upgrading for the run (`upgrade_stopped`), with `--dry-run` the
+and tapped no wall, stops upgrading for the run (`upgrade_stopped`); a call whose walls
+showed no button and that got back home goes on after 600 s, doubled for each such call
+in a row (`upgrade_no_button_backoff`), and the third in a row stops. A bar titled
+"Wall (Level N)" with N at least the town hall's last wall level (game data; TH12: 13)
+gets no button tap: the wall is deselected, its point dead for the run
+(`upgrade_wall_maxed source=title`; an unread title is left to the dialog,
+`source=dialog`); 4 such walls in a row back the wall path off by 600 s, doubled for each
+further 4, at most 4 h, without stopping (`upgrade_maxed_backoff`). After a verified
+menu purchase the next wall call takes at most the free builders the menu read
+(`menu_paid builders=`); none left: skipped without input. With `--dry-run` the
 first call ends it quietly (`upgrade_dry_run_done`). Every call forgets the storage
-counters. An `upgrade_dialog` met by the supervisor is closed with its X (once per run)
+counters; a call is due when at least one configured resource is known, full and at
+least the cap. An `upgrade_dialog` met by the supervisor is closed with its X (once per run)
 only with `--upgrade`. Log events: `upgrade_wait why=...`, `upgrade_call`, `upgrade_wheel`,
 `upgrade_would_wheel`, `upgrade_zoomed_out`, `upgrade_decision`, `upgrade_tap`,
-`upgrade_would_tap`, `upgrade_tap_withheld`, `upgrade_no_button`, `upgrade_paid`,
-`upgrade_end`, `upgrade_stopped`, `upgrade_stuck`.
+`upgrade_would_tap`, `upgrade_tap_withheld`, `upgrade_no_button`, `upgrade_wall_missed`,
+`upgrade_bar_button`, `upgrade_view_kept`, `upgrade_no_button_backoff`, `upgrade_wall_level`,
+`upgrade_wall_maxed`, `upgrade_maxed_backoff`, `upgrade_paid`,
+`upgrade_end`, `upgrade_stopped`, `upgrade_stuck`, `upgrade_capture`,
+`upgrade_confirm_icon_missing` (`upgrade_decision`, `upgrade_paid` and `upgrade_end` carry
+`resource=`).
 
 Not verified: the price is read only as the GREEN discounted price above a crossed-out old
 price; without a discount every call ends `aborted` (`price_unreadable`). Never seen: a
-wall dialog at another level or with a red price, fewer than 5 builders, elixir (not
-supported), white bubbles on the zoomed-out village. Only wall point w1 was tapped live
+wall dialog at another level or with a red price, fewer than 5 builders, white bubbles on the zoomed-out village. Only wall point w1 was tapped live
 zoomed out (bar and banner as at the default zoom); w2 and w3 are measured only.
+
+## Magic items and event treats (`cocbot items`, `cocbot run --items`)
+
+Off and dry by default (`config/items.toml`: `enabled = false`, `dry_run = true`). Never
+gems, never "Sell", never the shop or "Free!". The backpack (right of the treat box)
+shows the items; only those whose dialog has a green "Use" are ever used: Power, Hero,
+Builder, Research and Resource Potion. Rules (`src/cocbot/items_rules.py`): the power
+potion right before an attack, only after a `done` attack of the same run (never for
+the first one, nor after a skipped, aborted or targetless one: the army is not read in the
+village), while the run may make `power_min_attacks_left` more and `[farm]` lets as many
+start within the hour, and while none used by the bot runs. The bot writes every potion
+it uses to `logs/items_used.json` right before "Use" (kept across runs, shared by
+`cocbot items`; unreadable: every potion counts as just used); the builder potion only with no free builder on the village
+counter and `builder_min_long` builders with more than `builder_min_hours_left` hours left
+(the times are not read yet: never, unless `builder_use_without_times = true`); the
+research potion needs the lab's time (not read: never); hero and resource potion off.
+A loot treat (the cake) is used right before an attack (after a done one, as the power
+potion) when no cake is active, and at any
+time when it expires within `treat_expire_hours`; other treats are only logged. Book and
+Hammer of Building and the Wall Ring are only logged ("would use X on Y"): their target
+window was never captured. Every tap goes through `items_tap.ItemsTapper` (bands per tap
+kind, Sell and the gem/shop/battle buttons forbidden, budgets per call); the dialog's
+title and "Use" are checked on two fresh frames before "Use"; anything unexpected after it
+is saved to `captures/unknown/` and closed only by an X seen right there.
+
+```
+cocbot items [--dry-run] [--before-attack] [--look] [--read IMAGE ...]
+cocbot run --items [--attack]
+```
+
+`--before-attack` decides as right before an attack, `--look` opens the backpack only to
+log what it holds, `--read` prints what the readers see on saved frames. In
+`cocbot run --items --attack` the farm calls the items right before each due attack and
+waits a tick when they did not end on the village; a call that finds the village not
+ready taps nothing and is tried again later (5 in a row stop items). Log events: `items_wait`, `items_rule`,
+`items_tap`, `items_treat`, `items_would_use`, `items_result`, `items_dump`,
+`items_stopped`, `items_log`.
 
 ## Setup
 
@@ -454,14 +504,16 @@ cocbot screenshot [--label L] [--out DIR]  # save one frame as PNG (default: cap
 cocbot tap X Y                             # tap a pixel of the frame (1200x750 / 1280x720)
 cocbot swipe X1 Y1 X2 Y2 [--duration-ms N]
 cocbot screen [--image PATH]               # classify the live screen or a saved PNG
-cocbot run [--max-ticks N] [--dry-run] [--attack] [--upgrade]  # supervise until Ctrl+C
+cocbot run [--max-ticks N] [--dry-run] [--attack] [--upgrade] [--army]  # supervise until Ctrl+C
 cocbot resources [--image PATH]            # read the four resource counters once
 cocbot bubbles [--image PATH] [--annotate] # list the collect bubbles; never taps
 cocbot loot [--image PATH]                 # read the loot of the enemy village on screen
 cocbot scout [--max-next N] [--dry-run]    # search, print the loot of each village, go home
 cocbot troops [--image PATH]               # read the troop bar of the enemy village; never taps
 cocbot attack [--max-next N] [--edge E] [--dry-run]   # one attack by the plan, go home
-cocbot upgrade [--dry-run] [--wall NAME] [--read IMAGE] # one wall upgrade with full gold
+cocbot upgrade [--dry-run] [--wall NAME] [--resource R] [--read IMAGE] # one wall upgrade (full gold or elixir)
+cocbot items [--dry-run] [--before-attack] [--look] [--read IMAGE]  # magic items and treats by [items]
+cocbot army --select [--dry-run] | --read [--image PATH]  # Use of the cookbook recipe (config/army.toml)
 cocbot capture --interval S --count N [--label L] [--out DIR]   # save N frames, S seconds apart
 ```
 
@@ -494,7 +546,8 @@ stops cleanly on Ctrl+C (exit code 0) and leaves the game (and the emulator) run
 Exit codes: 0 ok, 1 invalid input, 2 configuration error,
 3 tool/window/emulator/adb/screenshot/game error (also an incomplete `capture` and an
 `upgrade` that ended `aborted`, `stuck`, `unverified` or `not_home`),
-4 failed `doctor` check, 5 the watchdog gave up. Logs are written to `logs/`.
+4 failed `doctor` check, 5 the watchdog gave up, 6 input refused because the Windows
+session is locked. Logs are written to `logs/`.
 
 ## Development
 

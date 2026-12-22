@@ -5,16 +5,18 @@ height (``troop_bar``). The other forms were measured on the frames of one battl
 army, in 1200x750:
 
 * selected: the card is drawn about 6.5 % larger around its middle with a white outline,
-  whose top is two rows of white five pixels above the bar. Scaled back to the size of an
-  untouched card it is read like one (picture and count);
+  whose top is two rows of white five pixels above the bar, and its header a lighter
+  blue. Scaled back to the size of an untouched card it is read like one (picture and
+  count; the count from a cubic scaling, which keeps the black outline of the digits);
+  a picture that does not match so is searched once more, scaled up like the card;
 * used up (troop, spell): the same card in grey, with the count "x0";
 * deployed (hero, siege machine): the card grows upwards for a health bar and its rim ends
   one row (hero) or three rows (siege machine) lower, in other colours; in grey when the
   ability is used up, the hero is down or the machine is destroyed.
 
 Every form needs its own evidence; a card that shows none of them is not reported. Known
-limits: the picture of a deployed card changes, so its unit is not read (the cards never
-move sideways: ``troop_bar.with_known_units`` carries the unit over from an earlier read).
+limits: the picture of a deployed card changes, so its unit is not read (the cards keep
+their order: ``troop_bar.with_known_units`` carries the unit over from an earlier read).
 While the reward popup dims the frame no form matches at all. A hero that is down showed
 a dark grey card of the untouched size without a health bar (seven frames in a row at the
 end of one battle): no form matches it, so that card is absent from the read, not
@@ -65,6 +67,11 @@ _KIND_PROBE = (4, 40)
 _GREY_INSIDE = 0.9
 # The text of a grey card has about half the brightness of white (146 was measured).
 _GREY_GAIN = 2.0
+# The rim of a grey card starts further right than that of the untouched card: its
+# picture lies 1 to 3 pixels left of the place the rim gives (dragon army, 2026-12-21:
+# the used-up Earthquake spell 3, beyond ``icon_slack``, so it was not named and the
+# bot never saw its last spell go out). Its picture is searched this much further.
+_GREY_SLACK = 2
 
 # The rim of a deployed card: how many rows lower it ends than that of an untouched card,
 # how far right of the left edge of the untouched card it starts (7 or 8 were measured for
@@ -89,6 +96,13 @@ _SELECTED_SEARCH = 8
 _SELECTED_HEIGHT = 110
 _SELECTED_INSET = 2
 _SELECTED_SHIFT = 2
+# The art of a selected card is drawn this much larger around the middle of its outline
+# box. Scaled back, the art of the selected Archer Queen missed the icon limits (score
+# 0.91, difference 14.6 over 14); her picture scaled up to the frame matched it (0.97,
+# 8.3), and so did every other unit seen selected (0.94 or more). The scaled picture is
+# searched this many pixels around its place (4 off at most were measured).
+_SELECTED_SCALE = 1.065
+_SELECTED_ICON_SEARCH = 5
 
 
 @dataclass(frozen=True)
@@ -180,15 +194,16 @@ def _grey_image(image: Frame) -> Frame:
 
 
 def unit_of(
-    image: Frame, card: Point, layout: TroopBarLayout, *, grey: bool = False
+    image: Frame, card: Point, layout: TroopBarLayout, *, grey: bool = False, extra: int = 0
 ) -> tuple[UnitIcon, int] | None:
     """The one icon that is in the card at ``card`` and the x of the card it implies; None
     when no icon matches or more than one does.
 
     ``grey`` compares the brightness pattern only (a grey card shows the same picture
-    without its colours and darker), so the absolute difference is not checked.
+    without its colours and darker), so the absolute difference is not checked. ``extra``
+    widens the search beyond ``icon_slack`` by that many pixels.
     """
-    slack = layout.icon_slack
+    slack = layout.icon_slack + extra
     size = Size(image.shape[1], image.shape[0])
     if grey:
         image = _grey_image(image)
@@ -273,20 +288,62 @@ def _read_selected(frame: Frame, layout: TroopBarLayout, left: int, right: int) 
         if rim_colors_match(frame, start, y, colors[1:], layout.kind_tolerance)
     ]
     kind = kinds[0] if len(kinds) == 1 else None
-    card = cv2.resize(
-        frame[top : top + _SELECTED_HEIGHT, left - 1 : right],
-        (layout.card_width, band.h),
-        interpolation=cv2.INTER_AREA,
-    )
+    box = frame[top : top + _SELECTED_HEIGHT, left - 1 : right]
+    size = (layout.card_width, band.h)
+    card = cv2.resize(box, size, interpolation=cv2.INTER_AREA)
     slack = layout.icon_slack
     canvas = np.zeros((band.h + 2 * slack, layout.card_width + 2 * slack, 3), np.uint8)
     canvas[slack : slack + band.h, slack : slack + layout.card_width] = card
     match = unit_of(canvas, Point(slack, slack), layout)
+    icon = match[0] if match is not None else _scaled_icon(frame, layout, left, right)
     unit = None
-    if match is not None and kind is not None and match[0].kind is kind:
-        unit = match[0].unit
-    count = count_of(card, layout) if kind in COUNTED_KINDS else None
+    if icon is not None and kind is not None and icon.kind is kind:
+        unit = icon.unit
+    count = None
+    if kind in COUNTED_KINDS:
+        # Scaled by area, the thin black outline below the digits fades: the "x7" of the
+        # selected Balloon card kept its shadow under 5 of 9 columns, too few for a
+        # digit. Cubic scaling keeps the edges (7 of 9) and read every count of the
+        # selected cards of three battles that the area scaling read, and more.
+        count = count_of(cv2.resize(box, size, interpolation=cv2.INTER_CUBIC), layout)
     return FoundCard(rect, CardState.SELECTED, kind, unit, count)
+
+
+def _scaled_icon(frame: Frame, layout: TroopBarLayout, left: int, right: int) -> UnitIcon | None:
+    """The one icon whose picture, scaled like the art of a selected card, is in the
+    outline box from ``left`` to ``right``; None when none or more than one is."""
+    size = Size(frame.shape[1], frame.shape[0])
+    middle_x = (left + right) / 2
+    middle_y = layout.band.y - _SELECTED_RISE + _SELECTED_HEIGHT / 2
+    search = _SELECTED_ICON_SEARCH
+    found: list[UnitIcon] = []
+    for icon in layout.icons:
+        height, width = icon.template.image.shape[:2]
+        image = cv2.resize(
+            icon.template.image,
+            (round(width * _SELECTED_SCALE), round(height * _SELECTED_SCALE)),
+            interpolation=cv2.INTER_CUBIC,
+        )
+        template = Template(icon.template.name, image)
+        x = middle_x + (icon.offset.x - layout.card_width / 2) * _SELECTED_SCALE
+        y = middle_y + (icon.offset.y - layout.band.h / 2) * _SELECTED_SCALE
+        region = Region(
+            int(x) - search,
+            int(y) - search,
+            image.shape[1] + 2 * search,
+            image.shape[0] + 2 * search,
+        )
+        try:
+            region.require_inside(size)
+        except ValueError:
+            continue
+        match = match_in_region(frame, template, region)
+        if (
+            match.score >= layout.min_icon_score
+            and _mean_abs_diff(frame, template, match.location) <= layout.max_icon_diff
+        ):
+            found.append(icon)
+    return found[0] if len(found) == 1 else None
 
 
 def find_selected(frame: Frame, layout: TroopBarLayout) -> list[FoundCard]:
@@ -333,7 +390,7 @@ def find_used(frame: Frame, layout: TroopBarLayout) -> list[FoundCard]:
     for _start, rect in _cards_at(frame, layout, 0, layout.rim_inset, grey=True):
         if not _is_grey_inside(frame, rect):
             continue
-        match = unit_of(frame, Point(rect.x, rect.y), layout, grey=True)
+        match = unit_of(frame, Point(rect.x, rect.y), layout, grey=True, extra=_GREY_SLACK)
         kind = unit = count = None
         if match is not None and match[0].kind in COUNTED_KINDS:
             kind, unit = match[0].kind, match[0].unit
