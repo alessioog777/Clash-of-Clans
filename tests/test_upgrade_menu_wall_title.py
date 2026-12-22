@@ -22,7 +22,7 @@ def bar_frame(name: str):
     return frame
 
 
-@pytest.mark.parametrize("name", ["heap_bar", "dark_front_bar"])
+@pytest.mark.parametrize("name", ["heap_bar", "dark_front_bar", "pale_front_bar"])
 def test_the_level_of_a_live_bar_is_read(name):
     frame = bar_frame(name)
     assert banner_level(frame) == (True, 10)

@@ -52,6 +52,13 @@ BANNER_MIN_SCORE = 0.8
 # banners, 0.45 on "Hero Hall" and "Archer Tower" (their letters run on to the left).
 BANNER_LEFT_GAP = Region(-20, 3, 21, 21)
 BANNER_LEFT_MAX_SHARE = 0.1
+# On the menu (``outline=False``) the map left of the W may be cream itself: a pale wall
+# there, or the light passing over it (live 22.12., runs 91 and 95). So only a letter counts:
+# a cream component this tall whose rows lie within the text's (3..23 below the matched
+# corner, one row of play); the wall's went from 14 to 27, the light's off the strip's top.
+BANNER_LETTER_STRIP = Region(-30, -2, 30, 32)
+BANNER_LETTER_ROWS = (2, 24)
+BANNER_LETTER_MIN_H = 14
 ICON_MIN_SCORE = 0.85
 ICON_MAX_DIFF = 25.0
 # A gem counts from this correlation on, but only where its colours fit as well: random
@@ -253,8 +260,8 @@ def find_banner(
     frame: Frame, band: Region, *, outline: bool = True
 ) -> tuple[Verdict, Point | None]:
     """``wall_banner`` searched in ``band``, and the top-left corner of the matched
-    "Wall (Lev" in the frame (None when no banner is found). ``outline=False``: only
-    the pale fill of a word in front counts (``word_in_front``)."""
+    "Wall (Lev" in the frame (None when no banner is found). ``outline=False``: only a
+    cream letter in front of it counts (``letter_in_front``)."""
     crop = _text_mask(band.crop(frame))
     if not crop.any():
         return Verdict(False, "no wall banner", 0.0), None
@@ -264,7 +271,11 @@ def find_banner(
     if score < BANNER_MIN_SCORE:
         return Verdict(False, "no wall banner", score), None
     corner = Point(band.x + int(x), band.y + int(y))
-    if word_in_front(frame, corner, outline=outline):
+    if not outline:
+        if letter_in_front(frame, corner):
+            return Verdict(False, "a letter in front of the banner", score), None
+        return Verdict(True, "", score), corner
+    if word_in_front(frame, corner):
         return Verdict(False, "a word in front of the banner", score), None
     gap = BANNER_LEFT_GAP
     left = crop[y + gap.y : y + gap.y + gap.h, max(x + gap.x, 0) : x + gap.x + gap.w]
@@ -273,11 +284,26 @@ def find_banner(
     return Verdict(True, "", score), corner
 
 
-def word_in_front(frame: Frame, loc: Point, *, outline: bool = True) -> bool:
+def letter_in_front(frame: Frame, loc: Point) -> bool:
+    """Whether a cream component of a letter's height stands on the text's rows in front of
+    a banner match at ``loc``; a strip off the frame counts as one."""
+    strip = _at(loc, BANNER_LETTER_STRIP)
+    if clip(strip) != strip:
+        return True
+    mask = (_text_mask(strip.crop(frame)) > 0).astype(np.uint8)
+    count, _, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
+    for label in range(1, count):
+        height = int(stats[label, cv2.CC_STAT_HEIGHT])
+        top = int(stats[label, cv2.CC_STAT_TOP]) + BANNER_LETTER_STRIP.y
+        on_the_line = top >= BANNER_LETTER_ROWS[0] and top + height - 1 <= BANNER_LETTER_ROWS[1]
+        if height >= BANNER_LETTER_MIN_H and on_the_line:
+            return True
+    return False
+
+
+def word_in_front(frame: Frame, loc: Point) -> bool:
     """Whether the strip in front of a banner match at ``loc`` holds text (its pale yellow
-    fill or its dark outline); a strip off the frame counts as text. ``outline=False``:
-    the fill alone counts, as a dark map in front of "Wall" has up to 46 % outline-dark
-    pixels (captures/en/wall/walls, 21.12.) but no fill, a word ("Town") 43 % fill."""
+    fill or its dark outline); a strip off the frame counts as text."""
     front = _at(loc, BANNER_FRONT)
     if clip(front) != front:
         return True
@@ -285,9 +311,7 @@ def word_in_front(frame: Frame, loc: Point, *, outline: bool = True) -> bool:
     blue, green, red = pixels[:, :, 0], pixels[:, :, 1], pixels[:, :, 2]
     fill = (red >= 230) & (green >= 230) & (blue >= 140) & (blue <= 225)
     dark = pixels.max(axis=2) <= 50
-    if float(fill.mean()) >= MAX_FRONT_FILL:
-        return True
-    return outline and float(dark.mean()) >= MAX_FRONT_OUTLINE
+    return float(fill.mean()) >= MAX_FRONT_FILL or float(dark.mean()) >= MAX_FRONT_OUTLINE
 
 
 def wall_title(frame: Frame) -> bool:
