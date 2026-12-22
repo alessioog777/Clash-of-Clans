@@ -1,5 +1,15 @@
-"""Farming target selection for Clash of Clans (pure stdlib)."""
+"""Farming target selection and attack-side choice for Clash of Clans (pure stdlib)."""
 
+from coctarget.attack_side import (
+    DEFAULT_SIDE_CONFIG,
+    KNOWN_BUILDING_KINDS,
+    SIDES,
+    EnemyBuilding,
+    SideConfig,
+    SideDecision,
+    choose_attack_side,
+    load_buildings_json,
+)
 from coctarget.models import (
     DEFAULT_TARGET_CONFIG,
     Decision,
@@ -16,14 +26,22 @@ from coctarget.selector import (
 from coctarget.validation import validate_config, validate_own_state, validate_target
 
 __all__ = [
+    "DEFAULT_SIDE_CONFIG",
     "DEFAULT_TARGET_CONFIG",
+    "KNOWN_BUILDING_KINDS",
+    "SIDES",
     "Decision",
+    "EnemyBuilding",
     "OwnState",
+    "SideConfig",
+    "SideDecision",
     "TargetConfig",
     "TargetInfo",
+    "choose_attack_side",
     "decayed_percent",
     "decayed_threshold",
     "evaluate_target",
+    "load_buildings_json",
     "select_best_target",
     "validate_config",
     "validate_own_state",
