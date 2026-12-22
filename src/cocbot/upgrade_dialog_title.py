@@ -227,6 +227,11 @@ def read_title(frame: Frame) -> Title:
     return Title(scale, level, name_band, reason)
 
 
+def title_known(name_id: str) -> bool:
+    """Whether the title of ``name_id``'s dialog can be checked (its mask was cut)."""
+    return mask(f"title_{name_id}") is not None
+
+
 def name_score(title: Title, name_id: str) -> float:
     """How well the title's name is the name of ``name_id``; 0.0 when its mask is
     missing, when it is not where the name must end, or when letters lie left of it."""

@@ -57,6 +57,7 @@ from cocbot.geometry import Frame
 from cocbot.state import Screen
 from cocbot.supervisor import TickContext, format_event
 from cocbot.upgrade_danger import shared_danger
+from cocbot.upgrade_dialog_title import title_known
 from cocbot.upgrade_menu_caps import game_caps
 from cocbot.upgrade_menu_config import MenuConfig
 from cocbot.upgrade_menu_dump import MenuDump, menu_dump_for
@@ -281,11 +282,17 @@ def make_chooser(
     cfg: MenuConfig, wall_resources: tuple[str, ...] = ("gold",), wall_min_fill: float = 0.0
 ) -> UpgradeChooser:
     """The priority of ``cfg.priority_file``, checked against the game data; a wall is
-    paid from ``wall_resources`` at least ``wall_min_fill`` full."""
+    paid from ``wall_resources`` at least ``wall_min_fill`` full. A building or hero whose
+    dialog title was never cut (the Archer Queen's) is not chosen."""
     caps = game_caps()
     table = load_priority(cfg.priority_file, caps)
     return PriorityChooser(
-        table, cfg, caps, wall_resources=wall_resources, wall_min_fill=wall_min_fill
+        table,
+        cfg,
+        caps,
+        wall_resources=wall_resources,
+        wall_min_fill=wall_min_fill,
+        dialog_known=title_known,
     )
 
 

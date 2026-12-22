@@ -10,6 +10,12 @@ the "New" row (Archer Tower x 4, the header, Minion Prince) now carry a shorter 
 ``captures/en/more/20261222-080731-591_newrow.png`` and ``...080807-909_at2.png`` (the
 same list after a purchase, the "New" row at 378..435). Checked by eye: no player name
 in either.
+
+The reader now reads the queen's row and the Crafting Station with its subtitle line as
+plain rows (``test_upgrade_menu_rows_live``); then a fixed path keeps off the "New" row
+on ``menu_newrow_0``. To keep the free span tested on the list as it was read live, the
+name of that Crafting Station is painted over with its row's brown (``as_read_live``):
+the row is unknown again, as it was in run 75.
 """
 
 from dataclasses import dataclass, field
@@ -18,6 +24,7 @@ import frames
 import menu_frames as mf
 import menu_game as mg
 import menu_rig as rig
+import numpy as np
 import pytest
 from test_upgrade_menu_busy import moved_up
 from test_upgrade_menu_flow import flow, menu_config, swipes
@@ -39,9 +46,29 @@ from cocbot.upgrade_menu_swipe import (
 from cocbot.upgrade_menu_vision import MenuRow, read_page
 
 FRAMES = ("menu_newrow_0", "menu_newrow_1")
+# The Crafting Station with a subtitle line on menu_newrow_0 (its whole row; on _1 it is
+# cut by the list's lower edge).
+CRAFTING_ROW = {"menu_newrow_0": (556, 613)}
 NEW_AT = {"menu_newrow_0": (333, 390), "menu_newrow_1": (378, 435)}
 # The free span of each page: Archer Tower top .. Minion Prince bottom.
 SPAN = {"menu_newrow_0": (399, 547), "menu_newrow_1": (443, 592)}
+
+
+def as_read_live(name: str, frame: Frame) -> Frame:
+    """``frame`` with the name of the Crafting Station row painted over (see above)."""
+    if name in CRAFTING_ROW:
+        top = CRAFTING_ROW[name][0]
+        line = frame[top + 3 : top + 30]
+        line[:, 866:1100] = np.median(line[:, 1040:1100].reshape(-1, 3), axis=0)
+    return frame
+
+
+def panel(name: str) -> Frame:
+    return as_read_live(name, rig.panel(name))
+
+
+def menu_frame(name: str) -> Frame:
+    return as_read_live(name, mf.menu_frame(name))
 
 
 def rows_of(frame: Frame) -> list[MenuRow]:
@@ -57,7 +84,7 @@ def crosses(start: Point, end: Point, row: MenuRow) -> bool:
 
 @pytest.mark.parametrize("name", FRAMES)
 def test_every_fixed_path_is_refused_and_the_free_span_keeps_off_the_new_row(name):
-    rows = rows_of(rig.panel(name))
+    rows = rows_of(panel(name))
     new = [row for row in rows if row.kind is RowKind.NEW]
     assert [(row.name_id, row.top, row.bottom) for row in new] == [
         ("squad_barracks", *NEW_AT[name])
@@ -79,7 +106,7 @@ def test_every_fixed_path_is_refused_and_the_free_span_keeps_off_the_new_row(nam
 
 @pytest.mark.parametrize("name", FRAMES)
 def test_the_page_is_swiped_on_the_free_span_both_ways(name):
-    t, device = tapper([mf.menu_frame(name)])
+    t, device = tapper([menu_frame(name)])
     assert t.page(forward=True).sent and t.page(forward=False).sent
     low, high = SPAN[name]
     assert sent(device) == [
@@ -92,7 +119,7 @@ def test_the_page_is_swiped_on_the_free_span_both_ways(name):
 def test_the_listing_moves_past_the_new_row(name):
     # Moved up by the free span's length (black below) the pages share their rows from the
     # queen down: the union moved, the "New" row and the rows after it are listed once.
-    frame = rig.panel(name)
+    frame = panel(name)
     path = free_path(rows_of(frame), forward=True)
     moved = moved_up(frame, path[0].y - path[1].y)
     listing = union_pages([rows_of(frame), rows_of(moved)])
@@ -111,7 +138,7 @@ def test_the_listing_moves_past_the_new_row(name):
 def test_no_free_span_long_enough_keeps_the_refusal():
     # The Minion Prince blanked out: the plain rows below the "New" row span only the
     # Archer Tower and the header (399..488, under SWIPE_SPAN_MIN): nothing is sent.
-    frame = mf.menu_frame(FRAMES[0])
+    frame = menu_frame(FRAMES[0])
     frame[489:549, PANEL.x :] = 0
     rows = rows_of(frame)
     assert free_path(rows, forward=True) is None and free_path(rows, forward=False) is None
@@ -125,9 +152,9 @@ def test_no_free_span_long_enough_keeps_the_refusal():
 
 def test_a_free_span_is_checked_again_on_frame_b():
     # Frame B shows the free span gone (the Minion Prince blanked): withheld, nothing sent.
-    second = mf.menu_frame(FRAMES[0])
+    second = menu_frame(FRAMES[0])
     second[489:549, PANEL.x :] = 0
-    t, device = tapper([mf.menu_frame(FRAMES[0]), second])
+    t, device = tapper([menu_frame(FRAMES[0]), second])
     outcome = t.page(forward=True)
     assert not outcome.sent and outcome.withheld
     assert sent(device) == []
@@ -161,7 +188,7 @@ class ScrollGame(mg.MenuGame):
 
 
 def test_the_flow_reads_past_the_new_row(window_config, caplog):
-    first = rig.panel(FRAMES[0])
+    first = panel(FRAMES[0])
     low, high = SPAN[FRAMES[0]]
     game = ScrollGame(shown=[first, moved_up(first, high - low)])
     with caplog.at_level("INFO", logger="cocbot.upgrade"):

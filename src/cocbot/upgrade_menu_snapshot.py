@@ -38,6 +38,9 @@ RESOURCES = {
 TOWN_HALL_NAME = "Town Hall"
 # The discount of a running event: every priced row carries the green sale tag.
 EVENT_DISCOUNT = 0.5
+# A module of the Crafting Station (its plain rows, the module on a subtitle line) is not
+# on sale: live 22.12. its rows had no tag while every other priced row had one.
+NEVER_ON_SALE = "crafting_station"
 
 
 @dataclass(frozen=True)
@@ -107,11 +110,16 @@ def plan_row(row: ReadRow) -> MenuRow:
 
 def event_discount(rows: tuple[ReadRow, ...]) -> float | None:
     """EVENT_DISCOUNT when every priced row has the sale tag, 0.0 when none has, None
-    when they disagree (or no row has a price)."""
+    when they disagree (or no row has a price). An untagged module row of the Crafting
+    Station (NEVER_ON_SALE) says nothing about the event; an unread row still counts."""
     tags = {
         row.sale
         for row in rows
-        if row.price is not None and row.resource in (Resource.COIN, Resource.ELIXIR, Resource.DARK)
+        if row.price is not None
+        and row.resource in (Resource.COIN, Resource.ELIXIR, Resource.DARK)
+        and not (
+            row.kind is RowKind.BUILDING and row.name_id == NEVER_ON_SALE and row.sale is False
+        )
     }
     if tags == {True}:
         return EVENT_DISCOUNT
