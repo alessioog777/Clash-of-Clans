@@ -6,6 +6,10 @@ captures of 21.12. (``captures/en/more``): ``panel_m01_builders`` (the builders 
 Lightning Spell suggested, Witch, Lava Hound, Earthquake Spell, Golem, Hog Rider, Minion
 below "Other upgrades", Bat Spell cut) and ``panel_m03_forge`` (hero equipment). Checked
 by eye: unit, building and equipment names only, no player or clan name.
+``panel_m04_lab_busy`` is the same strip of the live capture of 22.12.
+(``captures/en/lab/20261222-024036-427_labtab.png``): the lab tab with the lab busy, its
+counter "0/1", "Lightning Spell 3d 21h" in progress on top, Bowler and Invisibility Spell
+suggested, Witch .. Minion below (checked by eye: no player or clan name).
 
 ``ResearchGame`` serves the frame of the state the game would be in:
 
@@ -13,7 +17,8 @@ by eye: unit, building and equipment names only, no player or clan name.
 - menu: the panel of the tab shown (``tab``: builders, lab, forge; ``opens_on`` is the
   tab the menu opens on) with the HUD counters left of it; the lab's list is one page
   (a swipe does not move it); ``busy`` writes the builders tab's "0/5" over the lab's
-  counter (a lab with no free slot);
+  counter (a lab with no free slot); ``real_busy`` shows the live busy lab: its lab tab
+  is ``panel_m04_lab_busy``, the other tabs carry its real "0/1";
 - next: after the tap on a lab row's name, ``after_entry`` says what shows: a screen
   never seen (``unknown``, for good), the lab tab as before (``nothing``), the research
   dialog asking "Upgrade Lightning Spell to Level 9?" (``dialog``: r02's title and lower
@@ -44,7 +49,12 @@ from cocbot.upgrade_menu_layout import PANEL
 from cocbot.upgrade_menu_points import MENU_X_POINT, OPEN_POINT
 from cocbot.upgrade_menu_tap import SWIPES
 
-PANELS = {"builders": "panel_m01_builders", "lab": "panel_m02_lab", "forge": "panel_m03_forge"}
+PANELS = {
+    "builders": "panel_m01_builders",
+    "lab": "panel_m02_lab",
+    "forge": "panel_m03_forge",
+    "lab_busy": "panel_m04_lab_busy",
+}
 # The forge tab's face: never tapped.
 FORGE_POINT = Point(1052, 700)
 # The builders tab's counter and the lab tab's (``research_layout.LAB_COUNTER``).
@@ -84,6 +94,12 @@ def busy_lab(frame: Frame) -> Frame:
     return frame
 
 
+def real_busy_lab(frame: Frame) -> Frame:
+    """``frame`` with the live busy lab's real "0/1" (``panel_m04_lab_busy``) on its tab."""
+    frame[LAB_COUNTER] = panel("lab_busy")[LAB_COUNTER]
+    return frame
+
+
 @dataclass
 class ResearchGame:
     gold: int = mg.GOLD
@@ -93,6 +109,7 @@ class ResearchGame:
     tab: str = "builders"
     opens_on: str = "builders"
     busy: bool = False
+    real_busy: bool = False
     after_entry: str = "unknown"
     on_confirm: str = "pay"
     mismatch: bool = False
@@ -108,10 +125,13 @@ class ResearchGame:
             frame = ur.home(gold=None)
             frames.put(frame, frames.data("menu/face_c1_village.png"), mf.FACE_AT)
         elif self.state == "menu":
-            frame = panel(self.tab)
+            real_lab = self.real_busy and self.tab == "lab"
+            frame = panel("lab_busy" if real_lab else self.tab)
             frames.put(frame, frames.data("menu/hud_c1.png"), mf.HUD_AT)
             if self.busy:
                 busy_lab(frame)
+            elif self.real_busy and not real_lab:
+                real_busy_lab(frame)
         elif self.state == "dialog":
             frame = dialog(self.dialog, mismatch=self.mismatch)
         else:  # "next": a screen never seen

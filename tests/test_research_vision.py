@@ -106,3 +106,40 @@ def test_only_the_captured_units_have_masks():
         "minion",
         "witch",
     )
+
+
+# The live busy lab of 22.12. (``panel_m04_lab_busy``): every box top to bottom. The
+# research in progress (Lightning Spell, 3d 21h) is no unit row; the Invisibility Spell
+# has no name mask yet (badge 2, 2 500 000 elixir); the Minion is cut at the bottom.
+BUSY_PAGE = [
+    CUT,
+    (None, None, None, "unknown"),
+    HEADER,
+    ("bowler", 4, 31_250, "dark"),
+    (None, 2, 2_500_000, "elixir"),
+    HEADER,
+    ("witch", 5, 31_250, "dark"),
+    ("lava_hound", 4, 21_250, "dark"),
+    ("earthquake_spell", 5, 21_000, "dark"),
+    ("golem", 7, 19_250, "dark"),
+    ("hog_rider", 7, 17_500, "dark"),
+    CUT,
+]
+
+
+def test_the_live_busy_lab_reads_0_of_1_and_its_rows():
+    frame = rg.panel("lab_busy")
+    assert shown_tab(frame) == LAB and is_research_tab(frame)
+    assert read_lab(frame) == (0, 1)
+    assert read_lab(rg.real_busy_lab(rg.panel("builders"))) == (0, 1)
+    page = read_research_page(frame)
+    assert page is not None and page.lab == (0, 1)
+    assert [_as_expected(row) for row in page.rows] == BUSY_PAGE
+    running = page.rows[1]
+    assert running.in_progress and running.kind is RowKind.UNKNOWN
+    assert running.reason == "in progress" and running.name_id is None
+    assert page.rows[4].kind is RowKind.UNKNOWN and page.rows[4].name_id is None
+    assert page.sections[3:5] == (SUGGESTED, SUGGESTED) and set(page.sections[6:]) == {OTHER}
+    plain = [row for row in page.rows if row.kind is RowKind.BUILDING]
+    assert len(plain) == 6
+    assert all(row.busy is False and not row.has_gem and row.count == 1 for row in plain)

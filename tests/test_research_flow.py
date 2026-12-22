@@ -195,3 +195,28 @@ def test_a_menu_that_opens_on_the_lab_needs_no_tab_tap(window_config):
     assert result.status is UpgradeStatus.DRY_RUN
     assert game.taps[:2] == [OPEN_POINT, LIGHTNING_ENTRY]
     assert "lab_tab" not in result.taps
+
+
+# -- the live busy lab (22.12., "0/1") ----------------------------------------------------
+
+
+def test_the_live_busy_lab_on_the_builders_tab_taps_no_tab_and_no_row(window_config):
+    game = rg.ResearchGame(real_busy=True)
+    result = call(window_config, game, cfg=replace(CFG, dry_run=False)).run()
+    assert result.status is UpgradeStatus.SKIPPED and result.lab_busy
+    assert result.lab == (0, 1) and result.reason == "lab_busy: the lab reads 0/1"
+    assert game.taps == [OPEN_POINT, MENU_X] and game.state == "home"
+    assert result.item is None and game.entered is None and game.elixir == mg.ELIXIR
+    never_sent(game)
+
+
+def test_the_live_busy_lab_shown_at_once_goes_home_without_a_row_tap(window_config):
+    game = rg.ResearchGame(real_busy=True, opens_on="lab")
+    result = call(window_config, game, cfg=replace(CFG, dry_run=False)).run()
+    assert result.status is UpgradeStatus.SKIPPED and result.lab_busy
+    assert result.lab == (0, 1)
+    # Home through the builders tab and the menu's X: never a row, a swipe or a confirm.
+    assert game.taps == [OPEN_POINT, BUILDERS_TAB_POINT, MENU_X] and game.state == "home"
+    assert all(action[0] != "swipe" for action in game.actions)
+    assert game.entered is None and game.elixir == mg.ELIXIR and game.gems == 0
+    never_sent(game)

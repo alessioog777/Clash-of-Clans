@@ -28,7 +28,8 @@ TAB_SLACK = 12
 # The forge (hero equipment) and the locked tab right of it: never tapped.
 FORGE_AND_LOCKED = Region(1003, LIST_BOTTOM, 1200 - 1003, 750 - LIST_BOTTOM)
 
-# The lab's counter "F/T" on its tab (m01, m02: "1/1" = the lab is free; "0/1" busy): the
+# The lab's counter "F/T" on its tab (m01, m02: "1/1" = the lab is free; "0/1" busy, read
+# on the live capture of 22.12. ``captures/en/lab/20261222-024036-427_labtab.png``): the
 # builders tab's box (``BUILDERS_TAB``) one tab further right, at the same scale.
 LAB_COUNTER = Region(930, 702, 52, 30)
 LAB_COUNTER_SCALE = 1.1
