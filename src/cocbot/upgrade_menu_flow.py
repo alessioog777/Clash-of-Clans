@@ -64,9 +64,10 @@ OPEN_S = 5.0
 # Pause after a swipe before the page is read (also the limiter's interval).
 PAGE_SETTLE_S = KEY_INTERVAL_S
 # Pages read to find the end of the list (the first one included): the 27 rows of live
-# 22.12. take six, and two more prove their end (``END_STILLS``); two are spare for a list
-# with shorter swipes. As many pages at most are looked at on the way back.
-PAGE_BUDGET = 10
+# 22.12. take six, and two more prove their end (``END_STILLS``). Live the game swallows
+# swipes: three calls read their end on page 10 of 10, the fourth ended before it (run 93).
+# As many pages at most are looked at on the way back.
+PAGE_BUDGET = 14
 # The wait before a swipe back that left the list where it was is sent once more (live
 # 21.12., run 54: it panned the village behind the panel instead; no cause was found).
 BACK_RETRY_S = 2.0

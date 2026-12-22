@@ -334,6 +334,16 @@ def test_a_swallowed_swipe_at_the_town_hall_still_buys_a_wall(window_config, shi
     assert (game.paid, game.strays) == ([long.PRICE], [])
 
 
+def test_three_swallowed_swipes_on_the_way_down_still_reach_the_end(window_config):
+    # Live 22.12., run 93: ten pages were read and the end was not proven yet.
+    first, second, third = long.LONG[:3]
+    pages = (first, first, second, second, third, third, *long.LONG[3:7])
+    game = long.LongGame(pages=pages)
+    result = live_call(window_config, game, walls=1).run()
+    assert (result.status, result.complete, result.walls) == (UpgradeStatus.DONE, True, 1)
+    assert result.taps.count("menu_page") > 9 and game.strays == []
+
+
 class Pick:
     """Chooses the idle row ``item``."""
 

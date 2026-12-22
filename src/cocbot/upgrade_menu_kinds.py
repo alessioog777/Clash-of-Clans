@@ -69,9 +69,9 @@ MENU_SCREENS = frozenset({Screen.BUILDER_MENU, Screen.UPGRADE_DIALOG, Screen.TH_
 # Inputs of each kind one call may send, and of all kinds together. Code, not config.
 MENU_BUDGETS: Mapping[str, int] = {
     "menu_open": 1,
-    # Ten pages (``upgrade_menu_flow.PAGE_BUDGET``) are nine swipes down, and the chosen row
-    # may lie on the first of them: nine back. (Live 22.12.: seven down, five back.)
-    "menu_page": 18,
+    # 14 pages (``upgrade_menu_flow.PAGE_BUDGET``) are 13 swipes down, and the chosen row
+    # may lie on the first of them: 13 back. (Live 22.12.: nine down.)
+    "menu_page": 26,
     "menu_entry": 1,
     "menu_x": 1,
     "confirm": 1,
@@ -85,8 +85,8 @@ MENU_BUDGETS: Mapping[str, int] = {
     "ring_use": 1,
 }
 # The open, every swipe, the longest wall round (the entry and a ring's three: wall_ring,
-# ring_confirm, ring_use) and one X to close what is left: 1 + 18 + 4 + 1.
-MENU_MAX_INPUTS = 24
+# ring_confirm, ring_use) and one X to close what is left: 1 + 26 + 4 + 1.
+MENU_MAX_INPUTS = 32
 # The kinds of one wall bought (or one ring used) in a call: each further wall round
 # (``MenuTapper.next_round``) has them again, and WALL_ROUND_INPUTS more inputs.
 WALL_ROUND_KINDS = ("menu_entry", "wall_bar", "confirm", "wall_ring", "ring_confirm", "ring_use")
