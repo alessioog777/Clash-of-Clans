@@ -35,6 +35,8 @@ from cocbot.items_cli import add_parsers as add_items_parsers
 from cocbot.items_cli import add_run_flag as add_items_flag
 from cocbot.items_cli import cmd_items, items_for_run, items_village_wrap
 from cocbot.lock import InputLock
+from cocbot.obstacles_cli import add_parsers as add_obstacles_parsers
+from cocbot.obstacles_cli import cmd_obstacles, obstacles_village_wrap
 from cocbot.proc import Runner, run_command
 from cocbot.research_cli import add_parsers as add_research_parsers
 from cocbot.research_cli import add_run_flag as add_research_flag
@@ -173,6 +175,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_army_parser(commands)
     add_research_parsers(commands)
     add_equipment_parser(commands)
+    add_obstacles_parsers(commands)
     return parser
 
 
@@ -234,7 +237,7 @@ def _cmd_run(
         # The builder menu or research is on: a menu, placement or popup left open is closed.
         extra["closers"] = StrayCloser(classifier, clock).handlers()
     add_to_run(config, classifier, extra, sleep, clock)  # [equipment] enabled: after them
-    farm = wrapped
+    farm = obstacles_village_wrap(args, config, classifier, wrapped, sleep, clock)
     registry = build_registry(config, classifier, sleep=sleep, farm=farm, **extra)
     session = session_factory()
     if args.dry_run:
@@ -440,25 +443,22 @@ def _dispatch(
             return cmd_attack(
                 args, config, classifier, lambda: session_factory().connect(), sleep, clock
             )
-    if command == "upgrade":
-        connect = lambda: session_factory().connect()  # noqa: E731
-        return cmd_upgrade(args, config, _build_classifier(config), connect, locked, sleep, clock)
-    if command in ("items", "equipment"):
-        connect = lambda: session_factory().connect()  # noqa: E731
-        cmd = cmd_items if command == "items" else cmd_equipment
-        return cmd(args, config, _build_classifier(config), connect, locked, sleep, clock)
-    if command == "apprentice":
-        connect = lambda: session_factory().connect()  # noqa: E731
+    connect = lambda: session_factory().connect()  # noqa: E731
+    routines = {
+        "upgrade": cmd_upgrade,
+        "items": cmd_items,
+        "equipment": cmd_equipment,
+        "apprentice": cmd_apprentice,
+        "research": cmd_research,
+        "obstacles": cmd_obstacles,
+    }
+    if command in routines:
         classifier = _build_classifier(config)
-        return cmd_apprentice(args, config, classifier, connect, locked, sleep, clock)
+        return routines[command](args, config, classifier, connect, locked, sleep, clock)
     if command == "army":
-        connect = lambda: session_factory().connect()  # noqa: E731
         frame = lambda: _frame_for(args, config, session_factory)  # noqa: E731
         classifier = _build_classifier(config)
         return cmd_army(args, config, classifier, frame, connect, locked, sleep, clock)
-    if command == "research":
-        connect = lambda: session_factory().connect()  # noqa: E731
-        return cmd_research(args, config, _build_classifier(config), connect, locked, sleep, clock)
     raise InputError(f"unknown command: {command}")
 
 
