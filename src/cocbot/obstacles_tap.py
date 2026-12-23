@@ -3,8 +3,9 @@
 Three kinds of tap, each with its own rule for the point and its own budget per call:
 
 * ``obstacle``: a point of the village map (``map_point_problem``: inside the collect safe
-  region, off every HUD part). The place of a selection's bar and banner is allowed: the
-  routine has just seen, twice, that nothing is selected;
+  region or in ``TOP_STRIP`` above it, off every HUD part). The place of a
+  selection's bar and banner is allowed: the routine has just seen, twice, that nothing is
+  selected;
 * ``remove``: inside the bar row, inside the body of the "Remove" button just read, at
   least ``BLUE_GAP`` pixels off every blue body ("Move" spends a Shovel), off the
   forbidden areas; at most one per selected obstacle;
@@ -24,7 +25,7 @@ from cocbot.geometry import Point, Region
 from cocbot.handlers import TapLimiter
 from cocbot.obstacles_bar import BODY, TAP, ObstacleBar
 from cocbot.supervisor import format_event
-from cocbot.upgrade_layout import BAR_ROW, check_point, map_point_problem
+from cocbot.upgrade_layout import BAR_ROW, TOP_STRIP, check_point, map_point_problem
 
 log = logging.getLogger("cocbot.obstacles")
 
@@ -48,6 +49,14 @@ class DryStop(Exception):
 
 def _inside(point: Point, region: Region) -> bool:
     return region.x <= point.x < region.x + region.w and region.y <= point.y < region.y + region.h
+
+
+def obstacle_point_problem(point: Point, safe: Region, exclusions: Sequence[Region]) -> str:
+    """Why an obstacle recognised at ``point`` must not be tapped ("" when it may), with
+    nothing selected."""
+    if _inside(point, TOP_STRIP) and not any(_inside(point, box) for box in exclusions):
+        safe = TOP_STRIP
+    return map_point_problem(point, safe, exclusions, nothing_selected=True)
 
 
 def remove_problem(bar: ObstacleBar) -> str:
@@ -102,7 +111,9 @@ class ObstacleTapper:
 
     def map_problem(self, point: Point, kind: str = "obstacle") -> str:
         safe, exclusions = self._collect.safe_region, self._collect.exclusions
-        return map_point_problem(point, safe, exclusions, nothing_selected=kind == "obstacle")
+        if kind == "obstacle":
+            return obstacle_point_problem(point, safe, exclusions)
+        return map_point_problem(point, safe, exclusions)
 
     def pause(self, kind: str) -> None:
         """Wait until a tap of ``kind`` may be sent again (before the look it relies on)."""

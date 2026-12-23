@@ -513,15 +513,18 @@ it is on when `[obstacles] enabled` (`config/obstacles.toml`, overridable in
 else, only in a tick in which nothing else sent input, with a free builder, at most
 `max_per_call` obstacles every `interval_s` and `max_per_day` in 24 hours.
 
-- Finding: templates of seven shapes in two looks (plain, snow) at the scale of the view
-  (`obstacles_vision`). Obstacles under the bar and banner of a selection or outside the
-  safe region are counted (`blocked` in `obstacles_found`) but not tapped yet.
+- Finding: templates of seven shapes in two looks (plain, snow), the gem box, the large
+  snow tree and the event's Clashmas tree, at the scale of the view (`obstacles_vision`), also
+  in the strip above the map between the name and the counters. Obstacles outside the
+  safe region and that strip are counted (`blocked` in `obstacles_found`) but not tapped yet.
 - The bar must show, on two looks in a row and once more right before the tap: one beige
   "Remove", no other button but "Move", the coin or the drop, no gem, a white price read
   at or below `max_price` and below the storage minus its reserve, and a title known for the
-  shape. So far "Bush" and "Mushroom" are known: trunks, logs and trees are looked at once
-  a day and kind (the crop of their bar goes to `captures/unknown/`) and left alone until
-  their title is cut into `assets/templates/obstacles/` and entered in `obstacles_bar`.
+  shape (Bush, Mushroom, Trunk, Tree, Gem Box, 2026 Clashmas Tree). The crop of a bar with
+  another title goes to `captures/unknown/`.
+- `remove_event_trees = false` (default): a "2026 Clashmas Tree" is recognised and counted
+  (`kept` in `obstacles_found`) but never tapped, because it does not come back. `true`
+  removes them too, for up to 25 000 gold each whatever `max_price` says.
 - Afterwards the bar must be gone and the storage lower by exactly the price; then the call
   waits up to `verify_s` for the builder. Anything else is `unverified` and ends the
   routine for the run, as do fewer gems or a selection that stays.

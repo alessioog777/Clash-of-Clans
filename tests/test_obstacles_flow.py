@@ -77,6 +77,30 @@ def test_trunks_firs_and_trees_are_removed_too():
     assert game.elixir == 6_500_000 - 10_500 and game.obstacles == {}
 
 
+def test_the_gem_box_and_the_large_snow_tree_are_removed():
+    game = ObstacleGame({A: ("new_gem_box", "bar_gem_box"), B: ("new_tree", "bar_big_tree")})
+    result = game.flow().run(3)
+    assert result.status is S.REMOVED
+    assert sorted((i.kind, i.price) for i in result.removed) == [
+        ("gem_box", 1000),
+        ("tree", 10_000),
+    ]
+    assert game.elixir == 6_500_000 - 11_000
+
+
+def test_an_event_tree_gets_no_tap_unless_asked_for():
+    game = ObstacleGame({A: ("new_clashmas_tree", "bar_clashmas_tree")})
+    assert game.flow().run(3).status is S.NOTHING
+    # A high price limit alone does not touch it.
+    assert game.flow(config(max_price=100_000)).run(3).status is S.NOTHING
+    assert game.taps == []
+    result = game.flow(config(remove_event_trees=True)).run(3)
+    assert [(i.kind, i.price, i.resource) for i in result.removed] == [
+        ("clashmas_tree", 25_000, "gold")
+    ]
+    assert (game.gold, game.elixir) == (5_000_000 - 25_000, 6_500_000)
+
+
 def test_the_limit_ends_the_call():
     game = ObstacleGame({A: BUSH, B: BUSH, C: BUSH})
     result = game.flow().run(1)
