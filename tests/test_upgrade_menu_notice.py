@@ -8,6 +8,7 @@ import menu_long_game as long
 import pytest
 from test_upgrade_menu_long import live_call
 
+from cocbot.geometry import Point
 from cocbot.upgrade_result import UpgradeStatus
 
 
