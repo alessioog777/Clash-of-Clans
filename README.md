@@ -200,7 +200,7 @@ not loaded (the dome is open) or its air defenses are weak (at most early town h
 when its town hall is not recognised (only 11 and 12 are known), else **middle**. A village on another scenery is middle too. In 49 attacks of one town hall 12 account with dragons, good ones gave three
 stars 13 of 17 times, middle ones 5 of 16 and bad ones never (0 of 16); the rule was chosen
 on the same attacks, so expect less. The first `good_first` villages of a search are
-attacked only when good, then also when middle; a bad one only as the last village. The log
+attacked only when good, then also when middle; a bad one never: when only bad ones are left the search ends at home. The log
 line `scout_strength` says what was seen. "shadow" only logs it. The looks are cut by
 `scripts/build_enemy_strength.py`.
 
@@ -355,8 +355,8 @@ shows fewer than `farm.min_troops` troop units (spells, heroes and siege machine
 counted) is ended before anything is deployed, which is free (the search fee is spent);
 that attack counts as `skipped` and farming goes on after the next interval.
 
-A search that accepts no village (`no_target`) also waits for the next interval; three in
-a row stop farming. Any other outcome (`aborted`, `dry_run`, an error,
+A search that accepts no village (`no_target`) also waits for the next interval; from
+three in a row on farming waits an hour after each (`farm_no_target_wait`). Any other outcome (`aborted`, `dry_run`, an error,
 Ctrl+C) stops farming for the rest of the run (`event=farm_stopped ...`); the village
 chores and the watchdog go on. After every attack a fresh frame must show the village,
 else farming stops as well and the supervisor treats the screen as on any other tick. The
