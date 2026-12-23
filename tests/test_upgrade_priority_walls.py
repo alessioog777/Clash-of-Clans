@@ -179,6 +179,8 @@ def test_a_wall_row_that_is_not_read_keeps_the_builder_too(unread):
         {"busy": True, "price": None},
         {"locked": True, "target_level": None},
         {"target_level": 14, "price": None},
+        {"target_level": 14, "price": 123},
+        {"target_level": None, "price": 9_999_999},
     ],
 )
 def test_a_wall_row_that_can_not_be_bought_never_holds_the_builder(ruled_out):

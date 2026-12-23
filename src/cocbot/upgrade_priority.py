@@ -295,13 +295,14 @@ class PriorityChooser:
         if None not in (row.price, row.resource, row.target_level, row.busy, row.locked):
             return False
         item = self._caps.resolve(row.name)
-        if item is None or row.target_level is None:
-            return item is not None
-        cost = self._caps.cost(item, row.target_level)
         try:
-            return cost is not None and cost[0] <= wall_cost_cap(snapshot.town_hall_level)
+            allowed = wall_cost_cap(snapshot.town_hall_level)
         except UpgradeConfigError:
             return False
+        if item is None or row.target_level is None:
+            return item is not None and (row.price is None or row.price <= allowed)
+        cost = self._caps.cost(item, row.target_level)
+        return cost is not None and cost[0] <= allowed
 
     def _group_of(self, row: MenuRow, position: int) -> str:
         if position == FREE_RANK:
@@ -400,20 +401,19 @@ class PriorityChooser:
         if row.target_level is None:
             return "no_level"
         cost = self._caps.cost(item, row.target_level)
+        try:
+            allowed = wall_cost_cap(snapshot.town_hall_level)
+        except UpgradeConfigError:
+            return "town_hall_unset"
+        # Before the price: a level that cannot be bought stays so whatever price was read.
+        if cost is not None and cost[0] > allowed:
+            return "wall_over_town_hall"
         # The game data's own resource (gold): the row may show the drop instead.
         paid_with = cost[1] if cost is not None else row.resource
         why = price_problem(
             self._caps, item, row.target_level, row.price, paid_with, snapshot.event_discount
         )
-        if why:
-            return why
-        try:
-            allowed = wall_cost_cap(snapshot.town_hall_level)
-        except UpgradeConfigError:
-            return "town_hall_unset"
-        if cost is None or cost[0] > allowed:
-            return "wall_over_town_hall"
-        return ""
+        return why or ("wall_over_town_hall" if cost is None else "")
 
     def _payer(
         self, price: int, snapshot: MenuSnapshot, min_fill: float, only: str | None = None
