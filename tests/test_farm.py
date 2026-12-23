@@ -387,18 +387,21 @@ def test_an_attack_that_is_not_done_stops_farming(farm_logs, result):
     assert len(h.village_calls) == 4
 
 
-def test_no_target_waits_and_three_in_a_row_stop_farming(farm_logs):
+def test_no_target_waits_and_from_three_in_a_row_on_for_an_hour(farm_logs):
     none = AttackResult(AttackStatus.NO_TARGET, "no village was accepted", home=True)
     done = AttackResult(AttackStatus.DONE, home=True)
     cfg = farm_cfg(min_interval_s=0, max_attacks_per_hour=60)
-    h = Harness(cfg, Attacks(none, none, done, none, none, none, done))
+    h = Harness(cfg, Attacks(none, none, done, none, none, none, none, done))
     for now in range(100, 140, 2):
         h.tick(float(now))
-    # A done attack between them starts the count again: 2 + 3 searches, then the stop.
-    assert h.attacked == 6
-    assert h.farm.stopped == "3 searches in a row accepted no village"
-    (stopped,) = messages(farm_logs, "farm_stopped")
-    assert "no more attacks in this run" in stopped
+    # A done attack between them starts the count again: 2 + 3 searches, then the wait.
+    assert h.attacked == 6 and h.farm.stopped is None
+    for now in range(3600, 3800, 2):
+        h.tick(float(now))
+    assert h.attacked == 7
+    h.tick(9000.0)
+    assert h.attacked == 8 and h.farm.no_targets == 0 and h.farm.stopped is None
+    assert len(messages(farm_logs, "farm_no_target_wait")) == 2
 
 
 def test_a_skipped_attack_does_not_stop_farming():

@@ -7,8 +7,10 @@ loot is skipped without a closer look. The others are zoomed out and judged
 * a GOOD one is attacked;
 * a MIDDLE one only when ``good_first`` villages were seen without a good one, or at once
   when it offers ``rich_loot``;
-* a BAD one, or a MIDDLE one before that, only when the search cannot go on (``last_resort``:
-  no "next" is left or it is too late for one): better than no attack at all.
+* a MIDDLE one before that only when the search cannot go on (``last_resort``: no "next" is
+  left or it is too late for one);
+* a BAD one never in mode "use" (0 of 16 gave three stars): the search then ends without an
+  attack.
 
 Skipping costs the search fee, nothing else. A judgement that fails or takes longer than
 ``JUDGE_LIMIT_S`` makes a village MIDDLE: the countdown of a village is 30 s, and "next" is
@@ -83,14 +85,17 @@ class Choice:
         # Told of an accepted village only: the time for "next" is not spent on it.
         self._gaps = gaps
         self.seen = 0
+        self._bad = False
 
     def __call__(self, loot: Loot) -> bool:
         self.seen += 1
+        self._bad = False
         if not enough_loot(loot, self._min_loot):
             return False
         frame = self._view()
         found = None if frame is None else self._judge(frame)
         strength = Strength.MIDDLE if found is None else found.strength
+        self._bad = strength is Strength.BAD
         fits = self._fits(strength, loot)
         log.info(
             format_event(
@@ -112,7 +117,7 @@ class Choice:
 
     def last_resort(self, loot: Loot) -> bool:
         """Whether a skipped village is attacked after all when no other one can follow."""
-        return enough_loot(loot, self._min_loot)
+        return enough_loot(loot, self._min_loot) and not self._bad
 
     def _fits(self, strength: Strength, loot: Loot) -> bool:
         if strength is Strength.GOOD:
