@@ -77,6 +77,30 @@ def test_trunks_firs_and_trees_are_removed_too():
     assert game.elixir == 6_500_000 - 10_500 and game.obstacles == {}
 
 
+def test_the_gem_box_and_the_large_snow_tree_are_removed():
+    game = ObstacleGame({A: ("new_gem_box", "bar_gem_box"), B: ("new_tree", "bar_big_tree")})
+    result = game.flow().run(3)
+    assert result.status is S.REMOVED
+    assert sorted((i.kind, i.price) for i in result.removed) == [
+        ("gem_box", 1000),
+        ("tree", 10_000),
+    ]
+    assert game.elixir == 6_500_000 - 11_000
+
+
+def test_an_event_tree_gets_no_tap_unless_asked_for():
+    game = ObstacleGame({A: ("new_clashmas_tree", "bar_clashmas_tree")})
+    assert game.flow().run(3).status is S.NOTHING
+    # A high price limit alone does not touch it.
+    assert game.flow(config(max_price=100_000)).run(3).status is S.NOTHING
+    assert game.taps == []
+    result = game.flow(config(remove_event_trees=True)).run(3)
+    assert [(i.kind, i.price, i.resource) for i in result.removed] == [
+        ("clashmas_tree", 25_000, "gold")
+    ]
+    assert (game.gold, game.elixir) == (5_000_000 - 25_000, 6_500_000)
+
+
 def test_the_limit_ends_the_call():
     game = ObstacleGame({A: BUSH, B: BUSH, C: BUSH})
     result = game.flow().run(1)
@@ -377,3 +401,15 @@ def test_an_obstacle_that_vanishes_before_the_tap_is_not_tapped():
     game.before_shot = at_shot(3, lambda g: g.obstacles.clear())
     result = game.flow().run(1)
     assert result.status is S.NOTHING and game.actions == []
+
+
+def test_the_tree_above_the_map_is_removed_and_the_deselect_tap_stays_below():
+    # Live 23.12.: at y 48 it was neither searched nor allowed to be tapped.
+    game = ObstacleGame({Point(705, 48): ("new_tree", "bar_big_tree")})
+    result = game.flow().run(3)
+    assert [(i.kind, i.price) for i in result.removed] == [("tree", 10_000)]
+    # The same place with another bar: refused, and grass is tapped on the map only.
+    game = ObstacleGame({Point(705, 48): ("new_tree", "bar_clashmas_tree")})
+    assert game.flow(config(remove_event_trees=True)).run(3).removed == []
+    assert game.gold == 5_000_000 and game.selected is None
+    assert len(game.taps) == 2 and game.taps[1].y >= 115
