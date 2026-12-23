@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from cocbot.attack_battle import Aim, BarDump, Battle, PlanStopped, Report, TooFewTroops, ZoomDump
+from cocbot.attack_edge import EdgeFinder
 from cocbot.attack_home import WayHome
 from cocbot.attack_layout import AttackLayout
 from cocbot.attack_tap import AttackTapper, BarReader, TapRecord
@@ -100,6 +101,7 @@ class Attack:
         speed_dump: SpeedDump | None = None,
         bar_dump: BarDump | None = None,
         aim: Aim | None = None,
+        edge_finder: EdgeFinder | None = None,
     ) -> None:
         if type(min_troops) is not int or min_troops < 0:
             raise ValueError("min_troops must be a non-negative integer")
@@ -109,6 +111,7 @@ class Attack:
         self._speed_dump = speed_dump
         self._bar_dump = bar_dump
         self._aim = aim
+        self._edge_finder = edge_finder
         self._layout = layout
         self._classifier = classifier
         self._device = device
@@ -168,6 +171,7 @@ class Attack:
             self._bar_dump,
             on_sight=None if reward is None or not sends_input(self._device) else reward.see,
             aim=self._aim,
+            edge_finder=self._edge_finder,
         )
         too_few = False
         result.report = battle.report

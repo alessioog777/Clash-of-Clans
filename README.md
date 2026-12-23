@@ -200,9 +200,30 @@ not loaded (the dome is open) or its air defenses are weak (at most early town h
 when its town hall is not recognised (only 11 and 12 are known), else **middle**. A village on another scenery is middle too. In 49 attacks of one town hall 12 account with dragons, good ones gave three
 stars 13 of 17 times, middle ones 5 of 16 and bad ones never (0 of 16); the rule was chosen
 on the same attacks, so expect less. The first `good_first` villages of a search are
-attacked only when good, then also when middle; a bad one only as the last village. The log
+attacked only when good, then also when middle; a bad one never: when only bad ones are left the search ends at home. The log
 line `scout_strength` says what was seen. "shadow" only logs it. The looks are cut by
 `scripts/build_enemy_strength.py`.
+
+### Gaps and edge points
+
+The game tints the ground it refuses olive and draws a red line around it;
+`enemy_outline.py` reads both per tile. Two switches use it, both off by default:
+
+| Setting | Values | Meaning |
+| --- | --- | --- |
+| `[gaps] mode` | `off`, `shadow` | log holes inside the base of an accepted village (`gap_seen`); needs `[opponent] mode` `shadow` or `use`. `use` is refused: no troop goes into a gap yet |
+| `[gaps] max_distance` | tiles, 4 | a gap counts as `useful` this near to an air defense the spells leave |
+| `[gaps] min_tiles` | 2 | and with at least this many tiles |
+| `[edge_points] mode` | `off`, `shadow`, `use` | fixed deploy points on refused ground: logged (`edge_points`), or with `use` moved to the next free tile further out |
+
+The gap is looked for after the village was accepted, the edge points right before the first
+spell or troop, each within 1 s. Too late, an error, another scenery (`why=no_map`) or no
+tint on screen (`why=no_outline`) changes nothing: the fixed points are used. A village
+attacked only because the search could not go on gets no `gap_seen`.
+
+Do not expect every point in `refused=` to fail: a tap less than a tile inside the line is
+mostly taken (75 of 80 in the attacks of 23.12.2026). On free ground all 955 were taken; the
+5 lost taps were all on refused points.
 
 ## Stage 3b
 
@@ -334,8 +355,8 @@ shows fewer than `farm.min_troops` troop units (spells, heroes and siege machine
 counted) is ended before anything is deployed, which is free (the search fee is spent);
 that attack counts as `skipped` and farming goes on after the next interval.
 
-A search that accepts no village (`no_target`) also waits for the next interval; three in
-a row stop farming. Any other outcome (`aborted`, `dry_run`, an error,
+A search that accepts no village (`no_target`) also waits for the next interval; from
+three in a row on farming waits an hour after each (`farm_no_target_wait`). Any other outcome (`aborted`, `dry_run`, an error,
 Ctrl+C) stops farming for the rest of the run (`event=farm_stopped ...`); the village
 chores and the watchdog go on. After every attack a fresh frame must show the village,
 else farming stops as well and the supervisor treats the screen as on any other tick. The
@@ -550,6 +571,39 @@ obstacles and the bar on saved frames. Log events: `obstacles_wait`, `obstacles_
 `obstacles_end`, `obstacles_backoff`, `obstacles_interrupted`, `obstacles_tidied`,
 `obstacles_stopped`.
 
+## Rewards (`cocbot rewards`, off by default)
+
+Collects what is free and waiting, from the plain village and back to it. It has its own
+table `[rewards]` in `config/default.toml` and no part in `--items`: nothing is used up
+here. In `cocbot run` it is on when `[rewards] enabled` (off and `dry_run = true` as
+committed), outside everything else, only in a tick in which nothing else sent input, every
+`interval_s`, with at most `max_per_call` claims per call and `max_per_day` in 24 hours.
+
+- Loot cart (`loot_cart`): tapped in the zoomed-out village, then "Collect" when gold or
+  elixir is at most `cart_max_share` of its `[farm]` capacity, or when all of it fits. What
+  does not fit stays in the cart, but each "Collect" takes one of the uses of a running
+  event treat. Without a capacity of gold or elixir the cart is left alone.
+- Season or event pass (`season_pass`): opened only while its button (the shield) has a red badge and
+  known by its X and the tab "Pass Rewards", never by the season's name. Only a green
+  "Claim!" of the lower row is tapped; chests are opened up to their "Continue".
+- Achievements (`achievements`): the profile is opened only while the picture has a red
+  badge; only "Claim Reward" is tapped, never another tab. Gems are received, never spent.
+
+Every tap needs its target on two fresh frames in a row and lies in a band fixed in code
+(`rewards_tap`); the price panel, the golden row, the shop, "Free!" and other tabs cannot be
+tapped. A screen that is not what it should be is saved to `captures/unknown/` and closed by
+its X; when the village does not come back, or gems are missing afterwards, the routine stops
+for the run. `logs/rewards.json` keeps the claims of the last day (unreadable: the daily
+limit counts as reached for 24 hours).
+
+`cocbot rewards` makes one call whatever `enabled` says and obeys `dry_run`; `--look` opens,
+reads and closes the screens without claiming; `--dry-run` sends nothing; `--read` prints
+what the readers see on saved frames. Log events: `rewards_on`, `rewards_wait`,
+`rewards_call`, `rewards_tap`, `rewards_swipe`, `rewards_cart`, `rewards_cart_skipped`,
+`rewards_would_claim`, `rewards_claimed`, `rewards_unexpected`, `rewards_limit`,
+`rewards_end`, `rewards_backoff`, `rewards_interrupted`, `rewards_failed`,
+`rewards_tidied`, `rewards_stopped`.
+
 ## Setup
 
 Requirements: Windows, Python 3.12+ and either Google Play Games on PC (window backend) or
@@ -591,6 +645,7 @@ cocbot tap X Y                             # tap a pixel of the frame (1200x750 
 cocbot swipe X1 Y1 X2 Y2 [--duration-ms N]
 cocbot screen [--image PATH]               # classify the live screen or a saved PNG
 cocbot run [--max-ticks N] [--dry-run] [--attack] [--upgrade] [--items] [--army] [--research]  # until Ctrl+C
+cocbot panel [--dry-run] [--plain]         # control terminal for the bot (or double-click scripts\panel.cmd)
 cocbot resources [--image PATH]            # read the four resource counters once
 cocbot bubbles [--image PATH] [--annotate] # list the collect bubbles; never taps
 cocbot loot [--image PATH]                 # read the loot of the enemy village on screen
@@ -602,6 +657,7 @@ cocbot items [--dry-run] [--before-attack] [--look] [--read IMAGE]  # magic item
 cocbot army --select [--dry-run] | --read [--image PATH]  # Use of the cookbook recipe (config/army.toml)
 cocbot research [--dry-run] [--read IMAGE...]  # one lab research call (see config/research.toml)
 cocbot obstacles [--dry-run] [--limit N] [--read IMAGE...]  # remove bushes and mushrooms by [obstacles]
+cocbot rewards [--dry-run | --look | --read IMAGE...]  # loot cart, pass, achievements by [rewards]
 python -m cocbot.enemy_cli IMAGE...        # buildings of an enemy village on saved PNGs, by tile
 cocbot capture --interval S --count N [--label L] [--out DIR]   # save N frames, S seconds apart
 ```
@@ -637,6 +693,38 @@ Exit codes: 0 ok, 1 invalid input, 2 configuration error,
 `upgrade` that ended `aborted`, `stuck`, `unverified` or `not_home`),
 4 failed `doctor` check, 5 the watchdog gave up, 6 input refused because the Windows
 session is locked. Logs are written to `logs/`.
+
+## Control terminal (`cocbot panel`)
+
+`cocbot panel`, or a double-click on `scripts\panel.cmd`, opens a terminal (its texts are
+German) that shows the mode, the storages, what the bot is doing, attacks, stars and loot
+since the start and today, and the last important events. It starts `cocbot run` as a
+process of its own or joins a run that already goes on, and never sends input to the game.
+
+| Key | What it does |
+|-----|--------------|
+| `1` Betreuen | `cocbot run --upgrade --items --research`: everything but attacks |
+| `2` Farmen | the same with `--attack`, and `--army` when `config/army.toml` has `enabled = true` |
+| `3`, `4` | clan war and builder base: not there yet |
+| `P` | pause / go on |
+| `S` | stop cleanly |
+| `Q` | leave the terminal; it asks whether the bot goes on |
+
+What a routine may do stays with the config: `[obstacles]`, `[equipment]`, `[apprentice]`,
+`[items]`, `[research]` and `[upgrade.menu]` run in both modes when they are enabled there.
+Changing the mode stops the run cleanly first. `--dry-run` starts dry runs, `--plain` leaves out
+colours and prints the screen again only now and then.
+
+The panel writes a request (`pause`, `resume`, `stop`) for exactly this run into
+`logs/control.json`; the run answers in `logs/run_state.json` and logs `event=control`. The
+run looks between two ticks and obeys once a fresh frame shows the village, the loading
+screen or a connection dialog, so never in a battle or an open menu: one round with an
+attack can take some minutes. A screen that stays anything else holds a request up for at
+most 5 minutes. A paused run captures and sends nothing, and the watchdog restarts nothing.
+Only when a stop has not been obeyed for 15 minutes does the panel offer to end the process
+(`H`, with a question). A bot started before this feature existed is shown but cannot be
+steered: stop it with Ctrl+C once. The panel logs to `logs/panel.log`; what a run it
+started prints is in `logs/panel_run.log`.
 
 ## Development
 

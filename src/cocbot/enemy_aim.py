@@ -28,14 +28,14 @@ FIND_LIMIT_S = 6.0
 OTHER_DEFENSES = ("inferno_tower", "eagle_artillery", "wizard_tower", "x_bow", "archer_tower")
 
 
-def limited[T](
-    find: Callable[[Frame], T | None], limit_s: float = FIND_LIMIT_S, event: str = "attack_aim_find"
-) -> Callable[[Frame], T | None]:
+def limited[A, T](
+    find: Callable[[A], T | None], limit_s: float = FIND_LIMIT_S, event: str = "attack_aim_find"
+) -> Callable[[A], T | None]:
     """``find`` in a thread of its own: None when it fails or takes longer than ``limit_s``.
     A search that is too late runs out in the background; until then no new one starts."""
     late: list[threading.Thread] = []
 
-    def within(frame: Frame) -> T | None:
+    def within(frame: A) -> T | None:
         if any(thread.is_alive() for thread in late):
             log.info(format_event(event, status="busy"))
             return None
