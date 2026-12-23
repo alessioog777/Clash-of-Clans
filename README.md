@@ -220,6 +220,10 @@ spell or troop, each within 1 s. Too late, an error, another scenery (`why=no_ma
 tint on screen (`why=no_outline`) changes nothing: the fixed points are used. A village
 attacked only because the search could not go on gets no `gap_seen`.
 
+Do not expect every point in `refused=` to fail: a tap less than a tile inside the line is
+mostly taken (75 of 80 in the attacks of 23.12.2026). On free ground all 955 were taken; the
+5 lost taps were all on refused points.
+
 ## Stage 3b
 
 `cocbot troops [--image PATH]` reads the row of cards at the bottom of an enemy village

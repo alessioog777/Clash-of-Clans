@@ -11,7 +11,8 @@ measured: the share of red to green of the grass per tile, and the red line per 
   obstacle parts from the outside counts too; one under a decoration is missed.
 
 Measured on 58 villages of 23.12.2026: free grass has 0.71 to 0.89, refused 0.97 to 1.16;
-97.6 % of the borders between the two show the line. Whether the game takes a troop in a
+97.6 % of the borders between the two show the line. A tap on refused ground up to a tile
+from the line is mostly taken all the same (``enemy_edge``). Whether the game takes a troop in a
 hole was not tried. The tint fades 1 to 5 s after the start of a battle and is missing on
 some frames: then there is no outline. Reads a frame, sends nothing.
 """

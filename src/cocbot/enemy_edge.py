@@ -9,6 +9,11 @@ replaced by the first free tile further out on its own column, when
 * that ground hangs together with the outside, at most ``MAX_OUT`` tiles away and at most
   ``LIMITS`` around the field.
 
+"Refused" is what the picture shows, not what every tap meets: in the logged attacks of
+23.12.2026 the game took 75 of 80 taps on such points, all within a tile of the line, and all
+955 on points read as free. The only 5 lost taps were on refused ones. So the names in
+``refused=`` need not turn up as ``attack_no_effect``, and a move saves a tap now and then.
+
 Map and outline are measured on the zoomed out frame right before the first spell or troop
 (``find_moves`` with ``EDGE_LIMIT_S``); nothing seen while the opponent was chosen is used,
 the view may have moved since. ``check_edge_point`` is the last check of a new point:

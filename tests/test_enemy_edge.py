@@ -19,7 +19,7 @@ from cocbot import attack_cli, enemy_edge
 from cocbot.attack import Attack, AttackStatus
 from cocbot.enemy_edge import check_edge_point, edge_finder, find_moves, next_free
 from cocbot.enemy_map import EnemyMap
-from cocbot.enemy_outline import FREE, REFUSED, read_outline
+from cocbot.enemy_outline import FREE, REFUSED, UNKNOWN, read_outline
 from cocbot.errors import InputError, VisionError
 from cocbot.farm import make_farm
 from cocbot.gaps_config import EdgePointsConfig
@@ -91,6 +91,11 @@ def test_the_next_free_tile_needs_refused_ground_and_the_line_on_the_way():
     assert next_free(outline_with(of.BASE), "sw", (15, 39)) is None
     # Never over ground that is not known, nor where the line is not seen.
     assert next_free(outline_with(of.BASE, {(15, 38)}), "sw", (15, 37)) is None
+    # Not even when the line further out is seen.
+    over = outline_with(of.BASE, {(15, 37)})
+    assert over.state((15, 37)) == UNKNOWN and over.has_line((15, 38), (15, 39))
+    assert next_free(over, "sw", (15, 38)) == (15, 39)
+    assert next_free(over, "sw", (15, 36)) is None
     assert next_free(outline_with(of.BASE, line=False), "sw", (15, 38)) is None
 
 
@@ -208,9 +213,13 @@ def test_without_moves_the_battle_is_the_same(config, clock, find):
 
 
 def test_a_moved_point_under_a_display_is_never_tapped(config, clock):
-    sim = SelectedBalloonSim(clock)
-    result = fight(config, sim, clock, lambda _f: {("sw", n): Point(80, 590) for n in range(1, 8)})
-    assert sim.bad == [] and sim.deployed == [] and result.home
+    """Neither "next" nor the troop bar; the battle ends the way it does without a point."""
+    for under in (Point(1100, 570), Point(400, 640)):
+        sim = SelectedBalloonSim(clock)
+        moves = {("sw", n): under for n in range(1, 8)}
+        result = fight(config, sim, clock, lambda _f, moves=moves: moves)
+        assert under not in [point for _, point in sim.taps]
+        assert sim.bad == [] and sim.deployed == [] and result.home
 
 
 class Asked(Exception):
