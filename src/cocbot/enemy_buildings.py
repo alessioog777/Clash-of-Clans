@@ -3,7 +3,8 @@
 Once the map of a frame is measured (``enemy_map``) a building can only stand on whole
 tiles, so its picture is compared at those cells alone: per kind one patch per cell
 against every stored look (assets/enemy/buildings.npz: looks of 18 villages of town hall
-10 to 12, cut and measured by ``scripts/build_enemy_templates.py``).
+10 to 12, of 59 more only their air defenses, cut and measured by
+``scripts/build_enemy_templates.py``).
 
 Every look has a threshold of its own, above the best score it reached on any wrong cell
 of those villages; one threshold for all gave hundreds of wrong hits. What stays below is
@@ -46,11 +47,15 @@ class Kind:
     height: float  # the middle of its picture above the middle of its tiles, px at scale 1
     half: tuple[int, int]  # half width and height of its patch, px of the halved picture
     most: int | None = None  # a village never has more of them
+    of: str | None = None  # another look of this kind, reported and counted as that one
 
 
 KINDS: Mapping[str, Kind] = {
     "town_hall": Kind(4, 14.5, (13, 12), 1),
     "air_defense": Kind(3, 14.0, (7, 9)),
+    # Up to about level 7 it is half as high: in the patch above there is mostly ground, so
+    # that a mortar or a single wall scored as high as the right look (0.93, 23.12.).
+    "low_air_defense": Kind(3, 4.0, (6, 6), of="air_defense"),
     "inferno_tower": Kind(2, 12.0, (6, 9)),
     "x_bow": Kind(3, 4.0, (9, 7)),
     "eagle_artillery": Kind(4, 10.0, (11, 10), 1),
@@ -65,14 +70,21 @@ KINDS: Mapping[str, Kind] = {
 }
 
 
+def reported(kind: str) -> str:
+    """The kind of building that a look of ``kind`` shows."""
+    return KINDS[kind].of or kind
+
+
 @dataclass(frozen=True)
 class FoundBuilding:
-    """One building: its kind, its middle in tiles and how clear it is (0.6 to 1)."""
+    """One building: its kind, its middle in tiles and how clear it is (0.6 to 1); ``low``
+    when it has the look of a low level (``Kind.of``)."""
 
     kind: str
     tx: float
     ty: float
     confidence: float
+    low: bool = False
 
 
 @dataclass(frozen=True)
@@ -193,7 +205,8 @@ def find_enemy_buildings(
             clear = min(1.0, max(0.0, (score - threshold) / (1 - threshold)))
             confidence = MIN_CONFIDENCE + (1 - MIN_CONFIDENCE) * clear
             tx, ty = (float(v) for v in at[cell])
-            hits.append((score, FoundBuilding(kind, tx, ty, confidence)))
+            low = KINDS[kind].of is not None
+            hits.append((score, FoundBuilding(reported(kind), tx, ty, confidence, low)))
     hits.sort(key=lambda hit: hit[0], reverse=True)
     found: list[FoundBuilding] = []
     for _, hit in hits:
