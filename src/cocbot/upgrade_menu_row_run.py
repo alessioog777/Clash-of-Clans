@@ -227,7 +227,14 @@ class WallRows:
         ]
         for target in [*others[:1], row]:
             outcome = self.tapper.reselect(target.signature())
+            for _ in range(TAP_TRIES - 1):
+                if outcome.sent:
+                    break
+                self._sleep(LOOK_S)
+                outcome = self.tapper.reselect(target.signature())
             if not outcome.sent:
+                if self._capture is not None:
+                    self._capture(self.tapper.shot(), "menu_row_way_back")
                 back = f"the way back to one wall was withheld: {outcome.why}"
                 return UpgradeStatus.ABORTED, back, village, 0
             self._sleep(self._after_tap_s)

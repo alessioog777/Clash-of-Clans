@@ -97,6 +97,15 @@ def test_the_live_bar_of_the_row_is_read():
     ]
 
 
+def test_a_glint_beside_the_total_is_no_digit():
+    # Live 23.12.: a sliver 1 px wide right of the gold total of five walls.
+    frame = rg.row_frame()
+    frames.put(frame, lw.crop("row_row_bar_glint"), rg.ROW_BAR_AT)
+    bar = read_row_bar(frame)
+    assert row_bar_problem(bar, level=10) == ""
+    assert [b.price for b in bar.buttons] == [1_250_000, 1_250_000]
+
+
 def test_the_row_bar_is_no_bar_of_one_wall_and_the_other_way_round():
     assert banner_level(rg.row_frame()) == (False, None)
     assert bar_problem(read_wall_bar(rg.row_frame()), level=10, resource=GOLD, price=rg.TOTAL)
