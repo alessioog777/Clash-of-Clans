@@ -149,8 +149,8 @@ def test_the_dragon_plan_uses_every_card_of_the_dragon_army():
     assert named == {*DRAGON_UNITS, "battle_blimp", "archer_queen"}
     sieges = [s for s in dragons.steps if s.unit in ("wall_wrecker", "battle_blimp")]
     assert [(s.unit, s.points, s.at_s) for s in sieges] == [
-        ("wall_wrecker", (1,), 13.0),
-        ("battle_blimp", (1,), 13.0),
+        ("wall_wrecker", (1,), 20.0),
+        ("battle_blimp", (1,), 20.0),
     ]
     deploys = [s for s in dragons.steps if s.unit == "dragon"]
     assert sum(len(s.points) * s.each for s in deploys) == KINDS["dragon"][1]
