@@ -237,16 +237,18 @@ class WallRounds(WallRows):
 
     def _back_to_walls(self, page: MenuPage, left: Mapping[int, int]) -> MenuPage | None:
         """``page`` when all wall rows lie on it down to the lowest level ``left``; else the
-        list swiped down until a page does; None when none does, up to the list's end."""
+        list swiped down until a page does, and from its end up again: after a wall was
+        paid the rows re-sort, and the walls may lie above the page (live 23.12., the page
+        stood at the end). None when no page does."""
         lowest = min((badge for badge, count in left.items() if count > 0), default=None)
         if lowest is None or _holds(page, lowest):
             return page
         if not self.tapper.more_pages():
             return None
         log.info(format_event("menu_walls_return", level=lowest, number=self.tapper.returns))
-        stills = 0
+        stills, forward = 0, True
         for _ in range(RETURN_PAGES):
-            outcome = self._swipe(forward=True)
+            outcome = self._swipe(forward=forward)
             if not outcome.sent:
                 log.info(format_event("menu_page_refused", why=outcome.why))
                 return None
@@ -255,7 +257,10 @@ class WallRounds(WallRows):
                 return page
             stills = stills + 1 if same_page(before, page) else 0
             if stills >= RETURN_STILLS:
-                break
+                if not forward:
+                    break
+                log.info(format_event("menu_walls_above", level=lowest))
+                stills, forward = 0, False
         return None
 
     # -- choosing on the page --------------------------------------------------------
