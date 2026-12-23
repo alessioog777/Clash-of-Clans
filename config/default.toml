@@ -341,6 +341,21 @@ earthquake_percent = 25
 # one of town hall 12 (1300 at 11, 1500 at 13).
 air_defense_hitpoints = 1400
 
+[opponent]
+# Which enemy villages are attacked, besides [attack] min_loot. Before the attack a village
+# is judged by its picture (README, "Which village is attacked"): good = its eagle artillery
+# is not loaded or its air defenses are weak, bad = neither, and most walls have level 13,
+# middle = the rest. "off": only the loot counts. "shadow": the same, and the log says what
+# the judgement was (scout_strength). "use": the best villages are looked for; raise
+# [scout] max_next then (about one village in five is good and has 3 million).
+mode = "off"
+# So many villages of a search only a good one is attacked, then a middle one too. A bad
+# one is attacked only when the search cannot go on. Keep it below [scout] max_next: with
+# max_next = 5 a middle one is never taken but as the last one.
+good_first = 8
+# A middle village with this much gold plus elixir is attacked at once. 0 = never.
+rich_loot = 0
+
 [equipment]
 # Hero equipment upgraded with ore from the builder menu's anvil tab ("Hero Equipment"):
 # `cocbot equipment` and `cocbot run` (on village ticks, every interval_s). An upgrade

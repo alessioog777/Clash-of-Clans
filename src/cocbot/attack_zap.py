@@ -101,3 +101,19 @@ def plan_zaps(
         zaps += [Zap(EARTHQUAKE, point, count)] if count else []
         zaps += [Zap(LIGHTNING, point, bolt)] if bolt else []
     return zaps
+
+
+def spare_zaps(
+    points: Sequence[Point], zaps: Sequence[Zap], *, bolts: int, quakes: int
+) -> list[Zap]:
+    """The spells ``zaps`` leaves over, all on the first air defense it leaves standing: hurt,
+    it falls sooner to the troops. Without this they went to the fixed points of the plan
+    (live 23.12.: the third earthquake into walls in the middle of the map, which dragons fly
+    over). Empty when no air defense is left: the plan's points then."""
+    taken = {zap.point for zap in zaps}
+    left = next((point for point in points if point not in taken), None)
+    if left is None:
+        return []
+    used = {unit: sum(z.count for z in zaps if z.unit == unit) for unit in (EARTHQUAKE, LIGHTNING)}
+    rest = ((EARTHQUAKE, quakes - used[EARTHQUAKE]), (LIGHTNING, bolts - used[LIGHTNING]))
+    return [Zap(unit, left, count) for unit, count in rest if count > 0]

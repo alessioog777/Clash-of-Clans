@@ -33,8 +33,23 @@ def find(_frame):
 
 def test_the_air_defenses_of_the_middle_go_first(logs):
     zaps = make_aim(USE, find)(FRAME, ARMY)
-    assert {zap.point for zap in zaps} == {NEAR, FAR}
+    assert {zap.point for zap in zaps if zap.unit == LIGHTNING} == {NEAR, FAR}
     assert "mode=use air_defenses=3 taken=2" in logs.text
+
+
+def test_a_spare_earthquake_goes_to_the_next_air_defense(logs):
+    # Live 23.12.: 1 earthquake + 3 lightning on two air defenses, the third earthquake fell
+    # on the fixed point of the plan, into walls.
+    zaps = make_aim(replace(USE, earthquake_percent=25.0, air_defense_hitpoints=1650), find)(
+        FRAME, ARMY
+    )
+    assert zaps[-1] == Zap(EARTHQUAKE, FURTHER, 1)
+    assert sum(z.count for z in zaps) == 9 and "spare=earthquake_spell*1@850:360" in logs.text
+
+
+def test_spare_spells_stay_for_the_plan_when_no_air_defense_is_left(logs):
+    zaps = make_aim(USE, lambda _f: Seen([NEAR, FAR], MIDDLE))(FRAME, ARMY)
+    assert {zap.unit for zap in zaps} == {LIGHTNING} and "spare=-" in logs.text
 
 
 def test_near_is_measured_in_tiles_not_in_pixels():
@@ -42,7 +57,7 @@ def test_near_is_measured_in_tiles_not_in_pixels():
     aside = [Point(MIDDLE.x - 110, MIDDLE.y), Point(MIDDLE.x + 110, MIDDLE.y)]
     below = [Point(MIDDLE.x, MIDDLE.y - 100), Point(MIDDLE.x, MIDDLE.y + 100)]
     zaps = make_aim(USE, lambda _f: Seen([*below, *aside], MIDDLE))(FRAME, ARMY)
-    assert {zap.point for zap in zaps} == set(aside)
+    assert {zap.point for zap in zaps if zap.unit == LIGHTNING} == set(aside)
 
 
 def test_the_next_lightning_level_takes_all_three():

@@ -84,7 +84,9 @@ class ScoutResult:
         return sum(1 for tap in self.taps if tap.button == "next")
 
 
-# Called with the loot of an enemy village; True = stay on this village.
+# Called with the loot of an enemy village; True = stay on this village. A decision with a
+# method ``last_resort`` is asked again through it when it skipped a village and no "next"
+# is possible any more (no tap left, or too late for one).
 Decision = Callable[[Loot], bool]
 
 
@@ -244,6 +246,8 @@ class Scout:
             loot = self._confirmed_loot()
             try:
                 accepted = bool(decide(loot))
+            except SessionLocked:
+                raise
             except Exception as exc:
                 log.exception("the decision callback failed")
                 raise _Stop(ScoutStatus.ABORTED, f"the decision callback failed: {exc}") from exc
@@ -261,6 +265,8 @@ class Scout:
                 raise _Stop(ScoutStatus.ACCEPTED, "the decision callback accepted this village")
             step = self._next(since, limit, loot)
             if step is None:
+                if self._stay_after_all(loot, decide):
+                    raise _Stop(ScoutStatus.ACCEPTED, "the last village of the search is taken")
                 break
             seen, since = step
         seen = self._advance(
@@ -271,6 +277,17 @@ class Scout:
             is None
         ):
             raise _Stop(ScoutStatus.ABORTED, "the home village did not appear in time")
+
+    def _stay_after_all(self, loot: Loot, decide: Decision) -> bool:
+        """Whether the village just skipped is still on screen and good enough at last."""
+        last_resort = getattr(decide, "last_resort", None)
+        if last_resort is None or not last_resort(loot):
+            return False
+        if self._look().screen not in ENEMY_SCREENS or self._frame is None:
+            return False
+        stays = not _differs(read_loot(self._frame, self._layout.loot), loot)
+        log.info(format_event("scout_last_resort", accepted=stays))
+        return stays
 
     def _press(self, name: str, targets: set[Screen]) -> Classification | None:
         """Tap button ``name``. Returns None after the tap, or what the fresh frame showed
