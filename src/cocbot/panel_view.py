@@ -104,10 +104,16 @@ def _storages(status: Status, capacity: Mapping[str, int], now: datetime) -> str
     return " | ".join(parts) + (f"  (um {_clock(status.resources_at, now)})" if old else "")
 
 
-def _table_row(name: str, totals: Totals) -> str:
+def _columns(name: str, cells: Sequence[str], width: int) -> str:
+    """A row of the table, a little closer together in a narrow window."""
+    room = max(10, min(12, (width - 14) // len(cells)))
+    return f"{name:<14}" + "".join(f"{cell:>{room}}" for cell in cells)
+
+
+def _table_row(name: str, totals: Totals, width: int) -> str:
     loot = [number(totals.loot.get(key, 0)) for key in ("gold", "elixir", "dark_elixir")]
     cells = [str(totals.attacks), str(totals.stars), *loot]
-    return f"  {name:<12}" + "".join(f"{cell:>12}" for cell in cells)
+    return _columns(f"  {name}", cells, width)
 
 
 def _doing(view: RunView, status: Status, now: datetime) -> str:
@@ -186,11 +192,11 @@ def render(
         top.append(Line(f"Bauarbeiter  {status.builders} frei  (um {at})"))
     midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
     heads = ("Angriffe", "Sterne", "Gold", "Elixier", "Dunkles")
-    top += [Line(""), Line(" " * 14 + "".join(f"{head:>12}" for head in heads), Style.DIM)]
+    top += [Line(""), Line(_columns("", heads, width), Style.DIM)]
     began = _start(view, status)
     if began is not None:
-        top.append(Line(_table_row("Seit Start", status.totals(began))))
-    top += [Line(_table_row("Heute", status.totals(midnight))), Line("")]
+        top.append(Line(_table_row("Seit Start", status.totals(began), width)))
+    top += [Line(_table_row("Heute", status.totals(midnight), width)), Line("")]
 
     bottom = [Line("-" * width, Style.DIM), *_menu(view)]
     question = _question(ask)

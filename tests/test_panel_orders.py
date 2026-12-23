@@ -1,5 +1,6 @@
 """The control terminal: changed minds, leaving, and what a killed run leaves behind."""
 
+import io
 import logging
 import os
 import subprocess
@@ -11,7 +12,10 @@ from test_panel import World, make_panel
 
 from cocbot.control_files import CONTROL_FILE, ControlAction, Phase, read_request
 from cocbot.log_setup import setup_logging
+from cocbot.panel import Panel
+from cocbot.panel_log import LogTail
 from cocbot.panel_run import FOREIGN_AFTER_S, Mode, RunStatus, RunView
+from cocbot.panel_view import AnsiPainter
 from cocbot.proc import is_alive
 
 
@@ -112,3 +116,20 @@ def test_a_quiet_run_prints_errors_only(tmp_path, config, capsys):
     log.error("event=b")
     assert capsys.readouterr().err == "ERROR cocbot.x: event=b\n"
     assert "event=a" in (tmp_path / "cocbot.log").read_text()
+
+
+def test_a_window_of_another_size_is_drawn_afresh_and_the_table_still_fits(world):
+    # Live 23.12.: a narrower window kept pieces of the old lines.
+    size, out = [(80, 40)], io.StringIO()
+    panel = Panel(
+        world.runs, LogTail(world.directory / "cocbot.log"), AnsiPainter(out), size=lambda: size[0]
+    )
+    panel.refresh()
+    panel.refresh()
+    assert "\x1b[2J" not in out.getvalue()
+    size[0] = (72, 40)
+    panel.refresh()
+    panel.refresh()
+    assert out.getvalue().count("\x1b[2J") == 1
+    rows = [line for line in out.getvalue().splitlines() if "Heute" in line]
+    assert len(rows) == 4 and all(len(row.split()) >= 6 for row in rows)

@@ -90,6 +90,7 @@ class Panel:
         self._painter = painter
         self._capacity = capacity
         self._size = size
+        self._drawn_size: tuple[int, int] | None = None
         self._clock = clock
         self._now = now
         self._message = _Message()
@@ -114,7 +115,10 @@ class Panel:
         self.paint(urgent=urgent)
 
     def paint(self, *, urgent: bool = False) -> None:
-        columns, rows = self._size()
+        columns, rows = size = tuple(self._size())
+        if self._drawn_size not in (None, size):
+            self._painter.open()  # the console moved the old lines about: start afresh
+        self._drawn_size = size
         text = self._message.text if self._clock() < self._message.until else ""
         lines = render(
             self.view, self.status, self._now(), ask=self.ask, message=text,
