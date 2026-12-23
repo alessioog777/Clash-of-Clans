@@ -401,3 +401,15 @@ def test_an_obstacle_that_vanishes_before_the_tap_is_not_tapped():
     game.before_shot = at_shot(3, lambda g: g.obstacles.clear())
     result = game.flow().run(1)
     assert result.status is S.NOTHING and game.actions == []
+
+
+def test_the_tree_above_the_map_is_removed_and_the_deselect_tap_stays_below():
+    # Live 23.12.: at y 48 it was neither searched nor allowed to be tapped.
+    game = ObstacleGame({Point(705, 48): ("new_tree", "bar_big_tree")})
+    result = game.flow().run(3)
+    assert [(i.kind, i.price) for i in result.removed] == [("tree", 10_000)]
+    # The same place with another bar: refused, and grass is tapped on the map only.
+    game = ObstacleGame({Point(705, 48): ("new_tree", "bar_clashmas_tree")})
+    assert game.flow(config(remove_event_trees=True)).run(3).removed == []
+    assert game.gold == 5_000_000 and game.selected is None
+    assert len(game.taps) == 2 and game.taps[1].y >= 115
