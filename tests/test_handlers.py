@@ -25,9 +25,7 @@ from cocbot.watchdog import Action
 GOLD_AT = Point(450, 260)
 
 
-# The screens file of the config plus the stand-in "disconnected" screen: the handlers of
-# the inactivity dialog stay tested until an English capture of it exists.
-shipped_classifier = frames.classifier_with_stand_ins
+shipped_classifier = frames.classifier_of
 
 
 @pytest.fixture
@@ -198,6 +196,13 @@ def test_the_wish_for_a_rating_is_declined(rig, supervisor_logs):
     r.ticks(1)
     (tap,) = events(supervisor_logs, "dialog_tap")
     assert "screen=rate_dialog x=76" in tap.getMessage() and len(taps(r.device)) == 1
+
+
+def test_the_question_for_notifications_is_declined(rig, supervisor_logs):
+    r = rig([frames.notifications_frame()])
+    r.ticks(1)
+    (tap,) = events(supervisor_logs, "dialog_tap")
+    assert "screen=notification_popup x=47" in tap.getMessage() and len(taps(r.device)) == 1
 
 
 def test_a_lost_connection_is_tried_again(rig, supervisor_logs):

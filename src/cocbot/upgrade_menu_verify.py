@@ -56,7 +56,7 @@ def verify_payment(
         return read_hud(frame, screen).get(resource), builders[0] if builders else None
 
     deadline = clock() + verify_s
-    seen = "nothing"
+    seen, odd = "nothing", ""
     while clock() < deadline:
         sleep(LOOK_S)
         frame = tapper.shot()
@@ -64,6 +64,16 @@ def verify_payment(
         if screen is Screen.UPGRADE_DIALOG:
             seen = "the dialog stayed"
             continue
+        if screen is Screen.NOTIFICATION_POPUP:
+            seen, odd = "the question for notifications stayed", ""
+            if tapper.remaining("notice_no") > 0 and tapper.close_notice().sent:
+                deadline = clock() + verify_s
+            continue
+        if screen is Screen.UNKNOWN:
+            # A window that fades in or out (live 23.12.: that question): no input, only time.
+            seen = odd = f"after the confirm the screen is {screen.value}"
+            continue
+        odd = ""
         if screen not in (Screen.BUILDER_MENU, Screen.VILLAGE):
             log.warning(format_event("menu_after_confirm", screen=screen.value))
             if capture is not None:
@@ -80,7 +90,9 @@ def verify_payment(
             seen = f"the {resource} counter or {UNREAD}"
             continue
         value, builders = first
-        if held - value == price and free - builders == taken:
+        # A wall takes no builder; one whose work ended meanwhile is free too (live 23.12.).
+        back = taken == 0 and builders > free
+        if held - value == price and (free - builders == taken or back):
             log.info(
                 format_event(
                     "menu_paid", resource=resource, price=price, builders=builders,
@@ -89,6 +101,11 @@ def verify_payment(
             )  # fmt: skip
             return UpgradeStatus.DONE, "", builders
         seen = f"{resource} dropped by {held - value}, free builders {free} -> {builders}"
+    if odd:
+        log.warning(format_event("menu_after_confirm", screen=Screen.UNKNOWN.value))
+        if capture is not None:
+            capture(tapper.shot(), "menu_after_confirm")
+        return UpgradeStatus.STOP_SUPERVISED, odd, None
     if seen.endswith(UNREAD) and capture is not None:
         capture(COUNTERS.crop(tapper.shot()), "menu_counter_unread")
     return UpgradeStatus.UNVERIFIED, seen, None

@@ -29,6 +29,8 @@ from cocbot.upgrade_menu_points import (
     MENU_COUNTER_DX,
     MENU_X_AREA,
     MENU_X_TEMPLATE,
+    NOTICE_NO_AREA,
+    NOTICE_NO_TEMPLATE,
     PLACE_AREA,
     PLACE_CANCEL_TEMPLATE,
     PLACE_CONFIRM_TEMPLATE,
@@ -153,6 +155,12 @@ def th_blocked_x(frame: Frame) -> Point | None:
     if locate(frame, TH_BLOCKED_TITLE_TEMPLATE, TH_BLOCKED_TITLE_AREA) is None:
         return None
     found = locate(frame, TH_BLOCKED_X_TEMPLATE, TH_BLOCKED_X_AREA)
+    return None if found is None else found.centre
+
+
+def not_now(frame: Frame) -> Point | None:
+    """The centre of "Not now" of the question for notifications, or None."""
+    found = locate(frame, NOTICE_NO_TEMPLATE, NOTICE_NO_AREA)
     return None if found is None else found.centre
 
 

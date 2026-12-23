@@ -170,13 +170,24 @@ def test_a_building_is_bought_and_verified_on_the_village(window_config):
 
 
 def test_an_unknown_screen_after_the_confirm_stops_supervised_and_gets_home(window_config):
-    game = mg.MenuGame(after="unknown")
+    # It stays longer than the payment is looked for.
+    game = mg.MenuGame(after="unknown", unknown_looks=16)
     result = flow(king_config(window_config), game).run()
     assert result.status is UpgradeStatus.STOP_SUPERVISED
     assert "unknown" in result.reason and result.spent == 0
     assert captures(game) == ["menu_after_confirm"]
     assert game.taps.count(CONFIRM_POINT) == 1
     # No input on the unknown screen; the menu it gave way to is closed to the village.
+    assert (game.state, game.strays) == ("home", [])
+
+
+def test_a_screen_that_only_passes_after_the_confirm_leaves_the_payment_to_the_counter(
+    window_config,
+):
+    game = mg.MenuGame(after="unknown")
+    result = flow(king_config(window_config), game).run()
+    assert (result.status, result.spent) == (UpgradeStatus.DONE, result.price)
+    assert game.taps.count(CONFIRM_POINT) == 1
     assert (game.state, game.strays) == ("home", [])
 
 

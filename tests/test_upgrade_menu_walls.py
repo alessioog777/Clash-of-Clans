@@ -196,7 +196,7 @@ def test_a_screen_never_seen_after_the_row_tap_stops_supervised(window_config):
 
 
 def test_an_unknown_screen_after_the_confirm_stops_supervised(window_config):
-    game = wg.WallGame(after="unknown")
+    game = wg.WallGame(after="unknown", unknown_looks=16)
     result = flow(walls_config(window_config), game, chooser=WallPick()).run()
     assert result.status is UpgradeStatus.STOP_SUPERVISED and result.spent == 0
     assert captures(game) == ["menu_after_confirm"]

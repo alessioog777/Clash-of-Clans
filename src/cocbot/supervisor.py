@@ -58,7 +58,6 @@ _UNATTENDED_SCREENS = (
     Screen.BATTLE_ACTIVE,
     Screen.REWARD_POPUP,
     Screen.BATTLE_RESULT,
-    Screen.NOTIFICATION_POPUP,
     Screen.STAR_BONUS,
     Screen.BONUS_CHEST,
     Screen.CHEST_REWARD,

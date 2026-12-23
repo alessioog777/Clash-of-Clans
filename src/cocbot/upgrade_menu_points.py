@@ -132,6 +132,13 @@ SWIPE_MS = 300
 # A swipe's start, end and path keep this distance to a row that must not be touched.
 SWIPE_MARGIN = 4
 
+# -- "Turn on notifications to know when it's done" (live 23.12.) ---------------------------
+# "Not now" and the green "Yes" (never tapped).
+NOTICE_NO_POINT = Point(476, 504)
+NOTICE_NO_TEMPLATE = "dialog/not_now_en.png"
+NOTICE_NO_AREA = Region(411, 485, 130, 38)
+NOTICE_FORBIDDEN: Mapping[str, Region] = {"yes": Region(620, 462, 182, 87)}
+
 # -- Dialogs opened from the menu ----------------------------------------------------------
 # Building and hero dialogs: upgrade_layout.CONFIRM_POINT and DIALOG_X_POINT.
 # "Upgrade Locked" (town hall, e10): its X and its green "Okay" (never tapped).

@@ -6,8 +6,7 @@ during the battle, the left panel of the attack menu (two looks of its button), 
 inactivity dialog, the surrender button, the reward banners, the result button and the
 chest scene of one won battle (captures/en/atk2), the star bonus window
 (captures/en/star) and the English upgrade dialog (``tests/data/upgrade/*_e08``,
-``*_e03``). The screen without an English capture (the stand-in of
-``tests/data/stand_in``: notifications) must stay unknown.
+``*_e03``).
 """
 
 import battle_frames
@@ -109,11 +108,6 @@ def test_the_shipped_file_lets_an_attack_run(shipped):
     require_attack_screens(shipped)
 
 
-def test_the_screen_without_an_english_capture_is_never_recognised(shipped):
-    result = shipped.classify(battle_frames.notification_frame())
-    assert (result.screen, result.tap) == (Screen.UNKNOWN, None)
-
-
 def test_the_inactivity_dialog_taps_reload_game(shipped):
     result = shipped.classify(frames.dialog_frame())
     assert (result.screen, result.tap) == (Screen.DISCONNECTED, frames.DIALOG_TAP)
@@ -128,6 +122,14 @@ def test_the_wish_for_a_rating_is_answered_with_never(shipped, seed):
 
 
 @pytest.mark.parametrize("seed", range(3))
+def test_the_question_for_notifications_is_answered_with_not_now(shipped, seed):
+    result = shipped.classify(frames.notifications_frame(seed))
+    assert result.screen is Screen.NOTIFICATION_POPUP
+    # "Not now" stands at 392..561, "Yes" from 626 on.
+    assert 465 <= result.tap.x <= 487 and 495 <= result.tap.y <= 513
+
+
+@pytest.mark.parametrize("seed", range(3))
 def test_a_lost_connection_is_tried_again(shipped, seed):
     result = shipped.classify(frames.lost_frame(seed))
     assert result.screen is Screen.CONNECTION_LOST
@@ -137,13 +139,6 @@ def test_a_lost_connection_is_tried_again(shipped, seed):
 def test_a_dialog_of_that_shape_with_another_title_is_not_tapped(shipped):
     result = shipped.classify(frames.dialog_frame(title=False))
     assert (result.screen, result.tap) == (Screen.SYSTEM_DIALOG, None)
-
-
-def test_the_stand_ins_drive_the_rig_classifier_only(shipped):
-    rig_classifier = frames.rig_classifier()
-    frame = battle_frames.notification_frame()
-    assert rig_classifier.classify(frame).screen is Screen.NOTIFICATION_POPUP
-    assert shipped.classify(frame).screen is Screen.UNKNOWN
 
 
 # --- "Star Bonus received!" (captures/en/star) ---
