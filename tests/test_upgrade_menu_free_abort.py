@@ -12,7 +12,7 @@ import menu_rig as rig
 import pytest
 from test_upgrade_menu_flow import flow, king_config, menu_config
 
-from cocbot import upgrade_menu_flow, upgrade_menu_tap
+from cocbot import upgrade_menu_home, upgrade_menu_tap
 from cocbot.errors import UpgradeError
 from cocbot.upgrade_layout import CONFIRM_POINT
 from cocbot.upgrade_menu_listing import full_rows, same_page
@@ -57,7 +57,7 @@ def test_an_upgrade_error_after_the_confirm_is_not_free(window_config, monkeypat
     def refused(*args, **kwargs):
         raise UpgradeError("a forbidden point after the confirm")
 
-    monkeypatch.setattr(upgrade_menu_flow, "verify_payment", refused)
+    monkeypatch.setattr(upgrade_menu_home, "verify_payment", refused)
     game = mg.MenuGame()
     result = flow(king_config(window_config), game).run()
     assert result.status is UpgradeStatus.ABORTED and "menu_confirm" in result.taps
@@ -67,7 +67,7 @@ def test_an_upgrade_error_after_the_confirm_is_not_free(window_config, monkeypat
 def test_an_abort_after_the_confirm_is_never_free(window_config, monkeypatch):
     # Even an abort without an error: a sent confirm is never tried again for free.
     monkeypatch.setattr(
-        upgrade_menu_flow, "verify_payment", lambda *a, **k: (UpgradeStatus.ABORTED, "x", None)
+        upgrade_menu_home, "verify_payment", lambda *a, **k: (UpgradeStatus.ABORTED, "x", None)
     )
     result = flow(king_config(window_config), mg.MenuGame()).run()
     assert result.status is UpgradeStatus.ABORTED and result.spent == 0
