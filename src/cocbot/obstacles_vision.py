@@ -1,7 +1,8 @@
-"""The obstacles of the zoomed-out village: bushes, mushrooms, trunks, logs, trees. Pure.
+"""The obstacles of the zoomed-out village: bushes, mushrooms, trunks, trees, gem boxes. Pure.
 
 Every kind has two looks, plain (captures of 16.-21.12.) and snow (since 22.12.); a
-template of one look does not find the other, so both sets are searched. The templates are
+template of one look does not find the other, so both sets are searched. Only the gem box
+has a single picture (``ONE_LOOK``). The templates are
 small rectangular crops (grass around the obstacle included) of two frames whose scale
 ``upgrade_view.view_fit`` measured (``LOOKS``); they are resized to the scale of the view
 at hand, so nothing is found without a view.
@@ -38,7 +39,11 @@ KINDS = {
     "log": 0.72,
     "fir": 0.72,
     "tree": 0.72,
+    # Seen once (23.12.); the best score that was none is 0.66 in 316 frames.
+    "gem_box": 0.72,
 }
+# Kinds that were only seen in one look so far.
+ONE_LOOK = {"gem_box": "snow"}
 # The map between the HUD columns.
 SEARCH = Region(100, 100, 1000, 600)
 # Two hits closer than this are one obstacle.
@@ -102,7 +107,13 @@ def find_obstacles(frame: Frame, fit: ViewFit, bubbles: Sequence[Bubble] = ()) -
     lies under a collect ``bubble`` is left out: a tap there would collect."""
     if not fit.ok or frame.shape[:2] != (FRAME.height, FRAME.width):
         return []
-    hits = [hit for look in LOOKS for kind in KINDS for hit in _hits(frame, look, kind, fit.scale)]
+    hits = [
+        hit
+        for look in LOOKS
+        for kind in KINDS
+        if ONE_LOOK.get(kind, look) == look
+        for hit in _hits(frame, look, kind, fit.scale)
+    ]
     kept: list[Obstacle] = []
     for hit in sorted(hits, key=lambda h: h.score, reverse=True):
         if any(_inside(hit.point, bubble.box) for bubble in bubbles):

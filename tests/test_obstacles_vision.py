@@ -7,7 +7,7 @@ from obstacles_game import lawn, put_obstacle
 
 from cocbot.collect import Bubble
 from cocbot.geometry import Point, Region
-from cocbot.obstacles_vision import KINDS, LOOKS, Obstacle, find_obstacles, still_there
+from cocbot.obstacles_vision import KINDS, LOOKS, ONE_LOOK, Obstacle, find_obstacles, still_there
 from cocbot.upgrade_view import ViewFit
 
 AT = Point(500, 300)
@@ -43,7 +43,7 @@ CASES = [
     for kind in KINDS
     for look in LOOKS
     for scale in (1.0, 1.02, 1.055)
-    if (kind, look, scale) != ("mushroom", "plain", 1.02)
+    if (kind, look, scale) != ("mushroom", "plain", 1.02) and ONE_LOOK.get(kind, look) == look
 ]
 
 
