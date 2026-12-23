@@ -145,7 +145,8 @@ class MenuHome:
         if why not in SELECTED:
             return why
         if not zoomed_out:
-            outcome = self.tapper.zoom(ZOOM_OUT_NOTCHES, selected=ANY)
+            # Dark rocks may read as a box here too (``_uncover``).
+            outcome = self.tapper.zoom(ZOOM_OUT_NOTCHES, selected=ANY, covered=True)
             if not outcome.sent:
                 return f"{why}; the zoom-out was withheld: {outcome.why}"
             why = self._rest()

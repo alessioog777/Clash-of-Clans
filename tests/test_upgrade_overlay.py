@@ -359,3 +359,19 @@ def test_a_box_that_stays_after_the_wheel_is_still_not_home(window_config):
     assert result.status is UpgradeStatus.NOT_HOME
     assert result.reason.endswith("something covers the village")
     assert result.taps.count("menu_zoom") == 1 and game.inputs[-1][0] == "wheel"
+
+
+def test_a_dragged_map_with_a_building_selected_is_zoomed_out_too(window_config):
+    # The king's dialog fails its check: the building stays selected on the dragged map.
+    game = DraggedMap()
+    tap = game.tap
+
+    def tap_and_drag(point):
+        tap(point)
+        if game.state == "selected" and game.zoomed:
+            game.dragged = True
+
+    game.tap = tap_and_drag
+    result = aborted_on_the_dialog(window_config, game)
+    assert result.status is UpgradeStatus.ABORTED and result.free_abort, result.reason
+    assert game.state == "home" and result.taps[-2:] == ("menu_zoom", "menu_deselect")
