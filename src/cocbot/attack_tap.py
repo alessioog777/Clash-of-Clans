@@ -326,6 +326,18 @@ class AttackTapper(Looks):
             return None
         return slot
 
+    def _put_more(self, unit: str, target: str, point: Point) -> Outcome:
+        """The next one of a row of the same troop (``Battle._row``): the counts of the
+        ones before may still be coming in, so the reads need not agree on the count. The
+        card must be the one selected card with something left, on frames as for any tap."""
+        self.forget()
+        same, bar = self._again(MAP_SCREENS, lit=True)
+        sight = self._last
+        assert sight is not None
+        if not same or self._selected(bar, unit, False) is None:
+            return self._withheld("deploy", target, sight)
+        return self._send("deploy", target, point, sight, self._limiter)
+
     def _put(self, kind: str, unit: str, target: str, point: Point) -> Outcome:
         sight = self.first_look()
         if not sight.clear:
@@ -338,8 +350,9 @@ class AttackTapper(Looks):
             return self._withheld(kind, target, sight)
         return self._send(kind, target, point, sight, self._limiter)
 
-    def deploy(self, unit: str, edge: str, number: int) -> Outcome:
-        """Put the selected troop, hero or siege machine on point ``number`` of ``edge``."""
+    def deploy(self, unit: str, edge: str, number: int, *, more: bool = False) -> Outcome:
+        """Put the selected troop, hero or siege machine on point ``number`` of ``edge``;
+        ``more``: right after another one of the same troop (``_put_more``)."""
         battle = self._layout.battle
         side = battle.deploy.get(edge)
         if side is None or type(number) is not int or not 1 <= number <= len(side.points):
@@ -349,6 +362,8 @@ class AttackTapper(Looks):
             check_deploy_point(point, edge, self._layout.size, battle.map, battle.hud)
         except InputError as exc:
             raise AttackError(str(exc)) from exc
+        if more and self.committed and self._last is not None:
+            return self._put_more(unit, f"{edge}{number}", point)
         return self._put("deploy", unit, f"{edge}{number}", point)
 
     def spell(self, unit: str, number: int) -> Outcome:

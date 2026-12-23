@@ -38,6 +38,7 @@ from cocbot.attack_cards import used as _used
 from cocbot.attack_cards import went_out as _went_out
 from cocbot.attack_layout import AttackLayout
 from cocbot.attack_plan import Action, Step, choose_plan
+from cocbot.attack_row import RowOut
 from cocbot.attack_tap import AttackTapper, Outcome, Sight
 from cocbot.attack_zap import Zap
 from cocbot.attack_zoom import PlanStopped, ZoomOut
@@ -92,7 +93,7 @@ class _Over(Exception):
     """The battle is over (or was never there): nothing is left to do but go home."""
 
 
-class Battle(ZoomOut):
+class Battle(ZoomOut, RowOut):
     def __init__(
         self,
         tapper: AttackTapper,
@@ -372,10 +373,13 @@ class Battle(ZoomOut):
         raise PlanStopped("the game took no deploy point of any edge: nothing is deployed")
 
     def _deploy(self, step: Step) -> None:
-        for number in step.points:
-            for _ in range(step.each):
-                if not self._put_one(step.unit, number, step.action is Action.SPELL):
-                    return
+        spell = step.action is Action.SPELL
+        numbers = [number for number in step.points for _ in range(step.each)]
+        while numbers:
+            if not self._put_one(step.unit, numbers.pop(0), spell):
+                return
+            if not spell and len(numbers) > 1:
+                numbers = numbers[self._row(step.unit, numbers) :]
 
     def _spells_left(self, step: Step) -> None:
         """Every spell card of the bar, one spell after the other on the points of the
@@ -432,7 +436,7 @@ class Battle(ZoomOut):
                 continue
             if self._until(unit, _went_out(slot.count)):
                 self._strikes[name] = 0
-                self.report.deployed[unit] = self.report.deployed.get(unit, 0) + 1
+                self._count(unit, 1)
                 if self._started is None:
                     self._started = outcome.sight.at
                     log.info(format_event("attack_commit", edge=edge))
@@ -442,6 +446,9 @@ class Battle(ZoomOut):
                 self._blocked.add(name)
                 log.warning(format_event("attack_point_blocked", point=name))
             self._wasted(f"{'spell' if spell else 'deploy'} {unit} {name}")
+
+    def _count(self, unit: str, units: int) -> None:
+        self.report.deployed[unit] = self.report.deployed.get(unit, 0) + units
 
     def _hero(self, unit: str) -> bool:
         reference = self._tapper.reference
