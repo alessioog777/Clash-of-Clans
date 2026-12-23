@@ -50,6 +50,8 @@ class Facts:
     within_hour: int | None = None
     # The last attack of the run was done: the next one will most likely happen too.
     last_attack_done: bool = False
+    # Every storage is full: what the next attack brings is lost.
+    storages_full: bool = False
 
 
 @dataclass(frozen=True)
@@ -145,6 +147,8 @@ def treat_decision(
         return Decision(True, f"expires in {card.expires_min} min")
     if not facts.about_to_attack:
         return Decision(False, "only right before an attack (or when it expires soon)")
+    if facts.storages_full:
+        return Decision(False, "every storage is full: the loot would be lost")
     if not facts.last_attack_done:
         return Decision(False, "the last attack of this run was not done")
     if any(not other.usable and other.kind == card.kind for other in cards):
