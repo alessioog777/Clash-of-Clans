@@ -182,7 +182,9 @@ unless = ["pekka"]
   action = "deploy"
   points = [2, 5]
 
-  # The other seven close together, once the funnel is at work.
+  # The other seven close together, once the funnel is at work. Heroes, siege and Balloons
+  # keep their distance to them: 6 s behind (23.12., 66 %) the Queen and the King stood
+  # beside Dragons still held at the edge and died after 32 and 45 s.
   [[plan.step]]
   unit = "dragon"
   action = "deploy"
@@ -200,7 +202,7 @@ unless = ["pekka"]
   unit = "barbarian_king"
   action = "deploy"
   points = [6]
-  at_s = 11
+  at_s = 17
 
   # The Archer Queen takes the King's place while he is upgrading (three hero slots:
   # the army brings her instead); a battle has only one of them in the bar, the step of
@@ -209,19 +211,19 @@ unless = ["pekka"]
   unit = "archer_queen"
   action = "deploy"
   points = [6]
-  at_s = 11
+  at_s = 17
 
   [[plan.step]]
   unit = "grand_warden"
   action = "deploy"
   points = [1]
-  at_s = 11
+  at_s = 17
 
   [[plan.step]]
   unit = "minion_prince"
   action = "deploy"
   points = [7]
-  at_s = 11
+  at_s = 17
 
   # The siege card: the Wall Wrecker of the clan castle, or the Battle Blimp when the
   # clan castle is empty. A battle has one of them; the step of the other is skipped
@@ -230,13 +232,13 @@ unless = ["pekka"]
   unit = "wall_wrecker"
   action = "deploy"
   points = [1]
-  at_s = 13
+  at_s = 20
 
   [[plan.step]]
   unit = "battle_blimp"
   action = "deploy"
   points = [1]
-  at_s = 13
+  at_s = 20
 
   # The Balloons behind the Dragons, once the defenses of the edge are down.
   [[plan.step]]
@@ -244,23 +246,17 @@ unless = ["pekka"]
   action = "deploy"
   points = [6, 7]
   each = 4
-  at_s = 18
-
-  [[plan.step]]
-  unit = "rage_spell"
-  action = "spell"
-  points = [2]
-  at_s = 24
+  at_s = 26
 
   [[plan.step]]
   unit = "barbarian_king"
   action = "ability"
-  at_s = 26
+  at_s = 33
 
   [[plan.step]]
   unit = "archer_queen"
   action = "ability"
-  at_s = 26
+  at_s = 33
 
   # The Minion Prince's card has the same two forms as the other heroes: coloured while
   # he is out, grey with his health bar once his ability is used (captures/en/dragon2:
@@ -268,28 +264,35 @@ unless = ["pekka"]
   [[plan.step]]
   unit = "minion_prince"
   action = "ability"
-  at_s = 26
+  at_s = 33
+
+  # After the heroes: cast at 31 s (23.12., 66 %) it lay there 7 s before the Dragons came.
+  [[plan.step]]
+  unit = "rage_spell"
+  action = "spell"
+  points = [2]
+  at_s = 35
 
   [[plan.step]]
   unit = "earthquake_spell"
   action = "spell"
   points = [1]
   each = 3
-  at_s = 28
+  at_s = 38
 
   [[plan.step]]
   unit = "lightning_spell"
   action = "spell"
   points = [1, 2]
   each = 3
-  at_s = 30
+  at_s = 40
 
   [[plan.step]]
   unit = "grand_warden"
   action = "ability"
-  at_s = 32
+  at_s = 42
 
   [[plan.step]]
   action = "spells_left"
   points = [1, 2]
-  at_s = 40
+  at_s = 48
