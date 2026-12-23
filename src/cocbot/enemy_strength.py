@@ -167,7 +167,7 @@ def judge(
     frame: Frame, enemy_map: EnemyMap | None, templates: EnemyTemplates, looks: StrengthLooks
 ) -> Judgement:
     """The strength of a zoomed out village. Without a map (another scenery) it is MIDDLE:
-    not even the walls count then, a winter night has a blue floor (live 23.12.: 9432 "blue wall" pixels)."""
+    not even the walls count then. A winter night has a blue floor (23.12.: 9432 pixels)."""
     eagle: bool | None = None
     weak: bool | None = None
     known: bool | None = None
