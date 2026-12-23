@@ -327,6 +327,19 @@ backoff_s = 7200
 # How long a screen is waited for after a tap, in seconds.
 wait_s = 6.0
 
+[zap]
+# Lightning and Earthquake Spells on the enemy's air defenses before the first troop
+# (`cocbot run --attack`). "off": the spells go where the attack plan puts them. "shadow":
+# the same, and the log says what would have been aimed at (attack_aim). "use": aimed.
+mode = "off"
+# Damage of one Lightning Spell at the level of the account (level 8: 480, level 9: 560).
+lightning_damage = 480
+# Share of the full hitpoints one Earthquake Spell takes, in percent (level 5: 29).
+earthquake_percent = 29
+# Hitpoints of the air defenses that are met; their level is not read. 1400 is the highest
+# one of town hall 12 (1300 at 11, 1500 at 13).
+air_defense_hitpoints = 1400
+
 [equipment]
 # Hero equipment upgraded with ore from the builder menu's anvil tab ("Hero Equipment"):
 # `cocbot equipment` and `cocbot run` (on village ticks, every interval_s). An upgrade

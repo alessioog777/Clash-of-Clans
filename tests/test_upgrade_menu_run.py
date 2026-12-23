@@ -450,3 +450,20 @@ def test_walls_that_were_due_and_not_bought_are_looked_for_again_soon(window_con
     rig.tick(100.0)
     rig.tick(100.0 + INCOMPLETE_RETRY_S)
     assert len(rig.menu_calls.devices) == 2
+
+
+def test_past_the_limit_a_look_that_failed_is_made_again_soon(window_config):
+    """A look that met a passing state, or one that placed a FREE row (there may be a second
+    one), says nothing about the next: 15 minutes, not ``menu_retry_s``."""
+    busy = MenuResult(UpgradeStatus.SKIPPED, reason="no free builder")
+    placed = replace(DONE, price=0, spent=0, taps=("menu_open", "menu_new_place"))
+    for look in (busy, placed, replace(NOTHING, complete=False)):
+        rig = Rig(
+            window_config, DONE, look, NOTHING, new_free=True, menu_max_total=1, menu_retry_s=21600
+        )
+        rig.tick(100.0)
+        rig.tick(100.0 + 21600)
+        rig.tick(100.0 + 21600 + INCOMPLETE_RETRY_S - 1)
+        assert len(rig.menu_calls.devices) == 2
+        rig.tick(100.0 + 21600 + INCOMPLETE_RETRY_S)
+        assert rig.menu_calls.buildings == [True, False, False]

@@ -1,0 +1,74 @@
+"""The aim of an attack: the air defenses the spells take out before the first troop.
+
+``make_aim`` puts together what finds the air defenses on the enemy village (``Finder``)
+and what the spells of the army do (``attack_zap.plan_zaps``, with the damages of
+``[zap]``). In mode "shadow" the spells it would drop are logged and none is aimed: the
+battle runs as without an aim.
+
+Only when all of them fall is it clear which ones to take. Else the middle of the map goes
+first: an air defense there covers most of the village, one at the edge is met by the
+troops early, while all of them live.
+"""
+
+import logging
+import math
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+
+from cocbot.attack_battle import Aim
+from cocbot.attack_zap import EARTHQUAKE, LIGHTNING, MAX_TARGETS, Zap, ZapTarget, plan_zaps
+from cocbot.geometry import Frame, Point
+from cocbot.supervisor import format_event
+from cocbot.zap_config import ZapConfig
+
+log = logging.getLogger("cocbot.attack")
+
+
+@dataclass(frozen=True)
+class Seen:
+    """What a ``Finder`` saw: the middles of the air defenses and of the map."""
+
+    air_defenses: Sequence[Point]
+    middle: Point
+
+
+# The air defenses of a zoomed out enemy village; None when the village is not understood.
+Finder = Callable[[Frame], Seen | None]
+
+
+def make_aim(cfg: ZapConfig, find: Finder, then: Aim | None = None) -> Aim | None:
+    """``then`` (it saves the frame, say) sees every village, whatever the mode; its
+    targets are not used. None when there is nothing to do."""
+    if cfg.mode == "off":
+        return then
+
+    def aim(frame: Frame, spells: dict[str, int]) -> list[Zap]:
+        if then is not None:
+            then(frame, spells)
+        seen = find(frame)
+        if seen is None:
+            log.info(format_event("attack_aim", mode=cfg.mode, why="village_not_understood"))
+            return []
+        near = sorted(
+            seen.air_defenses,
+            key=lambda p: (math.hypot(p.x - seen.middle.x, p.y - seen.middle.y), p.x, p.y),
+        )
+        zaps = plan_zaps(
+            [ZapTarget(point, cfg.air_defense_hitpoints) for point in near[:MAX_TARGETS]],
+            bolts=spells.get(LIGHTNING, 0),
+            damage=cfg.lightning_damage,
+            quakes=spells.get(EARTHQUAKE, 0),
+            first=cfg.earthquake_percent / 100,
+        )
+        log.info(
+            format_event(
+                "attack_aim",
+                mode=cfg.mode,
+                air_defenses=len(near),
+                taken=len({zap.point for zap in zaps}),
+                zaps=",".join(f"{z.unit}*{z.count}@{z.point.x}:{z.point.y}" for z in zaps) or "-",
+            )
+        )
+        return zaps if cfg.mode == "use" else []
+
+    return aim

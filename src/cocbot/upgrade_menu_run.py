@@ -140,6 +140,8 @@ class MenuScheduler:
         # A stop of the menu that ends the wall path too (``upgrade_danger``).
         self.danger: str | None = None
         self._retry_at: float | None = None
+        # Past the purchase limits: when the list is read again for a FREE row.
+        self._free_at = 0.0
         self._reopen: dict[str, int] = {}
         # Calls in a row aborted for free, and until when the next one waits for that.
         self.free_aborts = 0
@@ -152,9 +154,8 @@ class MenuScheduler:
         limit = self._limit(ctx.now)
         due = self.wall_budget(ctx.now) > 0 and self._walls_due(ctx)
         if limit is not None and not due:
-            # A FREE row is no purchase: past the limits it is still looked for, seldom.
-            wait = self._cfg.menu_retry_s if self._cfg.new_free else None
-            if wait is None or (self.started and ctx.now - self.started[-1] < wait):
+            # A FREE row is no purchase: past the limits it is still looked for.
+            if not self._cfg.new_free or ctx.now < self._free_at:
                 return limit
         if self.started and ctx.now - self.started[-1] < self._min_interval_s:
             return "menu_interval"
@@ -243,6 +244,10 @@ class MenuScheduler:
             wait = INCOMPLETE_RETRY_S if passing else self._cfg.menu_retry_s
             self._retry_at = ctx.now + wait
             self._reopen = {} if result.decided else dict(result.cheapest)
+        # A purchase means that no FREE row was there; any other end (a FREE row placed, a
+        # call that was skipped) says nothing about the next one.
+        wait = self._cfg.menu_retry_s if "menu_confirm" in result.taps else INCOMPLETE_RETRY_S
+        self._free_at = ctx.now + wait if self._retry_at is None else self._retry_at
         return result
 
     def _back_off(self, now: float, reason: str) -> None:
