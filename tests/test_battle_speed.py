@@ -7,6 +7,7 @@ from pathlib import Path
 
 import cv2
 import frames
+import numpy as np
 import pytest
 from attack_tap_rig import (
     SCENES,
@@ -21,7 +22,7 @@ from attack_tap_rig import (
 from fakes import FakeClock
 
 from cocbot.attack_tap import BUDGETS
-from cocbot.battle_layout import MAX_SPEED_TAPS, RULES, load_battle_layout
+from cocbot.battle_layout import MAX_SPEED_TAPS, RULES, check_speed_point, load_battle_layout
 from cocbot.battle_speed import (
     MIN_SCORE,
     UNKNOWN,
@@ -34,20 +35,25 @@ from cocbot.geometry import Region
 from cocbot.vision import TEMPLATES_DIR
 
 CROPS = frames.DATA_DIR / "speed"
-# The crops are the search region of the shipped file: [1095, 370, 105, 120].
-REGION = Region(1095, 370, 105, 120)
-IN_CROP = Region(0, 0, REGION.w, REGION.h)
-BUTTON_IN_CROP = Region(SPEED_AT.x - REGION.x, SPEED_AT.y - REGION.y, 57, 61)
+# The search region of the shipped file.
+REGION = Region(1095, 370, 105, 170)
+# The crops of 2026-12-21 hold the upper part of it.
+CROP = Region(1095, 370, 105, 120)
+IN_CROP = Region(0, 0, CROP.w, CROP.h)
+BUTTON_IN_CROP = Region(SPEED_AT.x - CROP.x, SPEED_AT.y - CROP.y, 57, 61)
 SHIPPED = frames.REPO_ROOT / "config" / "battle.toml"
 SHOWN = sorted(CROPS.glob("shown_*.png"))
 NONE = sorted(CROPS.glob("none_*.png"))
 # The button after the first tap of the first live battle with it (2026-12-21).
 FAST = CROPS / "fast_4x_live.png"
+# The whole search region on 2026-12-23: the game shows the button 50 pixels lower.
+MOVED = CROPS / "moved_1x_live.png"
+MOVED_BY = 50
 
 
 def crop(path: Path):
     picture = cv2.imread(str(path), cv2.IMREAD_COLOR)
-    assert picture is not None and picture.shape == (REGION.h, REGION.w, 3)
+    assert picture is not None and picture.shape == (CROP.h, CROP.w, 3)
     return picture
 
 
@@ -77,6 +83,26 @@ def test_4x_is_shipped_and_found_on_the_live_crop(looks):
     assert seen.look == "4x" and seen.score > 0.99
     assert seen.rect == BUTTON_IN_CROP
     assert green_button(crop(FAST), BUTTON_IN_CROP)
+
+
+def test_the_button_is_found_and_may_be_tapped_where_the_game_moved_it(looks):
+    speed = load_battle_layout(SHIPPED, frames.SIZE).speed
+    frame = np.zeros((frames.SIZE.height, frames.SIZE.width, 3), np.uint8)
+    picture = cv2.imread(str(MOVED), cv2.IMREAD_COLOR)
+    frame[REGION.y : REGION.y + REGION.h, REGION.x : REGION.x + REGION.w] = picture
+    seen = find_speed(frame, speed.region, looks)
+    assert seen.look == "1x" and seen.score > 0.99
+    assert seen.rect == Region(SPEED_AT.x, SPEED_AT.y + MOVED_BY, 57, 61)
+    assert green_button(frame, seen.rect)
+    check_speed_point(seen.center, speed.region, frames.SIZE)
+    # No map tap may touch it there either.
+    assert any(
+        area.x <= seen.rect.x
+        and area.y <= seen.rect.y
+        and seen.rect.x + seen.rect.w <= area.x + area.w
+        and seen.rect.y + seen.rect.h <= area.y + area.h
+        for area in RULES[frames.SIZE].hud
+    )
 
 
 @pytest.mark.parametrize("path", SHOWN, ids=lambda p: p.stem)
@@ -139,8 +165,8 @@ def test_the_shipped_section():
         ("speed_up = true", 'speed_up = "yes"', "speed_up"),
         ("max_taps = 3", "max_taps = 4", "max_taps"),
         ("min_interval_s = 2.0", "min_interval_s = 1.0", "min_interval_s"),
-        ("region = [1095, 370, 105, 120]", "region = [1000, 370, 105, 120]", "must lie inside"),
-        ("region = [1095, 370, 105, 120]", "region = [500, 600, 100, 100]", "must lie inside"),
+        ("region = [1095, 370, 105, 170]", "region = [1000, 370, 105, 170]", "must lie inside"),
+        ("region = [1095, 370, 105, 170]", "region = [500, 600, 100, 100]", "must lie inside"),
         ("max_taps = 3\n", "", "missing key 'max_taps'"),
     ],
 )
