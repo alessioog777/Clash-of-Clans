@@ -20,7 +20,7 @@ cocbot = "cocbot.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-cocbot = ["assets/templates/**/*.png"]
+cocbot = ["assets/templates/**/*.png", "assets/enemy/*.npz"]
 cocdata = ["data/**/*.json"]
 
 [tool.pytest.ini_options]
