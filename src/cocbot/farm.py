@@ -284,7 +284,7 @@ def make_farm(
     from cocbot.attack_layout import load_attack_layout
     from cocbot.scout_layout import load_scout_layout
     from cocbot.vision import TEMPLATES_DIR
-    from cocbot.zoom_dump import bar_dump_for, speed_dump_for, zoom_dump_for
+    from cocbot.zoom_dump import bar_dump_for, speed_dump_for, village_dump_for, zoom_dump_for
 
     require_attack_screens(classifier)
     templates = TEMPLATES_DIR if templates_dir is None else templates_dir
@@ -295,6 +295,7 @@ def make_farm(
     zoom_dump = zoom_dump_for(config.logging.dir)
     speed_dump = speed_dump_for(config.logging.dir)
     bar_dump = bar_dump_for(config.capture.dir)
+    village_dump = village_dump_for(config)
 
     def start_attack(device: Device) -> AttackResult:
         attack = Attack(
@@ -309,6 +310,7 @@ def make_farm(
             zoom_dump=zoom_dump,
             speed_dump=speed_dump,
             bar_dump=bar_dump,
+            village_dump=village_dump,
         )
         return attack.run(None, decide)
 

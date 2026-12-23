@@ -178,6 +178,18 @@ config defines no `battle_active` ("Surrender" button) or `battle_result` ("Retu
 screen: without them every frame after the first deploy is `unknown`, so an attack would
 put down one unit, wait and lose the battle. The shipped config defines both.
 
+## Enemy buildings (from saved pictures only)
+
+`python -m cocbot.enemy_cli IMAGE...` reads full frames of an enemy village, zoomed out and
+before the first troop, and prints the map (scale, middle) and the town hall, storages and
+air-relevant defenses it is sure of, with tile and confidence. It never opens the game, and no
+attack uses it yet. It knows the default scenery only: any other one is `map: unknown`. What
+is not listed was not recognised, it may still be there. `attack.save_enemy_villages = true`
+collects one picture per attacked village in `captures/enemy/` (at most
+`attack.save_enemy_max` per run); `scripts/build_enemy_templates.py` measures the
+recognition on the labelled villages, each with the pictures of the others, and rebuilds
+the assets.
+
 ## Stage 3b
 
 `cocbot troops [--image PATH]` reads the row of cards at the bottom of an enemy village
@@ -545,6 +557,7 @@ cocbot upgrade [--dry-run] [--wall NAME] [--resource R] [--read IMAGE] # one wal
 cocbot items [--dry-run] [--before-attack] [--look] [--read IMAGE]  # magic items and treats by [items]
 cocbot army --select [--dry-run] | --read [--image PATH]  # Use of the cookbook recipe (config/army.toml)
 cocbot research [--dry-run] [--read IMAGE...]  # one lab research call (see config/research.toml)
+python -m cocbot.enemy_cli IMAGE...        # buildings of an enemy village on saved PNGs, by tile
 cocbot capture --interval S --count N [--label L] [--out DIR]   # save N frames, S seconds apart
 ```
 

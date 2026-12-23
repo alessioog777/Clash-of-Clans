@@ -181,6 +181,12 @@ min_loot = 300000
 # File with the choice of a card of the "Pick a Reward!" popup (relative to the project
 # root).
 reward_file = "config/reward.toml"
+# Save one full picture of every attacked village, zoomed out and before the first troop, to
+# <capture.dir>/enemy/ (gitignored: it shows player names). Collects villages for the
+# recognition of enemy buildings (`python -m cocbot.enemy_cli`); it changes no attack.
+save_enemy_villages = false
+# At most this many of these pictures per run (about 2 MB each).
+save_enemy_max = 20
 
 [farm]
 # When `cocbot run --attack` starts an attack (the one of `cocbot attack`) from the home

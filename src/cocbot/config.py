@@ -120,6 +120,8 @@ class AttackConfig:
     plan_file: Path
     min_loot: int
     reward_file: Path
+    save_enemy_villages: bool
+    save_enemy_max: int
 
 
 @dataclass(frozen=True)
@@ -389,6 +391,8 @@ def _parse_attack(section: _Section) -> AttackConfig:
         plan_file=section.path("plan_file"),
         min_loot=section.integer("min_loot", 0, 100_000_000),
         reward_file=section.path("reward_file"),
+        save_enemy_villages=section.boolean("save_enemy_villages"),
+        save_enemy_max=section.integer("save_enemy_max", 1, 200),
     )
 
 

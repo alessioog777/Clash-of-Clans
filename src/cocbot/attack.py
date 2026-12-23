@@ -17,7 +17,15 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from cocbot.attack_battle import BarDump, Battle, PlanStopped, Report, TooFewTroops, ZoomDump
+from cocbot.attack_battle import (
+    BarDump,
+    Battle,
+    PlanStopped,
+    Report,
+    TooFewTroops,
+    VillageDump,
+    ZoomDump,
+)
 from cocbot.attack_home import WayHome
 from cocbot.attack_layout import AttackLayout
 from cocbot.attack_tap import AttackTapper, BarReader, TapRecord
@@ -99,6 +107,7 @@ class Attack:
         zoom_dump: ZoomDump | None = None,
         speed_dump: SpeedDump | None = None,
         bar_dump: BarDump | None = None,
+        village_dump: VillageDump | None = None,
     ) -> None:
         if type(min_troops) is not int or min_troops < 0:
             raise ValueError("min_troops must be a non-negative integer")
@@ -107,6 +116,7 @@ class Attack:
         self._zoom_dump = zoom_dump
         self._speed_dump = speed_dump
         self._bar_dump = bar_dump
+        self._village_dump = village_dump
         self._layout = layout
         self._classifier = classifier
         self._device = device
@@ -165,6 +175,7 @@ class Attack:
             self._zoom_dump,
             self._bar_dump,
             on_sight=None if reward is None or not sends_input(self._device) else reward.see,
+            village_dump=self._village_dump,
         )
         too_few = False
         result.report = battle.report

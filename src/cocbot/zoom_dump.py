@@ -11,6 +11,9 @@ The looks of the speed button go to ``<logs>/speed/`` at full size, at most
 When a step of the plan ends because its card was not readable, the troop bar of the last
 look (rows 600 to 750, full width: cards only, no names) goes to ``<captures>/battle/``
 (gitignored), at most ``BAR_MAX_PER_RUN`` files per process.
+With ``attack.save_enemy_villages`` (off by default) the untouched picture of every attacked
+village, zoomed out and before the first deployment, goes to ``<captures>/enemy/``
+(gitignored) at full size, at most ``attack.save_enemy_max`` files per process.
 Saving never raises: a full disk costs a warning, not the battle.
 """
 
@@ -20,8 +23,10 @@ from pathlib import Path
 
 import cv2
 
-from cocbot.attack_battle import BarDump, ZoomDump
+from cocbot.attack_battle import BarDump, VillageDump, ZoomDump
 from cocbot.battle_speed import SpeedDump
+from cocbot.config import Config
+from cocbot.errors import BotError
 from cocbot.geometry import Frame
 from cocbot.screencap import save_png
 from cocbot.supervisor import format_event
@@ -35,6 +40,7 @@ SPEED_SUBDIR = "speed"
 SPEED_MAX_PER_RUN = 6
 BAR_SUBDIR = "battle"
 BAR_MAX_PER_RUN = 20
+ENEMY_SUBDIR = "enemy"
 
 
 def save_zoom_frames(
@@ -107,5 +113,26 @@ def bar_dump_for(captures_dir: Path, max_per_run: int = BAR_MAX_PER_RUN) -> BarD
             log.warning(format_event("attack_bar_frame_failed", error=" ".join(str(exc).split())))
             return
         log.info(format_event("attack_bar_frame", unit=unit, path=str(saved[-1])))
+
+    return dump
+
+
+def village_dump_for(config: Config) -> VillageDump | None:
+    """The ``Battle`` village dump callback into ``<captures>/enemy/``; None: switched off."""
+    if not config.attack.save_enemy_villages:
+        return None
+    directory = config.capture.dir / ENEMY_SUBDIR
+    saved: list[Path] = []
+
+    def dump(frame: Frame) -> None:
+        if len(saved) >= config.attack.save_enemy_max:
+            return
+        try:
+            saved.append(save_png(frame, directory, "enemy", datetime.now(UTC)))
+        except (OSError, ValueError, BotError, cv2.error) as exc:
+            error = " ".join(str(exc).split())
+            log.warning(format_event("attack_village_frame_failed", error=error))
+            return
+        log.info(format_event("attack_village_frame", path=str(saved[-1])))
 
     return dump

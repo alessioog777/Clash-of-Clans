@@ -62,6 +62,8 @@ ZoomDump = Callable[[list[tuple[str, Frame]]], None]
 # ends because its card was not readable, with the unit as label; must not raise.
 BarDump = Callable[[str, Frame], None]
 BAR_ROWS = (600, 750)
+# Takes the frame of the zoomed-out village before the first deployment; must not raise.
+VillageDump = Callable[[Frame], None]
 # A selected hero card that a read no longer finds gets one more read after this wait
 # (the live run of the dragon plan lost the selected Archer Queen right after the tap).
 HERO_REREAD_S = 1.0
@@ -98,11 +100,13 @@ class Battle(ZoomOut):
         dump: ZoomDump | None = None,
         bar_dump: BarDump | None = None,
         on_sight: Callable[[Sight], None] | None = None,
+        village_dump: VillageDump | None = None,
     ) -> None:
         self._tapper = tapper
         self._on_sight = on_sight or (lambda _sight: None)
         self._dump = dump
         self._bar_dump = bar_dump
+        self._village_dump = village_dump
         # The frame of the last lit enemy village.
         self._frame: Frame | None = None
         # The last frame of every view at rest while zooming out, by label (emptied
@@ -234,6 +238,8 @@ class Battle(ZoomOut):
         plan = choose_plan(self._layout.plan, units)
         log.info(format_event("attack_plan_chosen", name=plan.name))
         self._zoom_out()
+        if self._village_dump is not None and self._frame is not None:
+            self._village_dump(self._frame)
         for step in plan.steps:
             if step.action is Action.SPELLS_LEFT:
                 self._wait_for(step)
