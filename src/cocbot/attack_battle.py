@@ -188,13 +188,15 @@ class Battle(ZoomOut):
                 return outcome
             self._sleep(self._timing.poll_interval_s)
 
-    def _slot(self, unit: str) -> Slot | None:
+    def _slot(self, unit: str, *, recent: bool = False) -> Slot | None:
         """The card of ``unit`` on a fresh frame, with its count if it has one; within the
         time a tap takes to show, else the last one seen without a count, or None."""
         deadline = self._clock() + self._timing.effect_timeout_s
         partial: Slot | None = None
+        # The look that saw the last tap take effect is still good for the next one.
+        sight = self._tapper.recent() if recent else None
         while True:
-            sight = self._sight()
+            sight = sight or self._sight()
             slot = None if sight.bar is None else sight.bar.slot(unit)
             if slot is not None and slot.state is not None:
                 if _counted(slot) or _used(slot):
@@ -203,11 +205,12 @@ class Battle(ZoomOut):
             if self._clock() >= deadline:
                 return partial
             self._sleep(self._timing.poll_interval_s)
+            sight = None
 
     def _card(self, unit: str, usable: Callable[[Slot], bool]) -> Slot | None:
         """``_slot``, once more when it finds no card of ``unit`` or one not ``usable``:
         the bar may just have changed, and a step must not give up on one read."""
-        slot = self._slot(unit)
+        slot = self._slot(unit, recent=True)
         if slot is None or not usable(slot):
             slot = self._slot(unit)
         return slot

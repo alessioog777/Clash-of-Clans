@@ -3,7 +3,8 @@
 Nothing here takes a coordinate from its caller. A caller names a target: a button, the
 card of a unit, a numbered deploy point of an edge, a numbered spell point, the hero whose
 ability is used, the close button of a popup, the zoom. The tapper looks itself (a fresh
-frame, classified), looks again right before sending, and sends only when
+frame, classified; for a card or a point of the map the last look counts while it is new,
+``attack_look``), looks again right before sending, and sends only when
 
 * both frames show a screen the target exists on, and the second one no window over it
   (``OVERLAYS``: the anchors of a screen stay visible under a dialog);
@@ -37,6 +38,7 @@ from cocbot.attack_layout import (
     check_try_again,
     zoom_point,
 )
+from cocbot.attack_look import BarReader, Looks, Sight
 from cocbot.battle_layout import (
     MAP_SCREENS,
     check_button,
@@ -46,8 +48,6 @@ from cocbot.battle_layout import (
 )
 from cocbot.battle_speed import SPEED_SCREENS, UNKNOWN, SpeedSeen, find_speed, green_button
 from cocbot.device import Device, sends_input
-from cocbot.dialog_restart import DIALOG_SCREENS
-from cocbot.dimming import is_dimmed
 from cocbot.errors import AttackError, InputError, ScoutError
 from cocbot.geometry import Frame, Point, Region, Size
 from cocbot.handlers import TapLimiter
@@ -61,9 +61,8 @@ from cocbot.troop_bar import (
     Slot,
     SlotKind,
     TroopBar,
-    with_known_units,
 )
-from cocbot.vision import Classification, ScreenClassifier
+from cocbot.vision import ScreenClassifier
 
 log = logging.getLogger("cocbot.attack")
 
@@ -73,42 +72,8 @@ FREE_END_SCREENS = frozenset({Screen.SCOUT, Screen.BATTLE})
 # After a tap on the map the troop bar is believed to be untouched only when it still
 # reads so this many seconds later (a count changes up to 0.7 s after the tap).
 FREE_END_WAIT_S = 3.0
-# Screens that are a window over another screen, whose anchors may stay visible under it:
-# the second look refuses a frame that shows one of them.
-OVERLAYS = frozenset(
-    {
-        *DIALOG_SCREENS,
-        Screen.SYSTEM_DIALOG,
-        Screen.REWARD_POPUP,
-        Screen.NOTIFICATION_POPUP,
-        Screen.STAR_BONUS,
-    }
-)
-
-BarReader = Callable[[Frame], TroopBar | None]
 RewardPick = Callable[[Frame], Card | None]
 _REWARD = frozenset({Screen.REWARD_POPUP})
-
-
-@dataclass(frozen=True)
-class Sight:
-    """One look at the game."""
-
-    frame: Frame
-    at: float
-    seen: Classification
-    dimmed: bool | None
-    # The troop bar with the units of the reference bar; None when it is not readable.
-    bar: TroopBar | None
-
-    @property
-    def screen(self) -> Screen:
-        return self.seen.screen
-
-    @property
-    def clear(self) -> bool:
-        """An enemy village, lit: the only kind of frame a battle tap is sent on."""
-        return self.screen in MAP_SCREENS and self.dimmed is False
 
 
 @dataclass(frozen=True)
@@ -140,7 +105,7 @@ def untouched(bar: TroopBar | None, reference: TroopBar | None) -> bool:
     )
 
 
-class AttackTapper:
+class AttackTapper(Looks):
     """One instance per run; ``taps`` is everything it sent, in order."""
 
     def __init__(
@@ -152,17 +117,12 @@ class AttackTapper:
         clock: Callable[[], float],
         tap_min_interval_s: float,
     ) -> None:
-        self._device = device
-        self._classifier = classifier
+        super().__init__(device, classifier, read_bar, clock)
         self._layout = layout
-        self._read_bar = read_bar
-        self._clock = clock
         self._limiter = TapLimiter(tap_min_interval_s)
         self._buttons = TapLimiter(BUTTON_INTERVAL_S)
         self._used: dict[str, int] = {}
         self.taps: list[TapRecord] = []
-        # The troop bar before the first tap, confirmed: the names of the cards.
-        self.reference: TroopBar | None = None
         # Further spell points, of this battle only (``attack_zap``).
         self.aimed: tuple[Point, ...] = ()
         # True from the first tap on the map on: a troop may be out.
@@ -171,48 +131,6 @@ class AttackTapper:
         self._speed = TapLimiter(layout.battle.speed.min_interval_s)
         # Where the speed button was last found by its picture.
         self._speed_rect: Region | None = None
-
-    # -- looking ---------------------------------------------------------------------
-
-    def _bar(self, frame: Frame) -> TroopBar | None:
-        bar = self._read_bar(frame)
-        if self.reference is None or bar is None:
-            return bar
-        return with_known_units(bar, self.reference)
-
-    def look(self) -> Sight:
-        at = self._clock()
-        frame = self._device.screenshot()
-        seen = self._classifier.classify(frame)
-        dimmed = is_dimmed(frame)
-        bar = self._bar(frame) if seen.screen in MAP_SCREENS and dimmed is False else None
-        return Sight(frame, at, seen, dimmed, bar)
-
-    def _holds(self, frame: Frame, screens: frozenset[Screen], lit: bool) -> bool:
-        """Whether ``frame`` still shows one of ``screens`` with no window over it (and,
-        for ``lit``, undimmed). Cheap: only these definitions are scored."""
-        if not self._classifier.shows(frame, screens):
-            return False
-        if self._classifier.shows(frame, OVERLAYS - screens):
-            return False
-        return not lit or is_dimmed(frame) is False
-
-    def _again(self, screens: frozenset[Screen], *, lit: bool) -> tuple[bool, TroopBar | None]:
-        """The second look right before a tap: (still the same kind of frame, its bar).
-
-        On an enemy village (``lit``) the bar is read from the second frame, which takes
-        long enough for a reward popup to open; a last frame, taken after that, gets the
-        cheap checks only, and the input follows it at once.
-        """
-        frame = self._device.screenshot()
-        if not self._holds(frame, screens, lit):
-            return False, None
-        if not lit:
-            return True, None
-        bar = self._bar(frame)
-        if not self._holds(self._device.screenshot(), screens, lit):
-            return False, None
-        return True, bar
 
     # -- sending ---------------------------------------------------------------------
 
@@ -231,6 +149,7 @@ class AttackTapper:
         if not limiter.allow(key or f"{kind}:{target}", now):
             return Outcome(False, sight, "too soon after the last tap on it")
         self._used[kind] = self._used.get(kind, 0) + 1
+        self.forget()
         if kind in ("deploy", "spell"):
             self.committed, self._map_tap_at = True, now
         if kind == "zoom":
@@ -345,7 +264,7 @@ class AttackTapper:
     def _card_tap(self, kind: str, unit: str, ready: Callable[[Slot], str]) -> Outcome:
         """Tap the card of ``unit`` when ``ready`` (a reason not to, or "") allows it on
         two reads in a row."""
-        sight = self.look()
+        sight = self.first_look()
         if not sight.clear:
             return Outcome(False, sight, "no lit enemy village")
         slot = self._slot(sight.bar, unit)
@@ -408,7 +327,7 @@ class AttackTapper:
         return slot
 
     def _put(self, kind: str, unit: str, target: str, point: Point) -> Outcome:
-        sight = self.look()
+        sight = self.first_look()
         if not sight.clear:
             return Outcome(False, sight, "no lit enemy village")
         slot = self._selected(sight.bar, unit, kind == "spell")
