@@ -28,6 +28,14 @@ class NightStatus(StrEnum):
 STOPS = frozenset({NightStatus.UNVERIFIED, NightStatus.STUCK, NightStatus.LOST})
 
 
+@dataclass(frozen=True)
+class BattleSummary:
+    """What the battles of one trip brought (the hook ``NightFlow.battles``)."""
+
+    fought: int = 0
+    stars: int = 0
+
+
 @dataclass
 class NightResult:
     status: NightStatus = NightStatus.NOTHING
