@@ -57,6 +57,7 @@ from cocbot.items_vision import (
     find_slot,
     home_buttons,
     read_bar,
+    sell_button,
     use_button,
 )
 from cocbot.supervisor import format_event
@@ -335,13 +336,27 @@ class ItemsFlow:
             self._dump(frame, "items_unknown")
             raise _Done(ItemsStatus.UNKNOWN, "the card changed before Use")
         self.tapper.tap("treat_use", same[0].use_point)
-        frame, ok = self._await(self._is_village)
-        if not ok:
+        frame, ok = self._await(lambda shot: self._is_village(shot) or _treat_window(shot))
+        if ok and not self._is_village(frame) and _treat_window(self._device.screenshot()):
+            # Some treats ("Clan Castle Slice", live 24.12.) ask once more in a window.
+            self.tapper.tap("item_use", USE_POINT)
+            frame, ok = self._await(self._is_village)
+        if not ok or not self._is_village(frame):
             self._dump(frame, "items_unknown")
             raise _Done(ItemsStatus.UNKNOWN, "after Use the village is not shown")
         if read_bar(frame) is None:
             raise _Done(ItemsStatus.USED, "used (the bar closed itself)")
         raise self._close_box(ItemsStatus.USED, "used")
+
+
+def _treat_window(frame: Frame) -> bool:
+    """The window of one treat: an X and "Use", no "Sell" and no item of the backpack."""
+    return (
+        dialog_shown(frame)
+        and use_button(frame) is not None
+        and not sell_button(frame)
+        and dialog_title(frame) is None
+    )
 
 
 def _bag_back(frame: Frame) -> bool:
