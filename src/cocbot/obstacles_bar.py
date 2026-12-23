@@ -1,7 +1,8 @@
 """The bar of a selected obstacle: "Bush" over a beige "Remove" button. Pure, no input.
 
-Fourteen real bars (21.-23.12.2026: Bush 250, Mushroom 100, Trunk 1000, Tree 2000 for a fir
-and 7500 for a round tree, all elixir) have one geometry whatever the zoom: the title centred
+Seventeen real bars (21.-23.12.2026: Bush 250, Mushroom 100, Trunk 1000, Tree 2000 for a
+fir, 7500 and 10 000 for a round tree, Gem Box 1000, all elixir; 2026 Clashmas Tree 25 000
+gold) have one geometry whatever the zoom: the title centred
 over the bar, the beige "Remove" with its white price and the icon of its resource, and
 right of it the blue "Move" (it spends a Shovel of Obstacles and is never tapped).
 Everything is measured from the label "Remove", never from fixed places: without a Shovel
@@ -34,7 +35,9 @@ LABEL_MIN_SCORE = 0.9
 LABEL_WHITE = 200
 # From the label's top-left corner to the parts of its button, in pixels.
 TAP = Point(35, -14)
-PRICE = Region(3, -57, 65, 24)
+# Wide enough for "25 000": at 65 pixels the first digit of five touched the edge and no
+# such price was ever read.
+PRICE = Region(-5, -57, 81, 24)
 ICON = Region(18, -34, 34, 32)
 BODY = Region(-12, -64, 97, 95)
 # The body around the tap point: the strip of plain beige left of the icon.
@@ -58,7 +61,7 @@ MAX_OFF_CENTRE = 4
 # Between two looks the button may move this far.
 BUTTON_PX = 3
 # The title: cream letters this tall whose feet stand on this row, centred on the bar.
-TITLES = ("bush", "gem_box", "mushroom", "tree", "trunk")
+TITLES = ("bush", "clashmas_tree", "gem_box", "mushroom", "tree", "trunk")
 LETTER_H = (14, 24)
 LETTER_FEET = (543, 549)
 WORD_GAP = 14
@@ -77,6 +80,7 @@ KIND_TITLES: Mapping[str, tuple[str, ...]] = {
     "fir": ("tree",),
     "tree": ("tree",),
     "gem_box": ("gem_box",),
+    "clashmas_tree": ("clashmas_tree",),
 }
 
 
@@ -183,8 +187,8 @@ def _four_digits(strip: Frame, scale: float) -> int | None:
 
 
 def _whole(strip: Frame) -> bool:
-    """Whether the strip holds a whole price: nothing touches its edge (five digits are as
-    wide as the strip, and a cut one would be left out) and it stands in the middle."""
+    """Whether the strip holds a whole price: nothing touches its edge (a cut digit
+    would be left out) and it stands in the middle."""
     glyphs = _candidates(strip)
     if not glyphs or any(glyph.edge for glyph in glyphs):
         return False

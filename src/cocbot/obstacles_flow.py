@@ -6,7 +6,8 @@ O1 the village is plain, a builder is free, the counters are readable (``Village
    something left selected is deselected and the call ends;
 O2 the view is found, else the village is zoomed out once (``upgrade_zoom.ZoomOut``);
 O3 the obstacles of the view, without the points remembered as something else and those
-   where no map tap may go; kinds whose title is known come first;
+   where no map tap may go and the trees of an event (unless ``remove_event_trees``);
+   kinds whose title is known come first;
 O4 frames A and B show the village of O1 in one view with the obstacle where it was found;
    the obstacle is tapped;
 O5 its bar is read until two looks in a row agree, ``bar_problem`` finds nothing;
@@ -36,7 +37,7 @@ from cocbot.obstacles_pay import Payment, Saver
 from cocbot.obstacles_result import STOPS, ObstacleEnd, ObstacleResult, ObstacleStatus, Removed
 from cocbot.obstacles_state import ObstacleLog
 from cocbot.obstacles_tap import DryStop, ObstacleTapper
-from cocbot.obstacles_vision import Obstacle, find_obstacles, still_there
+from cocbot.obstacles_vision import EVENT_KINDS, Obstacle, find_obstacles, still_there
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
 from cocbot.upgrade_free_grass import free_at, free_grass
@@ -214,11 +215,13 @@ class ObstacleFlow:
 
     def _targets(self, frame: Frame, fit: ViewFit) -> list[tuple[Obstacle, tuple[float, float]]]:
         found = find_obstacles(frame, fit, detect_bubbles(frame, self._collect))
-        targets, blocked, remembered = [], 0, 0
+        targets, blocked, remembered, kept = [], 0, 0, 0
         for obstacle in found:
             reference = obstacle.reference(fit)
             titles = KIND_TITLES.get(obstacle.kind, ())
-            if self._tap.map_problem(obstacle.point):
+            if obstacle.kind in EVENT_KINDS and not self._cfg.remove_event_trees:
+                kept += 1
+            elif self._tap.map_problem(obstacle.point):
                 blocked += 1
             elif self._memory.rejected(obstacle.kind, reference, titles, dry_run=self._cfg.dry_run):
                 remembered += 1
@@ -231,6 +234,7 @@ class ObstacleFlow:
                 total=len(found),
                 blocked=blocked,
                 remembered=remembered,
+                kept=kept,
                 kinds=",".join(f"{k}:{sum(o.kind == k for o in found)}" for k in kinds) or "-",
             )
         )
@@ -324,7 +328,7 @@ class ObstacleFlow:
         return bar_problem(
             bar,
             obstacle.kind,
-            max_price=self._cfg.max_price,
+            max_price=self._cfg.max_price_of(obstacle.kind),
             storages=look.hud,
             reserve=self._cfg.reserve,
         )

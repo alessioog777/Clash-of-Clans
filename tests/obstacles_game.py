@@ -31,6 +31,9 @@ PRICES = {
     "bar_trunk": 1000,
     "bar_fir": 2000,
     "bar_tree": 7500,
+    "bar_big_tree": 10_000,
+    "bar_gem_box": 1000,
+    "bar_clashmas_tree": 25_000,
 }
 REMOVE = Region(500, 555, 97, 95)
 MOVE = Region(606, 555, 97, 95)
@@ -131,6 +134,7 @@ class ObstacleGame:
     obstacles: dict[Point, tuple[str, str]]
     prices: dict[str, int] = field(default_factory=lambda: dict(PRICES))
     elixir: int = 6_500_000
+    gold: int = 5_000_000
     gems: int = 2554
     free: int | None = 1
     # How long the builder needs, in seconds.
@@ -169,8 +173,8 @@ class ObstacleGame:
         if self.screen is not None:
             return self.screen()
         if self.zoom:
-            return upgrade_rig.zoomed(self.zoom, 0, 5_000_000, self.elixir)
-        frame = upgrade_rig.home(0, 5_000_000, elixir=self.elixir)
+            return upgrade_rig.zoomed(self.zoom, 0, self.gold, self.elixir)
+        frame = upgrade_rig.home(0, self.gold, elixir=self.elixir)
         lawn(frame)
         for spot in SCENERY:
             lawn(frame, Region(spot.x - 26, spot.y - 26, 52, 52))
@@ -210,6 +214,8 @@ class ObstacleGame:
             return
         if self.on_remove == "gems":
             self.gems -= 5
+        elif self.obstacles[self.selected][1] == "bar_clashmas_tree":
+            self.gold -= price
         else:
             self.elixir -= price // 2 if self.on_remove == "half" else price
         if self.on_remove == "slow":

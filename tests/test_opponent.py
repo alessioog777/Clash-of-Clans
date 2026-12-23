@@ -62,10 +62,14 @@ def test_a_good_village_is_taken_at_once_and_a_middle_one_only_later():
     assert answers(USE, MIDDLE, MIDDLE, MIDDLE) == [False, False, True]
 
 
-def test_a_bad_village_is_only_the_last_resort():
-    decide = choice(USE, BAD, BAD, BAD, BAD)
-    assert [decide(RICH) for _ in range(4)] == [False] * 4
+def test_a_bad_village_is_not_even_the_last_resort_but_a_middle_one_is():
+    # Live 23.12.: the only bad one that was attacked gave two stars.
+    decide = choice(USE, MIDDLE, BAD, None)
+    assert decide(RICH) is False
     assert decide.last_resort(RICH) is True and decide.last_resort(POOR) is False
+    assert decide(RICH) is False and decide.last_resort(RICH) is False
+    assert decide(POOR) is False and decide.last_resort(POOR) is False
+    assert decide(RICH) is True  # not judged: middle, and good_first villages were seen
 
 
 def test_a_village_that_was_not_judged_counts_as_middle():
@@ -159,9 +163,15 @@ def test_the_routine_skips_a_bad_village_and_attacks_the_good_one(config, sim, c
 
 def test_the_last_village_is_taken_even_when_a_next_was_swallowed(config, sim, clock, monkeypatch):
     sim.ignore.append("next")
-    result = attack_with(config, sim, clock, monkeypatch, BAD, BAD, BAD)
+    result = attack_with(config, sim, clock, monkeypatch, BAD, MIDDLE, MIDDLE)
     assert result.status is AttackStatus.DONE and sim.deployed and sim.bad == []
     assert sim.pressed.count("next") == 2  # one of them swallowed
+
+
+def test_a_bad_last_village_ends_the_search_at_home(config, sim, clock, monkeypatch):
+    result = attack_with(config, sim, clock, monkeypatch, BAD, BAD, BAD)
+    assert result.status is AttackStatus.NO_TARGET and result.home
+    assert not sim.deployed and sim.bad == []
 
 
 def test_a_look_that_takes_too_long_ends_in_an_attack_not_in_a_lost_search(
@@ -170,7 +180,7 @@ def test_a_look_that_takes_too_long_ends_in_an_attack_not_in_a_lost_search(
     monkeypatch.setattr(
         opponent,
         "enemy_judge",
-        lambda: lambda _frame: clock.sleep(config.scout.next_deadline_s + 1) or judgement(BAD),
+        lambda: lambda _frame: clock.sleep(config.scout.next_deadline_s + 1) or judgement(MIDDLE),
     )
     result = search(config, sim, clock)
     assert result.status is AttackStatus.DONE and sim.deployed and sim.bad == []

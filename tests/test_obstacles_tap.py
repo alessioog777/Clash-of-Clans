@@ -40,6 +40,14 @@ class Rig:
         return [action[1] for action in self.device.actions if action[0] == "tap"]
 
 
+def test_an_obstacle_above_the_map_may_be_tapped_but_no_grass_and_no_hud():
+    tapper, tree = Rig().tapper, Point(705, 48)
+    assert tapper.map_problem(tree) == ""
+    assert tapper.map_problem(tree, "deselect")
+    for hud in (Point(180, 60), Point(1060, 34), Point(705, 20), Point(960, 75)):
+        assert tapper.map_problem(hud)
+
+
 def test_a_whole_removal():
     rig = Rig()
     rig.select()
@@ -92,7 +100,7 @@ def test_a_remove_outside_its_rule_is_never_sent(wrong):
         Point(1100, 170),  # the gems
         Point(1100, 380),  # Free!
         Point(60, 650),  # Battle
-        Point(500, 60),  # above the safe region
+        Point(500, 20),  # above the strip over the safe region
     ],
 )
 def test_map_taps_keep_off_the_hud(point):
