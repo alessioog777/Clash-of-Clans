@@ -68,7 +68,7 @@ def main() -> None:
             spot = np.array([(b.tx, b.ty) for b in found if b.kind == EAGLE])
             if len(spot):
                 eagles.append((name, False, cut_patches(picture, EAGLE, spot)))
-        spots = np.array([(b.tx, b.ty) for b in found if b.kind == AIR_DEFENSE])
+        spots = np.array([(b.tx, b.ty) for b in found if b.kind == AIR_DEFENSE and not b.low])
         if len(spots):
             defenses.append((name, label, cut_patches(picture, AIR_DEFENSE, spots)))
     arrays = {
