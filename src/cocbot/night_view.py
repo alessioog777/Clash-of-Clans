@@ -163,9 +163,12 @@ def cart_place(view: NightView) -> Point:
 
 
 def find_cart(frame: Frame, view: NightView | None = None) -> Point | None:
-    """The elixir cart, when it is seen where the view places it and may be tapped there."""
+    """The elixir cart, where the view places it and when it may be tapped there. A full one
+    looks different and has a bubble over it (live 24.12.): then both landmarks must agree."""
     view = night_view(frame) if view is None else view
-    if not view.ok or not _seen(frame, view, "cart", CART_AT):
+    if not view.ok:
+        return None
+    if not _seen(frame, view, "cart", CART_AT) and not view.sure:
         return None
     point = cart_place(view)
     return point if allowed("cart", point) else None
