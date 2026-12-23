@@ -13,7 +13,7 @@ from functools import cache
 import numpy as np
 import upgrade_rig
 from fakes import FakeClock
-from frames import SIZE, data, put, shipped_layout
+from frames import SIZE, data, popup_frame, put, shipped_layout
 from obstacles_game import CLASSIFIER, Memo, inside, lawn
 
 from cocbot.config import Config
@@ -123,8 +123,11 @@ class RewardsGame:
         }
     )
     # What goes wrong: "no_pass", "claim_ignored", "collect_ignored", "x_ignored", "gems",
-    # "deselect_ignored".
+    # "deselect_ignored", "popup_on_cart", "popup_at_end" (a popup comes up), "leaves" (the
+    # open screen is gone after ``leaves_after`` looks).
     fault: str = ""
+    looks: int = 0
+    leaves_after: int = 0
     zoom: int = 0
     screen: str = "village"
     selected: bool = False
@@ -152,6 +155,12 @@ class RewardsGame:
         return [action[1] for action in self.actions if action[0] == "tap"]
 
     def screenshot(self) -> Frame:
+        if self.fault == "leaves" and self.screen in ("pass", "profile"):
+            self.looks += 1
+            if self.looks > self.leaves_after:
+                self.screen = "strange"
+        if self.screen == "popup":
+            return popup_frame()
         if self.screen == "pass":
             return pass_screen(self.pages[self.page], page=self.page)
         if self.screen == "chest":
@@ -200,6 +209,8 @@ class RewardsGame:
                     self.hud["gold"] += 5_000_000
                 return
             self.selected = self.fault == "deselect_ignored"
+            if self.fault == "popup_on_cart":
+                self.screen = "popup"
         elif self.cart and abs(point.x - at.x) < 18 and abs(point.y - at.y) < 12:
             self.selected = True
         elif inside(point, PASS_BUTTON):
@@ -213,7 +224,8 @@ class RewardsGame:
 
     def _tap_pass(self, point: Point) -> None:
         if inside(point, PASS_X):
-            self.screen = "pass" if self.fault == "x_ignored" else "village"
+            after = {"x_ignored": "pass", "popup_at_end": "popup"}
+            self.screen = after.get(self.fault, "village")
             if self.fault == "gems":
                 self.hud["gems"] -= 10
             return

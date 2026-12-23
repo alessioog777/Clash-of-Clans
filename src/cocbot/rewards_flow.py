@@ -95,6 +95,7 @@ class RewardFlow:
                     self._cart.deselect()
         frame, plain = hand.wait(lambda shot: not hand.village_problem(shot), OPEN_S)
         if not plain:
+            hand.passing("something came over the village at the end")
             raise RewardEnd(RewardStatus.STUCK, f"at the end: {hand.village_problem(frame)}")
         reads = [hand.read_hud(shot).get("gems") for shot in (frame, hand.shot())]
         if gems is not None and all(now is not None and now < gems for now in reads):

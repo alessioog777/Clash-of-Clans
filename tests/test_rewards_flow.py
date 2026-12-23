@@ -178,6 +178,26 @@ def test_a_pass_that_does_not_close_is_stuck(config):
     assert result.status is S.STUCK and result.taps.count("pass_x") == 2
 
 
+@pytest.mark.parametrize("fault", ["popup_on_cart", "popup_at_end"])
+def test_a_popup_in_the_way_does_not_stop_the_routine_for_good(config, fault):
+    game = RewardsGame(cart=fault == "popup_on_cart", pages=[{370: "gold"}], fault=fault)
+    flow = game.flow(config)
+    result = flow.run()
+    assert result.status is S.SKIPPED and game.screen == "popup"
+    # A bar may still be open below it: the next village tick looks.
+    assert flow.selected is (fault == "popup_on_cart")
+
+
+@pytest.mark.parametrize(
+    "waiting", [{"pages": [{370: "gold"}, {600: "done"}]}, {"lists": [[], [BUTTONS_Y[0]]]}]
+)
+def test_nothing_is_swiped_on_a_screen_that_is_gone(config, waiting):
+    game = RewardsGame(fault="leaves", leaves_after=8, **waiting)
+    result = game.flow(config).run()
+    assert result.status is S.STUCK and "not shown any more" in result.reason
+    assert not any(action[0] == "swipe" for action in game.actions)
+
+
 def test_fewer_gems_are_a_danger(config):
     result = full_game(fault="gems").flow(config).run()
     assert result.status is S.DANGER and "2000" in result.reason

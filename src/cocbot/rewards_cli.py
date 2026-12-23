@@ -21,7 +21,7 @@ from cocbot.geometry import Frame
 from cocbot.handlers import DryRunDevice
 from cocbot.items_cli import dump_saver
 from cocbot.rewards_amount import cart_amounts
-from cocbot.rewards_layout import CART_REFERENCE, PASS_BADGE, PROFILE_BADGE
+from cocbot.rewards_layout import CART_REFERENCE, PROFILE_BADGE
 from cocbot.rewards_result import FINE
 from cocbot.rewards_run import make_flow_factory, make_rewards
 from cocbot.rewards_state import reward_log
@@ -34,6 +34,7 @@ from cocbot.rewards_vision import (
     find_cart,
     pass_claims,
     pass_shown,
+    pass_waits,
     profile_shown,
 )
 from cocbot.screencap import decode_frame
@@ -74,7 +75,7 @@ def describe(frame: Frame) -> list[str]:
     if continue_shown(frame):
         return ["chest: opened, Continue"]
     lines = [
-        f"badges: pass={badge(frame, PASS_BADGE)} profile={badge(frame, PROFILE_BADGE)}",
+        f"badges: pass={pass_waits(frame)} profile={badge(frame, PROFILE_BADGE)}",
         f"loot cart: {find_cart(frame, CART_REFERENCE) is not None}",
     ]
     if cart_button(frame) is not None:

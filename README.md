@@ -548,7 +548,7 @@ committed), outside everything else, only in a tick in which nothing else sent i
   elixir is at most `cart_max_share` of its `[farm]` capacity, or when all of it fits. What
   does not fit stays in the cart, but each "Collect" takes one of the uses of a running
   event treat. Without a capacity of gold or elixir the cart is left alone.
-- Season or event pass (`season_pass`): opened only while its button has a red badge and
+- Season or event pass (`season_pass`): opened only while its button (the shield) has a red badge and
   known by its X and the tab "Pass Rewards", never by the season's name. Only a green
   "Claim!" of the lower row is tapped; chests are opened up to their "Continue".
 - Achievements (`achievements`): the profile is opened only while the picture has a red

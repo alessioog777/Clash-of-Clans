@@ -173,8 +173,10 @@ class CartVisit:
         hand.claimed(KIND)
 
     def deselect(self) -> None:
-        """C6. ``stuck`` when a bar stays: other routines must not meet it."""
+        """C6. ``stuck`` when a bar stays: other routines must not meet it. ``skipped`` when a
+        popup is over it."""
         if not self.tidy():
+            self._hand.passing("something came over the selected cart")
             raise RewardEnd(RewardStatus.STUCK, "the selection stayed")
 
     def tidy(self) -> bool:

@@ -30,8 +30,10 @@ from cocbot.rewards_layout import (
     CONTINUE,
     FRAME,
     HAMMERS,
+    PASS_BADGE,
     PASS_CARDS,
     PASS_CLAIM,
+    PASS_SHIELD,
     PASS_TAB,
     PASS_X,
     PROFILE_CLAIMS,
@@ -149,6 +151,12 @@ def badge(frame: Frame, region: Region) -> bool:
         if area >= BADGE_MIN_RED and digits >= BADGE_MIN_WHITE:
             return True
     return False
+
+
+def pass_waits(frame: Frame) -> bool:
+    """The button of the pass (its shield) with a red badge. Without the shield another
+    button of the event bar, with a badge of its own, may stand there."""
+    return badge(frame, PASS_BADGE) and _found(frame, "pass_button", PASS_SHIELD) is not None
 
 
 def cart_place(fit: ViewFit) -> Point:

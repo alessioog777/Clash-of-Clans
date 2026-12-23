@@ -21,6 +21,7 @@ from cocbot.rewards_result import Refused, RewardEnd, RewardResult, RewardStatus
 from cocbot.rewards_state import RewardLog
 from cocbot.rewards_tap import RewardTapper
 from cocbot.rewards_vision import Strip, pass_x_shown, profile_x_shown
+from cocbot.state import Screen
 from cocbot.supervisor import format_event
 from cocbot.upgrade_tap import EITHER, OVERLAYS, UpgradeTapper
 
@@ -32,6 +33,9 @@ OPEN_S = 8.0
 AIM_S = 3.0
 REST_S = 5.0
 SELECTED = "something is selected"
+# These come and go (a disconnect, a popup, the reload after it): the call ends, the
+# routine does not.
+PASSING = OVERLAYS | {Screen.LOADING}
 
 Saver = Callable[[Frame, str], None]
 Finder = Callable[[Frame], Point | None]
@@ -153,13 +157,17 @@ class Hand:
         if not home:
             self.lost(frame, f"after {kind}: {self.village_problem(frame)}")
 
+    def passing(self, why: str) -> None:
+        """End the call as ``skipped`` when a popup or the loading screen is in the way."""
+        if self.eyes.screen(self.shot()) in PASSING:
+            raise RewardEnd(RewardStatus.SKIPPED, why)
+
     def lost(self, frame: Frame, why: str) -> NoReturn:
         """Leave a screen that is not what it should be (see the module)."""
         self.save(frame, "rewards_unexpected")
         log.warning(format_event("rewards_unexpected") + f" - {why}")
         for _ in range(2):
-            if self.eyes.screen(self.shot()) in OVERLAYS:
-                raise RewardEnd(RewardStatus.SKIPPED, why)
+            self.passing(why)
             for kind, at, seen in (
                 ("pass_x", PASS_X_POINT, pass_x_shown),
                 ("profile_x", PROFILE_X_POINT, profile_x_shown),

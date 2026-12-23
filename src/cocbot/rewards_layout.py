@@ -13,6 +13,9 @@ TEMPLATE_DIR = "rewards"
 # The buttons and the corner where the red badge with a number sits.
 PASS_BUTTON = Region(156, 676, 60, 60)
 PASS_POINT = Point(183, 712)
+# The shield on it, the same in every season: only what the badge and the bouncing arrow
+# above it never cover.
+PASS_SHIELD = Region(158, 698, 52, 36)
 PASS_BADGE = Region(188, 666, 38, 38)
 PROFILE_BUTTON = Region(20, 48, 80, 62)
 PROFILE_POINT = Point(58, 78)

@@ -111,6 +111,9 @@ class ProfileVisit:
 
     def _scroll(self) -> bool:
         hand = self._hand
-        before = list_strip(hand.shot())
+        frame, shown = hand.wait(profile_shown)
+        if not shown:
+            hand.lost(frame, "the profile is not shown any more")
+        before = list_strip(frame)
         hand.tapper.swipe("list_scroll")
         return not hand.rest(list_strip).same(before)

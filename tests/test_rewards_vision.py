@@ -18,6 +18,7 @@ from cocbot.rewards_vision import (
     list_strip,
     pass_claims,
     pass_shown,
+    pass_waits,
     profile_shown,
     tab_badge,
     track_strip,
@@ -37,6 +38,15 @@ def test_a_badge_is_a_red_square_with_a_number(factor):
     plain_red = plain(60)
     plain_red[676:698, 195:217] = (40, 30, 220)
     assert not badge(plain_red, PASS_BADGE)
+
+
+@pytest.mark.parametrize("factor", [1.0, 0.88])
+def test_another_button_with_a_badge_is_not_the_pass(factor):
+    frame = dimmed(village(pass_badge=True), factor)
+    assert pass_waits(frame) and not pass_waits(dimmed(village(), factor))
+    # Without a pass the event bar moves up: its calendar stands there, badge and all.
+    frame[698:738, 150:215] = 235
+    assert badge(frame, PASS_BADGE) and not pass_waits(frame)
 
 
 @pytest.mark.parametrize("crop", ["cart", "cart_other"])

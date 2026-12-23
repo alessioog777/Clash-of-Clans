@@ -1,7 +1,7 @@
 """The season or event pass: open it, claim the green cards of the lower row, close it.
 
-P1 the button's red badge is on two looks of the plain village: tap the button; the pass is
-   known by its red X and its tab "Pass Rewards", never by the name of the season;
+P1 the button (its shield) with a red badge is on two looks of the plain village: tap it;
+   the pass is known by its red X and its tab "Pass Rewards", never by the season's name;
 P2 the first whole "Claim!" on a green card, seen twice at the same place: note it, tap it;
 P3 until the card is seen without its "Claim!": tap a chest while hammers are left under
    it, tap the green "Continue" of what it held; anything else is waited for;
@@ -14,13 +14,13 @@ A full storage is no reason to wait: rewards of the pass go over the capacity.
 
 from cocbot.geometry import Frame, Point
 from cocbot.rewards_hand import LOOK_S, Hand, near
-from cocbot.rewards_layout import CHEST_POINT, CONTINUE_POINT, PASS_BADGE, PASS_POINT
+from cocbot.rewards_layout import CHEST_POINT, CONTINUE_POINT, PASS_POINT
 from cocbot.rewards_vision import (
-    badge,
     chest_shown,
     continue_shown,
     pass_claims,
     pass_shown,
+    pass_waits,
     track_strip,
 )
 
@@ -44,7 +44,7 @@ class PassVisit:
         self._hand = hand
 
     def waiting(self, frame: Frame) -> bool:
-        return badge(frame, PASS_BADGE)
+        return pass_waits(frame)
 
     def run(self) -> None:
         hand = self._hand
@@ -116,6 +116,9 @@ class PassVisit:
     def _scroll(self) -> bool:
         """P4: whether the track moved."""
         hand = self._hand
-        before = track_strip(hand.shot())
+        frame, shown = hand.wait(pass_shown)
+        if not shown:
+            hand.lost(frame, "the pass is not shown any more")
+        before = track_strip(frame)
         hand.tapper.swipe("pass_scroll")
         return not hand.rest(track_strip).same(before)
