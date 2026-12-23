@@ -71,6 +71,17 @@ def test_committed_screens_file_is_for_the_window_backend_only(default_data):
         "battle_result",
         "bonus_chest",
         "chest_reward",
+        "night_village",
+        "night_menu",
+        "night_upgrade_dialog",
+        "night_cart",
+        "night_boost_dialog",
+        "night_start_attack",
+        "night_army",
+        "night_scout",
+        "night_battle",
+        "night_result",
+        "night_star_bonus",
     ]
     default_data["bot"]["backend"] = "emulator"
     emulator = parse_config(default_data, REPO_ROOT)

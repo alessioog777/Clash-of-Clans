@@ -1,6 +1,7 @@
 """The control terminal: keys, screen, the run behind it. Nothing here starts a bot."""
 
 import io
+import json
 import logging
 import signal
 import sys
@@ -12,6 +13,7 @@ import pytest
 from cocbot import cli
 from cocbot.control_files import (
     CONTROL_FILE,
+    STATE_FILE,
     ControlAction,
     Phase,
     RunState,
@@ -59,7 +61,10 @@ OVERDUE = going(waiting=ControlAction.STOP, waited=HARD_STOP_S)
         ("1", STOPPED, Do.START, Mode.CARE),
         ("2", STOPPED, Do.START, Mode.FARM),
         ("3", STOPPED, Do.NOTHING, None),
-        ("4", going(), Do.NOTHING, None),
+        ("4", STOPPED, Do.START, Mode.NIGHT),
+        ("4", going(), Do.SWITCH, Mode.NIGHT),
+        ("4", going(mode=Mode.NIGHT), Do.NOTHING, None),
+        ("2", going(mode=Mode.NIGHT), Do.SWITCH, Mode.FARM),
         ("1", going(), Do.SWITCH, Mode.CARE),
         ("2", going(), Do.NOTHING, None),
         ("2", going(RunStatus.PAUSED), Do.RESUME, None),
@@ -84,6 +89,13 @@ OVERDUE = going(waiting=ControlAction.STOP, waited=HARD_STOP_S)
 def test_what_a_key_orders(key, view, do, mode):
     order = press(key, Ask.NONE, view)
     assert (order.do, order.mode, order.ask) == (do, mode, Ask.NONE)
+
+
+def test_the_night_village_is_refused_while_the_config_switches_it_off():
+    for view in (STOPPED, going()):
+        order = press("4", Ask.NONE, view, night=False)
+        assert order.do is Do.NOTHING and "in der config ausgeschaltet" in order.message
+        assert press("2", Ask.NONE, STOPPED, night=False).do is Do.START
 
 
 @pytest.mark.parametrize("key", ["q", CTRL_C])
@@ -122,6 +134,15 @@ def test_the_flags_of_the_modes_are_known_to_cocbot_run():
     assert "--army" not in Mode.FARM.flags(army=False)
     args = cli.build_parser().parse_args(["run", *farm])
     assert args.attack and args.upgrade and args.items and args.research and args.army
+
+
+def test_the_night_village_has_no_attacks_at_home():
+    flags = Mode.NIGHT.flags(army=True)
+    args = cli.build_parser().parse_args(["run", *flags])
+    assert args.night and args.upgrade and args.items and args.research
+    assert not args.attack and not args.army
+    for mode in (Mode.CARE, Mode.FARM):
+        assert "--night" not in mode.flags(army=True)
 
 
 class FakeChild:
@@ -195,6 +216,22 @@ def test_a_run_that_goes_on_is_found_with_its_open_request(world, tmp_path):
     assert world.runs.look().heard is True
     world.state(run_id=state.run_id, request_id=request.id, request_done=True)
     assert world.runs.look().waiting is None
+
+
+def test_a_night_run_is_shown_as_one_and_an_older_state_is_still_read(world, tmp_path):
+    world.state(attack=False, night=True)
+    assert world.runs.look().mode is Mode.NIGHT
+    path = tmp_path / STATE_FILE
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    del saved["night"]
+    path.write_text(json.dumps(saved), encoding="utf-8")
+    assert world.runs.look().mode is Mode.CARE
+
+
+@pytest.mark.parametrize("mode", Mode)
+def test_every_mode_has_a_name_on_the_screen(mode):
+    lines = render(going(mode=mode), Status(), datetime.fromtimestamp(NOW))
+    assert any(f"Modus        {mode.title}" in line.text for line in lines)
 
 
 def test_a_request_for_an_earlier_run_is_not_shown(world, tmp_path):

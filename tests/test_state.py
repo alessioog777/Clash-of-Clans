@@ -30,6 +30,17 @@ def test_screen_values_are_the_lower_case_names():
         "builder_menu",
         "placement",
         "th_blocked",
+        "night_village",
+        "night_menu",
+        "night_upgrade_dialog",
+        "night_cart",
+        "night_boost_dialog",
+        "night_start_attack",
+        "night_army",
+        "night_scout",
+        "night_battle",
+        "night_result",
+        "night_star_bonus",
     ]
     assert all(screen.value == screen.name.lower() for screen in Screen)
     assert Screen("village") is Screen.VILLAGE

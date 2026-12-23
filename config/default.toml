@@ -432,6 +432,62 @@ max_per_day = 40
 # uses of a running event treat ("3x Defense"). 0 = only when all of it fits.
 cart_max_share = 0.4
 
+[night]
+# The night village ("Builder Base"): `cocbot night`, and `cocbot run --night`. By boat
+# there, collect, upgrade, battle, back. Gold and elixir only, never gems. Off by default.
+enabled = false
+# The first tap that would change the screen is logged and the trip ends.
+dry_run = true
+# At least this long between two trips, in seconds.
+interval_s = 14400
+# At least this long after a trip that did not end well, in seconds.
+backoff_s = 1800
+# Tap the bubbles of the mines and collectors.
+collect = true
+# Empty the elixir cart (what the defenses earned).
+elixir_cart = true
+# The free boost of the clock tower, while a builder or the laboratory works.
+clock_tower = true
+# Start upgrades with free builders.
+upgrade = true
+# Start a troop upgrade when the star laboratory is free.
+lab = true
+# Walls with the gold that is left once no other upgrade is waiting for gold.
+walls = true
+# Fight battles.
+attack = true
+# Battles per trip, 0 to 6.
+max_battles_per_trip = 3
+# Battles per calendar day, 0 to 20, kept across runs (logs/night.json).
+max_battles_per_day = 9
+# Stop fighting once the star bonus of the day is earned.
+until_star_bonus = true
+# Press the speed button in a battle, but only after ALL troops were placed.
+speed_up = true
+# What the storages there hold: a kind whose storage is full is left. 0 = always collect.
+gold_capacity = 0
+# The same for elixir.
+elixir_capacity = 0
+# From this share of the capacity on a storage counts as full.
+full_fraction = 0.98
+# Never spend below these amounts.
+gold_reserve = 0
+# The same for elixir.
+elixir_reserve = 0
+# Buildings to upgrade, the most wanted first. One that is not listed is never upgraded.
+# The army camps are placed by hand, walls have their own key.
+upgrade_order = [
+  "star_laboratory", "builder_hall", "battle_machine", "clock_tower", "gem_mine",
+  "gold_storage", "elixir_storage", "gold_mine", "elixir_collector", "healing_hut",
+  "archer_tower", "double_cannon", "cannon", "hidden_tesla", "firecrackers", "crusher",
+  "guard_post", "air_bombs", "roaster", "multi_mortar", "giant_cannon", "ottos_outpost",
+]
+# Troops for the star laboratory, the most wanted first.
+lab_order = [
+  "night_witch", "boxer_giant", "bomber", "baby_dragon", "raged_barbarian",
+  "sneaky_archer", "cannon_cart", "drop_ship", "beta_minion",
+]
+
 [logging]
 # Log level for the log file and the console: DEBUG, INFO, WARNING or ERROR.
 level = "INFO"

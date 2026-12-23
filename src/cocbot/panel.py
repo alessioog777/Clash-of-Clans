@@ -15,6 +15,7 @@ import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 from typing import Protocol
 
 from cocbot.config import Config
@@ -23,6 +24,7 @@ from cocbot.errors import BotError, InputError
 from cocbot.events import error_text, format_event
 from cocbot.farm_config import STORAGE_NAMES
 from cocbot.log_setup import LOG_FILE_NAME
+from cocbot.night_config import night_config
 from cocbot.panel_keys import CTRL_C, Ask, Do, Order, press
 from cocbot.panel_log import LogTail
 from cocbot.panel_run import Mode, Runs, RunStatus, RunView
@@ -81,6 +83,7 @@ class Panel:
         painter: Painter,
         *,
         capacity: dict[str, int] | None = None,
+        night: Callable[[], bool] = lambda: True,
         size: Callable[[], tuple[int, int]] = shutil.get_terminal_size,
         clock: Callable[[], float] = time.monotonic,
         now: Callable[[], datetime] = datetime.now,
@@ -89,6 +92,8 @@ class Panel:
         self._tail = tail
         self._painter = painter
         self._capacity = capacity
+        # Asked at every key press: the config may be changed while the panel is open.
+        self._night = night
         self._size = size
         self._drawn_size: tuple[int, int] | None = None
         self._clock = clock
@@ -130,7 +135,7 @@ class Panel:
         if self.leaving and self.ask is Ask.NONE and key.lower() in ("q", CTRL_C):
             self.done = True  # the stop is ordered: the bot obeys it without the panel
             return
-        order = press(key, self.ask, self.view)
+        order = press(key, self.ask, self.view, night=self._night())
         self.ask = order.ask
         if order.message:
             self.say(order.message)
@@ -251,6 +256,14 @@ def _army_enabled(config: Config) -> bool:
         return False
 
 
+def _night_enabled(path: Path | None) -> bool:
+    try:
+        return night_config(path).enabled
+    except BotError as exc:
+        log.warning(format_event("panel_night_config", error=error_text(exc)))
+        return False
+
+
 def cmd_panel(args: argparse.Namespace, config: Config, runner: Runner) -> int:
     if sys.platform != "win32" or not (sys.stdin.isatty() and sys.stdout.isatty()):
         raise InputError("cocbot panel needs a console window of Windows")
@@ -269,7 +282,7 @@ def cmd_panel(args: argparse.Namespace, config: Config, runner: Runner) -> int:
     plain = args.plain or not _ansi_ready()
     painter: Painter = PlainPainter(sys.stdout) if plain else AnsiPainter(sys.stdout)
     capacity = {name: config.farm.capacity(name) for name in STORAGE_NAMES}
-    panel = Panel(runs, tail, painter, capacity=capacity)
+    panel = Panel(runs, tail, painter, capacity=capacity, night=lambda: _night_enabled(args.config))
     print("Einen Moment, das Protokoll wird gelesen ...")
     run_panel(panel, painter, WindowsKeys().wait)
     if panel.view.status in (RunStatus.STOPPED, RunStatus.FOREIGN):

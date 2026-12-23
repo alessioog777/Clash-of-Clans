@@ -69,6 +69,7 @@ class RunControl:
         directory: Path,
         *,
         attack: bool = False,
+        night: bool = False,
         dry_run: bool = False,
         wall_clock: Callable[[], float] = time.time,
     ) -> None:
@@ -78,6 +79,7 @@ class RunControl:
             pid=os.getpid(),
             since=wall_clock(),
             attack=attack,
+            night=night,
             dry_run=dry_run,
             phase=Phase.STARTING,
         )
@@ -129,6 +131,15 @@ class RunControl:
         self._carry_out(forced=False)
         return self._stop or self.state.phase is Phase.PAUSED
 
+    def asked_to_halt(self) -> bool:
+        """Whether a pause or a stop waits for this run. For a routine in the middle of a
+        long tick: it may end early. The request is carried out by ``step`` and ``holds``."""
+        request = read_request(self._directory)
+        if request is None or request.run_id != self.state.run_id:
+            return False
+        done = request.id == self.state.request_id and self.state.request_done
+        return not done and request.action is not ControlAction.RESUME
+
     def _read(self, now: float) -> None:
         request = read_request(self._directory)
         if (
@@ -179,4 +190,6 @@ class RunControl:
 
 def make_control(directory: Path, args: argparse.Namespace) -> RunControl:
     """The control of a ``cocbot run`` with these arguments."""
-    return RunControl(directory, attack=bool(args.attack), dry_run=bool(args.dry_run))
+    return RunControl(
+        directory, attack=bool(args.attack), night=bool(args.night), dry_run=bool(args.dry_run)
+    )

@@ -49,11 +49,13 @@ _FOREIGN = (
     "Ein anderer cocbot-Befehl oder ein Bot ohne Steuerung benutzt das Spiel. "
     "Bitte zuerst dort mit Strg+C stoppen."
 )
-_LATER = {"3": "Clankrieg kommt noch.", "4": "Nachtwelt kommt noch."}
+_LATER = {"3": "Clankrieg kommt noch."}
+_NIGHT_OFF = "Nachtwelt ist in der config ausgeschaltet ([night] enabled = false)."
 
 
-def press(key: str, ask: Ask, view: RunView) -> Order:
-    """The order for ``key`` while ``ask`` is open and ``view`` is what goes on."""
+def press(key: str, ask: Ask, view: RunView, *, night: bool = True) -> Order:
+    """The order for ``key`` while ``ask`` is open and ``view`` is what goes on. ``night``:
+    the config allows the night village."""
     key = key.lower()
     if ask is Ask.LEAVE:
         return _leaving(key, view)
@@ -71,6 +73,8 @@ def press(key: str, ask: Ask, view: RunView) -> Order:
         return Order(message=_LATER[key])
     for mode in Mode:
         if key == mode.key:
+            if mode is Mode.NIGHT and not night:
+                return Order(message=_NIGHT_OFF)
             return _mode(mode, view)
     if key == "p":
         return _pause(view)

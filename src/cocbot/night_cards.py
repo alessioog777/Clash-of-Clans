@@ -1,0 +1,115 @@
+"""The troop bar of a night battle: what each card says about its squad. Pure, no input.
+
+A squad on the field lifts its card by some 16 px. Its body is green while the ability
+waits and grey once it was used; a card in the hand is blue and a fallen squad is grey on
+the lower place. The hero has a life bar above the card instead, only on the field. Colours
+(mean BGR) measured on the recorded battles 3 to 6 of 23.12.2026.
+"""
+
+from collections.abc import Mapping
+from enum import StrEnum
+
+import cv2
+import numpy as np
+
+from cocbot.geometry import Frame, Point, Region
+from cocbot.night_layout import CARD_LEFT, CARD_POINTS, CARD_STEP
+from cocbot.night_vision import require, template
+
+HERO = 0
+SLOTS = (1, 2, 3, 4, 5, 6, 7)
+EMPTY_MAX = 125.0
+GREY_SPREAD = 14.0
+# Darkest 5 % of the hero's upper left: 145 under the veil, 26 at most without it.
+VEIL_MIN = 45.0
+# 0.94 on the giant, 0.41 at most on the witch.
+GIANT_SCORE = 0.8
+
+
+class CardState(StrEnum):
+    # In the hand: not placed in this stage.
+    READY = "ready"
+    # On the field, the ability waits.
+    PLACED = "placed"
+    # On the field, the ability was used (the hero's: is loading).
+    USED = "used"
+    DEAD = "dead"
+    EMPTY = "empty"
+    UNKNOWN = "unknown"
+
+
+ON_FIELD = frozenset({CardState.PLACED, CardState.USED})
+Cards = Mapping[int, CardState]
+
+
+def _left(slot: int) -> int:
+    return CARD_LEFT + CARD_STEP * (slot - 1)
+
+
+def card_point(slot: int) -> Point:
+    return CARD_POINTS[slot]
+
+
+def _mean(frame: Frame, region: Region) -> np.ndarray:
+    return region.crop(frame).reshape(-1, 3).astype(np.float32).mean(axis=0)
+
+
+def _squad(frame: Frame, slot: int) -> CardState:
+    left = _left(slot)
+    # Right of every portrait the background of the card is free (the giant fills the left).
+    blue, green, red = (float(v) for v in _mean(frame, Region(left + 70, 666, 4, 24)))
+    if max(blue, green, red) <= EMPTY_MAX:
+        return CardState.EMPTY
+    badge = _mean(frame, Region(left + 4, 623, 18, 10))
+    lifted = float(badge.max()) >= 120 and float(np.ptp(badge)) >= 40
+    if blue >= 200 and blue >= red + 90 and blue >= green + 60:
+        return CardState.READY
+    if lifted and green >= 150 and green >= blue + 70 and green >= red + 25:
+        return CardState.PLACED
+    if max(blue, green, red) - min(blue, green, red) <= GREY_SPREAD and green >= 125:
+        if lifted:
+            return CardState.USED
+        low = _mean(frame, Region(left + 4, 640, 18, 12))
+        return CardState.DEAD if float(np.ptp(low)) <= GREY_SPREAD else CardState.UNKNOWN
+    return CardState.UNKNOWN
+
+
+def _hero(frame: Frame) -> CardState:
+    """On the field the portrait stands higher, so its lit lower part fills ``body``."""
+    body = _mean(frame, Region(124, 700, 60, 14))
+    if float(np.ptp(body)) <= 6:
+        return CardState.DEAD
+    if 80 <= body[0] <= 125 and body[2] >= 80:
+        return CardState.READY
+    if body[0] < 160:
+        return CardState.UNKNOWN
+    # The ability loads: a white veil goes round clockwise and is gone at the upper left last.
+    corner = Region(122, 630, 33, 35).crop(frame).max(axis=2)
+    return CardState.USED if np.percentile(corner, 5) >= VEIL_MIN else CardState.PLACED
+
+
+def read_cards(frame: Frame) -> dict[int, CardState]:
+    """The state of the hero (0) and of the cards 1 to 7."""
+    require(frame)
+    return {HERO: _hero(frame), **{slot: _squad(frame, slot) for slot in SLOTS}}
+
+
+def front_slots(frame: Frame) -> set[int]:
+    """Who goes first: the hero and every boxer giant."""
+    giant = template("troop_giant").image
+    slots = {HERO}
+    for slot in SLOTS:
+        portrait = Region(_left(slot) + 2, 645, 72, 80).crop(require(frame))
+        if cv2.matchTemplate(portrait, giant, cv2.TM_CCOEFF_NORMED).max() >= GIANT_SCORE:
+            slots.add(slot)
+    return slots
+
+
+def in_hand(cards: Cards) -> list[int]:
+    return [slot for slot, state in cards.items() if state is CardState.READY]
+
+
+def all_placed(cards: Cards) -> bool:
+    """Every troop of the stage is out: none in the hand, none unsure, one on the field."""
+    states = set(cards.values())
+    return not states & {CardState.READY, CardState.UNKNOWN} and bool(states & ON_FIELD)

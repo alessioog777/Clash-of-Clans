@@ -134,7 +134,7 @@ def _menu(view: RunView) -> list[Line]:
         Line("  [1] Betreuen     sammeln, ausbauen, forschen, aufräumen - ohne Angriffe"),
         Line("  [2] Farmen       alles, auch Angriffe"),
         Line("  [3] Clankrieg    kommt noch", Style.DIM),
-        Line("  [4] Nachtwelt    kommt noch", Style.DIM),
+        Line("  [4] Nachtwelt    betreuen, dazu Schifffahrten mit Angriffen dort"),
         Line(f"  [P] {'Weiter' if paused else 'Pause '}       [S] sauber stoppen"
              "       [Q] Terminal verlassen"),
     ]  # fmt: skip
@@ -171,7 +171,9 @@ def render(
 ) -> list[Line]:
     """The whole screen; no line is longer than ``width`` and there are at most ``height``."""
     width = max(MIN_WIDTH, min(width, WIDTH))
-    mode = {None: "-", Mode.CARE: "Betreuen (ohne Angriffe)", Mode.FARM: "Farmen"}[view.mode]
+    mode = "-" if view.mode is None else view.mode.title
+    if view.mode is Mode.CARE:
+        mode += " (ohne Angriffe)"
     if view.dry_run:
         mode += " - Probelauf: es wird nichts angetippt"
     state = _state(view, now)

@@ -609,6 +609,49 @@ what the readers see on saved frames. Log events: `rewards_on`, `rewards_wait`,
 `rewards_end`, `rewards_backoff`, `rewards_interrupted`, `rewards_failed`,
 `rewards_tidied`, `rewards_stopped`.
 
+## Nachtwelt (`cocbot night`, `cocbot run --night`, ab Werk aus)
+
+Der Bot fährt mit dem Schiff in die Nachtwelt, erledigt dort alles in einem Zug und fährt
+wieder heim: Rohstoffe und Elixierkarren einsammeln, Gebäude und Truppen ausbauen, den
+Gratis-Boost des Uhrturms nutzen, kämpfen, noch einmal sammeln und ausbauen.
+
+- `cocbot night` macht eine Fahrt nach der Tabelle `[night]`, auch wenn `enabled = false`
+  ist. `--look` sagt nur, was zu sehen ist, `--dry-run` hört vor dem ersten Tippen auf.
+  `--collect`, `--upgrade` und `--attack N` machen genau das eine, auch bei `dry_run = true`.
+- `cocbot run --night` fährt alle `interval_s` Sekunden, aber nur wenn im Heimatdorf gerade
+  nichts zu tun ist. Dazu muss `enabled = true` sein. Solange `dry_run = true` ist, wird das
+  Schiff nur gesucht und nichts angetippt. Im Terminal (`cocbot panel`) ist es Taste `4`.
+- Steht das Spiel zwischendurch in der Nachtwelt, holt der Bot es heim. Ein laufender Kampf
+  wird dabei abgewartet. Nach drei Fehlversuchen startet der Watchdog das Spiel neu.
+
+**Kampf.** Gekämpft wird nur mit Battle Machine, vier Night Witches und einem Boxer Giant,
+Verstärkung Night Witch; die Armee wird vor dem ersten Kampf geprüft und richtig gestellt.
+In der ersten Runde setzt der Bot außerhalb der roten Linie, in der zweiten außerhalb der
+Gebäude, die er sieht. Bleibt eine Karte in der Hand, versucht er es weiter außen.
+Den Knopf `1x` drückt er in jeder Runde erst, wenn alle Truppen dieser Runde gesetzt sind.
+Ist eine Karte noch in der Hand oder nicht sicher zu lesen, bleibt der Knopf unberührt.
+
+**Was er nie tut:** Juwelen ausgeben, im Shop kaufen, Tränke oder Hämmer benutzen, einen
+Kampf abbrechen, Gebäude verschieben. Neue Gebäude aufstellen und Hindernisse entfernen kann
+er dort noch nicht.
+
+| Schlüssel in `[night]` | Bedeutung |
+|------------------------|-----------|
+| `enabled`, `dry_run` | an oder aus; Probelauf (ab Werk aus und Probelauf) |
+| `interval_s`, `backoff_s` | Abstand der Fahrten; Abstand nach einer missglückten Fahrt |
+| `collect`, `elixir_cart`, `clock_tower`, `upgrade`, `lab`, `walls`, `attack` | die einzelnen Aufgaben |
+| `max_battles_per_trip`, `max_battles_per_day` | Kämpfe je Fahrt und je Tag |
+| `until_star_bonus` | nach dem verdienten Sternebonus nicht mehr kämpfen |
+| `speed_up` | den Knopf `1x` benutzen |
+| `gold_capacity`, `elixir_capacity`, `full_fraction` | wann ein Lager als voll gilt |
+| `gold_reserve`, `elixir_reserve` | so viel bleibt immer übrig |
+| `upgrade_order`, `lab_order` | Reihenfolge der Ausbauten; was fehlt, wird nie ausgebaut |
+
+`logs/night.json` merkt sich letzte Fahrt, Kämpfe des Tages, letzten Boost und Käufe; ist die
+Datei nicht lesbar, wird an dem Tag nicht gekämpft. Findet der Bot nicht heim oder lässt sich
+ein Kauf nicht belegen, macht er in diesem Lauf keine Fahrt mehr (`night_stopped`). Der Ablauf
+ist an Aufnahmen vom 23.12.2026 geprüft, noch nicht live: die erste Fahrt bitte zuschauen.
+
 ## Setup
 
 Requirements: Windows, Python 3.12+ and either Google Play Games on PC (window backend) or
@@ -649,7 +692,7 @@ cocbot screenshot [--label L] [--out DIR]  # save one frame as PNG (default: cap
 cocbot tap X Y                             # tap a pixel of the frame (1200x750 / 1280x720)
 cocbot swipe X1 Y1 X2 Y2 [--duration-ms N]
 cocbot screen [--image PATH]               # classify the live screen or a saved PNG
-cocbot run [--max-ticks N] [--dry-run] [--attack] [--upgrade] [--items] [--army] [--research]  # until Ctrl+C
+cocbot run [--max-ticks N] [--dry-run] [--attack] [--upgrade] [--items] [--army] [--research] [--night]  # until Ctrl+C
 cocbot panel [--dry-run] [--plain]         # control terminal for the bot (or double-click scripts\panel.cmd)
 cocbot resources [--image PATH]            # read the four resource counters once
 cocbot bubbles [--image PATH] [--annotate] # list the collect bubbles; never taps
@@ -663,6 +706,7 @@ cocbot army --select [--dry-run] | --read [--image PATH]  # Use of the cookbook 
 cocbot research [--dry-run] [--read IMAGE...]  # one lab research call (see config/research.toml)
 cocbot obstacles [--dry-run] [--limit N] [--read IMAGE...]  # remove bushes and mushrooms by [obstacles]
 cocbot rewards [--dry-run | --look | --read IMAGE...]  # loot cart, pass, achievements by [rewards]
+cocbot night [--look | --dry-run | --collect | --upgrade | --attack N | --read IMAGE...]  # one trip to the night village by [night]
 python -m cocbot.enemy_cli IMAGE...        # buildings of an enemy village on saved PNGs, by tile
 cocbot capture --interval S --count N [--label L] [--out DIR]   # save N frames, S seconds apart
 ```
@@ -710,7 +754,8 @@ process of its own or joins a run that already goes on, and never sends input to
 |-----|--------------|
 | `1` Betreuen | `cocbot run --upgrade --items --research`: everything but attacks |
 | `2` Farmen | the same with `--attack`, and `--army` when `config/army.toml` has `enabled = true` |
-| `3`, `4` | clan war and builder base: not there yet |
+| `3` | clan war: not there yet |
+| `4` Nachtwelt | the same as `1` with `--night`; only when `[night]` has `enabled = true` |
 | `P` | pause / go on |
 | `S` | stop cleanly |
 | `Q` | leave the terminal; it asks whether the bot goes on |

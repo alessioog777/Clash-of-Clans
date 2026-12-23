@@ -1,0 +1,108 @@
+"""What the night routine remembers across runs (``<logging dir>/night.json``).
+
+``max_battles_per_day`` counts the battles of the local calendar day, the clock tower is
+boosted once in ``BOOST_EVERY_S``. A purchase, a boost and a battle are written BEFORE
+their tap: when the file cannot be written, ``OSError`` keeps the tap back. A file that
+cannot be read counts as "all battles of today were fought, the tower was just boosted".
+"""
+
+import json
+import logging
+import os
+import time
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+from cocbot.supervisor import format_event
+
+log = logging.getLogger("cocbot.night")
+
+FILE_NAME = "night.json"
+BOOST_EVERY_S = 22 * 3600.0
+MAX_PURCHASES = 50
+UNREADABLE = 10**6
+
+
+@dataclass
+class _Data:
+    last_trip: float = 0.0
+    last_boost: float = 0.0
+    day: str = ""
+    battles: int = 0
+    # [time, what] of the last purchases, the newest last.
+    purchases: list[list] = field(default_factory=list)
+
+
+def _day(at: float) -> str:
+    return time.strftime("%Y-%m-%d", time.localtime(at))
+
+
+class NightLog:
+    def __init__(self, path: Path | None, *, wall: Callable[[], float] = time.time) -> None:
+        """``path`` None keeps everything in memory only (tests)."""
+        self._path = path
+        self._wall = wall
+        self._data = self._load()
+
+    def _load(self) -> _Data:
+        if self._path is None or not self._path.exists():
+            return _Data()
+        now = self._wall()
+        try:
+            raw = json.loads(self._path.read_text(encoding="utf-8"))
+            return _Data(
+                last_trip=min(float(raw["last_trip"]), now),
+                last_boost=min(float(raw["last_boost"]), now),
+                day=str(raw["day"]),
+                battles=int(raw["battles"]),
+                purchases=[[float(at), str(what)] for at, what in raw["purchases"]],
+            )
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            log.warning(
+                format_event("night_log_unreadable", path=str(self._path))
+                + f" - {exc}; no more battles today, no boost for 22 h"
+            )
+        return _Data(last_boost=now, day=_day(now), battles=UNREADABLE)
+
+    def _write(self, data: _Data) -> None:
+        if self._path is not None:
+            self._path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self._path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(asdict(data)), encoding="utf-8")
+            os.replace(tmp, self._path)
+        self._data = data
+
+    def _changed(self, **values: object) -> None:
+        self._write(_Data(**{**asdict(self._data), **values}))
+
+    @property
+    def last_trip(self) -> float:
+        return self._data.last_trip
+
+    @property
+    def purchases(self) -> tuple[str, ...]:
+        return tuple(what for _, what in self._data.purchases)
+
+    def battles_today(self) -> int:
+        return self._data.battles if self._data.day == _day(self._wall()) else 0
+
+    def boost_due(self) -> bool:
+        return self._wall() - self._data.last_boost >= BOOST_EVERY_S
+
+    def trip(self) -> None:
+        self._changed(last_trip=self._wall())
+
+    def boosted(self) -> None:
+        self._changed(last_boost=self._wall())
+
+    def battle(self) -> None:
+        self._changed(day=_day(self._wall()), battles=self.battles_today() + 1)
+
+    def bought(self, what: str) -> None:
+        purchases = [*self._data.purchases, [self._wall(), what]]
+        self._changed(purchases=purchases[-MAX_PURCHASES:])
+
+
+def night_log(logs_dir: Path) -> NightLog:
+    return NightLog(logs_dir / FILE_NAME)

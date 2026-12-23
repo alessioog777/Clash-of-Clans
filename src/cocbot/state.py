@@ -60,6 +60,25 @@ class Screen(StrEnum):
     # "Upgrade Locked": the town hall needs a building first. Only its X is ever tapped,
     # never "Okay".
     TH_BLOCKED = "th_blocked"
+    # -- the night village ("Builder Base"); only ``cocbot night`` acts on these --
+    NIGHT_VILLAGE = "night_village"
+    # The panel behind its Build button, with the builders' or the laboratory's list.
+    NIGHT_MENU = "night_menu"
+    # "Upgrade to level N?": its green button pays.
+    NIGHT_UPGRADE_DIALOG = "night_upgrade_dialog"
+    # "Elixir Cart": what the defenses earned, with "Collect".
+    NIGHT_CART = "night_cart"
+    # "Free Boost!" of the clock tower.
+    NIGHT_BOOST_DIALOG = "night_boost_dialog"
+    NIGHT_START_ATTACK = "night_start_attack"
+    # "Choose Army", behind "Edit Army" of the window before.
+    NIGHT_ARMY = "night_army"
+    # An enemy base before each of the two stages ("Battle starts in:"), and the battle.
+    NIGHT_SCOUT = "night_scout"
+    NIGHT_BATTLE = "night_battle"
+    NIGHT_RESULT = "night_result"
+    # "Star Bonus!" with its one button "Okay".
+    NIGHT_STAR_BONUS = "night_star_bonus"
 
 
 @dataclass(frozen=True)

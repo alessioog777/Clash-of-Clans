@@ -1,0 +1,178 @@
+"""The army of the night battles: the battle machine, four night witches and a boxer giant,
+with a night witch as the reinforcement of the second stage (23.12.2026: 200 % twice).
+
+Read in the window "Choose Army", which shows the reinforcement too. A card that does not
+fit is taken out by its red minus and the wanted troop is put in from the row below; every
+step is proven on fresh frames. An army that is not exactly the wanted one never fights.
+"""
+
+import logging
+from dataclasses import dataclass
+
+import cv2
+import numpy as np
+
+from cocbot.geometry import Frame, Point, Region
+from cocbot.night_hand import NightHand
+from cocbot.night_layout import (
+    ARMY_CARDS,
+    ARMY_MINUS,
+    ARMY_POOL,
+    ARMY_RESERVE,
+    EDIT_ARMY,
+    EDIT_ARMY_POINT,
+)
+from cocbot.night_vision import army_window, green_button, require, start_window, template
+from cocbot.state import Screen
+from cocbot.supervisor import format_event
+
+log = logging.getLogger("cocbot.night")
+
+WITCH, GIANT = "witch", "giant"
+TROOPS = (WITCH, GIANT)
+OTHER = "other"
+EMPTY = None
+WANTED = {WITCH: 4, GIANT: 1}
+MAX_EDITS = 12
+# The portraits score 0.97 and more on their own card, 0.48 at most on another.
+CARD_SCORE = 0.85
+# In the row below they are grey while the army is full: 0.90 (witch), 0.78 (giant); any
+# other place 0.57 at most.
+POOL_SCORE = 0.7
+EMPTY_STD = 25.0
+HERO_PORTRAIT = Region(158, 238, 64, 74)
+
+
+@dataclass(frozen=True)
+class ArmySeen:
+    hero: bool
+    # Per card a name of ``TROOPS``, "other" or None (nothing in it).
+    start: tuple[str | None, ...]
+    reserve: str | None
+
+    @property
+    def fits(self) -> bool:
+        counts = {name: self.start.count(name) for name in WANTED}
+        return self.hero and counts == WANTED and self.reserve == WITCH
+
+
+def _score(area: Frame, image: Frame) -> float:
+    return float(cv2.matchTemplate(area, image, cv2.TM_CCOEFF_NORMED).max())
+
+
+def _troop(frame: Frame, at: Point) -> str | None:
+    if float(Region(at.x - 20, at.y - 25, 40, 43).crop(frame).std()) <= EMPTY_STD:
+        return EMPTY
+    area = Region(at.x - 30, at.y - 22, 60, 46).crop(frame)
+    scores = {name: _score(area, template(f"troop_{name}").image) for name in TROOPS}
+    best = max(scores, key=lambda name: scores[name])
+    return best if scores[best] >= CARD_SCORE else OTHER
+
+
+def read_army(frame: Frame) -> ArmySeen | None:
+    """The cards of "Choose Army"; None when that window is not open."""
+    if army_window(require(frame)) is None:
+        return None
+    hero = _score(HERO_PORTRAIT.crop(frame), template("troop_hero").image) >= CARD_SCORE
+    return ArmySeen(
+        hero, tuple(_troop(frame, at) for at in ARMY_CARDS), _troop(frame, ARMY_RESERVE)
+    )
+
+
+def pool_card(frame: Frame, name: str) -> Point | None:
+    """The troop ``name`` in the row below, grey or not."""
+    if army_window(require(frame)) is None:
+        return None
+    area = cv2.cvtColor(ARMY_POOL.crop(frame), cv2.COLOR_BGR2GRAY)
+    image = cv2.cvtColor(template(f"troop_{name}").image, cv2.COLOR_BGR2GRAY)
+    scores = np.nan_to_num(cv2.matchTemplate(area, image, cv2.TM_CCOEFF_NORMED))
+    _, score, _, (x, y) = cv2.minMaxLoc(scores)
+    if score < POOL_SCORE:
+        return None
+    height, width = image.shape[:2]
+    return Point(ARMY_POOL.x + x + width // 2, ARMY_POOL.y + y + height // 2)
+
+
+def edit_button(frame: Frame) -> Point | None:
+    if start_window(frame) is None or not green_button(frame, EDIT_ARMY):
+        return None
+    return EDIT_ARMY_POINT
+
+
+@dataclass(frozen=True)
+class Edit:
+    """One tap: take the card at ``at`` out, or (``at`` None) put ``name`` in."""
+
+    name: str = ""
+    at: Point | None = None
+
+
+def next_edit(army: ArmySeen) -> Edit | None:
+    """What brings the army closer to the wanted one; None when nothing is left to do.
+    The starting cards first: a troop goes into the first free card."""
+    left = dict(WANTED)
+    free = False
+    for at, name in zip(ARMY_CARDS, army.start, strict=True):
+        if name is EMPTY:
+            free = True
+        elif left.get(name, 0) > 0:
+            left[name] -= 1
+        else:
+            return Edit(at=at)
+    if free:
+        return Edit(next(name for name in (GIANT, WITCH) if left[name] > 0))
+    if army.reserve is EMPTY:
+        return Edit(WITCH)
+    return None if army.reserve == WITCH else Edit(at=ARMY_RESERVE)
+
+
+class NightArmy:
+    def __init__(self, hand: NightHand) -> None:
+        self.hand = hand
+
+    def ensure(self) -> str:
+        """From "Start Attack" and out of the army window again: its X leads to the village
+        (live 24.12.). "" once the wanted army was seen, else why there is no battle."""
+        hand = self.hand
+        if hand.press("edit_army", edit_button) is None:
+            return "the button Edit Army is not shown"
+        frame, there = hand.wait_screen(Screen.NIGHT_ARMY)
+        if not there:
+            hand.lost(frame, "the window Choose Army did not open")
+        why = self._edit()
+        log.info(format_event("night_army", ok=not why) + (f" - {why}" if why else ""))
+        hand.close("x_army", army_window, Screen.NIGHT_START_ATTACK, Screen.NIGHT_VILLAGE)
+        return why
+
+    def _read(self) -> ArmySeen | None:
+        """The same army on two fresh frames in a row."""
+        seen: list[ArmySeen | None] = []
+
+        def same(frame: Frame) -> bool:
+            seen.append(read_army(frame))
+            return seen[-1] is not None and seen[-1] == seen[-2 if len(seen) > 1 else -1]
+
+        return seen[-1] if self.hand.wait(same, 4.0)[1] else None
+
+    def _edit(self) -> str:
+        hand = self.hand
+        army = self._read()
+        for _ in range(MAX_EDITS):
+            if army is None:
+                return "the army could not be read"
+            if army.fits:
+                return ""
+            if not army.hero:
+                return "the battle machine is not in the army"
+            edit = next_edit(army)
+            if edit is None:
+                break
+            if edit.at is not None:
+                minus = Point(edit.at.x + ARMY_MINUS[0], edit.at.y + ARMY_MINUS[1])
+                hand.press("army_minus", lambda f, at=minus: at if army_window(f) else None)
+            elif hand.press("army_pool", lambda f, name=edit.name: pool_card(f, name)) is None:
+                return f"{edit.name} is not among the troops"
+            before, army = army, self._read()
+            if army == before:
+                return "a change of the army did not work"
+        return "the army is not the wanted one"

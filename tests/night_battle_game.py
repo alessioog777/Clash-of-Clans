@@ -1,0 +1,208 @@
+"""An offline night battle for the tests: two stages, the troop bar and the speed button.
+
+The pictures are cut from the battles of 23.12.2026 (``tests/data/night/fight``, names
+blanked). ``BattleGame`` is the device: it draws every card by the state of its troop and
+answers taps as the game does. A tap that must never happen fails the test at once.
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+import cv2
+import numpy as np
+from fakes import FakeClock
+from frames import SIZE, data
+from night_game import inside, make_hand
+
+from cocbot.geometry import Frame, Point, Region
+from cocbot.night_cards import CARD_POINTS, HERO
+from cocbot.night_config import NightConfig
+from cocbot.night_hand import NightHand
+from cocbot.night_layout import RETURN_HOME, SPEED
+from cocbot.night_tap import KINDS
+
+BAR_AT = Point(110, 606)
+# The pictures of the bar: which one shows a card in which state.
+BARS = {"hand": "hand", "field": "placed", "used": "used", "dead": "dead", "left": "left"}
+SIX = {"hand": "left", "left": "left", "field": "six", "used": "six_used", "dead": "dead"}
+# Drawn by hand around the red line of the three scouted villages (their left and lower
+# sides exactly), independent of the reader.
+RED = {
+    "scout_a": [(235, 341), (530, 117), (665, 117), (805, 222), (965, 390), (745, 557),
+                (487, 580), (266, 391)],
+    "scout_b": [(262, 360), (610, 75), (675, 95), (965, 360), (965, 434), (790, 562),
+                (644, 575), (500, 565), (344, 444)],
+    "scout_c": [(262, 395), (280, 285), (572, 90), (704, 90), (869, 210), (950, 346),
+                (931, 410), (675, 601), (541, 601), (379, 529), (297, 470)],
+}  # fmt: skip
+SPEED_RECT = Region(1127, 451, 57, 61)
+END_BATTLE = Region(0, 535, 160, 55)
+BOOST_HEROES = Region(150, 533, 185, 57)
+
+
+def fight(name: str) -> Frame:
+    return data(f"night/fight/{name}")
+
+
+def polygon(points) -> np.ndarray:
+    return np.array(points, np.int32).reshape(-1, 1, 2)
+
+
+def outside(shape: np.ndarray, point: Point) -> float:
+    return -float(cv2.pointPolygonTest(shape, (float(point.x), float(point.y)), True))
+
+
+def _slot_region(slot: int) -> Region:
+    x = 118 if slot == HERO else CARD_POINTS[slot].x - 42
+    return Region(x, 606, 84, 144)
+
+
+def draw_card(frame: Frame, slot: int, state: str) -> None:
+    """``state``: hand, left (in the hand, hurt), field, used, dead or "" (no card)."""
+    region = _slot_region(slot)
+    if not state:
+        return
+    if slot == HERO and state == "left":
+        state = "hand"
+    name = SIX[state] if slot >= 6 else BARS[state]
+    if name == "left" and slot == 3:
+        name = "hand"  # the giant had fallen in that picture
+    bar = fight(f"bar_{name}.png")
+    source = 6 if slot >= 6 else slot
+    x = _slot_region(source).x - BAR_AT.x
+    frame[region.y : region.y + region.h, region.x : region.x + region.w] = bar[:, x : x + region.w]
+
+
+@dataclass
+class BattleGame:
+    maps: tuple[str, str] = ("scout_b.jpg", "second_a.jpg")
+    # Seconds of a stage until it is won once all its troops are down; 0: never won.
+    wins_after: tuple[float, float] = (40.0, 40.0)
+    # Refuses a troop: (stage, slot, point) -> True. The red ground is always refused.
+    refuses: Callable[[int, int, Point], bool] = lambda stage, slot, point: False
+    # The speed button is there from so many seconds after the first troop on.
+    speed_from: float = 5.0
+    # The header is not readable in these seconds of a battle ("blinks").
+    blink: tuple[float, float] | None = None
+    clock: FakeClock = field(default_factory=FakeClock)
+    stage: int = 1
+    place: str = "fight"
+    look: str = "1x"
+    cards: dict[int, str] = field(default_factory=lambda: {s: "hand" for s in range(6)})
+    selected: int | None = None
+    began: float | None = None
+    complete_at: float | None = None
+    # (seconds, kind, what) of every tap.
+    log: list[tuple[float, str, object]] = field(default_factory=list)
+    size = SIZE
+
+    def __post_init__(self) -> None:
+        self.opened = self.clock()
+
+    # -- what is shown -----------------------------------------------------------------
+    def _advance(self) -> None:
+        now = self.clock()
+        if self.place != "fight":
+            return
+        if self.began is None and now - self.opened >= 60:
+            self.began = now
+        if self.began is None:
+            return
+        wins = self.wins_after[self.stage - 1]
+        if wins and self.complete_at is not None and now - self.complete_at >= wins:
+            if self.stage == 2:
+                self.place = "result"
+                return
+            self.stage, self.opened, self.began, self.complete_at = 2, now, None, None
+            self.look = "1x"
+            self.cards = {
+                slot: "left" if state in ("field", "used") else state
+                for slot, state in self.cards.items()
+            }
+            self.cards[2] = "dead"
+            self.cards[6] = "hand"
+        elif now - self.began >= 120:
+            self.place = "result"
+
+    def screenshot(self) -> Frame:
+        self.clock.sleep(0.1)
+        self._advance()
+        if self.place == "result":
+            return data("night/result_six.png" if self.stage == 2 else "night/result.png").copy()
+        if self.place != "fight":
+            return data("night/village.jpg").copy()
+        frame = fight(self.maps[self.stage - 1]).copy()
+        if self.began is not None:
+            since = self.clock() - self.began
+            header = fight("ends_in.png")
+            frame[5:62, 520:680] = header
+            if self.blink and self.blink[0] <= since < self.blink[1] and int(since) % 2:
+                frame[5:62, 520:680] = 60
+            if since >= self.speed_from:
+                button = fight("speed.png")
+                if self.look != "1x":
+                    button = button.copy()
+                    button[20:50, 15:50] = 20
+                frame[445:519, 1120:1190] = button
+        for slot, state in self.cards.items():
+            draw_card(frame, slot, state)
+        return frame
+
+    # -- what taps do ------------------------------------------------------------------
+    def in_hand(self) -> list[int]:
+        return [slot for slot, state in self.cards.items() if state in ("hand", "left")]
+
+    def refused(self, slot: int, point: Point) -> bool:
+        name = self.maps[self.stage - 1].partition(".")[0]
+        red = name in RED and outside(polygon(RED[name]), point) < 8
+        return red or self.refuses(self.stage, slot, point)
+
+    def tap(self, point: Point) -> None:
+        self._advance()
+        now = self.clock()
+        for never in (END_BATTLE, BOOST_HEROES):
+            assert not inside(point, never), f"tapped {point}"
+        if self.place == "result":
+            assert inside(point, KINDS["return_home"].band)
+            self.log.append((now, "home", point))
+            self.place = "village"
+        elif self.place != "fight":
+            raise AssertionError(f"tapped {point} in the village")
+        elif point.y >= 660:
+            slot = next(s for s, at in enumerate(CARD_POINTS) if abs(at.x - point.x) <= 25)
+            state = self.cards.get(slot, "")
+            self.log.append((now, "card" if state in ("hand", "left") else "ability", slot))
+            self.selected = slot
+            if state == "field" and slot != HERO:
+                self.cards[slot] = "used"
+        elif inside(point, SPEED):
+            assert inside(point, SPEED_RECT), point
+            assert not self.in_hand(), f"speed with {self.in_hand()} in the hand"
+            self.log.append((now, "speed", self.stage))
+            self.look = "4x" if self.look == "1x" else "1x"
+        else:
+            slot = self.selected
+            assert slot in self.in_hand(), f"the ground was tapped with card {slot}"
+            if self.refused(slot, point):
+                self.log.append((now, "refused", (slot, point)))
+                return
+            self.log.append((now, "ground", (slot, point)))
+            self.cards[slot] = "field"
+            self.began = now if self.began is None else self.began
+            if not self.in_hand():
+                self.complete_at = now
+
+    def swipe(self, *_args) -> None:
+        raise AssertionError("a swipe in a battle")
+
+    wheel = swipe
+
+    def kinds(self, kind: str) -> list:
+        return [what for _, name, what in self.log if name == kind]
+
+
+def battle_hand(game: BattleGame, **config) -> NightHand:
+    return make_hand(game, NightConfig(enabled=True, dry_run=False, **config))
+
+
+__all__ = ["RETURN_HOME", "BattleGame", "battle_hand"]
