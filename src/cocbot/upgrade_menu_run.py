@@ -152,7 +152,10 @@ class MenuScheduler:
         limit = self._limit(ctx.now)
         due = self.wall_budget(ctx.now) > 0 and self._walls_due(ctx)
         if limit is not None and not due:
-            return limit
+            # A FREE row is no purchase: past the limits it is still looked for, seldom.
+            wait = self._cfg.menu_retry_s if self._cfg.new_free else None
+            if wait is None or (self.started and ctx.now - self.started[-1] < wait):
+                return limit
         if self.started and ctx.now - self.started[-1] < self._min_interval_s:
             return "menu_interval"
         if self.resume_at is not None and ctx.now < self.resume_at:
@@ -235,7 +238,8 @@ class MenuScheduler:
         elif result.status not in GOES_ON:
             self.stop(f"menu status {result.status.value}: {result.reason or '-'}")
         elif result.status is UpgradeStatus.NOTHING_ELIGIBLE or result.decided:
-            passing = not result.complete or result.reason in PASSING
+            # Walls due and none bought (a counter was not read) is a passing state too.
+            passing = not result.complete or result.reason in PASSING or self._due_at_call
             wait = INCOMPLETE_RETRY_S if passing else self._cfg.menu_retry_s
             self._retry_at = ctx.now + wait
             self._reopen = {} if result.decided else dict(result.cheapest)
