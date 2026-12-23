@@ -18,7 +18,8 @@ single wall), ``_whole_row``:
 
 A row that may not be bought, and a bar or dialog that is not read (the dialog is then
 left by "Cancel"), leads back to one wall: another wall row of the page is tapped, then
-the row itself, and the single purchase goes on with all of its own checks. No further
+the row itself, and the single purchase goes on with all of its own checks. The tap on the
+other row makes the list jump to its top (live 23.12.): it is swiped back first. No further
 "Select Row" is tried in that call. "Rotate Row" and "Upgrade More" are never tapped:
 no input kind reaches them.
 """
@@ -46,7 +47,7 @@ from cocbot.upgrade_menu_wall_row import (
     select_row_point,
     total_problem,
 )
-from cocbot.upgrade_result import UpgradeStatus
+from cocbot.upgrade_result import MenuEnd, UpgradeStatus
 from cocbot.upgrade_tap import Outcome
 
 if TYPE_CHECKING:
@@ -226,6 +227,11 @@ class WallRows:
             if other.kind is RowKind.WALL and not same_row(other, row) and not entry_problem(other)
         ]
         for target in [*others[:1], row]:
+            if target is row and others and row.badge is not None:
+                try:
+                    self._back_to_walls(self._page(), {row.badge: 1})
+                except MenuEnd as end:
+                    return UpgradeStatus.ABORTED, end.reason, village, 0
             outcome = self.tapper.reselect(target.signature())
             for _ in range(TAP_TRIES - 1):
                 if outcome.sent:

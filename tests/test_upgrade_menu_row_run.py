@@ -163,6 +163,16 @@ def test_a_row_that_does_not_fit_leads_back_to_single_walls(window_config, walls
     assert_clean(game)
 
 
+def test_the_way_back_to_one_wall_pages_down_after_a_jump(window_config):
+    # Live 23.12.: the tap on the other wall row brought the list to its top.
+    game = rg.RowGame(jump_back=True)
+    result = call(window_config, game, walls=3).run()
+    assert (result.status, result.walls, game.paid) == (UpgradeStatus.DONE, 3, [ONE] * 3)
+    assert result.taps.count("menu_wall_reselect") == 2
+    assert "menu_wall_row_buy" not in result.taps
+    assert_clean(game)
+
+
 def test_no_row_is_tried_when_two_walls_do_not_fit(window_config):
     game = rg.RowGame()
     result = call(window_config, game, walls=1).run()
