@@ -1,0 +1,311 @@
+"""One night battle, from the scouted base to "Return Home".
+
+Each of the two stages: every troop in the hand goes down at the lower left outside the
+base (``night_ground``), the giant and the hero first; a card that stays in the hand is
+tried again further out. After that the squads' abilities once, the hero's whenever it is
+loaded, and the speed button.
+
+The speed button "1x" is pressed only once ALL troops of the stage were seen on the field
+on two frames in a row (the owner's rule), and never when it says anything but "1x".
+"Surrender" and "End Battle" are outside of every band of the tapper.
+"""
+
+import logging
+from dataclasses import dataclass, field
+
+import cv2
+
+from cocbot.battle_speed import KNOWN_LOOK, find_speed, load_speed_looks
+from cocbot.battle_speed import green_button as speed_button
+from cocbot.geometry import Frame, Point
+from cocbot.night_cards import (
+    HERO,
+    Cards,
+    CardState,
+    all_placed,
+    card_point,
+    front_slots,
+    in_hand,
+    read_cards,
+)
+from cocbot.night_ground import FIXED, drop_points, find_outline, further_out
+from cocbot.night_hand import NightHand
+from cocbot.night_layout import RETURN_HOME, SPEED
+from cocbot.night_result import NightEnd, NightStatus
+from cocbot.night_vision import battle_phase, result_screen
+from cocbot.state import Screen
+from cocbot.supervisor import format_event
+from cocbot.upgrade_tap import OVERLAYS
+from cocbot.vision import TEMPLATES_DIR
+
+log = logging.getLogger("cocbot.night")
+
+FIND_S = 60.0
+SETTLE_S = 6.0
+# The camera still moves right after the second stage came.
+CAMERA_S = 1.2
+MAP_DIFF = 2.0
+# Between the giant with the hero and the witches behind them.
+WITCHES_AFTER_S = 1.2
+MAX_TRIES = 6
+# Troops that stayed in the hand are tried again after this, so often per stage.
+AGAIN_S = 8.0
+MAX_ROUNDS = 4
+ABILITY_AFTER_S = 4.0
+HERO_AFTER_S = 6.0
+ABILITY_EVERY_S = 4.0
+MAX_ABILITY_TAPS = 2
+MAX_SPEED_TAPS = 2
+SPEED_AGAIN_S = 1.5
+LOOK_S = 0.3
+# Both stages with their waits last at most 60 + 120 + 60 + 120 s.
+BATTLE_S = 420.0
+UNKNOWN_S = 60.0
+# The stars of the result come one by one.
+STARS_S = 3.0
+NIGHT_AGAIN = (Screen.NIGHT_VILLAGE, Screen.NIGHT_STAR_BONUS)
+
+
+@dataclass(frozen=True)
+class BattleOutcome:
+    # None: not read.
+    stars: int | None
+    stages: int
+
+
+@dataclass
+class Stage:
+    """What is known about the stage that goes on. A new one starts with nothing."""
+
+    number: int
+    placed_at: float = 0.0
+    rounds: int = 0
+    # "Battle ends in" was seen: from then on "Battle starts in" is the next stage.
+    began: bool = False
+    scouts: int = 0
+    # Frames in a row with every troop on the field; at 2 the speed button is free.
+    complete: int = 0
+    # Per slot: how often its ability was tapped, and when last.
+    abilities: dict[int, tuple[int, float]] = field(default_factory=dict)
+    speed_taps: int = 0
+    speed_at: float = 0.0
+    speed_done: bool = False
+
+
+class NightBattle:
+    """One instance per battle."""
+
+    def __init__(self, hand: NightHand) -> None:
+        self.hand = hand
+        self._looks = load_speed_looks(TEMPLATES_DIR)
+        self._stage = Stage(1)
+        self._results = 0
+        self._known_at = 0.0
+
+    def fight(self) -> BattleOutcome:
+        """After "Find Now!" was tapped; ends in the night village or its bonus window."""
+        hand = self.hand
+        frame, there = hand.wait_screen(Screen.NIGHT_SCOUT, timeout_s=FIND_S)
+        if not there:
+            hand.lost(frame, "no village to attack was found")
+        until = hand.clock() + BATTLE_S
+        self._known_at = hand.clock()
+        self._deploy()
+        while not self._watch(hand.frame()):
+            if hand.clock() >= until:
+                hand.lost(hand.frame(), "the battle did not end")
+            hand.sleep(LOOK_S)
+        return self._home()
+
+    # -- placing -----------------------------------------------------------------------
+    def _settled(self) -> Frame:
+        """The first frame on which map and cards stand still (or the last one looked at)."""
+        hand = self.hand
+        until = hand.clock() + SETTLE_S
+        last: tuple[Cards, Frame] | None = None
+        while True:
+            frame = hand.frame()
+            cards = read_cards(frame)
+            area = cv2.cvtColor(frame[80:530], cv2.COLOR_BGR2GRAY)
+            small = cv2.resize(area, (120, 45), interpolation=cv2.INTER_AREA)
+            still = (
+                last is not None
+                and cards == last[0]
+                and CardState.UNKNOWN not in cards.values()
+                # Later rounds: the troops on the field never stand still.
+                and (
+                    self._stage.rounds > 1 or float(cv2.absdiff(small, last[1]).mean()) <= MAP_DIFF
+                )
+            )
+            if still or hand.clock() >= until:
+                return frame
+            last = cards, small
+            hand.sleep(LOOK_S)
+
+    def _deploy(self) -> None:
+        """Every troop in the hand goes down once, or is left for the next round."""
+        hand, stage = self.hand, self._stage
+        stage.rounds += 1
+        frame = self._settled()
+        waiting = in_hand(read_cards(frame))
+        outline = find_outline(frame)
+        first = front_slots(frame)
+        order = sorted(waiting, key=lambda slot: (slot not in first, slot == HERO, slot))
+        points = drop_points(outline, len(order))
+        log.info(
+            format_event(
+                "night_deploy",
+                stage=stage.number,
+                troops=len(order),
+                ground=outline.source if outline else "fixed",
+            )
+        )
+        spare = [p for p in FIXED if outline is None or outline.distance(p) >= outline.margin[1]]
+        for index, (slot, point) in enumerate(zip(order, points, strict=True)):
+            if index and slot not in first and order[index - 1] in first:
+                hand.sleep(WITCHES_AFTER_S)
+            done = self._place(slot, point, spare)
+            if done is None:
+                log.warning(format_event("night_not_placed", stage=stage.number, slot=slot))
+            else:
+                spare.insert(0, done)
+        stage.placed_at = hand.clock()
+
+    def _hand_card(self, slot: int) -> bool | None:
+        """Whether the card is in the hand on a fresh frame of the battle; None: unsure."""
+        for _ in range(3):
+            frame = self.hand.frame()
+            state = read_cards(frame)[slot]
+            if state is not CardState.UNKNOWN and battle_phase(frame) is not None:
+                return state is CardState.READY
+            self.hand.sleep(LOOK_S)
+        return None
+
+    def _place(self, slot: int, point: Point, spare: list[Point]) -> Point | None:
+        """Tap the card and the ground until the card shows the troop on the field. A card
+        that is out already is never tapped here: that would use its ability. ``spare``:
+        the points left to try once the edge of the floor is reached."""
+        tried: list[Point] = []
+        at: Point | None = point
+        while at is not None and len(tried) < MAX_TRIES:
+            if self._hand_card(slot) is not True:
+                return tried[-1] if tried else None
+            tried.append(at)
+            self.hand.tapper.tap("card", card_point(slot))
+            self.hand.tapper.tap("ground", at)
+            if self._hand_card(slot) is False:
+                return at
+            log.info(format_event("night_refused", slot=slot, x=at.x, y=at.y))
+            at = further_out(at)
+            if at is None or at in tried:
+                at = next((p for p in spare if p not in tried), None)
+        return None
+
+    # -- the fight ---------------------------------------------------------------------
+    def _watch(self, frame: Frame) -> bool:
+        """One look at the running battle; True once its result is shown."""
+        hand, stage = self.hand, self._stage
+        now = hand.clock()
+        if result_screen(frame) is not None:
+            self._known_at = now
+            self._results += 1
+            return self._results >= 2
+        self._results = 0
+        phase = battle_phase(frame)
+        if phase is None:
+            self._unknown(frame, now)
+        else:
+            self._known_at = now
+        if phase is Screen.NIGHT_SCOUT and stage.began and stage.number == 1:
+            stage.scouts += 1
+            if stage.scouts >= 2:
+                self._next_stage()
+            return False
+        stage.scouts = 0
+        if phase is Screen.NIGHT_BATTLE:
+            stage.began = True
+        cards = read_cards(frame)
+        waiting = in_hand(cards)
+        if phase is not None and waiting:
+            stage.complete = 0
+            if stage.rounds < MAX_ROUNDS and now - stage.placed_at >= AGAIN_S:
+                self._deploy()
+                return False
+        elif stage.complete < 2:
+            stage.complete = stage.complete + 1 if phase and all_placed(cards) else 0
+        else:
+            self._speed(frame, now)
+        if phase is Screen.NIGHT_BATTLE:
+            self._abilities(cards, now)
+        return False
+
+    def _next_stage(self) -> None:
+        log.info(format_event("night_stage", number=2))
+        self._stage = Stage(2)
+        self.hand.sleep(CAMERA_S)
+        self._deploy()
+
+    def _unknown(self, frame: Frame, now: float) -> None:
+        if now - self._known_at < UNKNOWN_S / 10:
+            return
+        screen = self.hand.screen(frame)
+        if screen in OVERLAYS or screen in NIGHT_AGAIN:
+            raise NightEnd(NightStatus.SKIPPED, f"the battle was left: {screen.value}")
+        if now - self._known_at >= UNKNOWN_S:
+            self.hand.lost(frame, "the battle is not shown any more")
+
+    def _speed(self, frame: Frame, now: float) -> None:
+        """Only called while every troop of the stage is out."""
+        stage = self._stage
+        if not self.hand.config.speed_up or stage.speed_done:
+            return
+        seen = find_speed(frame, SPEED, self._looks)
+        if stage.speed_taps and now - stage.speed_at < SPEED_AGAIN_S:
+            return
+        if seen.look != KNOWN_LOOK or seen.rect is None or seen.center is None:
+            if stage.speed_taps:
+                stage.speed_done = True
+                log.info(format_event("night_speed", stage=stage.number, look=seen.look or "gone"))
+            return
+        if stage.speed_taps >= MAX_SPEED_TAPS:
+            stage.speed_done = True
+            return
+        if speed_button(frame, seen.rect):
+            stage.speed_taps += 1
+            stage.speed_at = now
+            self.hand.tapper.tap("speed", seen.center)
+
+    def _abilities(self, cards: Cards, now: float) -> None:
+        stage = self._stage
+        for slot, state in cards.items():
+            if state is not CardState.PLACED:
+                continue
+            taps, last = stage.abilities.get(slot, (0, now - ABILITY_EVERY_S))
+            wait = HERO_AFTER_S if slot == HERO else ABILITY_AFTER_S
+            if now - stage.placed_at < wait or now - last < ABILITY_EVERY_S:
+                continue
+            if slot != HERO and taps >= MAX_ABILITY_TAPS:
+                continue
+            # A squad may have fallen or a new stage begun since the look before.
+            fresh = self.hand.frame()
+            if (
+                battle_phase(fresh) is not Screen.NIGHT_BATTLE
+                or read_cards(fresh)[slot] is not CardState.PLACED
+            ):
+                return
+            self.hand.tapper.tap("card", card_point(slot))
+            stage.abilities[slot] = taps + 1, now
+
+    # -- the end -----------------------------------------------------------------------
+    def _home(self) -> BattleOutcome:
+        hand = self.hand
+        hand.sleep(STARS_S)
+        seen = result_screen(hand.frame())
+        outcome = BattleOutcome(None if seen is None else seen.stars, self._stage.number)
+        log.info(format_event("night_battle", stars=outcome.stars, stages=outcome.stages))
+        hand.close(
+            "return_home",
+            lambda frame: RETURN_HOME if result_screen(frame) is not None else None,
+            *NIGHT_AGAIN,
+        )
+        return outcome

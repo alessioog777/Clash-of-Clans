@@ -25,8 +25,10 @@ from cocbot.night_layout import (
     CART_COLLECT_POINT,
     COUNTER_ICONS,
     COUNTERS,
+    DEFENDER,
     FRAME,
     FREE_BOOST_WORDS,
+    HEADER,
     ICON_TOLERANCE,
     LAB,
     LAB_TAB,
@@ -41,11 +43,12 @@ from cocbot.night_layout import (
     X_DIALOG,
     X_START,
 )
-from cocbot.state import Resources
+from cocbot.state import Resources, Screen
 from cocbot.vision import TEMPLATES_DIR, Template, load_template, match_in_region
 
 MIN_SCORE = 0.9
 MAX_DIFF = 18.0
+HEADER_SCORE = 0.85
 # Words of the bar stand on scenery: only the shape counts, and a looser difference.
 WORDS_SCORE = 0.8
 WORDS_DIFF = 40.0
@@ -225,6 +228,19 @@ def boost_close(frame: Frame) -> Point | None:
     if found(require(frame), "boost_title", Region(488, 192, 212, 46)) is None:
         return None
     return found(frame, "boost_x", around(X_BOOST, 31))
+
+
+def battle_phase(frame: Frame) -> Screen | None:
+    """NIGHT_SCOUT or NIGHT_BATTLE by the header, much quicker than the classifier. None is
+    no proof of anything: the header blinks in the last seconds."""
+    require(frame)
+    if found(frame, "defender", DEFENDER, HEADER_SCORE, 255) is None:
+        return None
+    if found(frame, "starts_in", HEADER, HEADER_SCORE, 255) is not None:
+        return Screen.NIGHT_SCOUT
+    if found(frame, "ends_in", HEADER, HEADER_SCORE, 255) is not None:
+        return Screen.NIGHT_BATTLE
+    return None
 
 
 def _star(frame: Frame, at: Point) -> int | None:

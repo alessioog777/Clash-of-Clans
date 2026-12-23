@@ -1,0 +1,63 @@
+import pytest
+from night_battle_game import draw_card, fight
+
+from cocbot.night_cards import CARD_POINTS, HERO, CardState, all_placed, in_hand, read_cards
+
+R, P, U, D, E = (
+    CardState.READY,
+    CardState.PLACED,
+    CardState.USED,
+    CardState.DEAD,
+    CardState.EMPTY,
+)
+
+
+def bar(name: str, map_name: str = "second_a.jpg"):
+    frame = fight(map_name).copy()
+    frame[606:750, 110:830] = fight(f"bar_{name}.png")
+    return frame
+
+
+@pytest.mark.parametrize(
+    ("name", "states"),
+    [
+        ("hand", [R, R, R, R, R, R, E, E]),
+        ("placed", [P, P, P, P, P, P, E, E]),
+        # The hero's ability is loading: a white veil.
+        ("used", [U, U, U, U, U, U, E, E]),
+        # Card 4 is chosen (white frame, a little higher) and not placed yet.
+        ("selected", [P, P, P, P, R, R, E, E]),
+        ("left", [R, R, R, D, R, R, R, E]),
+        ("six", [R, U, U, D, U, U, P, E]),
+        ("six_used", [R, U, D, D, U, U, U, E]),
+        # Battle 6 after 99 s: everybody fell, the hero was chosen but never placed.
+        ("dead", [R, D, D, D, D, D, D, E]),
+    ],
+)
+def test_the_cards_of_the_recorded_battles(name, states):
+    cards = read_cards(bar(name))
+    assert list(cards.values()) == states
+    assert all_placed(cards) == (R not in states)
+
+
+def test_unsure_is_never_all_placed():
+    frame = bar("placed")
+    frame[660:695, 300:380] = (20, 120, 240)
+    cards = read_cards(frame)
+    assert cards[2] is CardState.UNKNOWN and not all_placed(cards)
+    assert not all_placed(read_cards(fight("scout_a.jpg")))  # no cards at all
+
+
+@pytest.mark.parametrize("slot", range(7))
+def test_one_card_in_the_hand_is_enough(slot):
+    frame = bar("used")
+    draw_card(frame, 6, "field")
+    assert all_placed(read_cards(frame))
+    draw_card(frame, slot, "hand")
+    cards = read_cards(frame)
+    assert in_hand(cards) == [slot] and not all_placed(cards)
+
+
+def test_card_points():
+    assert [p.x for p in CARD_POINTS] == [158, 257, 345, 433, 521, 609, 697, 785]
+    assert HERO == 0

@@ -14,7 +14,13 @@ from cocbot.device import Device, sends_input
 from cocbot.errors import BotError
 from cocbot.geometry import Point, Region
 from cocbot.night_layout import (
+    ARMY_CARDS,
+    ARMY_MINUS,
+    ARMY_POOL,
+    ARMY_RESERVE,
+    CARD_POINTS,
     COUNTER_BARS,
+    SPEED,
     X_ARMY,
     X_BOOST,
     X_CART,
@@ -30,6 +36,8 @@ log = logging.getLogger("cocbot.night")
 AFTER_TAP_S = 0.8
 SWIPE_MS = 700
 X_HALF = 20
+CARD_HALF = 25
+MINUS_HALF = 9
 
 
 class NightError(BotError):
@@ -64,6 +72,11 @@ class NightKind:
     forbidden: Mapping[str, Region] = field(default_factory=dict)
     # This tap pays: ``night_state`` notes it first.
     spends: bool = False
+    # Only this close to one of these points (across and down): buttons in a row.
+    spots: tuple[Point, ...] = ()
+    half: int = 0
+    # The pause after the tap, in seconds: a battle does not wait.
+    after: float = AFTER_TAP_S
 
 
 def _x(at: Point, budget: int = 8) -> NightKind:
@@ -94,7 +107,21 @@ KINDS: Mapping[str, NightKind] = {
     "battle": NightKind(Region(20, 632, 108, 103), 8, HUD_FORBIDDEN),
     "find_now": NightKind(Region(790, 450, 238, 78), 8),
     "edit_army": NightKind(Region(312, 558, 145, 52), 4),
-    "ground": NightKind(Region(150, 95, 860, 517), 160, BATTLE_FORBIDDEN),
+    "army_minus": NightKind(
+        Region(300, 310, 640, 40),
+        14,
+        spots=tuple(
+            Point(card.x + ARMY_MINUS[0], card.y + ARMY_MINUS[1])
+            for card in (*ARMY_CARDS, ARMY_RESERVE)
+        ),
+        half=MINUS_HALF,
+    ),
+    "army_pool": NightKind(ARMY_POOL, 14),
+    "card": NightKind(
+        Region(130, 665, 685, 50), 900, spots=CARD_POINTS, half=CARD_HALF, after=0.12
+    ),
+    "ground": NightKind(Region(150, 95, 860, 517), 300, BATTLE_FORBIDDEN, after=0.35),
+    "speed": NightKind(SPEED, 24, after=0.3),
     "return_home": NightKind(Region(520, 612, 160, 43), 8),
     # -- the red X of each window --
     "x_cart": _x(X_CART),
@@ -128,6 +155,10 @@ def check_point(kind: str, point: Point) -> None:
     where = f"{kind}: point ({point.x}, {point.y})"
     if not _inside(point, rule.band):
         raise NightError(f"{where} is outside its band")
+    if rule.spots and not any(
+        abs(point.x - at.x) <= rule.half and abs(point.y - at.y) <= rule.half for at in rule.spots
+    ):
+        raise NightError(f"{where} is beside its buttons")
     for name, region in rule.forbidden.items():
         if _inside(point, region):
             raise NightError(f"{where} lies in the forbidden area {name}")
@@ -186,4 +217,4 @@ class NightTapper:
     def _after(self, kind: str) -> None:
         if not sends_input(self._device):
             raise DryStop(kind)
-        self._sleep(AFTER_TAP_S)
+        self._sleep(KINDS[kind].after if kind in KINDS else AFTER_TAP_S)

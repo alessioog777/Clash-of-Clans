@@ -60,6 +60,26 @@ FREE_BOOST_WORDS = Region(655, 555, 105, 100)
 # The three stars of a result window: gold after the first stage, silver from the fourth on.
 RESULT_STARS = (Point(451, 225), Point(598, 190), Point(747, 225))
 
+# --- the battle ----------------------------------------------------------------------------
+BATTLE_BUTTON = Point(73, 680)
+FIND_NOW = Region(808, 452, 200, 72)
+FIND_NOW_POINT = Point(907, 487)
+EDIT_ARMY = Region(318, 558, 134, 50)
+EDIT_ARMY_POINT = Point(384, 582)
+# "Choose Army": the squads that start, the first one that comes with the second stage, and
+# the troops to choose from.
+ARMY_CARDS = tuple(Point(x, 287) for x in (298, 389, 480, 571, 662))
+ARMY_RESERVE = Point(883, 287)
+# From the middle of a card to its red minus.
+ARMY_MINUS = (23, 41)
+ARMY_POOL = Region(150, 440, 910, 190)
+# The troop bar: slot 0 is the hero, 1 to 7 the squads.
+CARD_LEFT, CARD_STEP, CARD_Y = 219, 88, 690
+CARD_POINTS = (Point(158, CARD_Y), *(Point(257 + CARD_STEP * k, CARD_Y) for k in range(7)))
+HEADER = Region(520, 5, 160, 35)
+DEFENDER = Region(45, 6, 90, 32)
+SPEED = Region(1060, 400, 140, 140)
+
 # --- the map -------------------------------------------------------------------------------
 # All in the reference view: the one the game shows on arrival by boat (picture
 # "village_before"). ``night_view`` finds it again after the view was moved or zoomed.
