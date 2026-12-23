@@ -11,6 +11,9 @@ The looks of the speed button go to ``<logs>/speed/`` at full size, at most
 When a step of the plan ends because its card was not readable, the troop bar of the last
 look (rows 600 to 750, full width: cards only, no names) goes to ``<captures>/battle/``
 (gitignored), at most ``BAR_MAX_PER_RUN`` files per process.
+The zoomed out enemy village before the first tap on it goes to ``<captures>/enemy/``
+(gitignored: it shows the player's name), at most ``ENEMY_MAX_PER_RUN`` files per process:
+what the recognition of enemy buildings is measured on.
 Saving never raises: a full disk costs a warning, not the battle.
 """
 
@@ -20,7 +23,8 @@ from pathlib import Path
 
 import cv2
 
-from cocbot.attack_battle import BarDump, ZoomDump
+from cocbot.attack_battle import Aim, BarDump, ZoomDump
+from cocbot.attack_zap import Zap
 from cocbot.battle_speed import SpeedDump
 from cocbot.geometry import Frame
 from cocbot.screencap import save_png
@@ -35,6 +39,8 @@ SPEED_SUBDIR = "speed"
 SPEED_MAX_PER_RUN = 6
 BAR_SUBDIR = "battle"
 BAR_MAX_PER_RUN = 20
+ENEMY_SUBDIR = "enemy"
+ENEMY_MAX_PER_RUN = 20
 
 
 def save_zoom_frames(
@@ -109,3 +115,22 @@ def bar_dump_for(captures_dir: Path, max_per_run: int = BAR_MAX_PER_RUN) -> BarD
         log.info(format_event("attack_bar_frame", unit=unit, path=str(saved[-1])))
 
     return dump
+
+
+def enemy_dump_for(captures_dir: Path, max_per_run: int = ENEMY_MAX_PER_RUN) -> Aim:
+    """An aim of ``Battle`` that saves the village it is shown and names no target."""
+    saved: list[Path] = []
+
+    def aim(frame: Frame, _spells: dict[str, int]) -> list[Zap]:
+        if len(saved) < max_per_run:
+            try:
+                now = datetime.now(UTC)
+                saved.append(save_png(frame, captures_dir / ENEMY_SUBDIR, "village", now))
+            except (OSError, ValueError, cv2.error) as exc:
+                why = " ".join(str(exc).split())
+                log.warning(format_event("attack_enemy_frame_failed", error=why))
+            else:
+                log.info(format_event("attack_enemy_frame", path=str(saved[-1])))
+        return []
+
+    return aim
