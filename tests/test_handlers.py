@@ -193,6 +193,13 @@ def test_a_news_popup_is_closed_by_its_x_once_per_cooldown(rig, supervisor_logs)
     assert first.getMessage() == "event=dialog_tap screen=popup x=1009 y=126"
 
 
+def test_the_wish_for_a_rating_is_declined(rig, supervisor_logs):
+    r = rig([frames.rate_frame()])
+    r.ticks(1)
+    (tap,) = events(supervisor_logs, "dialog_tap")
+    assert "screen=rate_dialog x=76" in tap.getMessage() and len(taps(r.device)) == 1
+
+
 def test_the_popup_tap_follows_the_close_button(rig):
     moved = Point(800, 200)
     r = rig([frames.popup_frame(seed, x_at=moved) for seed in range(2)])

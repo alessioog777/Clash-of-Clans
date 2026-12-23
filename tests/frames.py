@@ -235,6 +235,13 @@ def dialog_frame(seed: int = 0, *, title: bool = True, **village: object) -> Fra
     return frame
 
 
+def rate_frame(seed: int = 0) -> Frame:
+    """ "Rate Clash of Clans" over a village (live 23.12.)."""
+    frame = village_frame(seed)
+    put(frame, data("en/rate_dialog.png"), Point(316, 291))
+    return frame
+
+
 def loading_frame(seed: int = 0, *, right: bool = False) -> Frame:
     """A loading splash; ``right`` is the art with the logo in the upper right corner."""
     frame = texture(seed)

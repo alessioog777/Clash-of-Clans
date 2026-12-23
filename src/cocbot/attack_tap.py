@@ -95,6 +95,7 @@ FREE_END_WAIT_S = 3.0
 OVERLAYS = frozenset(
     {
         Screen.DISCONNECTED,
+        Screen.RATE_DIALOG,
         Screen.SYSTEM_DIALOG,
         Screen.POPUP,
         Screen.REWARD_POPUP,
