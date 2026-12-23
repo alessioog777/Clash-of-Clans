@@ -173,6 +173,21 @@ def test_the_way_back_to_one_wall_pages_down_after_a_jump(window_config):
     assert_clean(game)
 
 
+def test_without_another_wall_row_the_row_is_selected_anew(window_config, monkeypatch):
+    # Live 23.12.: the tap on the selected row deselected it and the list jumped to its top.
+    real = upgrade_menu_row_run.entry_problem
+    monkeypatch.setattr(
+        upgrade_menu_row_run,
+        "entry_problem",
+        lambda row: "not on the page" if row.badge != 11 else real(row),
+    )
+    game = rg.RowGame(jump_back=True)
+    result = call(window_config, game, walls=3).run()
+    assert (result.status, result.walls, game.paid) == (UpgradeStatus.DONE, 3, [ONE] * 3)
+    assert result.taps.count("menu_wall_reselect") == 2
+    assert_clean(game)
+
+
 def test_a_row_still_on_the_page_is_not_paged_away_from(window_config):
     game = rg.RowGame()
     result = call(window_config, game, walls=3).run()

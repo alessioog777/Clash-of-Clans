@@ -207,3 +207,12 @@ def test_the_live_bar_of_wall_x_87_passes_every_check():
     for pay in ("gold", "elixir"):
         check = settled_check(row, pay)
         assert (check(frame), check(frame)) == ("", "")
+
+
+def test_a_selected_row_between_two_crafting_stations_is_the_selected_row():
+    # 23.12., run 111, twice: the 8 px gap above the row made its box a cut one, so the
+    # wall round ended after every row that was bought.
+    page = read_page(lw.panel("live_sel159"))
+    (row,) = [row for row in page.rows if row.selected]
+    assert (row.kind, row.count, row.badge, row.price) == (RowKind.WALL, 159, 12, 500_000)
+    assert not row.partial and row.top > 294
