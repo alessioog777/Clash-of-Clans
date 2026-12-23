@@ -106,10 +106,10 @@ def plan_zaps(
 def spare_zaps(
     points: Sequence[Point], zaps: Sequence[Zap], *, bolts: int, quakes: int
 ) -> list[Zap]:
-    """The spells ``zaps`` leaves over, all on the first air defense it leaves standing: hurt,
+    """The spells ``zaps`` leaves over, all on the first of ``points`` it leaves standing: hurt,
     it falls sooner to the troops. Without this they went to the fixed points of the plan
     (live 23.12.: the third earthquake into walls in the middle of the map, which dragons fly
-    over). Empty when no air defense is left: the plan's points then."""
+    over). Empty when no point is left: the plan's points then."""
     taken = {zap.point for zap in zaps}
     left = next((point for point in points if point not in taken), None)
     if left is None:
