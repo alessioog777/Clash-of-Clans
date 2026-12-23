@@ -60,6 +60,8 @@ _FIELD_BOTTOM = 632
 _BLUE = ((98, 150, 90), (114, 255, 255))
 # So many blue pixels are walls of which at least half have level 13.
 MANY_BLUE = 3500
+# Sceneries whose ground alone has more of it than that.
+_BLUE_FLOOR = frozenset({"winter_night"})
 
 
 class Strength(StrEnum):
@@ -176,7 +178,7 @@ def judge(
     frame: Frame, enemy_map: EnemyMap | None, templates: EnemyTemplates, looks: StrengthLooks
 ) -> Judgement:
     """The strength of a zoomed out village. Without a map (another scenery) it is MIDDLE:
-    not even the walls count then. A winter night has a blue floor (23.12.: 9432 pixels)."""
+    not even the walls count then. Nor do they on a blue floor (23.12.: 9432 pixels)."""
     eagle: bool | None = None
     weak: bool | None = None
     known: bool | None = None
@@ -201,5 +203,6 @@ def judge(
     elif eagle or weak:
         strength = Strength.GOOD
     else:
-        strength = Strength.BAD if blue > MANY_BLUE else Strength.MIDDLE
+        walls = blue > MANY_BLUE and enemy_map.scenery not in _BLUE_FLOOR
+        strength = Strength.BAD if walls else Strength.MIDDLE
     return Judgement(strength, eagle, weak, blue, known, enemy_map, tuple(found))

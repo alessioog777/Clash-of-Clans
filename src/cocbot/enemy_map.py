@@ -8,8 +8,8 @@ points of the frame against the stored points of a scenery whose map is known) a
 scale and shift from it.
 
 An unknown scenery, a zoomed-in view or a covered frame gives None, never a guess. Known
-today is the default scenery only (assets/enemy/scenery_default.npz, points and
-descriptors, no picture). Reads a frame, sends nothing.
+today are the ``SCENERIES`` (assets/enemy/scenery_*.npz, points and descriptors, no
+picture). Reads a frame, sends nothing.
 
 Tiles are those of the bot's diamond: (0, 0) is the top corner of the field, (44, 0) the
 right one, (0, 44) the left one and (44, 44) the bottom one.
@@ -32,6 +32,9 @@ from cocbot.geometry import Frame, Point, Region, Size
 
 ENEMY_DIR = Path(__file__).parent / "assets" / "enemy"
 SCENERY_FILE = ENEMY_DIR / "scenery_default.npz"
+# In the order they are tried: nearly every village has the first one. The names of the
+# others are our own words for what they show.
+SCENERIES = ("default", "pixel", "haunted", "workshop", "winter_night")
 FRAME_SIZE = Size(1200, 750)
 # What reading a missing, cut or foreign asset file raises.
 ASSET_ERRORS = (OSError, KeyError, ValueError, EOFError, BadZipFile)
@@ -66,6 +69,8 @@ MAX_TURN_DEG = 0.1
 SCALE_RANGE = (0.93, 1.10)
 MIDDLE = Point(600, 355)
 MAX_MIDDLE_PX = 80.0
+# Obstacles and decorations stand up to three tiles outside the field, and are drawn higher.
+_RIM_TILES = 4
 
 
 @dataclass(frozen=True)
@@ -142,11 +147,18 @@ def _mask() -> npt.NDArray[np.uint8]:
 
 
 def scenery_points(
-    frame: Frame,
+    frame: Frame, without: EnemyMap | None = None
 ) -> tuple[npt.NDArray[np.float32], npt.NDArray[np.uint8]] | None:
-    """The ORB points and descriptors of ``frame`` outside the field and the displays."""
+    """The ORB points and descriptors of ``frame`` outside the field and the displays, and
+    outside the rim of the map ``without``: trees and decorations of one village stand there."""
+    mask = _mask()
+    if without is not None:
+        low, high = -_RIM_TILES, TILES + _RIM_TILES
+        corners = ((low, low), (high, low), (high, high), (low, high))
+        rim = np.array([without.to_pixel(*corner) for corner in corners])
+        mask = cv2.fillConvexPoly(mask.copy(), np.rint(rim).astype(np.int32), 0)
     orb = cv2.ORB_create(_FEATURES, fastThreshold=_FAST_THRESHOLD)
-    found, descriptors = orb.detectAndCompute(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), _mask())
+    found, descriptors = orb.detectAndCompute(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), mask)
     if descriptors is None:
         return None
     return np.array([p.pt for p in found], np.float32).reshape(-1, 2), descriptors
@@ -173,15 +185,21 @@ def load_scenery(path: Path = SCENERY_FILE) -> Scenery:
     return Scenery(name, known, points.astype(np.float32), descriptors)
 
 
+def load_sceneries() -> list[Scenery]:
+    """All known sceneries, the usual one first."""
+    return [load_scenery(ENEMY_DIR / f"scenery_{name}.npz") for name in SCENERIES]
+
+
 def measure_enemy_map(frame: Frame, sceneries: Sequence[Scenery]) -> EnemyMap | None:
-    """The map of a zoomed-out enemy village, or None when no scenery fits clearly."""
+    """The map of a zoomed-out enemy village, or None when no scenery fits clearly. The
+    first that fits is taken: a wrong one never came near ``MIN_INLIERS``."""
     if frame.shape != (FRAME_SIZE.height, FRAME_SIZE.width, 3) or frame.dtype != np.uint8:
         return None
     seen = scenery_points(frame)
     if seen is None:
         return None
-    fits = [_fit(scenery, *seen) for scenery in sceneries]
-    return max((fit for fit in fits if fit is not None), key=lambda f: f.inliers, default=None)
+    fits = (_fit(scenery, *seen) for scenery in sceneries)
+    return next((fit for fit in fits if fit is not None), None)
 
 
 def _fit(

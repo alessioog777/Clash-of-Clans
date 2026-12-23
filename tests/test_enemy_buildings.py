@@ -125,7 +125,7 @@ def test_two_town_halls_contradict_each_other_and_both_are_left_out():
 
 def test_the_labels_fit_the_kinds_and_the_field():
     labels = json.loads((ENEMY_DATA / "labels.json").read_text(encoding="utf-8"))
-    assert len(labels) == 18 + 59
+    assert len(labels) == 18 + 59 + 5
     allowed = {kind: {tuple(cell) for cell in enemy_buildings.cells(kind)} for kind in KINDS}
     for entry in labels:
         assert set(entry["buildings"]) <= set(KINDS)
