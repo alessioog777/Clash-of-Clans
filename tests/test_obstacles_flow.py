@@ -6,6 +6,7 @@ from frames import popup_frame
 from obstacles_game import A, B, C, D, ObstacleGame, config, speed_up
 
 from cocbot.errors import SessionLocked
+from cocbot.geometry import Point
 from cocbot.handlers import DryRunDevice
 from cocbot.obstacles_bar import KIND_TITLES
 from cocbot.obstacles_result import ObstacleStatus as S
@@ -233,6 +234,20 @@ def test_a_payment_that_is_not_the_price_is_unverified():
     result = game.flow(saved=saved).run(1)
     assert result.status is S.UNVERIFIED and result.removed == [] and game.removes == 1
     assert saved[-1][0] == "obstacles_unverified"
+
+
+def test_an_obstacle_in_the_place_of_the_bar_is_removed_when_nothing_is_selected():
+    low = Point(700, 590)
+    game = ObstacleGame({low: BUSH})
+    assert len(game.flow().run(3).removed) == 1 and game.taps[0] == low
+
+
+def test_a_bar_that_opened_there_meanwhile_gets_no_tap():
+    low = Point(700, 590)
+    game = ObstacleGame({low: BUSH, B: BUSH})
+    game.before_shot = at_shot(3, lambda g: setattr(g, "selected", B))
+    game.flow().run(1)
+    assert low not in game.taps[:1]
 
 
 def test_a_builder_who_needs_longer_is_waited_for_without_a_tap():
