@@ -9,11 +9,12 @@ three stars. Two things told the villages apart:
 Either makes a village GOOD (13 of 17). Without them the walls decide: a village whose
 walls are at least half level 13 (blue) is BAD (0 of 16), the others are MIDDLE (5 of 16).
 A town hall that is not known makes a village BAD whatever else is seen. No air defense
-found beside a known town hall means old ones, whose looks are not stored (4 of 4).
+found beside a known town hall means old ones too (4 of 4, before their looks were stored).
 
 The eagle is compared at whole tiles, like every building of ``enemy_buildings``, with
 eagles of both states; an air defense gets the level of the looks nearest to it (median of
-``NEAREST``). The looks (assets/enemy/strength.npz) are cut from those villages by
+``NEAREST``), one found by a look of a low level has ``LOW_LEVEL``. The looks
+(assets/enemy/strength.npz) are cut from those villages by
 ``scripts/build_enemy_strength.py``. The walls are counted by colour. Sends nothing.
 """
 
@@ -48,6 +49,8 @@ MIN_EAGLE_SCORE = 0.75
 NEAREST = 5
 # Air defenses up to this look are weak (44 of 45 villages right).
 WEAK_LEVEL = 10.75
+# Lower than every stored look; compared with those it came out as 10 to 12, by its ground.
+LOW_LEVEL = 7.0
 # The looks of ``enemy_buildings`` hold the town halls 11 and 12. A village whose town hall is
 # not among them is taken for a higher one (0 of 6 with three stars, 3 of them level 13).
 TOWN_HALL = "town_hall"
@@ -57,6 +60,8 @@ _FIELD_BOTTOM = 632
 _BLUE = ((98, 150, 90), (114, 255, 255))
 # So many blue pixels are walls of which at least half have level 13.
 MANY_BLUE = 3500
+# Sceneries whose ground alone has more of it than that.
+_BLUE_FLOOR = frozenset({"winter_night"})
 
 
 class Strength(StrEnum):
@@ -136,7 +141,8 @@ def load_strength_looks(path: Path = STRENGTH_FILE) -> StrengthLooks:
 
 
 def raw(patches: npt.NDArray[np.uint8]) -> Floats:
-    return patches.reshape(len(patches), -1).astype(np.float32) / 255
+    pixels = int(np.prod(patches.shape[1:]))  # -1 is not allowed when there is no patch
+    return patches.reshape(len(patches), pixels).astype(np.float32) / 255
 
 
 def eagle_unloaded(picture: npt.NDArray[np.uint8], looks: StrengthLooks) -> bool | None:
@@ -147,12 +153,13 @@ def eagle_unloaded(picture: npt.NDArray[np.uint8], looks: StrengthLooks) -> bool
     return None if max(empty, loaded) < MIN_EAGLE_SCORE else empty > loaded
 
 
-def defense_level(patches: npt.NDArray[np.uint8], looks: StrengthLooks) -> float:
-    """The median level of the air defenses of one village, by their nearest looks."""
-    levels = []
+def defense_level(patches: npt.NDArray[np.uint8], looks: StrengthLooks, low: int = 0) -> float:
+    """The median level of the air defenses of one village, by their nearest looks; ``low``
+    more have a low level."""
+    levels = [LOW_LEVEL] * low
     for patch in raw(patches):
         apart = ((looks.defenses - patch) ** 2).mean(axis=1)
-        levels.append(np.median(looks.levels[np.argsort(apart)[:NEAREST]]))
+        levels.append(float(np.median(looks.levels[np.argsort(apart)[:NEAREST]])))
     return float(np.median(levels))
 
 
@@ -171,7 +178,7 @@ def judge(
     frame: Frame, enemy_map: EnemyMap | None, templates: EnemyTemplates, looks: StrengthLooks
 ) -> Judgement:
     """The strength of a zoomed out village. Without a map (another scenery) it is MIDDLE:
-    not even the walls count then. A winter night has a blue floor (23.12.: 9432 pixels)."""
+    not even the walls count then. Nor do they on a blue floor (23.12.: 9432 pixels)."""
     eagle: bool | None = None
     weak: bool | None = None
     known: bool | None = None
@@ -181,10 +188,12 @@ def judge(
         picture = compare_picture(frame, enemy_map)
         eagle = eagle_unloaded(picture, looks)
         found = find_enemy_buildings(frame, enemy_map, templates)
-        at = np.array([(b.tx, b.ty) for b in found if b.kind == AIR_DEFENSE])
+        defenses = [b for b in found if b.kind == AIR_DEFENSE]
+        at = np.array([(b.tx, b.ty) for b in defenses if not b.low]).reshape(-1, 2)
         known = any(b.kind == TOWN_HALL for b in found)
-        if len(at):
-            weak = defense_level(cut_patches(picture, AIR_DEFENSE, at), looks) <= WEAK_LEVEL
+        if defenses:
+            patches = cut_patches(picture, AIR_DEFENSE, at)
+            weak = defense_level(patches, looks, len(defenses) - len(at)) <= WEAK_LEVEL
         elif known:
             weak = True
     if enemy_map is None:
@@ -194,5 +203,6 @@ def judge(
     elif eagle or weak:
         strength = Strength.GOOD
     else:
-        strength = Strength.BAD if blue > MANY_BLUE else Strength.MIDDLE
+        walls = blue > MANY_BLUE and enemy_map.scenery not in _BLUE_FLOOR
+        strength = Strength.BAD if walls else Strength.MIDDLE
     return Judgement(strength, eagle, weak, blue, known, enemy_map, tuple(found))

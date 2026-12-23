@@ -138,7 +138,7 @@ hud_zoom_interval_s = 60
 # File with the buttons, the forbidden regions and the loot rows of the scout routine
 # (relative to the project root).
 layout_file = "config/scout.toml"
-# How many times `cocbot scout` taps "next" unless --max-next says otherwise (0..20). Every
+# How many times `cocbot scout` taps "next" unless --max-next says otherwise (0..60). Every
 # tap costs the search fee, also one the game ignored.
 max_next = 5
 # Pause between two looks at the screen while the routine waits, in seconds.

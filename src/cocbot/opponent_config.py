@@ -22,6 +22,6 @@ def parse_opponent(section) -> OpponentConfig:  # section: config._Section
         raise ConfigError(f"opponent.mode: must be one of {', '.join(MODES)}, got {mode!r}")
     return OpponentConfig(
         mode=mode,
-        good_first=section.integer("good_first", 0, 21),
+        good_first=section.integer("good_first", 0, 61),
         rich_loot=section.integer("rich_loot", 0, 100_000_000),
     )

@@ -9,13 +9,20 @@ import pytest
 from enemy_frames import ENEMY_DATA, scenery_frame
 
 from cocbot import enemy_map
-from cocbot.enemy_map import EnemyMap, load_scenery, measure_enemy_map
+from cocbot.enemy_map import (
+    SCENERIES,
+    EnemyMap,
+    load_sceneries,
+    load_scenery,
+    measure_enemy_map,
+    scenery_points,
+)
 from cocbot.errors import VisionError
 
 
 @pytest.fixture(scope="module")
 def sceneries():
-    return [load_scenery()]
+    return load_sceneries()
 
 
 def labelled(village: str) -> EnemyMap:
@@ -47,6 +54,58 @@ def test_a_real_edge_of_the_known_scenery_gives_the_map(village, sceneries):
     assert_close(measured, labelled(village), 0.1)
     assert measured.scenery == "default"
     assert measured.inliers >= enemy_map.MIN_INLIERS
+
+
+# v11 and v80 are other villages than the one the scenery was taken from. Live 23.12.
+# five villages had no map: no air defense was found and the spells were not aimed.
+OTHERS = [
+    ("v11", "pixel"),
+    ("v80", "pixel"),
+    ("v78", "haunted"),
+    ("v81", "workshop"),
+    ("v82", "winter_night"),
+]
+
+
+@pytest.mark.parametrize("village, name", OTHERS)
+def test_the_other_sceneries_give_their_map(village, name, sceneries):
+    measured = measure_enemy_map(scenery_frame(village), sceneries)
+    assert_close(measured, labelled(village), 0.1)
+    assert measured.scenery == name
+
+
+@pytest.mark.parametrize("village, name", [("v12", "default"), *OTHERS])
+def test_no_scenery_is_taken_for_another(village, name, sceneries):
+    others = [s for s in sceneries if s.name != name]
+    assert len(others) == len(SCENERIES) - 1
+    assert measure_enemy_map(scenery_frame(village), others) is None
+
+
+def test_the_usual_scenery_is_tried_first_and_the_others_only_without_it(sceneries, monkeypatch):
+    tried = []
+    fit = enemy_map._fit
+
+    def spy(scenery, *seen):
+        tried.append(scenery.name)
+        return fit(scenery, *seen)
+
+    monkeypatch.setattr(enemy_map, "_fit", spy)
+    assert measure_enemy_map(scenery_frame("v12"), sceneries) is not None
+    assert tried == ["default"]
+    assert measure_enemy_map(scenery_frame("other"), sceneries) is None
+    assert tuple(tried[1:]) == SCENERIES
+
+
+def test_what_stands_on_the_rim_of_the_map_gives_no_scenery_points():
+    frame, own = frames.texture(3), EnemyMap(1.0, 600, 29)
+    points, _ = scenery_points(frame, own)
+    before, _ = scenery_points(frame)
+
+    def on_the_rim(found):
+        tiles = [own.to_tile(*point) for point in found]
+        return [t for t in tiles if all(-3.9 < v < 47.9 for v in t)]
+
+    assert len(points) and on_the_rim(before) and not on_the_rim(points)
 
 
 @pytest.mark.parametrize("scale, dx, dy", [(1.04, -25, 12), (1.02, 10, -30), (0.99, 20, 25)])

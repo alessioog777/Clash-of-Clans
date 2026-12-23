@@ -41,6 +41,14 @@ def test_only_the_air_defenses_are_named(known_map):
     assert seen.middle == Point(600, 355)
 
 
+def test_air_defenses_of_a_low_level_are_named_too(known_map):
+    """Live 23.12., 19:15: none of the four was found, all nine spells went elsewhere."""
+    frame = ef.grass()
+    ef.put_building(frame, "v77_low_air_defense", *SPOTS[0])
+    ef.put_building(frame, "v74_low_air_defense", *SPOTS[1])
+    assert set(air_defense_finder()(frame).air_defenses) == {spot(*s) for s in SPOTS}
+
+
 def test_other_defenses_come_by_danger_for_the_spells_left_over(known_map):
     frame = village()
     ef.put_building(frame, "v07_inferno_tower", 30.0, 12.0)

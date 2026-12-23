@@ -25,7 +25,9 @@ from cocbot.attack_zap import (
     plan_zaps,
     spare_zaps,
 )
-from cocbot.geometry import Frame, Point
+from cocbot.battle_layout import check_map_point
+from cocbot.errors import InputError
+from cocbot.geometry import Frame, Point, Size
 from cocbot.supervisor import format_event
 from cocbot.zap_config import ZapConfig
 
@@ -48,6 +50,19 @@ class Seen:
 
 # The air defenses of a zoomed out enemy village; None when the village is not understood.
 Finder = Callable[[Frame], Seen | None]
+
+
+def _reachable(frame: Frame, points: Sequence[Point]) -> list[Point]:
+    """The points a spell can be tapped on: not under the bar or the buttons. The battle
+    skips the others, and their spells would fall on the fixed points of the plan."""
+    size, kept = Size(frame.shape[1], frame.shape[0]), []
+    for point in points:
+        try:
+            check_map_point(point, size)
+        except InputError:
+            continue
+        kept.append(point)
+    return kept
 
 
 def _text(zaps: Sequence[Zap]) -> str:
@@ -75,7 +90,8 @@ def make_aim(cfg: ZapConfig, find: Finder, then: Aim | None = None) -> Aim | Non
                 p.y,
             ),
         )
-        points = near[:MAX_TARGETS]
+        free = _reachable(frame, near)
+        points = free[:MAX_TARGETS]
         bolts, quakes = spells.get(LIGHTNING, 0), spells.get(EARTHQUAKE, 0)
         zaps = plan_zaps(
             [ZapTarget(point, cfg.air_defense_hitpoints) for point in points],
@@ -84,7 +100,9 @@ def make_aim(cfg: ZapConfig, find: Finder, then: Aim | None = None) -> Aim | Non
             quakes=quakes,
             first=cfg.earthquake_percent / 100,
         )
-        spare = spare_zaps([*near, *seen.others], zaps, bolts=bolts, quakes=quakes)
+        spare = spare_zaps(
+            [*free, *_reachable(frame, seen.others)], zaps, bolts=bolts, quakes=quakes
+        )
         log.info(
             format_event(
                 "attack_aim",

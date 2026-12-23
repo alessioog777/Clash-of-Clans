@@ -46,6 +46,9 @@ _LINE_RISE = 0.10
 LINE_SHARE = 0.5
 _LINE_SEEN = 0.25
 _NO_LINE_SEEN = 0.5
+# The grass of the one is so yellow that free ground reads as refused, the floor of the other
+# is blue: nothing is read there.
+_OTHER_GROUND = frozenset({"workshop", "winter_night"})
 # The countdown, beside the areas of ``battle_layout``.
 _CLOCK = Region(480, 0, 240, 75)
 
@@ -159,6 +162,8 @@ def _lines(red: _Floats, grass: _Bools) -> tuple[_Floats, _Floats]:
 def read_outline(frame: Frame, enemy_map: EnemyMap) -> Outline | None:
     """The outline on ``frame``, zoomed out and before the battle starts; None when the
     tint is not shown or cannot be told."""
+    if enemy_map.scenery in _OTHER_GROUND:
+        return None
     if frame.shape != (FRAME_SIZE.height, FRAME_SIZE.width, 3) or frame.dtype != np.uint8:
         return None
     picture = _rectified(frame, enemy_map, cv2.INTER_LINEAR, 0).astype(np.float32)

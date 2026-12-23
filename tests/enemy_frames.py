@@ -3,8 +3,8 @@
 ``<village>_<kind>.png`` is one building of a labelled village, 56x56 pixels with the middle
 of its picture in the middle, ``<village>_none_<n>.png`` something that is no building the
 bot looks for (mortar, laboratory, cannon, builder's hut, walls, grass), ``scenery_*.png``
-the edge of the map at x 900 to 1199, y 140 to 509 (``other``: another scenery). None of
-them shows a name.
+the edge of the map at x 900 to 1199, y 140 to 509 (``other``: another scenery; v11 and v78
+to v82 with the field and its rim painted over). None of them shows a name.
 """
 
 from functools import cache
@@ -21,7 +21,7 @@ ENEMY_DATA = frames.DATA_DIR / "enemy"
 SCENERY_AT = Region(900, 140, 300, 370)
 GRASS = (62, 158, 142)
 PLAIN = EnemyMap(1.0, 600, 29)
-CROP_VILLAGES = ("v01", "v02", "v07", "v10")
+CROP_VILLAGES = ("v01", "v02", "v07", "v10", "v29", "v67", "v74", "v77")
 
 
 def crop(name: str) -> Frame:

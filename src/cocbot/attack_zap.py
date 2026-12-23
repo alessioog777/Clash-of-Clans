@@ -20,6 +20,8 @@ EARTHQUAKE = "earthquake_spell"
 # A village has at most this many air defenses.
 MAX_TARGETS = 5
 MAX_SPELLS = 20
+# Leftover lightning on one building before the next one gets some.
+SPARE_BOLTS = 3
 # Rounding of the game and a building that repairs nothing in between: a building counts
 # as down only with this much damage to spare (share of its hitpoints).
 SPARE = 0.02
@@ -106,14 +108,21 @@ def plan_zaps(
 def spare_zaps(
     points: Sequence[Point], zaps: Sequence[Zap], *, bolts: int, quakes: int
 ) -> list[Zap]:
-    """The spells ``zaps`` leaves over, all on the first of ``points`` it leaves standing: hurt,
-    it falls sooner to the troops. Without this they went to the fixed points of the plan
+    """The spells ``zaps`` leaves over, on the first of ``points`` it leaves standing: hurt,
+    they fall sooner to the troops. One earthquake and ``SPARE_BOLTS`` lightning on each, the
+    last point gets the rest: live 23.12. no air defense was recognised, and all nine spells
+    fell on one other building. Without this they went to the fixed points of the plan
     (live 23.12.: the third earthquake into walls in the middle of the map, which dragons fly
     over). Empty when no point is left: the plan's points then."""
     taken = {zap.point for zap in zaps}
-    left = next((point for point in points if point not in taken), None)
-    if left is None:
-        return []
+    left = [point for point in points if point not in taken]
     used = {unit: sum(z.count for z in zaps if z.unit == unit) for unit in (EARTHQUAKE, LIGHTNING)}
-    rest = ((EARTHQUAKE, quakes - used[EARTHQUAKE]), (LIGHTNING, bolts - used[LIGHTNING]))
-    return [Zap(unit, left, count) for unit, count in rest if count > 0]
+    rest = {EARTHQUAKE: quakes - used[EARTHQUAKE], LIGHTNING: bolts - used[LIGHTNING]}
+    spare = []
+    for number, point in enumerate(left, 1):
+        for unit, most in ((EARTHQUAKE, 1), (LIGHTNING, SPARE_BOLTS)):
+            count = rest[unit] if number == len(left) else min(most, rest[unit])
+            if count > 0:
+                spare.append(Zap(unit, point, count))
+                rest[unit] -= count
+    return spare

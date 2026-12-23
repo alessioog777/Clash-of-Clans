@@ -14,7 +14,7 @@ from pathlib import Path
 from cocbot.attack_aim import Finder, Seen, make_aim
 from cocbot.attack_battle import Aim
 from cocbot.enemy_buildings import find_enemy_buildings, load_enemy_templates
-from cocbot.enemy_map import TILES, EnemyMap, load_scenery, measure_enemy_map
+from cocbot.enemy_map import TILES, EnemyMap, load_sceneries, measure_enemy_map
 from cocbot.geometry import Frame, Point
 from cocbot.supervisor import format_event
 from cocbot.zap_config import ZapConfig
@@ -75,7 +75,7 @@ def _pixel(enemy_map: EnemyMap, tx: float, ty: float) -> Point:
 
 def air_defense_finder() -> Finder:
     """Loads its pictures at once: a broken file ends the start, not a battle."""
-    sceneries, templates = [load_scenery()], load_enemy_templates()
+    sceneries, templates = load_sceneries(), load_enemy_templates()
 
     def find(frame: Frame) -> Seen | None:
         enemy_map = measure_enemy_map(frame, sceneries)

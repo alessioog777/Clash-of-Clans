@@ -19,7 +19,12 @@ from enemy_frames import (
 )
 
 from cocbot import enemy_buildings, enemy_cli
-from cocbot.enemy_buildings import KINDS, find_enemy_buildings, load_enemy_templates
+from cocbot.enemy_buildings import (
+    KINDS,
+    find_enemy_buildings,
+    load_enemy_templates,
+    reported,
+)
 from cocbot.enemy_map import EnemyMap
 from cocbot.errors import VisionError
 from cocbot.screencap import encode_png
@@ -40,7 +45,7 @@ def village(names: list[str]) -> tuple[np.ndarray, set[tuple[str, float, float]]
         off = 0.5 if rule is None or rule.size == 3 else 0.0
         put_building(frame, name, tx + off, ty + off)
         if rule is not None:
-            there.add((kind_of(name), tx + off, ty + off))
+            there.add((reported(kind_of(name)), tx + off, ty + off))
     return frame, there
 
 
@@ -63,8 +68,28 @@ def test_the_buildings_of_unseen_villages_are_found_on_their_tiles(names):
     assert all(0.6 <= building.confidence <= 1 for building in found)
 
 
+@pytest.mark.parametrize("name", ["v29", "v74", "v77"])
+def test_air_defenses_of_a_low_level_are_found_in_unseen_villages(name):
+    """Live 23.12. (18:41 and 19:15): the red-tipped ones were missed, six of six, and the
+    spells went elsewhere. Half as high as the others, they have a patch of their own."""
+    frame = grass()
+    for spot in ((12.5, 20.5), (30.5, 16.5)):
+        put_building(frame, f"{name}_low_air_defense", *spot)
+    found = find_enemy_buildings(frame, PLAIN, foreign_templates())
+    assert tiles(found) == {("air_defense", 12.5, 20.5), ("air_defense", 30.5, 16.5)}
+    assert all(b.low for b in found)
+
+
+def test_the_air_defense_of_town_hall_13_is_known():
+    frame = grass()
+    put_building(frame, "v67_air_defense", 12.5, 20.5)
+    found = find_enemy_buildings(frame, PLAIN, shipped_templates())
+    assert tiles(found) == {("air_defense", 12.5, 20.5)}
+    assert not found[0].low
+
+
 def test_what_is_no_wanted_building_is_not_reported():
-    assert len(other_crops()) == 9
+    assert len(other_crops()) == 11
     frame, _ = village(other_crops())
     assert find_enemy_buildings(frame, PLAIN, shipped_templates()) == ()
 
@@ -100,11 +125,14 @@ def test_two_town_halls_contradict_each_other_and_both_are_left_out():
 
 def test_the_labels_fit_the_kinds_and_the_field():
     labels = json.loads((ENEMY_DATA / "labels.json").read_text(encoding="utf-8"))
-    assert len(labels) == 18
+    assert len(labels) == 18 + 59 + 5
     allowed = {kind: {tuple(cell) for cell in enemy_buildings.cells(kind)} for kind in KINDS}
     for entry in labels:
         assert set(entry["buildings"]) <= set(KINDS)
-        assert len(entry["buildings"]["town_hall"]) == 1
+        if "only" in entry:
+            assert {reported(kind) for kind in entry["buildings"]} == set(entry["only"])
+        else:
+            assert len(entry["buildings"]["town_hall"]) == 1
         for kind, at in entry["buildings"].items():
             assert {tuple(tile) for tile in at} <= allowed[kind], (entry["village"], kind)
 

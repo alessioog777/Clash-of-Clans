@@ -26,7 +26,8 @@ _LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
 BACKENDS = ("window", "emulator")
 _MAX_TITLE_PREFIX = 64
 # Hard cap of "next" taps in one scout run, whatever the configuration or the caller says.
-MAX_SCOUT_NEXT = 20
+# One village in five is good (23.12.: 9 of 42), and none came in 21 (22:03).
+MAX_SCOUT_NEXT = 60
 
 
 @dataclass(frozen=True)

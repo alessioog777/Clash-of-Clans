@@ -1,5 +1,7 @@
 """How hard a village is, from pictures put together of real crops."""
 
+from dataclasses import replace
+
 import cv2
 import enemy_frames as ef
 import numpy as np
@@ -93,6 +95,17 @@ def test_weak_air_defenses_make_a_village_good_and_strong_ones_do_not():
     assert found.strength is Strength.MIDDLE
 
 
+@pytest.mark.parametrize("others", [0, 1])
+def test_air_defenses_of_a_low_level_are_weak_whatever_the_stored_looks_say(others):
+    frame = village(defenses=strong(others))
+    for spot in ((12.5, 24.5), (24.5, 12.5)):
+        ef.put_building(frame, "v74_low_air_defense", *spot)
+    strongest = replace(LOOKS, levels=np.full_like(LOOKS.levels, 13))
+    found = judged(frame, strongest)
+    assert sum(b.low for b in found.buildings) == 2
+    assert found.weak_defenses is True and found.strength is Strength.GOOD
+
+
 def test_no_air_defense_means_old_ones_only_beside_a_known_town_hall():
     assert judged(village()).strength is Strength.GOOD
     unknown = judged(village(town_hall=False))
@@ -146,3 +159,12 @@ def test_a_broken_file_is_refused(tmp_path):
         np.savez(path, **{**STORED, name: value})
         with pytest.raises(VisionError):
             load_strength_looks(path)
+
+
+def test_a_blue_floor_is_no_wall_when_its_scenery_is_known():
+    frame = village(defenses=strong())
+    walls(frame, rows=4)
+    on_grass = judged(frame, enemy_map=replace(ef.PLAIN, scenery="pixel"))
+    assert on_grass.known_town_hall and on_grass.strength is Strength.BAD
+    found = judged(frame, enemy_map=replace(ef.PLAIN, scenery="winter_night"))
+    assert found.blue > MANY_BLUE and found.strength is Strength.MIDDLE
