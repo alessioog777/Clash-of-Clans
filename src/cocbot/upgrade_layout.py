@@ -154,10 +154,17 @@ def _point(value: object, field: str) -> Point:
     return Point(*value)
 
 
-def map_point_problem(point: Point, safe_region: Region, exclusions: Sequence[Region]) -> str:
+def map_point_problem(
+    point: Point,
+    safe_region: Region,
+    exclusions: Sequence[Region],
+    *,
+    nothing_selected: bool = False,
+) -> str:
     """ "" for a point that may be tapped on the village map: inside the collect safe
     region, outside every collect exclusion, the bar and banner of a selection and every
-    forbidden rectangle. Else why not."""
+    forbidden rectangle. Else why not. ``nothing_selected``: the caller has just seen that
+    no bar is open, so the place of one is village like any other."""
     where = f"({point.x}, {point.y})"
     if not _inside(point, safe_region):
         return f"{where} is outside the safe region {safe_region}"
@@ -166,7 +173,7 @@ def map_point_problem(point: Point, safe_region: Region, exclusions: Sequence[Re
             return f"{where} lies in collect exclusion {index}"
     # A building's bar and banner open there: a map tap must never land on a bar button.
     for area, region in (("bar row", BAR_ROW), ("banner band", BANNER_BAND)):
-        if _inside(point, region):
+        if _inside(point, region) and not nothing_selected:
             return f"{where} lies in the {area} of a selection"
     try:
         check_point("map point", point)

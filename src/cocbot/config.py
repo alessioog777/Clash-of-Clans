@@ -13,6 +13,7 @@ from cocbot.farm_config import FarmConfig, parse_farm
 from cocbot.geometry import Size
 from cocbot.upgrade_config import UpgradeConfig, parse_upgrade
 from cocbot.watchdog_config import WatchdogConfig, parse_watchdog
+from cocbot.zap_config import ZapConfig, parse_zap
 
 _NAME_RE = re.compile(r"[A-Za-z0-9_-]{1,32}")
 _SERIAL_RE = re.compile(r"emulator-\d{4,5}|127\.0\.0\.1:\d{4,5}")
@@ -148,6 +149,7 @@ class Config:
     upgrade: UpgradeConfig
     apprentice: ApprenticeConfig
     equipment: EquipmentConfig
+    zap: ZapConfig
     logging: LoggingConfig
     root: Path
 
@@ -159,9 +161,9 @@ class Config:
         return Size(self.emulator.width, self.emulator.height)
 
 
-# Sections of the override file that a loader of their own reads (items_config,
-# research_config): load_config leaves them to it.
-OWN_LOADER_SECTIONS = frozenset({"items", "research"})
+# Sections of the override file that a loader of their own reads (items, obstacles and
+# research _config modules): load_config leaves them to it.
+OWN_LOADER_SECTIONS = frozenset({"items", "research", "obstacles"})
 
 _SECTIONS: dict[str, type] = {
     "bot": BotConfig,
@@ -180,6 +182,7 @@ _SECTIONS: dict[str, type] = {
     "upgrade": UpgradeConfig,
     "apprentice": ApprenticeConfig,
     "equipment": EquipmentConfig,
+    "zap": ZapConfig,
     "logging": LoggingConfig,
 }
 
@@ -435,6 +438,7 @@ def parse_config(data: Mapping[str, object], root: Path) -> Config:
         upgrade=parse_upgrade(section("upgrade")),
         apprentice=parse_apprentice(section("apprentice")),
         equipment=parse_equipment(section("equipment")),
+        zap=parse_zap(section("zap")),
         logging=_parse_logging(section("logging")),
         root=root,
     )
@@ -482,7 +486,7 @@ def load_config(config_path: Path | None = None, *, root: Path | None = None) ->
     override = Path(config_path) if config_path is not None else local
     if config_path is not None or local.is_file():
         extra = _read_toml(override)
-        # [items] and [research] are read from the same file by their own loaders.
+        # These are read from the same file by their own loaders.
         extra = {k: v for k, v in extra.items() if k not in OWN_LOADER_SECTIONS}
         data = _deep_merge(data, extra)
     return parse_config(data, root)

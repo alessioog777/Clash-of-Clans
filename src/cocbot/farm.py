@@ -12,7 +12,8 @@ when one is due:
   it is ready without a tap); the interval gives it time, and a battle whose troop bar
   shows fewer than ``min_troops`` troop units is ended for free before anything is
   deployed (status ``skipped``);
-- not every storage with a configured capacity is full; a configured storage whose
+- not every storage with a configured capacity is full, or ``full_interval_s`` is set and
+  has passed since the start of the last attack; a configured storage whose
   counter was not read yet means: wait. Every attack forgets the storage values, so the
   next one waits until the village has confirmed new ones (two equal reads).
 
@@ -75,10 +76,12 @@ class Outlook:
     # Attacks the run may still make (this one included).
     attacks_left: int
     # At most this many of them can start within the next hour ([farm] limits only: a
-    # full storage or a backoff can make it fewer).
+    # storage that fills up or a backoff can make it fewer).
     within_hour: int
     # The last attack of this run ended ``done``; False for the first one of a run.
     last_done: bool
+    # Every storage is full (``full_interval_s``): the attack brings no loot.
+    full: bool = False
 
 
 # Runs right before a due attack; False: the village is not shown, the attack waits.
@@ -138,16 +141,19 @@ class Farm:
             self._waiting = why
             return
         self._waiting = None
-        if self._before_attack is not None and not self._before_attack(ctx, self.outlook()):
-            log.info(format_event("farm_wait", why="before_attack"))
-            return
+        if self._before_attack is not None:
+            full = storages_full(ctx.state.resources, self._cfg) is True
+            if not self._before_attack(ctx, self.outlook(full)):
+                log.info(format_event("farm_wait", why="before_attack"))
+                return
         self._attack(ctx)
 
-    def outlook(self) -> Outlook:
+    def outlook(self, full: bool = False) -> Outlook:
         cfg = self._cfg
         left = cfg.max_attacks - len(self.started)
         # Starts at 0, interval, 2 * interval, ... before the hour is over.
-        by_interval = math.ceil(HOUR_S / cfg.min_interval_s) if cfg.min_interval_s > 0 else left
+        interval = max(cfg.min_interval_s, cfg.full_interval_s) if full else cfg.min_interval_s
+        by_interval = math.ceil(HOUR_S / interval) if interval > 0 else left
         within = min(left, cfg.max_attacks_per_hour, by_interval)
         # An attack interrupted by a locked session has no result: it does not count.
         last_done = (
@@ -155,7 +161,7 @@ class Farm:
             and len(self.results) == len(self.started)
             and self.results[-1].status is AttackStatus.DONE
         )
-        return Outlook(left, within, last_done)
+        return Outlook(left, within, last_done, full)
 
     def _not_now(self, ctx: TickContext) -> str | None:
         """Why no attack starts in this tick; None when one is due."""
@@ -178,7 +184,9 @@ class Farm:
         if full is None:
             return "resources_unknown"
         if full:
-            return "storages_full"
+            wait = cfg.full_interval_s
+            if wait <= 0 or (self.started and ctx.now - self.started[-1] < wait):
+                return "storages_full"
         return None
 
     def _attack(self, ctx: TickContext) -> None:
@@ -284,7 +292,7 @@ def make_farm(
     from cocbot.attack_layout import load_attack_layout
     from cocbot.scout_layout import load_scout_layout
     from cocbot.vision import TEMPLATES_DIR
-    from cocbot.zoom_dump import bar_dump_for, speed_dump_for, zoom_dump_for
+    from cocbot.zoom_dump import bar_dump_for, enemy_dump_for, speed_dump_for, zoom_dump_for
 
     require_attack_screens(classifier)
     templates = TEMPLATES_DIR if templates_dir is None else templates_dir
@@ -295,6 +303,7 @@ def make_farm(
     zoom_dump = zoom_dump_for(config.logging.dir)
     speed_dump = speed_dump_for(config.logging.dir)
     bar_dump = bar_dump_for(config.capture.dir)
+    aim = enemy_dump_for(config.capture.dir)
 
     def start_attack(device: Device) -> AttackResult:
         attack = Attack(
@@ -309,6 +318,7 @@ def make_farm(
             zoom_dump=zoom_dump,
             speed_dump=speed_dump,
             bar_dump=bar_dump,
+            aim=aim,
         )
         return attack.run(None, decide)
 

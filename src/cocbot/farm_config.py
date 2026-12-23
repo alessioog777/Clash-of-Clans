@@ -29,6 +29,9 @@ class FarmConfig:
     gold_capacity: int
     elixir_capacity: int
     dark_elixir_capacity: int
+    # While every storage with a capacity is full: seconds between two attacks (they still
+    # bring ore, the star bonus and event points). 0 = no attack while all are full.
+    full_interval_s: float = 0.0
 
     def capacity(self, name: str) -> int:
         if name not in STORAGE_NAMES:
@@ -54,4 +57,5 @@ def parse_farm(section: SectionReader) -> FarmConfig:
         gold_capacity=section.integer("gold_capacity", 0, MAX_CAPACITY),
         elixir_capacity=section.integer("elixir_capacity", 0, MAX_CAPACITY),
         dark_elixir_capacity=section.integer("dark_elixir_capacity", 0, MAX_CAPACITY),
+        full_interval_s=section.number("full_interval_s", 0, 86400),
     )

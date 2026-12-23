@@ -184,6 +184,8 @@ class AttackTapper:
         self.taps: list[TapRecord] = []
         # The troop bar before the first tap, confirmed: the names of the cards.
         self.reference: TroopBar | None = None
+        # Further spell points, of this battle only (``attack_zap``).
+        self.aimed: tuple[Point, ...] = ()
         # True from the first tap on the map on: a troop may be out.
         self.committed = False
         self._map_tap_at = 0.0
@@ -448,11 +450,13 @@ class AttackTapper:
         return self._put("deploy", unit, f"{edge}{number}", point)
 
     def spell(self, unit: str, number: int) -> Outcome:
-        """Drop the selected spell on spell point ``number``."""
+        """Drop the selected spell on spell point ``number``: those of the layout, then
+        ``aimed``."""
         battle = self._layout.battle
-        if type(number) is not int or not 1 <= number <= len(battle.spells):
+        points = battle.spells + self.aimed
+        if type(number) is not int or not 1 <= number <= len(points):
             raise AttackError(f"the attack routine has no spell point {number!r}")
-        point = battle.spells[number - 1]
+        point = points[number - 1]
         try:
             check_map_point(point, self._layout.size, battle.map, battle.hud)
         except InputError as exc:

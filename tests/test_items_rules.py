@@ -130,3 +130,13 @@ def test_the_soonest_expiring_loot_treat_is_chosen():
     chosen, lines = choose_treat(ON, [late, early], facts)
     assert chosen == early
     assert lines[0].startswith("cake at x=805 expires=300: use")
+
+
+def test_a_loot_treat_waits_while_every_storage_is_full():
+    facts = Facts(now=0.0, about_to_attack=True, last_attack_done=True)
+    keeps, soon = cake(805, 1000), cake(805, 30)
+    assert treat_decision(ON, keeps, [keeps], facts).use is True
+    full = replace(facts, storages_full=True)
+    assert treat_decision(ON, keeps, [keeps], full).use is False
+    # One that expires soon would be lost anyway.
+    assert treat_decision(ON, soon, [soon], full).use is True
