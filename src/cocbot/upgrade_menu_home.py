@@ -107,12 +107,17 @@ class MenuHome:
             Screen.BUILDER_MENU: ("menu_x", menu.close_menu),
             Screen.TH_BLOCKED: ("th_x", menu.close_th_blocked),
             Screen.PLACEMENT: ("place_cancel", menu.cancel_placement),
+            Screen.NOTIFICATION_POPUP: ("notice_no", menu.close_notice),
         }
         deadline = self._clock() + wait_s
         while True:
             screen = menu.screen(menu.shot())
             if screen is Screen.VILLAGE:
-                return self.ensure()
+                why = self.ensure()
+                asked = why and menu.screen(menu.shot()) is Screen.NOTIFICATION_POPUP
+                if not asked or menu.remaining("notice_no") <= 0:
+                    return why
+                continue  # the question came up on the way: answered below, then again
             kind, close = closers.get(screen, ("", None))
             if close is not None and menu.remaining(kind) > 0:
                 try:

@@ -1,8 +1,6 @@
 """The screens of a battle and after it: recognised, told apart, and never tapped.
 
-Built from crops of English captures; the notification question, of which no English
-capture exists, comes from the test-only stand-in (``frames.rig_classifier``), to keep
-the logic around it tested."""
+Built from crops of English captures."""
 
 from dataclasses import replace
 
@@ -26,6 +24,8 @@ BUILDERS = {
     Screen.BONUS_CHEST: battle_frames.chest_frame,
     Screen.CHEST_REWARD: battle_frames.chest_reward_frame,
 }
+# The question for notifications is answered (tests/test_handlers.py).
+WAITS = [screen for screen in BUILDERS if screen is not Screen.NOTIFICATION_POPUP]
 OLD_BUILDERS = {
     Screen.VILLAGE: frames.village_frame,
     Screen.LOADING: frames.loading_frame,
@@ -45,7 +45,7 @@ def classifier():
     return frames.rig_classifier()
 
 
-shipped_classifier = frames.classifier_with_stand_ins
+shipped_classifier = frames.classifier_of
 
 
 @pytest.mark.parametrize("screen", list(BUILDERS))
@@ -91,17 +91,17 @@ def test_a_dimmed_copy_of_a_label_is_not_the_screen(classifier, screen):
 
 
 def test_the_notification_window_is_not_the_news_popup(classifier):
-    # Both lie over the dimmed village. The one that asks for a setting is never the
-    # screen with a tap, even with a close button of the other kind on it.
+    # Both lie over the dimmed village. The one that asks for a setting is answered with
+    # "Not now", even with a close button of the other kind on it.
     frame = battle_frames.notification_frame()
     frames.put(frame, frames.template("popup/attack_sword_dim.png"), frames.SWORD_AT)
     frames.put(frame, frames.template("popup/close_x.png"), frames.POPUP_X_AT)
     seen = classifier.classify(frame)
     assert seen.screen is Screen.NOTIFICATION_POPUP
-    assert seen.tap is None
+    assert 465 <= seen.tap.x <= 487 and 495 <= seen.tap.y <= 513
 
 
-@pytest.mark.parametrize("screen", list(BUILDERS))
+@pytest.mark.parametrize("screen", WAITS)
 def test_no_new_screen_has_a_tap(classifier, screen):
     # Except the star bonus, whose tap anchor names its button ("Claim"); the run
     # registry does not act on it all the same (below): only the attack routine does.
@@ -111,7 +111,7 @@ def test_no_new_screen_has_a_tap(classifier, screen):
     assert seen.tap == expected
 
 
-@pytest.mark.parametrize("screen", list(BUILDERS))
+@pytest.mark.parametrize("screen", WAITS)
 def test_the_run_registry_only_waits_on_a_new_screen(window_config, clock, screen):
     registry = build_registry(window_config, shipped_classifier(window_config), sleep=clock.sleep)
     assert registry.get(screen) is handle_unknown
@@ -119,10 +119,10 @@ def test_the_run_registry_only_waits_on_a_new_screen(window_config, clock, scree
 
 def test_the_registry_of_the_emulator_backend_only_waits_too(config, clock):
     registry = build_registry(config, shipped_classifier(config), sleep=clock.sleep)
-    assert all(registry.get(screen) is handle_unknown for screen in BUILDERS)
+    assert all(registry.get(screen) is handle_unknown for screen in WAITS)
 
 
-@pytest.mark.parametrize("screen", list(BUILDERS))
+@pytest.mark.parametrize("screen", WAITS)
 def test_cocbot_run_taps_nothing_on_a_new_screen(window_config, clock, supervisor_logs, screen):
     classifier = shipped_classifier(window_config)
     rig = Rig(
@@ -142,7 +142,7 @@ def test_cocbot_run_taps_nothing_on_a_new_screen(window_config, clock, superviso
     assert events(supervisor_logs, "collect_tap") == []
 
 
-@pytest.mark.parametrize("screen", list(BUILDERS))
+@pytest.mark.parametrize("screen", WAITS)
 def test_cocbot_run_treats_a_game_that_sits_on_a_new_screen_like_an_unknown_one(
     window_config, clock, supervisor_logs, screen
 ):

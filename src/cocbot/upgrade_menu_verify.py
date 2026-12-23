@@ -64,6 +64,10 @@ def verify_payment(
         if screen is Screen.UPGRADE_DIALOG:
             seen = "the dialog stayed"
             continue
+        if screen is Screen.NOTIFICATION_POPUP and tapper.remaining("notice_no") > 0:
+            seen = "the question for notifications stayed"
+            tapper.close_notice()
+            continue
         if screen not in (Screen.BUILDER_MENU, Screen.VILLAGE):
             log.warning(format_event("menu_after_confirm", screen=screen.value))
             if capture is not None:
@@ -80,7 +84,9 @@ def verify_payment(
             seen = f"the {resource} counter or {UNREAD}"
             continue
         value, builders = first
-        if held - value == price and free - builders == taken:
+        # A wall takes no builder; one whose work ended meanwhile is free too (live 23.12.).
+        back = taken == 0 and builders > free
+        if held - value == price and (free - builders == taken or back):
             log.info(
                 format_event(
                     "menu_paid", resource=resource, price=price, builders=builders,

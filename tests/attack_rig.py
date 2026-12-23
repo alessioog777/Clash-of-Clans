@@ -72,7 +72,7 @@ def shipped_attack_layout() -> AttackLayout:
 
 
 class QuickClassifier:
-    """The shipped classifier with the stand-in battle screens (``frames.rig_classifier``)
+    """The shipped classifier (``frames.rig_classifier``)
     and a memory keyed on every 16th pixel: the model shows
     the same few frames thousands of times (the stamp of the troop bar is not on that
     grid, so it does not make a new frame)."""

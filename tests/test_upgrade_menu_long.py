@@ -15,6 +15,7 @@ import numpy as np
 import pytest
 from test_upgrade_menu_flow import captures, flow, menu_config
 
+from cocbot.geometry import Point
 from cocbot.upgrade_menu_flow import GAP_LOOKS, PAGE_BUDGET
 from cocbot.upgrade_menu_kinds import MENU_BUDGETS, RETURN_PAGES, RETURN_STILLS
 from cocbot.upgrade_menu_layout import Resource, RowKind
@@ -442,3 +443,48 @@ def test_a_list_without_walls_is_left_after_both_ends(window_config):
     game, call = at_the_end(window_config, 1, 2)
     assert call._back_to_walls(call._page(), {11: 89}) is None
     assert 2 * RETURN_STILLS < sum(a[0] == "swipe" for a in game.actions) <= RETURN_PAGES
+
+
+# -- "Turn on notifications to know when it's done" (live 23.12., run 119) ------------------
+
+
+@dataclass
+class Asking(long.LongGame):
+    """The question lies over the game after the first wall was paid (``when`` "menu") or
+    after the menu was closed ("home"); with the payment a busy builder comes back."""
+
+    when: str = "menu"
+    asks: bool = False
+    asked: int = 0
+
+    def frame(self):
+        frame = super().frame()
+        if self.asks:
+            frames.put(frame, frames.data("en/notifications.png"), Point(309, 173))
+            frame = self.stamp(frame)
+        return frame
+
+    def tap(self, point):
+        if self.asks:
+            self.actions.append(("tap", point))
+            if abs(point.x - 476) < 60 and abs(point.y - 504) < 25:
+                self.asks = False
+            else:
+                self.strays.append(("question", point))
+            return
+        paid, before = len(self.paid), self.state
+        super().tap(point)
+        if len(self.paid) == 1 and paid == 0:
+            self.free += 1
+        came = len(self.paid) > paid if self.when == "menu" else before != self.state == "home"
+        if came and not self.asked and self.paid:
+            self.asks, self.asked = True, 1
+
+
+@pytest.mark.parametrize("when", ["menu", "home"])
+def test_the_question_for_notifications_does_not_end_the_walls(window_config, when):
+    game = Asking(when=when)
+    result = live_call(window_config, game, walls=3).run()
+    assert (result.status, result.reason) == (UpgradeStatus.DONE, "")
+    assert (result.walls, game.paid, game.asked) == (3, [long.PRICE] * 3, 1)
+    assert (game.state, game.asks, game.strays) == ("home", False, [])

@@ -312,6 +312,17 @@ anchor = [
   { name = "again", template = "dialog/try_again_en.png", region = [330, 410, 94, 36], threshold = 0.9, max_diff = 12 },
 ]
 
+# "Notifications" (live 23.12.): the game asks to turn them on after an upgrade began or
+# after a battle. The answer is "Not now": "Yes" changes a setting.
+[[screen]]
+id = "notification_popup"
+priority = 20
+tap_anchor = "not_now"
+anchor = [
+  { name = "title", template = "dialog/notifications_title_en.png", region = [505, 181, 202, 40], threshold = 0.9, max_diff = 12 },
+  { name = "not_now", template = "dialog/not_now_en.png", region = [411, 485, 130, 38], threshold = 0.9, max_diff = 12 },
+]
+
 # "Star Bonus received!": a window over the village after the battle that won the
 # fifth star of the day (captures/en/star, captures/unknown 20261219-021651). Its title,
 # the label of its one button and the flat green of that button right of the label: the
@@ -343,8 +354,8 @@ tap_anchor = "claim"
   region = [664, 584, 28, 28]
   threshold = 0.9
 
-# Not defined, because no English capture exists yet: the notification question and the
-# surrender confirmation. Such a frame is "system_dialog" or "unknown": nothing is
+# Not defined, because no English capture exists yet: the surrender confirmation. Such a
+# frame is "system_dialog" or "unknown": nothing is
 # tapped. The supervisor saves the first frames of unknown screens to captures/unknown/
 # so that they can be cut.
 

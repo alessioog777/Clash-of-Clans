@@ -1,9 +1,8 @@
 """The only path from the builder-menu feature to ``device.tap`` and ``device.swipe``.
 
 ``MenuTapper`` takes no coordinate from its caller: it is named a target (open the menu,
-page the list, tap the entry with a row signature, close the menu, the dialog or the town
-hall popup, cancel a placement) and finds the point itself. Every input passes the same
-gates, in this order:
+page the list, tap the entry with a row signature, close the menu or a window, cancel a
+placement) and finds the point itself. Every input passes the same gates, in this order:
 
 1. ``KINDS``: a static table of the screen each kind is sent on and the bands its point
    must lie in; ``check_menu_point`` refuses any other point (``UpgradeError``). While the
@@ -49,13 +48,7 @@ from cocbot.geometry import Frame, Point, Region
 from cocbot.handlers import TapLimiter
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
-from cocbot.upgrade_layout import (
-    CONFIRM_POINT,
-    DIALOG_FORBIDDEN,
-    DIALOG_X_POINT,
-    FORBIDDEN,
-    FRAME,
-)
+from cocbot.upgrade_layout import CONFIRM_POINT, DIALOG_FORBIDDEN, DIALOG_X_POINT, FORBIDDEN, FRAME
 from cocbot.upgrade_menu_kinds import (
     KINDS,
     MAX_RETURNS,
@@ -83,6 +76,8 @@ from cocbot.upgrade_menu_points import (
     MENU_HUD_FORBIDDEN,
     MENU_X_POINT,
     NEW_INFO_BOX,
+    NOTICE_FORBIDDEN,
+    NOTICE_NO_POINT,
     OPEN_POINT,
     PANEL_FORBIDDEN,
     PLACE_SAME_PX,
@@ -92,14 +87,8 @@ from cocbot.upgrade_menu_points import (
     TH_BLOCKED_FORBIDDEN,
     TH_BLOCKED_X_POINT,
 )
-from cocbot.upgrade_menu_screens import builder_face, find_placement, menu_x, th_blocked_x
-from cocbot.upgrade_menu_swipe import (
-    SWIPES,
-    free_path,
-    span_problem,
-    swipe_problem,
-    untouchable,
-)
+from cocbot.upgrade_menu_screens import builder_face, find_placement, menu_x, not_now, th_blocked_x
+from cocbot.upgrade_menu_swipe import SWIPES, free_path, span_problem, swipe_problem, untouchable
 from cocbot.upgrade_menu_vision import MenuPage, MenuRow, is_builder_menu, read_page
 from cocbot.upgrade_tap import KEY_INTERVAL_S, OVERLAYS, TOO_SOON, Outcome, TapRecord
 from cocbot.upgrade_vision import selection
@@ -135,6 +124,8 @@ def _forbidden_areas(rule: KindRule, kind: str) -> dict[str, Region]:
         return dict(DIALOG_FORBIDDEN)
     if rule.screen is Screen.TH_BLOCKED:
         return dict(TH_BLOCKED_FORBIDDEN)
+    if rule.screen is Screen.NOTIFICATION_POPUP:
+        return dict(NOTICE_FORBIDDEN)
     areas = dict(FORBIDDEN)
     if kind == "menu_open":
         # The carve-out for the builder face; the apprentice stays out of reach.
@@ -431,6 +422,10 @@ class MenuTapper:
     def close_th_blocked(self) -> Outcome:
         """Tap the X of "Upgrade Locked" (never "Okay")."""
         return self._located("th_x", Screen.TH_BLOCKED, th_blocked_x, TH_BLOCKED_X_POINT)
+
+    def close_notice(self) -> Outcome:
+        """Tap "Not now" of the question for notifications (never "Yes")."""
+        return self._located("notice_no", Screen.NOTIFICATION_POPUP, not_now, NOTICE_NO_POINT)
 
     def close_dialog(self) -> Outcome:
         """Tap the red X of an upgrade dialog opened from the menu."""
