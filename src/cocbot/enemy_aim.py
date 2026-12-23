@@ -24,6 +24,8 @@ log = logging.getLogger("cocbot.attack")
 
 # An enemy village may be looked at for 30 s before the battle starts by itself.
 FIND_LIMIT_S = 6.0
+# Where spells go that the air defenses leave over: what hurts Dragons most comes first.
+OTHER_DEFENSES = ("inferno_tower", "eagle_artillery", "wizard_tower", "x_bow", "archer_tower")
 
 
 def limited[T](
@@ -81,7 +83,15 @@ def air_defense_finder() -> Finder:
             return None
         found = find_enemy_buildings(frame, enemy_map, templates)
         spots = [_pixel(enemy_map, b.tx, b.ty) for b in found if b.kind == "air_defense"]
-        return Seen(spots, _pixel(enemy_map, TILES / 2, TILES / 2))
+        others = sorted(
+            (b for b in found if b.kind in OTHER_DEFENSES),
+            key=lambda b: (OTHER_DEFENSES.index(b.kind), -b.confidence),
+        )
+        return Seen(
+            spots,
+            _pixel(enemy_map, TILES / 2, TILES / 2),
+            [_pixel(enemy_map, b.tx, b.ty) for b in others],
+        )
 
     return find
 
