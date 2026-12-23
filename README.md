@@ -183,7 +183,8 @@ put down one unit, wait and lose the battle. The shipped config defines both.
 `python -m cocbot.enemy_cli IMAGE...` reads full frames of an enemy village, zoomed out and
 before the first troop, and prints the map (scale, middle) and the town hall, storages and
 air-relevant defenses it is sure of, with tile and confidence. It never opens the game. An
-attack uses the air defenses for its spells by `[zap]` (off by default). It knows the
+attack uses the air defenses for its spells by `[zap]` (off by default); lightning and
+earthquakes left over go to the next air defense that stands. It knows the
 default scenery only: any other one is `map: unknown`. What is not listed was not
 recognised, it may still be there. `cocbot run --attack` saves one picture per attacked
 village in `captures/enemy/` (gitignored, at most 20 per run);
