@@ -163,8 +163,8 @@ class WallRows:
             if total is not None and total == last:
                 log.info(format_event("menu_row_selected", level=level, total=total))
                 return total, ""
-            last = total
-            if self._clock() >= deadline:
+            first, last = total is not None and last is None, total
+            if not first and self._clock() >= deadline:  # a good look gets its second one
                 if self._capture is not None:
                     self._capture(frame, "menu_row_bar")
                 return None, f"row bar: {why or 'the total changed'}"
@@ -181,13 +181,13 @@ class WallRows:
             passed = 0 if why else passed + 1
             if passed >= 2:
                 return ""
-            if self._clock() >= deadline:
+            if passed == 0 and self._clock() >= deadline:  # a good look gets its second one
                 break
             self._sleep(LOOK_S)
         if row_dialog_shown(frame):
             if self._capture is not None:
                 self._capture(frame, "menu_row_dialog")
-            return f"row dialog: {why or 'not read twice'}"
+            return f"row dialog: {why}"
         screen = self.tapper.screen(frame)
         if screen is Screen.BUILDER_MENU:
             return UpgradeStatus.ABORTED, "the row dialog did not open"
