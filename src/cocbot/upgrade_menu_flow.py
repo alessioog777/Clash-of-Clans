@@ -47,7 +47,7 @@ from cocbot.upgrade_menu_listing import GAP, MenuListing, same_page, same_row, u
 from cocbot.upgrade_menu_place import FreePlacement
 from cocbot.upgrade_menu_snapshot import MenuSnapshot, snapshot
 from cocbot.upgrade_menu_tap import MenuTapper, entry_problem
-from cocbot.upgrade_menu_verify import LOOK_S, BuilderReader, Capture, HudReader, verify_payment
+from cocbot.upgrade_menu_verify import LOOK_S, BuilderReader, Capture, HudReader
 from cocbot.upgrade_menu_vision import MenuPage, MenuRow, is_builder_menu, read_page
 from cocbot.upgrade_menu_wall_flow import wall_cap
 from cocbot.upgrade_menu_walls_run import PAGE_UNREAD, Village, WallRounds
@@ -485,11 +485,9 @@ class MenuUpgrade(WallRounds, FreePlacement, MenuFinish):
         if not outcome.sent:
             return UpgradeStatus.ABORTED, f"the confirm was withheld: {outcome.why}"
         log.info(format_event("menu_confirmed", item=row.name_id, price=price, resource=resource))
-        status, why, builders = verify_payment(
-            self.tapper, self._read_hud, self._read_builders, self._sleep, self._clock,
-            self._verify_s, self._capture,
+        status, why, builders = self._prove(
             resource=resource, held=held, free=before.builders[0], price=price,
-            taken=int(kind != "wall"),
+            taken=int(kind != "wall"), walls=int(kind == "wall"),
         )  # fmt: skip
         if status is UpgradeStatus.DONE:
             self._spent, self._builders = price, builders

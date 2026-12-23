@@ -36,7 +36,7 @@ from cocbot.upgrade_menu_layout import RowKind
 from cocbot.upgrade_menu_listing import same_row
 from cocbot.upgrade_menu_points import ROW_CANCEL_POINT, ROW_OKAY_POINT
 from cocbot.upgrade_menu_tap import entry_problem
-from cocbot.upgrade_menu_verify import LOOK_S, verify_payment
+from cocbot.upgrade_menu_verify import LOOK_S
 from cocbot.upgrade_menu_vision import MenuRow, is_builder_menu, read_page
 from cocbot.upgrade_menu_wall_flow import bar_check, selected_problem, settled_check, wait_bar
 from cocbot.upgrade_menu_wall_row import (
@@ -268,11 +268,9 @@ class WallRows:
         deadline = self._clock() + self._open_s
         while row_dialog_shown(self.tapper.shot()) and self._clock() < deadline:
             self._sleep(LOOK_S)
-        status, why, builders = verify_payment(
-            self.tapper, self._read_hud, self._read_builders, self._sleep, self._clock,
-            self._verify_s, self._capture,
-            resource=pay, held=held, free=village.builders[0], price=total, taken=0,
-        )  # fmt: skip
+        status, why, builders = self._prove(
+            resource=pay, held=held, free=village.builders[0], price=total, taken=0, walls=count
+        )
         if status is not UpgradeStatus.DONE:
             return status, why, village, 0
         self._spent += total

@@ -2,14 +2,17 @@
 
 On the menu or the village (either HUD layout) the counter of the paying resource must
 drop by exactly the price and the free builders by ``taken`` (a wall: none), read alike on
-two looks. Any other screen than those and the dialog: capture ``menu_after_confirm``,
+two looks. A counter that stayed unreadable for the whole wait ends ``UNREAD``: the empty
+part of its bar is transparent, and the waterfall behind it hid the digits (live 23.12.);
+its crop is saved and ``MenuFinish`` looks once more at home.
+Any other screen than those and the dialog: capture ``menu_after_confirm``,
 ``stop_supervised``.
 """
 
 import logging
 from collections.abc import Callable, Mapping
 
-from cocbot.geometry import Frame
+from cocbot.geometry import Frame, Region
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
 from cocbot.upgrade_menu_tap import MenuTapper
@@ -19,6 +22,9 @@ log = logging.getLogger("cocbot.upgrade")
 
 # Pause between two looks that must agree.
 LOOK_S = 0.5
+UNREAD = "the builders were not read twice alike"
+# The counters of the menu's and of the village's layout, no player name.
+COUNTERS = Region(550, 8, 645, 220)
 
 # Reads the HUD counters of a frame in the layout of its screen (``read_hud``).
 HudReader = Callable[[Frame, Screen], Mapping[str, int | None]]
@@ -71,7 +77,7 @@ def verify_payment(
             continue
         second = paid(frame, screen)
         if first[0] is None or first[1] is None or first != second:
-            seen = f"the {resource} counter or the builders were not read twice alike"
+            seen = f"the {resource} counter or {UNREAD}"
             continue
         value, builders = first
         if held - value == price and free - builders == taken:
@@ -83,4 +89,6 @@ def verify_payment(
             )  # fmt: skip
             return UpgradeStatus.DONE, "", builders
         seen = f"{resource} dropped by {held - value}, free builders {free} -> {builders}"
+    if seen.endswith(UNREAD) and capture is not None:
+        capture(COUNTERS.crop(tapper.shot()), "menu_counter_unread")
     return UpgradeStatus.UNVERIFIED, seen, None

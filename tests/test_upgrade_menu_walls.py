@@ -2,6 +2,8 @@
 ``menu_wall_game``: decide only, gold and elixir, and every way the call must end without
 a tap on the bar's other buttons or a second confirm."""
 
+from dataclasses import dataclass
+
 import menu_game as mg
 import menu_wall_game as wg
 import pytest
@@ -210,6 +212,39 @@ def test_a_counter_that_does_not_drop_is_unverified(window_config, after):
     assert game.taps.count(CONFIRM_POINT) == 1 and game.gold == mg.GOLD
     assert bar_taps(game) == [wg.GOLD_BUTTON]
     assert_home(game)
+
+
+@dataclass
+class HiddenCounter(wg.WallGame):
+    """After the confirm the gold counter cannot be read until the wheel turns out (never
+    with ``for_good``): live 23.12., the waterfall behind the bar's transparent part."""
+
+    for_good: bool = False
+
+    def stamp(self, frame, builders=True):
+        super().stamp(frame, builders)
+        turned = any(a[0] == "wheel" for a in self.actions)
+        if CONFIRM_POINT in self.taps and (self.for_good or not turned):
+            frame[749, mg._COLUMN["gold"]] = 0
+        return frame
+
+
+def test_a_counter_hidden_after_the_confirm_is_proven_at_home(window_config):
+    game = HiddenCounter()
+    result = flow(walls_config(window_config), game, chooser=WallPick()).run()
+    assert result.status is UpgradeStatus.DONE, result.reason
+    assert (result.walls, mg.GOLD - game.gold) == (1, result.spent) and result.spent > 0
+    assert game.taps.count(CONFIRM_POINT) == 1 and captures(game) == ["menu_counter_unread"]
+
+
+@pytest.mark.parametrize(("after", "for_good"), [("menu", True), ("unpaid", False)])
+def test_a_hidden_counter_that_proves_nothing_at_home_stays_unverified(
+    window_config, after, for_good
+):
+    game = HiddenCounter(after=after, for_good=for_good)
+    result = flow(walls_config(window_config), game, chooser=WallPick()).run()
+    assert result.status is UpgradeStatus.UNVERIFIED and "at home:" in result.reason
+    assert (result.spent, result.walls) == (0, 0) and game.taps.count(CONFIRM_POINT) == 1
 
 
 def test_the_shipped_chooser_takes_walls_only_with_menu_walls(window_config):
