@@ -25,7 +25,7 @@ from cocbot.obstacles_vision import KINDS
 
 STORAGES = {"gold": 1_000_000, "elixir": 6_500_000}
 TITLE = Region(440, 520, 320, 32)
-PRICE = Region(515, 562, 65, 22)
+PRICE = Region(508, 562, 79, 22)
 ICON = Region(528, 584, 38, 34)
 
 
@@ -55,16 +55,20 @@ def problem(frame, kind="bush", *, max_price=10_000, storages=None, reserve=None
         ("bar_trunk", "trunk", 1000),
         ("bar_log", "trunk", 1000),
         ("bar_gem_box", "gem_box", 1000),
+        # Live 23.12.2026: five digits are wider than the strip once was.
+        ("bar_big_tree", "tree", 10_000),
+        ("bar_clashmas_tree", "clashmas_tree", 25_000),
     ],
 )
 def test_the_real_bars_are_read(bar, title, price):
     seen = read_bar(frame_with(bar))
-    assert (seen.title, seen.price, seen.resource) == (title, price, "elixir")
+    resource = "gold" if title == "clashmas_tree" else "elixir"
+    assert (seen.title, seen.price, seen.resource) == (title, price, resource)
     assert seen.tap == Point(547, 605)
     assert (seen.removes, seen.body, seen.red, seen.gem, seen.others) == (1, True, False, False, 0)
     assert len(seen.blue) == 1
     kinds = [kind for kind, titles in KIND_TITLES.items() if title in titles]
-    assert kinds and all(problem(frame_with(bar), kind) == "" for kind in kinds)
+    assert kinds and all(problem(frame_with(bar), kind, max_price=price) == "" for kind in kinds)
     assert remove_problem(seen) == ""
 
 
@@ -73,6 +77,7 @@ def test_a_title_must_fit_the_kind_that_was_tapped():
     assert problem(frame_with("bar_bush"), "tree") == "other_title"
     assert problem(frame_with("bar_tree"), "trunk_a") == "other_title"
     assert problem(frame_with("bar_trunk"), "fir") == "other_title"
+    assert problem(frame_with("bar_clashmas_tree"), "tree", max_price=30_000) == "other_title"
 
 
 def test_every_kind_that_is_found_has_a_title():

@@ -14,6 +14,9 @@ max_per_call = 3
 max_per_day = 30
 # The highest price of one obstacle (gold or elixir).
 max_price = 10000
+# Also remove the trees of an event ("2026 Clashmas Tree", 25 000 gold each, whatever
+# max_price says). They never come back: false leaves them alone, without a single tap.
+remove_event_trees = false
 # At least this long between two calls (seconds), and after a failed one.
 interval_s = 1800
 backoff_s = 3600

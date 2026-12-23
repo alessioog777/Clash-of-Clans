@@ -7,7 +7,7 @@ from obstacles_game import lawn, put_obstacle
 
 from cocbot.collect import Bubble
 from cocbot.geometry import Point, Region
-from cocbot.obstacles_vision import KINDS, LOOKS, ONE_LOOK, Obstacle, find_obstacles, still_there
+from cocbot.obstacles_vision import PICTURES, Obstacle, find_obstacles, still_there
 from cocbot.upgrade_view import ViewFit
 
 AT = Point(500, 300)
@@ -40,10 +40,9 @@ def near(found: Point, wanted: Point, off: int = 4) -> bool:
 # crop resized twice, for 1.02, falls to 0.71.
 CASES = [
     (kind, look, scale)
-    for kind in KINDS
-    for look in LOOKS
+    for look, kind in PICTURES
     for scale in (1.0, 1.02, 1.055)
-    if (kind, look, scale) != ("mushroom", "plain", 1.02) and ONE_LOOK.get(kind, look) == look
+    if (kind, look, scale) != ("mushroom", "plain", 1.02)
 ]
 
 
@@ -62,6 +61,16 @@ def test_other_things_of_the_village_are_no_obstacles(name, scale):
     frame = lawn_frame()
     put(frame, data(f"obstacles/{name}.png"), Point(460, 260))
     assert find_obstacles(frame, view(scale)) == []
+
+
+def test_a_tree_above_the_map_between_name_and_counters_is_found():
+    # Live 23.12.: the fully zoomed-out village showed a tree at y 48.
+    frame = lawn_frame()
+    lawn(frame, Region(600, 0, 200, 120))
+    put_obstacle(frame, "new_tree", Point(705, 48), 1.055)
+    (hit,) = find_obstacles(frame, view(1.055))
+    assert hit.kind == "tree"
+    assert near(hit.point, Point(705, 48))
 
 
 def test_the_plain_lawn_holds_none():
