@@ -36,12 +36,12 @@ log = logging.getLogger("cocbot.supervisor")
 # Screens that must not last: an endless loading screen, a reload that does not work, a
 # popup or an upgrade dialog that does not close (without --upgrade nothing taps the
 # latter: the game is restarted when it stays). The placement of a new building and the
-# "Upgrade Locked" popup of the town hall are left only through the
-# builder-menu feature (its stray closers): when they stay, the game is restarted, which
-# drops an unpaid placement.
+# "Upgrade Locked" popup of the town hall are left only through the builder-menu feature
+# (its stray closers): when they stay, a game restart drops an unpaid placement.
 _TRANSIENT_SCREENS = (
     Screen.LOADING,
     Screen.DISCONNECTED,
+    Screen.RATE_DIALOG,
     Screen.POPUP,
     Screen.UPGRADE_DIALOG,
     Screen.PLACEMENT,

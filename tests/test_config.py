@@ -57,6 +57,7 @@ def test_committed_screens_file_is_for_the_window_backend_only(default_data):
         "th_blocked",
         "system_dialog",
         "disconnected",
+        "rate_dialog",
         "star_bonus",
         "attack_menu",
         "army_window",

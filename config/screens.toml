@@ -288,6 +288,18 @@ tap_anchor = "reload"
   threshold = 0.9
   max_diff = 12
 
+# "Rate Clash of Clans": the wish of 23.12. is "NEVER", never "REVIEW". No "system_dialog":
+# this box is wider. The village's icons stay visible around it, so without this screen
+# the bot took it for the village.
+[[screen]]
+id = "rate_dialog"
+priority = 20
+tap_anchor = "never"
+anchor = [
+  { name = "title", template = "dialog/rate_title_en.png", region = [330, 304, 204, 42], threshold = 0.9, max_diff = 12 },
+  { name = "never", template = "dialog/rate_never_en.png", region = [725, 410, 74, 36], threshold = 0.9, max_diff = 12 },
+]
+
 # "Star Bonus received!": a window over the village after the battle that won the
 # fifth star of the day (captures/en/star, captures/unknown 20261219-021651). Its title,
 # the label of its one button and the flat green of that button right of the label: the

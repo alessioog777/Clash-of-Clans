@@ -21,7 +21,7 @@ from cocbot.watchdog_config import WatchdogConfig
 log = logging.getLogger("cocbot.supervisor")
 
 # The screens whose one button a dialog handler taps (``handlers.make_dialog_tap_handler``).
-DIALOG_SCREENS = (Screen.DISCONNECTED, Screen.POPUP)
+DIALOG_SCREENS = (Screen.DISCONNECTED, Screen.RATE_DIALOG, Screen.POPUP)
 HOUR_S = 3600.0
 
 

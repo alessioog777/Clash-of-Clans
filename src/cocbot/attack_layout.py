@@ -19,6 +19,7 @@ import numpy as np
 
 from cocbot.attack_plan import Action, AttackPlan, load_attack_plan
 from cocbot.battle_layout import (
+    MAX_SPEED_TAPS,
     BattleLayout,
     card_tap_point,
     check_map_point,
@@ -79,6 +80,29 @@ ZOOM_BLOCK_CHANGED = 12.0
 ZOOM_MOVED_SHARE = 0.5
 # The red X of a news or offer window over the village.
 POPUP_CLOSE_AREAS: Mapping[Size, Region] = {Size(1200, 750): Region(640, 40, 500, 320)}
+# "NEVER" of the wish for a rating; "REVIEW" beside it starts at x 809.
+RATE_NEVER_AREAS: Mapping[Size, Region] = {Size(1200, 750): Region(725, 410, 75, 36)}
+
+# How many inputs of each kind one run may send. Code, not configuration.
+BUDGETS: Mapping[str, int] = {
+    # The notch in, the turn out and the test turns.
+    "zoom": 2 + MAX_ZOOM_TESTS,
+    "card": 40,
+    "deploy": 70,
+    "spell": 12,
+    "ability": 8,
+    "end_battle": 3,
+    "go_home": 3,
+    "notification_close": 2,
+    "star_bonus_claim": 3,
+    "popup_close": 3,
+    "rate_never": 3,
+    "chest": 8,
+    "chest_continue": 3,
+    "speed": MAX_SPEED_TAPS,
+    # A card of the reward popup: the one during a battle and the one after it.
+    "reward": 2,
+}
 
 
 @dataclass(frozen=True)
@@ -137,6 +161,12 @@ def check_popup_close(point: Point, size: Size) -> None:
         raise AttackError(
             f"popup close ({point.x}, {point.y}) is outside the area of a close button"
         )
+
+
+def check_rate_never(point: Point, size: Size) -> None:
+    area = RATE_NEVER_AREAS.get(size)
+    if area is None or not contains(area, point):
+        raise AttackError(f'rate dialog tap ({point.x}, {point.y}) is not on "NEVER"')
 
 
 def view_signature(frame: Frame, size: Size) -> np.ndarray | None:

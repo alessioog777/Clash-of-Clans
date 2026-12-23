@@ -182,6 +182,8 @@ def _scene(name: str) -> Frame:
         return battle_frames.dimmed(frames.texture(320), 0.5)
     if name == "news":
         return frames.popup_frame()
+    if name == "rate":
+        return frames.rate_frame()
     assert name == "chest_reward"
     return battle_frames.chest_reward_frame()
 
@@ -326,6 +328,7 @@ class AttackSim(GameSim):
             "chest",
             "chest_reward",
             "news",
+            "rate",
         ):
             return super().screenshot()
         self.screenshots += 1
@@ -377,6 +380,13 @@ class AttackSim(GameSim):
             if not contains(Region(frames.POPUP_X_AT.x, frames.POPUP_X_AT.y, 34, 36), point):
                 self.bad.append(("news", state, point))
             else:
+                self._enter("village")
+        elif state == "rate":
+            # Only "NEVER": "REVIEW" beside it leaves the game.
+            if not contains(Region(725, 410, 75, 36), point):
+                self.bad.append(("rate", state, point))
+            else:
+                self.pressed.append("rate_never")
                 self._enter("village")
         elif state == "chest":
             if not contains(BUTTONS["chest"], point):

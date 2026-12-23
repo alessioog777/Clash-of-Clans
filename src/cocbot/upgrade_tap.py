@@ -72,7 +72,7 @@ KEY_INTERVAL_S = 2.0
 # Frame B must find the bar button this close to where frame A found it.
 BUTTON_TOLERANCE = 3
 # Screens that are a window over the village or the dialog.
-OVERLAYS = frozenset({Screen.DISCONNECTED, Screen.SYSTEM_DIALOG, Screen.POPUP})
+OVERLAYS = frozenset({Screen.DISCONNECTED, Screen.RATE_DIALOG, Screen.SYSTEM_DIALOG, Screen.POPUP})
 # Why ``_send`` withheld an input that the limiter refused.
 TOO_SOON = "too soon after the last input on it"
 # What ``home`` expects to be selected: nothing, a wall, or any building (a wall too).

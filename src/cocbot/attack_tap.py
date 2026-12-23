@@ -24,20 +24,20 @@ bar is read, twice, exactly as it was before: untouched.
 """
 
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from cocbot.attack_layout import (
-    MAX_ZOOM_TESTS,
+    BUDGETS,
     ZOOM_NOTCHES,
     AttackLayout,
     card_point,
     check_popup_close,
+    check_rate_never,
     zoom_point,
 )
 from cocbot.battle_layout import (
     MAP_SCREENS,
-    MAX_SPEED_TAPS,
     check_button,
     check_deploy_point,
     check_map_point,
@@ -47,7 +47,7 @@ from cocbot.battle_speed import SPEED_SCREENS, UNKNOWN, SpeedSeen, find_speed, g
 from cocbot.device import Device, sends_input
 from cocbot.dimming import is_dimmed
 from cocbot.errors import AttackError, InputError, ScoutError
-from cocbot.geometry import Frame, Point, Region
+from cocbot.geometry import Frame, Point, Region, Size
 from cocbot.handlers import TapLimiter
 from cocbot.reward_cards import Card, check_reward_point
 from cocbot.scout_layout import check_button as check_scout_button
@@ -65,25 +65,6 @@ from cocbot.vision import Classification, ScreenClassifier
 
 log = logging.getLogger("cocbot.attack")
 
-# How many inputs of each kind one run may send. Code, not configuration.
-BUDGETS: Mapping[str, int] = {
-    # The notch in, the turn out and the test turns.
-    "zoom": 2 + MAX_ZOOM_TESTS,
-    "card": 40,
-    "deploy": 70,
-    "spell": 12,
-    "ability": 8,
-    "end_battle": 3,
-    "go_home": 3,
-    "notification_close": 2,
-    "star_bonus_claim": 3,
-    "popup_close": 3,
-    "chest": 8,
-    "chest_continue": 3,
-    "speed": MAX_SPEED_TAPS,
-    # A card of the reward popup: the one during a battle and the one after it.
-    "reward": 2,
-}
 # Minimum time between two taps on the same button after a battle, in seconds.
 BUTTON_INTERVAL_S = 2.0
 FREE_END_SCREENS = frozenset({Screen.SCOUT, Screen.BATTLE})
@@ -95,6 +76,7 @@ FREE_END_WAIT_S = 3.0
 OVERLAYS = frozenset(
     {
         Screen.DISCONNECTED,
+        Screen.RATE_DIALOG,
         Screen.SYSTEM_DIALOG,
         Screen.POPUP,
         Screen.REWARD_POPUP,
@@ -290,14 +272,23 @@ class AttackTapper:
 
     def popup_close(self) -> Outcome:
         """Tap the close button of a news popup where the classifier found it."""
+        return self._found("popup_close", "x", Screen.POPUP, check_popup_close)
+
+    def rate_never(self) -> Outcome:
+        """Answer the wish for a rating with "NEVER", where the classifier found it."""
+        return self._found("rate_never", "never", Screen.RATE_DIALOG, check_rate_never)
+
+    def _found(
+        self, kind: str, target: str, screen: Screen, check: Callable[[Point, Size], None]
+    ) -> Outcome:
         sight = self.look()
         point = sight.seen.tap
-        if sight.screen is not Screen.POPUP or point is None:
+        if sight.screen is not screen or point is None:
             return Outcome(False, sight, f"the screen is {sight.screen.value}")
-        check_popup_close(point, self._layout.size)
-        if not self._again(frozenset({Screen.POPUP}), lit=False)[0]:
-            return self._withheld("popup_close", "x", sight)
-        return self._send("popup_close", "x", point, sight, self._buttons)
+        check(point, self._layout.size)
+        if not self._again(frozenset({screen}), lit=False)[0]:
+            return self._withheld(kind, target, sight)
+        return self._send(kind, target, point, sight, self._buttons)
 
     def end_battle(self) -> Outcome:
         """Tap "end battle" while that is free: nothing deployed."""
