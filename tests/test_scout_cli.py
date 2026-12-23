@@ -217,7 +217,7 @@ def test_a_closed_output_pipe_ends_the_run_at_home(project, runner, monkeypatch)
     assert sim.state == "village"
 
 
-@pytest.mark.parametrize("value", ["-1", "21"])
+@pytest.mark.parametrize("value", ["-1", "61"])
 def test_scout_rejects_a_limit_outside_the_cap(project, runner, capsys, value):
     api = FakeWindowApi([FakeWindow()])
     assert run(["scout", "--max-next", value], runner, api) == 1
