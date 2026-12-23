@@ -40,6 +40,7 @@ PLACES = {
     "title": Point(440, 114),
     "dialog_x": Point(878, 110),
     "buttons": Point(285, 520),
+    "treat_use_button": Point(680, 522),
     # The live confirm dialogs ("Speed Up Builders?", "Boost Troops and Spells?") and the
     # potion's slot, count and timer after them.
     "confirm_builder_potion": Point(330, 212),
@@ -114,6 +115,9 @@ def frame_of(state: str, buttons: str | None = None, speedup=None) -> Frame:
         paste(frame, f"title_{item}", "title")
         paste(frame, "dialog_x")
         paste(frame, buttons or buttons_of(item), "buttons")
+    if state == "treat":  # "Clan Castle Slice": no title a template knows, no "Sell"
+        paste(frame, "dialog_x")
+        paste(frame, "treat_use_button")
     if state == "confirm":
         paste(frame, "dialog_x")
     return frame
@@ -141,6 +145,8 @@ class FakeItemsGame:
     after_use: str = "bag"
     opens: dict[str, str] = field(default_factory=dict)
     after_treat: str = "bar"
+    # The state "Use" in the window of a treat leads to.
+    after_window: str = "bar"
     # The buttons every item dialog shows instead of its own (a dialog without "Use").
     buttons: str | None = None
     size: Size = Size(1200, 750)
@@ -168,6 +174,8 @@ class FakeItemsGame:
             self.state = "village"
         elif state == "bar" and inside(point, BANNER_SEARCH):
             self.state = self.after_treat
+        elif state == "treat" and inside(point, USE_AREA):
+            self.state = self.after_window
         elif state == "bag" and inside(point, BAG_X):
             self.state = "village"
         elif state == "bag" and inside(point, GRID):
