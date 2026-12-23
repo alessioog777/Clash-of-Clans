@@ -221,7 +221,7 @@ def test_a_closed_output_pipe_ends_the_run_at_home(project, runner, monkeypatch)
 def test_scout_rejects_a_limit_outside_the_cap(project, runner, capsys, value):
     api = FakeWindowApi([FakeWindow()])
     assert run(["scout", "--max-next", value], runner, api) == 1
-    assert "--max-next must be between 0 and 20" in capsys.readouterr().err
+    assert "--max-next must be between 0 and 60" in capsys.readouterr().err
     assert api.calls == []
 
 
