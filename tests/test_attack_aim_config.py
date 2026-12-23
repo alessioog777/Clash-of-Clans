@@ -57,6 +57,23 @@ def test_with_every_air_defense_taken_a_spare_earthquake_hits_another_defense():
     assert zaps[-1] == Zap(EARTHQUAKE, inferno, 1) and len({z.point for z in zaps}) == 3
 
 
+def test_without_an_air_defense_the_spells_are_spread_over_other_defenses():
+    # Live 23.12. 19:15: no air defense recognised, all nine spells fell on one building.
+    others = [Point(640, 400), Point(560, 300), Point(700, 330)]
+    army = {LIGHTNING: 6, EARTHQUAKE: 3}
+    zaps = make_aim(USE, lambda _f: Seen([], MIDDLE, others))(FRAME, army)
+    a, b, c = others
+    assert zaps == [
+        Zap(EARTHQUAKE, a, 1),
+        Zap(LIGHTNING, a, 3),
+        Zap(EARTHQUAKE, b, 1),
+        Zap(LIGHTNING, b, 3),
+        Zap(EARTHQUAKE, c, 1),
+    ]
+    alone = make_aim(USE, lambda _f: Seen([], MIDDLE, [a]))(FRAME, army)
+    assert alone == [Zap(EARTHQUAKE, a, 3), Zap(LIGHTNING, a, 6)]
+
+
 def test_spare_spells_stay_for_the_plan_when_no_air_defense_is_left(logs):
     zaps = make_aim(USE, lambda _f: Seen([NEAR, FAR], MIDDLE))(FRAME, ARMY)
     assert {zap.unit for zap in zaps} == {LIGHTNING} and "spare=-" in logs.text
