@@ -7,7 +7,8 @@ loot is skipped without a closer look. The others are zoomed out and judged
 * a GOOD one is attacked;
 * a MIDDLE one only when ``good_first`` villages were seen without a good one, or at once
   when it offers ``rich_loot``;
-* a BAD one only as the last village of the search, better than no attack at all.
+* a BAD one, or a MIDDLE one before that, only when the search cannot go on (``last_resort``:
+  no "next" is left or it is too late for one): better than no attack at all.
 
 Skipping costs the search fee, nothing else. A judgement that fails or takes longer than
 ``JUDGE_LIMIT_S`` makes a village MIDDLE: the countdown of a village is 30 s, and "next" is
@@ -64,14 +65,11 @@ def enough_loot(loot: Loot, least: int) -> bool:
 
 
 class Choice:
-    """The decision of one search of at most ``villages`` villages."""
+    """The decision of one search."""
 
-    def __init__(
-        self, cfg: OpponentConfig, min_loot: int, villages: int, view: View, judge: Judge
-    ) -> None:
+    def __init__(self, cfg: OpponentConfig, min_loot: int, view: View, judge: Judge) -> None:
         self._cfg = cfg
         self._min_loot = min_loot
-        self._villages = villages
         self._view = view
         self._judge = judge
         self.seen = 0
@@ -99,8 +97,12 @@ class Choice:
         )
         return fits or self._cfg.mode != "use"
 
+    def last_resort(self, loot: Loot) -> bool:
+        """Whether a skipped village is attacked after all when no other one can follow."""
+        return enough_loot(loot, self._min_loot)
+
     def _fits(self, strength: Strength, loot: Loot) -> bool:
-        if strength is Strength.GOOD or self.seen >= self._villages:
+        if strength is Strength.GOOD:
             return True
         if strength is Strength.BAD:
             return False
@@ -169,8 +171,8 @@ def enemy_judge() -> Judge:
     return limited(find, JUDGE_LIMIT_S, "scout_judge")
 
 
-# Makes the decision of one search on a device; ``max_next`` None: the configured one.
-ChoiceMaker = Callable[[Device, int | None], Decision]
+# Makes the decision of one search on a device.
+ChoiceMaker = Callable[[Device], Decision]
 
 
 def choice_for(
@@ -183,12 +185,11 @@ def choice_for(
     """The decision by ``[attack] min_loot`` and ``[opponent]``."""
     least = config.attack.min_loot
     if config.opponent.mode == "off":
-        return lambda _device, _max_next: lambda loot: enough_loot(loot, least)
+        return lambda _device: lambda loot: enough_loot(loot, least)
     judged = enemy_judge()
 
-    def make(device: Device, max_next: int | None) -> Decision:
-        villages = 1 + (config.scout.max_next if max_next is None else max_next)
+    def make(device: Device) -> Decision:
         view = zoomed_out_view(device, classifier, layout, sleep, clock)
-        return Choice(config.opponent, least, villages, view, judged)
+        return Choice(config.opponent, least, view, judged)
 
     return make

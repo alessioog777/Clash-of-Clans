@@ -338,7 +338,7 @@ def make_farm(
             bar_dump=bar_dump,
             aim=aim,
         )
-        return attack.run(None, choice(device, None))
+        return attack.run(None, choice(device))
 
     def wrap(village: Handler) -> Handler:
         farm = Farm(
