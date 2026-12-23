@@ -203,6 +203,23 @@ attacked only when good, then also when middle; a bad one only as the last villa
 line `scout_strength` says what was seen. "shadow" only logs it. The looks are cut by
 `scripts/build_enemy_strength.py`.
 
+### Gaps and edge points
+
+The game tints the ground it refuses olive and draws a red line around it;
+`enemy_outline.py` reads both per tile. Two switches use it, both off by default:
+
+| Setting | Values | Meaning |
+| --- | --- | --- |
+| `[gaps] mode` | `off`, `shadow` | log holes inside the base of an accepted village (`gap_seen`); needs `[opponent] mode` `shadow` or `use`. `use` is refused: no troop goes into a gap yet |
+| `[gaps] max_distance` | tiles, 4 | a gap counts as `useful` this near to an air defense the spells leave |
+| `[gaps] min_tiles` | 2 | and with at least this many tiles |
+| `[edge_points] mode` | `off`, `shadow`, `use` | fixed deploy points on refused ground: logged (`edge_points`), or with `use` moved to the next free tile further out |
+
+The gap is looked for after the village was accepted, the edge points right before the first
+spell or troop, each within 1 s. Too late, an error, another scenery (`why=no_map`) or no
+tint on screen (`why=no_outline`) changes nothing: the fixed points are used. A village
+attacked only because the search could not go on gets no `gap_seen`.
+
 ## Stage 3b
 
 `cocbot troops [--image PATH]` reads the row of cards at the bottom of an enemy village

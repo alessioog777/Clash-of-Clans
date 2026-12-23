@@ -356,6 +356,23 @@ good_first = 8
 # A middle village with this much gold plus elixir is attacked at once. 0 = never.
 rich_loot = 0
 
+[gaps]
+# Holes in the red outline of an accepted village (free ground inside the base) beside an air
+# defense: README, "Gaps and edge points". "off", or "shadow": the log says what was seen
+# (gap_seen), nothing is tapped. Needs [opponent] mode "shadow" or "use". "use" does not
+# exist yet and is refused.
+mode = "off"
+# A gap is logged as useful within so many tiles of an air defense ...
+max_distance = 4
+# ... and with at least so many tiles (one is only about 20 by 15 pixels).
+min_tiles = 2
+
+[edge_points]
+# Deploy points of config/battle.toml that lie on refused ground of this village. "off": the
+# fixed points. "shadow": the same, and the log says which would be moved where
+# (edge_points). "use": those points, and no others, go to the next free tile further out.
+mode = "off"
+
 [equipment]
 # Hero equipment upgraded with ore from the builder menu's anvil tab ("Hero Equipment"):
 # `cocbot equipment` and `cocbot run` (on village ticks, every interval_s). An upgrade

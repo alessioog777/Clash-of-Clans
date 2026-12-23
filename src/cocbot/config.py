@@ -10,8 +10,10 @@ from cocbot.apprentice_config import ApprenticeConfig, parse_apprentice
 from cocbot.equipment_config import EquipmentConfig, parse_equipment
 from cocbot.errors import ConfigError
 from cocbot.farm_config import FarmConfig, parse_farm
+from cocbot.gaps_config import EdgePointsConfig, GapsConfig, parse_edge_points, parse_gaps
 from cocbot.geometry import Size
 from cocbot.opponent_config import OpponentConfig, parse_opponent
+from cocbot.supervisor_config import SupervisorConfig, parse_supervisor
 from cocbot.upgrade_config import UpgradeConfig, parse_upgrade
 from cocbot.watchdog_config import WatchdogConfig, parse_watchdog
 from cocbot.zap_config import ZapConfig, parse_zap
@@ -72,13 +74,6 @@ class GameConfig:
     package: str
     launch_timeout_s: float
     stop_timeout_s: float
-
-
-@dataclass(frozen=True)
-class SupervisorConfig:
-    tick_interval_s: float
-    tap_cooldown_s: float
-    lock_poll_s: float
 
 
 @dataclass(frozen=True)
@@ -152,6 +147,8 @@ class Config:
     equipment: EquipmentConfig
     zap: ZapConfig
     opponent: OpponentConfig
+    gaps: GapsConfig
+    edge_points: EdgePointsConfig
     logging: LoggingConfig
     root: Path
 
@@ -186,6 +183,8 @@ _SECTIONS: dict[str, type] = {
     "equipment": EquipmentConfig,
     "zap": ZapConfig,
     "opponent": OpponentConfig,
+    "gaps": GapsConfig,
+    "edge_points": EdgePointsConfig,
     "logging": LoggingConfig,
 }
 
@@ -340,14 +339,6 @@ def _parse_game(section: _Section) -> GameConfig:
     )
 
 
-def _parse_supervisor(section: _Section) -> SupervisorConfig:
-    return SupervisorConfig(
-        tick_interval_s=section.number("tick_interval_s", 0, 60, low_open=True),
-        tap_cooldown_s=section.number("tap_cooldown_s", 0, 600, low_open=True),
-        lock_poll_s=section.number("lock_poll_s", 0, 600, low_open=True),
-    )
-
-
 def _parse_vision(section: _Section) -> VisionConfig:
     return VisionConfig(
         screens_file=section.path("screens_file"),
@@ -431,7 +422,7 @@ def parse_config(data: Mapping[str, object], root: Path) -> Config:
         timeouts=_parse_timeouts(section("timeouts")),
         capture=_parse_capture(section("capture")),
         game=_parse_game(section("game")),
-        supervisor=_parse_supervisor(section("supervisor")),
+        supervisor=parse_supervisor(section("supervisor")),
         watchdog=parse_watchdog(section("watchdog")),
         vision=_parse_vision(section("vision")),
         village=_parse_village(section("village")),
@@ -443,6 +434,8 @@ def parse_config(data: Mapping[str, object], root: Path) -> Config:
         equipment=parse_equipment(section("equipment")),
         zap=parse_zap(section("zap")),
         opponent=parse_opponent(section("opponent")),
+        gaps=parse_gaps(section("gaps")),
+        edge_points=parse_edge_points(section("edge_points")),
         logging=_parse_logging(section("logging")),
         root=root,
     )
