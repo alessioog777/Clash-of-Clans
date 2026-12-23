@@ -1,0 +1,55 @@
+"""From the picture of an enemy village to the spells on its air defenses."""
+
+import enemy_frames as ef
+import pytest
+
+from cocbot import enemy_aim
+from cocbot.attack_zap import LIGHTNING, Zap
+from cocbot.enemy_aim import aim_for, air_defense_finder
+from cocbot.geometry import Point
+from cocbot.zap_config import ZapConfig
+
+USE = ZapConfig("use", 480.0, 25.0, 1400)
+SPOTS = [(15.5, 18.5), (28.5, 24.5)]
+
+
+def village():
+    frame = ef.grass()
+    for tx, ty in SPOTS:
+        ef.put_building(frame, "v01_air_defense", tx, ty)
+    ef.put_building(frame, "v01_wizard_tower", 22.5, 12.5)
+    return frame
+
+
+@pytest.fixture
+def known_map(monkeypatch):
+    monkeypatch.setattr(enemy_aim, "measure_enemy_map", lambda _frame, _sceneries: ef.PLAIN)
+
+
+def spot(tx, ty):
+    x, y = ef.PLAIN.to_pixel(tx, ty)
+    return Point(round(x), round(y))
+
+
+def test_only_the_air_defenses_are_named(known_map):
+    seen = air_defense_finder()(village())
+    assert set(seen.air_defenses) == {spot(*s) for s in SPOTS}
+    assert seen.middle == Point(600, 355)
+
+
+def test_the_lightning_goes_on_the_middle_of_the_buildings(known_map, tmp_path):
+    zaps = aim_for(USE, tmp_path)(village(), {LIGHTNING: 6})
+    assert {z.point for z in zaps} == {spot(*s) for s in SPOTS}
+    assert [z for z in zaps if z.unit == LIGHTNING] == zaps and sum(z.count for z in zaps) == 6
+    assert all(isinstance(z, Zap) for z in zaps)
+    assert len(list((tmp_path / "enemy").glob("*.png"))) == 1
+
+
+def test_an_unknown_scenery_is_not_understood():
+    assert air_defense_finder()(village()) is None
+
+
+@pytest.mark.parametrize("mode", ["off", "shadow"])
+def test_nothing_is_dropped_unless_told_to(known_map, tmp_path, mode):
+    aim = aim_for(ZapConfig(mode, 480.0, 25.0, 1400), tmp_path)
+    assert aim(village(), {LIGHTNING: 6}) == []

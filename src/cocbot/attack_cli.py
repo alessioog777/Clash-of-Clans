@@ -13,6 +13,7 @@ from cocbot.battle_layout import EDGES
 from cocbot.battle_result import format_result
 from cocbot.config import MAX_SCOUT_NEXT, Config
 from cocbot.device import Device
+from cocbot.enemy_aim import aim_for
 from cocbot.errors import InputError, VisionError
 from cocbot.handlers import DryRunDevice
 from cocbot.loot import Loot, format_loot
@@ -91,6 +92,7 @@ def cmd_attack(
         zoom_dump=zoom_dump_for(config.logging.dir),
         speed_dump=speed_dump_for(config.logging.dir),
         bar_dump=bar_dump_for(config.capture.dir),
+        aim=aim_for(config.zap, config.capture.dir),
     )
     result = attack.run(args.max_next, loot_rule(config.attack.min_loot))
     aborted = result.status is AttackStatus.ABORTED
