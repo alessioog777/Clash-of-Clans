@@ -37,6 +37,8 @@ from cocbot.items_cli import cmd_items, items_for_run, items_village_wrap
 from cocbot.lock import InputLock
 from cocbot.log_setup import FILE_ONLY, setup_logging
 from cocbot.night_cli import add_night_parsers, cmd_night
+from cocbot.night_run import add_run_flag as add_night_flag
+from cocbot.night_run import night_for_run, night_village_wrap
 from cocbot.obstacles_cli import add_parsers as add_obstacles_parsers
 from cocbot.obstacles_cli import cmd_obstacles, obstacles_village_wrap
 from cocbot.panel import add_parser as add_panel_parser
@@ -116,6 +118,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_items_flag(run)
     run.add_argument("--army", action="store_true", help="also select the army (config/army.toml)")
     add_research_flag(run)
+    add_night_flag(run)
 
     resources = commands.add_parser("resources", help="read the resource counters of the village")
     resources.add_argument("--image", type=Path, metavar="PATH", help="read a PNG file instead")
@@ -205,6 +208,10 @@ def _cmd_run(
     add_to_run(config, classifier, extra, sleep, clock)  # [equipment] enabled: after them
     farm = obstacles_village_wrap(args, config, classifier, wrapped, sleep, clock)
     farm = rewards_village_wrap(config, classifier, farm, sleep, clock)
+    control = make_control(config.logging.dir, args)
+    # --night: a trip to the night village when nothing else sent an input in this tick.
+    night = night_for_run(args, config, classifier, control.asked_to_halt, sleep, clock)
+    farm = night_village_wrap(night, farm, extra)
     registry = build_registry(config, classifier, sleep=sleep, farm=farm, **extra)
     session = session_factory()
     if args.dry_run:
@@ -231,7 +238,6 @@ def _cmd_run(
                 clock=clock,
             )
 
-    control = make_control(config.logging.dir, args)
     supervisor = Supervisor(
         config,
         session,

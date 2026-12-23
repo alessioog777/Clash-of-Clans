@@ -64,6 +64,8 @@ class RunState:
     request_done: bool = True
     # Why the run ended ("" while it runs).
     reason: str = ""
+    # ``--night``. A run of an older version does not write it.
+    night: bool = False
 
 
 def new_id() -> str:
@@ -145,9 +147,12 @@ def write_state(directory: Path, state: RunState) -> None:
 
 def read_state(directory: Path) -> RunState | None:
     data = _read_json(directory / STATE_FILE)
+    if data is not None:
+        data.setdefault("night", False)
     types = {
         "run_id": str, "pid": int, "since": (int, float), "attack": bool, "dry_run": bool,
         "phase": str, "request_id": str, "request_done": bool, "reason": str,
+        "night": bool,
     }  # fmt: skip
     if not _typed(data, types):
         return None

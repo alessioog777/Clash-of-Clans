@@ -68,6 +68,7 @@ class NightAttacker:
             if not self._start():
                 break
             fought += 1
+            log.info(format_event("night_fight", number=fought, limit=limit))
             try:
                 outcome = self._fight()
             except NightEnd:
