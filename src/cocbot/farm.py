@@ -76,10 +76,12 @@ class Outlook:
     # Attacks the run may still make (this one included).
     attacks_left: int
     # At most this many of them can start within the next hour ([farm] limits only: a
-    # full storage or a backoff can make it fewer).
+    # storage that fills up or a backoff can make it fewer).
     within_hour: int
     # The last attack of this run ended ``done``; False for the first one of a run.
     last_done: bool
+    # Every storage is full (``full_interval_s``): the attack brings no loot.
+    full: bool = False
 
 
 # Runs right before a due attack; False: the village is not shown, the attack waits.
@@ -139,16 +141,19 @@ class Farm:
             self._waiting = why
             return
         self._waiting = None
-        if self._before_attack is not None and not self._before_attack(ctx, self.outlook()):
-            log.info(format_event("farm_wait", why="before_attack"))
-            return
+        if self._before_attack is not None:
+            full = storages_full(ctx.state.resources, self._cfg) is True
+            if not self._before_attack(ctx, self.outlook(full)):
+                log.info(format_event("farm_wait", why="before_attack"))
+                return
         self._attack(ctx)
 
-    def outlook(self) -> Outlook:
+    def outlook(self, full: bool = False) -> Outlook:
         cfg = self._cfg
         left = cfg.max_attacks - len(self.started)
         # Starts at 0, interval, 2 * interval, ... before the hour is over.
-        by_interval = math.ceil(HOUR_S / cfg.min_interval_s) if cfg.min_interval_s > 0 else left
+        interval = max(cfg.min_interval_s, cfg.full_interval_s) if full else cfg.min_interval_s
+        by_interval = math.ceil(HOUR_S / interval) if interval > 0 else left
         within = min(left, cfg.max_attacks_per_hour, by_interval)
         # An attack interrupted by a locked session has no result: it does not count.
         last_done = (
@@ -156,7 +161,7 @@ class Farm:
             and len(self.results) == len(self.started)
             and self.results[-1].status is AttackStatus.DONE
         )
-        return Outlook(left, within, last_done)
+        return Outlook(left, within, last_done, full)
 
     def _not_now(self, ctx: TickContext) -> str | None:
         """Why no attack starts in this tick; None when one is due."""

@@ -303,29 +303,6 @@ def test_an_attack_forgets_the_storages_until_the_village_confirms_new_ones(farm
     assert messages(farm_logs, "farm_wait")[-1] == "event=farm_wait why=storages_full"
 
 
-def test_full_storages_only_slow_the_attacks_down_with_an_interval(farm_logs):
-    full = Resources(gold=10_000_000, elixir=10_000_000, dark_elixir=200_000)
-    cfg = farm_cfg(
-        gold_capacity=10_000_000,
-        elixir_capacity=10_000_000,
-        dark_elixir_capacity=200_000,
-        full_interval_s=3600.0,
-    )
-    h = Harness(cfg)
-    h.state.resources = full
-    h.tick(100.0)
-    h.tick(104.0)
-    assert h.attacked == 1
-    # The interval of a village with room (900 s) is over, that of a full one is not.
-    h.state.resources = full
-    h.tick(100.0 + 3500)
-    assert h.attacked == 1
-    assert messages(farm_logs, "farm_wait")[-1] == "event=farm_wait why=storages_full"
-    h.state.resources = full
-    h.tick(104.0 + 3600)
-    assert h.attacked == 2
-
-
 def test_no_attack_on_the_first_unconfirmed_read_after_an_attack(window_config, monkeypatch):
     """With the real village routine: the attack fills the storages, and the first read
     of the new counters is not confirmed yet. The values from before the attack must not

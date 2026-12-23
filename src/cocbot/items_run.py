@@ -142,6 +142,7 @@ class ItemsScheduler:
             attacks_left=outlook.attacks_left,
             within_hour=outlook.within_hour,
             last_attack_done=outlook.last_done,
+            storages_full=outlook.full,
         )
         self._ready = True
         tapped = self._potions(ctx.device, ATTACK_POTIONS, facts)
