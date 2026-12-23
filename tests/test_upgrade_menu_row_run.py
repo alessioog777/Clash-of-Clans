@@ -17,7 +17,7 @@ from cocbot.errors import UpgradeError
 from cocbot.upgrade_menu_home import COMMITS
 from cocbot.upgrade_menu_kinds import MAX_RETURNS, RETURN_PAGES
 from cocbot.upgrade_menu_vision import read_page
-from cocbot.upgrade_result import MenuLocked, UpgradeStatus
+from cocbot.upgrade_result import MenuEnd, MenuLocked, UpgradeStatus
 
 ONE = long.PRICE
 READERS = (
@@ -161,6 +161,40 @@ def test_a_row_that_does_not_fit_leads_back_to_single_walls(window_config, walls
     assert "menu_wall_row_buy" not in result.taps
     assert game.gold >= menu.get("reserve_gold", 0)
     assert_clean(game)
+
+
+def test_the_way_back_to_one_wall_pages_down_after_a_jump(window_config):
+    # Live 23.12.: the tap on the other wall row brought the list to its top.
+    game = rg.RowGame(jump_back=True)
+    result = call(window_config, game, walls=3).run()
+    assert (result.status, result.walls, game.paid) == (UpgradeStatus.DONE, 3, [ONE] * 3)
+    assert result.taps.count("menu_wall_reselect") == 2
+    assert "menu_wall_row_buy" not in result.taps
+    assert_clean(game)
+
+
+def test_a_row_still_on_the_page_is_not_paged_away_from(window_config):
+    game = rg.RowGame()
+    result = call(window_config, game, walls=3).run()
+    single = rg.RowGame()
+    plain = live_call(window_config, single, walls=3).run()
+    assert result.taps.count("menu_wall_reselect") == 2 and game.paid == [ONE] * 3
+    assert result.taps.count("menu_page") == plain.taps.count("menu_page")
+
+
+def test_another_screen_on_the_way_back_ends_the_call_without_input(window_config, monkeypatch):
+    game = rg.RowGame(jump_back=True)
+    menu = call(window_config, game, walls=3)
+    sent = []
+
+    def lost(*_args):
+        sent.append(len(game.actions))
+        raise MenuEnd(UpgradeStatus.STUCK, "unexpected screen")
+
+    monkeypatch.setattr(menu, "_back_to_walls", lost)
+    result = menu.run()
+    assert (result.status, result.reason) == (UpgradeStatus.STUCK, "unexpected screen")
+    assert len(game.actions) == sent[0] and game.paid == []
 
 
 def test_no_row_is_tried_when_two_walls_do_not_fit(window_config):

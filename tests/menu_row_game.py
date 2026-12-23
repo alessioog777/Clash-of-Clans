@@ -82,6 +82,8 @@ class RowGame(long.LongGame):
     # What "Okay" takes; whether a tap on the list leads from the row back to one wall.
     takes: int = TOTAL
     leads_back: bool = True
+    # The tap on the other wall row brings the list to its top (live 23.12.).
+    jump_back: bool = False
     select_row: bool = True
 
     def frame(self) -> Frame:
@@ -135,6 +137,10 @@ class RowGame(long.LongGame):
             self.actions.append(("tap", point))
             if self.leads_back:
                 self._entry(point)
+                if self.jump_back and self.row is not None and self.row.badge != 11:
+                    # The capture of the jump shows no bar: no wall is selected any more.
+                    self.state, self.row = "menu", None
+                    self._to_top()
         elif state == "row" and mg._near(point, mg.MENU_X_POINT, 10):
             self.state = "bar"
             super().tap(point)

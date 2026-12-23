@@ -61,6 +61,8 @@ TOTAL_HEIGHT = (5.0, 10.0)
 # A digit is at most about as wide as high; two that touch are twice as wide.
 TOTAL_MAX_RATIO = 1.15
 TOTAL_LEVEL = 1.2
+# Glints on the button, about 1 px wide, are no digit: a "1" is 2.2 px and wider.
+TOTAL_MIN_WIDTH = 1.5
 TOTAL_GAP, TOTAL_GAP_GROUP = (0.1, 2.6), (2.7, 7.0)
 MAX_RIM_OVERLAP = 2.0
 SHARPEN = 0.5
@@ -171,6 +173,12 @@ def _read_total(label: np.ndarray, white: int) -> int | None:
     )
     high, wide = label.shape[0] / TOTAL_ZOOM, label.shape[1] / TOTAL_ZOOM
     # The button's pale rim runs along the label's border; a digit cut by it is refused.
+    # A glint clear of that border is dropped (live 23.12.: right of "1 250 000").
+    parts = [
+        (x, y, w, h)
+        for x, y, w, h in parts
+        if w >= TOTAL_MIN_WIDTH or x <= 0 or y <= 0 or x + w >= wide
+    ]
     inner = [(x, y, w, h) for x, y, w, h in parts if x > 0 and y > 0 and x + w < wide]
     if not inner:
         return None

@@ -64,7 +64,7 @@ from cocbot.upgrade_menu_verify import LOOK_S
 from cocbot.upgrade_menu_vision import MenuPage, MenuRow, is_builder_menu
 from cocbot.upgrade_menu_wall_flow import selected_problem, tap_wall_button, wait_bar
 from cocbot.upgrade_priority import WallPicker
-from cocbot.upgrade_result import UpgradeStatus
+from cocbot.upgrade_result import MenuEnd, UpgradeStatus
 
 log = logging.getLogger("cocbot.upgrade")
 
@@ -82,15 +82,6 @@ ROUND_BUTTONS = (
 )  # fmt: skip
 # A wall row whose count was not read holds this many for ``_walls_left``.
 MANY = 999
-
-
-class MenuEnd(Exception):
-    """How a step ends the menu call early (``MenuUpgrade.run`` catches it)."""
-
-    def __init__(self, status: UpgradeStatus, reason: str) -> None:
-        super().__init__(reason)
-        self.status = status
-        self.reason = reason
 
 
 @dataclass(frozen=True)
