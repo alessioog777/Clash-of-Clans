@@ -41,6 +41,8 @@ from cocbot.proc import Runner, run_command
 from cocbot.research_cli import add_parsers as add_research_parsers
 from cocbot.research_cli import add_run_flag as add_research_flag
 from cocbot.research_cli import cmd_research, research_village_wrap
+from cocbot.rewards_cli import add_parsers as add_rewards_parsers
+from cocbot.rewards_cli import cmd_rewards, rewards_village_wrap
 from cocbot.scout_cli import add_parsers as add_scout_parsers
 from cocbot.scout_cli import cmd_loot, cmd_scout
 from cocbot.screencap import decode_frame, require_label, save_png
@@ -176,6 +178,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_research_parsers(commands)
     add_equipment_parser(commands)
     add_obstacles_parsers(commands)
+    add_rewards_parsers(commands)
     return parser
 
 
@@ -238,6 +241,7 @@ def _cmd_run(
         extra["closers"] = StrayCloser(classifier, clock).handlers()
     add_to_run(config, classifier, extra, sleep, clock)  # [equipment] enabled: after them
     farm = obstacles_village_wrap(args, config, classifier, wrapped, sleep, clock)
+    farm = rewards_village_wrap(config, classifier, farm, sleep, clock)
     registry = build_registry(config, classifier, sleep=sleep, farm=farm, **extra)
     session = session_factory()
     if args.dry_run:
@@ -424,26 +428,19 @@ def _dispatch(
         return _cmd_resources(args, config, session_factory)
     if command == "bubbles":
         return _cmd_bubbles(args, config, session_factory)
+    connect = lambda: session_factory().connect()  # noqa: E731
     if command == "capture":
-        return cmd_capture(args, config, lambda: session_factory().connect(), sleep, clock)
+        return cmd_capture(args, config, connect, sleep, clock)
     if command == "loot":
         return cmd_loot(config, _frame_for(args, config, session_factory))
     if command == "troops":
         return cmd_troops(config, _frame_for(args, config, session_factory))
-    if command == "scout":
+    if command in ("scout", "attack"):
         # Like every command but start and run: the game must already be open.
         classifier = _build_classifier(config)
-        with locked("scouting"):
-            return cmd_scout(
-                args, config, classifier, lambda: session_factory().connect(), sleep, clock
-            )
-    if command == "attack":
-        classifier = _build_classifier(config)
-        with locked("attacking"):
-            return cmd_attack(
-                args, config, classifier, lambda: session_factory().connect(), sleep, clock
-            )
-    connect = lambda: session_factory().connect()  # noqa: E731
+        act, what = (cmd_scout, "scouting") if command == "scout" else (cmd_attack, "attacking")
+        with locked(what):
+            return act(args, config, classifier, connect, sleep, clock)
     routines = {
         "upgrade": cmd_upgrade,
         "items": cmd_items,
@@ -451,6 +448,7 @@ def _dispatch(
         "apprentice": cmd_apprentice,
         "research": cmd_research,
         "obstacles": cmd_obstacles,
+        "rewards": cmd_rewards,
     }
     if command in routines:
         classifier = _build_classifier(config)

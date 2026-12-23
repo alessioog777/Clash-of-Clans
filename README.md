@@ -571,6 +571,39 @@ obstacles and the bar on saved frames. Log events: `obstacles_wait`, `obstacles_
 `obstacles_end`, `obstacles_backoff`, `obstacles_interrupted`, `obstacles_tidied`,
 `obstacles_stopped`.
 
+## Rewards (`cocbot rewards`, off by default)
+
+Collects what is free and waiting, from the plain village and back to it. It has its own
+table `[rewards]` in `config/default.toml` and no part in `--items`: nothing is used up
+here. In `cocbot run` it is on when `[rewards] enabled` (off and `dry_run = true` as
+committed), outside everything else, only in a tick in which nothing else sent input, every
+`interval_s`, with at most `max_per_call` claims per call and `max_per_day` in 24 hours.
+
+- Loot cart (`loot_cart`): tapped in the zoomed-out village, then "Collect" when gold or
+  elixir is at most `cart_max_share` of its `[farm]` capacity, or when all of it fits. What
+  does not fit stays in the cart, but each "Collect" takes one of the uses of a running
+  event treat. Without a capacity of gold or elixir the cart is left alone.
+- Season or event pass (`season_pass`): opened only while its button (the shield) has a red badge and
+  known by its X and the tab "Pass Rewards", never by the season's name. Only a green
+  "Claim!" of the lower row is tapped; chests are opened up to their "Continue".
+- Achievements (`achievements`): the profile is opened only while the picture has a red
+  badge; only "Claim Reward" is tapped, never another tab. Gems are received, never spent.
+
+Every tap needs its target on two fresh frames in a row and lies in a band fixed in code
+(`rewards_tap`); the price panel, the golden row, the shop, "Free!" and other tabs cannot be
+tapped. A screen that is not what it should be is saved to `captures/unknown/` and closed by
+its X; when the village does not come back, or gems are missing afterwards, the routine stops
+for the run. `logs/rewards.json` keeps the claims of the last day (unreadable: the daily
+limit counts as reached for 24 hours).
+
+`cocbot rewards` makes one call whatever `enabled` says and obeys `dry_run`; `--look` opens,
+reads and closes the screens without claiming; `--dry-run` sends nothing; `--read` prints
+what the readers see on saved frames. Log events: `rewards_on`, `rewards_wait`,
+`rewards_call`, `rewards_tap`, `rewards_swipe`, `rewards_cart`, `rewards_cart_skipped`,
+`rewards_would_claim`, `rewards_claimed`, `rewards_unexpected`, `rewards_limit`,
+`rewards_end`, `rewards_backoff`, `rewards_interrupted`, `rewards_failed`,
+`rewards_tidied`, `rewards_stopped`.
+
 ## Setup
 
 Requirements: Windows, Python 3.12+ and either Google Play Games on PC (window backend) or
@@ -623,6 +656,7 @@ cocbot items [--dry-run] [--before-attack] [--look] [--read IMAGE]  # magic item
 cocbot army --select [--dry-run] | --read [--image PATH]  # Use of the cookbook recipe (config/army.toml)
 cocbot research [--dry-run] [--read IMAGE...]  # one lab research call (see config/research.toml)
 cocbot obstacles [--dry-run] [--limit N] [--read IMAGE...]  # remove bushes and mushrooms by [obstacles]
+cocbot rewards [--dry-run | --look | --read IMAGE...]  # loot cart, pass, achievements by [rewards]
 python -m cocbot.enemy_cli IMAGE...        # buildings of an enemy village on saved PNGs, by tile
 cocbot capture --interval S --count N [--label L] [--out DIR]   # save N frames, S seconds apart
 ```

@@ -405,6 +405,33 @@ max_upgrades_per_hour = 4
 # An item whose dialog failed a check is not tried again for this long (seconds).
 refused_backoff_s = 21600
 
+[rewards]
+# Collecting what is free and waiting (`cocbot rewards`, `cocbot run`): the loot cart, the
+# season or event pass, the achievements. Never a price, never the golden row, the shop or
+# "Free!", never another tab of the profile. Off by default; turn it on in config/local.toml.
+enabled = false
+# Open, read and close the screens, log "rewards_would_claim", claim nothing.
+dry_run = true
+# The loot cart left above the village. Needs gold_capacity / elixir_capacity in [farm].
+loot_cart = true
+# The pass: only the green "Claim!" cards of the free lower row, while its button has a red
+# badge. Its gold and elixir go over the capacity, so a full storage is no reason to wait.
+season_pass = true
+# The achievements, while the profile picture has a red badge.
+achievements = true
+# At least this long between two calls, in seconds.
+interval_s = 1800
+# At least this long after a call that did not end well, in seconds.
+backoff_s = 3600
+# Claims (a card, an achievement, a cart) per call.
+max_per_call = 12
+# Claims in any 24 hours, kept across runs (logs/rewards.json).
+max_per_day = 40
+# The cart is emptied when gold or elixir is at most this share of its capacity, or when
+# all of it fits. What does not fit stays in the cart, but every "Collect" takes one of the
+# uses of a running event treat ("3x Defense"). 0 = only when all of it fits.
+cart_max_share = 0.4
+
 [logging]
 # Log level for the log file and the console: DEBUG, INFO, WARNING or ERROR.
 level = "INFO"
