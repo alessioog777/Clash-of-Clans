@@ -300,6 +300,18 @@ anchor = [
   { name = "never", template = "dialog/rate_never_en.png", region = [725, 410, 74, 36], threshold = 0.9, max_diff = 12 },
 ]
 
+# "Connection lost" (live 23.12.): the same wide box with the one button "TRY AGAIN", which
+# loads the village again. Without this screen the bot took the village behind it for the
+# village and stopped its builder menu.
+[[screen]]
+id = "connection_lost"
+priority = 20
+tap_anchor = "again"
+anchor = [
+  { name = "title", template = "dialog/lost_title_en.png", region = [330, 304, 170, 42], threshold = 0.9, max_diff = 12 },
+  { name = "again", template = "dialog/try_again_en.png", region = [330, 410, 94, 36], threshold = 0.9, max_diff = 12 },
+]
+
 # "Star Bonus received!": a window over the village after the battle that won the
 # fifth star of the day (captures/en/star, captures/unknown 20261219-021651). Its title,
 # the label of its one button and the flat green of that button right of the label: the

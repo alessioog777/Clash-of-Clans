@@ -41,6 +41,8 @@ class Screen(StrEnum):
     DISCONNECTED = "disconnected"
     # "Rate Clash of Clans" with "LATER", "NEVER" and "REVIEW": "NEVER" is tapped.
     RATE_DIALOG = "rate_dialog"
+    # "Connection lost" with its one button "TRY AGAIN".
+    CONNECTION_LOST = "connection_lost"
     # A news or offer window over the dimmed village, with a red close button.
     POPUP = "popup"
     # A modal dialog of the game's standard style that is not one of the known dialogs.

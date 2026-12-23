@@ -8,6 +8,7 @@ from typing import Protocol
 
 from cocbot.config import Config
 from cocbot.device import Device, require_swipe, require_wheel, sends_input
+from cocbot.dialog_restart import DIALOG_SCREENS
 from cocbot.farm_config import STORAGE_NAMES
 from cocbot.geometry import Frame, Point, require_point
 from cocbot.state import Screen
@@ -201,7 +202,7 @@ def build_registry(
     registry.register(Screen.LOADING, handle_loading)
     registry.register(Screen.SYSTEM_DIALOG, make_system_dialog_handler())
     limiter = TapLimiter(config.supervisor.tap_cooldown_s)
-    for screen in (Screen.DISCONNECTED, Screen.RATE_DIALOG, Screen.POPUP):
+    for screen in DIALOG_SCREENS:
         registry.register(screen, make_dialog_tap_handler(screen, limiter))
     layout = load_village_layout(config.village.layout_file, templates_dir, config.size)
     village: Handler = handle_village_without_layout

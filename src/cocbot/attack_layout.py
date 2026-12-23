@@ -82,6 +82,8 @@ ZOOM_MOVED_SHARE = 0.5
 POPUP_CLOSE_AREAS: Mapping[Size, Region] = {Size(1200, 750): Region(640, 40, 500, 320)}
 # "NEVER" of the wish for a rating; "REVIEW" beside it starts at x 809.
 RATE_NEVER_AREAS: Mapping[Size, Region] = {Size(1200, 750): Region(725, 410, 75, 36)}
+# "TRY AGAIN" of "Connection lost", its only button.
+TRY_AGAIN_AREAS: Mapping[Size, Region] = {Size(1200, 750): Region(330, 410, 95, 36)}
 
 # How many inputs of each kind one run may send. Code, not configuration.
 BUDGETS: Mapping[str, int] = {
@@ -98,6 +100,7 @@ BUDGETS: Mapping[str, int] = {
     "star_bonus_claim": 3,
     "popup_close": 3,
     "rate_never": 3,
+    "try_again": 5,
     "chest": 8,
     "chest_continue": 3,
     "speed": MAX_SPEED_TAPS,
@@ -168,6 +171,12 @@ def check_rate_never(point: Point, size: Size) -> None:
     area = RATE_NEVER_AREAS.get(size)
     if area is None or not contains(area, point):
         raise AttackError(f'rate dialog tap ({point.x}, {point.y}) is not on "NEVER"')
+
+
+def check_try_again(point: Point, size: Size) -> None:
+    area = TRY_AGAIN_AREAS.get(size)
+    if area is None or not contains(area, point):
+        raise AttackError(f'dialog tap ({point.x}, {point.y}) is not on "TRY AGAIN"')
 
 
 def view_signature(frame: Frame, size: Size) -> np.ndarray | None:

@@ -328,6 +328,7 @@ def test_a_slow_troop_bar_is_waited_for(cfg, sim, clock):
         (["notification"], ["go_home", "notification_close"]),
         (["news", "chest"], ["go_home", "chest_continue"]),
         (["rate"], ["go_home", "rate_never"]),
+        (["lost"], ["go_home", "try_again"]),
         # The battle that wins the fifth star: the bonus is claimed, which opens the chest.
         (["star_bonus"], ["go_home", "star_bonus_claim", "chest_continue"]),
     ],

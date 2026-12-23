@@ -9,7 +9,7 @@ from typing import Protocol
 
 from cocbot.config import Config
 from cocbot.device import Device
-from cocbot.dialog_restart import DialogRestart
+from cocbot.dialog_restart import DIALOG_SCREENS, DialogRestart
 from cocbot.errors import (
     BotError,
     DeviceNotFound,
@@ -40,9 +40,7 @@ log = logging.getLogger("cocbot.supervisor")
 # (its stray closers): when they stay, a game restart drops an unpaid placement.
 _TRANSIENT_SCREENS = (
     Screen.LOADING,
-    Screen.DISCONNECTED,
-    Screen.RATE_DIALOG,
-    Screen.POPUP,
+    *DIALOG_SCREENS,
     Screen.UPGRADE_DIALOG,
     Screen.PLACEMENT,
     Screen.TH_BLOCKED,
