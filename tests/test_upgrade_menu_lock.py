@@ -153,7 +153,7 @@ class Probed:
 
 
 def test_a_failed_payment_stands_whatever_the_lock_says(window_config):
-    game = mg.MenuGame(after="unknown")
+    game = mg.MenuGame(after="unknown", unknown_looks=16)
     result = call(king_config(window_config), game, Probed(game))
     assert result.status is UpgradeStatus.STOP_SUPERVISED
     assert captures(game) == ["menu_after_confirm"]
