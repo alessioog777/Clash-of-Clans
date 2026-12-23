@@ -1,6 +1,8 @@
 """Spells on aimed targets before the first troop, in whole attacks on the simulator."""
 
+import cv2
 import frames
+import numpy as np
 import pytest
 from attack_rig import quick_classifier, shipped_attack_layout
 from test_dragon_balloons import SelectedBalloonSim
@@ -9,6 +11,7 @@ from cocbot.attack import Attack, AttackStatus
 from cocbot.attack_zap import EARTHQUAKE, LIGHTNING, Zap
 from cocbot.errors import VisionError
 from cocbot.geometry import Point
+from cocbot.zoom_dump import enemy_dump_for
 
 A, B = Point(560, 300), Point(660, 380)
 SPELLS = ("lightning_spell", "earthquake_spell", "rage_spell")
@@ -87,3 +90,18 @@ def test_without_a_usable_target_the_plan_runs_as_before(config, clock, aim):
     result = attack(config, sim, clock, aim)
     assert result.status is AttackStatus.DONE and sim.bad == []
     assert sim.deployed == plain.deployed
+
+
+def test_the_enemy_village_is_saved_and_the_attack_goes_on_as_before(config, clock, tmp_path):
+    plain, sim = SelectedBalloonSim(clock), SelectedBalloonSim(clock)
+    attack(config, plain, clock)
+    aim = enemy_dump_for(tmp_path, max_per_run=1)
+    assert attack(config, sim, clock, aim).status is AttackStatus.DONE
+    assert sim.deployed == plain.deployed
+    (saved,) = (tmp_path / "enemy").glob("*.png")
+    assert cv2.imread(str(saved)).shape == (750, 1200, 3)
+    # The limit of the run, and a folder that cannot be written: no error, no target.
+    assert aim(np.zeros((750, 1200, 3), np.uint8), {}) == []
+    assert len(list((tmp_path / "enemy").glob("*.png"))) == 1
+    (tmp_path / "file").write_text("x")
+    assert enemy_dump_for(tmp_path / "file")(np.zeros((750, 1200, 3), np.uint8), {}) == []
