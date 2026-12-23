@@ -43,7 +43,16 @@ from cocbot.upgrade_menu_tap import MenuTapper
 from cocbot.upgrade_menu_verify import Capture
 from cocbot.upgrade_menu_walls_run import MenuEnd
 from cocbot.upgrade_result import MENU_PAID, UpgradeStatus
-from cocbot.upgrade_tap import ANY, KEY_INTERVAL_S, NOTHING, OVERLAYS, TOO_SOON, UpgradeTapper
+from cocbot.upgrade_tap import (
+    ANY,
+    COVERED,
+    EITHER,
+    KEY_INTERVAL_S,
+    NOTHING,
+    OVERLAYS,
+    TOO_SOON,
+    UpgradeTapper,
+)
 from cocbot.upgrade_view import NO_VIEW
 
 log = logging.getLogger("cocbot.upgrade")
@@ -130,14 +139,18 @@ class MenuHome:
         """ "" once the plain village shows with nothing selected; else why not (and what
         was refused)."""
         why = self.plain()
+        zoomed_out = why == COVERED
+        if zoomed_out:
+            why = self._uncover()
         if why not in SELECTED:
             return why
-        outcome = self.tapper.zoom(ZOOM_OUT_NOTCHES, selected=ANY)
-        if not outcome.sent:
-            return f"{why}; the zoom-out was withheld: {outcome.why}"
-        why = self._rest()
-        if why:
-            return why
+        if not zoomed_out:
+            outcome = self.tapper.zoom(ZOOM_OUT_NOTCHES, selected=ANY)
+            if not outcome.sent:
+                return f"{why}; the zoom-out was withheld: {outcome.why}"
+            why = self._rest()
+            if why:
+                return why
         outcome = self.tapper.deselect(selected=ANY)
         if outcome.why == TOO_SOON or "not plain grass" in outcome.why:
             self._sleep(KEY_INTERVAL_S if outcome.why == TOO_SOON else GRASS_RETRY_S)
@@ -151,6 +164,16 @@ class MenuHome:
         self._sleep(self._after_tap_s)
         why = self.plain()
         return f"after the deselect: {why}" if why else ""
+
+    def _uncover(self) -> str:
+        """Turn the wheel out once and look again; ``plain`` after it. Live 23.12.: a page
+        swipe moved the map behind the menu instead of the list, and the rocks beside the
+        waterfall read as a box over the village. The wheel taps nothing."""
+        outcome = self.tapper.zoom(ZOOM_OUT_NOTCHES, selected=EITHER, covered=True)
+        if not outcome.sent:
+            return COVERED
+        log.info(format_event("menu_uncover"))
+        return self._rest() or self.plain()
 
     def _rest(self) -> str:
         """ "" once three looks in a row show the same village; else why not."""

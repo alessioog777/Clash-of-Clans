@@ -319,3 +319,43 @@ def test_a_menu_call_stuck_on_an_unknown_screen_still_stops_both(window_config):
     rig_ = Rig(window_config, result, NOTHING, screens=Screens(Screen.UNKNOWN))
     rig_.tick(100.0)
     assert rig_.scheduler.stopped is not None and rig_.upgrader.stopped is not None
+
+
+@dataclass
+class DraggedMap(mg.MenuGame):
+    """The first page swipe moves the map behind the menu, where dark rocks read as a box
+    over the village; the wheel out brings the village back (unless ``stays``)."""
+
+    dragged: bool = False
+    stays: bool = False
+
+    def swipe(self, start, end, duration_ms=300):
+        super().swipe(start, end, duration_ms)
+        self.dragged = True
+
+    def wheel(self, point, notches):
+        super().wheel(point, notches)
+        self.dragged = self.dragged and self.stays
+
+    def screenshot(self):
+        frame = super().screenshot()
+        if self.dragged and self.state in ("home", "selected"):
+            frame[200:260, 600:680] = (30, 28, 25)
+        return frame
+
+
+def test_a_map_dragged_behind_the_menu_is_zoomed_out_not_a_stop(window_config):
+    # Live 23.12., run 112: menu and laboratory stopped for the run.
+    game = DraggedMap()
+    result = flow(menu_config(window_config), game).run()
+    assert result.status is not UpgradeStatus.NOT_HOME, result.reason
+    assert game.inputs[-1][0] == "wheel" and result.taps.count("menu_zoom") == 1
+    assert game.state == "home"
+
+
+def test_a_box_that_stays_after_the_wheel_is_still_not_home(window_config):
+    game = DraggedMap(stays=True)
+    result = flow(menu_config(window_config), game).run()
+    assert result.status is UpgradeStatus.NOT_HOME
+    assert result.reason.endswith("something covers the village")
+    assert result.taps.count("menu_zoom") == 1 and game.inputs[-1][0] == "wheel"
