@@ -20,7 +20,8 @@ HERO = 0
 SLOTS = (1, 2, 3, 4, 5, 6, 7)
 EMPTY_MAX = 125.0
 GREY_SPREAD = 14.0
-VEIL_MIN = 113.0
+# Darkest 5 % of the hero's upper left: 145 under the veil, 26 at most without it.
+VEIL_MIN = 45.0
 # 0.94 on the giant, 0.41 at most on the witch.
 GIANT_SCORE = 0.8
 
@@ -82,9 +83,9 @@ def _hero(frame: Frame) -> CardState:
         return CardState.READY
     if body[0] < 160:
         return CardState.UNKNOWN
-    # The ability loads: a white veil goes up over the portrait.
-    veil = _mean(frame, Region(124, 675, 66, 20))
-    return CardState.USED if veil.min() >= VEIL_MIN else CardState.PLACED
+    # The ability loads: a white veil goes round clockwise and is gone at the upper left last.
+    corner = Region(122, 630, 33, 35).crop(frame).max(axis=2)
+    return CardState.USED if np.percentile(corner, 5) >= VEIL_MIN else CardState.PLACED
 
 
 def read_cards(frame: Frame) -> dict[int, CardState]:

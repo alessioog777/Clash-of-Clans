@@ -53,7 +53,8 @@ HUD_FORBIDDEN: Mapping[str, Region] = {
     "profile and trophies": Region(15, 20, 185, 185),
     "chat": Region(15, 330, 90, 90),
     "shop": Region(1095, 330, 95, 90),
-    "event bar": Region(135, 672, 430, 78),
+    # Its buttons answer above their picture: (238, 645) opened the pass (live 24.12.).
+    "event bar": Region(135, 625, 430, 125),
     "inventory and bag": Region(890, 672, 158, 78),
     **{f"counter {i}": bar for i, bar in enumerate(COUNTER_BARS)},
 }

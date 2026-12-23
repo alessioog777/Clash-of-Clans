@@ -25,7 +25,7 @@ def test_the_boat_at_home_is_found_in_two_views_by_hull_and_badge():
     frame = village_frame()
     put(frame, night("home_shore_2.png"), Point(255, 440))
     seen = home_boat(frame)
-    assert seen is not None and close_to(seen, Point(330, 539), 8)
+    assert seen is not None and close_to(seen, Point(340, 492), 8)
     bare = home_village().copy()
     bare[570:612, 262:304] = 90  # the badge is gone
     assert home_boat(bare) is None

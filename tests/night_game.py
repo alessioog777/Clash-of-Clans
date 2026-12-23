@@ -31,7 +31,8 @@ from cocbot.night_view import cart_place, find_boat, night_view
 from cocbot.state import Resources
 
 SHORE_AT = Point(200, 540)
-HOME_BOAT = Point(273, 638)
+# The badge above the hull.
+HOME_BOAT = Point(283, 591)
 # The two windows' places where a tap would be a disaster, per picture.
 NEVER = {
     "home": (Region(1060, 615, 140, 135), Region(15, 20, 185, 185), Region(10, 585, 130, 160)),

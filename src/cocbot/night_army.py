@@ -131,8 +131,8 @@ class NightArmy:
         self.hand = hand
 
     def ensure(self) -> str:
-        """From "Start Attack" and back to it. "" once the wanted army was seen there,
-        else why there is no battle."""
+        """From "Start Attack" and out of the army window again: its X leads to the village
+        (live 24.12.). "" once the wanted army was seen, else why there is no battle."""
         hand = self.hand
         if hand.press("edit_army", edit_button) is None:
             return "the button Edit Army is not shown"
@@ -141,7 +141,7 @@ class NightArmy:
             hand.lost(frame, "the window Choose Army did not open")
         why = self._edit()
         log.info(format_event("night_army", ok=not why) + (f" - {why}" if why else ""))
-        hand.close("x_army", army_window, Screen.NIGHT_START_ATTACK)
+        hand.close("x_army", army_window, Screen.NIGHT_START_ATTACK, Screen.NIGHT_VILLAGE)
         return why
 
     def _read(self) -> ArmySeen | None:

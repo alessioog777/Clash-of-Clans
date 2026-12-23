@@ -66,9 +66,15 @@ def go(monkeypatch):
         cfg = NightConfig(enabled=True, dry_run=False, **config)
         hand = make_hand(game, cfg, memory=game.memory)
         checks = []
+
+        def ensure(_self):
+            checks.append(1)
+            game.place = "village"  # the X of the army window leads there
+            return army
+
         monkeypatch.setattr(night_attack, "star_counter", lambda frame: game.counter)
         monkeypatch.setattr(night_attack, "star_counter_gone", lambda frame: game.gone)
-        monkeypatch.setattr(night_attack.NightArmy, "ensure", lambda self: checks.append(1) or army)
+        monkeypatch.setattr(night_attack.NightArmy, "ensure", ensure)
         attacker = NightAttacker(hand, stop_wanted=stop, fight=game.fight)
         return attacker(limit), hand, checks
 

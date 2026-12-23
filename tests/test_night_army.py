@@ -69,6 +69,8 @@ class ArmyGame:
         self.clock.sleep(0.1)
         if self.place == "start":
             return fight("start.png").copy()
+        if self.place == "village":
+            return data("night/village.jpg").copy()
         frame = fight("army_witches.png").copy()
         ships = fight("army_ships.png")
         for at, name in zip(CARDS, self.cards, strict=True):
@@ -90,7 +92,7 @@ class ArmyGame:
             assert inside(point, KINDS["edit_army"].band)
             self.place = "army"
         elif inside(point, KINDS["x_army"].band):
-            self.place = "start"
+            self.place = "village"  # live 24.12.: not back to "Start Attack"
         elif self.stuck:
             return
         elif point.y < 360:
@@ -104,7 +106,7 @@ class ArmyGame:
 def test_the_wrong_troops_are_exchanged():
     game = ArmyGame()
     assert NightArmy(make_hand(game)).ensure() == ""
-    assert game.cards == [W, W, G, W, W, W] and game.place == "start"
+    assert game.cards == [W, W, G, W, W, W] and game.place == "village"
     assert len(game.taps) == 2 + 10
 
 
@@ -121,4 +123,4 @@ def test_the_right_army_is_left_alone():
 def test_no_battle_with_an_army_that_is_not_the_wanted_one(broken, why):
     game = ArmyGame(**broken)
     assert why in NightArmy(make_hand(game)).ensure()
-    assert game.place == "start"
+    assert game.place == "village"

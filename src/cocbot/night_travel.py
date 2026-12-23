@@ -85,7 +85,8 @@ def _match(frame: Frame, name: str, scale: float, area: Region) -> tuple[float, 
 
 
 def home_boat(frame: Frame) -> Point | None:
-    """The hull of the boat in the home village, with its badge right above it."""
+    """The badge of the boat in the home village, right above its hull. The hull is not
+    tapped: the button of the season pass answers up to there (live 24.12., (238, 645))."""
     best = max(
         (_match(frame, "home_hull", scale, HOME_AREA) for scale in HOME_SCALES),
         key=lambda hit: hit[0],
@@ -96,9 +97,13 @@ def home_boat(frame: Frame) -> Point | None:
     left = hull.x + BADGE_OFF[0] - 27 // 2 - BADGE_PX
     top = hull.y + BADGE_OFF[1] - 26 // 2 - BADGE_PX
     area = Region(left, top, 27 + 2 * BADGE_PX, 26 + 2 * BADGE_PX)
-    if max(_match(frame, "home_badge", scale, area)[0] for scale in HOME_SCALES) < BADGE_SCORE:
+    score, badge = max(
+        (_match(frame, "home_badge", scale, area) for scale in HOME_SCALES),
+        key=lambda hit: hit[0],
+    )
+    if score < BADGE_SCORE:
         return None
-    return hull if allowed("boat_home", hull) else None
+    return badge if allowed("boat_home", badge) else None
 
 
 # --- closing what is open ------------------------------------------------------------------

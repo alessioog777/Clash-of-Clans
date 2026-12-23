@@ -105,20 +105,29 @@ class NightAttacker:
             return "the star counter was not read" if fought else ""
         return EARNED if counter[0] >= counter[1] else ""
 
-    def _start(self) -> bool:
+    def _open(self) -> None:
+        """The window "Start Attack", from the village."""
         hand = self.hand
         if hand.press("battle", battle_button) is None:
             hand.lost(hand.frame(), "the Battle button is not shown")
         frame, there = hand.wait_screen(Screen.NIGHT_START_ATTACK)
         if not there:
             hand.lost(frame, "the window Start Attack did not open")
+
+    def _start(self) -> bool:
+        hand = self.hand
+        self._open()
         if not self._army_checked:
             why = NightArmy(hand).ensure()
+            village = hand.screen(hand.frame()) is Screen.NIGHT_VILLAGE
             if why:
                 hand.note(f"battles: {why}")
-                hand.close("x_start", start_window, Screen.NIGHT_VILLAGE)
+                if not village:
+                    hand.close("x_start", start_window, Screen.NIGHT_VILLAGE)
                 return False
             self._army_checked = True
+            if village:
+                self._open()
         if hand.press("find_now", find_now, before=hand.memory.battle) is None:
             hand.note("battles: Find Now is not offered")
             hand.close("x_start", start_window, Screen.NIGHT_VILLAGE)

@@ -25,6 +25,8 @@ def bar(name: str, map_name: str = "second_a.jpg"):
         ("placed", [P, P, P, P, P, P, E, E]),
         # The hero's ability is loading: a white veil.
         ("used", [U, U, U, U, U, U, E, E]),
+        # Live 24.12.: the veil is gone, the hero's ability waits again.
+        ("ready_again", [P, U, U, D, U, U, E, E]),
         # Card 4 is chosen (white frame, a little higher) and not placed yet.
         ("selected", [P, P, P, P, R, R, E, E]),
         ("left", [R, R, R, D, R, R, R, E]),

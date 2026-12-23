@@ -95,9 +95,9 @@ def test_the_budget_ends_a_kind():
     game = NightGame(on_tap=lambda game, point: True)
     tapper = NightTapper(game, game.clock.sleep)
     for _ in range(KINDS["boat_home"].budget):
-        tapper.tap("boat_home", Point(273, 638))
+        tapper.tap("boat_home", Point(283, 591))
     with pytest.raises(NightError, match="budget"):
-        tapper.tap("boat_home", Point(273, 638))
+        tapper.tap("boat_home", Point(283, 591))
     assert len(game.taps) == KINDS["boat_home"].budget
     for _ in range(WHEEL_BUDGET):
         tapper.wheel(-6)
@@ -111,5 +111,5 @@ def test_a_dry_device_ends_with_the_first_input():
     game = NightGame()
     tapper = NightTapper(DryRunDevice(game), game.clock.sleep)
     with pytest.raises(DryStop):
-        tapper.tap("boat_home", Point(273, 638))
+        tapper.tap("boat_home", Point(283, 591))
     assert game.actions == []
