@@ -208,6 +208,15 @@ def test_an_unknown_title_is_refused():
     assert problem(frame) == "unknown_title"
 
 
+def test_an_unknown_title_counts_before_an_unread_price():
+    frame = frame_with("bar_bush")
+    title = TITLE.crop(frame)
+    title[:] = title[:, ::-1].copy()
+    cover(frame, PRICE)
+    assert read_bar(frame).price is None
+    assert problem(frame) == "unknown_title"
+
+
 def test_a_longer_title_is_not_its_own_beginning():
     frame = frame_with("bar_bush")
     # "Bush" with more letters right behind it.
