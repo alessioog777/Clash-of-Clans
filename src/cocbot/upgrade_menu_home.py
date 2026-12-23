@@ -40,7 +40,13 @@ from cocbot.state import Screen
 from cocbot.supervisor import format_event
 from cocbot.upgrade_layout import ZOOM_OUT_NOTCHES
 from cocbot.upgrade_menu_tap import MenuTapper
-from cocbot.upgrade_menu_verify import Capture
+from cocbot.upgrade_menu_verify import (
+    UNREAD,
+    BuilderReader,
+    Capture,
+    HudReader,
+    verify_payment,
+)
 from cocbot.upgrade_menu_walls_run import MenuEnd
 from cocbot.upgrade_result import MENU_PAID, UpgradeStatus
 from cocbot.upgrade_tap import (
@@ -176,6 +182,11 @@ class MenuHome:
         log.info(format_event("menu_uncover"))
         return self._rest() or self.plain()
 
+    def look_out(self) -> None:
+        """The zoomed-out village, for another look at its counters; no tap."""
+        if self.tapper.zoom(ZOOM_OUT_NOTCHES, selected=EITHER, covered=True).sent:
+            self._rest()
+
     def _rest(self) -> str:
         """ "" once three looks in a row show the same village; else why not."""
         deadline = self._clock() + ZOOM_SETTLE_S
@@ -207,11 +218,47 @@ class MenuFinish:
     _verify_s: float
     _error: bool
     _overlay: bool
+    _read_hud: HudReader
+    _read_builders: BuilderReader
+    _sleep: Callable[[float], None]
+    _clock: Callable[[], float]
+    _spent: int
+    _builders: int | None
+    _walls_bought: int
+    # The payment whose counter was not readable, and its walls (``_late_proof``).
+    _unread: tuple[dict, int] | None = None
+
+    def _prove(self, *, walls: int, **payment) -> tuple[UpgradeStatus, str, int | None]:
+        """``verify_payment`` of this call; a payment only unread is kept for home."""
+        ended = verify_payment(
+            self.tapper, self._read_hud, self._read_builders, self._sleep, self._clock,
+            self._verify_s, self._capture, **payment,
+        )  # fmt: skip
+        if ended[0] is UpgradeStatus.UNVERIFIED and ended[1].endswith(UNREAD):
+            self._unread = payment, walls
+        return ended
+
+    def _late_proof(self, reason: str) -> tuple[UpgradeStatus, str]:
+        """At home: the same proof of the payment that was only unread, on the
+        zoomed-out village. ``done`` when it holds exactly; else as it was."""
+        assert self._unread is not None
+        (payment, walls), self._unread = self._unread, None
+        self.home.look_out()
+        status, why, builders = self._prove(walls=walls, **payment)
+        if status is not UpgradeStatus.DONE:
+            return UpgradeStatus.UNVERIFIED, f"{reason}; at home: {why}"
+        self._spent += payment["price"]
+        self._builders = builders
+        self._walls_bought += walls
+        log.info(format_event("menu_paid_late", walls=walls))
+        return status, ""
 
     def _finish(self, status: UpgradeStatus, reason: str) -> tuple[UpgradeStatus, str]:
         """M10: back to the plain village; not_home (or the worse status) when not."""
         why = self.home.leave(self.tapper, self._open_s + self._verify_s)
         if not why:
+            if status is UpgradeStatus.UNVERIFIED and self._unread is not None:
+                return self._late_proof(reason)
             return status, reason
         log.warning(format_event("menu_not_home", why=why))
         if self._capture is not None:
