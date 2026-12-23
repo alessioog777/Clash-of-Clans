@@ -235,11 +235,14 @@ class WallRounds(WallRows):
                 left[row.badge] = left.get(row.badge, 0) + (row.count or MANY)
         return left
 
-    def _back_to_walls(self, page: MenuPage, left: Mapping[int, int]) -> MenuPage | None:
+    def _back_to_walls(
+        self, page: MenuPage, left: Mapping[int, int], *, up: bool = True
+    ) -> MenuPage | None:
         """``page`` when all wall rows lie on it down to the lowest level ``left``; else the
         list swiped down until a page does, and from its end up again: after a wall was
         paid the rows re-sort, and the walls may lie above the page (live 23.12., the page
-        stood at the end). None when no page does."""
+        stood at the end). None when no page does; without ``up`` the list is then at its
+        end, where walls that are its last rows lie (``wall_block`` needs a row below)."""
         lowest = min((badge for badge, count in left.items() if count > 0), default=None)
         if lowest is None or _holds(page, lowest):
             return page
@@ -257,7 +260,7 @@ class WallRounds(WallRows):
                 return page
             stills = stills + 1 if same_page(before, page) else 0
             if stills >= RETURN_STILLS:
-                if not forward:
+                if not forward or not up:
                     break
                 log.info(format_event("menu_walls_above", level=lowest))
                 stills, forward = 0, False

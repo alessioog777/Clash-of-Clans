@@ -202,7 +202,7 @@ def test_another_screen_on_the_way_back_ends_the_call_without_input(window_confi
     menu = call(window_config, game, walls=3)
     sent = []
 
-    def lost(*_args):
+    def lost(*_args, **_kwargs):
         sent.append(len(game.actions))
         raise MenuEnd(UpgradeStatus.STUCK, "unexpected screen")
 
