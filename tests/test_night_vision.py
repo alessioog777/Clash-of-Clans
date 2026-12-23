@@ -1,11 +1,11 @@
 import numpy as np
 import pytest
+from frames import data
 
 from cocbot import night_vision as nv
 from cocbot.errors import VisionError
 from cocbot.geometry import Point
 from cocbot.state import Resources
-from tests.frames import data
 
 
 def night(name):

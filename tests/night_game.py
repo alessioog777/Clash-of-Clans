@@ -1,0 +1,178 @@
+"""An offline game with both villages for the tests of ``cocbot night``.
+
+The pictures are those of ``tests/data/night`` (no names). ``NightGame`` is the device: it
+answers taps as the game does and fails the test on a tap that must never happen. What the
+counters show is ``gold``/``elixir`` of the game, not the numbers of the pictures: see
+``patch_counters``.
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from functools import cache
+
+import numpy as np
+import upgrade_rig
+from fakes import FakeClock
+from frames import SIZE, data, put
+from obstacles_game import CLASSIFIER
+
+from cocbot.errors import InputError
+from cocbot.geometry import Frame, Point, Region
+from cocbot.night_config import NightConfig
+from cocbot.night_hand import NightHand
+from cocbot.night_state import NightLog
+from cocbot.night_tap import KINDS, SWIPES, NightTapper
+from cocbot.night_travel import NightTravel
+from cocbot.night_view import cart_place, find_boat, night_view
+from cocbot.state import Resources
+
+SHORE_AT = Point(200, 540)
+HOME_BOAT = Point(273, 638)
+# The two windows' places where a tap would be a disaster, per picture.
+NEVER = {
+    "home": (Region(1060, 615, 140, 135), Region(15, 20, 185, 185), Region(10, 585, 130, 160)),
+    "night": (Region(1095, 330, 95, 90), Region(1000, 100, 50, 40), Region(890, 672, 158, 78)),
+}
+WINDOWS = {
+    "cart": "cart.png",
+    "boost": "boost.png",
+    "dialog": "dialog.png",
+    "start": "start.png",
+    "army": "army.png",
+    "bonus": "bonus.png",
+    "result": "result.png",
+    "battle": "battle.png",
+}
+CLOSE = {
+    "cart": "x_cart",
+    "boost": "x_boost",
+    "dialog": "x_dialog",
+    "start": "x_start",
+    "army": "x_army",
+    "bonus": "bonus_okay",
+    "result": "return_home",
+    "menu": "x_menu",
+}
+
+
+def night(name: str) -> Frame:
+    return data(f"night/{name}")
+
+
+@cache
+def home_village(boat: bool = True) -> Frame:
+    frame = upgrade_rig.home(view="zr").copy()
+    if boat:
+        put(frame, night("home_shore.png"), SHORE_AT)
+    return frame
+
+
+def inside(point: Point, region: Region) -> bool:
+    return region.x <= point.x < region.x + region.w and region.y <= point.y < region.y + region.h
+
+
+def close_to(a: Point, b: Point | None, px: int = 25) -> bool:
+    return b is not None and abs(a.x - b.x) <= px and abs(a.y - b.y) <= px
+
+
+@dataclass
+class NightGame:
+    """``place``: "home", "night" or a window over the night village (``WINDOWS``)."""
+
+    place: str = "home"
+    # The picture of the night village: village, village_shifted, village_zoomed,
+    # clock_moved, outpost.
+    view: str = "village.jpg"
+    boat: bool = True
+    gold: int = 1000
+    elixir: int = 1000
+    gems: int = 2884
+    # What goes wrong: "no_sail" (the boats do nothing), "no_close" (no X works),
+    # "no_wheel", "popup" ...
+    fault: str = ""
+    # The bonus window waits on arrival.
+    bonus: bool = False
+    clock: FakeClock = field(default_factory=FakeClock)
+    actions: list[tuple] = field(default_factory=list)
+    on_tap: Callable[["NightGame", Point], bool] | None = None
+    size = SIZE
+
+    @property
+    def taps(self) -> list[Point]:
+        return [action[1] for action in self.actions if action[0] == "tap"]
+
+    @property
+    def swipes(self) -> list[str]:
+        names = {(start, end): name for name, (start, end, _) in SWIPES.items()}
+        return [names[a[1], a[2]] for a in self.actions if a[0] == "swipe"]
+
+    def resources(self) -> Resources:
+        return Resources(gold=self.gold, elixir=self.elixir, gems=self.gems)
+
+    # -- the device ----------------------------------------------------------------------
+    def screenshot(self) -> Frame:
+        if self.place == "home":
+            return home_village(self.boat).copy()
+        if self.place == "strange":
+            return np.full((SIZE.height, SIZE.width, 3), 90, np.uint8)
+        if self.place == "night":
+            return self.map()
+        return night(WINDOWS[self.place]).copy()
+
+    def map(self) -> Frame:
+        return night(self.view).copy()
+
+    def swipe(self, start: Point, end: Point, duration_ms: int = 300) -> None:
+        self.actions.append(("swipe", start, end))
+        name = self.swipes[-1]
+        if name == "to_outpost":
+            self.view = "outpost.jpg"
+        elif name in ("to_village", "view_down") and self.fault != "no_view":
+            self.view = "village.jpg"
+
+    def wheel(self, _point: Point, notches: int) -> None:
+        if self.fault == "no_wheel":
+            raise InputError("no wheel")
+        self.actions.append(("wheel", notches))
+
+    def tap(self, point: Point) -> None:
+        self.actions.append(("tap", point))
+        for region in NEVER.get(self.place, ()):
+            assert not inside(point, region), f"{self.place}: tapped {point}"
+        if self.on_tap is not None and self.on_tap(self, point):
+            return
+        if self.place == "home":
+            assert close_to(point, HOME_BOAT)
+            if self.fault != "no_sail":
+                self.place = "bonus" if self.bonus else "night"
+        elif self.place == "night":
+            self.tap_map(point)
+        elif self.fault != "no_close" and inside(point, KINDS[CLOSE[self.place]].band):
+            self.place = "night"
+
+    def tap_map(self, point: Point) -> None:
+        frame = night(self.view)
+        if close_to(point, find_boat(frame)):
+            if self.fault not in ("no_sail", "no_return"):
+                self.place = "home"
+        elif night_view(frame).ok and close_to(point, cart_place(night_view(frame))):
+            self.place = "cart"
+        else:
+            raise AssertionError(f"tapped the map at {point}")
+
+
+def make_hand(game: NightGame, config: NightConfig | None = None, **parts: object) -> NightHand:
+    return NightHand(
+        device=parts.get("device", game),
+        tapper=NightTapper(parts.get("device", game), game.clock.sleep),
+        classifier=CLASSIFIER,
+        config=config or NightConfig(enabled=True, dry_run=False),
+        memory=parts.get("memory", NightLog(None)),
+        save=parts.get("save", lambda frame, label: None),
+        sleep=game.clock.sleep,
+        clock=game.clock,
+    )
+
+
+def make_travel(hand: NightHand, *, problem: str = "", zoom: Callable[[], str] | None = None):
+    return NightTravel(hand, lambda frame: problem, zoom or (lambda: ""))

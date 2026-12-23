@@ -4,10 +4,10 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from frames import DATA_DIR, data, shipped_classifier, texture, village_frame
 
 from cocbot.screen_groups import NIGHT_SCREENS, UNATTENDED_SCREENS
 from cocbot.state import Screen
-from tests.frames import DATA_DIR, data, shipped_classifier, texture, village_frame
 
 SHOWN = {
     "village.jpg": Screen.NIGHT_VILLAGE,

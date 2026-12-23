@@ -59,3 +59,23 @@ FREE_BOOST_WORDS = Region(655, 555, 105, 100)
 
 # The three stars of a result window: gold after the first stage, silver from the fourth on.
 RESULT_STARS = (Point(451, 225), Point(598, 190), Point(747, 225))
+
+# --- the map -------------------------------------------------------------------------------
+# All in the reference view: the one the game shows on arrival by boat (picture
+# "village_before"). ``night_view`` finds it again after the view was moved or zoomed.
+GATE_AT = Point(350, 165)
+PIER_AT = Point(850, 70)
+HULL_AT = Point(960, 84)
+CART_AT = Point(814, 130)
+# Points on the boat's hull, the best first. In the reference view the counters lie over the
+# boat; the first point that is free of the HUD is tapped (live: (995, 90)).
+HULL_POINTS = (Point(995, 98), Point(985, 98), Point(975, 98), Point(985, 112), Point(970, 112))
+CART_POINT = Point(832, 148)
+
+# What of the HUD lies over the map near the boat and the cart: the three counters with
+# their icons and the green "+" that buys gems.
+COUNTER_BARS = (
+    Region(948, 14, 252, 36),
+    Region(948, 57, 252, 36),
+    Region(1000, 100, 200, 40),
+)

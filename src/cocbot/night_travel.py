@@ -1,0 +1,265 @@
+"""From the home village to the night village and back, by boat; and the view of its map.
+
+The boat at home is found by its hull and by the badge above it (15. to 23.12.2026: the
+hull 0.79 and more on 199 of 251 captures of the village, 0.61 at most on the others, which
+do not show the boat). ``go`` and ``back`` prove the other village on two looks in a row.
+``back`` closes whatever is open first; it never ends a battle, it waits for its end.
+"""
+
+import logging
+from collections.abc import Callable, Mapping
+from functools import cache
+
+import cv2
+import numpy as np
+
+from cocbot.errors import InputError
+from cocbot.geometry import Frame, Point, Region
+from cocbot.night_hand import Finder, NightHand
+from cocbot.night_layout import RETURN_HOME, X_MENU
+from cocbot.night_result import NightEnd, NightStatus
+from cocbot.night_tap import allowed
+from cocbot.night_view import find_boat, night_view, outpost_shown
+from cocbot.night_vision import (
+    army_window,
+    boost_close,
+    cart_window,
+    result_screen,
+    star_bonus_okay,
+    start_window,
+    template,
+    upgrade_window,
+)
+from cocbot.state import Screen
+from cocbot.supervisor import format_event
+from cocbot.upgrade_tap import OVERLAYS
+
+log = logging.getLogger("cocbot.night")
+
+# --- the boat at home --------------------------------------------------------------------
+HOME_AREA = Region(200, 440, 220, 235)
+HOME_SCALES = (1.0, 0.975, 0.95, 0.925, 1.025, 1.05)
+HULL_SCORE = 0.7
+BADGE_SCORE = 0.72
+# The badge stands this far from the middle of the hull (measured (10, -47) at every scale).
+BADGE_OFF = (10, -47)
+BADGE_PX = 8
+
+SAIL_S = 30.0
+SECOND_TAP_S = 8.0
+REST_S = 1.2
+MAX_MOVES = 5
+WHEEL_OUT = -6
+# An unknown screen may be a passing one (the fade between the villages).
+PASS_S = 20.0
+CLOSE_S = 5.0
+# A battle is never ended early: both stages take at most this long.
+BATTLE_S = 540.0
+MAX_STEPS = 14
+MAX_SAME = 2
+
+NIGHT_ARRIVAL = (Screen.NIGHT_VILLAGE, Screen.NIGHT_STAR_BONUS)
+BATTLES = (Screen.NIGHT_SCOUT, Screen.NIGHT_BATTLE)
+
+
+@cache
+def _home_part(name: str, scale: float) -> Frame:
+    image = template(name).image
+    if scale == 1.0:
+        return image
+    method = cv2.INTER_AREA if scale < 1 else cv2.INTER_LINEAR
+    return cv2.resize(image, None, fx=scale, fy=scale, interpolation=method)
+
+
+def _match(frame: Frame, name: str, scale: float, area: Region) -> tuple[float, Point]:
+    image = _home_part(name, scale)
+    height, width = image.shape[:2]
+    result = cv2.matchTemplate(area.crop(frame), image, cv2.TM_CCOEFF_NORMED)
+    result = np.nan_to_num(result, nan=0.0, posinf=0.0, neginf=0.0)
+    _, score, _, (x, y) = cv2.minMaxLoc(result)
+    return float(score), Point(area.x + x + width // 2, area.y + y + height // 2)
+
+
+def home_boat(frame: Frame) -> Point | None:
+    """The hull of the boat in the home village, with its badge right above it."""
+    best = max(
+        (_match(frame, "home_hull", scale, HOME_AREA) for scale in HOME_SCALES),
+        key=lambda hit: hit[0],
+    )
+    score, hull = best
+    if score < HULL_SCORE:
+        return None
+    left = hull.x + BADGE_OFF[0] - 27 // 2 - BADGE_PX
+    top = hull.y + BADGE_OFF[1] - 26 // 2 - BADGE_PX
+    area = Region(left, top, 27 + 2 * BADGE_PX, 26 + 2 * BADGE_PX)
+    if max(_match(frame, "home_badge", scale, area)[0] for scale in HOME_SCALES) < BADGE_SCORE:
+        return None
+    return hull if allowed("boat_home", hull) else None
+
+
+# --- closing what is open ------------------------------------------------------------------
+def _panel_x(_: Frame) -> Point:
+    # Only asked while the classifier sees the panel, whose X is one of its anchors.
+    return X_MENU
+
+
+def _cart_x(frame: Frame) -> Point | None:
+    seen = cart_window(frame)
+    return None if seen is None else seen.close
+
+
+def _return_home(frame: Frame) -> Point | None:
+    return RETURN_HOME if result_screen(frame) is not None else None
+
+
+CLOSERS: Mapping[Screen, tuple[str, Finder]] = {
+    Screen.NIGHT_CART: ("x_cart", _cart_x),
+    Screen.NIGHT_MENU: ("x_menu", _panel_x),
+    Screen.NIGHT_UPGRADE_DIALOG: ("x_dialog", upgrade_window),
+    Screen.NIGHT_BOOST_DIALOG: ("x_boost", boost_close),
+    Screen.NIGHT_START_ATTACK: ("x_start", start_window),
+    Screen.NIGHT_ARMY: ("x_army", army_window),
+    Screen.NIGHT_STAR_BONUS: ("bonus_okay", star_bonus_okay),
+    Screen.NIGHT_RESULT: ("return_home", _return_home),
+}
+
+
+class NightTravel:
+    """``home_problem``: "" when the frame is the plain home village, else why not.
+    ``zoom_out``: brings the home village to the view that shows the boat."""
+
+    def __init__(
+        self,
+        hand: NightHand,
+        home_problem: Callable[[Frame], str],
+        zoom_out: Callable[[], str],
+    ) -> None:
+        self.hand = hand
+        self._home_problem = home_problem
+        self._zoom_out = zoom_out
+
+    # -- there -------------------------------------------------------------------------
+    def look_home(self) -> Point | None:
+        """The boat in the plain home village as it stands; no input."""
+        return self.hand.aim(home_boat)
+
+    def go(self) -> None:
+        """Sail to the night village. ``NightEnd`` when that did not work out."""
+        hand = self.hand
+        frame = hand.frame()
+        if hand.screen(frame) in NIGHT_ARRIVAL:
+            return
+        why = self._home_problem(frame)
+        if why:
+            if hand.screen(frame) in OVERLAYS:
+                raise NightEnd(NightStatus.SKIPPED, why)
+            raise NightEnd(NightStatus.UNREADABLE, f"the plain home village is not shown: {why}")
+        if self.look_home() is None:
+            why = self._zoom_out()
+            if why or self.look_home() is None:
+                raise NightEnd(NightStatus.BOAT_NOT_FOUND, why or "no boat at the shore")
+        for timeout in (SECOND_TAP_S, SAIL_S):
+            # Not seen any more: the first tap worked and the picture is changing.
+            hand.press("boat_home", home_boat)
+            _, there = hand.wait_screen(*NIGHT_ARRIVAL, timeout_s=timeout)
+            if there:
+                log.info(format_event("night_arrived"))
+                return
+            if hand.screen(hand.frame()) is not Screen.VILLAGE:
+                _, there = hand.wait_screen(*NIGHT_ARRIVAL, timeout_s=SAIL_S)
+                if there:
+                    log.info(format_event("night_arrived"))
+                    return
+                break
+        hand.lost(hand.frame(), "the boat did not sail to the night village")
+
+    # -- the view ------------------------------------------------------------------------
+    def restore_view(self) -> bool:
+        """Bring the village into a view in which its landmarks are seen. False: not
+        possible, nothing on the map may be tapped."""
+        hand = self.hand
+        for move in range(MAX_MOVES + 1):
+            frame = hand.frame()
+            if hand.screen(frame) is not Screen.NIGHT_VILLAGE:
+                return False
+            if night_view(frame).ok:
+                return True
+            if move == MAX_MOVES:
+                break
+            if move == 0 and self._wheel():
+                pass
+            elif outpost_shown(frame):
+                if hand.tapper.left("to_village") <= 0:
+                    break
+                hand.tapper.swipe("to_village")
+            else:
+                if hand.tapper.left("view_down") <= 0:
+                    break
+                hand.tapper.swipe("view_down")
+            hand.sleep(REST_S)
+        hand.save(hand.frame(), "night_view_lost")
+        log.warning(format_event("night_view_lost"))
+        return False
+
+    def _wheel(self) -> bool:
+        if self.hand.tapper.left("wheel") <= 0:
+            return False
+        try:
+            self.hand.tapper.wheel(WHEEL_OUT)
+        except InputError:
+            return False  # adb has no wheel
+        return True
+
+    # -- back ----------------------------------------------------------------------------
+    def back(self) -> bool:
+        """Close what is open, sail home and prove the home village. False: not there."""
+        hand = self.hand
+        tried: dict[str, int] = {}
+        for _ in range(MAX_STEPS):
+            frame = hand.frame()
+            screen = hand.screen(frame)
+            if screen is Screen.VILLAGE:
+                if hand.wait_screen(Screen.VILLAGE)[1]:
+                    log.info(format_event("night_home"))
+                    return True
+                continue
+            if screen in OVERLAYS:
+                return False
+            if screen in BATTLES:
+                known = (Screen.NIGHT_RESULT, Screen.NIGHT_STAR_BONUS, Screen.NIGHT_VILLAGE)
+                if not hand.wait_screen(*known, timeout_s=BATTLE_S)[1]:
+                    return False
+                continue
+            if screen is Screen.NIGHT_VILLAGE:
+                kind, step = "boat_back", self._sail_home
+            elif screen in CLOSERS:
+                kind, find = CLOSERS[screen]
+                step = lambda kind=kind, find=find, at=screen: self._close(kind, find, at)  # noqa: E731
+            else:
+                if not hand.wait(self._known, PASS_S)[1]:
+                    break
+                continue
+            tried[kind] = tried.get(kind, 0) + 1
+            if tried[kind] > MAX_SAME or hand.tapper.left(kind) <= 0:
+                break
+            step()
+        hand.save(hand.frame(), "night_stuck")
+        log.warning(format_event("night_stuck"))
+        return False
+
+    def _known(self, frame: Frame) -> bool:
+        screen = self.hand.screen(frame)
+        return screen is not Screen.UNKNOWN and screen is not Screen.LOADING
+
+    def _close(self, kind: str, find: Finder, shown: Screen) -> None:
+        self.hand.press(kind, find)
+        self.hand.wait(lambda frame: self.hand.screen(frame) is not shown, CLOSE_S)
+
+    def _sail_home(self) -> None:
+        if not self.restore_view():
+            return
+        hand = self.hand
+        if hand.press("boat_back", find_boat) is None:
+            return
+        # The shore of the night village is gone first, then the home village is there.
+        hand.wait(lambda frame: hand.screen(frame) is Screen.VILLAGE, SAIL_S)
