@@ -89,7 +89,8 @@ BUDGETS: Mapping[str, int] = {
     "zoom": 2 + MAX_ZOOM_TESTS,
     "card": 40,
     "deploy": 70,
-    "spell": 12,
+    # An army holds 11 at most; the rest is for taps without effect.
+    "spell": 16,
     "ability": 8,
     "end_battle": 3,
     "go_home": 3,

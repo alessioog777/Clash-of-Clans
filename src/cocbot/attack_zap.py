@@ -52,6 +52,17 @@ def bolts_needed(hitpoints: float, damage: float, first: float, quakes: int) -> 
     return max(0, ceil(left / damage))
 
 
+def _useful_quakes(hitpoints: float, damage: float, first: float, quakes: int) -> list[int]:
+    """The numbers of earthquakes that save lightning compared with every smaller number;
+    any other only wastes spells, and trying them all takes many seconds."""
+    useful = [0]
+    for count in range(1, quakes + 1 if first else 1):
+        fewest = bolts_needed(hitpoints, damage, first, useful[-1])
+        if bolts_needed(hitpoints, damage, first, count) < fewest:
+            useful.append(count)
+    return useful
+
+
 def plan_zaps(
     targets: Sequence[ZapTarget], *, bolts: int, damage: float, quakes: int = 0, first: float = 0.0
 ) -> list[Zap]:
@@ -67,10 +78,12 @@ def plan_zaps(
     if any(not 0 < target.hitpoints < 1_000_000 for target in targets):
         raise InputError("the hitpoints of a target must be above 0")
     # Per target: left alone (None) or the number of earthquakes it gets.
-    choices = [None, *range(quakes + 1 if first else 1)]
+    choices = [
+        [None, *_useful_quakes(target.hitpoints, damage, first, quakes)] for target in targets
+    ]
     best: tuple[int, int, tuple[int, ...]] | None = None
     chosen: list[tuple[int, int, int]] = []
-    for option in product(choices, repeat=len(targets)):
+    for option in product(*choices):
         picked = [
             (index, count, bolts_needed(targets[index].hitpoints, damage, first, count))
             for index, count in enumerate(option)

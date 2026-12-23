@@ -7,6 +7,7 @@ from cocbot.attack_zap import (
     LIGHTNING,
     Zap,
     ZapTarget,
+    _useful_quakes,
     bolts_needed,
     plan_zaps,
     quake_share,
@@ -60,6 +61,14 @@ def test_one_earthquake_each_makes_room_for_a_third():
     zaps = plan_zaps(targets, bolts=6, damage=560, quakes=3, first=0.29)
     assert zaps == [z for p in (A, B, C) for z in (Zap(EARTHQUAKE, p, 1), Zap(LIGHTNING, p, 2))]
     assert down(zaps, targets, 560, 0.29) == 3
+
+
+def test_earthquakes_that_save_no_lightning_are_not_tried():
+    # 1428 of 1400 hitpoints: 3 bolts of 480; three earthquakes of 25 % make it 2.
+    assert _useful_quakes(1400, 480, 0.25, 20) == [0, 3]
+    targets = [ad(Point(400 + 40 * n, 300)) for n in range(5)]
+    zaps = plan_zaps(targets, bolts=6, damage=480, quakes=20, first=0.25)
+    assert down(zaps, targets, 480, 0.25) == 3
 
 
 def test_nothing_is_dropped_that_leaves_the_building_standing():

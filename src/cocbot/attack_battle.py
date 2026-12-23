@@ -259,8 +259,9 @@ class Battle(ZoomOut):
 
     def _zap(self, aim: Aim) -> None:
         """Spells on the targets of ``aim`` before the first troop. Without a target the
-        spells stay for the steps of the plan, as they do when one cannot be dropped. The
-        clock of the plan still starts with the first troop."""
+        spells stay for the steps of the plan. When one cannot be dropped, the others of its
+        target stay too: that building would not fall. The clock of the plan still starts
+        with the first troop."""
         reference = self._tapper.reference
         spells = {
             slot.unit: slot.count or 1
@@ -277,9 +278,10 @@ class Battle(ZoomOut):
         points = list(dict.fromkeys(zap.point for zap in zaps))
         first = len(self._layout.battle.spells) + 1
         self._tapper.aimed = tuple(points)
-        for zap in zaps:
-            for _ in range(zap.count):
-                if not self._put_one(zap.unit, first + points.index(zap.point), True):
+        for number, point in enumerate(points, start=first):
+            units = [zap.unit for zap in zaps if zap.point == point for _ in range(zap.count)]
+            for unit in units:
+                if not self._put_one(unit, number, True):
                     break
         self._started, self._paused = None, 0.0
 

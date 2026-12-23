@@ -8,6 +8,7 @@ from attack_rig import quick_classifier, shipped_attack_layout
 from test_dragon_balloons import SelectedBalloonSim
 
 from cocbot.attack import Attack, AttackStatus
+from cocbot.attack_battle import Battle
 from cocbot.attack_zap import EARTHQUAKE, LIGHTNING, Zap
 from cocbot.errors import VisionError
 from cocbot.geometry import Point
@@ -57,6 +58,23 @@ def test_the_spells_fall_on_their_targets_before_the_first_troop(config, clock):
     assert result.report.deployed["lightning_spell"] == 6
     assert result.report.deployed["earthquake_spell"] == 3
     assert result.report.deployed["dragon"] == 11 and result.report.deployed["balloon"] == 8
+
+
+def test_when_a_spell_fails_the_others_of_its_target_stay_for_the_plan(config, clock, monkeypatch):
+    real, failed = Battle._put_one, []
+
+    def put(self, unit, number, spell):
+        if unit == EARTHQUAKE and not failed:
+            failed.append(number)
+            return False
+        return real(self, unit, number, spell)
+
+    monkeypatch.setattr(Battle, "_put_one", put)
+    sim = SelectedBalloonSim(clock)
+    aim = [Zap(EARTHQUAKE, A, 2), Zap(LIGHTNING, A, 2), Zap(LIGHTNING, B, 3)]
+    result = attack(config, sim, clock, lambda _f, _s: aim)
+    assert result.status is AttackStatus.DONE and len(failed) == 1
+    assert before_troops(sim) == [("lightning_spell", B)] * 3
 
 
 def test_the_clock_of_the_plan_starts_with_the_first_troop(config, clock):
