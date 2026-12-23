@@ -21,12 +21,15 @@ class RowOut:
     _until: Callable[[str, Callable[[Slot], bool]], bool]
     _target: Callable[[int, bool], tuple[str, int] | None]
     _count: Callable[[str, int], None]
+    _rows_off = False
 
     def _row(self, unit: str, numbers: list[int]) -> int:
         """Put one ``unit`` on each of ``numbers`` without waiting for the count after each,
         then count once: how many went out. The caller puts the rest one by one, with every
         check of ``_put_one`` (it is the one that blocks points). Eleven dragons one by one
         took 13 s (live 23.12.); the plan means one line."""
+        if self._rows_off:
+            return 0
         before = self._card(unit, _usable)
         if before is None or before.state is not CardState.SELECTED or not before.count:
             return 0
@@ -47,11 +50,16 @@ class RowOut:
         left = before.count - sent
         self._until(unit, lambda now: _used(now) if left == 0 else now.count == left)
         slot = self._card(unit, lambda now: _used(now) or _usable(now))
-        if slot is None:
-            return sent
-        went = before.count if _used(slot) else before.count - (slot.count or 0)
-        went = max(0, min(sent, went))
+        if slot is not None and _used(slot):
+            went = sent
+        elif slot is not None and slot.count is not None:
+            went = max(0, min(sent, before.count - slot.count))
+        else:
+            # Not readable: ``_put_one`` looks on, and ends the step when it stays so.
+            went = 0
         self._count(unit, went)
         if went < sent:
+            # Which point refused is not known: from here on one by one, which blocks it.
+            self._rows_off = True
             log.warning(format_event("attack_row_short", unit=unit, sent=sent, went=went))
         return went
