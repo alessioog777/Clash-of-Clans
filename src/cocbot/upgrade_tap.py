@@ -76,6 +76,7 @@ BUTTON_TOLERANCE = 3
 OVERLAYS = frozenset({*DIALOG_SCREENS, Screen.SYSTEM_DIALOG})
 # Why ``_send`` withheld an input that the limiter refused.
 TOO_SOON = "too soon after the last input on it"
+COVERED = "something covers the village"
 # What ``home`` expects to be selected: nothing, a wall, or any building (a wall too).
 NOTHING, WALL, ANY = "nothing", "wall", "any"
 # Whatever is selected or not (a building just placed shows no bar the vision knows).
@@ -182,7 +183,7 @@ class UpgradeTapper:
         if selected == ANY and not shown:
             return "nothing is selected"
         if is_covered(frame, self._collect):
-            return "something covers the village"
+            return COVERED
         return ""
 
     def dialog(self, frame: Frame, price: int, storage: int, resource: str) -> str:
@@ -255,17 +256,19 @@ class UpgradeTapper:
 
     # -- the targets -----------------------------------------------------------------
 
-    def zoom(self, notches: int, *, selected: str = NOTHING) -> Outcome:
+    def zoom(self, notches: int, *, selected: str = NOTHING, covered: bool = False) -> Outcome:
         """Turn the wheel by ``notches`` over the plain village (any zoom) with
-        ``selected`` selected (the builder menu leaves its building selected)."""
+        ``selected`` selected (the builder menu leaves its building selected). With
+        ``covered`` also when a patch looks like a box over the village (COVERED)."""
         if notches not in ZOOM_NOTCHES:
             raise UpgradeError(f"zoom: {notches} notches is not a turn of the zoom-out")
         point = check_point("zoom", ZOOM_POINT)
+        passes = ("", COVERED) if covered else ("",)
         why = self.home(self.shot(), selected=selected, view=False)
-        if why:
+        if why not in passes:
             return Outcome(False, why)
         why = self.home(self.shot(), selected=selected, view=False)
-        if why:
+        if why not in passes:
             return self._withheld("zoom", why)
         return self._send("zoom", f"{notches:+d}", point, Screen.VILLAGE)
 
