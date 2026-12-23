@@ -4,6 +4,8 @@ Run by hand:  python scripts/build_enemy_templates.py --captures captures [--wri
 
 Reads the hand-made labels (``tests/data/enemy/labels.json``: map and buildings of every
 labelled village) and the full frames they belong to (gitignored: they show player names).
+A village with ``only`` has labels of those kinds alone and is left out of all others; a
+building of ``hidden`` stands behind a hero: it is no wrong cell, but no look either.
 It prints how well every village is read with the looks and thresholds of the *other*
 villages only, once with the labelled map and once with the map ``enemy_map`` measures.
 With ``--write`` it writes the two files under ``src/cocbot/assets/enemy``: patches of
@@ -31,6 +33,7 @@ from cocbot.enemy_buildings import (
     cut_patches,
     find_enemy_buildings,
     normalised,
+    reported,
 )
 from cocbot.enemy_map import SCENERY_FILE, EnemyMap, load_scenery, measure_enemy_map, scenery_points
 
@@ -50,10 +53,11 @@ SAME_LOOK = 0.93
 @dataclass(frozen=True)
 class Village:
     name: str
-    town_hall: int
     frame: np.ndarray
     map: EnemyMap
     buildings: dict[str, np.ndarray]
+    only: tuple[str, ...]  # the kinds that are labelled
+    hidden: tuple[tuple[float, float], ...]
 
 
 @dataclass(frozen=True)
@@ -72,7 +76,9 @@ def load_villages(labels: Path, captures: Path) -> list[Village]:
             raise SystemExit(f"cannot read {captures / entry['file']}")
         buildings = {kind: np.array(at, float) for kind, at in entry["buildings"].items()}
         enemy_map = EnemyMap(*entry["map"])
-        villages.append(Village(entry["village"], entry["town_hall"], frame, enemy_map, buildings))
+        only = tuple(entry.get("only", KINDS))
+        hidden = tuple((tx, ty) for tx, ty in entry.get("hidden", ()))
+        villages.append(Village(entry["village"], frame, enemy_map, buildings, only, hidden))
     return villages
 
 
@@ -85,7 +91,8 @@ def collect_looks(villages: list[Village]) -> dict[str, list[Look]]:
         for village in villages:
             if kind not in village.buildings:
                 continue
-            patches = cut_patches(pictures[village.name], kind, village.buildings[kind])
+            seen = [at for at in village.buildings[kind] if tuple(at) not in village.hidden]
+            patches = cut_patches(pictures[village.name], kind, np.array(seen))
             for patch, pattern in zip(patches, normalised(patches, kind), strict=True):
                 alike = {name for name, _, other in kept if other @ pattern > SAME_LOOK}
                 if village.name not in alike and len(alike) < 2:
@@ -94,9 +101,13 @@ def collect_looks(villages: list[Village]) -> dict[str, list[Look]]:
         at = cells(kind)
         wrong: list[dict[str, float]] = [{} for _ in kept]
         for village in villages:
+            if reported(kind) not in village.only:
+                continue
             free = np.ones(len(at), bool)
-            for own in village.buildings.get(kind, []):
-                free &= np.abs(at - own).max(axis=1) > 1.6
+            for other, spots in village.buildings.items():
+                if reported(other) == reported(kind):
+                    for own in spots:
+                        free &= np.abs(at - own).max(axis=1) > 1.6
             patches = cut_patches(pictures[village.name], kind, at[free])
             best = (normalised(patches, kind) @ patterns.T).max(axis=0)
             for scores, score in zip(wrong, best, strict=True):
@@ -149,9 +160,15 @@ def measure(villages, looks, maps, margin: float, floor: float) -> Tally:
         if village.name not in maps:
             continue
         templates, _ = templates_of(looks, margin, floor, leave_out=village.name)
-        left = {(kind, *map(float, tile)) for kind, at in village.buildings.items() for tile in at}
+        left = {
+            (reported(kind), *map(float, tile))
+            for kind, at in village.buildings.items()
+            for tile in at
+        }
         tally.there.update(kind for kind, _, _ in left)
         for hit in find_enemy_buildings(village.frame, maps[village.name], templates):
+            if hit.kind not in village.only:
+                continue
             key = (hit.kind, hit.tx, hit.ty)
             if key in left:
                 left.remove(key)
@@ -169,7 +186,12 @@ def show(title: str, tally: Tally) -> None:
         f"{title}: {right} of {there} found ({right / max(there, 1):.1%}), "
         f"{len(tally.wrong)} wrong {tally.wrong}"
     )
-    print("   " + ", ".join(f"{k} {tally.right[k]}/{tally.there[k]}" for k in KINDS))
+    print(
+        "   "
+        + ", ".join(
+            f"{k} {tally.right[k]}/{tally.there[k]}" for k, rule in KINDS.items() if not rule.of
+        )
+    )
 
 
 def main(argv: list[str] | None = None) -> int:

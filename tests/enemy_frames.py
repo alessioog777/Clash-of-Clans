@@ -21,7 +21,7 @@ ENEMY_DATA = frames.DATA_DIR / "enemy"
 SCENERY_AT = Region(900, 140, 300, 370)
 GRASS = (62, 158, 142)
 PLAIN = EnemyMap(1.0, 600, 29)
-CROP_VILLAGES = ("v01", "v02", "v07", "v10")
+CROP_VILLAGES = ("v01", "v02", "v07", "v10", "v29", "v67", "v74", "v77")
 
 
 def crop(name: str) -> Frame:
