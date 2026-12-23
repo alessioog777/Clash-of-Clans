@@ -47,6 +47,16 @@ def test_a_spare_earthquake_goes_to_the_next_air_defense(logs):
     assert sum(z.count for z in zaps) == 9 and "spare=earthquake_spell*1@850:360" in logs.text
 
 
+def test_with_every_air_defense_taken_a_spare_earthquake_hits_another_defense():
+    # Live 23.12.: only two air defenses were recognised, both taken.
+    seen, inferno = [NEAR, FAR], Point(640, 400)
+    zaps = make_aim(
+        replace(USE, earthquake_percent=25.0, air_defense_hitpoints=1650),
+        lambda _f: Seen(seen, MIDDLE, [inferno, FURTHER]),
+    )(FRAME, ARMY)
+    assert zaps[-1] == Zap(EARTHQUAKE, inferno, 1) and len({z.point for z in zaps}) == 3
+
+
 def test_spare_spells_stay_for_the_plan_when_no_air_defense_is_left(logs):
     zaps = make_aim(USE, lambda _f: Seen([NEAR, FAR], MIDDLE))(FRAME, ARMY)
     assert {zap.unit for zap in zaps} == {LIGHTNING} and "spare=-" in logs.text
