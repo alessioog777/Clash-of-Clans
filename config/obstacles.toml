@@ -1,0 +1,26 @@
+# Removing obstacles (bushes, mushrooms, trunks, logs, trees) from the village:
+# `cocbot obstacles` and `cocbot run` (src/cocbot/obstacles_run.py). An [obstacles] table
+# in config/local.toml is merged over this one key by key. Only "Remove" for gold or
+# elixir is ever tapped: never gems, never dark elixir, never the blue "Move" (Shovel).
+[obstacles]
+# Off by default: `cocbot run` removes nothing until this is true.
+enabled = false
+# Tap an obstacle, read its bar, save a crop of it (captures/unknown), log
+# "obstacles_would_remove", deselect - "Remove" is never tapped.
+dry_run = true
+# Obstacles per call, one after the other, each with the same single builder.
+max_per_call = 3
+# Obstacles in any 24 hours, kept across runs (logs/obstacles.json).
+max_per_day = 30
+# The highest price of one obstacle (gold or elixir).
+max_price = 10000
+# At least this long between two calls (seconds), and after a failed one.
+interval_s = 1800
+backoff_s = 3600
+# Free builders the village must show before an obstacle is touched.
+min_free_builders = 1
+# Gold and elixir that stay in the storages.
+reserve_gold = 0
+reserve_elixir = 0
+# How long the call waits for the builder to come back before the next obstacle (seconds).
+verify_s = 90

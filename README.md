@@ -494,6 +494,38 @@ Log events: `research_call`, `research_wait`, `lab_tap`, `lab_swipe`, `lab_would
 `research_next_screen`, `research_dialog_refused`, `research_would_confirm`,
 `research_confirmed`, `research_counter`, `research_paid`, `research_end`, `research_interrupted`, `research_stopped`.
 
+## Obstacles (`cocbot obstacles`, off by default)
+
+Removes bushes, mushrooms, trunks, logs and trees of the village, for gold or elixir only:
+never gems, never dark elixir, never the blue "Move" (it spends a Shovel). In `cocbot run`
+it is on when `[obstacles] enabled` (`config/obstacles.toml`, overridable in
+`config/local.toml`; off and `dry_run = true` as committed). It runs outside everything
+else, only in a tick in which nothing else sent input, with a free builder, at most
+`max_per_call` obstacles every `interval_s` and `max_per_day` in 24 hours.
+
+- Finding: templates of seven shapes in two looks (plain, snow) at the scale of the view
+  (`obstacles_vision`). Obstacles under the bar and banner of a selection or outside the
+  safe region are counted (`blocked` in `obstacles_found`) but not tapped yet.
+- The bar must show, on two looks in a row and once more right before the tap: one beige
+  "Remove", no other button but "Move", the coin or the drop, no gem, a white price read
+  at or below `max_price` and below the storage minus its reserve, and a title known for the
+  shape. So far "Bush" and "Mushroom" are known: trunks, logs and trees are looked at once
+  a day and kind (the crop of their bar goes to `captures/unknown/`) and left alone until
+  their title is cut into `assets/templates/obstacles/` and entered in `obstacles_bar`.
+- Afterwards the bar must be gone and the storage lower by exactly the price; then the call
+  waits up to `verify_s` for the builder. Anything else is `unverified` and ends the
+  routine for the run, as do fewer gems or a selection that stays.
+- `logs/obstacles.json` keeps the removals of the last day and the points that turned out
+  to be something else (unreadable: the daily limit counts as reached for 24 hours).
+
+`cocbot obstacles` makes one call whatever `enabled` says and obeys `dry_run` (bars are read
+and deselected, "Remove" is never tapped); `--dry-run` sends nothing; `--read` prints the
+obstacles and the bar on saved frames. Log events: `obstacles_wait`, `obstacles_call`,
+`obstacles_found`, `obstacles_tap`, `obstacles_tap_withheld`, `obstacles_bar`,
+`obstacles_would_remove`, `obstacles_removed`, `obstacles_rejected`, `obstacles_deselect`,
+`obstacles_end`, `obstacles_backoff`, `obstacles_interrupted`, `obstacles_tidied`,
+`obstacles_stopped`.
+
 ## Setup
 
 Requirements: Windows, Python 3.12+ and either Google Play Games on PC (window backend) or
@@ -545,6 +577,7 @@ cocbot upgrade [--dry-run] [--wall NAME] [--resource R] [--read IMAGE] # one wal
 cocbot items [--dry-run] [--before-attack] [--look] [--read IMAGE]  # magic items and treats by [items]
 cocbot army --select [--dry-run] | --read [--image PATH]  # Use of the cookbook recipe (config/army.toml)
 cocbot research [--dry-run] [--read IMAGE...]  # one lab research call (see config/research.toml)
+cocbot obstacles [--dry-run] [--limit N] [--read IMAGE...]  # remove bushes and mushrooms by [obstacles]
 cocbot capture --interval S --count N [--label L] [--out DIR]   # save N frames, S seconds apart
 ```
 
