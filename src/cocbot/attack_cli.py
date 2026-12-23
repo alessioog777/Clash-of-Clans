@@ -87,7 +87,7 @@ def cmd_attack(
         bar_dump=bar_dump_for(config.capture.dir),
         aim=aim_for(config.zap, config.capture.dir),
     )
-    result = attack.run(args.max_next, choice(device, args.max_next))
+    result = attack.run(args.max_next, choice(device))
     aborted = result.status is AttackStatus.ABORTED
     deployed = sum(result.report.deployed.values())
     lines = [

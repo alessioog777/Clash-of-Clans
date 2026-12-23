@@ -15,6 +15,8 @@ from cocbot.handlers import DryRunDevice
 from cocbot.loot import Loot
 from cocbot.opponent import TURNS, Choice, choice_for, zoomed_out_view
 from cocbot.opponent_config import OpponentConfig, parse_opponent
+from cocbot.state import Screen
+from cocbot.vision import Classification
 
 GOOD, MIDDLE, BAD = Strength.GOOD, Strength.MIDDLE, Strength.BAD
 USE = OpponentConfig("use", good_first=2, rich_loot=0)
@@ -39,7 +41,7 @@ def judgement(strength: Strength) -> Judgement:
     return Judgement(strength, None, None, 0)
 
 
-def choice(cfg, *strengths, villages=5):
+def choice(cfg, *strengths):
     """A choice that sees villages of these strengths (None: not judged)."""
     left = iter(strengths)
 
@@ -47,11 +49,11 @@ def choice(cfg, *strengths, villages=5):
         strength = next(left)
         return None if strength is None else judgement(strength)
 
-    return Choice(cfg, MIN_LOOT, villages, lambda: frames.texture(), judge)
+    return Choice(cfg, MIN_LOOT, lambda: frames.texture(), judge)
 
 
-def answers(cfg, *strengths, villages=5, loot=RICH):
-    decide = choice(cfg, *strengths, villages=villages)
+def answers(cfg, *strengths, loot=RICH):
+    decide = choice(cfg, *strengths)
     return [decide(loot) for _ in strengths]
 
 
@@ -61,7 +63,9 @@ def test_a_good_village_is_taken_at_once_and_a_middle_one_only_later():
 
 
 def test_a_bad_village_is_only_the_last_resort():
-    assert answers(USE, BAD, BAD, BAD, BAD, BAD) == [False, False, False, False, True]
+    decide = choice(USE, BAD, BAD, BAD, BAD)
+    assert [decide(RICH) for _ in range(4)] == [False] * 4
+    assert decide.last_resort(RICH) is True and decide.last_resort(POOR) is False
 
 
 def test_a_village_that_was_not_judged_counts_as_middle():
@@ -78,7 +82,7 @@ def test_a_very_rich_middle_village_is_taken_at_once_but_no_bad_one():
 def test_too_little_loot_is_skipped_without_a_look_and_counts_as_seen():
     decide = choice(USE, MIDDLE)
     assert [decide(POOR), decide(POOR), decide(RICH)] == [False, False, True]
-    assert answers(USE, GOOD, villages=1, loot=POOR) == [False]
+    assert answers(USE, GOOD, loot=POOR) == [False]
 
 
 def test_shadow_only_logs(logs):
@@ -122,6 +126,10 @@ def test_a_failed_look_is_no_look_but_a_locked_session_is_passed_on(sim, clock, 
 def attack_with(config, sim, clock, monkeypatch, *strengths):
     left = iter(strengths)
     monkeypatch.setattr(opponent, "enemy_judge", lambda: lambda _frame: judgement(next(left)))
+    return search(config, sim, clock)
+
+
+def search(config, sim, clock):
     config = replace(config, opponent=USE, attack=replace(config.attack, min_loot=0))
     make = choice_for(config, shipped_attack_layout(), quick_classifier(), sim.sleep, clock)
     attack = Attack(
@@ -134,7 +142,7 @@ def attack_with(config, sim, clock, monkeypatch, *strengths):
         clock=clock,
         read_bar=sim.read_bar,
     )
-    return attack.run(2, make(sim, 2))
+    return attack.run(2, make(sim))
 
 
 def test_the_routine_skips_a_bad_village_and_attacks_the_good_one(config, sim, clock, monkeypatch):
@@ -149,11 +157,63 @@ def test_the_routine_skips_a_bad_village_and_attacks_the_good_one(config, sim, c
     assert sim.bad == []
 
 
+def test_the_last_village_is_taken_even_when_a_next_was_swallowed(config, sim, clock, monkeypatch):
+    sim.ignore.append("next")
+    result = attack_with(config, sim, clock, monkeypatch, BAD, BAD, BAD)
+    assert result.status is AttackStatus.DONE and sim.deployed and sim.bad == []
+    assert sim.pressed.count("next") == 2  # one of them swallowed
+
+
+def test_a_look_that_takes_too_long_ends_in_an_attack_not_in_a_lost_search(
+    config, sim, clock, monkeypatch
+):
+    monkeypatch.setattr(
+        opponent,
+        "enemy_judge",
+        lambda: lambda _frame: clock.sleep(config.scout.next_deadline_s + 1) or judgement(BAD),
+    )
+    result = search(config, sim, clock)
+    assert result.status is AttackStatus.DONE and sim.deployed and sim.bad == []
+    assert "next" not in sim.pressed
+
+
+def test_a_locked_session_ends_the_search_as_what_it_is(config, sim, clock, monkeypatch):
+    def locked(_frame):
+        raise SessionLocked("locked")
+
+    monkeypatch.setattr(opponent, "enemy_judge", lambda: locked)
+    with pytest.raises(SessionLocked):
+        search(config, sim, clock)
+
+
+def test_a_view_that_leaves_the_village_is_no_look(sim, clock):
+    """The screen changes after the wheel was turned."""
+    shots = [Screen.SCOUT, Screen.BATTLE, Screen.BATTLE, Screen.BATTLE]
+
+    class Seen:
+        def classify(self, _frame):
+            return Classification(shots.pop(0), 1.0, ())
+
+    class Wheel:
+        size = frames.SIZE
+        turned = 0
+
+        def screenshot(self):
+            return frames.texture()
+
+        def wheel(self, _point, _notches):
+            self.turned += 1
+
+    device = Wheel()
+    view = zoomed_out_view(device, Seen(), shipped_attack_layout(), clock.sleep, clock)
+    assert view() is None and device.turned == len(TURNS)
+
+
 def test_off_is_the_loot_rule_and_loads_no_pictures(config, sim, clock, monkeypatch):
     monkeypatch.setattr(opponent, "enemy_judge", lambda: pytest.fail("loaded"))
     assert config.opponent.mode == "off"
     make = choice_for(config, shipped_attack_layout(), quick_classifier(), sim.sleep, clock)
-    decide = make(sim, None)
+    decide = make(sim)
     least = config.attack.min_loot
     assert decide(Loot(least, 0, 0)) is True and decide(Loot(least - 1, 0, 0)) is False
     assert sim.wheels == []
