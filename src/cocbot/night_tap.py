@@ -83,11 +83,13 @@ KINDS: Mapping[str, NightKind] = {
     "boost_go": NightKind(Region(500, 447, 205, 86), 1),
     "bonus_okay": NightKind(Region(520, 550, 160, 47), 4),
     # -- the panel --
-    "build": NightKind(Region(1075, 630, 105, 105), 14, HUD_FORBIDDEN),
-    "tab_builders": NightKind(Region(815, 670, 180, 75), 10),
-    "tab_lab": NightKind(Region(1010, 670, 180, 75), 10),
-    "row": NightKind(Region(815, 60, 220, 590), 14),
+    "build": NightKind(Region(1075, 630, 105, 105), 24, HUD_FORBIDDEN),
+    "tab_builders": NightKind(Region(815, 670, 180, 75), 24),
+    "tab_lab": NightKind(Region(1010, 670, 180, 75), 24),
+    "row": NightKind(Region(815, 60, 220, 590), 20),
     "buy": NightKind(Region(505, 570, 200, 85), 9, spends=True),
+    # "Not now" of the window "Notifications", which may come up after an upgrade began.
+    "not_now": NightKind(Region(411, 485, 130, 38), 6),
     # -- the battle --
     "battle": NightKind(Region(20, 632, 108, 103), 8, HUD_FORBIDDEN),
     "find_now": NightKind(Region(790, 450, 238, 78), 8),
@@ -96,8 +98,8 @@ KINDS: Mapping[str, NightKind] = {
     "return_home": NightKind(Region(520, 612, 160, 43), 8),
     # -- the red X of each window --
     "x_cart": _x(X_CART),
-    "x_menu": _x(X_MENU, 16),
-    "x_dialog": _x(X_DIALOG, 16),
+    "x_menu": _x(X_MENU, 30),
+    "x_dialog": _x(X_DIALOG, 24),
     "x_start": _x(X_START),
     "x_army": _x(X_ARMY),
     "x_boost": _x(X_BOOST),
@@ -107,8 +109,8 @@ SWIPES: Mapping[str, tuple[Point, Point, int]] = {
     "to_outpost": (Point(300, 220), Point(900, 560), 2),
     "to_village": (Point(900, 560), Point(300, 220), 6),
     "view_down": (Point(600, 250), Point(600, 520), 6),
-    "list_down": (Point(925, 560), Point(925, 230), 40),
-    "list_up": (Point(925, 230), Point(925, 560), 40),
+    "list_down": (Point(925, 560), Point(925, 230), 120),
+    "list_up": (Point(925, 230), Point(925, 560), 120),
 }
 WHEEL_AT = Point(600, 360)
 WHEEL_BUDGET = 8

@@ -111,6 +111,11 @@ class NightHand:
                 return
         self.lost(self.frame(), f"{kind}: the window did not close")
 
+    def not_now(self, frame: Frame) -> Point | None:
+        """The "Not now" of the window "Notifications" (never "Yes": a setting)."""
+        seen = self.classifier.classify(frame)
+        return seen.tap if seen.screen is Screen.NOTIFICATION_POPUP else None
+
     def note(self, text: str) -> None:
         """Something wanted that was left, and why."""
         if text not in self.result.notes:

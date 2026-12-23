@@ -17,12 +17,13 @@ from frames import SIZE, data, put
 from obstacles_game import CLASSIFIER, Memo
 
 from cocbot import night_bubbles as bubbles_module
-from cocbot import night_collect, night_travel
+from cocbot import night_collect, night_menu, night_travel, night_upgrade
 from cocbot.errors import InputError
 from cocbot.geometry import Frame, Point, Region
 from cocbot.night_bubbles import NightBubble, night_bubbles
 from cocbot.night_config import NightConfig
 from cocbot.night_hand import NightHand
+from cocbot.night_rows import NightDialog, night_panel, read_night_dialog, read_night_page
 from cocbot.night_state import NightLog
 from cocbot.night_tap import KINDS, SWIPES, NightTapper
 from cocbot.night_travel import NightTravel
@@ -108,6 +109,20 @@ class NightGame:
     fault: str = ""
     # The bonus window waits on arrival.
     bonus: bool = False
+    # The panel: its lists as pages, the shown one, and the rows (page, top) whose red
+    # price is drawn white.
+    pages: dict[str, list[str]] = field(
+        default_factory=lambda: {
+            "builders": ["menu_1.png", "menu_2.png", "menu_3.png", "menu_4.png"],
+            "lab": ["menu_lab.png"],
+        }
+    )
+    white: set[tuple[str, int]] = field(default_factory=set)
+    tab: str = "builders"
+    page: int = 0
+    # The window behind a row says this; None: the picture of the star laboratory's.
+    offer: NightDialog | None = None
+    bought: list[str] = field(default_factory=list)
     clock: FakeClock = field(default_factory=FakeClock)
     actions: list[tuple] = field(default_factory=list)
     on_tap: Callable[["NightGame", Point], bool] | None = None
@@ -133,6 +148,8 @@ class NightGame:
             return np.full((SIZE.height, SIZE.width, 3), 90, np.uint8)
         if self.place == "night":
             return self.map()
+        if self.place == "menu":
+            return self.panel()
         return night(WINDOWS[self.place]).copy()
 
     def map(self) -> Frame:
@@ -142,6 +159,49 @@ class NightGame:
                 x, y = bubble.at.x, bubble.at.y
                 frame[y - 22 : y + 26, x - 24 : x + 24] = (90, 110, 70)
         return frame
+
+    def panel(self) -> Frame:
+        name = self.pages[self.tab][self.page]
+        frame = night(name).copy()
+        for page, top in self.white:
+            if page == name:
+                price = frame[top + 27 : top + 52, 1040:1168]
+                red = (price[:, :, 2] > 100) & (price[:, :, 2] > price[:, :, 1] * 1.6)
+                price[red] = price[red][:, 2:3]
+        return frame
+
+    def tap_panel(self, point: Point) -> None:
+        if inside(point, KINDS["x_menu"].band):
+            self.place = "night"
+        elif inside(point, KINDS["tab_builders"].band):
+            self.tab, self.page = "builders", 0
+        elif inside(point, KINDS["tab_lab"].band):
+            self.tab, self.page = "lab", 0
+        else:
+            rows = [r for r in PAGE(self.panel()) if close_to(point, r.tap, 28)]
+            assert len(rows) == 1 and inside(point, KINDS["row"].band), point
+            row = rows[0]
+            assert not (row.new or row.busy or row.locked), f"tapped the row {row}"
+            assert row.resource != "gem", "tapped a row that costs gems"
+            self.place = "strange" if self.fault == "strange_window" else "dialog"
+
+    def pay(self) -> None:
+        said = self.offer or read_night_dialog(night("dialog.png"))[0]
+        self.bought.append(said.name)
+        self.place = "night"
+        if self.fault == "no_effect":
+            return
+        self.view = "clock_moved.jpg"  # the game jumps to the building
+        if said.resource == "gold":
+            self.gold -= said.price
+        else:
+            self.elixir -= said.price
+        if self.tab == "lab":
+            self.lab = (0, 1)
+        elif said.name != "wall":
+            self.builders = (self.builders[0] - 1, self.builders[1])
+        if said.name == "star_laboratory":
+            self.pages["builders"][0] = "menu_busy.png"
 
     def has(self, kind: str) -> bool:
         return self.outpost_bubble if self.view == "outpost.jpg" else kind in self.bubbles
@@ -161,6 +221,10 @@ class NightGame:
     def swipe(self, start: Point, end: Point, duration_ms: int = 300) -> None:
         self.actions.append(("swipe", start, end))
         name = self.swipes[-1]
+        if self.place == "menu":
+            step = {"list_down": 1, "list_up": -1}[name]
+            self.page = min(max(self.page + step, 0), len(self.pages[self.tab]) - 1)
+            return
         if name == "to_outpost":
             self.view = "outpost.jpg"
         elif name in ("to_village", "view_down") and self.fault != "no_view":
@@ -183,6 +247,10 @@ class NightGame:
                 self.place = "bonus" if self.bonus else "night"
         elif self.place == "night":
             self.tap_map(point)
+        elif self.place == "menu":
+            self.tap_panel(point)
+        elif self.place == "dialog" and inside(point, KINDS["buy"].band):
+            self.pay()
         elif self.place == "clock":
             assert inside(point, KINDS["free_boost"].band)
             self.place = "boost"
@@ -195,6 +263,9 @@ class NightGame:
 
     def tap_map(self, point: Point) -> None:
         frame = night(self.view)
+        if inside(point, KINDS["build"].band):
+            self.place, self.page = "menu", 0
+            return
         for bubble in shown_bubbles(self.view):
             if self.has(bubble.kind) and close_to(point, bubble.at, 8):
                 if bubble.kind == "clock":
@@ -211,6 +282,9 @@ class NightGame:
             raise AssertionError(f"tapped the map at {point}")
 
 
+PAGE = Memo(read_night_page)
+PANEL = Memo(night_panel)
+DIALOG = Memo(read_night_dialog)
 FAST_BUBBLES = Memo(night_bubbles)
 FAST_VIEW = Memo(night_view)
 
@@ -222,6 +296,21 @@ def patch_counters(monkeypatch, game: NightGame) -> None:
     monkeypatch.setattr(bubbles_module, "night_view", FAST_VIEW)
     monkeypatch.setattr(night_travel, "night_view", FAST_VIEW)
     monkeypatch.setattr(night_collect, "night_resources", lambda frame: game.resources())
+    monkeypatch.setattr(
+        night_upgrade, "night_resources", lambda frame, panel_open=False: game.resources()
+    )
+    monkeypatch.setattr(
+        night_upgrade, "builders_free", lambda frame, panel_open=False: game.builders
+    )
+    monkeypatch.setattr(night_upgrade, "lab_free", lambda frame, panel_open=False: game.lab)
+    monkeypatch.setattr(
+        night_upgrade,
+        "read_night_dialog",
+        lambda frame: (game.offer, "") if game.offer and game.place == "dialog" else DIALOG(frame),
+    )
+    monkeypatch.setattr(night_upgrade, "night_panel", PANEL)
+    monkeypatch.setattr(night_menu, "night_panel", PANEL)
+    monkeypatch.setattr(night_menu, "read_night_page", PAGE)
     monkeypatch.setattr(night_collect, "builders_free", lambda frame: game.builders)
     monkeypatch.setattr(night_collect, "lab_free", lambda frame: game.lab)
 

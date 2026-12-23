@@ -223,7 +223,7 @@ class NightTravel:
                     log.info(format_event("night_home"))
                     return True
                 continue
-            if screen in OVERLAYS:
+            if screen in OVERLAYS and screen is not Screen.NOTIFICATION_POPUP:
                 return False
             if screen in BATTLES:
                 known = (Screen.NIGHT_RESULT, Screen.NIGHT_STAR_BONUS, Screen.NIGHT_VILLAGE)
@@ -232,6 +232,9 @@ class NightTravel:
                 continue
             if screen is Screen.NIGHT_VILLAGE:
                 kind, step = "boat_back", self._sail_home
+            elif screen is Screen.NOTIFICATION_POPUP:
+                kind = "not_now"
+                step = lambda at=screen: self._close("not_now", hand.not_now, at)  # noqa: E731
             elif screen in CLOSERS:
                 kind, find = CLOSERS[screen]
                 step = lambda kind=kind, find=find, at=screen: self._close(kind, find, at)  # noqa: E731
