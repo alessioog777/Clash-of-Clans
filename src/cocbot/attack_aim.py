@@ -16,7 +16,15 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from cocbot.attack_battle import Aim
-from cocbot.attack_zap import EARTHQUAKE, LIGHTNING, MAX_TARGETS, Zap, ZapTarget, plan_zaps
+from cocbot.attack_zap import (
+    EARTHQUAKE,
+    LIGHTNING,
+    MAX_TARGETS,
+    Zap,
+    ZapTarget,
+    plan_zaps,
+    spare_zaps,
+)
 from cocbot.geometry import Frame, Point
 from cocbot.supervisor import format_event
 from cocbot.zap_config import ZapConfig
@@ -40,6 +48,10 @@ class Seen:
 Finder = Callable[[Frame], Seen | None]
 
 
+def _text(zaps: Sequence[Zap]) -> str:
+    return ",".join(f"{z.unit}*{z.count}@{z.point.x}:{z.point.y}" for z in zaps) or "-"
+
+
 def make_aim(cfg: ZapConfig, find: Finder, then: Aim | None = None) -> Aim | None:
     """``then`` (it saves the frame, say) sees every village, whatever the mode; its
     targets are not used. None when there is nothing to do."""
@@ -61,22 +73,26 @@ def make_aim(cfg: ZapConfig, find: Finder, then: Aim | None = None) -> Aim | Non
                 p.y,
             ),
         )
+        points = near[:MAX_TARGETS]
+        bolts, quakes = spells.get(LIGHTNING, 0), spells.get(EARTHQUAKE, 0)
         zaps = plan_zaps(
-            [ZapTarget(point, cfg.air_defense_hitpoints) for point in near[:MAX_TARGETS]],
-            bolts=spells.get(LIGHTNING, 0),
+            [ZapTarget(point, cfg.air_defense_hitpoints) for point in points],
+            bolts=bolts,
             damage=cfg.lightning_damage,
-            quakes=spells.get(EARTHQUAKE, 0),
+            quakes=quakes,
             first=cfg.earthquake_percent / 100,
         )
+        spare = spare_zaps(points, zaps, bolts=bolts, quakes=quakes)
         log.info(
             format_event(
                 "attack_aim",
                 mode=cfg.mode,
                 air_defenses=len(near),
                 taken=len({zap.point for zap in zaps}),
-                zaps=",".join(f"{z.unit}*{z.count}@{z.point.x}:{z.point.y}" for z in zaps) or "-",
+                zaps=_text(zaps),
+                spare=_text(spare),
             )
         )
-        return zaps if cfg.mode == "use" else []
+        return [*zaps, *spare] if cfg.mode == "use" else []
 
     return aim
