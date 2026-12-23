@@ -16,8 +16,9 @@ from cocbot.device import Device
 from cocbot.enemy_aim import aim_for
 from cocbot.errors import InputError, VisionError
 from cocbot.handlers import DryRunDevice
-from cocbot.loot import Loot, format_loot
-from cocbot.scout import Decision, ScoutedEnemy
+from cocbot.loot import format_loot
+from cocbot.opponent import choice_for
+from cocbot.scout import ScoutedEnemy
 from cocbot.scout_cli import scout_layout
 from cocbot.vision import TEMPLATES_DIR, ScreenClassifier
 from cocbot.zoom_dump import bar_dump_for, speed_dump_for, zoom_dump_for
@@ -46,16 +47,6 @@ def add_parsers(commands: argparse._SubParsersAction) -> None:
     )
 
 
-def loot_rule(min_loot: int) -> Decision:
-    """The built-in decision: attack when gold plus elixir is at least ``min_loot``. A
-    value that was not read counts as 0."""
-
-    def decide(loot: Loot) -> bool:
-        return (loot.gold or 0) + (loot.elixir or 0) >= min_loot
-
-    return decide
-
-
 def cmd_attack(
     args: argparse.Namespace,
     config: Config,
@@ -76,6 +67,8 @@ def cmd_attack(
     if args.dry_run:
         device = DryRunDevice(device)
 
+    choice = choice_for(config, layout, classifier, sleep, clock)
+
     def show(enemy: ScoutedEnemy) -> None:
         verdict = "attack" if enemy.accepted else "skip"
         print(f"enemy {enemy.number}: {format_loot(enemy.loot)} -> {verdict}", flush=True)
@@ -94,7 +87,7 @@ def cmd_attack(
         bar_dump=bar_dump_for(config.capture.dir),
         aim=aim_for(config.zap, config.capture.dir),
     )
-    result = attack.run(args.max_next, loot_rule(config.attack.min_loot))
+    result = attack.run(args.max_next, choice(device))
     aborted = result.status is AttackStatus.ABORTED
     deployed = sum(result.report.deployed.values())
     lines = [

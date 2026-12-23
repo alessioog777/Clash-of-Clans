@@ -11,10 +11,10 @@ from conftest import ATTACK_TOML, DEFAULT_TOML, SCOUT_TOML, SCREENS_TOML, VILLAG
 from fakes import FakeClock, FakeWindow, FakeWindowApi
 
 from cocbot import cli
-from cocbot.attack_cli import loot_rule
 from cocbot.geometry import Frame, Point
 from cocbot.lock import InputLock
 from cocbot.loot import Loot
+from cocbot.opponent import enough_loot
 from cocbot.state import Screen
 from cocbot.vision import ScreenClassifier
 
@@ -135,7 +135,7 @@ def test_the_parser_refuses_an_edge_it_does_not_know(edge, capsys):
     ],
 )
 def test_the_built_in_rule_counts_gold_and_elixir_and_nothing_for_an_unread_value(loot, accepted):
-    assert loot_rule(300000)(loot) is accepted
+    assert enough_loot(loot, 300000) is accepted
 
 
 def test_attack_attacks_the_first_village_with_enough_loot_and_returns_home(

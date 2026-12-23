@@ -305,9 +305,9 @@ def make_farm(
 ) -> Callable[[Handler], Handler]:
     """For ``build_registry``: wraps the village handler into a ``Farm``. Every layout file
     of an attack is loaded and checked here, before the run starts."""
-    from cocbot.attack_cli import loot_rule
     from cocbot.attack_layout import load_attack_layout
     from cocbot.enemy_aim import aim_for
+    from cocbot.opponent import choice_for
     from cocbot.scout_layout import load_scout_layout
     from cocbot.vision import TEMPLATES_DIR
     from cocbot.zoom_dump import bar_dump_for, speed_dump_for, zoom_dump_for
@@ -317,7 +317,7 @@ def make_farm(
     layout = load_attack_layout(config, templates)
     scout = load_scout_layout(config.scout.layout_file, templates, config.size)
     assert scout is not None  # load_attack_layout has refused a layout of another size
-    decide = loot_rule(config.attack.min_loot)
+    choice = choice_for(config, layout, classifier, sleep, clock)
     zoom_dump = zoom_dump_for(config.logging.dir)
     speed_dump = speed_dump_for(config.logging.dir)
     bar_dump = bar_dump_for(config.capture.dir)
@@ -338,7 +338,7 @@ def make_farm(
             bar_dump=bar_dump,
             aim=aim,
         )
-        return attack.run(None, decide)
+        return attack.run(None, choice(device))
 
     def wrap(village: Handler) -> Handler:
         farm = Farm(
