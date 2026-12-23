@@ -24,6 +24,7 @@ import pytest
 from test_upgrade_menu_flow import captures, flow
 from test_upgrade_menu_walls_first import chooser, entries, row_of, village, walls_config
 
+from cocbot import upgrade_menu_row_run as row_run
 from cocbot.state import Screen
 from cocbot.upgrade_menu_vision import RowKind, read_page
 from cocbot.upgrade_menu_wall import read_wall_bar
@@ -241,3 +242,36 @@ def test_a_bar_that_is_right_only_at_the_deadline_gets_its_second_look():
         UpgradeStatus.ABORTED,
         "wall bar: gone",
     )
+
+
+@pytest.mark.parametrize(
+    ("totals", "expected"),
+    [
+        # Readable for the first time at the deadline (the fifth look).
+        ([None] * 4 + [500, 500], (500, "")),
+        ([None] * 4 + [500, 700, 700], (None, "row bar: the total changed")),
+        ([None] * 4 + [500, None, 500, 500], (None, "row bar: unread")),
+    ],
+)
+def test_a_row_total_first_read_at_the_deadline_gets_its_second_look(monkeypatch, totals, expected):
+    now, left = [0.0], iter(totals)
+
+    def sleep(seconds):
+        now[0] += seconds
+
+    def bar(_):
+        total = next(left)
+        return SimpleNamespace(buttons=[SimpleNamespace(price=total)], unread=total is None)
+
+    monkeypatch.setattr(row_run, "read_row_bar", bar)
+    monkeypatch.setattr(row_run, "is_builder_menu", lambda frame: True)
+    monkeypatch.setattr(row_run, "selected_problem", lambda frame, row: "")
+    monkeypatch.setattr(row_run, "row_bar_problem", lambda b, level: "unread" if b.unread else "")
+    call = SimpleNamespace(
+        tapper=SimpleNamespace(shot=lambda: None, screen=lambda _: Screen.BUILDER_MENU),
+        _clock=lambda: now[0],
+        _sleep=sleep,
+        _open_s=2.0,
+        _capture=None,
+    )
+    assert row_run.WallRows._row_total(call, None, 11) == expected
