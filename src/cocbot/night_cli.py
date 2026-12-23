@@ -19,6 +19,7 @@ from cocbot.config import Config
 from cocbot.errors import InputError
 from cocbot.geometry import Frame
 from cocbot.items_cli import dump_saver
+from cocbot.night_attack import NightAttacker
 from cocbot.night_bubbles import night_bubbles
 from cocbot.night_config import MAX_BATTLES_PER_TRIP, NightConfig, night_config
 from cocbot.night_flow import Battles, Part, configured_parts, make_flow_factory
@@ -33,8 +34,8 @@ from cocbot.screencap import decode_frame
 from cocbot.state import Screen
 from cocbot.vision import ScreenClassifier
 
-# The fights of a trip (``night_flow.NightFlow.battles``); None: there are none yet.
-BATTLES: Callable[[NightHand], Battles] | None = None
+# The fights of a trip (``night_flow.NightFlow.battles``); None: this trip cannot fight.
+BATTLES: Callable[[NightHand], Battles] | None = NightAttacker
 
 COLLECT_PARTS = frozenset({Part.COLLECT, Part.CART, Part.CLOCK})
 UPGRADE_PARTS = frozenset({Part.UPGRADE, Part.LAB})
@@ -180,7 +181,7 @@ def cmd_night(
         return 0
     night, parts, battles = plan(args, night_config(args.config))
     if args.attack is not None and BATTLES is None:
-        raise InputError("night --attack: battles in the night village are not available yet")
+        raise InputError("night --attack: battles in the night village are not available")
     if args.look:
         frame = connect().screenshot()  # type: ignore[attr-defined]
         print("\n".join(describe(frame, classifier.classify(frame).screen)))
