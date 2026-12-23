@@ -205,7 +205,14 @@ def row_boxes(frame: Frame) -> list[RowBox]:
         if bottom - top + 1 < MIN_SPAN and not (at_top or at_bottom):
             continue
         white = _white_rows(frame, top, bottom)
-        selected = bool(white) and white[0] - top < WHITE_LINE_DEPTH
+        # Between two Crafting Stations the gap above the row belongs to its box too: 8 px
+        # (live 23.12., "Wall x 159"). Then both white lines must frame a row's height.
+        selected = bool(white) and (
+            white[0] - top < WHITE_LINE_DEPTH
+            or (
+                white[0] - top < MIN_SPAN and ROW_HEIGHT[0] <= white[-1] - white[0] <= ROW_HEIGHT[1]
+            )
+        )
         if selected:
             # The border lies on the row's upper edge: the content starts below it.
             top = white[0] + 1
