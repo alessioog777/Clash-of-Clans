@@ -199,7 +199,7 @@ class WallRounds(WallRows):
                 return status, why
             self._walls_bought += count
             _take(left, target, count)
-            if picker is None or self.tapper.screen(self.tapper.shot()) is not Screen.BUILDER_MENU:
+            if picker is None or not self._menu_stayed():
                 why = "one wall" if picker is None else "the menu closed after the wall"
                 break
         log.info(
@@ -234,6 +234,15 @@ class WallRounds(WallRows):
             if row.kind is RowKind.WALL and row.badge is not None:
                 left[row.badge] = left.get(row.badge, 0) + (row.count or MANY)
         return left
+
+    def _menu_stayed(self) -> bool:
+        """Whether the menu still shows, the question for notifications answered."""
+        for _ in range(2):
+            if self.tapper.screen(self.tapper.shot()) is Screen.BUILDER_MENU:
+                return True
+            if not self.home.answered(self.tapper):
+                return False
+        return False
 
     def _back_to_walls(
         self, page: MenuPage, left: Mapping[int, int], *, up: bool = True
