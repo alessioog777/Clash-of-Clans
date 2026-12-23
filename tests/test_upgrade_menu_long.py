@@ -16,7 +16,7 @@ import pytest
 from test_upgrade_menu_flow import captures, flow, menu_config
 
 from cocbot.upgrade_menu_flow import GAP_LOOKS, PAGE_BUDGET
-from cocbot.upgrade_menu_kinds import MENU_BUDGETS
+from cocbot.upgrade_menu_kinds import MENU_BUDGETS, RETURN_PAGES, RETURN_STILLS
 from cocbot.upgrade_menu_layout import Resource, RowKind
 from cocbot.upgrade_menu_listing import COMPLETE, GAP, NO_END_PROOF, full_rows, union_pages
 from cocbot.upgrade_menu_names import read_count
@@ -411,3 +411,34 @@ def test_the_end_page_without_its_first_wall_is_read_whole():
     assert [row.badge for row in rows if row.kind is RowKind.WALL] == [12, 11]
     assert rows[0].name_id == "spring_trap" and all(row.name_id for row in rows)
     assert frames.SIZE.width == frame.shape[1] and mg.CAPACITY == 14_000_000
+
+
+# -- the way back to the walls (live 23.12., run 119) --------------------------------------
+
+
+def at_the_end(window_config, *shown):
+    """A call whose menu stands on the last of the pages ``shown``."""
+    game = long.LongGame(pages=tuple(long.LONG[n - 1] for n in shown))
+    game.state, game.page = "menu", len(shown) - 1
+    return game, flow(menu_config(window_config), game)
+
+
+def test_walls_above_the_end_of_the_list_are_found_upwards(window_config):
+    game, call = at_the_end(window_config, 6, 1)
+    page = call._back_to_walls(call._page(), {11: 89})
+    assert page is not None and wall_block(page) is not None
+    ways = [a[1].y > a[2].y for a in game.actions if a[0] == "swipe"]
+    assert ways == [True] * RETURN_STILLS + [False]
+
+
+def test_the_way_back_to_one_wall_ends_at_the_end_of_the_list(window_config):
+    # Walls as the last rows are on the last page, but no block: nothing may move it away.
+    game, call = at_the_end(window_config, 6, 1)
+    assert call._back_to_walls(call._page(), {11: 89}, up=False) is None
+    assert game.page == 1 and all(a[1].y > a[2].y for a in game.actions if a[0] == "swipe")
+
+
+def test_a_list_without_walls_is_left_after_both_ends(window_config):
+    game, call = at_the_end(window_config, 1, 2)
+    assert call._back_to_walls(call._page(), {11: 89}) is None
+    assert 2 * RETURN_STILLS < sum(a[0] == "swipe" for a in game.actions) <= RETURN_PAGES

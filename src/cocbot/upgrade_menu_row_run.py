@@ -235,7 +235,8 @@ class WallRows:
                     if not others and any(same_row(r, row) and r.selected for r in page.rows):
                         return None  # still selected: another tap would deselect it
                     if not any(same_row(r, row) and not entry_problem(r) for r in page.rows):
-                        self._back_to_walls(page, {row.badge: 1})
+                        # The list jumped to its top: only down, and at its end it stays.
+                        self._back_to_walls(page, {row.badge: 1}, up=False)
                 except MenuEnd as end:
                     # Another screen than the menu ends the call without further input.
                     if end.status is not UpgradeStatus.ABORTED:
