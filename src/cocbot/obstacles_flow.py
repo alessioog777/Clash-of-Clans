@@ -54,6 +54,8 @@ MAX_REJECTS = 3
 # Not paid today, but no mistake either: the kind is left for the call, others go on.
 TOO_DEAR = ("over_price", "no_storage")
 MAX_WITHHELD = 3
+# Verdicts whose bar is saved: the crop shows what could not be read.
+UNREAD = ("unknown_title", "price_unread")
 # Title and buttons, no player name: what is saved of a bar.
 BAR_CROP = Region(120, 512, 960, 148)
 
@@ -314,7 +316,7 @@ class ObstacleFlow:
                 verdict=why or "ok",
             )
         )
-        if why == "unknown_title" or (self._cfg.dry_run and bar.removes):
+        if why in UNREAD or (self._cfg.dry_run and bar.removes):
             self._save(BAR_CROP.crop(look.frame), f"obstacle_bar_{obstacle.kind}")
         return bar, why
 
