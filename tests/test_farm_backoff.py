@@ -9,6 +9,7 @@ from test_farm import Attacks, Harness, aborted, farm_cfg, messages
 from cocbot.attack import AttackResult, AttackStatus
 from cocbot.attack_battle import Report
 from cocbot.farm import FREE_ABORT_WAITS_S, MAX_FREE_ABORTS
+from cocbot.state import Screen
 
 
 @pytest.fixture
@@ -59,6 +60,25 @@ def test_a_free_abort_waits_ten_then_thirty_minutes_and_the_third_stops(farm_log
     assert "no more attacks in this run" in stopped
     # The village chores go on.
     assert len(h.village_calls) == 6
+
+
+@pytest.mark.parametrize("committed", [False, True])
+def test_a_lost_connection_never_ends_farming(farm_logs, committed):
+    lost = AttackResult(
+        AttackStatus.ABORTED,
+        "unexpected screen: connection_lost",
+        home=False,
+        committed=committed,
+        left_on=Screen.CONNECTION_LOST,
+    )
+    h = Harness(farm_cfg(min_interval_s=0, max_attacks_per_hour=60), Attacks(*[lost] * 4, done()))
+    for number, now in enumerate((100.0, 220.0, 340.0, 460.0, 580.0), start=1):
+        h.tick(now - 1.0) if number > 1 else None
+        assert h.attacked == number - 1
+        h.tick(now)
+        assert h.attacked == number and h.farm.stopped is None
+    assert h.farm.free_aborts == 0
+    assert len(messages(farm_logs, "farm_connection_lost")) == 4
 
 
 def test_a_done_attack_starts_the_count_again():

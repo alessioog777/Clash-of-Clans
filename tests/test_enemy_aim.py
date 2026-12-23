@@ -1,11 +1,15 @@
 """From the picture of an enemy village to the spells on its air defenses."""
 
+import threading
+
+import cv2
 import enemy_frames as ef
 import pytest
 
 from cocbot import enemy_aim
+from cocbot.attack_aim import Seen
 from cocbot.attack_zap import LIGHTNING, Zap
-from cocbot.enemy_aim import aim_for, air_defense_finder
+from cocbot.enemy_aim import aim_for, air_defense_finder, limited
 from cocbot.geometry import Point
 from cocbot.zap_config import ZapConfig
 
@@ -53,3 +57,36 @@ def test_an_unknown_scenery_is_not_understood():
 def test_nothing_is_dropped_unless_told_to(known_map, tmp_path, mode):
     aim = aim_for(ZapConfig(mode, 480.0, 25.0, 1400), tmp_path)
     assert aim(village(), {LIGHTNING: 6}) == []
+
+
+SEEN = Seen([Point(500, 300)], Point(600, 355))
+
+
+def test_a_search_in_time_gives_its_answer():
+    assert limited(lambda _frame: SEEN)(ef.grass()) is SEEN
+    assert limited(lambda _frame: None)(ef.grass()) is None
+
+
+def test_a_search_that_takes_too_long_is_left_alone():
+    go_on, calls = threading.Event(), []
+
+    def slow(_frame):
+        calls.append(1)
+        go_on.wait(10)
+        return SEEN
+
+    find = limited(slow, 0.05)
+    assert find(ef.grass()) is None
+    # The first search still runs: no second one beside it.
+    assert find(ef.grass()) is None and len(calls) == 1
+    go_on.set()
+    next(t for t in threading.enumerate() if t.name == "enemy-aim").join(5)
+    assert limited(slow, 5)(ef.grass()) is SEEN
+
+
+@pytest.mark.parametrize("error", [cv2.error("Insufficient memory"), MemoryError(), ValueError()])
+def test_an_error_of_the_search_does_not_reach_the_attack(error):
+    def broken(_frame):
+        raise error
+
+    assert limited(broken)(ef.grass()) is None

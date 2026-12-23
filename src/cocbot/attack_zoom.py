@@ -28,6 +28,12 @@ from cocbot.supervisor import format_event
 
 log = logging.getLogger("cocbot.attack")
 
+# A slow machine takes few looks in ``zoom_settle_s`` (live 23.12.: 3 in 4 s, the view had
+# rested since the second): the wait ends only after this many, or after SLOW_FACTOR times
+# as long.
+REST_LOOKS = 7
+SLOW_FACTOR = 3
+
 
 class PlanStopped(Exception):
     """The plan was given up; the message says why."""
@@ -55,7 +61,8 @@ class ZoomOut:
     def _rest(self, label: str) -> np.ndarray | None:
         """The signature of the view once three looks in a row show the same; its last
         frame is kept in ``rest_frames`` (the last three when it does not come to rest)."""
-        deadline = self._clock() + self._timing.zoom_settle_s
+        started = self._clock()
+        wait_s = self._timing.zoom_settle_s
         pause = max(self._timing.poll_interval_s, 0.4)
         views: list[np.ndarray | None] = []
         shots: list[Frame] = []
@@ -69,7 +76,8 @@ class ZoomOut:
             ):
                 self.rest_frames.append((label, shots[-1]))
                 return views[-1]
-            if self._clock() >= deadline:
+            waited = self._clock() - started
+            if waited >= wait_s * (1 if len(views) >= REST_LOOKS else SLOW_FACTOR):
                 self.rest_frames.extend(
                     (f"{label}-moving{n}", shot) for n, shot in enumerate(shots)
                 )
