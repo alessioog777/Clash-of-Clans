@@ -120,7 +120,8 @@ class MenuHome:
             if screen is Screen.VILLAGE:
                 why = self.ensure()
                 if why and self.answered(menu):
-                    continue  # the question had come up on the way
+                    self._sleep(KEY_INTERVAL_S)  # it came up on the way: once more
+                    continue
                 return why
             kind, close = closers.get(screen, ("", None))
             if close is not None and menu.remaining(kind) > 0:

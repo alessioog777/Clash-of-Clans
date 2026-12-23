@@ -430,6 +430,9 @@ class WallRounds(WallRows):
             frame = self.tapper.shot()
             if self.tapper.screen(frame) is not Screen.BUILDER_MENU or not is_builder_menu(frame):
                 seen = "the menu is not back"
+                asked = self.tapper.screen(frame) is Screen.NOTIFICATION_POPUP
+                if asked and self.home.answered(self.tapper):
+                    deadline = self._clock() + self._verify_s
                 continue
             seen = self._ring_counted(row, held)
             if not seen:
