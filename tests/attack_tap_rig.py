@@ -75,6 +75,7 @@ def every_input(tapper: AttackTapper, unit: str, rng: random.Random | None = Non
         tapper.end_battle,
         tapper.popup_close,
         tapper.rate_never,
+        tapper.try_again,
         *(lambda name=name: tapper.button(name) for name in SCENES),
         lambda: tapper.speed(frozenset({"1x", "2x", "unknown"})),
         lambda: tapper.reward(reward_pick(rng)),
@@ -175,6 +176,7 @@ FRAMES = [
     *SCENES.values(),
     frames.popup_frame(),
     frames.rate_frame(),
+    frames.lost_frame(),
     frames.village_frame(),
     reward_frames.popup("r448"),
 ]

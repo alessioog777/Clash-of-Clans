@@ -21,6 +21,7 @@ from dataclasses import dataclass
 
 from cocbot.collect import CollectLayout, is_covered
 from cocbot.device import Device, sends_input
+from cocbot.dialog_restart import DIALOG_SCREENS
 from cocbot.dimming import is_dimmed
 from cocbot.errors import UpgradeError
 from cocbot.geometry import Frame, Point
@@ -72,7 +73,7 @@ KEY_INTERVAL_S = 2.0
 # Frame B must find the bar button this close to where frame A found it.
 BUTTON_TOLERANCE = 3
 # Screens that are a window over the village or the dialog.
-OVERLAYS = frozenset({Screen.DISCONNECTED, Screen.RATE_DIALOG, Screen.SYSTEM_DIALOG, Screen.POPUP})
+OVERLAYS = frozenset({*DIALOG_SCREENS, Screen.SYSTEM_DIALOG})
 # Why ``_send`` withheld an input that the limiter refused.
 TOO_SOON = "too soon after the last input on it"
 # What ``home`` expects to be selected: nothing, a wall, or any building (a wall too).

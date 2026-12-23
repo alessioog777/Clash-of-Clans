@@ -34,6 +34,7 @@ from cocbot.attack_layout import (
     card_point,
     check_popup_close,
     check_rate_never,
+    check_try_again,
     zoom_point,
 )
 from cocbot.battle_layout import (
@@ -45,6 +46,7 @@ from cocbot.battle_layout import (
 )
 from cocbot.battle_speed import SPEED_SCREENS, UNKNOWN, SpeedSeen, find_speed, green_button
 from cocbot.device import Device, sends_input
+from cocbot.dialog_restart import DIALOG_SCREENS
 from cocbot.dimming import is_dimmed
 from cocbot.errors import AttackError, InputError, ScoutError
 from cocbot.geometry import Frame, Point, Region, Size
@@ -75,10 +77,8 @@ FREE_END_WAIT_S = 3.0
 # the second look refuses a frame that shows one of them.
 OVERLAYS = frozenset(
     {
-        Screen.DISCONNECTED,
-        Screen.RATE_DIALOG,
+        *DIALOG_SCREENS,
         Screen.SYSTEM_DIALOG,
-        Screen.POPUP,
         Screen.REWARD_POPUP,
         Screen.NOTIFICATION_POPUP,
         Screen.STAR_BONUS,
@@ -277,6 +277,10 @@ class AttackTapper:
     def rate_never(self) -> Outcome:
         """Answer the wish for a rating with "NEVER", where the classifier found it."""
         return self._found("rate_never", "never", Screen.RATE_DIALOG, check_rate_never)
+
+    def try_again(self) -> Outcome:
+        """Tap the one button of "Connection lost"; the game then loads the village."""
+        return self._found("try_again", "again", Screen.CONNECTION_LOST, check_try_again)
 
     def _found(
         self, kind: str, target: str, screen: Screen, check: Callable[[Point, Size], None]
