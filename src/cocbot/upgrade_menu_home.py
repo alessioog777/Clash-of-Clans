@@ -47,6 +47,7 @@ from cocbot.upgrade_menu_verify import (
     HudReader,
     verify_payment,
 )
+from cocbot.upgrade_menu_vision import is_builder_menu
 from cocbot.upgrade_menu_walls_run import MenuEnd
 from cocbot.upgrade_result import MENU_PAID, UpgradeStatus
 from cocbot.upgrade_tap import (
@@ -71,6 +72,10 @@ GRASS_RETRY_S = 1.5
 SELECTED = ("a building is selected", "a wall is selected")
 # An aborted call that did not get home looks this long for the plain village.
 LATE_HOME_S = 6.0
+# How long the question for notifications may take to go once it was answered, and how long
+# an unknown screen may be that window fading in.
+ANSWER_S = 6.0
+FADE_S = 1.0
 # The inputs after which a call is no free abort (a payment, a ring, a placement).
 COMMITS = MENU_PAID | {"menu_place_confirm"}
 # The inputs that may leave a building or wall selected: no overlay abort after them.
@@ -107,12 +112,17 @@ class MenuHome:
             Screen.BUILDER_MENU: ("menu_x", menu.close_menu),
             Screen.TH_BLOCKED: ("th_x", menu.close_th_blocked),
             Screen.PLACEMENT: ("place_cancel", menu.cancel_placement),
+            Screen.NOTIFICATION_POPUP: ("notice_no", menu.close_notice),
         }
         deadline = self._clock() + wait_s
         while True:
             screen = menu.screen(menu.shot())
             if screen is Screen.VILLAGE:
-                return self.ensure()
+                why = self.ensure()
+                if why and self.answered(menu):
+                    self._sleep(KEY_INTERVAL_S)  # it came up on the way: once more
+                    continue
+                return why
             kind, close = closers.get(screen, ("", None))
             if close is not None and menu.remaining(kind) > 0:
                 try:
@@ -125,6 +135,25 @@ class MenuHome:
             if self._clock() >= deadline:
                 return f"the screen stayed {screen.value}"
             self._sleep(REST_S)
+
+    def answered(self, menu: MenuTapper) -> bool:
+        """Whether the question for notifications lay over the menu or the village and "Not
+        now" took it away. A window that only fades in gets a moment; no other input."""
+        sent, start = False, self._clock()
+        while (waited := self._clock() - start) < ANSWER_S:
+            frame = menu.shot()
+            screen = menu.screen(frame)
+            if screen is Screen.NOTIFICATION_POPUP:
+                if menu.remaining("notice_no") > 0 and menu.close_notice().sent:
+                    sent, start = True, self._clock()
+            elif screen is Screen.BUILDER_MENU and is_builder_menu(frame):
+                return sent
+            elif screen not in (Screen.UNKNOWN, Screen.BUILDER_MENU):
+                return sent
+            elif not sent and waited >= FADE_S:
+                return False
+            self._sleep(REST_S)
+        return False
 
     def plain(self) -> str:
         """ "" when the lit village shows with nothing selected; else why not."""

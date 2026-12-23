@@ -28,6 +28,7 @@ from cocbot.upgrade_menu_points import (
     FACE_BOX,
     MENU_X_POINT,
     NAME_COLUMN,
+    NOTICE_NO_POINT,
     PLACE_AREA,
     RING_BAND,
     RING_CONFIRM_POINT,
@@ -66,6 +67,7 @@ KINDS: Mapping[str, KindRule] = {
     "confirm": KindRule(Screen.UPGRADE_DIALOG, (CONFIRM_AREA,)),
     "dialog_x": KindRule(Screen.UPGRADE_DIALOG, (_around(DIALOG_X_POINT),)),
     "th_x": KindRule(Screen.TH_BLOCKED, (_around(TH_BLOCKED_X_POINT),)),
+    "notice_no": KindRule(Screen.NOTIFICATION_POPUP, (_around(NOTICE_NO_POINT),)),
     "place_confirm": KindRule(Screen.PLACEMENT, (PLACE_AREA,)),
     "place_cancel": KindRule(Screen.PLACEMENT, (PLACE_AREA,)),
     "wall_bar": KindRule(Screen.BUILDER_MENU, (WALL_BAR_BAND,)),
@@ -92,6 +94,8 @@ MENU_BUDGETS: Mapping[str, int] = {
     "confirm": 1,
     "dialog_x": 1,
     "th_x": 1,
+    # A swallowed tap, or the question once more in a long call.
+    "notice_no": 3,
     "place_confirm": 1,
     "place_cancel": 1,
     "wall_bar": 1,
@@ -106,8 +110,8 @@ MENU_BUDGETS: Mapping[str, int] = {
     "wall_reselect": 2,
 }
 # The open, every swipe, the longest wall round (the entry and a ring's three: wall_ring,
-# ring_confirm, ring_use) and one X to close what is left: 1 + 26 + 4 + 1.
-MENU_MAX_INPUTS = 32
+# ring_confirm, ring_use), one X to close what is left and "Not now": 1 + 26 + 4 + 1 + 3.
+MENU_MAX_INPUTS = 35
 # The kinds of one wall bought (or one ring used) in a call: each further wall round
 # (``MenuTapper.next_round``) has them again, and WALL_ROUND_INPUTS more inputs.
 ROW_KINDS = ("wall_select_row", "wall_row_buy", "wall_row_okay", "wall_row_cancel")

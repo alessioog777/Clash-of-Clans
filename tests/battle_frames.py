@@ -22,7 +22,7 @@ SURRENDER_AT = Point(10, 565)
 BANNER_AT = Point(440, 105)
 BANNER_END_AT = Point(450, 185)
 GO_HOME_AT = Point(515, 608)
-NOTIFICATION_TITLE_AT = Point(468, 188)
+NOTIFICATION_AT = Point(309, 173)
 CHEST_TAP_AT = Point(500, 140)
 CHEST_CONTINUE_AT = Point(495, 585)
 STAR_TITLE_AT = Point(340, 120)
@@ -69,7 +69,7 @@ def notification_frame(seed: int = 0) -> Frame:
     """The window that asks for notifications, over the dimmed village."""
     frame = frames.village_frame(seed, dim=DIM)
     frames.put(frame, frames.template("popup/build_hammer_dim.png"), frames.HAMMER_AT)
-    frames.put(frame, frames.stand_in("notifications_title_de.png"), NOTIFICATION_TITLE_AT)
+    frames.put(frame, frames.data("en/notifications.png"), NOTIFICATION_AT)
     return frame
 
 

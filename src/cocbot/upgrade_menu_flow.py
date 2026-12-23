@@ -308,6 +308,8 @@ class MenuUpgrade(WallRounds, FreePlacement, MenuFinish):
             looks.append((f"menu_look{index + 1}", frame))
             page = read_page(frame)
             if page is None:
+                if self.home.answered(self.tapper):
+                    return self._page()
                 screen = self.tapper.screen(frame)
                 if screen is Screen.BUILDER_MENU:
                     raise _End(UpgradeStatus.ABORTED, "the menu is not lit")

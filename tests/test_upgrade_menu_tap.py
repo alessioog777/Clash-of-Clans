@@ -21,6 +21,7 @@ from cocbot.upgrade_menu_layout import RowKind
 from cocbot.upgrade_menu_points import (
     APPRENTICE,
     MENU_HUD_FORBIDDEN,
+    NOTICE_FORBIDDEN,
     OPEN_POINT,
     PANEL_FORBIDDEN,
     RING_CONFIRM_POINT,
@@ -54,6 +55,7 @@ ALLOWED = {
     "confirm": CONFIRM_POINT,
     "dialog_x": DIALOG_X_POINT,
     "th_x": mf.TH_X,
+    "notice_no": Point(476, 504),
     "place_confirm": mf.PLACE_CONFIRM,
     "place_cancel": mf.PLACE_CANCEL,
     "wall_bar": Point(292, 657),
@@ -118,7 +120,7 @@ def sent(device):
 
 def test_every_kind_has_a_rule_and_a_budget():
     assert set(KINDS) == set(MENU_BUDGETS) == set(ALLOWED)
-    assert MENU_MAX_INPUTS == 32
+    assert MENU_MAX_INPUTS == 35
 
 
 @pytest.mark.parametrize("kind", sorted(ALLOWED))
@@ -150,6 +152,7 @@ SCREEN_FORBIDDEN = {
     Screen.BUILDER_MENU: [*PANEL_FORBIDDEN.values(), *MENU_HUD_FORBIDDEN.values()],
     Screen.UPGRADE_DIALOG: list(DIALOG_FORBIDDEN.values()),
     Screen.TH_BLOCKED: list(TH_BLOCKED_FORBIDDEN.values()),
+    Screen.NOTIFICATION_POPUP: list(NOTICE_FORBIDDEN.values()),
     Screen.UNKNOWN: list(RING_USE_FORBIDDEN.values()),
 }
 
@@ -208,6 +211,7 @@ def test_the_builder_counters_stay_forbidden_for_every_other_kind():
         ("wall_bar", Point(750, 620), "MENU_HUD_FORBIDDEN"),
         ("confirm", Point(850, 550), "DIALOG_FORBIDDEN"),
         ("th_x", mf.TH_OKAY, "TH_BLOCKED_FORBIDDEN"),
+        ("notice_no", Point(710, 504), "NOTICE_FORBIDDEN"),
         ("place_cancel", Point(1130, 690), "FORBIDDEN"),
     ],
 )

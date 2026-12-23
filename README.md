@@ -278,10 +278,8 @@ starts the same routine between its village chores.
   Home", the button only, so a lost battle should match too; only a victory was seen),
   `bonus_chest` ("Tap!") and `chest_reward` ("Continue") are cut from one English battle
   (captures/en/atk2) and matched on every frame of it only where they belong.
-  `notification_popup` and `star_bonus` (and a defeat result, a surrender confirmation)
-  have no English capture yet: they are NOT defined (their frames are `unknown`, nothing
-  is tapped); their German crops live on as test-only stand-ins (`tests/data/stand_in`)
-  that keep the logic tested. Only `cocbot attack` acts on them. `cocbot run` taps on none of them and restarts the
+  `star_bonus` and `notification_popup` ("Not now", live 23.12.) follow; a defeat result and
+  a surrender confirmation are not defined (`unknown`, nothing is tapped). Only `cocbot attack` acts on them. `cocbot run` taps on none of them and restarts the
   game when one of them stays, as for an unknown screen. While a star bonus waits a flame
   circles the attack button of the village, so the `village` screen accepts a weaker
   match of that one icon (score 0.8 instead of 0.9, difference 22 instead of 10).

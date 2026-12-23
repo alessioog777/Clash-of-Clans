@@ -243,8 +243,7 @@ def shipped():
 
 
 @pytest.fixture(scope="module")
-def stand_ins():
-    """The shipped classifier plus the test-only stand-ins (the screens of no capture)."""
+def rig_classifier():
     return frames.rig_classifier()
 
 
@@ -260,30 +259,30 @@ def test_shipped_definitions_recognise_the_synthetic_screens(shipped, seed):
     assert shipped.classify(frames.texture(seed)).screen is Screen.UNKNOWN
 
 
-def test_the_dialog_is_disconnected_with_its_reload_tap(stand_ins):
-    result = stand_ins.classify(frames.dialog_frame(2))
+def test_the_dialog_is_disconnected_with_its_reload_tap(rig_classifier):
+    result = rig_classifier.classify(frames.dialog_frame(2))
     assert (result.screen, result.tap) == (Screen.DISCONNECTED, frames.DIALOG_TAP)
 
 
-def test_the_dialog_frame_also_matches_the_village_below_it(stand_ins):
-    result = stand_ins.classify(frames.dialog_frame(1))
+def test_the_dialog_frame_also_matches_the_village_below_it(rig_classifier):
+    result = rig_classifier.classify(frames.dialog_frame(1))
     matched = {detail.screen for detail in result.details if detail.matched}
     assert matched == {Screen.VILLAGE, Screen.SYSTEM_DIALOG, Screen.DISCONNECTED}
 
 
-def test_a_dialog_with_another_title_is_only_a_system_dialog(stand_ins):
-    result = stand_ins.classify(frames.dialog_frame(1, title=False))
+def test_a_dialog_with_another_title_is_only_a_system_dialog(rig_classifier):
+    result = rig_classifier.classify(frames.dialog_frame(1, title=False))
     assert (result.screen, result.tap) == (Screen.SYSTEM_DIALOG, None)
     # Other text where the title was: still not the inactivity dialog.
     frame = frames.dialog_frame(1, title=False)
     frames.put(frame, frames.counter_strip("gold_5374895_1")[:, 40:], Point(372, 315))
-    assert stand_ins.classify(frame).screen is Screen.SYSTEM_DIALOG
+    assert rig_classifier.classify(frame).screen is Screen.SYSTEM_DIALOG
 
 
-def test_a_second_button_is_not_the_inactivity_dialog(stand_ins):
+def test_a_second_button_is_not_the_inactivity_dialog(rig_classifier):
     frame = frames.dialog_frame(1)
     frame[420:436, 600:700] = (230, 230, 230)
-    assert stand_ins.classify(frame).screen is Screen.SYSTEM_DIALOG
+    assert rig_classifier.classify(frame).screen is Screen.SYSTEM_DIALOG
 
 
 def test_a_dimmed_village_is_not_the_village(shipped):

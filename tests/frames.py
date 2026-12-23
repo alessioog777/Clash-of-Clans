@@ -19,10 +19,9 @@ from cocbot.geometry import Frame, Point, Region, Size
 from cocbot.scout_layout import ScoutLayout, load_scout_layout
 from cocbot.troop_bar import TroopBarLayout, load_troop_bar_layout
 from cocbot.village import VillageLayout, load_village_layout
-from cocbot.vision import TEMPLATES_DIR, ScreenClassifier, ScreenDefinition, load_screens
+from cocbot.vision import TEMPLATES_DIR, ScreenClassifier, load_screens
 
 DATA_DIR = Path(__file__).parent / "data"
-STAND_IN_SCREENS = DATA_DIR / "stand_in" / "screens.toml"
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SIZE = Size(1200, 750)
 
@@ -92,30 +91,18 @@ def shipped_classifier() -> ScreenClassifier:
     return ScreenClassifier(definitions, vision.min_score, vision.ambiguity_margin)
 
 
-def stand_in_definitions() -> list[ScreenDefinition]:
-    """The screens config/screens.toml cannot define yet (no English capture), from the
-    test-only stand-in crops of the German game (tests/data/stand_in)."""
-    return load_screens(STAND_IN_SCREENS, REPO_ROOT, _vision(), SIZE)
-
-
 @cache
 def rig_classifier() -> ScreenClassifier:
-    """The shipped classifier plus the stand-in screens: for tests of routines that pass
-    through screens the shipped file does not define (disconnected, the battle screens)."""
+    """The shipped classifier, for tests of routines that pass through many screens."""
     vision = _vision()
-    shipped = load_screens(REPO_ROOT / "config" / "screens.toml", TEMPLATES_DIR, vision, SIZE)
-    definitions = [*shipped, *stand_in_definitions()]
+    definitions = load_screens(REPO_ROOT / "config" / "screens.toml", TEMPLATES_DIR, vision, SIZE)
     return ScreenClassifier(definitions, vision.min_score, vision.ambiguity_margin)
 
 
-def classifier_with_stand_ins(config: Config) -> ScreenClassifier:
-    """What ``cli._build_classifier`` builds for ``config``, plus the stand-in screens
-    (for frames of their size): monkeypatched into the CLI by tests that drive a command
-    through the inactivity dialog or the battle screens."""
+def classifier_of(config: Config) -> ScreenClassifier:
+    """What ``cli._build_classifier`` builds for ``config``."""
     vision = config.vision
     definitions = load_screens(vision.screens_file, TEMPLATES_DIR, vision, config.size)
-    if config.size == SIZE:
-        definitions += stand_in_definitions()
     return ScreenClassifier(definitions, vision.min_score, vision.ambiguity_margin)
 
 
@@ -151,12 +138,6 @@ def template(relative: str) -> Frame:
 def data(relative: str) -> Frame:
     """A committed test crop as a BGR image."""
     return _read(DATA_DIR / relative)
-
-
-def stand_in(name: str) -> Frame:
-    """A test-only stand-in crop (tests/data/stand_in): a label of the German game for a
-    screen of which no English capture exists yet."""
-    return data(f"stand_in/{name}")
 
 
 def counter_strip(name: str) -> Frame:
@@ -239,6 +220,13 @@ def rate_frame(seed: int = 0) -> Frame:
     """ "Rate Clash of Clans" over a village (live 23.12.)."""
     frame = village_frame(seed)
     put(frame, data("en/rate_dialog.png"), Point(316, 291))
+    return frame
+
+
+def notifications_frame(seed: int = 0) -> Frame:
+    """ "Turn on notifications to know when it's done" over a village (live 23.12.)."""
+    frame = village_frame(seed)
+    put(frame, data("en/notifications.png"), Point(309, 173))
     return frame
 
 
