@@ -334,8 +334,9 @@ wait_s = 6.0
 mode = "off"
 # Damage of one Lightning Spell at the level of the account (level 8: 480, level 9: 560).
 lightning_damage = 480
-# Share of the full hitpoints one Earthquake Spell takes, in percent (level 5: 29).
-earthquake_percent = 29
+# Share of the full hitpoints one Earthquake Spell takes, in percent (level 4: 25,
+# level 5: 29).
+earthquake_percent = 25
 # Hitpoints of the air defenses that are met; their level is not read. 1400 is the highest
 # one of town hall 12 (1300 at 11, 1500 at 13).
 air_defense_hitpoints = 1400

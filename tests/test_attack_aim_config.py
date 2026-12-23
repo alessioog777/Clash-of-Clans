@@ -71,7 +71,7 @@ def test_without_the_spells_nothing_is_aimed():
 
 
 def test_the_shipped_settings_are_off(window_config):
-    assert window_config.zap == ZapConfig("off", 480.0, 29.0, 1400)
+    assert window_config.zap == ZapConfig("off", 480.0, 25.0, 1400)
 
 
 @pytest.mark.parametrize(
