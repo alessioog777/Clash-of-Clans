@@ -168,6 +168,14 @@ def _popup(enemy: str, label: str, view: int, end: bool) -> Frame:
     return frame
 
 
+# Dark dialogs over the village: the tap that is right and where. "REVIEW" beside "NEVER"
+# leaves the game.
+DIALOGS = {
+    "rate": ("rate_never", Region(725, 410, 75, 36)),
+    "lost": ("try_again", Region(330, 410, 95, 36)),
+}
+
+
 @cache
 def _scene(name: str) -> Frame:
     if name == "result":
@@ -184,6 +192,8 @@ def _scene(name: str) -> Frame:
         return frames.popup_frame()
     if name == "rate":
         return frames.rate_frame()
+    if name == "lost":
+        return frames.lost_frame()
     assert name == "chest_reward"
     return battle_frames.chest_reward_frame()
 
@@ -329,6 +339,7 @@ class AttackSim(GameSim):
             "chest_reward",
             "news",
             "rate",
+            "lost",
         ):
             return super().screenshot()
         self.screenshots += 1
@@ -381,12 +392,12 @@ class AttackSim(GameSim):
                 self.bad.append(("news", state, point))
             else:
                 self._enter("village")
-        elif state == "rate":
-            # Only "NEVER": "REVIEW" beside it leaves the game.
-            if not contains(Region(725, 410, 75, 36), point):
-                self.bad.append(("rate", state, point))
+        elif state in DIALOGS:
+            name, button = DIALOGS[state]
+            if not contains(button, point):
+                self.bad.append((name, state, point))
             else:
-                self.pressed.append("rate_never")
+                self.pressed.append(name)
                 self._enter("village")
         elif state == "chest":
             if not contains(BUTTONS["chest"], point):

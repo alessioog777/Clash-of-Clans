@@ -242,6 +242,13 @@ def rate_frame(seed: int = 0) -> Frame:
     return frame
 
 
+def lost_frame(seed: int = 0) -> Frame:
+    """ "Connection lost" over a village (live 23.12.)."""
+    frame = village_frame(seed)
+    put(frame, data("en/connection_lost.png"), Point(316, 291))
+    return frame
+
+
 def loading_frame(seed: int = 0, *, right: bool = False) -> Frame:
     """A loading splash; ``right`` is the art with the logo in the upper right corner."""
     frame = texture(seed)
