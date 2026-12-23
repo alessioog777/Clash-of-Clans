@@ -41,6 +41,12 @@ def test_only_the_air_defenses_are_named(known_map):
     assert seen.middle == Point(600, 355)
 
 
+def test_other_defenses_come_by_danger_for_the_spells_left_over(known_map):
+    frame = village()
+    ef.put_building(frame, "v07_inferno_tower", 30.0, 12.0)
+    assert air_defense_finder()(frame).others == [spot(30.0, 12.0), spot(22.5, 12.5)]
+
+
 def test_the_lightning_goes_on_the_middle_of_the_buildings(known_map, tmp_path):
     zaps = aim_for(USE, tmp_path)(village(), {LIGHTNING: 6})
     assert {z.point for z in zaps} == {spot(*s) for s in SPOTS}
