@@ -119,6 +119,14 @@ def test_the_inactivity_dialog_taps_reload_game(shipped):
     assert (result.screen, result.tap) == (Screen.DISCONNECTED, frames.DIALOG_TAP)
 
 
+@pytest.mark.parametrize("seed", range(3))
+def test_the_wish_for_a_rating_is_answered_with_never(shipped, seed):
+    result = shipped.classify(frames.rate_frame(seed))
+    assert result.screen is Screen.RATE_DIALOG
+    # "NEVER" stands at 739..784, "REVIEW" from 809 on.
+    assert 745 <= result.tap.x <= 780 and 420 <= result.tap.y <= 436
+
+
 def test_a_dialog_of_that_shape_with_another_title_is_not_tapped(shipped):
     result = shipped.classify(frames.dialog_frame(title=False))
     assert (result.screen, result.tap) == (Screen.SYSTEM_DIALOG, None)

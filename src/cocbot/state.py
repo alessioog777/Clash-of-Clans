@@ -39,6 +39,8 @@ class Screen(StrEnum):
     # What the chest held, with the button that continues.
     CHEST_REWARD = "chest_reward"
     DISCONNECTED = "disconnected"
+    # "Rate Clash of Clans" with "LATER", "NEVER" and "REVIEW": "NEVER" is tapped.
+    RATE_DIALOG = "rate_dialog"
     # A news or offer window over the dimmed village, with a red close button.
     POPUP = "popup"
     # A modal dialog of the game's standard style that is not one of the known dialogs.
