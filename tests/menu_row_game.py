@@ -137,7 +137,9 @@ class RowGame(long.LongGame):
             self.actions.append(("tap", point))
             if self.leads_back:
                 self._entry(point)
-                if self.jump_back and self.row is not None and self.row.badge == 12:
+                if self.jump_back and self.row is not None and self.row.badge != 11:
+                    # The capture of the jump shows no bar: no wall is selected any more.
+                    self.state, self.row = "menu", None
                     self._to_top()
         elif state == "row" and mg._near(point, mg.MENU_X_POINT, 10):
             self.state = "bar"
