@@ -38,10 +38,12 @@ TILE_WIDE = 19.8 / 14.8
 
 @dataclass(frozen=True)
 class Seen:
-    """What a ``Finder`` saw: the middles of the air defenses and of the map."""
+    """What a ``Finder`` saw: the middles of the air defenses and of the map, and of other
+    defenses that shoot at flying troops, the most dangerous first."""
 
     air_defenses: Sequence[Point]
     middle: Point
+    others: Sequence[Point] = ()
 
 
 # The air defenses of a zoomed out enemy village; None when the village is not understood.
@@ -82,7 +84,7 @@ def make_aim(cfg: ZapConfig, find: Finder, then: Aim | None = None) -> Aim | Non
             quakes=quakes,
             first=cfg.earthquake_percent / 100,
         )
-        spare = spare_zaps(points, zaps, bolts=bolts, quakes=quakes)
+        spare = spare_zaps([*near, *seen.others], zaps, bolts=bolts, quakes=quakes)
         log.info(
             format_event(
                 "attack_aim",
