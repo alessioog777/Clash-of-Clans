@@ -36,6 +36,7 @@ from cocbot.attack_cards import readable as _readable
 from cocbot.attack_cards import usable as _usable
 from cocbot.attack_cards import used as _used
 from cocbot.attack_cards import went_out as _went_out
+from cocbot.attack_edge import EdgeFinder, EdgeOut
 from cocbot.attack_layout import AttackLayout
 from cocbot.attack_plan import Action, Step, choose_plan
 from cocbot.attack_row import RowOut
@@ -93,7 +94,7 @@ class _Over(Exception):
     """The battle is over (or was never there): nothing is left to do but go home."""
 
 
-class Battle(ZoomOut, RowOut):
+class Battle(ZoomOut, RowOut, EdgeOut):
     def __init__(
         self,
         tapper: AttackTapper,
@@ -105,9 +106,11 @@ class Battle(ZoomOut, RowOut):
         bar_dump: BarDump | None = None,
         on_sight: Callable[[Sight], None] | None = None,
         aim: Aim | None = None,
+        edge_finder: EdgeFinder | None = None,
     ) -> None:
         self._tapper = tapper
         self._aim = aim
+        self._edge_finder = edge_finder
         self._on_sight = on_sight or (lambda _sight: None)
         self._dump = dump
         self._bar_dump = bar_dump
@@ -245,6 +248,7 @@ class Battle(ZoomOut, RowOut):
         plan = choose_plan(self._layout.plan, units)
         log.info(format_event("attack_plan_chosen", name=plan.name))
         self._zoom_out()
+        self._move_edge_points(lambda: self._sight().frame)
         if self._aim is not None:
             self._zap(self._aim)
         for step in plan.steps:
