@@ -170,6 +170,28 @@ def test_a_loot_treat_is_used_and_the_bar_closed():
     assert game.state == "village"
 
 
+def test_a_treat_that_asks_once_more_is_used():
+    game = FakeItemsGame(after_treat="treat")
+    result = flow(game).use_treat(lambda cards: (cards[2], []))
+    assert result.status is ItemsStatus.USED
+    assert result.taps == ["box", "treat_use", "item_use", "box"]
+    assert game.taps[2] == Point(795, 570) and game.state == "village"
+
+
+def test_the_window_of_a_treat_that_stays_is_dumped():
+    game = FakeItemsGame(after_treat="treat", after_window="treat")
+    dumps = []
+    result = flow(game, dumps=dumps).use_treat(lambda cards: (cards[2], []))
+    assert result.status is ItemsStatus.UNKNOWN
+    assert result.taps == ["box", "treat_use", "item_use"] and dumps == ["items_unknown"]
+
+
+@pytest.mark.parametrize("window", ["dialog:builder_potion", "confirm"])
+def test_another_window_after_a_treat_is_not_answered(window):
+    result = flow(FakeItemsGame(after_treat=window)).use_treat(lambda cards: (cards[2], []))
+    assert result.status is ItemsStatus.UNKNOWN and result.taps == ["box", "treat_use"]
+
+
 def test_no_treat_chosen_closes_the_bar():
     game = FakeItemsGame()
     result = flow(game).use_treat(lambda cards: (None, []))
