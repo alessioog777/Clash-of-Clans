@@ -39,8 +39,10 @@ from cocbot.attack_cards import went_out as _went_out
 from cocbot.attack_layout import AttackLayout
 from cocbot.attack_plan import Action, Step, choose_plan
 from cocbot.attack_tap import AttackTapper, Outcome, Sight
+from cocbot.attack_zap import Zap
 from cocbot.attack_zoom import PlanStopped, ZoomOut
-from cocbot.battle_layout import MAP_SCREENS
+from cocbot.battle_layout import MAP_SCREENS, check_map_point
+from cocbot.errors import InputError, VisionError
 from cocbot.geometry import Frame
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
@@ -62,6 +64,9 @@ ZoomDump = Callable[[list[tuple[str, Frame]]], None]
 # ends because its card was not readable, with the unit as label; must not raise.
 BarDump = Callable[[str, Frame], None]
 BAR_ROWS = (600, 750)
+# What to take out with spells before the first troop, from the zoomed out enemy village and
+# the number of every spell in the troop bar.
+Aim = Callable[[Frame, dict[str, int]], list[Zap]]
 # A selected hero card that a read no longer finds gets one more read after this wait
 # (the live run of the dragon plan lost the selected Archer Queen right after the tap).
 HERO_REREAD_S = 1.0
@@ -98,8 +103,10 @@ class Battle(ZoomOut):
         dump: ZoomDump | None = None,
         bar_dump: BarDump | None = None,
         on_sight: Callable[[Sight], None] | None = None,
+        aim: Aim | None = None,
     ) -> None:
         self._tapper = tapper
+        self._aim = aim
         self._on_sight = on_sight or (lambda _sight: None)
         self._dump = dump
         self._bar_dump = bar_dump
@@ -234,6 +241,8 @@ class Battle(ZoomOut):
         plan = choose_plan(self._layout.plan, units)
         log.info(format_event("attack_plan_chosen", name=plan.name))
         self._zoom_out()
+        if self._aim is not None:
+            self._zap(self._aim)
         for step in plan.steps:
             if step.action is Action.SPELLS_LEFT:
                 self._wait_for(step)
@@ -247,6 +256,41 @@ class Battle(ZoomOut):
                 self._ability(step.unit)
             else:
                 self._deploy(step)
+
+    def _zap(self, aim: Aim) -> None:
+        """Spells on the targets of ``aim`` before the first troop. Without a target the
+        spells stay for the steps of the plan, as they do when one cannot be dropped. The
+        clock of the plan still starts with the first troop."""
+        reference = self._tapper.reference
+        spells = {
+            slot.unit: slot.count or 1
+            for slot in ([] if reference is None else reference.slots)
+            if slot.kind is SlotKind.SPELL and slot.unit is not None
+        }
+        try:
+            zaps = aim(self._sight().frame, spells)
+        except (InputError, VisionError) as exc:
+            log.warning(format_event("attack_zap_none", why=" ".join(str(exc).split())))
+            return
+        zaps = [zap for zap in zaps if zap.unit in spells and self._on_map(zap)]
+        log.info(format_event("attack_zap", targets=len({zap.point for zap in zaps})))
+        points = list(dict.fromkeys(zap.point for zap in zaps))
+        first = len(self._layout.battle.spells) + 1
+        self._tapper.aimed = tuple(points)
+        for zap in zaps:
+            for _ in range(zap.count):
+                if not self._put_one(zap.unit, first + points.index(zap.point), True):
+                    break
+        self._started, self._paused = None, 0.0
+
+    def _on_map(self, zap: Zap) -> bool:
+        battle = self._layout.battle
+        try:
+            check_map_point(zap.point, self._layout.size, battle.map, battle.hud)
+        except InputError as exc:
+            log.info(format_event("attack_zap_left_out", why=" ".join(str(exc).split())))
+            return False
+        return True
 
     def _reference(self) -> TroopBar:
         """The untouched troop bar, as two reads in a row show it."""
