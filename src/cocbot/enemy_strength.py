@@ -29,6 +29,7 @@ from cocbot.enemy_buildings import (
     KINDS,
     EnemyTemplates,
     Floats,
+    FoundBuilding,
     cells,
     compare_picture,
     cut_patches,
@@ -97,6 +98,9 @@ class Judgement:
     blue: int
     # Whether the town hall was recognised; None without a map.
     known_town_hall: bool | None = None
+    # What was measured on the way, for ``enemy_gaps``.
+    map: EnemyMap | None = None
+    buildings: tuple[FoundBuilding, ...] = ()
 
 
 def load_strength_looks(path: Path = STRENGTH_FILE) -> StrengthLooks:
@@ -171,6 +175,7 @@ def judge(
     eagle: bool | None = None
     weak: bool | None = None
     known: bool | None = None
+    found: list[FoundBuilding] = []
     blue = blue_walls(frame)
     if enemy_map is not None:
         picture = compare_picture(frame, enemy_map)
@@ -190,4 +195,4 @@ def judge(
         strength = Strength.GOOD
     else:
         strength = Strength.BAD if blue > MANY_BLUE else Strength.MIDDLE
-    return Judgement(strength, eagle, weak, blue, known)
+    return Judgement(strength, eagle, weak, blue, known, enemy_map, tuple(found))

@@ -25,7 +25,7 @@ bar is read, twice, exactly as it was before: untouched.
 """
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from cocbot.attack_layout import (
@@ -125,6 +125,9 @@ class AttackTapper(Looks):
         self.taps: list[TapRecord] = []
         # Further spell points, of this battle only (``attack_zap``).
         self.aimed: tuple[Point, ...] = ()
+        # Used instead of the deploy points of these names, in this battle only; checked
+        # against the measured map by ``enemy_edge``.
+        self.moved: Mapping[tuple[str, int], Point] = {}
         # True from the first tap on the map on: a troop may be out.
         self.committed = False
         self._map_tap_at = 0.0
@@ -357,9 +360,13 @@ class AttackTapper(Looks):
         side = battle.deploy.get(edge)
         if side is None or type(number) is not int or not 1 <= number <= len(side.points):
             raise AttackError(f"the attack routine has no deploy point {edge!r} {number!r}")
-        point = side.points[number - 1]
+        moved = self.moved.get((edge, number))
+        point = moved or side.points[number - 1]
         try:
-            check_deploy_point(point, edge, self._layout.size, battle.map, battle.hud)
+            if moved is None:
+                check_deploy_point(point, edge, self._layout.size, battle.map, battle.hud)
+            else:
+                check_map_point(point, self._layout.size, battle.map, battle.hud)
         except InputError as exc:
             raise AttackError(str(exc)) from exc
         if more and self.committed and self._last is not None:

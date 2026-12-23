@@ -307,6 +307,7 @@ def make_farm(
     of an attack is loaded and checked here, before the run starts."""
     from cocbot.attack_layout import load_attack_layout
     from cocbot.enemy_aim import aim_for
+    from cocbot.enemy_edge import edge_finder
     from cocbot.opponent import choice_for
     from cocbot.scout_layout import load_scout_layout
     from cocbot.vision import TEMPLATES_DIR
@@ -322,6 +323,7 @@ def make_farm(
     speed_dump = speed_dump_for(config.logging.dir)
     bar_dump = bar_dump_for(config.capture.dir)
     aim = aim_for(config.zap, config.capture.dir)
+    edges = edge_finder(config.edge_points, layout.battle)
 
     def start_attack(device: Device) -> AttackResult:
         attack = Attack(
@@ -337,6 +339,7 @@ def make_farm(
             speed_dump=speed_dump,
             bar_dump=bar_dump,
             aim=aim,
+            edge_finder=edges,
         )
         return attack.run(None, choice(device))
 

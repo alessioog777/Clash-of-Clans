@@ -14,6 +14,7 @@ from cocbot.battle_result import format_result
 from cocbot.config import MAX_SCOUT_NEXT, Config
 from cocbot.device import Device
 from cocbot.enemy_aim import aim_for
+from cocbot.enemy_edge import edge_finder
 from cocbot.errors import InputError, VisionError
 from cocbot.handlers import DryRunDevice
 from cocbot.loot import format_loot
@@ -86,6 +87,7 @@ def cmd_attack(
         speed_dump=speed_dump_for(config.logging.dir),
         bar_dump=bar_dump_for(config.capture.dir),
         aim=aim_for(config.zap, config.capture.dir),
+        edge_finder=edge_finder(config.edge_points, layout.battle),
     )
     result = attack.run(args.max_next, choice(device))
     aborted = result.status is AttackStatus.ABORTED

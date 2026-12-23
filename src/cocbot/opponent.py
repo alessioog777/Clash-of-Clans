@@ -32,6 +32,7 @@ from cocbot.config import Config
 from cocbot.device import Device, sends_input
 from cocbot.enemy_aim import limited
 from cocbot.enemy_buildings import load_enemy_templates
+from cocbot.enemy_gaps import Watch, gap_watch
 from cocbot.enemy_map import load_scenery, measure_enemy_map
 from cocbot.enemy_strength import Judgement, Strength, judge, load_strength_looks
 from cocbot.errors import BotError, SessionLocked
@@ -67,11 +68,20 @@ def enough_loot(loot: Loot, least: int) -> bool:
 class Choice:
     """The decision of one search."""
 
-    def __init__(self, cfg: OpponentConfig, min_loot: int, view: View, judge: Judge) -> None:
+    def __init__(
+        self,
+        cfg: OpponentConfig,
+        min_loot: int,
+        view: View,
+        judge: Judge,
+        gaps: Watch | None = None,
+    ) -> None:
         self._cfg = cfg
         self._min_loot = min_loot
         self._view = view
         self._judge = judge
+        # Told of an accepted village only: the time for "next" is not spent on it.
+        self._gaps = gaps
         self.seen = 0
 
     def __call__(self, loot: Loot) -> bool:
@@ -95,7 +105,10 @@ class Choice:
                 known_town_hall=_text(found and found.known_town_hall),
             )
         )
-        return fits or self._cfg.mode != "use"
+        accepted = fits or self._cfg.mode != "use"
+        if accepted and self._gaps is not None and frame is not None and found is not None:
+            self._gaps(frame, found)
+        return accepted
 
     def last_resort(self, loot: Loot) -> bool:
         """Whether a skipped village is attacked after all when no other one can follow."""
@@ -185,11 +198,13 @@ def choice_for(
     """The decision by ``[attack] min_loot`` and ``[opponent]``."""
     least = config.attack.min_loot
     if config.opponent.mode == "off":
+        if config.gaps.mode != "off":
+            log.warning(format_event("gaps_idle", why="opponent_mode_is_off"))
         return lambda _device: lambda loot: enough_loot(loot, least)
-    judged = enemy_judge()
+    judged, gaps = enemy_judge(), gap_watch(config.gaps)
 
     def make(device: Device) -> Decision:
         view = zoomed_out_view(device, classifier, layout, sleep, clock)
-        return Choice(config.opponent, least, view, judged)
+        return Choice(config.opponent, least, view, judged, gaps)
 
     return make
