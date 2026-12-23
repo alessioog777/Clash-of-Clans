@@ -24,11 +24,11 @@ bar is read, twice, exactly as it was before: untouched.
 """
 
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from cocbot.attack_layout import (
-    MAX_ZOOM_TESTS,
+    BUDGETS,
     ZOOM_NOTCHES,
     AttackLayout,
     card_point,
@@ -38,7 +38,6 @@ from cocbot.attack_layout import (
 )
 from cocbot.battle_layout import (
     MAP_SCREENS,
-    MAX_SPEED_TAPS,
     check_button,
     check_deploy_point,
     check_map_point,
@@ -66,26 +65,6 @@ from cocbot.vision import Classification, ScreenClassifier
 
 log = logging.getLogger("cocbot.attack")
 
-# How many inputs of each kind one run may send. Code, not configuration.
-BUDGETS: Mapping[str, int] = {
-    # The notch in, the turn out and the test turns.
-    "zoom": 2 + MAX_ZOOM_TESTS,
-    "card": 40,
-    "deploy": 70,
-    "spell": 12,
-    "ability": 8,
-    "end_battle": 3,
-    "go_home": 3,
-    "notification_close": 2,
-    "star_bonus_claim": 3,
-    "popup_close": 3,
-    "rate_never": 3,
-    "chest": 8,
-    "chest_continue": 3,
-    "speed": MAX_SPEED_TAPS,
-    # A card of the reward popup: the one during a battle and the one after it.
-    "reward": 2,
-}
 # Minimum time between two taps on the same button after a battle, in seconds.
 BUTTON_INTERVAL_S = 2.0
 FREE_END_SCREENS = frozenset({Screen.SCOUT, Screen.BATTLE})
