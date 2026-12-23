@@ -13,6 +13,7 @@ from cocbot.farm_config import FarmConfig, parse_farm
 from cocbot.geometry import Size
 from cocbot.upgrade_config import UpgradeConfig, parse_upgrade
 from cocbot.watchdog_config import WatchdogConfig, parse_watchdog
+from cocbot.zap_config import ZapConfig, parse_zap
 
 _NAME_RE = re.compile(r"[A-Za-z0-9_-]{1,32}")
 _SERIAL_RE = re.compile(r"emulator-\d{4,5}|127\.0\.0\.1:\d{4,5}")
@@ -148,6 +149,7 @@ class Config:
     upgrade: UpgradeConfig
     apprentice: ApprenticeConfig
     equipment: EquipmentConfig
+    zap: ZapConfig
     logging: LoggingConfig
     root: Path
 
@@ -180,6 +182,7 @@ _SECTIONS: dict[str, type] = {
     "upgrade": UpgradeConfig,
     "apprentice": ApprenticeConfig,
     "equipment": EquipmentConfig,
+    "zap": ZapConfig,
     "logging": LoggingConfig,
 }
 
@@ -435,6 +438,7 @@ def parse_config(data: Mapping[str, object], root: Path) -> Config:
         upgrade=parse_upgrade(section("upgrade")),
         apprentice=parse_apprentice(section("apprentice")),
         equipment=parse_equipment(section("equipment")),
+        zap=parse_zap(section("zap")),
         logging=_parse_logging(section("logging")),
         root=root,
     )
