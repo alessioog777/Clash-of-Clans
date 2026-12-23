@@ -77,6 +77,10 @@ BUILDER_STRIP = Region(1072, 594, 52, 26)
 # Where a gem may hide in the dialog's lower right part.
 DIALOG_GEM_AREA = Region(555, 600, 585, 105)
 
+# The map above the collect safe region, between the player's name and the counters: no HUD
+# there. Only an obstacle recognised there may be tapped (``ObstacleTapper``).
+TOP_STRIP = Region(340, 30, 580, 85)
+
 # The wheel is turned over the middle of the map, as in a battle.
 ZOOM_POINT = Point(600, 330)
 # One notch zooms by 10 %. Ten notches out reach the limit from the deepest zoom seen

@@ -27,10 +27,10 @@ from cocbot.obstacles_look import read_builder_strip
 from cocbot.obstacles_result import FINE, ObstacleResult
 from cocbot.obstacles_run import make_flow_factory, make_obstacles
 from cocbot.obstacles_state import obstacle_log
+from cocbot.obstacles_tap import obstacle_point_problem
 from cocbot.obstacles_vision import KINDS, find_obstacles
 from cocbot.screencap import decode_frame
 from cocbot.supervisor import Handler, format_event
-from cocbot.upgrade_layout import map_point_problem
 from cocbot.upgrade_run import UpgradeFiles, load_upgrade_files
 from cocbot.upgrade_view import view_fit
 from cocbot.village import read_resources
@@ -70,7 +70,9 @@ def describe(frame: Frame, files: UpgradeFiles, cfg: ObstaclesConfig) -> list[st
         bar = read_bar(frame)
         hud = read_resources(frame, files.village.counters)
         verdicts = {
-            kind: bar_problem(bar, kind, max_price=cfg.max_price, storages=hud, reserve=cfg.reserve)
+            kind: bar_problem(
+                bar, kind, max_price=cfg.max_price_of(kind), storages=hud, reserve=cfg.reserve
+            )
             for kind in KINDS
         }
         fits = [kind for kind, why in verdicts.items() if not why]
@@ -89,7 +91,7 @@ def describe(frame: Frame, files: UpgradeFiles, cfg: ObstaclesConfig) -> list[st
     found = find_obstacles(frame, fit, detect_bubbles(frame, collect))
     lines.append(f"{len(found)} obstacle(s):")
     for item in found:
-        problem = map_point_problem(item.point, collect.safe_region, collect.exclusions)
+        problem = obstacle_point_problem(item.point, collect.safe_region, collect.exclusions)
         lines.append(
             f"  {item.kind} at {item.point.x},{item.point.y} score={item.score:.2f} "
             f"{item.look} {problem or 'reachable'}"

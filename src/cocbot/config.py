@@ -13,6 +13,7 @@ from cocbot.farm_config import FarmConfig, parse_farm
 from cocbot.gaps_config import EdgePointsConfig, GapsConfig, parse_edge_points, parse_gaps
 from cocbot.geometry import Size
 from cocbot.opponent_config import OpponentConfig, parse_opponent
+from cocbot.rewards_config import RewardsConfig, parse_rewards
 from cocbot.supervisor_config import SupervisorConfig, parse_supervisor
 from cocbot.upgrade_config import UpgradeConfig, parse_upgrade
 from cocbot.watchdog_config import WatchdogConfig, parse_watchdog
@@ -149,6 +150,7 @@ class Config:
     opponent: OpponentConfig
     gaps: GapsConfig
     edge_points: EdgePointsConfig
+    rewards: RewardsConfig
     logging: LoggingConfig
     root: Path
 
@@ -185,6 +187,7 @@ _SECTIONS: dict[str, type] = {
     "opponent": OpponentConfig,
     "gaps": GapsConfig,
     "edge_points": EdgePointsConfig,
+    "rewards": RewardsConfig,
     "logging": LoggingConfig,
 }
 
@@ -436,6 +439,7 @@ def parse_config(data: Mapping[str, object], root: Path) -> Config:
         opponent=parse_opponent(section("opponent")),
         gaps=parse_gaps(section("gaps")),
         edge_points=parse_edge_points(section("edge_points")),
+        rewards=parse_rewards(section("rewards")),
         logging=_parse_logging(section("logging")),
         root=root,
     )

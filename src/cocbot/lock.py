@@ -33,6 +33,23 @@ def _try_lock(fd: int) -> bool:
     return True
 
 
+def is_held(directory: Path) -> bool:
+    """Whether some process holds the lock of ``directory``. Never takes it, so a command
+    that starts at this moment is not refused because of the look."""
+    try:
+        with (directory / LOCK_FILE_NAME).open("rb", buffering=0) as handle:
+            if sys.platform == "win32":
+                handle.read(1)  # a locked byte range cannot be read by others
+                return False
+            if not _try_lock(handle.fileno()):  # pragma: no cover - the bot runs on Windows
+                return True
+            return False  # pragma: no cover
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+
 class InputLock:
     """Context manager: holds ``directory/input.lock`` or raises ``InputBusyError``."""
 
