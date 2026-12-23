@@ -11,6 +11,7 @@ from cocbot.equipment_config import EquipmentConfig, parse_equipment
 from cocbot.errors import ConfigError
 from cocbot.farm_config import FarmConfig, parse_farm
 from cocbot.geometry import Size
+from cocbot.opponent_config import OpponentConfig, parse_opponent
 from cocbot.rewards_config import RewardsConfig, parse_rewards
 from cocbot.upgrade_config import UpgradeConfig, parse_upgrade
 from cocbot.watchdog_config import WatchdogConfig, parse_watchdog
@@ -151,6 +152,7 @@ class Config:
     apprentice: ApprenticeConfig
     equipment: EquipmentConfig
     zap: ZapConfig
+    opponent: OpponentConfig
     rewards: RewardsConfig
     logging: LoggingConfig
     root: Path
@@ -185,6 +187,7 @@ _SECTIONS: dict[str, type] = {
     "apprentice": ApprenticeConfig,
     "equipment": EquipmentConfig,
     "zap": ZapConfig,
+    "opponent": OpponentConfig,
     "rewards": RewardsConfig,
     "logging": LoggingConfig,
 }
@@ -442,6 +445,7 @@ def parse_config(data: Mapping[str, object], root: Path) -> Config:
         apprentice=parse_apprentice(section("apprentice")),
         equipment=parse_equipment(section("equipment")),
         zap=parse_zap(section("zap")),
+        opponent=parse_opponent(section("opponent")),
         rewards=parse_rewards(section("rewards")),
         logging=_parse_logging(section("logging")),
         root=root,

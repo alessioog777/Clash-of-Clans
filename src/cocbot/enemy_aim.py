@@ -8,6 +8,7 @@ without aimed spells. Nor does any error of the search end an attack."""
 import logging
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from cocbot.attack_aim import Finder, Seen, make_aim
@@ -25,17 +26,19 @@ log = logging.getLogger("cocbot.attack")
 FIND_LIMIT_S = 6.0
 
 
-def limited(find: Finder, limit_s: float = FIND_LIMIT_S) -> Finder:
+def limited[T](
+    find: Callable[[Frame], T | None], limit_s: float = FIND_LIMIT_S, event: str = "attack_aim_find"
+) -> Callable[[Frame], T | None]:
     """``find`` in a thread of its own: None when it fails or takes longer than ``limit_s``.
     A search that is too late runs out in the background; until then no new one starts."""
     late: list[threading.Thread] = []
 
-    def within(frame: Frame) -> Seen | None:
+    def within(frame: Frame) -> T | None:
         if any(thread.is_alive() for thread in late):
-            log.info(format_event("attack_aim_find", status="busy"))
+            log.info(format_event(event, status="busy"))
             return None
         late.clear()
-        answer: list[Seen | None] = []
+        answer: list[T | None] = []
         failed: list[Exception] = []
 
         def work() -> None:
@@ -51,13 +54,13 @@ def limited(find: Finder, limit_s: float = FIND_LIMIT_S) -> Finder:
         took = round(time.monotonic() - started, 1)
         if thread.is_alive():
             late.append(thread)
-            log.warning(format_event("attack_aim_find", status="too_late", took_s=took))
+            log.warning(format_event(event, status="too_late", took_s=took))
             return None
         if failed:
             why = " ".join(str(failed[0]).split())
-            log.warning(format_event("attack_aim_find", status="error", error=why))
+            log.warning(format_event(event, status="error", error=why))
             return None
-        log.info(format_event("attack_aim_find", status="done", took_s=took))
+        log.info(format_event(event, status="done", took_s=took))
         return answer[0]
 
     return within
