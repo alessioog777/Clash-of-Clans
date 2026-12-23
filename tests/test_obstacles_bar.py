@@ -54,6 +54,7 @@ def problem(frame, kind="bush", *, max_price=10_000, storages=None, reserve=None
         ("bar_tree", "tree", 7500),
         ("bar_trunk", "trunk", 1000),
         ("bar_log", "trunk", 1000),
+        ("bar_gem_box", "gem_box", 1000),
     ],
 )
 def test_the_real_bars_are_read(bar, title, price):

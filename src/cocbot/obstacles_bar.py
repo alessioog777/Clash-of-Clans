@@ -58,7 +58,7 @@ MAX_OFF_CENTRE = 4
 # Between two looks the button may move this far.
 BUTTON_PX = 3
 # The title: cream letters this tall whose feet stand on this row, centred on the bar.
-TITLES = ("bush", "mushroom", "tree", "trunk")
+TITLES = ("bush", "gem_box", "mushroom", "tree", "trunk")
 LETTER_H = (14, 24)
 LETTER_FEET = (543, 549)
 WORD_GAP = 14
@@ -76,6 +76,7 @@ KIND_TITLES: Mapping[str, tuple[str, ...]] = {
     "log": ("trunk",),
     "fir": ("tree",),
     "tree": ("tree",),
+    "gem_box": ("gem_box",),
 }
 
 
