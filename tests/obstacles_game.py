@@ -138,7 +138,9 @@ class ObstacleGame:
     clock: FakeClock = field(default_factory=FakeClock)
     selected: Point | None = None
     busy_until: float | None = None
-    # What "Remove" does: "pay", "nothing", "gems", "half" (another price).
+    cancel_at: Point | None = None
+    # What "Remove" does: "pay", "nothing", "gems", "half" (another price), "slow" (paid;
+    # it stays selected, with "Cancel" in its bar, until the builder is done).
     on_remove: str = "pay"
     deselect_ignored: bool = False
     zoom: int = 0
@@ -161,6 +163,9 @@ class ObstacleGame:
         self.shots += 1
         if self.before_shot is not None:
             self.before_shot(self)
+        if self.cancel_at is not None and self.clock() >= self.busy_until:
+            del self.obstacles[self.cancel_at]
+            self.selected = self.cancel_at = None
         if self.screen is not None:
             return self.screen()
         if self.zoom:
@@ -184,6 +189,7 @@ class ObstacleGame:
 
     def tap(self, point: Point) -> None:
         self.actions.append(("tap", point))
+        assert self.cancel_at is None, "a tap while the builder is at work"
         if self.on_tap is not None:
             self.on_tap(self, point)
         if self.selected is not None:
@@ -206,6 +212,9 @@ class ObstacleGame:
             self.gems -= 5
         else:
             self.elixir -= price // 2 if self.on_remove == "half" else price
+        if self.on_remove == "slow":
+            self.cancel_at, self.busy_until = self.selected, self.clock() + self.work_s
+            return
         del self.obstacles[self.selected]
         self.selected = None
         self.busy_until = self.clock() + self.work_s

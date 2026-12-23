@@ -235,6 +235,16 @@ def test_a_payment_that_is_not_the_price_is_unverified():
     assert saved[-1][0] == "obstacles_unverified"
 
 
+def test_a_builder_who_needs_longer_is_waited_for_without_a_tap():
+    # Live on 23.12.: a tree of 7 500 stayed selected ("Cancel") for more than ten seconds.
+    game = ObstacleGame({A: BUSH, B: BUSH}, on_remove="slow", work_s=25)
+    result = game.flow().run(3)
+    assert result.status is S.REMOVED and len(result.removed) == 2 and game.removes == 2
+    # Even close to the longest wait (WORK_S).
+    game = ObstacleGame({A: BUSH, B: BUSH}, on_remove="slow", work_s=85)
+    assert len(game.flow().run(1).removed) == 1
+
+
 def test_fewer_gems_are_a_danger():
     result = (game := ObstacleGame({A: BUSH, B: BUSH}, on_remove="gems")).flow().run(3)
     assert result.status is S.DANGER and "2554 to 2549" in result.reason and game.removes == 1
