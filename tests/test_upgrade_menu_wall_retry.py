@@ -15,15 +15,19 @@ later wall whose button is never found ends the call ``done`` with the walls bou
 """
 
 from dataclasses import replace
+from types import SimpleNamespace
 
+import menu_frames as mf
 import menu_live_walls as lw
+import menu_wall_game as wg
 import pytest
 from test_upgrade_menu_flow import captures, flow
 from test_upgrade_menu_walls_first import chooser, entries, row_of, village, walls_config
 
+from cocbot.state import Screen
 from cocbot.upgrade_menu_vision import RowKind, read_page
 from cocbot.upgrade_menu_wall import read_wall_bar
-from cocbot.upgrade_menu_wall_flow import BUTTON_TRIES, settled_check
+from cocbot.upgrade_menu_wall_flow import BUTTON_TRIES, settled_check, wait_bar
 from cocbot.upgrade_result import UpgradeStatus
 
 # Per crop: the paying resource, the wall's level and the price of both buttons.
@@ -216,3 +220,24 @@ def test_a_selected_row_between_two_crafting_stations_is_the_selected_row():
     (row,) = [row for row in page.rows if row.selected]
     assert (row.kind, row.count, row.badge, row.price) == (RowKind.WALL, 159, 12, 500_000)
     assert not row.partial and row.top > 294
+
+
+def test_a_bar_that_is_right_only_at_the_deadline_gets_its_second_look():
+    # Live 23.12. (run 122): the call ended "wall bar: " with ten walls to buy on screen.
+    now = [0.0]
+
+    def sleep(seconds):
+        now[0] += seconds
+
+    def wait(check):
+        now[0] = 0.0
+        frame = mf.menu_frame(wg.WALL_PAGES[0])
+        tapper = SimpleNamespace(shot=lambda: frame, screen=lambda _: Screen.BUILDER_MENU)
+        return wait_bar(tapper, check, sleep=sleep, clock=lambda: now[0], capture=None, wait_s=2.0)
+
+    assert wait(lambda _: "" if now[0] >= 2.0 else "not yet") is None and now[0] > 2.0
+    # One good look alone never counts.
+    assert wait(lambda _: "" if now[0] == 2.0 else "gone") == (
+        UpgradeStatus.ABORTED,
+        "wall bar: gone",
+    )

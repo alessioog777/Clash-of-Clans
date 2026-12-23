@@ -126,7 +126,7 @@ def wait_bar(
         passed = 0 if why else passed + 1
         if passed >= 2:
             return None
-        if clock() >= deadline:
+        if passed == 0 and clock() >= deadline:  # a good look gets its second one
             if capture is not None:
                 capture(frame, "menu_wall_bar")
             return UpgradeStatus.ABORTED, f"wall bar: {why}"

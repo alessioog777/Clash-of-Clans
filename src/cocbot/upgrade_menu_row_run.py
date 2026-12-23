@@ -181,7 +181,7 @@ class WallRows:
             passed = 0 if why else passed + 1
             if passed >= 2:
                 return ""
-            if self._clock() >= deadline:
+            if passed == 0 and self._clock() >= deadline:  # a good look gets its second one
                 break
             self._sleep(LOOK_S)
         if row_dialog_shown(frame):

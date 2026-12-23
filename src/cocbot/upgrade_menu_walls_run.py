@@ -399,7 +399,7 @@ class WallRounds(WallRows):
             passed = passed + 1 if not ring_use_problem(frame) else 0
             if passed >= 2:
                 break
-            if self._clock() >= deadline:
+            if passed == 0 and self._clock() >= deadline:  # a good look gets its second one
                 if self._capture is not None:
                     self._capture(frame, "menu_ring_use")
                 return UpgradeStatus.STOP_SUPERVISED, "the wall ring window did not show"
