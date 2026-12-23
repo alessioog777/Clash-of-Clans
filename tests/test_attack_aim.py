@@ -1,0 +1,89 @@
+"""Spells on aimed targets before the first troop, in whole attacks on the simulator."""
+
+import frames
+import pytest
+from attack_rig import quick_classifier, shipped_attack_layout
+from test_dragon_balloons import SelectedBalloonSim
+
+from cocbot.attack import Attack, AttackStatus
+from cocbot.attack_zap import EARTHQUAKE, LIGHTNING, Zap
+from cocbot.errors import VisionError
+from cocbot.geometry import Point
+
+A, B = Point(560, 300), Point(660, 380)
+SPELLS = ("lightning_spell", "earthquake_spell", "rage_spell")
+
+
+def attack(config, sim, clock, aim=None):
+    return Attack(
+        config.scout,
+        shipped_attack_layout(),
+        frames.shipped_scout_layout(),
+        quick_classifier(),
+        sim,
+        sleep=sim.sleep,
+        clock=clock,
+        read_bar=sim.read_bar,
+        aim=aim,
+    ).run(0, lambda _loot: True)
+
+
+def before_troops(sim) -> list[tuple[str, Point]]:
+    first = next(i for i, (unit, _) in enumerate(sim.deployed) if unit not in SPELLS)
+    return sim.deployed[:first]
+
+
+def test_the_spells_fall_on_their_targets_before_the_first_troop(config, clock):
+    sim, seen = SelectedBalloonSim(clock), []
+
+    def aim(frame, spells):
+        seen.append((frame.shape, spells))
+        return [Zap(EARTHQUAKE, A, 2), Zap(LIGHTNING, A, 2), Zap(LIGHTNING, B, 3)]
+
+    result = attack(config, sim, clock, aim)
+    assert result.status is AttackStatus.DONE and sim.bad == [] and result.report.wasted == []
+    assert seen == [
+        ((750, 1200, 3), {"rage_spell": 1, "earthquake_spell": 3, "lightning_spell": 6})
+    ]
+    assert before_troops(sim) == [
+        *[("earthquake_spell", A)] * 2,
+        *[("lightning_spell", A)] * 2,
+        *[("lightning_spell", B)] * 3,
+    ]
+    # What is left goes down later, by the plan; every troop still goes in.
+    assert result.report.deployed["lightning_spell"] == 6
+    assert result.report.deployed["earthquake_spell"] == 3
+    assert result.report.deployed["dragon"] == 11 and result.report.deployed["balloon"] == 8
+
+
+def test_the_clock_of_the_plan_starts_with_the_first_troop(config, clock):
+    plain, aimed = SelectedBalloonSim(clock), SelectedBalloonSim(clock)
+    attack(config, plain, clock)
+    attack(config, aimed, clock, lambda _f, _s: [Zap(LIGHTNING, A, 6)])
+    troops = [entry for entry in aimed.deployed if entry[0] not in SPELLS]
+    assert troops == [entry for entry in plain.deployed if entry[0] not in SPELLS]
+    assert aimed.deployed[:6] == [("lightning_spell", A)] * 6
+
+
+def unreadable(_frame, _spells):
+    raise VisionError("no air defense found")
+
+
+@pytest.mark.parametrize(
+    "aim",
+    [
+        None,
+        lambda _f, _s: [],
+        unreadable,
+        # Under the counters, off the map, and a spell the army does not have.
+        lambda _f, _s: [Zap(LIGHTNING, Point(1100, 60), 3)],
+        lambda _f, _s: [Zap(LIGHTNING, Point(5000, 60), 3)],
+        lambda _f, _s: [Zap("freeze_spell", A, 1)],
+    ],
+)
+def test_without_a_usable_target_the_plan_runs_as_before(config, clock, aim):
+    plain, sim = SelectedBalloonSim(clock), SelectedBalloonSim(clock)
+    attack(config, plain, clock)
+    result = attack(config, sim, clock, aim)
+    assert result.status is AttackStatus.DONE and sim.bad == []
+    assert sim.deployed == plain.deployed
