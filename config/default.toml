@@ -350,7 +350,7 @@ air_defense_hitpoints = 1400
 # [scout] max_next then (about one village in five is good and has 3 million).
 mode = "off"
 # So many villages of a search only a good one is attacked, then a middle one too. A bad
-# one is attacked only when the search cannot go on. Keep it below [scout] max_next: with
+# one is never attacked. Keep it below [scout] max_next: with
 # max_next = 5 a middle one is never taken but as the last one.
 good_first = 8
 # A middle village with this much gold plus elixir is attacked at once. 0 = never.

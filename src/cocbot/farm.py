@@ -19,8 +19,9 @@ when one is due:
 
 The attack keeps its own tapper, budgets and screen checks; this module never taps. A
 search that accepted no village (``no_target``) waits for the next interval like any
-other attack; ``MAX_NO_TARGETS`` of them in a row stop farming (every search costs gold,
-and a loot reader that reads nothing would search forever). An attack that was given up
+other attack; from ``MAX_NO_TARGETS`` of them in a row on farming waits
+``NO_TARGET_WAIT_S`` after each (every search costs gold, and a loot reader that reads
+nothing would search on and on). An attack that was given up
 before anything was deployed and that found its way home (``aborted``, not committed, home:
 the zoom-out could not be proven, say) waits ``FREE_ABORT_WAITS_S`` (10 min after the
 first, 30 min after the second) before the next one; ``MAX_FREE_ABORTS`` of them in a row
@@ -58,8 +59,9 @@ log = logging.getLogger("cocbot.farm")
 HOUR_S = 3600.0
 # Outcomes after which farming goes on.
 _GOES_ON = (AttackStatus.DONE, AttackStatus.SKIPPED)
-# This many searches in a row without an accepted village stop farming.
+# From this many searches in a row without an accepted village on, farming waits this long.
 MAX_NO_TARGETS = 3
+NO_TARGET_WAIT_S = 3600.0
 # How long no attack starts after one that ended on the "Connection lost" window.
 CONNECTION_WAIT_S = 120.0
 # Waits before the next attack after the first and the second attack in a row that was
@@ -220,8 +222,12 @@ class Farm:
         if result.status is AttackStatus.NO_TARGET:
             self.no_targets += 1
             if self.no_targets >= MAX_NO_TARGETS:
-                self._stop(f"{self.no_targets} searches in a row accepted no village")
-                return
+                self.resume_at = ctx.now + NO_TARGET_WAIT_S
+                log.warning(
+                    format_event(
+                        "farm_no_target_wait", searches=self.no_targets, wait_s=NO_TARGET_WAIT_S
+                    )
+                )
         elif result.status in _GOES_ON:
             self.no_targets = 0
             self.free_aborts = 0
