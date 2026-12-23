@@ -23,7 +23,11 @@ SAME_PLACE_PX = 20
 # 0.93: 0.83..0.99 with the 0.95 templates; the full-size templates score 0.79..0.88 at
 # 0.976 and find nothing at 0.952. The 0.95 templates find no full-size bubble; on 129
 # village captures at the default view both scales together find what 1.0 alone found.
-BUBBLE_SCALES = (1.0, 0.95)
+# 0.77: the village zoomed out as far as it goes, where the menu and the obstacle routine
+# leave it (live 23.12.: 13 full mines and collectors on screen, none found at 1.0 and 0.95,
+# all of them at 0.77 with 0.82 or more). A bubble with a red frame (storage full) is not
+# found at any size: there is nothing to collect.
+BUBBLE_SCALES = (1.0, 0.95, 0.77)
 
 _GREEN = (0, 200, 0)
 _YELLOW = (0, 220, 255)
