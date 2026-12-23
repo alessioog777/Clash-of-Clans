@@ -10,6 +10,7 @@ from attack_rig import AttackSim, army, quick_classifier, shipped_attack_layout
 from scout_rig import RECTS
 
 from cocbot.attack import Attack, AttackStatus
+from cocbot.attack_battle import Battle
 from cocbot.attack_tap import BUDGETS
 from cocbot.battle_layout import contains
 from cocbot.geometry import Point
@@ -227,7 +228,11 @@ def test_when_every_edge_is_red_nothing_is_deployed_and_the_battle_is_ended_for_
     assert len(result.report.wasted) == 16 and len(sim.map_taps) == 16
 
 
-def test_a_point_that_takes_no_troop_twice_is_blocked_and_its_neighbour_used(cfg, sim, clock):
+def test_a_point_that_takes_no_troop_twice_is_blocked_and_its_neighbour_used(
+    cfg, sim, clock, monkeypatch
+):
+    # One by one; a row that comes up short is made up for this way (test_attack_row).
+    monkeypatch.setattr(Battle, "_row", lambda self, unit, numbers: 0)
     sim.red_points = {SW[2]}
     result = make(cfg, sim, clock).run(0, accept)
     assert result.status is AttackStatus.DONE
