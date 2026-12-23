@@ -53,6 +53,8 @@ MAX_OTHER_SHARE = 0.05
 PRICE_SCALES = (0.95, 1.0, 1.05)
 MAX_FEET_SPREAD = 2
 MAX_RED_PIXELS = 12
+# The price stands in the middle of its button; one that lost a digit does not.
+MAX_OFF_CENTRE = 4
 # Between two looks the button may move this far.
 BUTTON_PX = 3
 # The title: cream letters this tall whose feet stand on this row, centred on the bar.
@@ -179,12 +181,24 @@ def _four_digits(strip: Frame, scale: float) -> int | None:
     return None if text is None or text[0] == "0" else int(text)
 
 
+def _whole(strip: Frame) -> bool:
+    """Whether the strip holds a whole price: nothing touches its edge (five digits are as
+    wide as the strip, and a cut one would be left out) and it stands in the middle."""
+    glyphs = _candidates(strip)
+    if not glyphs or any(glyph.edge for glyph in glyphs):
+        return False
+    middle = (glyphs[0].x + max(glyph.x + glyph.w for glyph in glyphs)) / 2
+    return abs(middle - strip.shape[1] / 2) <= MAX_OFF_CENTRE
+
+
 def _price(frame: Frame, region: Region) -> int | None:
     label = region.crop(frame).min(axis=2)
     white = np.where(label >= LABEL_WHITE, 255, 0).astype(np.uint8)
     # The digits and their own soft edge on black, as the wall bar's price is read.
     soft = np.where(cv2.dilate(white, np.ones((3, 3), np.uint8)) > 0, label, 0).astype(np.uint8)
     strip = np.dstack([soft, soft, soft])
+    if not _whole(strip):
+        return None
     values = {_number(strip, scale, banner=False) for scale in PRICE_SCALES}
     values |= {_four_digits(strip, scale) for scale in PRICE_SCALES}
     values -= {None}

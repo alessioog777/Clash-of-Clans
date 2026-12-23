@@ -1,6 +1,7 @@
 """The bar of a selected obstacle: the three real ones, and one thing wrong at a time."""
 
 from dataclasses import replace
+from itertools import pairwise
 
 import cv2
 import numpy as np
@@ -87,6 +88,43 @@ def test_four_digits_with_a_gap_or_a_lost_digit_are_no_price():
     label[:, starts[1] - 1 : starts[2] - 1] = (120, 170, 190)
     assert read_bar(frame).price is None
     assert problem(frame, "tree") == "price_unread"
+
+
+def digit_columns(label) -> list[np.ndarray]:
+    """The digits of a price with their soft edges, cut in the gaps of a real bar."""
+    white = (label.min(axis=2) >= 200).astype(np.uint8)
+    boxes = cv2.connectedComponentsWithStats(white, connectivity=8)[2][1:]
+    spans = sorted((int(x), int(x + w)) for x, _, w, _, area in boxes if area >= 20)
+    cuts = [spans[0][0] - 1, *((a[1] + b[0]) // 2 for a, b in pairwise(spans)), spans[-1][1] + 1]
+    return [label[:, a:b].copy() for a, b in pairwise(cuts)]
+
+
+@pytest.mark.parametrize("shift", [-3, -2, -1, 0, 1, 2, 3])
+@pytest.mark.parametrize("order", ["2000", "20000", "50000", "25000", "75000"])
+def test_a_price_of_five_digits_never_loses_one(order, shift):
+    two, zero, _, _ = digit_columns(PRICE.crop(frame_with("bar_fir")))
+    seven, five, _, _ = digit_columns(PRICE.crop(frame_with("bar_tree")))
+    digits = [{"2": two, "0": zero, "7": seven, "5": five}[digit] for digit in order]
+    frame = frame_with("bar_fir")
+    cover(frame, PRICE)
+    x = 547 + shift - sum(d.shape[1] for d in digits) // 2
+    for digit in digits:
+        put(frame, digit, Point(x, PRICE.y))
+        x += digit.shape[1]
+    assert read_bar(frame).price in ({2000} if order == "2000" else {None, int(order)})
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_a_hidden_outer_digit_is_no_shorter_price(side):
+    frame = frame_with("bar_tree")
+    label = PRICE.crop(frame)
+    white = np.flatnonzero((label.min(axis=2) >= 200).any(axis=0))
+    width = digit_columns(label)[0 if side == "left" else -1].shape[1] + 1
+    if side == "left":
+        label[:, : white[0] + width] = (120, 170, 190)
+    else:
+        label[:, white[-1] + 1 - width :] = (120, 170, 190)
+    assert read_bar(frame).price is None
 
 
 def test_without_a_shovel_the_only_button_sits_in_the_middle():
