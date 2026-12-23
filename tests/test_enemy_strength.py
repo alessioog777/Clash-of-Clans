@@ -125,12 +125,12 @@ def test_only_thin_blue_counts_as_walls():
     assert blue_walls(frame) > MANY_BLUE
 
 
-def test_without_a_map_only_the_walls_count():
+def test_without_a_map_a_village_is_middle_whatever_is_blue():
+    """Live 23.12.: another scenery, a winter night with a blue floor, was taken for walls."""
     frame = village()
-    assert judged(frame, enemy_map=None).strength is Strength.MIDDLE
     walls(frame)
     found = judged(frame, enemy_map=None)
-    assert found.strength is Strength.BAD
+    assert found.blue > MANY_BLUE and found.strength is Strength.MIDDLE
     assert (found.eagle_unloaded, found.weak_defenses, found.known_town_hall) == (None,) * 3
 
 
