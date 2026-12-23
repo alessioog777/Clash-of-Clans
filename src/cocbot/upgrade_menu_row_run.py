@@ -17,11 +17,11 @@ single wall), ``_whole_row``:
    Not proven: the call ends and buys nothing more.
 
 A row that may not be bought, and a bar or dialog that is not read (the dialog is then
-left by "Cancel"), leads back to one wall: another wall row of the page is tapped, then
-the row itself, and the single purchase goes on with all of its own checks. The tap on the
-other row makes the list jump to its top (live 23.12.): it is swiped back first. No further
-"Select Row" is tried in that call. "Rotate Row" and "Upgrade More" are never tapped:
-no input kind reaches them.
+left by "Cancel"), leads back to one wall: another wall row of the page (without one: the
+row itself, which deselects it) is tapped, then the row itself, and the single purchase
+goes on with all of its own checks. The first of these taps makes the list jump to its top
+(live 23.12.): it is swiped back in between. No further "Select Row" is tried in that call.
+"Rotate Row" and "Upgrade More" are never tapped: no input kind reaches them.
 """
 
 import logging
@@ -226,10 +226,14 @@ class WallRows:
             for other in (page.rows if page is not None else ())
             if other.kind is RowKind.WALL and not same_row(other, row) and not entry_problem(other)
         ]
-        for target in [*others[:1], row]:
-            if target is row and others and row.badge is not None:
+        # With no other wall row on the page the selected one is tapped: that deselects it
+        # and the list jumps to its top as well (live 23.12.).
+        for number, target in enumerate([*(others[:1] or [row]), row]):
+            if number and row.badge is not None:
                 try:
                     page = self._page()
+                    if not others and any(same_row(r, row) and r.selected for r in page.rows):
+                        return None  # still selected: another tap would deselect it
                     if not any(same_row(r, row) and not entry_problem(r) for r in page.rows):
                         self._back_to_walls(page, {row.badge: 1})
                 except MenuEnd as end:
