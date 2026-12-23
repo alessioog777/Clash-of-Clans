@@ -118,6 +118,21 @@ def test_a_view_that_never_stops_is_not_zoomed_out_and_its_frames_are_kept(cfg, 
     assert events(logs, "attack_zoomed_out") == []
 
 
+def test_slow_looks_do_not_end_the_wait_for_a_view_at_rest(cfg, sim, clock, monkeypatch):
+    # Live 23.12.: with the machine at 99 % CPU only three looks fitted into zoom_settle_s.
+    sim.zoom_anim_s = 2.5
+    shot = sim.screenshot
+
+    def slow():
+        clock.sleep(1.3)
+        return shot()
+
+    monkeypatch.setattr(sim, "screenshot", slow)
+    result = make(cfg, sim, clock).run(0, accept)
+    assert "did not come to rest" not in (result.reason or "")
+    assert result.committed
+
+
 def test_a_view_that_does_not_rest_keeps_its_last_looks(cfg, sim, clock):
     sim.zoom_anim_s = 1000.0
     dumped = []
