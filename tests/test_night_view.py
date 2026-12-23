@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import numpy as np
 import pytest
 from frames import data
@@ -73,7 +75,16 @@ def test_the_elixir_cart(name):
     assert point is not None and point == cart_place(night_view(frame))
     gone = frame.copy()
     gone[point.y - 25 : point.y + 25, point.x - 25 : point.x + 25] = 60
-    assert find_cart(gone) is None
+    # Not seen: only two landmarks that agree place it.
+    assert find_cart(gone) == (point if night_view(gone).sure else None)
+    assert find_cart(gone, replace(night_view(gone), sure=False)) is None
+
+
+def test_a_full_elixir_cart_has_a_bubble_and_is_found_too():
+    # Live 24.12.: one trip looked for it, dragging the map to and fro.
+    frame = night("cart_full.jpg")
+    point = find_cart(frame)
+    assert point is not None and abs(point.x - 930) <= 4 and abs(point.y - 240) <= 4
 
 
 def test_the_outpost_is_told_from_the_village():
