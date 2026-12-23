@@ -122,3 +122,12 @@ class MenuLocked(SessionLocked):
         """A confirm or a wall ring's use went out before the lock: something may be
         bought (a ring spends no resource, but its wall counts toward the wall limits)."""
         return bool(MENU_PAID & set(self.result.taps))
+
+
+class MenuEnd(Exception):
+    """How a step ends the menu call early (``MenuUpgrade.run`` catches it)."""
+
+    def __init__(self, status: UpgradeStatus, reason: str) -> None:
+        super().__init__(reason)
+        self.status = status
+        self.reason = reason

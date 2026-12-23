@@ -126,7 +126,7 @@ ROW_INPUTS = 5
 # row it is the end.
 RETURN_PAGES = 13
 RETURN_STILLS = 4
-MAX_RETURNS = 3
+MAX_RETURNS = 5
 # The most wall rounds of one call (``walls_max_per_call`` is at most 50).
 MAX_WALL_ROUNDS = 60
 # A row found again on frame B must lie this close to where frame A found it.
