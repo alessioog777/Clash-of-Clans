@@ -14,10 +14,13 @@ import numpy as np
 import upgrade_rig
 from fakes import FakeClock
 from frames import SIZE, data, put
-from obstacles_game import CLASSIFIER
+from obstacles_game import CLASSIFIER, Memo
 
+from cocbot import night_bubbles as bubbles_module
+from cocbot import night_collect, night_travel
 from cocbot.errors import InputError
 from cocbot.geometry import Frame, Point, Region
+from cocbot.night_bubbles import NightBubble, night_bubbles
 from cocbot.night_config import NightConfig
 from cocbot.night_hand import NightHand
 from cocbot.night_state import NightLog
@@ -42,6 +45,7 @@ WINDOWS = {
     "bonus": "bonus.png",
     "result": "result.png",
     "battle": "battle.png",
+    "clock": "clock_bar.png",
 }
 CLOSE = {
     "cart": "x_cart",
@@ -67,6 +71,11 @@ def home_village(boat: bool = True) -> Frame:
     return frame
 
 
+@cache
+def shown_bubbles(view: str) -> tuple[NightBubble, ...]:
+    return tuple(night_bubbles(night(view)))
+
+
 def inside(point: Point, region: Region) -> bool:
     return region.x <= point.x < region.x + region.w and region.y <= point.y < region.y + region.h
 
@@ -87,8 +96,15 @@ class NightGame:
     gold: int = 1000
     elixir: int = 1000
     gems: int = 2884
+    builders: tuple[int, int] = (2, 2)
+    lab: tuple[int, int] = (1, 1)
+    # The bubbles over the first part of the map, and the one over the outpost.
+    bubbles: set[str] = field(default_factory=lambda: {"gold", "elixir", "gem", "clock"})
+    outpost_bubble: bool = True
+    # What waits in the elixir cart.
+    in_cart: int = 0
     # What goes wrong: "no_sail" (the boats do nothing), "no_close" (no X works),
-    # "no_wheel", "popup" ...
+    # "no_wheel", "no_collect" (bubbles stay), "pays" (a bubble costs elixir) ...
     fault: str = ""
     # The bonus window waits on arrival.
     bonus: bool = False
@@ -120,7 +136,27 @@ class NightGame:
         return night(WINDOWS[self.place]).copy()
 
     def map(self) -> Frame:
-        return night(self.view).copy()
+        frame = night(self.view).copy()
+        for bubble in shown_bubbles(self.view):
+            if not self.has(bubble.kind):
+                x, y = bubble.at.x, bubble.at.y
+                frame[y - 22 : y + 26, x - 24 : x + 24] = (90, 110, 70)
+        return frame
+
+    def has(self, kind: str) -> bool:
+        return self.outpost_bubble if self.view == "outpost.jpg" else kind in self.bubbles
+
+    def collect(self, kind: str) -> None:
+        if self.fault == "no_collect":
+            return
+        if self.view == "outpost.jpg":
+            self.outpost_bubble = False
+        else:
+            self.bubbles.discard(kind)
+        if kind == "gold":
+            self.gold += 1000
+        elif kind == "elixir":
+            self.elixir += -500 if self.fault == "pays" else 1000
 
     def swipe(self, start: Point, end: Point, duration_ms: int = 300) -> None:
         self.actions.append(("swipe", start, end))
@@ -147,11 +183,25 @@ class NightGame:
                 self.place = "bonus" if self.bonus else "night"
         elif self.place == "night":
             self.tap_map(point)
+        elif self.place == "clock":
+            assert inside(point, KINDS["free_boost"].band)
+            self.place = "boost"
+        elif self.place == "cart" and inside(point, KINDS["cart_collect"].band):
+            self.elixir, self.in_cart = self.elixir + self.in_cart, 0
+        elif self.place == "boost" and inside(point, KINDS["boost_go"].band):
+            self.place = "night"
         elif self.fault != "no_close" and inside(point, KINDS[CLOSE[self.place]].band):
             self.place = "night"
 
     def tap_map(self, point: Point) -> None:
         frame = night(self.view)
+        for bubble in shown_bubbles(self.view):
+            if self.has(bubble.kind) and close_to(point, bubble.at, 8):
+                if bubble.kind == "clock":
+                    self.place = "clock"
+                else:
+                    self.collect(bubble.kind)
+                return
         if close_to(point, find_boat(frame)):
             if self.fault not in ("no_sail", "no_return"):
                 self.place = "home"
@@ -159,6 +209,21 @@ class NightGame:
             self.place = "cart"
         else:
             raise AssertionError(f"tapped the map at {point}")
+
+
+FAST_BUBBLES = Memo(night_bubbles)
+FAST_VIEW = Memo(night_view)
+
+
+def patch_counters(monkeypatch, game: NightGame) -> None:
+    """The counters show what the game holds (the readers have their own tests), and each
+    picture is searched once."""
+    monkeypatch.setattr(night_collect, "night_bubbles", FAST_BUBBLES)
+    monkeypatch.setattr(bubbles_module, "night_view", FAST_VIEW)
+    monkeypatch.setattr(night_travel, "night_view", FAST_VIEW)
+    monkeypatch.setattr(night_collect, "night_resources", lambda frame: game.resources())
+    monkeypatch.setattr(night_collect, "builders_free", lambda frame: game.builders)
+    monkeypatch.setattr(night_collect, "lab_free", lambda frame: game.lab)
 
 
 def make_hand(game: NightGame, config: NightConfig | None = None, **parts: object) -> NightHand:

@@ -83,15 +83,23 @@ class NightHand:
 
     # -- acting ------------------------------------------------------------------------
     def press(
-        self, kind: str, find: Finder, *, before: Callable[[], None] | None = None
+        self,
+        kind: str,
+        find: Finder,
+        *,
+        before: Callable[[], None] | None = None,
+        timeout_s: float = AIM_S,
     ) -> Point | None:
         """Tap what ``find`` sees twice (None: not seen, nothing sent). ``before`` runs
-        between the last look and the tap; what it raises keeps the tap back."""
-        point = self.aim(find)
+        between the last look and the tap; a file it cannot write keeps the tap back."""
+        point = self.aim(find, timeout_s)
         if point is None:
             return None
         if before is not None:
-            before()
+            try:
+                before()
+            except OSError as exc:
+                raise NightEnd(NightStatus.UNREADABLE, f"night.json: {exc}") from exc
         self.tapper.tap(kind, point)
         return point
 
