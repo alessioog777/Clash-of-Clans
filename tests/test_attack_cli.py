@@ -210,7 +210,7 @@ def test_attack_holds_the_input_lock(project, runner, capsys, game):
 def test_attack_rejects_a_limit_outside_the_cap(project, runner, capsys, value):
     api = FakeWindowApi([FakeWindow()])
     assert run(["attack", "--max-next", value], runner, api) == 1
-    assert "--max-next must be between 0 and 20" in capsys.readouterr().err
+    assert "--max-next must be between 0 and 60" in capsys.readouterr().err
     assert api.calls == []
 
 

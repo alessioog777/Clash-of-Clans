@@ -117,7 +117,7 @@ def test_the_default_number_of_next_taps_comes_from_the_configuration(cfg, sim, 
 
 @pytest.mark.parametrize("value", [-1, MAX_SCOUT_NEXT + 1, 2.0, True])
 def test_max_next_has_a_hard_cap(cfg, sim, clock, value):
-    with pytest.raises(InputError, match="between 0 and 20"):
+    with pytest.raises(InputError, match="between 0 and 60"):
         make(cfg, sim, clock).run(value)
     assert sim.taps == [] and sim.screenshots == 0
 
@@ -125,7 +125,7 @@ def test_max_next_has_a_hard_cap(cfg, sim, clock, value):
 def test_the_cap_itself_is_allowed(cfg, sim, clock):
     result = make(cfg, sim, clock).run(MAX_SCOUT_NEXT)
     assert result.status is ScoutStatus.DONE
-    assert result.next_taps == 20 and len(result.enemies) == 21
+    assert result.next_taps == 60 and len(result.enemies) == 61
     assert_only_buttons_were_tapped(sim)
 
 

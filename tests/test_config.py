@@ -452,7 +452,7 @@ def test_stage_3a_defaults(default_data):
         ("bogus", 1),
         ("layout_file", 5),
         ("max_next", -1),
-        ("max_next", 21),
+        ("max_next", 61),
         ("max_next", 5.0),
         ("max_next", True),
         ("poll_interval_s", 0),
