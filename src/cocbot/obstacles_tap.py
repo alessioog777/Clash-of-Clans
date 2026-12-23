@@ -3,11 +3,12 @@
 Three kinds of tap, each with its own rule for the point and its own budget per call:
 
 * ``obstacle``: a point of the village map (``map_point_problem``: inside the collect safe
-  region, off every HUD part and off the bar and banner of a selection);
+  region, off every HUD part). The place of a selection's bar and banner is allowed: the
+  routine has just seen, twice, that nothing is selected;
 * ``remove``: inside the bar row, inside the body of the "Remove" button just read, at
   least ``BLUE_GAP`` pixels off every blue body ("Move" spends a Shovel), off the
   forbidden areas; at most one per selected obstacle;
-* ``deselect``: open grass, under the rule of a map point.
+* ``deselect``: open grass, under the same rule and off the bar and banner, which are open.
 
 A refusal raises ``ObstacleError``: it is a mistake of the routine, never a state of the
 game. Zooming out goes through ``upgrade_zoom.ZoomOut`` and its own tapper.
@@ -99,8 +100,9 @@ class ObstacleTapper:
     def left(self, kind: str) -> int:
         return self._budgets[kind] - self.taps.count(kind)
 
-    def map_problem(self, point: Point) -> str:
-        return map_point_problem(point, self._collect.safe_region, self._collect.exclusions)
+    def map_problem(self, point: Point, kind: str = "obstacle") -> str:
+        safe, exclusions = self._collect.safe_region, self._collect.exclusions
+        return map_point_problem(point, safe, exclusions, nothing_selected=kind == "obstacle")
 
     def pause(self, kind: str) -> None:
         """Wait until a tap of ``kind`` may be sent again (before the look it relies on)."""
@@ -119,7 +121,7 @@ class ObstacleTapper:
         self._may_remove = False
 
     def _map_tap(self, kind: str, target: str, point: Point) -> None:
-        problem = self.map_problem(point)
+        problem = self.map_problem(point, kind)
         if problem:
             raise ObstacleError(f"{kind}: {problem}")
         self._send(kind, target, point)

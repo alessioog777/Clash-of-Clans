@@ -88,8 +88,6 @@ def test_a_remove_outside_its_rule_is_never_sent(wrong):
 @pytest.mark.parametrize(
     "point",
     [
-        Point(547, 605),  # the bar row
-        Point(600, 540),  # the banner band
         Point(1100, 650),  # the shop
         Point(1100, 170),  # the gems
         Point(1100, 380),  # Free!
@@ -97,13 +95,23 @@ def test_a_remove_outside_its_rule_is_never_sent(wrong):
         Point(500, 60),  # above the safe region
     ],
 )
-def test_map_taps_keep_off_the_hud_and_the_bar(point):
+def test_map_taps_keep_off_the_hud(point):
     rig = Rig()
     with pytest.raises(ObstacleError):
         rig.tapper.obstacle("bush", point)
     with pytest.raises(ObstacleError):
         rig.tapper.deselect(point)
     assert rig.sent == []
+
+
+@pytest.mark.parametrize("point", [Point(427, 568), Point(547, 605), Point(600, 540)])
+def test_an_obstacle_where_a_bar_would_open_is_tapped_but_grass_there_is_not(point):
+    # While something is selected a tap there lands on a button of its bar.
+    rig = Rig()
+    with pytest.raises(ObstacleError, match="of a selection"):
+        rig.tapper.deselect(point)
+    rig.tapper.obstacle("tree", point)
+    assert rig.sent == [point]
 
 
 def test_the_budgets_end_a_call():
