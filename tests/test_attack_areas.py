@@ -17,7 +17,7 @@ from attack_tap_rig import (
 )
 from fakes import FakeClock
 
-from cocbot.attack_layout import CARD_ZONES, POPUP_CLOSE_AREAS, ZOOM_POINTS
+from cocbot.attack_layout import CARD_ZONES, POPUP_CLOSE_AREAS, RATE_NEVER_AREAS, ZOOM_POINTS
 from cocbot.attack_tap import BUDGETS
 from cocbot.battle_layout import RULES, Button, DeployEdge, contains
 from cocbot.errors import AttackError
@@ -59,6 +59,8 @@ def allowed(kind: str, target: str, point: Point, bar: TroopBar) -> bool:
         return contains(ENEMY_BUTTON_AREAS[SIZE]["end_battle"], point)
     if kind == "popup_close":
         return contains(POPUP_CLOSE_AREAS[SIZE], point)
+    if kind == "rate_never":
+        return contains(RATE_NEVER_AREAS[SIZE], point)
     if kind == "reward":
         # The cards of the popup during a battle, nothing around them.
         return contains(Region(240, 230, 745, 330), point)

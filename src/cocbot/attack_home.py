@@ -9,6 +9,7 @@ One loop that looks and, per screen, does the one thing that leads home:
   Every look at a running battle goes to ``battle_speed.SpeedUp``, which taps the speed button;
 * the result screen: read it (``battle_result.ResultWatch``), then "go home";
 * the notification question and a news popup: their close button;
+* the wish for a rating: "NEVER";
 * "star bonus earned": its one button, which claims the bonus;
 * the star bonus chest: tap it until it is open, then "continue";
 * the home village, lit, for ``HOME_SETTLE_S`` without another screen in between: done
@@ -142,6 +143,8 @@ class WayHome:
                 self._press("go_home", lambda: self._tapper.button("go_home"))
         elif screen is Screen.POPUP:
             self._press("popup_close", self._tapper.popup_close)
+        elif screen is Screen.RATE_DIALOG:
+            self._press("rate_never", self._tapper.rate_never)
         elif screen in _BUTTONS:
             name = _BUTTONS[screen]
             self._press(name, lambda: self._tapper.button(name))
