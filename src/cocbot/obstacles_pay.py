@@ -1,7 +1,8 @@
 """After the "Remove" tap: was exactly the price paid, and is the builder back? No input.
 
 Seen live on 22.12.: 6 500 000 elixir before, 6 499 750 after a bush of 250, the bar gone,
-the builder free again within 35 seconds, the gems unchanged.
+the builder free again within 35 seconds, the gems unchanged. A tree of 7 500 (23.12.) took
+longer than ``PROVE_S``: until it is gone it stays selected, with "Cancel" in its bar.
 """
 
 from collections.abc import Callable
@@ -16,6 +17,8 @@ from cocbot.upgrade_tap import EITHER
 
 LOOK_S = 0.5
 PROVE_S = 10.0
+# After exactly the price was paid: how long the builder may work with the bar shown.
+WORK_S = 90.0
 
 Saver = Callable[[Frame, str], None]
 
@@ -44,7 +47,8 @@ class Payment:
         the call as unverified."""
         had = before.hud[item.resource]
         assert had is not None
-        deadline = self._clock() + PROVE_S
+        started = self._clock()
+        deadline = started + PROVE_S
         frame = before.frame
         seen: tuple[int | None, int | None, bool] | None = None
         agreed = False
@@ -59,8 +63,10 @@ class Payment:
             agreed = seen == last
             if agreed:
                 self._check_gems(seen[1], frame)
-                if seen[0] == had - item.price and not seen[2]:
-                    return True
+                if seen[0] == had - item.price:
+                    if not seen[2]:
+                        return True
+                    deadline = started + WORK_S  # nothing is tapped while "Cancel" is shown
         if agreed and seen is not None and seen[0] == had and seen[2]:
             return False
         self._save(frame, "obstacles_unverified")
