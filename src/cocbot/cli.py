@@ -36,6 +36,7 @@ from cocbot.items_cli import add_run_flag as add_items_flag
 from cocbot.items_cli import cmd_items, items_for_run, items_village_wrap
 from cocbot.lock import InputLock
 from cocbot.log_setup import FILE_ONLY, setup_logging
+from cocbot.night_cli import add_night_parsers, cmd_night
 from cocbot.obstacles_cli import add_parsers as add_obstacles_parsers
 from cocbot.obstacles_cli import cmd_obstacles, obstacles_village_wrap
 from cocbot.panel import add_parser as add_panel_parser
@@ -140,6 +141,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_equipment_parser(commands)
     add_obstacles_parsers(commands)
     add_rewards_parsers(commands)
+    add_night_parsers(commands)
     return parser
 
 
@@ -415,6 +417,7 @@ def _dispatch(
         "research": cmd_research,
         "obstacles": cmd_obstacles,
         "rewards": cmd_rewards,
+        "night": cmd_night,
     }
     if command in routines:
         classifier = _build_classifier(config)
