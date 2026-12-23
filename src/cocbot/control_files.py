@@ -1,0 +1,158 @@
+"""The two small files between ``cocbot run`` and ``cocbot panel``.
+
+``<logs>/run_state.json`` is written by the run: who it is (``run_id``, ``pid``, mode) and
+what it does about the last request. ``<logs>/control.json`` is written by the panel: one
+request (pause, resume, stop) addressed to one ``run_id``, so an old request never reaches
+a later run. Both are replaced in one step and checked when read; whatever is not exactly
+as expected counts as not there.
+"""
+
+import json
+import os
+import re
+import time
+import uuid
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+from enum import StrEnum
+from pathlib import Path
+
+CONTROL_FILE = "control.json"
+STATE_FILE = "run_state.json"
+VERSION = 1
+_MAX_BYTES = 8192
+_ID_RE = re.compile(r"[0-9a-f]{32}")
+# Windows refuses to replace a file in the moment another process reads it.
+_REPLACE_TRIES = 5
+_REPLACE_WAIT_S = 0.02
+
+
+class ControlAction(StrEnum):
+    PAUSE = "pause"
+    RESUME = "resume"
+    STOP = "stop"
+
+
+class Phase(StrEnum):
+    STARTING = "starting"
+    RUNNING = "running"
+    PAUSED = "paused"
+    STOPPED = "stopped"
+
+
+@dataclass(frozen=True)
+class ControlRequest:
+    id: str
+    run_id: str
+    action: ControlAction
+    # Wall clock time of the request (seconds since the epoch), for the log and the panel.
+    at: float
+
+
+@dataclass(frozen=True)
+class RunState:
+    """What a run says about itself. ``since`` is wall clock time (epoch seconds)."""
+
+    run_id: str
+    pid: int
+    since: float
+    attack: bool
+    dry_run: bool
+    phase: Phase
+    # The last request the run read, and whether it was carried out already.
+    request_id: str = ""
+    request_done: bool = True
+    # Why the run ended ("" while it runs).
+    reason: str = ""
+
+
+def new_id() -> str:
+    return uuid.uuid4().hex
+
+
+def write_json(path: Path, data: dict[str, object]) -> None:
+    """Replace ``path`` in one step. Raises ``OSError`` when that is not possible."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    try:
+        tmp.write_text(json.dumps(data, indent=1), encoding="utf-8")
+        for left in reversed(range(_REPLACE_TRIES)):
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError:
+                if not left:
+                    raise
+                time.sleep(_REPLACE_WAIT_S)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _read_json(path: Path) -> dict[str, object] | None:
+    try:
+        with path.open("rb") as handle:
+            raw = handle.read(_MAX_BYTES + 1)
+        data = json.loads(raw.decode("utf-8")) if len(raw) <= _MAX_BYTES else None
+    except (OSError, ValueError, RecursionError):
+        return None
+    if not isinstance(data, dict) or data.pop("version", None) != VERSION:
+        return None
+    return data
+
+
+def _typed(data: dict[str, object] | None, types: dict[str, type | tuple[type, ...]]) -> bool:
+    """Whether ``data`` has exactly the keys of ``types``, each with a value of its type."""
+    if data is None or set(data) != set(types):
+        return False
+    return all(
+        isinstance(data[key], kind) and (kind is bool or not isinstance(data[key], bool))
+        for key, kind in types.items()
+    )
+
+
+def _is_id(value: object) -> bool:
+    return isinstance(value, str) and _ID_RE.fullmatch(value) is not None
+
+
+def _build[T](make: Callable[[], T]) -> T | None:
+    try:
+        return make()
+    except ValueError:
+        return None
+
+
+def write_request(directory: Path, run_id: str, action: ControlAction, at: float) -> ControlRequest:
+    """Ask the run ``run_id`` for ``action``; replaces an earlier request."""
+    request = ControlRequest(new_id(), run_id, ControlAction(action), at)
+    write_json(directory / CONTROL_FILE, {"version": VERSION, **asdict(request)})
+    return request
+
+
+def read_request(directory: Path) -> ControlRequest | None:
+    data = _read_json(directory / CONTROL_FILE)
+    if not _typed(data, {"id": str, "run_id": str, "action": str, "at": (int, float)}):
+        return None
+    assert data is not None
+    if not (_is_id(data["id"]) and _is_id(data["run_id"])):
+        return None
+    action = data.pop("action")
+    return _build(lambda: ControlRequest(action=ControlAction(action), **data))  # type: ignore[arg-type]
+
+
+def write_state(directory: Path, state: RunState) -> None:
+    write_json(directory / STATE_FILE, {"version": VERSION, **asdict(state)})
+
+
+def read_state(directory: Path) -> RunState | None:
+    data = _read_json(directory / STATE_FILE)
+    types = {
+        "run_id": str, "pid": int, "since": (int, float), "attack": bool, "dry_run": bool,
+        "phase": str, "request_id": str, "request_done": bool, "reason": str,
+    }  # fmt: skip
+    if not _typed(data, types):
+        return None
+    assert data is not None
+    if not _is_id(data["run_id"]) or data["pid"] <= 0:  # type: ignore[operator]
+        return None
+    phase = data.pop("phase")
+    return _build(lambda: RunState(phase=Phase(phase), **data))  # type: ignore[arg-type]

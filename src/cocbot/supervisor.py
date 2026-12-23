@@ -8,8 +8,9 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from cocbot.config import Config
+from cocbot.control import PAUSE_POLL_S, RunControl, Step
 from cocbot.device import Device
-from cocbot.dialog_restart import DIALOG_SCREENS, DialogRestart
+from cocbot.dialog_restart import DialogRestart
 from cocbot.errors import (
     BotError,
     DeviceNotFound,
@@ -24,6 +25,8 @@ from cocbot.events import error_text as _error_text
 from cocbot.events import format_event, is_fatal
 from cocbot.game import GameApp
 from cocbot.geometry import Frame
+from cocbot.screen_groups import TRANSIENT_SCREENS as _TRANSIENT_SCREENS
+from cocbot.screen_groups import UNATTENDED_SCREENS as _UNATTENDED_SCREENS
 from cocbot.session_lock import LockState
 from cocbot.state import GameState, Screen
 from cocbot.unknown_dump import UnknownDump
@@ -32,37 +35,6 @@ from cocbot.watchdog import Action, Decision, Symptom, Watchdog
 from cocbot.window_pause import MinimizedPause
 
 log = logging.getLogger("cocbot.supervisor")
-
-# Screens that must not last: an endless loading screen, a reload that does not work, a
-# popup or an upgrade dialog that does not close (without --upgrade nothing taps the
-# latter: the game is restarted when it stays). The placement of a new building and the
-# "Upgrade Locked" popup of the town hall are left only through the builder-menu feature
-# (its stray closers): when they stay, a game restart drops an unpaid placement.
-_TRANSIENT_SCREENS = (
-    Screen.LOADING,
-    *DIALOG_SCREENS,
-    Screen.UPGRADE_DIALOG,
-    Screen.PLACEMENT,
-    Screen.TH_BLOCKED,
-)
-# Screens of the attack search and of a battle. This loop has no routine for them (only
-# `cocbot scout` walks through the first five): a game that sits on one of them counts as
-# an unknown screen, and nothing on them is ever tapped from here. The builder menu is
-# one too: it was "unknown" before it had a screen, and nothing acts on it yet.
-_UNATTENDED_SCREENS = (
-    Screen.ATTACK_MENU,
-    Screen.ARMY_WINDOW,
-    Screen.ATTACK_SEARCH,
-    Screen.SCOUT,
-    Screen.BATTLE,
-    Screen.BATTLE_ACTIVE,
-    Screen.REWARD_POPUP,
-    Screen.BATTLE_RESULT,
-    Screen.STAR_BONUS,
-    Screen.BONUS_CHEST,
-    Screen.CHEST_REWARD,
-    Screen.BUILDER_MENU,
-)
 
 
 class EmulatorControl(Protocol):
@@ -147,12 +119,15 @@ class Supervisor:
         dry_run: bool = False,
         unknown_dump: UnknownDump | None = None,
         lock_state: Callable[[], LockState] | None = None,
+        control: RunControl | None = None,
     ) -> None:
         self._config = config
         # Saves a few frames of unknown screens (captures/unknown) to cut templates from.
         self._unknown_dump = unknown_dump
         # Asks whether the Windows session is locked (window backend); None: never is.
         self._lock_state = lock_state
+        # Pause and stop requests of `cocbot panel`; None: there are none.
+        self._control = control
         # When the session was found locked; None while it is not.
         self.locked_since: float | None = None
         # A dry run only logs what the watchdog would do: nothing is restarted or stopped.
@@ -223,8 +198,7 @@ class Supervisor:
             return None
         now = self._clock()
         if self.minimized.leave(now, getattr(self._game, "window_restores", 0)):
-            self._last_digest = self._last_screen = self.state.screen_since = None
-            self.watchdog.settle(now)
+            self._look_afresh(now)
         self.state.foreground = foreground
         if not foreground:
             symptoms.add(Symptom.NOT_FOREGROUND)
@@ -309,7 +283,7 @@ class Supervisor:
         elif frame is not None and classification is not None:
             if self.dialog_restart.due(self.state, now):
                 self._restart_for_dialog(now)
-            else:
+            elif self._control is None or not self._control.holds(classification.screen):
                 self._dispatch(frame, classification, now)
         return decision
 
@@ -355,12 +329,13 @@ class Supervisor:
         if self.locked_since is not None:
             log.info(format_event("session_unlocked", locked_s=float(now - self.locked_since)))
             self.locked_since = None
-            # Nothing seen before the lock counts: frame, screen and its age, symptoms.
-            self._last_digest = None
-            self._last_screen = None
-            self.state.screen_since = None
-            self.watchdog.settle(now)
+            self._look_afresh(now)
         return False
+
+    def _look_afresh(self, now: float) -> None:
+        """Nothing seen before a pause counts: frame, screen and its age, symptoms."""
+        self._last_digest = self._last_screen = self.state.screen_since = None
+        self.watchdog.settle(now)
 
     def _enter_lock(self, now: float, detail: str) -> None:
         if self.locked_since is None:
@@ -490,6 +465,17 @@ class Supervisor:
         self.startup()
         cfg = self._config.supervisor
         while max_ticks is None or self.ticks < max_ticks:
+            if self._control is not None:
+                idle = self.locked_since is not None or self.minimized.active
+                step = self._control.step(self._clock(), idle=idle)
+                if step is Step.STOP:
+                    self.log_stop("control")
+                    return
+                if step is Step.PAUSED:
+                    self._sleep(PAUSE_POLL_S)
+                    continue
+                if step is Step.RESUMED:
+                    self._look_afresh(self._clock())
             self.tick()
             self.ticks += 1
             self._sleep(cfg.tick_interval_s if self.locked_since is None else cfg.lock_poll_s)
