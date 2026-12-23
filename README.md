@@ -652,7 +652,7 @@ run looks between two ticks and obeys once a fresh frame shows the village, the 
 screen or a connection dialog, so never in a battle or an open menu: one round with an
 attack can take some minutes. A screen that stays anything else holds a request up for at
 most 5 minutes. A paused run captures and sends nothing, and the watchdog restarts nothing.
-Only when a stop has not been obeyed for 10 minutes does the panel offer to end the process
+Only when a stop has not been obeyed for 15 minutes does the panel offer to end the process
 (`H`, with a question). A bot started before this feature existed is shown but cannot be
 steered: stop it with Ctrl+C once. The panel logs to `logs/panel.log`; what a run it
 started prints is in `logs/panel_run.log`.

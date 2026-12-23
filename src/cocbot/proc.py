@@ -28,6 +28,9 @@ class CommandResult:
 
 Runner = Callable[[Sequence[str], float], CommandResult]
 
+# Windows: the right to ask whether a process has ended; no process has the given id.
+_SYNCHRONIZE = 0x00100000
+_ERROR_INVALID_PARAMETER = 87
 _KILL_WAIT_S = 5.0
 
 
@@ -94,6 +97,23 @@ def _kill(process: subprocess.Popen) -> None:
         process.wait(_KILL_WAIT_S)
     except subprocess.TimeoutExpired:
         log.warning("process %d did not exit after being killed", process.pid)
+
+
+def is_alive(pid: int) -> bool:
+    """Whether a process with the id ``pid`` exists and has not ended. True when that is
+    not known, e.g. for a process of another user."""
+    if sys.platform != "win32":  # pragma: no cover - the bot runs on Windows
+        return (Path("/proc") / str(pid)).exists() or not Path("/proc").exists()
+    import _winapi  # what ``subprocess`` itself uses
+
+    try:
+        handle = _winapi.OpenProcess(_SYNCHRONIZE, False, pid)
+    except OSError as exc:
+        return exc.winerror != _ERROR_INVALID_PARAMETER  # "there is no such id"
+    try:
+        return _winapi.WaitForSingleObject(handle, 0) != _winapi.WAIT_OBJECT_0
+    finally:
+        _winapi.CloseHandle(handle)
 
 
 class Child(Protocol):

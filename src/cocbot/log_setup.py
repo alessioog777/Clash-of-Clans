@@ -21,11 +21,14 @@ class _ConsoleFilter(logging.Filter):
         return not getattr(record, FILE_ONLY, False)
 
 
-def setup_logging(cfg: LoggingConfig, *, verbose: bool = False, panel: bool = False) -> None:
+def setup_logging(
+    cfg: LoggingConfig, *, verbose: bool = False, quiet: bool = False, panel: bool = False
+) -> None:
     """Attach a stderr handler and a rotating file handler to the ``cocbot`` logger.
 
-    Idempotent: handlers from an earlier call are closed and replaced. ``panel``: for
-    ``cocbot panel``, which draws on the console: only the file, and one of its own.
+    Idempotent: handlers from an earlier call are closed and replaced. ``quiet``:
+    only errors on the console. ``panel``: for ``cocbot panel``, which draws on the
+    console: only the file, and one of its own.
     """
     logger = logging.getLogger(_LOGGER_NAME)
     for handler in list(logger.handlers):
@@ -33,7 +36,7 @@ def setup_logging(cfg: LoggingConfig, *, verbose: bool = False, panel: bool = Fa
             logger.removeHandler(handler)
             handler.close()
     level = logging.getLevelName(cfg.level)
-    console_level = logging.DEBUG if verbose else level
+    console_level = logging.DEBUG if verbose else logging.ERROR if quiet else level
 
     console = logging.StreamHandler(sys.stderr)
     console.setLevel(console_level)

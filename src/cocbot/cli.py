@@ -76,6 +76,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--config", type=Path, metavar="PATH", help="override file merged over config/default.toml"
     )
     parser.add_argument("-v", "--verbose", action="store_true", help="debug output on the console")
+    parser.add_argument("--quiet", action="store_true", help="only errors on the console")
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
 
     commands.add_parser("doctor", help="run read-only health checks")
@@ -441,7 +442,7 @@ def main(
         config = load_config(args.config)
         try:
             panel = args.command == "panel"
-            setup_logging(config.logging, verbose=args.verbose, panel=panel)
+            setup_logging(config.logging, verbose=args.verbose, quiet=args.quiet, panel=panel)
         except OSError as exc:
             raise InputError(f"cannot set up logging in {config.logging.dir}: {exc}") from exc
         logging_ready = True

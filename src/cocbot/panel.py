@@ -43,6 +43,7 @@ _REQUESTS = {
     Do.STOP: ControlAction.STOP,
     Do.SWITCH: ControlAction.STOP,
     Do.STOP_AND_LEAVE: ControlAction.STOP,
+    Do.GO_ON_AND_LEAVE: ControlAction.RESUME,
 }
 
 
@@ -122,6 +123,9 @@ class Panel:
         self._painter.paint(lines, urgent=urgent)
 
     def press(self, key: str) -> None:
+        if self.leaving and self.ask is Ask.NONE and key.lower() in ("q", CTRL_C):
+            self.done = True  # the stop is ordered: the bot obeys it without the panel
+            return
         order = press(key, self.ask, self.view)
         self.ask = order.ask
         if order.message:
@@ -138,6 +142,8 @@ class Panel:
             self._start(order.mode)
         elif order.do is Do.LEAVE:
             self.done = True
+        elif order.do is Do.FORGET_SWITCH:
+            self.next_mode = None
         elif order.do is Do.HARD_STOP:
             self.next_mode = None
             self.say("Bitte warten, der Bot wird beendet ...")
@@ -160,10 +166,13 @@ class Panel:
                 log.warning(format_event("panel_request_failed", error=error_text(exc)))
                 self.say("Der Auftrag konnte nicht geschrieben werden. Bitte noch einmal.")
                 return
-            if not sent and order.do is not Do.SWITCH:
+            if not sent and order.do not in (Do.SWITCH, Do.STOP_AND_LEAVE):
                 self.say("Der Bot ist inzwischen schon gestoppt.")
         self.next_mode = order.mode if order.do is Do.SWITCH else None
         self.leaving = order.do is Do.STOP_AND_LEAVE
+        if order.do is Do.GO_ON_AND_LEAVE:
+            self.view = self._runs.look()
+            self.done = True
         if self.leaving:
             self.say("Der Bot macht noch fertig, dann schließt sich das Terminal. [Q] sofort weg")
 
@@ -261,6 +270,8 @@ def cmd_panel(args: argparse.Namespace, config: Config, runner: Runner) -> int:
     run_panel(panel, painter, WindowsKeys().wait)
     if panel.view.status in (RunStatus.STOPPED, RunStatus.FOREIGN):
         print("Terminal verlassen.")
+    elif panel.view.waiting is ControlAction.STOP:
+        print("Terminal verlassen, der Bot macht noch fertig und stoppt dann.")
     else:
         print("Terminal verlassen, der Bot läuft weiter. Mit 'cocbot panel' geht es zurück.")
     return 0

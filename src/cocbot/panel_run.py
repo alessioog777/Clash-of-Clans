@@ -20,14 +20,15 @@ from cocbot.control_files import ControlAction, Phase, RunState
 from cocbot.errors import BotError
 from cocbot.events import error_text, format_event
 from cocbot.lock import is_held
-from cocbot.proc import Child, Runner, start_detached
+from cocbot.proc import Child, Runner, is_alive, start_detached
 
 log = logging.getLogger("cocbot.panel")
 
 # What a run started here prints (its start-up errors, above all).
 OUTPUT_FILE = "panel_run.log"
-# A stop request without an answer for so long: the user may end the process.
-HARD_STOP_S = 600.0
+# A stop request without an answer for so long: the user may end the process. Longer than
+# the longest round (about 8 minutes) and ``control.GRACE_S`` together.
+HARD_STOP_S = 900.0
 # The lock without a run's state for so long: it is another command, or an older bot.
 FOREIGN_AFTER_S = 5.0
 _QUERY_S = 20.0
@@ -129,6 +130,7 @@ class Runs:
         spawn: Callable[[list[str], Path, Path], Child] = start_detached,
         held: Callable[[Path], bool] = is_held,
         end: Callable[[int, int], None] = os.kill,
+        alive: Callable[[int], bool] = is_alive,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self._directory = directory
@@ -140,6 +142,7 @@ class Runs:
         self._spawn = spawn
         self._held = held
         self._end = end
+        self._alive = alive
         self._clock = clock
         self._child: Child | None = None
         self._child_mode: Mode | None = None
@@ -151,13 +154,14 @@ class Runs:
         # The lock first: a run writes its last state before it gives the lock back.
         held = self._held(self._directory)
         state = files.read_state(self._directory)
-        if held and state is not None and state.phase is not Phase.STOPPED:
-            self._foreign_since = None
-            return self._own(state, now)
         exit_code = None if self._child is None else self._child.poll()
         ours = state is not None and state.since >= self._child_since
+        # Before the state: a run that was killed left its last one behind.
         if self._child is not None and exit_code is None and not ours:
             return RunView(RunStatus.STARTING, self._child_mode, self._dry_run, self._child_since)
+        if held and state is not None and self._goes_on(state):
+            self._foreign_since = None
+            return self._own(state, now)
         if held:
             if self._foreign_since is None:
                 self._foreign_since = now
@@ -168,6 +172,11 @@ class Runs:
         if self._child is not None and exit_code and not ours:
             return RunView(RunStatus.STOPPED, ended=f"Start fehlgeschlagen: {self._last_output()}")
         return RunView(RunStatus.STOPPED, ended=_ended(state))
+
+    def _goes_on(self, state: RunState) -> bool:
+        """False for the state of a run that has ended, also of one that could not say so:
+        the lock may be held by another command by now."""
+        return state.phase is not Phase.STOPPED and self._alive(state.pid)
 
     def _own(self, state: RunState, now: float) -> RunView:
         status = {
@@ -196,7 +205,8 @@ class Runs:
 
     def start(self, mode: Mode) -> None:
         """Start ``cocbot run`` in ``mode``. Raises ``BotError`` or ``OSError``."""
-        argv = [sys.executable, "-m", "cocbot"]
+        # Quiet: its log lines are in the bot's log, which is rotated; its output is not.
+        argv = [sys.executable, "-m", "cocbot", "--quiet"]
         if self._config_path is not None:
             argv += ["--config", str(self._config_path.resolve())]
         argv += ["run", *mode.flags(army=self._army)]
@@ -212,7 +222,7 @@ class Runs:
     def request(self, action: ControlAction) -> bool:
         """Ask the run that goes on now for ``action``; False when there is none."""
         state = files.read_state(self._directory)
-        if state is None or state.phase is Phase.STOPPED:
+        if state is None or not self._goes_on(state):
             return False
         request = files.write_request(self._directory, state.run_id, action, self._clock())
         log.info(format_event("panel_request", action=action.value, id=request.id))

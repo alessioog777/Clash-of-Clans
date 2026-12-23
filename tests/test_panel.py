@@ -74,8 +74,8 @@ OVERDUE = going(waiting=ControlAction.STOP, waited=HARD_STOP_S)
         ("p", FOREIGN, Do.NOTHING, None),
         ("s", going(), Do.STOP, None),
         ("s", going(RunStatus.PAUSED), Do.STOP, None),
-        ("s", going(waiting=ControlAction.STOP), Do.NOTHING, None),
-        ("s", STOPPED, Do.NOTHING, None),
+        ("s", going(waiting=ControlAction.STOP), Do.STOP, None),
+        ("s", STOPPED, Do.FORGET_SWITCH, None),
         ("q", STOPPED, Do.LEAVE, None),
         ("q", FOREIGN, Do.LEAVE, None),
         ("x", going(), Do.NOTHING, None),
@@ -93,6 +93,9 @@ def test_leaving_asks_whether_the_bot_goes_on(key):
     assert press("j", Ask.LEAVE, going()).do is Do.LEAVE
     assert press("n", Ask.LEAVE, going()).do is Do.STOP_AND_LEAVE
     assert press(ESC, Ask.LEAVE, going()).ask is Ask.NONE
+    for held in (going(RunStatus.PAUSED), going(waiting=ControlAction.STOP)):
+        assert press("j", Ask.LEAVE, held).do is Do.GO_ON_AND_LEAVE
+        assert press(CTRL_C, Ask.LEAVE, held).do is Do.LEAVE
     other = press("1", Ask.LEAVE, going())
     assert (other.do, other.ask) == (Do.NOTHING, Ask.LEAVE)
 
@@ -138,6 +141,7 @@ class World:
         self.directory = directory
         self.now = NOW
         self.locked = False
+        self.alive = True
         self.started: list[list[str]] = []
         self.child = FakeChild()
         self.ended: list[tuple[int, int]] = []
@@ -150,6 +154,7 @@ class World:
             spawn=self._spawn,
             held=lambda _dir: self.locked,
             end=lambda pid, sig: self.ended.append((pid, sig)),
+            alive=lambda _pid: self.alive,
             clock=lambda: self.now,
         )
 
@@ -230,7 +235,7 @@ def test_a_start_that_fails_shows_its_error(world, tmp_path):
     world.now += 100
     world.runs.start(Mode.FARM)
     assert world.started == [
-        [sys.executable, "-m", "cocbot", "run", *Mode.FARM.flags(army=True)]
+        [sys.executable, "-m", "cocbot", "--quiet", "run", *Mode.FARM.flags(army=True)]
     ]  # fmt: skip
     assert world.runs.look() == RunView(RunStatus.STARTING, Mode.FARM, False, world.now)
     (tmp_path / OUTPUT_FILE).write_bytes(b"INFO x: y\r\nerror: no game window\r\nbye\r\n")
@@ -334,16 +339,20 @@ def test_the_painters():
 # -- everything together -------------------------------------------------------------------
 
 
-@pytest.fixture
-def panel(world, tmp_path):
+def make_panel(world: World) -> Panel:
     return Panel(
         world.runs,
-        LogTail(tmp_path / "cocbot.log"),
+        LogTail(world.directory / "cocbot.log"),
         PlainPainter(io.StringIO()),
         size=lambda: (80, 40),
         clock=lambda: world.now,
         now=lambda: datetime.fromtimestamp(world.now),
     )
+
+
+@pytest.fixture
+def panel(world):
+    return make_panel(world)
 
 
 def test_switching_waits_for_the_clean_end_of_the_run(panel, world, tmp_path):
@@ -356,7 +365,7 @@ def test_switching_waits_for_the_clean_end_of_the_run(panel, world, tmp_path):
     world.state(Phase.STOPPED, run_id=state.run_id, reason="control")
     world.now += 1
     panel.refresh()
-    assert [argv[3:] for argv in world.started] == [["run", *Mode.CARE.flags(army=True)]]
+    assert [argv[4:] for argv in world.started] == [["run", *Mode.CARE.flags(army=True)]]
     panel.refresh()
     assert len(world.started) == 1
     assert panel.view.status is RunStatus.STARTING

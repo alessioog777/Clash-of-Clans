@@ -30,6 +30,10 @@ class Do(Enum):
     STOP = "stop"
     LEAVE = "leave"
     STOP_AND_LEAVE = "stop_and_leave"
+    # Leave, and the bot goes on: a pause or a stop that was ordered is taken back.
+    GO_ON_AND_LEAVE = "go_on_and_leave"
+    # Do not start the mode that was to follow a stop.
+    FORGET_SWITCH = "forget_switch"
     HARD_STOP = "hard_stop"
 
 
@@ -78,8 +82,11 @@ def press(key: str, ask: Ask, view: RunView) -> Order:
 
 
 def _leaving(key: str, view: RunView) -> Order:
-    if key in ("j", CTRL_C):
+    if key == CTRL_C:
         return Order(Do.LEAVE)
+    if key == "j":
+        held = view.status is RunStatus.PAUSED or view.waiting is not None
+        return Order(Do.GO_ON_AND_LEAVE if view.controllable and held else Do.LEAVE)
     if key == "n":
         if view.controllable:
             return Order(Do.STOP_AND_LEAVE)
@@ -120,7 +127,5 @@ def _stop(view: RunView) -> Order:
     if view.status is RunStatus.FOREIGN:
         return Order(message=_FOREIGN)
     if not view.controllable:
-        return Order(message="Es läuft kein Bot, den man stoppen kann.")
-    if view.waiting is ControlAction.STOP:
-        return Order(message="Der Stopp ist schon bestellt: der Bot macht noch fertig.")
+        return Order(Do.FORGET_SWITCH, message="Es läuft kein Bot, den man stoppen kann.")
     return Order(Do.STOP, message="Der Bot macht noch fertig, dann stoppt er.")
