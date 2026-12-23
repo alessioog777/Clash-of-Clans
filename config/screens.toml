@@ -532,3 +532,105 @@ id = "chest_reward"
   region = [495, 580, 185, 66]
   threshold = 0.9
   max_diff = 12
+
+# --- Night village ("Builder Base"), cut on 23.12.2026. Only `cocbot night` (and
+# --- `cocbot run --night`) acts on these screens. No tap: a call without it waits.
+
+# Its village: the crossed axes of the Battle button (at home: a sword) and the little
+# laboratory beside the builders over the Build button. max_diff: a window dims both.
+[[screen]]
+id = "night_village"
+anchor = [
+  { name = "battle_axes", template = "night/battle_axes.png", region = [18, 628, 112, 86], threshold = 0.8, max_diff = 22 },
+  { name = "lab_icon", template = "night/lab_icon.png", region = [1134, 572, 42, 32], threshold = 0.8, max_diff = 25 },
+]
+
+# The panel behind the Build button: the same X and filter as at home, but two wide tabs
+# (builders, laboratory) at the bottom. Either tab may be the lit one.
+[[screen]]
+id = "night_menu"
+priority = 3
+anchor = [
+  { name = "close_x", template = "menu/close_x.png", region = [1150, 3, 50, 48], threshold = 0.9, max_diff = 15 },
+  { name = "filter", template = "menu/filter.png", region = [826, 6, 46, 40], threshold = 0.9, max_diff = 15 },
+  { name = "tab_builder", template = "night/tab_builder.png", region = [880, 664, 48, 48], threshold = 0.85, max_diff = 25 },
+  { name = "tab_lab", template = "night/tab_lab.png", region = [1076, 664, 52, 50], threshold = 0.85, max_diff = 25 },
+]
+
+# "Upgrade to level N?" (at home: "Upgrade <Building> to Level N?" in a wider window). Its
+# green button pays: only the night routine acts on it, through its own checks.
+[[screen]]
+id = "night_upgrade_dialog"
+priority = 4
+anchor = [
+  { name = "title", template = "night/dialog_title.png", region = [340, 78, 470, 48], threshold = 0.9, max_diff = 15 },
+  { name = "close_x", template = "night/dialog_x.png", region = [944, 70, 66, 66], threshold = 0.9, max_diff = 20 },
+]
+
+[[screen]]
+id = "night_cart"
+priority = 4
+anchor = [
+  { name = "title", template = "night/cart_title.png", region = [488, 55, 226, 50], threshold = 0.9, max_diff = 15 },
+  { name = "close_x", template = "night/cart_x.png", region = [1019, 47, 60, 60], threshold = 0.9, max_diff = 20 },
+]
+
+[[screen]]
+id = "night_boost_dialog"
+priority = 4
+anchor = [
+  { name = "title", template = "night/boost_title.png", region = [488, 192, 212, 46], threshold = 0.9, max_diff = 15 },
+  { name = "close_x", template = "night/boost_x.png", region = [818, 186, 62, 62], threshold = 0.9, max_diff = 20 },
+]
+
+[[screen]]
+id = "night_start_attack"
+priority = 4
+anchor = [
+  { name = "title", template = "night/start_title.png", region = [470, 128, 292, 52], threshold = 0.9, max_diff = 15 },
+  { name = "close_x", template = "night/start_x.png", region = [1014, 120, 60, 60], threshold = 0.9, max_diff = 20 },
+]
+
+[[screen]]
+id = "night_army"
+priority = 4
+anchor = [
+  { name = "title", template = "night/army_title.png", region = [474, 134, 250, 50], threshold = 0.9, max_diff = 15 },
+  { name = "close_x", template = "night/army_x.png", region = [1017, 125, 54, 54], threshold = 0.9, max_diff = 20 },
+]
+
+# A battle: the header tells the 60 s before each stage from the battle itself. A battle at
+# home has the same header, but never "Defender" over the enemy's name (0.40 at most, here
+# 0.96 and more). In the last seconds "Battle ends in:" flickers: one look without it is no
+# change of the screen.
+[[screen]]
+id = "night_scout"
+anchor = [
+  { name = "starts_in", template = "night/starts_in.png", region = [520, 5, 160, 35], threshold = 0.85 },
+  { name = "defender", template = "night/defender.png", region = [45, 6, 90, 32], threshold = 0.85 },
+]
+
+[[screen]]
+id = "night_battle"
+anchor = [
+  { name = "ends_in", template = "night/ends_in.png", region = [520, 5, 160, 35], threshold = 0.85 },
+  { name = "defender", template = "night/defender.png", region = [45, 6, 90, 32], threshold = 0.85 },
+]
+
+# The end of a battle. Above "battle_result", whose button looks the same.
+[[screen]]
+id = "night_result"
+priority = 1
+anchor = [
+  { name = "damage", template = "night/result_damage.png", region = [502, 266, 196, 44], threshold = 0.85, max_diff = 30 },
+  { name = "home", template = "night/result_home.png", region = [530, 594, 140, 76], threshold = 0.9, max_diff = 15 },
+]
+
+# "Star Bonus!" with "Okay" (at home the button says "Claim" and leads to a chest).
+[[screen]]
+id = "night_star_bonus"
+priority = 7
+anchor = [
+  { name = "title", template = "night/bonus_title.png", region = [458, 134, 284, 54], threshold = 0.9, max_diff = 15 },
+  { name = "okay", template = "night/bonus_okay.png", region = [540, 548, 120, 52], threshold = 0.9, max_diff = 15 },
+]

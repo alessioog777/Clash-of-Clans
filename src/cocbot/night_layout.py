@@ -1,0 +1,61 @@
+"""Where things are in the night village (1200x750), measured on the pictures of 23.12.2026.
+
+The windows, the counters and the buttons of the HUD stand still; what belongs to the map
+moves with the view and is found in ``night_view``.
+"""
+
+from cocbot.geometry import Point, Region, Size
+
+FRAME = Size(1200, 750)
+TEMPLATE_DIR = "night"
+
+# --- the HUD of the village ----------------------------------------------------------------
+COUNTERS = {
+    "gold": Region(1030, 20, 120, 24),
+    "elixir": Region(1030, 63, 120, 24),
+    "gems": Region(1045, 106, 105, 24),
+}
+# With the panel open the counters stand left of it.
+PANEL_SHIFT = -395
+# The inside of the icon right of each counter, and its colour (BGR).
+COUNTER_ICONS = {
+    "gold": (Region(1161, 28, 12, 12), (76, 230, 255)),
+    "elixir": (Region(1161, 71, 12, 12), (255, 71, 163)),
+    "gems": (Region(1161, 114, 12, 12), (121, 237, 210)),
+}
+ICON_TOLERANCE = 50
+# "1/9": the stars of the day's bonus, over the Battle button. Not there once it is earned.
+STARS = Region(50, 593, 46, 26)
+BUILDERS = Region(1076, 594, 46, 24)
+LAB = Region(1134, 594, 40, 24)
+BUILDERS_TAB = Region(880, 705, 46, 24)
+LAB_TAB = Region(1080, 705, 42, 24)
+
+BUILD_BUTTON = Point(1128, 680)
+TAB_BUILDERS = Point(905, 705)
+TAB_LAB = Point(1100, 705)
+
+# --- the windows ---------------------------------------------------------------------------
+# The red X of each window.
+X_CART = Point(1048, 75)
+X_MENU = Point(1176, 27)
+X_DIALOG = Point(976, 101)
+X_START = Point(1044, 149)
+X_ARMY = Point(1044, 153)
+X_BOOST = Point(848, 217)
+
+CART_COLLECT = Region(852, 607, 120, 48)
+CART_COLLECT_POINT = Point(912, 631)
+BOOST_GO = Region(538, 458, 130, 52)
+BOOST_GO_POINT = Point(604, 488)
+RETURN_HOME = Point(600, 632)
+BONUS_OKAY = Point(601, 574)
+
+# The bar over a selected building, and its four or more buttons.
+BAR_TITLE = Region(330, 512, 540, 50)
+# The one button of the clock tower's bar that is ever tapped, by its words "Free Boost!":
+# left of it is a hammer and right of it a potion, which are never used here.
+FREE_BOOST_WORDS = Region(655, 555, 105, 100)
+
+# The three stars of a result window: gold after the first stage, silver from the fourth on.
+RESULT_STARS = (Point(451, 225), Point(598, 190), Point(747, 225))
