@@ -6,7 +6,6 @@ import sys
 import time
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
-from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from cocbot import __version__
@@ -21,7 +20,8 @@ from cocbot.attack_cli import cmd_attack
 from cocbot.capture_cli import add_parser as add_capture_parser
 from cocbot.capture_cli import cmd_capture
 from cocbot.collect import annotate, detect_bubbles, is_covered, tap_order
-from cocbot.config import Config, LoggingConfig, load_config
+from cocbot.config import Config, load_config
+from cocbot.control import make_control
 from cocbot.device import require_swipe
 from cocbot.doctor import format_results, run_checks
 from cocbot.emulator import build_session
@@ -35,8 +35,11 @@ from cocbot.items_cli import add_parsers as add_items_parsers
 from cocbot.items_cli import add_run_flag as add_items_flag
 from cocbot.items_cli import cmd_items, items_for_run, items_village_wrap
 from cocbot.lock import InputLock
+from cocbot.log_setup import FILE_ONLY, setup_logging
 from cocbot.obstacles_cli import add_parsers as add_obstacles_parsers
 from cocbot.obstacles_cli import cmd_obstacles, obstacles_village_wrap
+from cocbot.panel import add_parser as add_panel_parser
+from cocbot.panel import cmd_panel
 from cocbot.proc import Runner, run_command
 from cocbot.research_cli import add_parsers as add_research_parsers
 from cocbot.research_cli import add_run_flag as add_research_flag
@@ -61,50 +64,6 @@ from cocbot.window_game import build_window_session
 log = logging.getLogger("cocbot.cli")
 
 EXIT_DOCTOR_FAILED = 4
-_LOGGER_NAME = "cocbot"
-_HANDLER_MARK = "_cocbot_handler"
-_FILE_ONLY = "file_only"
-
-
-class _ConsoleFilter(logging.Filter):
-    def filter(self, record: logging.LogRecord) -> bool:
-        return not getattr(record, _FILE_ONLY, False)
-
-
-def setup_logging(cfg: LoggingConfig, *, verbose: bool = False) -> None:
-    """Attach a stderr handler and a rotating file handler to the ``cocbot`` logger.
-
-    Idempotent: handlers from an earlier call are closed and replaced.
-    """
-    logger = logging.getLogger(_LOGGER_NAME)
-    for handler in list(logger.handlers):
-        if getattr(handler, _HANDLER_MARK, False):
-            logger.removeHandler(handler)
-            handler.close()
-    level = logging.getLevelName(cfg.level)
-    console_level = logging.DEBUG if verbose else level
-
-    console = logging.StreamHandler(sys.stderr)
-    console.setLevel(console_level)
-    console.setFormatter(logging.Formatter("%(levelname)s %(name)s: %(message)s"))
-    console.addFilter(_ConsoleFilter())
-
-    cfg.dir.mkdir(parents=True, exist_ok=True)
-    file_handler = RotatingFileHandler(
-        cfg.dir / "cocbot.log",
-        maxBytes=cfg.max_bytes,
-        backupCount=cfg.backup_count,
-        encoding="utf-8",
-        delay=True,
-    )
-    file_handler.setLevel(level)
-    file_handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
-
-    for handler in (console, file_handler):
-        setattr(handler, _HANDLER_MARK, True)
-        logger.addHandler(handler)
-    logger.setLevel(min(level, console_level))
-    logger.propagate = False
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -165,6 +124,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--annotate", action="store_true", help="save the frame with the findings drawn in"
     )
 
+    add_panel_parser(commands)
     add_capture_parser(commands)
     add_scout_parsers(commands)
     add_troops_parsers(commands)
@@ -264,6 +224,7 @@ def _cmd_run(
                 clock=clock,
             )
 
+    control = make_control(config.logging.dir, args)
     supervisor = Supervisor(
         config,
         session,
@@ -275,9 +236,11 @@ def _cmd_run(
         dry_run=args.dry_run,
         unknown_dump=unknown_dump_for(config.capture.dir),
         lock_state=lock_state,
+        control=control,
     )
     try:
-        supervisor.run(args.max_ticks)
+        with control:
+            supervisor.run(args.max_ticks)
     except KeyboardInterrupt:
         # Ctrl+C is the intended way to stop: game and emulator are left running.
         supervisor.log_stop("interrupt")
@@ -420,6 +383,8 @@ def _dispatch(
     if command == "run":
         with locked("starting another run"):
             return _cmd_run(args, config, session_factory, sleep, clock)
+    if command == "panel":
+        return cmd_panel(args, config, runner)
     if command == "resources":
         return _cmd_resources(args, config, session_factory)
     if command == "bubbles":
@@ -475,7 +440,8 @@ def main(
     try:
         config = load_config(args.config)
         try:
-            setup_logging(config.logging, verbose=args.verbose)
+            panel = args.command == "panel"
+            setup_logging(config.logging, verbose=args.verbose, panel=panel)
         except OSError as exc:
             raise InputError(f"cannot set up logging in {config.logging.dir}: {exc}") from exc
         logging_ready = True
@@ -491,7 +457,7 @@ def main(
     except BotError as exc:
         if logging_ready:
             # Traceback goes to the log file only; the console gets one line.
-            log.error("%s failed", args.command, exc_info=True, extra={_FILE_ONLY: True})
+            log.error("%s failed", args.command, exc_info=True, extra={FILE_ONLY: True})
         print(f"error: {' '.join(str(exc).split())}", file=sys.stderr)
         return exc.exit_code
     except KeyboardInterrupt:

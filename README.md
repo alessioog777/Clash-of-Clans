@@ -577,6 +577,7 @@ cocbot tap X Y                             # tap a pixel of the frame (1200x750 
 cocbot swipe X1 Y1 X2 Y2 [--duration-ms N]
 cocbot screen [--image PATH]               # classify the live screen or a saved PNG
 cocbot run [--max-ticks N] [--dry-run] [--attack] [--upgrade] [--items] [--army] [--research]  # until Ctrl+C
+cocbot panel [--dry-run] [--plain]         # control terminal for the bot (or double-click scripts\panel.cmd)
 cocbot resources [--image PATH]            # read the four resource counters once
 cocbot bubbles [--image PATH] [--annotate] # list the collect bubbles; never taps
 cocbot loot [--image PATH]                 # read the loot of the enemy village on screen
@@ -623,6 +624,38 @@ Exit codes: 0 ok, 1 invalid input, 2 configuration error,
 `upgrade` that ended `aborted`, `stuck`, `unverified` or `not_home`),
 4 failed `doctor` check, 5 the watchdog gave up, 6 input refused because the Windows
 session is locked. Logs are written to `logs/`.
+
+## Control terminal (`cocbot panel`)
+
+`cocbot panel`, or a double-click on `scripts\panel.cmd`, opens a terminal (its texts are
+German) that shows the mode, the storages, what the bot is doing, attacks, stars and loot
+since the start and today, and the last important events. It starts `cocbot run` as a
+process of its own or joins a run that already goes on, and never sends input to the game.
+
+| Key | What it does |
+|-----|--------------|
+| `1` Betreuen | `cocbot run --upgrade --items --research`: everything but attacks |
+| `2` Farmen | the same with `--attack`, and `--army` when `config/army.toml` has `enabled = true` |
+| `3`, `4` | clan war and builder base: not there yet |
+| `P` | pause / go on |
+| `S` | stop cleanly |
+| `Q` | leave the terminal; it asks whether the bot goes on |
+
+What a routine may do stays with the config: `[obstacles]`, `[equipment]`, `[apprentice]`,
+`[items]`, `[research]` and `[upgrade.menu]` run in both modes when they are enabled there.
+Changing the mode stops the run cleanly first. `--dry-run` starts dry runs, `--plain` leaves out
+colours and prints the screen again only now and then.
+
+The panel writes a request (`pause`, `resume`, `stop`) for exactly this run into
+`logs/control.json`; the run answers in `logs/run_state.json` and logs `event=control`. The
+run looks between two ticks and obeys once a fresh frame shows the village, the loading
+screen or a connection dialog, so never in a battle or an open menu: one round with an
+attack can take some minutes. A screen that stays anything else holds a request up for at
+most 5 minutes. A paused run captures and sends nothing, and the watchdog restarts nothing.
+Only when a stop has not been obeyed for 10 minutes does the panel offer to end the process
+(`H`, with a question). A bot started before this feature existed is shown but cannot be
+steered: stop it with Ctrl+C once. The panel logs to `logs/panel.log`; what a run it
+started prints is in `logs/panel_run.log`.
 
 ## Development
 
