@@ -229,9 +229,14 @@ class WallRows:
         for target in [*others[:1], row]:
             if target is row and others and row.badge is not None:
                 try:
-                    self._back_to_walls(self._page(), {row.badge: 1})
+                    page = self._page()
+                    if not any(same_row(r, row) and not entry_problem(r) for r in page.rows):
+                        self._back_to_walls(page, {row.badge: 1})
                 except MenuEnd as end:
-                    return UpgradeStatus.ABORTED, end.reason, village, 0
+                    # Another screen than the menu ends the call without further input.
+                    if end.status is not UpgradeStatus.ABORTED:
+                        raise
+                    return end.status, end.reason, village, 0
             outcome = self.tapper.reselect(target.signature())
             for _ in range(TAP_TRIES - 1):
                 if outcome.sent:
