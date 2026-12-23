@@ -23,6 +23,10 @@ from cocbot.zap_config import ZapConfig
 
 log = logging.getLogger("cocbot.attack")
 
+# The map lies tilted: a tile is this much wider than high on the screen (19.8 by 14.8
+# pixels zoomed out). Without it a target above or below the middle seemed nearer to it.
+TILE_WIDE = 19.8 / 14.8
+
 
 @dataclass(frozen=True)
 class Seen:
@@ -51,7 +55,11 @@ def make_aim(cfg: ZapConfig, find: Finder, then: Aim | None = None) -> Aim | Non
             return []
         near = sorted(
             seen.air_defenses,
-            key=lambda p: (math.hypot(p.x - seen.middle.x, p.y - seen.middle.y), p.x, p.y),
+            key=lambda p: (
+                math.hypot(p.x - seen.middle.x, (p.y - seen.middle.y) * TILE_WIDE),
+                p.x,
+                p.y,
+            ),
         )
         zaps = plan_zaps(
             [ZapTarget(point, cfg.air_defense_hitpoints) for point in near[:MAX_TARGETS]],

@@ -37,6 +37,14 @@ def test_the_air_defenses_of_the_middle_go_first(logs):
     assert "mode=use air_defenses=3 taken=2" in logs.text
 
 
+def test_near_is_measured_in_tiles_not_in_pixels():
+    # 110 pixels aside are 5.6 tiles, 100 pixels below 6.8: a tile is wider than high.
+    aside = [Point(MIDDLE.x - 110, MIDDLE.y), Point(MIDDLE.x + 110, MIDDLE.y)]
+    below = [Point(MIDDLE.x, MIDDLE.y - 100), Point(MIDDLE.x, MIDDLE.y + 100)]
+    zaps = make_aim(USE, lambda _f: Seen([*below, *aside], MIDDLE))(FRAME, ARMY)
+    assert {zap.point for zap in zaps} == set(aside)
+
+
 def test_the_next_lightning_level_takes_all_three():
     zaps = make_aim(replace(USE, lightning_damage=560.0), find)(FRAME, ARMY)
     assert {zap.point for zap in zaps} == {NEAR, FAR, FURTHER}
