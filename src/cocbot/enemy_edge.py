@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from cocbot.attack_edge import EdgeFinder, Moves, Name
 from cocbot.battle_layout import BattleLayout, check_map_point
 from cocbot.enemy_aim import limited
-from cocbot.enemy_map import TILES, EnemyMap, load_scenery, measure_enemy_map
+from cocbot.enemy_map import TILES, EnemyMap, load_sceneries, measure_enemy_map
 from cocbot.enemy_outline import FREE, REFUSED, Outline, Tile, read_outline
 from cocbot.errors import InputError
 from cocbot.gaps_config import EdgePointsConfig
@@ -154,7 +154,7 @@ def edge_finder(
     battle. The finder never raises and never takes longer than ``limit_s``."""
     if cfg.mode == "off":
         return None
-    sceneries = [load_scenery()]
+    sceneries = load_sceneries()
 
     def find(frame: Frame) -> EdgeMoves | str:
         enemy_map = measure_enemy_map(frame, sceneries)

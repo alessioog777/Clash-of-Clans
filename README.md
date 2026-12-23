@@ -184,8 +184,9 @@ put down one unit, wait and lose the battle. The shipped config defines both.
 before the first troop, and prints the map (scale, middle) and the town hall, storages and
 air-relevant defenses it is sure of, with tile and confidence. It never opens the game. An
 attack uses the air defenses for its spells by `[zap]` (off by default); lightning and
-earthquakes left over go to the next air defense that stands, else to another defense. It knows the
-default scenery only: any other one is `map: unknown`. What is not listed was not
+earthquakes left over go to the next air defense that stands, else to another defense. It knows
+five sceneries (`SCENERIES` in `enemy_map.py`; four of them from one or two pictures only):
+any other one is `map: unknown`. What is not listed was not
 recognised, it may still be there. `cocbot run --attack` saves one picture per attacked
 village in `captures/enemy/` (gitignored, at most 20 per run);
 `scripts/build_enemy_templates.py` measures the recognition on the labelled villages, each
@@ -197,7 +198,8 @@ With `[opponent] mode = "use"` a village with enough loot (`attack.min_loot`) is
 and judged before it is accepted (`enemy_strength.py`): **good** when its eagle artillery is
 not loaded (the dome is open) or its air defenses are weak (at most early town hall 11),
 **bad** when neither is so and at least about half of its walls have level 13 (blue), or
-when its town hall is not recognised (only 11 and 12 are known), else **middle**. A village on another scenery is middle too. In 49 attacks of one town hall 12 account with dragons, good ones gave three
+when its town hall is not recognised (only 11 and 12 are known), else **middle**. A village on an unknown scenery is middle too, and
+blue walls do not count on the winter night with its blue floor. In 49 attacks of one town hall 12 account with dragons, good ones gave three
 stars 13 of 17 times, middle ones 5 of 16 and bad ones never (0 of 16); the rule was chosen
 on the same attacks, so expect less. The first `good_first` villages of a search are
 attacked only when good, then also when middle; a bad one only as the last village. The log
@@ -217,8 +219,8 @@ The game tints the ground it refuses olive and draws a red line around it;
 | `[edge_points] mode` | `off`, `shadow`, `use` | fixed deploy points on refused ground: logged (`edge_points`), or with `use` moved to the next free tile further out |
 
 The gap is looked for after the village was accepted, the edge points right before the first
-spell or troop, each within 1 s. Too late, an error, another scenery (`why=no_map`) or no
-tint on screen (`why=no_outline`) changes nothing: the fixed points are used. A village
+spell or troop, each within 1 s. Too late, an error, an unknown scenery (`why=no_map`) or no
+tint on screen (`why=no_outline`, always so on the sceneries `workshop` and `winter_night`) changes nothing: the fixed points are used. A village
 attacked only because the search could not go on gets no `gap_seen`.
 
 Do not expect every point in `refused=` to fail: a tap less than a tile inside the line is

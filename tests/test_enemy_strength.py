@@ -159,3 +159,12 @@ def test_a_broken_file_is_refused(tmp_path):
         np.savez(path, **{**STORED, name: value})
         with pytest.raises(VisionError):
             load_strength_looks(path)
+
+
+def test_a_blue_floor_is_no_wall_when_its_scenery_is_known():
+    frame = village(defenses=strong())
+    walls(frame, rows=4)
+    on_grass = judged(frame, enemy_map=replace(ef.PLAIN, scenery="pixel"))
+    assert on_grass.known_town_hall and on_grass.strength is Strength.BAD
+    found = judged(frame, enemy_map=replace(ef.PLAIN, scenery="winter_night"))
+    assert found.blue > MANY_BLUE and found.strength is Strength.MIDDLE

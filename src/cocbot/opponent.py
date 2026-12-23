@@ -33,7 +33,7 @@ from cocbot.device import Device, sends_input
 from cocbot.enemy_aim import limited
 from cocbot.enemy_buildings import load_enemy_templates
 from cocbot.enemy_gaps import Watch, gap_watch
-from cocbot.enemy_map import load_scenery, measure_enemy_map
+from cocbot.enemy_map import load_sceneries, measure_enemy_map
 from cocbot.enemy_strength import Judgement, Strength, judge, load_strength_looks
 from cocbot.errors import BotError, SessionLocked
 from cocbot.geometry import Frame
@@ -176,7 +176,7 @@ def zoomed_out_view(
 
 def enemy_judge() -> Judge:
     """Loads its pictures at once: a broken file ends the start, not a search."""
-    sceneries, templates, looks = [load_scenery()], load_enemy_templates(), load_strength_looks()
+    sceneries, templates, looks = load_sceneries(), load_enemy_templates(), load_strength_looks()
 
     def find(frame: Frame) -> Judgement:
         return judge(frame, measure_enemy_map(frame, sceneries), templates, looks)
