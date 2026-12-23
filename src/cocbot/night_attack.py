@@ -20,6 +20,7 @@ from cocbot.night_vision import (
     night_village_shown,
     star_bonus_okay,
     star_counter,
+    star_counter_gone,
     start_window,
 )
 from cocbot.state import Screen
@@ -30,6 +31,7 @@ log = logging.getLogger("cocbot.night")
 # Fewer stars than this is a poor battle: not even half of the first base fell.
 POOR_STARS = 1
 MAX_POOR = 2
+EARNED = "the star bonus is earned"
 
 
 def battle_button(frame: Frame) -> Point | None:
@@ -97,9 +99,11 @@ class NightAttacker:
             return ""
         counter = star_counter(hand.frame())
         if counter is None:
-            # Unread, or earned already: one battle at most tells.
+            if hand.wait(star_counter_gone, 0.0)[1]:
+                return EARNED
+            # It is there and was not read: one battle at most.
             return "the star counter was not read" if fought else ""
-        return "the star bonus is earned" if counter[0] >= counter[1] else ""
+        return EARNED if counter[0] >= counter[1] else ""
 
     def _start(self) -> bool:
         hand = self.hand

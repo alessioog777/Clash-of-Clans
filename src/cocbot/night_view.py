@@ -22,6 +22,7 @@ from cocbot.night_layout import (
     HULL_POINTS,
     PIER_AT,
 )
+from cocbot.night_tap import allowed
 from cocbot.night_vision import night_village_shown, require, template
 
 LANDMARKS = (("gate", GATE_AT), ("pier", PIER_AT))
@@ -144,15 +145,15 @@ def _seen(frame: Frame, view: NightView, name: str, at: Point) -> bool:
 
 
 def find_boat(frame: Frame, view: NightView | None = None) -> Point | None:
-    """A point on the boat that is free of the HUD. The hull itself must be seen; under the
-    counters it is not, and then both landmarks must have placed it."""
+    """A point on the boat that may be tapped (``boat_back``). The hull itself must be
+    seen; under the counters it is not, and then both landmarks must have placed it."""
     view = night_view(frame) if view is None else view
     if not view.ok:
         return None
     if not _seen(frame, view, "hull", HULL_AT) and not view.sure:
         return None
     for point in map(view.map, HULL_POINTS):
-        if 0 <= point.x < frame.shape[1] and 20 <= point.y and not on_counters(point):
+        if allowed("boat_back", point):
             return point
     return None
 
@@ -162,12 +163,12 @@ def cart_place(view: NightView) -> Point:
 
 
 def find_cart(frame: Frame, view: NightView | None = None) -> Point | None:
-    """The elixir cart, when it is seen where the view places it."""
+    """The elixir cart, when it is seen where the view places it and may be tapped there."""
     view = night_view(frame) if view is None else view
     if not view.ok or not _seen(frame, view, "cart", CART_AT):
         return None
     point = cart_place(view)
-    return None if on_counters(point) else point
+    return point if allowed("cart", point) else None
 
 
 def outpost_shown(frame: Frame) -> bool:

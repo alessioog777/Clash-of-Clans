@@ -16,10 +16,10 @@ import numpy as np
 from cocbot.errors import InputError
 from cocbot.geometry import Frame, Point, Region
 from cocbot.night_hand import Finder, NightHand
-from cocbot.night_layout import RETURN_HOME, X_MENU
+from cocbot.night_layout import OPEN_VIEW, RETURN_HOME, X_MENU
 from cocbot.night_result import NightEnd, NightStatus
-from cocbot.night_tap import allowed
-from cocbot.night_view import find_boat, night_view, outpost_shown
+from cocbot.night_tap import PAN_MIN, allowed
+from cocbot.night_view import NightView, find_boat, night_view, outpost_shown
 from cocbot.night_vision import (
     army_window,
     boost_close,
@@ -36,6 +36,8 @@ from cocbot.upgrade_tap import OVERLAYS
 
 log = logging.getLogger("cocbot.night")
 
+MapFinder = Callable[[Frame, NightView], Point | None]
+
 # --- the boat at home --------------------------------------------------------------------
 HOME_AREA = Region(200, 440, 220, 235)
 HOME_SCALES = (1.0, 0.975, 0.95, 0.925, 1.025, 1.05)
@@ -48,7 +50,9 @@ BADGE_PX = 8
 SAIL_S = 30.0
 SECOND_TAP_S = 8.0
 REST_S = 1.2
-MAX_MOVES = 5
+MAX_MOVES = 8
+# Drags towards the wanted view, per call: one is enough unless the game stops it at an edge.
+MAX_PANS = 4
 WHEEL_OUT = -6
 # An unknown screen may be a passing one (the fade between the villages).
 PASS_S = 20.0
@@ -99,7 +103,7 @@ def home_boat(frame: Frame) -> Point | None:
 
 # --- closing what is open ------------------------------------------------------------------
 def _panel_x(_: Frame) -> Point:
-    # Only asked while the classifier sees the panel, whose X is one of its anchors.
+    # ``_close`` asks only while the classifier sees the panel: its X is one of the anchors.
     return X_MENU
 
 
@@ -124,6 +128,15 @@ CLOSERS: Mapping[Screen, tuple[str, Finder]] = {
 }
 
 
+def _way(view: NightView) -> tuple[int, int]:
+    """The drag that leads from ``view`` to ``OPEN_VIEW``; from there to the reference view
+    (what is searched is not seen in the one, so it is tried in the other)."""
+    dx, dy = round(OPEN_VIEW[0] - view.dx), round(OPEN_VIEW[1] - view.dy)
+    if max(abs(dx), abs(dy)) >= PAN_MIN:
+        return dx, dy
+    return -round(view.dx), -round(view.dy)
+
+
 class NightTravel:
     """``home_problem``: "" when the frame is the plain home village, else why not.
     ``zoom_out``: brings the home village to the view that shows the boat."""
@@ -141,7 +154,13 @@ class NightTravel:
     # -- there -------------------------------------------------------------------------
     def look_home(self) -> Point | None:
         """The boat in the plain home village as it stands; no input."""
-        return self.hand.aim(home_boat)
+        return self.hand.aim(self._home_boat)
+
+    def _home_boat(self, frame: Frame) -> Point | None:
+        """The boat, only while this very frame is the plain, lit home village: a window
+        dims the village and leaves the boat's shape as it was."""
+        boat = home_boat(frame)
+        return None if boat is None or self._home_problem(frame) else boat
 
     def go(self) -> None:
         """Sail to the night village. ``NightEnd`` when that did not work out."""
@@ -160,7 +179,7 @@ class NightTravel:
                 raise NightEnd(NightStatus.BOAT_NOT_FOUND, why or "no boat at the shore")
         for timeout in (SECOND_TAP_S, SAIL_S):
             # Not seen any more: the first tap worked and the picture is changing.
-            hand.press("boat_home", home_boat)
+            hand.press("boat_home", self._home_boat)
             _, there = hand.wait_screen(*NIGHT_ARRIVAL, timeout_s=timeout)
             if there:
                 log.info(format_event("night_arrived"))
@@ -174,19 +193,26 @@ class NightTravel:
         hand.lost(hand.frame(), "the boat did not sail to the night village")
 
     # -- the view ------------------------------------------------------------------------
-    def restore_view(self) -> bool:
-        """Bring the village into a view in which its landmarks are seen. False: not
-        possible, nothing on the map may be tapped."""
-        hand = self.hand
+    def restore_view(self, find: MapFinder = find_boat) -> bool:
+        """Bring the village into a view in which ``find`` gives a point that may be tapped:
+        a landmark alone is not enough, the boat may lie under the counters or outside its
+        band. False: not possible."""
+        hand, pans = self.hand, 0
         for move in range(MAX_MOVES + 1):
             frame = hand.frame()
             if hand.screen(frame) is not Screen.NIGHT_VILLAGE:
                 return False
-            if night_view(frame).ok:
+            view = night_view(frame)
+            if view.ok and find(frame, view) is not None:
                 return True
             if move == MAX_MOVES:
                 break
-            if move == 0 and self._wheel():
+            if view.ok:
+                if pans >= MAX_PANS or hand.tapper.left("pan") <= 0:
+                    break
+                pans += 1
+                hand.tapper.pan(*_way(view))
+            elif move == 0 and self._wheel():
                 pass
             elif outpost_shown(frame):
                 if hand.tapper.left("to_village") <= 0:
@@ -255,7 +281,9 @@ class NightTravel:
         return screen is not Screen.UNKNOWN and screen is not Screen.LOADING
 
     def _close(self, kind: str, find: Finder, shown: Screen) -> None:
-        self.hand.press(kind, find)
+        """The point counts only on a frame that still shows the window."""
+        still = lambda frame: find(frame) if self.hand.screen(frame) is shown else None  # noqa: E731
+        self.hand.press(kind, still)
         self.hand.wait(lambda frame: self.hand.screen(frame) is not shown, CLOSE_S)
 
     def _sail_home(self) -> None:

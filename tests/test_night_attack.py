@@ -22,6 +22,8 @@ class Lobby:
 
     outcomes: list[BattleOutcome] = field(default_factory=list)
     counter: tuple[int, int] | None = (1, 9)
+    # The counter is not there at all: the bonus of the day is earned.
+    gone: bool = False
     bonus_after: int = 0
     place: str = "village"
     fought: int = 0
@@ -65,6 +67,7 @@ def go(monkeypatch):
         hand = make_hand(game, cfg, memory=game.memory)
         checks = []
         monkeypatch.setattr(night_attack, "star_counter", lambda frame: game.counter)
+        monkeypatch.setattr(night_attack, "star_counter_gone", lambda frame: game.gone)
         monkeypatch.setattr(night_attack.NightArmy, "ensure", lambda self: checks.append(1) or army)
         attacker = NightAttacker(hand, stop_wanted=stop, fight=game.fight)
         return attacker(limit), hand, checks
@@ -97,7 +100,10 @@ def test_no_battle_without_the_army(go):
 
 def test_the_star_bonus_ends_it(go):
     assert go(Lobby(counter=(9, 9)), 3)[0].fought == 0
-    assert go(Lobby(counter=None), 3)[0].fought == 1
+    assert go(Lobby(counter=None), 3)[0].fought == 1  # there, but not read
+    summary, hand, _ = go(Lobby(counter=None, gone=True), 3)
+    assert summary.fought == 0 and "earned" in hand.result.notes[0]
+    assert go(Lobby(counter=None, gone=True), 3, until_star_bonus=False)[0].fought == 3
     assert go(Lobby(counter=(9, 9)), 3, until_star_bonus=False)[0].fought == 3
 
 

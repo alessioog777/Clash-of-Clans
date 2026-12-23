@@ -133,7 +133,8 @@ class NightCollector:
         if hand.config.full(ELIXIR, before.elixir):
             hand.note("elixir cart: the elixir storage is full")
             return
-        if hand.tapper.left("cart") <= 0 or not self.travel.restore_view():
+        if hand.tapper.left("cart") <= 0 or not self.travel.restore_view(find_cart):
+            hand.note("elixir cart: not found")
             return
         if hand.press("cart", find_cart) is None:
             hand.note("elixir cart: not found")

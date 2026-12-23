@@ -81,6 +81,26 @@ def test_walls_come_last_and_only_when_no_gold_job_waits():
     assert pick([row("wall", 100, resource=Paid.ELIXIR)]) is None
 
 
+@pytest.mark.parametrize(
+    "unread",
+    [
+        row(None, 900_000, white=False),  # a building without a mask
+        row("cannon", None, resource=None, white=None),
+        row(None, None, resource=None, white=None),
+    ],
+)
+def test_no_walls_while_a_row_that_may_want_gold_was_not_read(unread):
+    wall, have = row("wall", 150_000), Resources(gold=800_000)
+    assert pick([unread, wall], have) is None
+    assert pick([replace(unread, busy=True), wall], have) == ("wall", 150_000)
+    assert pick([replace(unread, new=True), wall], have) == ("wall", 150_000)
+
+
+def test_an_unknown_building_for_elixir_keeps_no_wall_back():
+    rows = [row(None, 900_000, resource=Paid.ELIXIR), row("wall", 100)]
+    assert pick(rows) == ("wall", 100)
+
+
 def test_the_laboratory_waits_for_the_first_troop_it_can_do():
     witch = row("night_witch", resource=Paid.ELIXIR, locked=True)
     giant = row("boxer_giant", 1000, resource=Paid.ELIXIR)
@@ -198,6 +218,35 @@ def test_no_troop_while_the_star_laboratory_waits_for_elixir(monkeypatch):
     upgrades.run(battle_planned=True)
     upgrades.research()
     assert game.bought == []
+
+
+GIANT = NightDialog("boxer_giant", 10, 1200000, Paid.ELIXIR, STAR.button, STAR.close)
+
+
+def test_elixir_is_saved_for_the_star_laboratory_also_without_a_free_builder(monkeypatch):
+    def trip(**more):
+        game = NightGame(
+            place="night", elixir=1_300_000, builders=(0, 2), offer=GIANT,
+            white={("menu_lab.png", 312)}, **more,
+        )  # fmt: skip
+        hand, upgrades = upgrader(monkeypatch, game)
+        return game, hand, upgrades
+
+    game, hand, upgrades = trip()
+    upgrades.run(battle_planned=True)
+    upgrades.research()
+    assert game.bought == [] and any("saved" in note for note in hand.result.notes)
+    # Its own upgrade is running: nothing is saved for.
+    game, _, upgrades = trip()
+    game.pages["builders"] = ["menu_busy.png"]
+    upgrades.run(battle_planned=True)
+    upgrades.research()
+    assert game.bought == ["boxer_giant"]
+    # The laboratory is busy: the list is not scrolled for nothing.
+    game, _, upgrades = trip(lab=(0, 1))
+    upgrades.run(battle_planned=True)
+    upgrades.research()
+    assert game.bought == [] and game.swipes == []
 
 
 def test_walls_stop_after_five(monkeypatch):

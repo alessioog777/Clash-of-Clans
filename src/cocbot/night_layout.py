@@ -24,8 +24,10 @@ COUNTER_ICONS = {
     "gems": (Region(1161, 114, 12, 12), (121, 237, 210)),
 }
 ICON_TOLERANCE = 50
-# "1/9": the stars of the day's bonus, over the Battle button. Not there once it is earned.
+# "1/9": the stars of the day's bonus, over the Battle button, and the white star left of it.
+# Neither is there once the bonus is earned.
 STARS = Region(50, 593, 46, 26)
+STAR_ICON = Region(26, 598, 14, 14)
 BUILDERS = Region(1076, 594, 46, 24)
 LAB = Region(1134, 594, 40, 24)
 BUILDERS_TAB = Region(880, 705, 46, 24)
@@ -91,6 +93,9 @@ CART_AT = Point(814, 130)
 # boat; the first point that is free of the HUD is tapped (live: (995, 90)).
 HULL_POINTS = (Point(995, 98), Point(985, 98), Point(975, 98), Point(985, 112), Point(970, 112))
 CART_POINT = Point(832, 148)
+# How far the map is dragged from the reference view so that the boat, the cart, the gate and
+# the pier all lie free of the HUD (the way back from the outpost ends near it).
+OPEN_VIEW = (60, 90)
 
 # What of the HUD lies over the map near the boat and the cart: the three counters with
 # their icons and the green "+" that buys gems.

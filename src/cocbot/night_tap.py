@@ -2,7 +2,8 @@
 
 Every kind of tap has the band it must lie in, the areas that are never tapped while it is
 on screen, and a budget per trip, all in code. That the button is really there is the
-caller's look right before. Swipes have fixed ends. On a dry-run device the first input is
+caller's look right before. Swipes have fixed ends; ``pan`` drags the map around the middle of
+the screen, by as much as is asked for. On a dry-run device the first input is
 logged and the trip ends (``DryStop``).
 """
 
@@ -141,6 +142,11 @@ SWIPES: Mapping[str, tuple[Point, Point, int]] = {
 }
 WHEEL_AT = Point(600, 360)
 WHEEL_BUDGET = 8
+# A drag of the map: its middle is ``WHEEL_AT``, so both ends stay clear of the HUD. A shorter
+# one could be taken for a tap on what lies there.
+PAN_MAX = (600, 360)
+PAN_MIN = 40
+PAN_BUDGET = 24
 
 
 def _inside(point: Point, region: Region) -> bool:
@@ -183,6 +189,8 @@ class NightTapper:
     def left(self, kind: str) -> int:
         if kind == "wheel":
             return WHEEL_BUDGET - self.sent.count(kind)
+        if kind == "pan":
+            return PAN_BUDGET - self.sent.count(kind)
         budget = SWIPES[kind][2] if kind in SWIPES else KINDS[kind].budget
         return budget - self.sent.count(kind)
 
@@ -204,6 +212,18 @@ class NightTapper:
         log.info(format_event("night_swipe", kind=kind))
         self._device.swipe(start, end, SWIPE_MS)
         self._after(kind)
+
+    def pan(self, dx: int, dy: int) -> None:
+        """Drag the map by (dx, dy), at most ``PAN_MAX`` at once."""
+        dx = min(max(dx, -PAN_MAX[0]), PAN_MAX[0])
+        dy = min(max(dy, -PAN_MAX[1]), PAN_MAX[1])
+        if max(abs(dx), abs(dy)) < PAN_MIN:
+            raise NightError(f"pan: ({dx}, {dy}) is no drag")
+        start = Point(WHEEL_AT.x - dx // 2, WHEEL_AT.y - dy // 2)
+        self._count("pan")
+        log.info(format_event("night_pan", dx=dx, dy=dy))
+        self._device.swipe(start, Point(start.x + dx, start.y + dy), SWIPE_MS)
+        self._after("pan")
 
     def wheel(self, notches: int) -> None:
         """Turn the wheel over the middle of the map. ``InputError``: the backend has none."""

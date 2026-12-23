@@ -124,20 +124,28 @@ def paid_with(pixels: np.ndarray) -> Paid | None:
     return None
 
 
+def _odd_row(frame: Frame, box: RowBox, reason: str) -> NightRow:
+    """A row that is not read. A blue one is "New" all the same: right under a busy row the
+    header "Suggested upgrades" and the blue row below it read as one box."""
+    body = _at(box.bottom + 1 - ROW_HEIGHT[0], BLUE_BODY)
+    new = body.y >= box.top and _blue_share(frame, body) >= BLUE_MIN_SHARE
+    return NightRow(box.top, None, new=new, reason=reason)
+
+
 def read_row(frame: Frame, box: RowBox) -> NightRow | None:
     """One row; None for a header or a row that is cut by the edge of the list."""
     height = box.bottom - box.top + 1
-    if box.header or box.partial:
+    if box.header or box.partial or height < BUSY_HEIGHT[0]:
         return None
     if BUSY_HEIGHT[0] <= height <= BUSY_HEIGHT[1]:
         return NightRow(box.top, None, busy=True, reason="in progress")
     hall = HALL_HEIGHT[0] <= height <= HALL_HEIGHT[1]
     if not hall and not ROW_HEIGHT[0] <= height <= ROW_HEIGHT[1]:
-        return NightRow(box.top, None, reason=f"a row of height {height}")
+        return _odd_row(frame, box, f"a row of height {height}")
     top = box.top + (HALL_DOWN if hall else 0)
     name = row_name(frame, top, HALL_ANCHOR if hall else NAME_ANCHOR)
     if (name.name == BUILDER_HALL) != hall:
-        return NightRow(box.top, None, reason=f"{name.name}: not its row")
+        return _odd_row(frame, box, f"{name.name}: not its row")
     new = _blue_share(frame, _at(top, BLUE_BODY)) >= BLUE_MIN_SHARE
     strip = np.ascontiguousarray(_at(top, PRICE_AREA).crop(frame))
     price, affordable = read_number(strip, digits()), True

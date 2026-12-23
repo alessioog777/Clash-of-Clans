@@ -35,6 +35,7 @@ from cocbot.night_layout import (
     PANEL_SHIFT,
     RESULT_STARS,
     RETURN_HOME,
+    STAR_ICON,
     STARS,
     TEMPLATE_DIR,
     X_ARMY,
@@ -56,6 +57,7 @@ WORDS_DIFF = 40.0
 BUTTON_GREEN = 0.35
 STAR_GOAL = 9
 STAR_SCALE = 0.85
+STAR_WHITE, STAR_SHARE = 200, 0.2
 TAB_SCALE = 1.1
 
 
@@ -158,6 +160,15 @@ def star_counter(frame: Frame) -> tuple[int, int] | None:
     """ "1/9" of the star bonus; None when unsure or when the bonus of the day is earned."""
     stars = read_fraction(require(frame), STARS, STAR_SCALE, most=STAR_GOAL)
     return stars if stars is not None and stars[1] == STAR_GOAL else None
+
+
+def star_counter_gone(frame: Frame) -> bool:
+    """The village is lit and the white star of the counter is not there: the bonus of the
+    day is earned (23.12.2026). A counter whose digits were not read still has its star."""
+    if not night_village_shown(frame):
+        return False
+    white = STAR_ICON.crop(frame).min(axis=2) >= STAR_WHITE
+    return float(white.mean()) < STAR_SHARE
 
 
 def builders_free(frame: Frame, *, panel_open: bool = False) -> tuple[int, int] | None:

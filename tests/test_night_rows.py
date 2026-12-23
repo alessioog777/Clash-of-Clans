@@ -5,7 +5,15 @@ import pytest
 from frames import data
 
 from cocbot.night_names import NAMES, UNSEEN, dialog_name, mask
-from cocbot.night_rows import NightDialog, Paid, night_panel, read_night_dialog, read_night_page
+from cocbot.night_rows import (
+    NightDialog,
+    Paid,
+    night_panel,
+    read_night_dialog,
+    read_night_page,
+    read_row,
+)
+from cocbot.upgrade_menu_rows import RowBox
 from cocbot.upgrade_vision import GEM_LIMIT, gem_anywhere
 
 
@@ -126,3 +134,13 @@ def test_a_gem_on_the_button_is_seen_and_the_drop_is_none():
 
 def test_no_name_is_read_from_another_window():
     assert dialog_name(night("cart.png")) is None
+
+
+def test_a_new_row_read_as_one_box_with_the_header_is_still_new():
+    odd = [row for row in read_night_page(night("menu_busy.png")) if not (row.name or row.busy)]
+    assert [(row.new, row.price) for row in odd] == [(True, None)]
+
+
+def test_a_box_too_low_for_a_row_is_a_cut_one():
+    # The end of the list (23.12.2026): 27 px of a row at the upper edge.
+    assert read_row(night("menu_4.png"), RowBox(64, 90)) is None

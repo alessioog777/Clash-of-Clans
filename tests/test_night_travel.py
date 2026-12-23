@@ -8,7 +8,7 @@ from cocbot.geometry import Point
 from cocbot.handlers import DryRunDevice
 from cocbot.night_result import NightEnd, NightStatus
 from cocbot.night_tap import DryStop
-from cocbot.night_travel import home_boat
+from cocbot.night_travel import NightTravel, home_boat
 
 
 @pytest.fixture
@@ -160,3 +160,31 @@ def test_a_popup_of_the_game_is_left_to_the_supervisor(game):
     game.map = popup_frame
     assert not make_travel(make_hand(game)).back()
     assert game.actions == []
+
+
+def test_no_boat_is_tapped_on_a_frame_that_is_not_the_plain_village(game):
+    looks = []
+
+    def problem(_frame):
+        looks.append(1)
+        return "a window" if len(looks) > 3 else ""  # it comes up after the first look
+
+    travel = NightTravel(make_hand(game), problem, lambda: "")
+    with pytest.raises(NightEnd):
+        travel.go()
+    assert game.taps == [] and len(looks) > 3
+
+
+def test_the_x_of_a_panel_that_just_closed_is_not_tapped():
+    game = NightGame(place="menu")
+    shot = game.screenshot
+
+    def closing():
+        frame = shot()
+        game.place = "night" if game.place == "menu" else game.place
+        return frame
+
+    game.screenshot = closing
+    hand = make_hand(game)
+    assert make_travel(hand).back()
+    assert kinds(hand) == ["boat_back"]

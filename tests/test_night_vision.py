@@ -110,3 +110,13 @@ def test_the_stars_of_a_result():
 def test_a_frame_of_another_size_is_refused():
     with pytest.raises(VisionError):
         nv.night_resources(np.zeros((10, 10, 3), np.uint8))
+
+
+def test_the_star_counter_is_gone_once_the_bonus_is_earned():
+    for name in ("village_zoomed.jpg", "clock_moved.jpg", "outpost.jpg"):
+        assert nv.star_counter_gone(data(f"night/{name}")), name
+    for name in ("village.jpg", "village_shifted.jpg", "menu_1.png", "bonus.png"):
+        assert not nv.star_counter_gone(data(f"night/{name}")), name
+    unread = data("night/village.jpg").copy()
+    unread[593:619, 50:96] = 60  # only the digits
+    assert nv.star_counter(unread) is None and not nv.star_counter_gone(unread)

@@ -72,6 +72,14 @@ def saves_elixir(rows: Sequence[NightRow], resources: Resources, cfg: NightConfi
     return bool(waiting) and not buyable(waiting[0], resources, cfg)
 
 
+def _may_want_gold(row: NightRow, cfg: NightConfig) -> bool:
+    """An idle row that waits for gold, or may: its name or its price was not read. Walls
+    get only what no wanted building can still need."""
+    if row.new or row.busy or row.locked or row.resource in (Paid.ELIXIR, Paid.GEM):
+        return False
+    return row.name is None or row.name in cfg.upgrade_order
+
+
 def next_upgrade(
     rows: Sequence[NightRow],
     resources: Resources,
@@ -92,11 +100,12 @@ def next_upgrade(
                 return row
     if not cfg.walls or WALL in skip:
         return None
-    wants_gold = any(
-        row.resource is Paid.GOLD for name in cfg.upgrade_order for row in _open(rows, name)
-    )
     walls = [row for row in _open(rows, WALL) if row.resource is Paid.GOLD]
-    if wants_gold or not walls or not buyable(walls[0], resources, cfg):
+    if (
+        any(_may_want_gold(row, cfg) for row in rows)
+        or not walls
+        or not buyable(walls[0], resources, cfg)
+    ):
         return None
     return walls[0]
 
@@ -124,14 +133,18 @@ class NightUpgrader:
         self.menu = NightMenu(hand)
         self.skip: set[str] = set()
         self.walls = 0
-        # The star laboratory waits for elixir (known once the builders' list was read).
-        self.saving = False
+        # The star laboratory waits for elixir. None: upgrades are wanted, but their list was
+        # not read yet (no builder was free).
+        self.saving: bool | None = False
 
     def run(self, *, battle_planned: bool) -> None:
         """Start upgrades while a builder is free and something is wanted and paid for."""
+        self.saving = None
         self._rounds(BUILDERS, lambda rows, have: self._builders(rows, have, battle_planned))
 
     def research(self) -> None:
+        if self.saving is None:
+            self._look_for_saving()
         self._rounds(LAB, self._research)
 
     # -- choosing --------------------------------------------------------------------------
@@ -140,16 +153,30 @@ class NightUpgrader:
         for row in rows:
             if row.new:
                 self.hand.note(f"{row.name or 'a new building'}: must be placed by hand")
-        self.saving = saves_elixir(rows, have, cfg)
-        if self.saving:
-            self.hand.note("elixir is saved for the star laboratory")
+        self._save_for_lab(rows, have)
         skip = set(self.skip)
         if self.walls >= MAX_WALLS:
             skip.add(WALL)
         return next_upgrade(rows, have, cfg, battle_planned=planned, skip=frozenset(skip))
 
-    def _research(self, rows: list[NightRow], have: Resources) -> NightRow | None:
+    def _save_for_lab(self, rows: list[NightRow], have: Resources) -> None:
+        self.saving = saves_elixir(rows, have, self.hand.config)
         if self.saving:
+            self.hand.note("elixir is saved for the star laboratory")
+
+    def _look_for_saving(self) -> None:
+        """Read the builders' list although no builder is free: a free laboratory must not
+        spend what the star laboratory waits for."""
+        if STAR_LABORATORY not in self.hand.config.upgrade_order:
+            self.saving = False
+            return
+        self.menu.open(BUILDERS)
+        if self._free(LAB):
+            rows = self.menu.listing()
+            self._save_for_lab(rows, night_resources(self.hand.frame(), panel_open=True))
+
+    def _research(self, rows: list[NightRow], have: Resources) -> NightRow | None:
+        if self.saving is not False:
             return None
         return next_research(rows, have, self.hand.config, frozenset(self.skip))
 
