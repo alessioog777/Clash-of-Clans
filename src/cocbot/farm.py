@@ -60,6 +60,8 @@ HOUR_S = 3600.0
 _GOES_ON = (AttackStatus.DONE, AttackStatus.SKIPPED)
 # This many searches in a row without an accepted village stop farming.
 MAX_NO_TARGETS = 3
+# How long no attack starts after one that ended on the "Connection lost" window.
+CONNECTION_WAIT_S = 120.0
 # Waits before the next attack after the first and the second attack in a row that was
 # given up for free (nothing deployed, home again); the third such attack stops farming.
 FREE_ABORT_WAITS_S = (600.0, 1800.0)
@@ -223,6 +225,12 @@ class Farm:
         elif result.status in _GOES_ON:
             self.no_targets = 0
             self.free_aborts = 0
+        elif _connection_lost(result):
+            # The supervisor answers the window on the next ticks; farming goes on in the
+            # village behind it. No cap: without a connection there is no village tick.
+            self.resume_at = ctx.now + CONNECTION_WAIT_S
+            log.warning(format_event("farm_connection_lost", wait_s=CONNECTION_WAIT_S))
+            return
         elif _free_abort(result):
             self.free_aborts += 1
             if self.free_aborts >= MAX_FREE_ABORTS:
@@ -264,6 +272,15 @@ class Farm:
     def _stop(self, why: str) -> None:
         self.stopped = why
         log.warning(format_event("farm_stopped") + f" - {why}; no more attacks in this run")
+
+
+def _connection_lost(result: AttackResult) -> bool:
+    """Whether ``result`` ended on the "Connection lost" window: no fault of farming."""
+    return (
+        result.status is AttackStatus.ABORTED
+        and not result.home
+        and result.left_on is Screen.CONNECTION_LOST
+    )
 
 
 def _free_abort(result: AttackResult) -> bool:
