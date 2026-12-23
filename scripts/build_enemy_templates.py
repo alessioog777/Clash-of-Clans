@@ -5,11 +5,12 @@ Run by hand:  python scripts/build_enemy_templates.py --captures captures [--wri
 Reads the hand-made labels (``tests/data/enemy/labels.json``: map and buildings of every
 labelled village) and the full frames they belong to (gitignored: they show player names).
 A village with ``only`` has labels of those kinds alone and is left out of all others; a
-building of ``hidden`` stands behind a hero: it is no wrong cell, but no look either.
+building of ``hidden`` stands behind a hero: it is no wrong cell, but no look either. One
+with ``"looks": false`` gives a scenery and is read like the others, but gives no looks.
 It prints how well every village is read with the looks and thresholds of the *other*
 villages only, once with the labelled map and once with the map ``enemy_map`` measures.
-With ``--write`` it writes the two files under ``src/cocbot/assets/enemy``: patches of
-single buildings and points of the scenery, no frame. Nothing here opens the game.
+With ``--write`` it writes the files under ``src/cocbot/assets/enemy``: patches of
+single buildings and points of the sceneries, no frame. Nothing here opens the game.
 """
 
 import argparse
@@ -35,12 +36,27 @@ from cocbot.enemy_buildings import (
     normalised,
     reported,
 )
-from cocbot.enemy_map import SCENERY_FILE, EnemyMap, load_scenery, measure_enemy_map, scenery_points
+from cocbot.enemy_map import (
+    ENEMY_DIR,
+    SCENERIES,
+    EnemyMap,
+    load_sceneries,
+    measure_enemy_map,
+    scenery_points,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 LABELS = ROOT / "tests" / "data" / "enemy" / "labels.json"
-# The village whose frame gives the scenery: its map was read off the game's red outline.
-SCENERY_VILLAGE = "v10"
+# The villages whose frames give the sceneries. The map of v10 was read off the game's red
+# outline. Those of the others come from their buildings: the best place of every look (0.5
+# px off in the median), then the whole tiles by the edge of the field, which all four show.
+SCENERY_VILLAGES = {
+    "default": "v10",
+    "haunted": "v78",
+    "pixel": "v79",
+    "workshop": "v81",
+    "winter_night": "v82",
+}
 # A look counts from this score on, and only this far above its best wrong score.
 FLOOR = 0.65
 MARGIN = 0.08
@@ -58,6 +74,7 @@ class Village:
     buildings: dict[str, np.ndarray]
     only: tuple[str, ...]  # the kinds that are labelled
     hidden: tuple[tuple[float, float], ...]
+    looks: bool  # whether its buildings are stored
 
 
 @dataclass(frozen=True)
@@ -78,8 +95,22 @@ def load_villages(labels: Path, captures: Path) -> list[Village]:
         enemy_map = EnemyMap(*entry["map"])
         only = tuple(entry.get("only", KINDS))
         hidden = tuple((tx, ty) for tx, ty in entry.get("hidden", ()))
-        villages.append(Village(entry["village"], frame, enemy_map, buildings, only, hidden))
+        looks = entry.get("looks", True)
+        villages.append(Village(entry["village"], frame, enemy_map, buildings, only, hidden, looks))
     return villages
+
+
+def write_sceneries(villages: list[Village]) -> None:
+    ENEMY_DIR.mkdir(parents=True, exist_ok=True)
+    for name in SCENERIES:
+        source = next(v for v in villages if v.name == SCENERY_VILLAGES[name])
+        # The oldest file keeps the points it was measured with.
+        without = None if name == "default" else source.map
+        points, descriptors = scenery_points(source.frame, without)
+        known = np.array([source.map.scale, source.map.top_x, source.map.top_y])
+        path = ENEMY_DIR / f"scenery_{name}.npz"
+        np.savez_compressed(path, points=points, descriptors=descriptors, map=known)
+        print(f"written: {path}, {len(points)} points")
 
 
 def collect_looks(villages: list[Village]) -> dict[str, list[Look]]:
@@ -201,17 +232,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--write", action="store_true", help="write the asset files")
     args = parser.parse_args(argv)
     villages = load_villages(args.labels, args.captures)
-    source = next(v for v in villages if v.name == SCENERY_VILLAGE)
     if args.write:
-        points, descriptors = scenery_points(source.frame)
-        known = np.array([source.map.scale, source.map.top_x, source.map.top_y])
-        SCENERY_FILE.parent.mkdir(parents=True, exist_ok=True)
-        np.savez_compressed(SCENERY_FILE, points=points, descriptors=descriptors, map=known)
-    scenery = load_scenery()
+        write_sceneries(villages)
+    sceneries = load_sceneries()
     measured: dict[str, EnemyMap] = {}
     for village in villages:
         start = time.perf_counter()
-        enemy_map = measure_enemy_map(village.frame, [scenery])
+        enemy_map = measure_enemy_map(village.frame, sceneries)
         took = time.perf_counter() - start
         if enemy_map is None:
             print(f"{village.name}: scenery unknown ({took:.2f} s)")
@@ -220,23 +247,24 @@ def main(argv: list[str] | None = None) -> int:
         x, y = enemy_map.to_pixel(22, 22)
         a, b = village.map.to_tile(x, y)
         print(
-            f"{village.name}: scale {enemy_map.scale:.4f} middle {x:.0f},{y:.0f} "
+            f"{village.name}: {enemy_map.scenery} scale {enemy_map.scale:.4f} "
+            f"middle {x:.0f},{y:.0f} "
             f"inliers {enemy_map.inliers} off the label {max(abs(a - 22), abs(b - 22)):.3f} "
             f"tiles ({took:.2f} s)"
         )
-    looks = collect_looks(villages)
+    looks = collect_looks([v for v in villages if v.looks])
     labelled = {v.name: v.map for v in villages}
     for margin in sorted({0.05, MARGIN}):
         show(f"labelled map, margin {margin}", measure(villages, looks, labelled, margin, FLOOR))
         show(f"measured map, margin {margin}", measure(villages, looks, measured, margin, FLOOR))
     templates, arrays = templates_of(looks, MARGIN, FLOOR)
     start = time.perf_counter()
-    find_enemy_buildings(source.frame, source.map, templates)
+    find_enemy_buildings(villages[0].frame, villages[0].map, templates)
     count = sum(len(v.thresholds) for v in templates.looks.values())
     print(f"{count} looks, {time.perf_counter() - start:.2f} s per frame")
     if args.write:
         np.savez_compressed(TEMPLATES_FILE, **arrays)
-        print(f"written: {SCENERY_FILE}, {TEMPLATES_FILE}")
+        print(f"written: {TEMPLATES_FILE}")
     return 0
 
 

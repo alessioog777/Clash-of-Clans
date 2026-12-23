@@ -3,8 +3,8 @@
 ``<village>_<kind>.png`` is one building of a labelled village, 56x56 pixels with the middle
 of its picture in the middle, ``<village>_none_<n>.png`` something that is no building the
 bot looks for (mortar, laboratory, cannon, builder's hut, walls, grass), ``scenery_*.png``
-the edge of the map at x 900 to 1199, y 140 to 509 (``other``: another scenery). None of
-them shows a name.
+the edge of the map at x 900 to 1199, y 140 to 509 (``other``: another scenery; v11 and v78
+to v82 with the field and its rim painted over). None of them shows a name.
 """
 
 from functools import cache

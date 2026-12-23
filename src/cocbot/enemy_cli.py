@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from cocbot.enemy_buildings import FoundBuilding, find_enemy_buildings, load_enemy_templates
-from cocbot.enemy_map import FRAME_SIZE, TILES, EnemyMap, load_scenery, measure_enemy_map
+from cocbot.enemy_map import FRAME_SIZE, TILES, EnemyMap, load_sceneries, measure_enemy_map
 from cocbot.errors import BotError, InputError
 from cocbot.geometry import Frame
 from cocbot.screencap import decode_frame
@@ -47,7 +47,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("images", type=Path, nargs="+", metavar="IMAGE")
     args = parser.parse_args(argv)
     try:
-        sceneries, templates = [load_scenery()], load_enemy_templates()
+        sceneries, templates = load_sceneries(), load_enemy_templates()
         for path in args.images:
             frame = read_picture(path)
             enemy_map = measure_enemy_map(frame, sceneries)
