@@ -328,16 +328,17 @@ def bar_problem(
         return "gem"
     if bar.hammer or bar.others or not bar.body:
         return "other_buttons"
+    # Before the price: an unknown title rests its whole kind, whatever its price looks like.
+    if not bar.title:
+        return "unknown_title"
+    if bar.title not in kind_titles.get(kind, ()):
+        return "other_title"
     if bar.resource is None:
         return "no_resource"
     if bar.red:
         return "price_red"
     if bar.price is None or bar.price <= 0:
         return "price_unread"
-    if not bar.title:
-        return "unknown_title"
-    if bar.title not in kind_titles.get(kind, ()):
-        return "other_title"
     if bar.price > max_price:
         return "over_price"
     stored = storages.get(bar.resource)

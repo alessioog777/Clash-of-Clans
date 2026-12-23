@@ -8,7 +8,7 @@ from obstacles_game import A, B, C, D, ObstacleGame, config, speed_up
 from cocbot.errors import SessionLocked
 from cocbot.geometry import Point
 from cocbot.handlers import DryRunDevice
-from cocbot.obstacles_bar import KIND_TITLES
+from cocbot.obstacles_bar import KIND_TITLES, _price
 from cocbot.obstacles_result import ObstacleStatus as S
 from cocbot.obstacles_state import ObstacleLog
 
@@ -139,6 +139,33 @@ def test_an_unknown_title_is_saved_and_its_kind_left_for_the_day(monkeypatch):
     assert result.status is S.NOTHING and result.taps == ["obstacle", "deselect"]
     assert [label for label, _ in saved] == ["obstacle_bar_trunk_a"]
     assert game.flow(memory=memory).run(3).taps == []
+
+
+def bush_price_only(frame, region):
+    price = _price(frame, region)
+    return price if price == 250 else None
+
+
+@pytest.mark.parametrize("dry_run", [True, False])
+def test_an_untitled_kind_with_an_unread_price_does_not_end_the_call(monkeypatch, dry_run):
+    monkeypatch.setattr("cocbot.obstacles_bar.TITLES", ("bush",))
+    monkeypatch.setattr("cocbot.obstacles_bar._price", bush_price_only)
+    monkeypatch.delitem(KIND_TITLES, "trunk_a")
+    trunk = ("snow_trunk_a", "bar_trunk")
+    game, saved = ObstacleGame({A: trunk, B: trunk, C: trunk, D: BUSH}), []
+    result = game.flow(config(dry_run=dry_run), saved=saved).run(3)
+    done = result.would if dry_run else result.removed
+    assert [item.title for item in done] == ["bush"]
+    # One trunk was looked at, not all three, and its bar was saved.
+    assert result.taps.count("obstacle") == 2 and game.selected is None
+    assert "obstacle_bar_trunk_a" in [label for label, _ in saved]
+
+
+def test_the_bar_of_an_unread_price_is_saved(monkeypatch):
+    monkeypatch.setattr("cocbot.obstacles_bar._price", lambda *_: None)
+    game, saved = ObstacleGame({A: BUSH}), []
+    game.flow(saved=saved).run(1)
+    assert [label for label, _ in saved] == ["obstacle_bar_bush"] and game.removes == 0
 
 
 def test_three_rejected_targets_end_the_call():
