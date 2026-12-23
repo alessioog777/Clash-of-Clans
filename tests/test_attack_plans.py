@@ -149,11 +149,15 @@ def test_the_dragon_plan_uses_every_card_of_the_dragon_army():
     assert named == {*DRAGON_UNITS, "battle_blimp", "archer_queen"}
     sieges = [s for s in dragons.steps if s.unit in ("wall_wrecker", "battle_blimp")]
     assert [(s.unit, s.points, s.at_s) for s in sieges] == [
-        ("wall_wrecker", (1,), 6.0),
-        ("battle_blimp", (1,), 6.0),
+        ("wall_wrecker", (1,), 13.0),
+        ("battle_blimp", (1,), 13.0),
     ]
     deploys = [s for s in dragons.steps if s.unit == "dragon"]
     assert sum(len(s.points) * s.each for s in deploys) == KINDS["dragon"][1]
+    # A funnel: two on either side at once, the seven others later and close to the middle.
+    funnel, *body = deploys
+    assert (set(funnel.points), funnel.each, funnel.at_s) == ({2, 3, 4, 5}, 1, 0.0)
+    assert body and all(set(s.points) <= {6, 1, 7} and s.at_s >= 8 for s in body)
     balloons = [s for s in dragons.steps if s.unit == "balloon"]
     assert sum(len(s.points) * s.each for s in balloons) == KINDS["balloon"][1]
     assert all(s.at_s >= 15 for s in balloons)
@@ -221,11 +225,13 @@ def test_the_dragon_army_is_played_by_the_dragon_plan_to_the_last_card(config, c
     # Nothing is left in the bar.
     for card in sim.cards:
         assert card.state in (CardState.EMPTY, CardState.DEPLOYED, CardState.SPENT), card
-    # The Dragons go first, spread over every point of the first edge; then the rest.
+    # The funnel goes first, on both sides of the first edge; then the body of Dragons.
     units = [unit for unit, _ in sim.deployed]
-    assert units[:11] == ["dragon"] * 11
-    first = {point for unit, point in sim.deployed[:7]}
-    assert len(first) == 7 and {sim.edge_of(point) for point in first} == {"sw"}
+    assert units[:13] == ["dragon"] * 4 + ["baby_dragon"] * 2 + ["dragon"] * 7
+    first = {point for unit, point in sim.deployed[:4]}
+    assert len(first) == 4 and {sim.edge_of(point) for point in first} == {"sw"}
+    body = {point for unit, point in sim.deployed[6:13]}
+    assert len(body) == 3 and not body & first
     assert units.index("balloon") > units.index("minion_prince")
 
 
