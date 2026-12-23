@@ -126,7 +126,7 @@ def test_an_unknown_look_is_saved_and_tapped_again_while_it_is_a_green_button(lo
     labels = [[label for label, _ in shots] for shots in dumped]
     assert labels == [["button", "frame"]] * 2
     button, frame = dumped[0][0][1], dumped[0][1][1]
-    assert button.shape == (120, 105, 3) and frame.shape == (750, 1200, 3)
+    assert button.shape == (170, 105, 3) and frame.shape == (750, 1200, 3)
     # The look after the first tap was judged no earlier than SETTLE_S after it.
     assert game.taps[1][0] - game.taps[0][0] >= max(2.0, SETTLE_S)
 

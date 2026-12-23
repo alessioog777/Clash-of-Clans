@@ -102,7 +102,7 @@ RULES: Mapping[Size, FrameRules] = {
             Region(6, 560, 149, 63),
             Region(150, 560, 500, 60),
             Region(1005, 520, 195, 100),
-            Region(1110, 385, 90, 92),
+            Region(1110, 385, 90, 142),
             Region(0, 620, 1200, 130),
         ),
         troop_bar=Region(100, 641, 1000, 103),
@@ -113,8 +113,9 @@ RULES: Mapping[Size, FrameRules] = {
             "chest": Region(470, 220, 250, 270),
             "chest_continue": Region(490, 585, 197, 63),
         },
-        # The button itself was measured at x 1120-1189, y 394-469 (captures/en/atk2).
-        speed=Region(1095, 370, 105, 120),
+        # The button itself was measured at x 1120-1189, y 394-469 (captures/en/atk2), and
+        # 50 pixels lower on 2026-12-23: both places lie inside.
+        speed=Region(1095, 370, 105, 170),
     ),
 }
 HUD_AREAS: Mapping[Size, tuple[Region, ...]] = {size: rules.hud for size, rules in RULES.items()}
