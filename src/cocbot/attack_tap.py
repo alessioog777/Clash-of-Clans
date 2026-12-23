@@ -33,6 +33,7 @@ from cocbot.attack_layout import (
     AttackLayout,
     card_point,
     check_popup_close,
+    check_rate_never,
     zoom_point,
 )
 from cocbot.battle_layout import (
@@ -47,7 +48,7 @@ from cocbot.battle_speed import SPEED_SCREENS, UNKNOWN, SpeedSeen, find_speed, g
 from cocbot.device import Device, sends_input
 from cocbot.dimming import is_dimmed
 from cocbot.errors import AttackError, InputError, ScoutError
-from cocbot.geometry import Frame, Point, Region
+from cocbot.geometry import Frame, Point, Region, Size
 from cocbot.handlers import TapLimiter
 from cocbot.reward_cards import Card, check_reward_point
 from cocbot.scout_layout import check_button as check_scout_button
@@ -78,6 +79,7 @@ BUDGETS: Mapping[str, int] = {
     "notification_close": 2,
     "star_bonus_claim": 3,
     "popup_close": 3,
+    "rate_never": 3,
     "chest": 8,
     "chest_continue": 3,
     "speed": MAX_SPEED_TAPS,
@@ -291,14 +293,23 @@ class AttackTapper:
 
     def popup_close(self) -> Outcome:
         """Tap the close button of a news popup where the classifier found it."""
+        return self._found("popup_close", "x", Screen.POPUP, check_popup_close)
+
+    def rate_never(self) -> Outcome:
+        """Answer the wish for a rating with "NEVER", where the classifier found it."""
+        return self._found("rate_never", "never", Screen.RATE_DIALOG, check_rate_never)
+
+    def _found(
+        self, kind: str, target: str, screen: Screen, check: Callable[[Point, Size], None]
+    ) -> Outcome:
         sight = self.look()
         point = sight.seen.tap
-        if sight.screen is not Screen.POPUP or point is None:
+        if sight.screen is not screen or point is None:
             return Outcome(False, sight, f"the screen is {sight.screen.value}")
-        check_popup_close(point, self._layout.size)
-        if not self._again(frozenset({Screen.POPUP}), lit=False)[0]:
-            return self._withheld("popup_close", "x", sight)
-        return self._send("popup_close", "x", point, sight, self._buttons)
+        check(point, self._layout.size)
+        if not self._again(frozenset({screen}), lit=False)[0]:
+            return self._withheld(kind, target, sight)
+        return self._send(kind, target, point, sight, self._buttons)
 
     def end_battle(self) -> Outcome:
         """Tap "end battle" while that is free: nothing deployed."""

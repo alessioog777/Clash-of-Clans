@@ -16,6 +16,7 @@ from cocbot.attack_layout import (
     card_point,
     check_card_tap,
     check_popup_close,
+    check_rate_never,
     load_attack_layout,
     view_moved,
     view_signature,
@@ -243,6 +244,13 @@ def test_the_close_button_of_a_popup_has_its_area():
             check_popup_close(point, frames.SIZE)
     with pytest.raises(AttackError):
         check_popup_close(Point(1009, 126), Size(1280, 720))
+
+
+def test_only_never_answers_the_wish_for_a_rating():
+    check_rate_never(Point(762, 427), frames.SIZE)
+    for point in (Point(809, 427), Point(850, 427), Point(762, 300)):
+        with pytest.raises(AttackError, match="NEVER"):
+            check_rate_never(point, frames.SIZE)
 
 
 def test_a_view_that_changed_is_told_from_one_that_rests():

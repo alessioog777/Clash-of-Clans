@@ -79,6 +79,8 @@ ZOOM_BLOCK_CHANGED = 12.0
 ZOOM_MOVED_SHARE = 0.5
 # The red X of a news or offer window over the village.
 POPUP_CLOSE_AREAS: Mapping[Size, Region] = {Size(1200, 750): Region(640, 40, 500, 320)}
+# "NEVER" of the wish for a rating; "REVIEW" beside it starts at x 809.
+RATE_NEVER_AREAS: Mapping[Size, Region] = {Size(1200, 750): Region(725, 410, 75, 36)}
 
 
 @dataclass(frozen=True)
@@ -137,6 +139,12 @@ def check_popup_close(point: Point, size: Size) -> None:
         raise AttackError(
             f"popup close ({point.x}, {point.y}) is outside the area of a close button"
         )
+
+
+def check_rate_never(point: Point, size: Size) -> None:
+    area = RATE_NEVER_AREAS.get(size)
+    if area is None or not contains(area, point):
+        raise AttackError(f'rate dialog tap ({point.x}, {point.y}) is not on "NEVER"')
 
 
 def view_signature(frame: Frame, size: Size) -> np.ndarray | None:
