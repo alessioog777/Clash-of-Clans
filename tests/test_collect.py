@@ -81,7 +81,24 @@ def test_a_bubble_on_the_zoomed_out_village_is_found_with_its_kind(layout, name,
     body = frames.bubble_tap_point(AT)
     centre = Point(AT.x + round((body.x - AT.x) * factor), AT.y + round((body.y - AT.y) * factor))
     assert abs(bubble.center().x - centre.x) <= 2 and abs(bubble.center().y - centre.y) <= 2
-    assert BUBBLE_SCALES == (1.0, 0.95)
+    assert BUBBLE_SCALES == (1.0, 0.95, 0.77)
+
+
+@pytest.mark.parametrize("name", ["gold_a", "gold_b", "gold_c", "elixir_a", "elixir_b", "elixir_c"])
+def test_a_bubble_on_the_fully_zoomed_out_village_is_found(small, name):
+    frame = frames.village_frame(1)
+    frames.put(frame, frames.data(f"bubbles_far/{name}.png"), AT)
+    (bubble,) = detect_bubbles(frame, small)
+    assert bubble.kind == name[:-2] and bubble.tappable is True
+    middle = bubble.center()
+    assert abs(middle.x - AT.x - 30) <= 4 and abs(middle.y - AT.y - 26) <= 6
+
+
+@pytest.mark.parametrize("name", ["full_dark_elixir", "full_treasury"])
+def test_a_red_bubble_of_a_full_storage_is_left_alone(small, name):
+    frame = frames.village_frame(1)
+    frames.put(frame, frames.data(f"bubbles_far/{name}.png"), AT)
+    assert detect_bubbles(frame, small) == []
 
 
 @pytest.mark.parametrize("name", NEGATIVES)
