@@ -196,7 +196,7 @@ With `[opponent] mode = "use"` a village with enough loot (`attack.min_loot`) is
 and judged before it is accepted (`enemy_strength.py`): **good** when its eagle artillery is
 not loaded (the dome is open) or its air defenses are weak (at most early town hall 11),
 **bad** when neither is so and at least about half of its walls have level 13 (blue), or
-when its town hall is not recognised (only 11 and 12 are known), else **middle**. In 49 attacks of one town hall 12 account with dragons, good ones gave three
+when its town hall is not recognised (only 11 and 12 are known), else **middle**. A village on another scenery is middle too. In 49 attacks of one town hall 12 account with dragons, good ones gave three
 stars 13 of 17 times, middle ones 5 of 16 and bad ones never (0 of 16); the rule was chosen
 on the same attacks, so expect less. The first `good_first` villages of a search are
 attacked only when good, then also when middle; a bad one only as the last village. The log

@@ -166,7 +166,8 @@ def blue_walls(frame: Frame) -> int:
 def judge(
     frame: Frame, enemy_map: EnemyMap | None, templates: EnemyTemplates, looks: StrengthLooks
 ) -> Judgement:
-    """The strength of a zoomed out village; without a map only its walls count."""
+    """The strength of a zoomed out village. Without a map (another scenery) it is MIDDLE:
+    not even the walls count then. A winter night has a blue floor (23.12.: 9432 pixels)."""
     eagle: bool | None = None
     weak: bool | None = None
     known: bool | None = None
@@ -181,7 +182,9 @@ def judge(
             weak = defense_level(cut_patches(picture, AIR_DEFENSE, at), looks) <= WEAK_LEVEL
         elif known:
             weak = True
-    if known is False:
+    if enemy_map is None:
+        strength = Strength.MIDDLE
+    elif known is False:
         strength = Strength.BAD
     elif eagle or weak:
         strength = Strength.GOOD
