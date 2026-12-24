@@ -27,6 +27,8 @@ FORBIDDEN_POINTS = {
     "profile": Point(100, 40),
     "trophies": Point(110, 160),
     "event bar": Point(400, 705),
+    # Live 24.12.: the button of the season pass, where the boat of the home village lies.
+    "pass button": Point(238, 645),
     "box": Point(925, 705),
     "bag": Point(1013, 705),
     "gold counter": Point(1100, 33),

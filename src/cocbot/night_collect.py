@@ -84,7 +84,10 @@ class NightCollector:
                 break
             hand.tapper.swipe("to_outpost")
             hand.sleep(REST_S)
-            shown = outpost_shown(hand.frame())
+            frame = hand.frame()
+            shown = outpost_shown(frame)
+            if hand.screen(frame) is not Screen.NIGHT_VILLAGE:
+                break  # never drag across a window
         if shown:
             self._visible()
         else:
