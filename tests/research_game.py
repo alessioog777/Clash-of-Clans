@@ -54,6 +54,8 @@ PANELS = {
     "lab": "panel_m02_lab",
     "forge": "panel_m03_forge",
     "lab_busy": "panel_m04_lab_busy",
+    # Live 24.12.: the lab works, the Goblin Researcher (for a gem) is free: "1/2".
+    "lab_goblin": "panel_m05_lab_goblin",
 }
 # The forge tab's face: never tapped.
 FORGE_POINT = Point(1052, 700)

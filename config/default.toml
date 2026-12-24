@@ -355,6 +355,10 @@ mode = "off"
 good_first = 8
 # A middle village with this much gold plus elixir is attacked at once. 0 = never.
 rich_loot = 0
+# true: a village whose eagle artillery is loaded only counts as a middle one, also when its
+# air defenses are weak. On 23./24.12. three stars came 18 of 18 times against an unloaded
+# eagle, 7 of 10 times against a loaded one. The search takes longer.
+avoid_loaded_eagle = false
 
 [gaps]
 # Holes in the red outline of an accepted village (free ground inside the base) beside an air
