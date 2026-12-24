@@ -17,6 +17,7 @@ from cocbot.troop_bar import (
     read_troop_bar,
     with_known_units,
 )
+from cocbot.troop_cards import shows_white_line
 
 T, P, S, H = SlotKind.TROOP, SlotKind.SPELL, SlotKind.SIEGE, SlotKind.HERO
 READY, SELECTED, EMPTY = CardState.READY, CardState.SELECTED, CardState.EMPTY
@@ -130,6 +131,16 @@ def test_a_white_line_without_the_sides_of_the_outline_is_no_selected_card(layou
     crop[40:, 78:] = crop[40:, 77:78]
     bar = read_troop_bar(one_card(crop), layout)
     assert bar is None or all(slot.state is not SELECTED for slot in bar.slots)
+
+
+@pytest.mark.parametrize("name", sorted(STATES))
+def test_the_loose_look_for_the_white_line_sees_every_selected_card(name):
+    faint = np.minimum(one_card(name), 210)
+    assert shows_white_line(faint, 641) is (STATES[name][3] is SELECTED)
+    # The badge of the clan castle leaves 42 columns of the line.
+    faint[636:638, :400] = 0
+    faint[636:638, 438:] = 0
+    assert shows_white_line(faint, 641) is (STATES[name][3] is SELECTED)
 
 
 def test_a_selected_card_without_its_top_line_is_not_found(layout):

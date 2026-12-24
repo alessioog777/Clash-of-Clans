@@ -11,7 +11,8 @@ buttons of the layout file by name, and ``ButtonTapper`` sends that tap only whe
 shows the screen the button belongs to and a second frame, taken right before the tap,
 still shows the anchors of that screen. The buttons of the enemy screens are checked
 against the forbidden regions (map and troop bar) and against their areas in the code when
-the layout is loaded and again before every tap.
+the layout is loaded and again before every tap. The one other input is a short drag of the
+map after an ignored "next", with no card selected (``ButtonTapper.unstick``).
 
 However a run ends (also by Ctrl+C or an unexpected exception), the routine first ends a
 battle that is on screen, where that is known to be free (see ``_return_home``), and
@@ -34,6 +35,7 @@ from cocbot.scout_layout import ENEMY_SCREENS, ScoutLayout
 from cocbot.scout_tap import ButtonTapper, TapRecord
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
+from cocbot.troop_bar import TroopBar
 from cocbot.vision import Classification, ScreenClassifier
 
 log = logging.getLogger("cocbot.scout")
@@ -117,6 +119,7 @@ class Scout:
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
         on_enemy: Callable[[ScoutedEnemy], None] | None = None,
+        read_bar: Callable[[Frame], TroopBar | None] | None = None,
     ) -> None:
         self._cfg = cfg
         self._layout = layout
@@ -125,6 +128,7 @@ class Scout:
         self._sleep = sleep
         self._clock = clock
         self._on_enemy = on_enemy
+        self._read_bar = read_bar
         self._frame: Frame | None = None
         # When ``_frame`` was taken.
         self._frame_at = 0.0
@@ -148,6 +152,7 @@ class Scout:
             TapLimiter(self._cfg.tap_min_interval_s),
             self._clock,
             budget,
+            self._read_bar,
         )
         self._foreign = False
         result = ScoutResult(taps=self._tapper.taps)
@@ -394,32 +399,46 @@ class Scout:
 
         ``since`` is the earliest time the countdown of the village on screen can have
         started, ``loot`` its confirmed loot. The game went on when the clouds show, or
-        when they were missed and an enemy village with other loot is on screen.
+        when they were missed and an enemy village with other loot is on screen. An ignored
+        tap is followed by one drag of the map per village.
         """
         assert self._tapper is not None
+        ignored = dragged = False
         while sum(1 for tap in self._tapper.taps if tap.button == "next") < limit:
             if self._clock() - since > self._cfg.next_deadline_s:
                 log.warning(format_event("scout_next_too_late"))
                 return None
-            self._press("next", set())
-            tapped_at = self._tapper.taps[-1].at
-            deadline = self._clock() + self._cfg.react_timeout_s
-            while True:
-                self._sleep(self._cfg.poll_interval_s)
-                seen = self._look()
-                if seen.screen is Screen.ATTACK_SEARCH:
-                    return seen, tapped_at
-                if seen.screen is Screen.SCOUT:
-                    assert self._frame is not None
-                    if _differs(read_loot(self._frame, self._layout.loot), loot):
-                        log.info(format_event("scout_clouds_missed"))
-                        return seen, tapped_at
-                elif seen.screen is not Screen.UNKNOWN:
-                    raise _Stop(ScoutStatus.ABORTED, f"unexpected screen: {seen.screen.value}")
-                if self._clock() >= deadline:
-                    break
+            seen = None
+            if ignored:
+                dragged = dragged or self._tapper.unstick()
+                seen = self._went_on(loot, 0.0)  # The ignored tap may have worked late.
+            if seen is None:
+                seen = self._press("next", {Screen.ATTACK_SEARCH} if ignored else set())
+            if seen is None:
+                seen = self._went_on(loot, self._cfg.react_timeout_s)
+            if seen is not None:
+                return seen, self._tapper.taps[-1].at
+            ignored = True
             log.warning(format_event("scout_tap_ignored", button="next"))
         return None
+
+    def _went_on(self, loot: Loot, timeout_s: float) -> Classification | None:
+        """The clouds or a village with other loot than ``loot``; None = not in time."""
+        deadline = self._clock() + timeout_s
+        while True:
+            self._sleep(self._cfg.poll_interval_s)
+            seen = self._look()
+            if seen.screen is Screen.ATTACK_SEARCH:
+                return seen
+            if seen.screen is Screen.SCOUT:
+                assert self._frame is not None
+                if _differs(read_loot(self._frame, self._layout.loot), loot):
+                    log.info(format_event("scout_clouds_missed"))
+                    return seen
+            elif seen.screen is not Screen.UNKNOWN:
+                raise _Stop(ScoutStatus.ABORTED, f"unexpected screen: {seen.screen.value}")
+            if self._clock() >= deadline:
+                return None
 
     def _return_home(self) -> tuple[bool, Screen | None]:
         """After giving up: wait for the home village and end a battle that is on screen
