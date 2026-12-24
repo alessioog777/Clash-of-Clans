@@ -79,6 +79,8 @@ class Looks:
         self.reference: TroopBar | None = None
         self._last: Sight | None = None
         self._sent_since = False
+        # The frame of the last ``_again`` whose bar was read.
+        self._second: Frame | None = None
         self._classified_at = 0.0
 
     def _bar(self, frame: Frame) -> TroopBar | None:
@@ -141,7 +143,7 @@ class Looks:
         long enough for a reward popup to open; a last frame, taken after that, gets the
         cheap checks only, and the input follows it at once.
         """
-        frame = self._device.screenshot()
+        frame = self._second = self._device.screenshot()
         if not self._holds(frame, screens, lit):
             return False, None
         if not lit:

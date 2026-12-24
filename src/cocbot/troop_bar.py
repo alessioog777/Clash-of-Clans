@@ -52,10 +52,13 @@ __all__ = [
     "TroopBar",
     "TroopBarLayout",
     "UnitIcon",
+    "clan_name",
     "confirm_bar",
     "format_slot",
     "format_troop_bar",
+    "is_clan_name",
     "load_troop_bar_layout",
+    "name_doubles",
     "read_troop_bar",
     "with_known_units",
 ]
@@ -74,6 +77,10 @@ MAX_ADDED = 2
 # unit carried over. A READY or SELECTED card shows its unit; one that read none (or
 # whose state is unclear) stays unnamed, so a card the game added is never named.
 _CARRIED = frozenset({CardState.DEPLOYED, CardState.EMPTY, CardState.SPENT})
+
+
+# The name of the clan castle's card of a spell the army has too: the unit and this.
+_CLAN = "_clan"
 
 
 @dataclass(frozen=True)
@@ -217,6 +224,27 @@ def confirm_bar(previous: TroopBar | None, current: TroopBar | None) -> TroopBar
     return TroopBar(tuple(slots))
 
 
+def clan_name(unit: str) -> str:
+    """The name of the clan castle's card of the spell ``unit`` (``name_doubles``)."""
+    return unit + _CLAN
+
+
+def is_clan_name(unit: str) -> bool:
+    return unit.endswith(_CLAN)
+
+
+def name_doubles(bar: TroopBar) -> TroopBar:
+    """``bar`` with a name of its own for the second of two cards of the same spell: the
+    game puts the spells of the clan castle right of those of the army. Two cards of one
+    name would be neither (``TroopBar.slot``). Troops on two cards stay as they are."""
+    slots = list(bar.slots)
+    for unit in {slot.unit for slot in slots if slot.unit and slot.kind is SlotKind.SPELL}:
+        places = [number for number, slot in enumerate(slots) if slot.unit == unit]
+        if len(places) == 2:
+            slots[places[1]] = replace(slots[places[1]], unit=clan_name(unit))
+    return replace(bar, slots=tuple(slots))
+
+
 def with_known_units(bar: TroopBar | None, reference: TroopBar | None) -> TroopBar | None:
     """``bar`` with the kind and unit of ``reference`` for the cards it could not name.
 
@@ -229,11 +257,16 @@ def with_known_units(bar: TroopBar | None, reference: TroopBar | None) -> TroopB
     or 2 cards (``MAX_ADDED``) left of it, the shift never smaller than that of a card
     further left, the order kept, and kind and unit not contradicting what ``bar`` read.
     A card whose unit is not one of ``reference`` may stay unmatched (a card that was
-    added); a card that read a unit of ``reference`` must be matched to it, unless
-    another card of the bar read the same unit (an added card of a unit of the army: the
-    unit is then on two cards, and ``TroopBar.slot`` names neither). Only a card whose
+    added); a card that read a unit of ``reference`` must be matched to it, unless it is a
+    spell or another card of the bar read the same unit (an added card of a unit of the
+    army: the unit is then on two cards, and ``TroopBar.slot`` names neither). Only a card whose
     picture no longer shows its unit (``_CARRIED``) is matched without a unit of its own:
     an unnamed READY, SELECTED or unclear card stays unmatched and unnamed.
+
+    A spell that ``reference`` has on two cards (``name_doubles``) reads the same on both:
+    their places tell them apart. A further card of a spell of the army stays unmatched
+    and loses its name, so that the card of the army keeps its own. That one may be used
+    up and read no unit any more: the further card must not make the whole bar unreadable.
 
     Of the matchings, those with the most matched cards and then the smallest shifts
     win; where they disagree about a card, it keeps what ``bar`` read. None unless both
@@ -259,7 +292,8 @@ def with_known_units(bar: TroopBar | None, reference: TroopBar | None) -> TroopB
         for slot in slots
     ]
     read = [slot.unit for slot in slots if slot.unit is not None]
-    known = {card.unit for card in cards if card.unit is not None}
+    spells = {card.unit for card in cards if card.kind is SlotKind.SPELL}
+    known = {card.unit for card in cards if card.unit is not None} - spells
     # A unit read on two cards may stay unmatched on one of them.
     known -= {unit for unit in read if read.count(unit) > 1}
     chosen = _best_matches(slots, options, len(cards), known)
@@ -269,14 +303,15 @@ def with_known_units(bar: TroopBar | None, reference: TroopBar | None) -> TroopB
     for number, slot in enumerate(slots):
         index = next(iter(chosen[number])) if len(chosen[number]) == 1 else None
         if index is None:
-            result.append(slot)
+            further = slot.kind is SlotKind.SPELL and slot.unit in spells
+            result.append(replace(slot, unit=None) if further else slot)
             continue
         card = cards[index]
         result.append(
             replace(
                 slot,
                 kind=card.kind if slot.kind is None else slot.kind,
-                unit=card.unit if slot.unit is None else slot.unit,
+                unit=slot.unit if card.unit is None else card.unit,
             )
         )
     return TroopBar(tuple(result))
@@ -286,7 +321,9 @@ def _agrees(slot: Slot, card: Slot) -> bool:
     """Whether what ``slot`` read does not contradict the reference ``card``."""
     if slot.kind is not None and card.kind is not None and slot.kind is not card.kind:
         return False
-    return slot.unit is None or card.unit is None or slot.unit == card.unit
+    if slot.unit is None or card.unit is None or slot.unit == card.unit:
+        return True
+    return clan_name(slot.unit) == card.unit
 
 
 # The cost of a matching: every matched card saves this much, every card of shift k costs

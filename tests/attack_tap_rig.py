@@ -1,6 +1,7 @@
 """Helpers of the tapper tests: a device that shows given frames, bars, forged layouts."""
 
 import random
+from dataclasses import replace
 
 import attack_rig
 import battle_frames
@@ -15,6 +16,7 @@ from cocbot.reward_cards import Card, choose, read_cards
 from cocbot.troop_bar import CardState, Slot, TroopBar, read_troop_bar
 
 SIZE = frames.SIZE
+SIEGES = ("clan_banner", "battle_blimp")
 SCENES = {
     "go_home": battle_frames.result_frame(),
     "notification_close": battle_frames.notification_frame(),
@@ -79,6 +81,8 @@ def every_input(tapper: AttackTapper, unit: str, rng: random.Random | None = Non
         *(lambda name=name: tapper.button(name) for name in SCENES),
         lambda: tapper.speed(frozenset({"1x", "2x", "unknown"})),
         lambda: tapper.reward(reward_pick(rng)),
+        tapper.siege_swap,
+        lambda: tapper.siege_pick("clan_banner" if rng is None else rng.choice(SIEGES)),
     ]
 
 
@@ -167,7 +171,29 @@ def real_tapper(device) -> AttackTapper:
     return tapper
 
 
+def siege_frame(chooser: bool) -> Frame:
+    """The enemy village with the green button on the siege card of ``army`` (made the
+    clan castle's banner), or with the window it opens."""
+    x = dict(frames.ARMY)["wall_wrecker"]
+    if chooser:
+        frame = battle_frames.dimmed(enemy())
+        frames.put(frame, frames.data("troop_bar/live/change_troops.png"), Point(x - 5, 460))
+        return frame
+    frame = enemy().copy()
+    frames.put(frame, frames.template("siege/swap_arrows.png"), Point(x + 33, 712))
+    return frame
+
+
+def banner_bar() -> TroopBar:
+    """The bar of ``army`` with the clan castle's banner as its siege card."""
+    slots = bar_of().slots
+    return TroopBar(
+        tuple(replace(s, unit="clan_banner") if s.unit == "wall_wrecker" else s for s in slots)
+    )
+
+
 FRAMES = [
+    siege_frame(True),
     enemy("scout"),
     enemy("battle"),
     enemy("surrender"),

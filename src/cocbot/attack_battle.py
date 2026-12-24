@@ -3,6 +3,7 @@
 ``Battle.fight`` starts on the enemy village the scout routine accepted:
 
 1. read the troop bar until two reads agree: the cards, by unit, of this battle;
+   With troops in the clan castle the siege card is changed first (``attack_siege``);
 2. zoom out as far as it goes (the edge of the map is not on screen before) and prove it:
    a notch in and the turn out must each move the view (the game takes the wheel), then
    test turns of two notches out follow until one does not move the view (it is at its
@@ -31,6 +32,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from cocbot.attack_cards import army_spells, units_of
 from cocbot.attack_cards import counted as _counted
 from cocbot.attack_cards import readable as _readable
 from cocbot.attack_cards import usable as _usable
@@ -40,6 +42,7 @@ from cocbot.attack_edge import EdgeFinder, EdgeOut
 from cocbot.attack_layout import AttackLayout
 from cocbot.attack_plan import Action, Step, choose_plan
 from cocbot.attack_row import RowOut
+from cocbot.attack_siege import SiegeOut
 from cocbot.attack_tap import AttackTapper, Outcome, Sight
 from cocbot.attack_zap import Zap
 from cocbot.attack_zoom import PlanStopped, ZoomOut
@@ -48,7 +51,7 @@ from cocbot.errors import InputError, VisionError
 from cocbot.geometry import Frame
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
-from cocbot.troop_bar import CardState, Slot, SlotKind, TroopBar, confirm_bar
+from cocbot.troop_bar import CardState, Slot, SlotKind, TroopBar, confirm_bar, name_doubles
 
 log = logging.getLogger("cocbot.attack")
 
@@ -94,7 +97,7 @@ class _Over(Exception):
     """The battle is over (or was never there): nothing is left to do but go home."""
 
 
-class Battle(ZoomOut, RowOut, EdgeOut):
+class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut):
     def __init__(
         self,
         tapper: AttackTapper,
@@ -235,7 +238,6 @@ class Battle(ZoomOut, RowOut, EdgeOut):
 
     def _battle(self) -> None:
         self._tapper.reference = self._reference()
-        units = [slot.unit for slot in self._tapper.reference.slots if slot.unit is not None]
         log.info(format_event("attack_bar", cards=len(self._tapper.reference.slots)))
         troops = sum(
             slot.count or 0 for slot in self._tapper.reference.slots if slot.kind is SlotKind.TROOP
@@ -245,9 +247,12 @@ class Battle(ZoomOut, RowOut, EdgeOut):
                 f"too few troops: the troop bar shows {troops}, at least "
                 f"{self._min_troops} are wanted"
             )
-        plan = choose_plan(self._layout.plan, units)
+        plan = choose_plan(self._layout.plan, units_of(self._tapper.reference))
         log.info(format_event("attack_plan_chosen", name=plan.name))
+        self._change_siege(plan)
         self._zoom_out()
+        self._late_blimp()
+        units = units_of(self._tapper.reference)
         self._move_edge_points(lambda: self._sight().frame)
         if self._aim is not None:
             self._zap(self._aim)
@@ -270,12 +275,7 @@ class Battle(ZoomOut, RowOut, EdgeOut):
         spells stay for the steps of the plan. When one cannot be dropped, the others of its
         target stay too: that building would not fall. The clock of the plan still starts
         with the first troop."""
-        reference = self._tapper.reference
-        spells = {
-            slot.unit: slot.count or 1
-            for slot in ([] if reference is None else reference.slots)
-            if slot.kind is SlotKind.SPELL and slot.unit is not None
-        }
+        spells = army_spells(self._tapper.reference)
         try:
             zaps = aim(self._sight().frame, spells)
         except (InputError, VisionError) as exc:
@@ -303,7 +303,8 @@ class Battle(ZoomOut, RowOut, EdgeOut):
         return True
 
     def _reference(self) -> TroopBar:
-        """The untouched troop bar, as two reads in a row show it."""
+        """The untouched troop bar, as two reads in a row show it; a second card of a spell
+        has a name of its own."""
         start = self._clock()
         previous: TroopBar | None = None
         while True:
@@ -318,7 +319,7 @@ class Battle(ZoomOut, RowOut, EdgeOut):
             ):
                 named = all(slot.unit is not None for slot in confirmed.slots)
                 if named or self._clock() - start >= BAR_NAMES_S:
-                    return confirmed
+                    return name_doubles(confirmed)
             if self._clock() - start >= BAR_TIMEOUT_S:
                 raise PlanStopped("the troop bar could not be read")
             self._sleep(self._timing.poll_interval_s)

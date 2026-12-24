@@ -27,6 +27,7 @@ from cocbot.battle_result import load_result_templates
 from cocbot.battle_speed import load_speed_looks
 from cocbot.errors import BotError
 from cocbot.geometry import Frame, Point, Region
+from cocbot.siege_look import load_siege_looks
 from cocbot.state import Screen
 from cocbot.troop_bar import CardState, Slot, SlotKind, TroopBar
 from cocbot.vision import TEMPLATES_DIR, Classification
@@ -40,8 +41,7 @@ KINDS = {
     "grand_warden": (SlotKind.HERO, None),
     "overgrowth_spell": (SlotKind.SPELL, 5),
     "rage_spell": (SlotKind.SPELL, 1),
-    # The dragon army (frames.DRAGON_ARMY).
-    "balloon": (SlotKind.TROOP, 8),
+    "balloon": (SlotKind.TROOP, 8),  # the dragon army (frames.DRAGON_ARMY)
     "dragon": (SlotKind.TROOP, 11),
     "baby_dragon": (SlotKind.TROOP, 2),
     "minion_prince": (SlotKind.HERO, None),
@@ -68,14 +68,14 @@ def shipped_attack_layout() -> AttackLayout:
         load_attack_plan(config / "attack_plan.toml"),
         load_result_templates(TEMPLATES_DIR),
         speed=load_speed_looks(TEMPLATES_DIR),
+        siege=load_siege_looks(TEMPLATES_DIR),
     )
 
 
 class QuickClassifier:
-    """The shipped classifier (``frames.rig_classifier``)
-    and a memory keyed on every 16th pixel: the model shows
-    the same few frames thousands of times (the stamp of the troop bar is not on that
-    grid, so it does not make a new frame)."""
+    """The shipped classifier (``frames.rig_classifier``) and a memory keyed on every 16th
+    pixel: the model shows the same few frames thousands of times (the stamp of the troop
+    bar is not on that grid, so it does not make a new frame)."""
 
     def __init__(self) -> None:
         self._inner = frames.rig_classifier()
