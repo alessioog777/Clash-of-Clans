@@ -40,6 +40,7 @@ from cocbot.equipment_layout import (
     PRICE_DY,
     PRICE_LINE,
     PRICE_X,
+    QUESTION_BAND,
     ROW_TAP_X,
     STATUS_AREA,
     STATUS_DXY,
@@ -239,7 +240,7 @@ def title_item(frame: Frame) -> str | None:
 
 def title_question(frame: Frame) -> bool:
     """The title starts with "Upgrade" (the question before Confirm, not "<Name> Level")."""
-    return found(_require(frame), "upgrade_en", TITLE_BAND) is not None
+    return found(_require(frame), "upgrade_en", QUESTION_BAND) is not None
 
 
 def confirm_label(frame: Frame) -> bool:

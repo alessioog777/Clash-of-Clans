@@ -61,6 +61,9 @@ def crop(name: str) -> np.ndarray:
 def paste(frame: Frame, name: str, place: str | None = None, image=None) -> None:
     image = crop(name) if image is None else image
     at = PLACES[place or name]
+    if place == "title":
+        # The crops of long titles start further left; all end at x 920.
+        at = Point(920 - image.shape[1], at.y)
     frame[at.y : at.y + image.shape[0], at.x : at.x + image.shape[1]] = image
 
 
