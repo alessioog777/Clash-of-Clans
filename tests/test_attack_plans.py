@@ -144,13 +144,21 @@ def test_unless_rules_a_plan_out(tmp_path):
 def test_the_dragon_plan_uses_every_card_of_the_dragon_army():
     dragons = load_attack_plan(PLAN_TOML).others[0]
     named = {step.unit for step in dragons.steps} - {ANY_SPELL}
-    # The siege card is the Wall Wrecker of the clan castle or else the Battle Blimp; the
-    # Archer Queen takes the King's slot while he is upgrading.
-    assert named == {*DRAGON_UNITS, "battle_blimp", "archer_queen"}
-    sieges = [s for s in dragons.steps if s.unit in ("wall_wrecker", "battle_blimp")]
+    # The siege card is the Wall Wrecker of the clan castle or else the Battle Blimp (or the
+    # banner of a filled clan castle, whose Rage is a card of its own); the Archer
+    # Queen takes the King's slot while he is upgrading.
+    assert named == {
+        *DRAGON_UNITS,
+        "battle_blimp",
+        "clan_banner",
+        "archer_queen",
+        "rage_spell_clan",
+    }
+    sieges = [s for s in dragons.steps if s.unit in ("wall_wrecker", "battle_blimp", "clan_banner")]
     assert [(s.unit, s.points, s.at_s) for s in sieges] == [
         ("wall_wrecker", (1,), 6.0),
         ("battle_blimp", (1,), 6.0),
+        ("clan_banner", (1,), 6.0),
     ]
     deploys = [s for s in dragons.steps if s.unit == "dragon"]
     assert sum(len(s.points) * s.each for s in deploys) == KINDS["dragon"][1]

@@ -11,7 +11,9 @@ from attack_tap_rig import (
     SIZE,
     SPEED_CENTER,
     Recorder,
+    banner_bar,
     every_input,
+    siege_frame,
     tapper_for,
     with_state,
 )
@@ -75,6 +77,15 @@ def allowed(kind: str, target: str, point: Point, bar: TroopBar) -> bool:
     if kind == "speed":
         # Only the centre of the button where the game draws it.
         return contains(RULE.speed, point) and point == SPEED_CENTER
+    if kind == "siege_swap":
+        # The green button at the lower right of the siege card.
+        return any(
+            slot.unit == target and contains(Region(slot.rect.x + 32, 711, 43, 26), point)
+            for slot in bar.slots
+        )
+    if kind == "siege_pick":
+        # The two cards of the window "Change Troops", over the siege card.
+        return contains(Region(100, 500, 1000, 100), point)
     return contains(RULE.buttons[kind], point)
 
 
@@ -154,4 +165,9 @@ def test_the_shipped_layout_sends_every_kind_of_input_somewhere():
                 clock.advance(5)
                 call()
             kinds |= {record.kind for record in tapper.taps}
+    tapper = tapper_for(Recorder(siege_frame(False)), banner_bar())
+    tapper.reference = banner_bar()
+    assert tapper.siege_swap().sent
+    assert allowed("siege_swap", "clan_banner", tapper.taps[-1].point, banner_bar())
+    kinds.add("siege_swap")
     assert kinds == set(BUDGETS)

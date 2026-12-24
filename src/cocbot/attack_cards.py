@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 
-from cocbot.troop_bar import COUNTED_KINDS, CardState, Slot
+from cocbot.troop_bar import COUNTED_KINDS, CardState, Slot, SlotKind, TroopBar, is_clan_name
 
 GONE = (CardState.EMPTY, CardState.DEPLOYED, CardState.SPENT)
 
@@ -31,3 +31,18 @@ def usable(slot: Slot) -> bool:
 def readable(slot: Slot) -> bool:
     """Whether ``slot`` says enough to go on: used up, or its count known."""
     return used(slot) or counted(slot)
+
+
+def units_of(bar: TroopBar | None) -> list[str]:
+    """The units of the named cards of ``bar``, left to right."""
+    return [slot.unit for slot in ([] if bar is None else bar.slots) if slot.unit is not None]
+
+
+def army_spells(bar: TroopBar | None) -> dict[str, int]:
+    """How many of every spell the army brought: a second card of a spell, from the clan
+    castle, does not count."""
+    return {
+        slot.unit: slot.count or 1
+        for slot in ([] if bar is None else bar.slots)
+        if slot.kind is SlotKind.SPELL and slot.unit is not None and not is_clan_name(slot.unit)
+    }

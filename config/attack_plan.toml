@@ -38,7 +38,8 @@ battle_timeout_s = 300
 home_timeout_s = 60
 
 # The steps, in order. Each one waits until `at_s` seconds after the first deployment.
-#   unit    a unit name of config/attack.toml
+#   unit    a unit name of config/attack.toml; "<spell>_clan" for the clan castle's card
+#           of a spell the army has too (the right one of the two)
 #   action  "deploy": select the card and put `each` units on every point of `points`
 #                     (numbers of the edge's points in config/battle.toml, 1 = first);
 #           "spell":  the same on the spell points of config/battle.toml;
@@ -227,6 +228,15 @@ unless = ["pekka"]
   points = [1]
   at_s = 6
 
+  # With troops in the clan castle the siege card shows its banner; it is changed to the
+  # Battle Blimp before the first troop (src/cocbot/attack_siege.py). Only when that failed
+  # is it still in the bar: its troops then go in from the edge. Keep it like the blimp's.
+  [[plan.step]]
+  unit = "clan_banner"
+  action = "deploy"
+  points = [1]
+  at_s = 6
+
   # The Balloons behind the Dragons, once the defenses of the edge are down.
   [[plan.step]]
   unit = "balloon"
@@ -277,6 +287,15 @@ unless = ["pekka"]
   unit = "grand_warden"
   action = "ability"
   at_s = 30
+
+  # The Rage of the clan castle, beside the one of the army: on the town hall in the middle
+  # of the map, for the clan troops. Live (24.12.) the blimp stood there about 27 s after
+  # it was put down (at 6 s): move the two steps together.
+  [[plan.step]]
+  unit = "rage_spell_clan"
+  action = "spell"
+  points = [1]
+  at_s = 34
 
   [[plan.step]]
   action = "spells_left"

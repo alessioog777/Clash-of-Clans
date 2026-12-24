@@ -159,3 +159,12 @@ icon_slack = 2
   kind = "siege"
   template = "troop_bar/battle_blimp.png"
   offset = [48, 23]
+
+  # The siege card while the clan castle holds troops: the banner of the clan castle, until
+  # the green button at its lower right changes it to a siege machine (siege_look). The
+  # picture is the right side of the banner, above that button, like the two above.
+  [[troop_bar.unit]]
+  name = "clan_banner"
+  kind = "siege"
+  template = "troop_bar/clan_banner.png"
+  offset = [48, 23]
