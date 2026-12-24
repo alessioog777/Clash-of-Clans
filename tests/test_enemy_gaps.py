@@ -198,8 +198,12 @@ def test_the_modes(tmp_path):
     for bad in ({"mode": "on"}, {"max_distance": 0}, {"min_tiles": 0}):
         with pytest.raises(ConfigError, match=next(iter(bad))):
             gaps(**{"mode": "shadow", **bad})
+
+    def edge(mode):
+        values = {"mode": mode, "anchor": "off", "step_out": "off"}
+        return parse_edge_points(section("edge_points", EdgePointsConfig, tmp_path, **values))
+
     for mode in ("off", "shadow", "use"):
-        cfg = parse_edge_points(section("edge_points", EdgePointsConfig, tmp_path, mode=mode))
-        assert cfg.mode == mode
+        assert edge(mode).mode == mode
     with pytest.raises(ConfigError, match="edge_points.mode"):
-        parse_edge_points(section("edge_points", EdgePointsConfig, tmp_path, mode="on"))
+        edge("on")

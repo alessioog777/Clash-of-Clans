@@ -1,7 +1,7 @@
 """A row of the same troop, put down in one go (``RowOut``, mixed into ``Battle``)."""
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 
 from cocbot.attack_cards import usable as _usable
 from cocbot.attack_cards import used as _used
@@ -21,6 +21,8 @@ class RowOut:
     _until: Callable[[str, Callable[[Slot], bool]], bool]
     _target: Callable[[int, bool], tuple[str, int] | None]
     _count: Callable[[str, int], None]
+    _points_refused: Callable[[Collection[tuple[str, int]]], None]
+    _points_took: Callable[[Collection[tuple[str, int]]], None]
     _rows_off = False
 
     def _row(self, unit: str, numbers: list[int]) -> int:
@@ -34,6 +36,7 @@ class RowOut:
         if before is None or before.state is not CardState.SELECTED or not before.count:
             return 0
         sent, last = 0, ""
+        used: set[tuple[str, int]] = set()
         for number in numbers[: before.count]:
             target = self._target(number, False)
             if target is None:
@@ -45,6 +48,7 @@ class RowOut:
             if not self._tapper.deploy(unit, edge, point, more=True).sent:
                 break
             sent += 1
+            used.add(target)
         if not sent:
             return 0
         left = before.count - sent
@@ -54,10 +58,14 @@ class RowOut:
             went = sent
         elif slot is not None and slot.count is not None:
             went = max(0, min(sent, before.count - slot.count))
+            if not went:
+                self._points_refused(used)
         else:
             # Not readable: ``_put_one`` looks on, and ends the step when it stays so.
             went = 0
         self._count(unit, went)
+        if went == sent:
+            self._points_took(used)
         if went < sent:
             # Which point refused is not known: from here on one by one, which blocks it.
             self._rows_off = True
