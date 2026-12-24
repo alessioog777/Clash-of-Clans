@@ -28,6 +28,8 @@ from cocbot.night_vision import (
     star_bonus_okay,
     start_window,
     template,
+    troop_window,
+    units_window,
     upgrade_window,
 )
 from cocbot.state import Screen
@@ -125,6 +127,8 @@ CLOSERS: Mapping[Screen, tuple[str, Finder]] = {
     Screen.NIGHT_CART: ("x_cart", _cart_x),
     Screen.NIGHT_MENU: ("x_menu", _panel_x),
     Screen.NIGHT_UPGRADE_DIALOG: ("x_dialog", upgrade_window),
+    Screen.NIGHT_TROOP_DIALOG: ("x_troop", troop_window),
+    Screen.NIGHT_UPGRADE_UNITS: ("x_troop", units_window),
     Screen.NIGHT_BOOST_DIALOG: ("x_boost", boost_close),
     Screen.NIGHT_START_ATTACK: ("x_start", start_window),
     Screen.NIGHT_ARMY: ("x_army", army_window),
@@ -245,7 +249,7 @@ class NightTravel:
     def back(self) -> bool:
         """Close what is open, sail home and prove the home village. False: not there."""
         hand = self.hand
-        tried: dict[str, int] = {}
+        tried: dict[Screen, int] = {}
         for _ in range(MAX_STEPS):
             frame = hand.frame()
             screen = hand.screen(frame)
@@ -273,8 +277,8 @@ class NightTravel:
                 if not hand.wait(self._known, PASS_S)[1]:
                     break
                 continue
-            tried[kind] = tried.get(kind, 0) + 1
-            if tried[kind] > MAX_SAME or hand.tapper.left(kind) <= 0:
+            tried[screen] = tried.get(screen, 0) + 1
+            if tried[screen] > MAX_SAME or hand.tapper.left(kind) <= 0:
                 break
             step()
         hand.save(hand.frame(), "night_stuck")

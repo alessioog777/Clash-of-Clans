@@ -66,6 +66,11 @@ class Screen(StrEnum):
     NIGHT_MENU = "night_menu"
     # "Upgrade to level N?": its green button pays.
     NIGHT_UPGRADE_DIALOG = "night_upgrade_dialog"
+    # The same of a troop (star laboratory): a wider window, with an arrow back.
+    NIGHT_TROOP_DIALOG = "night_troop_dialog"
+    # "Upgrade Units", shown after a troop was paid. Its green button costs gems: only its
+    # X is ever tapped.
+    NIGHT_UPGRADE_UNITS = "night_upgrade_units"
     # "Elixir Cart": what the defenses earned, with "Collect".
     NIGHT_CART = "night_cart"
     # "Free Boost!" of the clock tower.

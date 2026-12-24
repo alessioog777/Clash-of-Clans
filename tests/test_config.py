@@ -74,6 +74,8 @@ def test_committed_screens_file_is_for_the_window_backend_only(default_data):
         "night_village",
         "night_menu",
         "night_upgrade_dialog",
+        "night_troop_dialog",
+        "night_upgrade_units",
         "night_cart",
         "night_boost_dialog",
         "night_start_attack",

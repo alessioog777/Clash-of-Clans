@@ -6,6 +6,7 @@ what stands out from the plain floor around the middle of the map. Either way th
 is a hull; every point lies a margin outside of it and inside the floor of the map. When
 neither is found, fixed points near the lower left edge of the floor are used. The caller
 checks the card after every tap and goes ``further_out`` when the game refused the point.
+The second stage has its own rules for the edge and the retries: ``night_second``.
 
 Pure: no input. Measured on the scouted and recorded battles of 23.12.2026.
 """
@@ -43,6 +44,7 @@ LINE_MARGIN = (35, 24)
 BASE_MARGIN = (60, 45)
 # The lower left edge of the floor, from its left corner on, on the narrowest map seen.
 EDGE_FROM, EDGE_TO = Point(100, 375), Point(431, 625)
+# For the first stage only: the second one refuses points up to 40 px (``night_second``).
 EDGE_INSET = 9
 # Away from the base, square to that edge as the map shows it.
 OUT = (-0.603, 0.798)
@@ -108,13 +110,18 @@ def red_line(frame: Frame) -> Outline | None:
     return outline if outline.distance(MIDDLE) < 0 else None
 
 
-def structures(frame: Frame) -> Outline | None:
-    """The base by itself, for the stage without a red line; None when it is not clear."""
+def built(frame: Frame) -> np.ndarray:
+    """Every pixel on or right beside something that stands on the floor."""
     grey = cv2.GaussianBlur(cv2.cvtColor(require(frame), cv2.COLOR_BGR2GRAY), (3, 3), 0)
     edges = cv2.Canny(grey, EDGE_LOW, EDGE_HIGH)
     _off_map(edges)
-    dense = cv2.blur((edges > 0).astype(np.float32), (DENSITY_PX, DENSITY_PX)) >= DENSITY
-    count, labels, stats, centres = cv2.connectedComponentsWithStats(dense.astype(np.uint8))
+    return cv2.blur((edges > 0).astype(np.float32), (DENSITY_PX, DENSITY_PX)) >= DENSITY
+
+
+def structures(frame: Frame) -> Outline | None:
+    """The base by itself, for the stage without a red line; None when it is not clear."""
+    dense = built(frame).astype(np.uint8)
+    count, labels, stats, centres = cv2.connectedComponentsWithStats(dense)
     near = [
         i
         for i in range(1, count)
@@ -145,13 +152,13 @@ def find_outline(frame: Frame) -> Outline | None:
     return red_line(frame) or structures(frame)
 
 
-def _inset(point: Point) -> float:
+def inset(point: Point) -> float:
     """Pixels inside the lower left edge of the floor."""
     return (point.x - EDGE_FROM.x) * -OUT[0] + (point.y - EDGE_FROM.y) * -OUT[1]
 
 
 def on_floor(point: Point) -> bool:
-    return _inset(point) >= EDGE_INSET and allowed("ground", point)
+    return inset(point) >= EDGE_INSET and allowed("ground", point)
 
 
 def _step(point: Point, px: float) -> Point:

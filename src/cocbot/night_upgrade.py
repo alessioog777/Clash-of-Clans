@@ -5,6 +5,7 @@ the window behind it says the same name, level, price and resource twice in a ro
 purchase is noted in the log file before the one tap that pays, and proven afterwards by a
 builder less (the laboratory taken) or by the price missing from the counter. When it
 cannot be proven nothing else is bought and the trip ends as ``UNVERIFIED``.
+The window of a troop does not say its name: ``night_troop`` proves whose offer it is.
 """
 
 import logging
@@ -16,9 +17,10 @@ from cocbot.night_hand import NightHand
 from cocbot.night_menu import BUILDERS, LAB, NightMenu
 from cocbot.night_names import BATTLE_MACHINE, STAR_LABORATORY, WALL
 from cocbot.night_result import NightEnd, NightStatus
-from cocbot.night_rows import BUTTON, NightDialog, NightRow, Paid, night_panel, read_night_dialog
-from cocbot.night_travel import NightTravel
-from cocbot.night_vision import builders_free, lab_free, night_resources, upgrade_window
+from cocbot.night_rows import NightDialog, NightRow, Paid, night_panel, read_night_dialog
+from cocbot.night_travel import CLOSERS, NightTravel
+from cocbot.night_troop import troop_dialog
+from cocbot.night_vision import builders_free, lab_free, night_resources
 from cocbot.state import Resources, Screen
 from cocbot.supervisor import format_event
 from cocbot.upgrade_vision import GEM_LIMIT, gem_anywhere
@@ -33,6 +35,13 @@ LOOK_S = 0.4
 # The mines of the night village fill no counter by themselves: the price itself is missing
 # afterwards, but for what a bubble or a battle may have added meanwhile.
 PRICE_SLACK = 0.02
+# The window behind a row of each list, and the tap that pays in it.
+BUILDING = (Screen.NIGHT_UPGRADE_DIALOG, "buy")
+TROOP = (Screen.NIGHT_TROOP_DIALOG, "buy_troop")
+# Everything a row may open; ``night_travel.CLOSERS`` closes each by its X.
+WINDOWS = (Screen.NIGHT_UPGRADE_DIALOG, Screen.NIGHT_TROOP_DIALOG, Screen.NIGHT_UPGRADE_UNITS)
+
+Reader = Callable[[Frame], tuple[NightDialog | None, str]]
 
 
 def _left(row: NightRow, resources: Resources, cfg: NightConfig) -> int | None:
@@ -228,18 +237,18 @@ class NightUpgrader:
             return f"the window says {dialog.name} {dialog.level} for {dialog.price}"
         if dialog.resource not in (Paid.GOLD, Paid.ELIXIR):
             return "not paid with gold or elixir"
-        if gem_anywhere(frame, BUTTON) >= GEM_LIMIT:
+        if gem_anywhere(frame, dialog.area) >= GEM_LIMIT:
             return "a gem on the button"
         left = _left(row, have, self.hand.config)
         return "" if left is not None and left >= 0 else "it cannot be paid"
 
-    def _dialog(self) -> tuple[NightDialog | None, str]:
+    def _dialog(self, read: Reader) -> tuple[NightDialog | None, str]:
         """The window as two looks in a row read it."""
         hand = self.hand
         deadline = hand.clock() + DIALOG_S
         last: NightDialog | None = None
         while True:
-            dialog, why = read_night_dialog(hand.frame())
+            dialog, why = read(hand.frame())
             if dialog is not None and last is not None and _same_offer(dialog, last):
                 return dialog, ""
             if hand.clock() >= deadline:
@@ -249,10 +258,11 @@ class NightUpgrader:
 
     def _buy(self, tab: str, row: NightRow, have: Resources, free: int) -> None:
         hand = self.hand
-        if not self.menu.press_row(row.key):
+        tapped = self.menu.press_row(row.key)
+        if tapped is None:
             self._leave(row, "its row was not found again")
             return
-        frame, opened = hand.wait_screen(Screen.NIGHT_UPGRADE_DIALOG)
+        frame, opened = hand.wait_screen(*WINDOWS)
         if not opened:
             # Another window (or only the building, selected): its layout is not known.
             hand.save(frame, "night_no_dialog")
@@ -261,7 +271,19 @@ class NightUpgrader:
                 hand.lost(frame, f"{row.name}: an unknown window")
             self._village()
             return
-        dialog, why = self._dialog()
+        # A troop has its own window; the other one behind a row is no offer for it.
+        wanted, pays = TROOP if tab == LAB else BUILDING
+        if hand.screen(frame) is not wanted:
+            self._leave(row, "another window opened")
+            self._shut()
+            return
+
+        def read(frame: Frame) -> tuple[NightDialog | None, str]:
+            if tab == LAB:
+                return troop_dialog(frame, row, tapped)
+            return read_night_dialog(frame)
+
+        dialog, why = self._dialog(read)
         if dialog is None:
             hand.save(hand.frame(), "night_dialog_unread")
             why = f"unreadable, {why}"
@@ -269,21 +291,33 @@ class NightUpgrader:
             why = self._refusal(hand.frame(), dialog, row, have)
         if why or dialog is None:
             self._leave(row, why)
-            hand.close("x_dialog", upgrade_window, Screen.NIGHT_VILLAGE, Screen.NIGHT_MENU)
+            self._shut()
             return
         what = f"{row.name} {row.level} for {row.price} {row.resource}"
 
         def button(frame: Frame) -> Point | None:
-            seen, _ = read_night_dialog(frame)
+            seen, _ = read(frame)
             if seen is None or self._refusal(frame, seen, row, have):
                 return None
             return seen.button
 
-        if hand.press("buy", button, before=lambda: hand.memory.bought(what)) is None:
+        if hand.press(pays, button, before=lambda: hand.memory.bought(what)) is None:
             self._leave(row, "the button was not seen twice")
-            hand.close("x_dialog", upgrade_window, Screen.NIGHT_VILLAGE, Screen.NIGHT_MENU)
+            self._shut()
             return
         self._prove(tab, row, have, free, what)
+
+    def _shut(self) -> None:
+        """Close whichever window a row opened by its X, until the panel or the village is
+        there: behind the window of a troop "Upgrade Units" may come up."""
+        hand = self.hand
+        for _ in WINDOWS:
+            screen = hand.screen(hand.frame())
+            if screen not in WINDOWS:
+                break
+            kind, find = CLOSERS[screen]
+            others = [other for other in WINDOWS if other is not screen]
+            hand.close(kind, find, Screen.NIGHT_VILLAGE, Screen.NIGHT_MENU, *others)
 
     def _village(self) -> None:
         """Whatever a tap on a row selected: the view is brought back."""
@@ -297,6 +331,11 @@ class NightUpgrader:
                 hand.press("not_now", hand.not_now)
                 return False
             screen = hand.screen(frame)
+            if screen is Screen.NIGHT_UPGRADE_UNITS:  # comes up once a troop is paid
+                kind, find = CLOSERS[screen]
+                if hand.tapper.left(kind) > 0:
+                    hand.press(kind, find)
+                return False
             if screen not in (Screen.NIGHT_VILLAGE, Screen.NIGHT_MENU):
                 return False
             panel = screen is Screen.NIGHT_MENU

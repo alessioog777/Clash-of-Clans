@@ -8,6 +8,7 @@ from cocbot.night_config import NightConfig
 from cocbot.night_result import NightEnd, NightStatus
 from cocbot.night_rows import NightDialog, NightRow, Paid
 from cocbot.night_state import NightLog
+from cocbot.night_troop import BUTTON
 from cocbot.night_upgrade import NightUpgrader, next_research, next_upgrade
 from cocbot.state import Resources
 
@@ -200,16 +201,74 @@ def test_an_unknown_window_ends_the_trip(monkeypatch):
     assert end.value.status is NightStatus.UNREADABLE and game.bought == []
 
 
+def lab_game(**more):
+    more = {"elixir": 1_300_000, "white": {("menu_lab.png", 312)}, **more}
+    return NightGame(place="night", tab="lab", **more)
+
+
 def test_a_troop_is_researched_with_a_free_laboratory(monkeypatch):
-    giant = NightDialog("boxer_giant", 10, 1200000, Paid.ELIXIR, STAR.button, STAR.close)
-    game = NightGame(
-        place="night", elixir=1_300_000, white={("menu_lab.png", 312)}, offer=giant, tab="lab"
-    )
+    game = lab_game()
     hand, upgrades = upgrader(monkeypatch, game)
     upgrades.research()
     assert hand.result.upgrades == ["boxer_giant 10 for 1200000 elixir"]
     assert game.lab == (0, 1) and game.place == "night"
-    assert hand.tapper.sent.count("buy") == 1
+    assert hand.memory.purchases == ("boxer_giant 10 for 1200000 elixir",)
+    # "Upgrade Units" was closed by its X, then the panel; nothing else was tapped there.
+    sent = hand.tapper.sent
+    assert sent[sent.index("buy_troop") :] == ["buy_troop", "x_troop", "x_menu"]
+
+
+def refuse(monkeypatch, game, **parts):
+    """The laboratory's part of a trip in which nothing may be bought; its notes."""
+    hand, upgrades = upgrader(monkeypatch, game, **parts)
+    upgrades.research()
+    assert game.bought == [] and hand.memory.purchases == () and game.place == "night"
+    assert "buy_troop" not in hand.tapper.sent and "buy" not in hand.tapper.sent
+    return hand
+
+
+def test_the_window_of_a_troop_with_another_level_is_closed(monkeypatch):
+    # The row says bomber 11 for the same price, the window "Upgrade to level 10?".
+    game = lab_game(white={("menu_lab.png", 246)})
+    patch = replace(NightConfig(enabled=True, dry_run=False), lab_order=("bomber",))
+    monkeypatch.setattr("test_night_upgrade.NightConfig", lambda **_: patch)
+    hand = refuse(monkeypatch, game)
+    assert "x_troop" in hand.tapper.sent
+    assert any("the window says bomber 10" in note for note in hand.result.notes)
+
+
+def test_a_window_whose_framed_row_is_another_one_is_closed(monkeypatch):
+    game = lab_game(white={("menu_lab.png", 246), ("menu_lab.png", 312)})
+    draw = game.draw_list
+    game.draw_list = lambda frame, y: draw(frame, 275)  # the bomber: the same price
+    hand = refuse(monkeypatch, game)
+    assert any("another row is framed" in note for note in hand.result.notes)
+
+
+def test_a_gem_on_the_button_of_a_troop_is_never_paid(monkeypatch):
+    monkeypatch.setattr(
+        "cocbot.night_upgrade.gem_anywhere", lambda frame, area: 0.9 if area == BUTTON else 0.0
+    )
+    hand = refuse(monkeypatch, lab_game())
+    assert any("a gem on the button" in note for note in hand.result.notes)
+
+
+def test_too_little_elixir_for_a_troop(monkeypatch):
+    refuse(monkeypatch, lab_game(elixir=1_100_000))
+
+
+def test_the_window_of_a_building_is_no_offer_for_a_troop(monkeypatch):
+    hand = refuse(monkeypatch, lab_game(fault="other_window"))
+    assert "x_dialog" in hand.tapper.sent
+
+
+def test_a_troop_paid_without_effect_ends_the_trip(monkeypatch):
+    game = lab_game(fault="no_effect")
+    hand, upgrades = upgrader(monkeypatch, game)
+    with pytest.raises(NightEnd) as end:
+        upgrades.research()
+    assert end.value.status is NightStatus.UNVERIFIED and game.bought == ["boxer_giant"]
+    assert hand.memory.purchases == ("boxer_giant 10 for 1200000 elixir",)
 
 
 def test_no_troop_while_the_star_laboratory_waits_for_elixir(monkeypatch):
@@ -220,13 +279,10 @@ def test_no_troop_while_the_star_laboratory_waits_for_elixir(monkeypatch):
     assert game.bought == []
 
 
-GIANT = NightDialog("boxer_giant", 10, 1200000, Paid.ELIXIR, STAR.button, STAR.close)
-
-
 def test_elixir_is_saved_for_the_star_laboratory_also_without_a_free_builder(monkeypatch):
     def trip(**more):
         game = NightGame(
-            place="night", elixir=1_300_000, builders=(0, 2), offer=GIANT,
+            place="night", elixir=1_300_000, builders=(0, 2),
             white={("menu_lab.png", 312)}, **more,
         )  # fmt: skip
         hand, upgrades = upgrader(monkeypatch, game)
