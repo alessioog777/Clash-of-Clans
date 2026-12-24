@@ -163,6 +163,13 @@ def details_x(frame: Frame) -> Point | None:
     return _found(frame, "details_x", DETAILS_X)
 
 
+def war_details(frame: Frame) -> Point | None:
+    """The button "War Details" of the own map."""
+    if war_screen(frame) is not WarScreen.MAP_OWN:
+        return None
+    return _found(frame, "war_details", WAR_DETAILS)
+
+
 # --- the screen ----------------------------------------------------------------------------
 def war_screen(frame: Frame) -> WarScreen | None:
     _require(frame)

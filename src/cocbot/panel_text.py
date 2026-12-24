@@ -63,6 +63,8 @@ _ACTIVITIES = {
     "session_unlocked": _NEXT,
     "window_minimized": "wartet: das Spielfenster ist minimiert",
     "window_unminimized": _NEXT,
+    "war_tap": "schaut im Clankrieg nach",
+    "war_visit": "ist mit dem Clankrieg fertig",
     "escalation": "startet das Spiel neu",
     "game_restart": "startet das Spiel neu",
     "recovered": _NEXT,
