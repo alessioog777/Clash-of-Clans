@@ -228,7 +228,9 @@ class NightGame:
             step = {"list_down": 1, "list_up": -1}[name]
             self.page = min(max(self.page + step, 0), len(self.pages[self.tab]) - 1)
             return
-        if name == "to_outpost" and self.swipes.count(name) >= self.outpost_after:
+        if name == "to_outpost" and self.fault == "strange_swipe":
+            self.place = "strange"
+        elif name == "to_outpost" and self.swipes.count(name) >= self.outpost_after:
             self.view = "outpost.jpg"
         elif name in ("to_village", "view_down") and self.fault != "no_view":
             self.view = "village.jpg"

@@ -60,6 +60,14 @@ def test_a_second_swipe_leads_to_the_outpost(monkeypatch, after, swipes):
     assert any("outpost" in note for note in hand.result.notes) == (after > swipes)
 
 
+def test_no_second_swipe_across_a_window(monkeypatch):
+    game = NightGame(place="night", fault="strange_swipe")
+    _, collect = collector(monkeypatch, game)
+    with pytest.raises(NightEnd):
+        collect.bubbles()
+    assert game.swipes.count("to_outpost") == 1
+
+
 def test_a_full_storage_skips_only_its_own_kind(monkeypatch):
     game = NightGame(place="night", elixir=5000)
     hand, collect = collector(monkeypatch, game, elixir_capacity=5000, gold_capacity=10**6)
