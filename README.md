@@ -658,6 +658,16 @@ Datei nicht lesbar, wird an dem Tag nicht gekämpft. Findet der Bot nicht heim o
 ein Kauf nicht belegen, macht er in diesem Lauf keine Fahrt mehr (`night_stopped`). Der Ablauf
 ist an Aufnahmen vom 23.12.2026 geprüft, noch nicht live: die erste Fahrt bitte zuschauen.
 
+## Clan war (`cocbot war`, looking only)
+
+`cocbot war --look` opens the war from the village, reads the own and the enemy map (the
+phase, whether we are only a "War Spectator", the first five enemy bases with their stars)
+and returns to the village. `--dry-run` only looks and logs the first tap, `--read IMAGE...`
+reads saved frames. It never taps "Start War!", "War Results", the chat or a base, and
+`cocbot run` does not use it. **There is no war attack**: the screens of the battle day were
+never seen. Such a day is reported as `phase=unknown`, and its frame is kept in
+`captures/unknown` so that the attack can be built from it.
+
 ## Setup
 
 Requirements: Windows, Python 3.12+ and either Google Play Games on PC (window backend) or
@@ -713,6 +723,7 @@ cocbot research [--dry-run] [--read IMAGE...]  # one lab research call (see conf
 cocbot obstacles [--dry-run] [--limit N] [--read IMAGE...]  # remove bushes and mushrooms by [obstacles]
 cocbot rewards [--dry-run | --look | --read IMAGE...]  # loot cart, pass, achievements by [rewards]
 cocbot night [--look | --dry-run | --collect | --upgrade | --attack N | --read IMAGE...]  # one trip to the night village by [night]
+cocbot war (--look | --dry-run | --read IMAGE...)  # look at the clan war; never attacks
 python -m cocbot.enemy_cli IMAGE...        # buildings of an enemy village on saved PNGs, by tile
 cocbot capture --interval S --count N [--label L] [--out DIR]   # save N frames, S seconds apart
 ```
