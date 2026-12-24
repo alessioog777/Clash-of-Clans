@@ -207,6 +207,12 @@ attacked only when good, then also when middle; a bad one never: when only bad o
 line `scout_strength` says what was seen. "shadow" only logs it. The looks are cut by
 `scripts/build_enemy_strength.py`.
 
+In every mode: after a "Next" the game ignored (seen after turns of the wheel) an attack drags
+the map 50 pixels, at most once per village (`scout_unstick`). It does not
+(`scout_unstick_withheld`) unless two reads of the troop bar agree on a row of untouched cards
+without a gap and no picture shows a line like the white one over a selected card. The reads
+alone are no proof: the reader can miss a selected card. `cocbot scout` never drags.
+
 ### Gaps and edge points
 
 The game tints the ground it refuses olive and draws a red line around it;

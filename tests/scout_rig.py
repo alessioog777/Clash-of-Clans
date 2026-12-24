@@ -7,7 +7,7 @@ assert that this list stays empty.
 """
 
 import hashlib
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from functools import cache
 
 import frames
@@ -137,6 +137,11 @@ class GameSim:
         self.gold_spent = 0
         # Names of buttons whose next taps are swallowed: one entry per ignored tap.
         self.ignore: list[str] = []
+        # Every tap on "next" is swallowed until the map is dragged.
+        self.next_stuck = False
+        # What a drag of the map does: None = the routine must not drag at all.
+        self.on_swipe: Callable[[], None] | None = None
+        self.swipes: list[tuple[str, Point, Point, int]] = []
         # Shown instead of the first enemy village: a state name such as "dialog".
         self.instead_of_enemy: str | None = None
         # Raised by the n-th screenshot (1-based), once.
@@ -208,6 +213,8 @@ class GameSim:
                 self.map_taps.append(point)
             return
         self.pressed.append(hit)
+        if hit == "next" and self.next_stuck:
+            return
         if hit in self.ignore:
             self.ignore.remove(hit)
             return
@@ -222,7 +229,10 @@ class GameSim:
             self._enter("going_home")
 
     def swipe(self, start: Point, end: Point, duration_ms: int = 300) -> None:
-        raise AssertionError("the scout routine never swipes")
+        assert self.on_swipe is not None, "the scout routine must not swipe here"
+        self._settle()
+        self.swipes.append((self.state, start, end, duration_ms))
+        self.on_swipe()
 
     def wheel(self, point: Point, notches: int) -> None:
         raise AssertionError("the scout routine never turns the wheel")
