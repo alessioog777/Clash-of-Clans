@@ -80,5 +80,12 @@
 {"village": "v79", "file": "enemy/20261223-035519-835_village.png", "map": [1.0012, 592.72, 18.2], "only": ["air_defense"], "looks": false, "buildings": {"air_defense": [[12.5, 23.5], [23.5, 12.5], [23.5, 30.5], [29.5, 23.5]]}},
 {"village": "v80", "file": "enemy/20261223-100758-794_village.png", "map": [1.0575, 659.41, -4.61], "only": ["air_defense"], "looks": false, "buildings": {"air_defense": [[2.5, 10.5], [5.5, 10.5], [8.5, 10.5], [11.5, 10.5]]}},
 {"village": "v81", "file": "enemy/20261223-105248-094_village.png", "map": [0.9858, 602.4, 18.85], "only": ["air_defense"], "looks": false, "buildings": {"air_defense": [[16.5, 16.5], [16.5, 26.5], [26.5, 16.5], [26.5, 26.5]]}},
-{"village": "v82", "file": "enemy/20261223-153413-649_village.png", "map": [1.0123, 591.24, 33.55], "only": ["air_defense"], "looks": false, "buildings": {"air_defense": [[14.5, 23.5], [18.5, 27.5], [25.5, 12.5], [29.5, 16.5]]}}
+{"village": "v82", "file": "enemy/20261223-153413-649_village.png", "map": [1.0123, 591.24, 33.55], "only": ["air_defense"], "looks": false, "buildings": {"air_defense": [[14.5, 23.5], [18.5, 27.5], [25.5, 12.5], [29.5, 16.5]]}},
+{"village": "v83", "file": "enemy/20261223-200307-753_village.png", "map": [1.0265, 595.01, 28.96], "only": ["air_defense"], "buildings": {"air_defense": [[13.5, 19.5], [19.5, 13.5], [23.5, 29.5], [29.5, 23.5]]}},
+{"village": "v84", "file": "enemy/20261223-210346-404_village.png", "map": [1.0203, 600.04, 18.13], "only": ["air_defense"], "buildings": {"air_defense": [[11.5, 25.5], [19.5, 32.5], [25.5, 11.5], [32.5, 19.5]]}},
+{"village": "v85", "file": "enemy/20261223-212949-008_village.png", "map": [1.0113, 599.76, 28.35], "only": ["air_defense"], "buildings": {"air_defense": [[14.5, 28.5], [21.5, 15.5], [28.5, 22.5], [37.5, 31.5]]}},
+{"village": "v86", "file": "enemy/20261223-222841-954_village.png", "map": [0.9814, 597.7, 40.81], "only": ["air_defense"], "buildings": {"air_defense": [[14.5, 14.5], [28.5, 14.5], [28.5, 28.5]], "low_air_defense": [[14.5, 28.5]]}},
+{"village": "v87", "file": "enemy/20261223-233218-615_village.png", "map": [1.0568, 608.47, 27.58], "only": ["air_defense"], "buildings": {"low_air_defense": [[3.5, 26.5], [20.5, 35.5], [26.5, 21.5], [30.5, 26.5]]}},
+{"village": "v88", "file": "enemy/20261223-234324-117_village.png", "map": [1.0342, 605.51, 23.7], "only": ["air_defense"], "buildings": {"air_defense": [[14.5, 23.5], [22.5, 32.5], [23.5, 14.5], [32.5, 22.5]]}},
+{"village": "v89", "file": "enemy/20261224-000257-140_village.png", "map": [0.9938, 598.86, 33.45], "only": ["air_defense"], "buildings": {"low_air_defense": [[13.5, 17.5], [17.5, 31.5], [26.5, 13.5], [30.5, 26.5]]}}
 ]

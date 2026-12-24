@@ -80,6 +80,15 @@ def test_air_defenses_of_a_low_level_are_found_in_unseen_villages(name):
     assert all(b.low for b in found)
 
 
+def test_the_air_defense_with_three_dark_tubes_is_known():
+    """Live 24.12. (01:03): three of the four were missed, no other village shows the look."""
+    frame = grass()
+    put_building(frame, "v89_low_air_defense", 12.5, 20.5)
+    found = find_enemy_buildings(frame, PLAIN, shipped_templates())
+    assert tiles(found) == {("air_defense", 12.5, 20.5)}
+    assert found[0].low
+
+
 def test_the_air_defense_of_town_hall_13_is_known():
     frame = grass()
     put_building(frame, "v67_air_defense", 12.5, 20.5)
@@ -125,7 +134,7 @@ def test_two_town_halls_contradict_each_other_and_both_are_left_out():
 
 def test_the_labels_fit_the_kinds_and_the_field():
     labels = json.loads((ENEMY_DATA / "labels.json").read_text(encoding="utf-8"))
-    assert len(labels) == 18 + 59 + 5
+    assert len(labels) == 18 + 59 + 5 + 7
     allowed = {kind: {tuple(cell) for cell in enemy_buildings.cells(kind)} for kind in KINDS}
     for entry in labels:
         assert set(entry["buildings"]) <= set(KINDS)
