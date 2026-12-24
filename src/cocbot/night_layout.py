@@ -71,8 +71,8 @@ FIND_NOW_POINT = Point(907, 487)
 EDIT_ARMY = Region(318, 558, 134, 50)
 EDIT_ARMY_POINT = Point(384, 582)
 # "Choose Army": the squads that start, the first one that comes with the second stage, and
-# the troops to choose from.
-ARMY_CARDS = tuple(Point(x, 287) for x in (298, 389, 480, 571, 662))
+# the troops to choose from. The sixth place is there from the start, its army camp is not.
+ARMY_CARDS = tuple(Point(x, 287) for x in (298, 389, 480, 571, 662, 753))
 ARMY_RESERVE = Point(883, 287)
 # From the middle of a card to its red minus.
 ARMY_MINUS = (23, 41)

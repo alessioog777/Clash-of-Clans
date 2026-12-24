@@ -1,18 +1,21 @@
 """Whole trips: the order of the parts, and always back home."""
 
+import logging
 from dataclasses import replace
 
 import pytest
 from night_game import NightGame, make_hand, make_travel, patch_counters
 
+from cocbot import night_flow
 from cocbot.config import load_config
-from cocbot.errors import SessionLocked, VisionError
+from cocbot.errors import ScreenshotError, SessionLocked, VisionError
 from cocbot.handlers import DryRunDevice
 from cocbot.night_config import NightConfig
 from cocbot.night_flow import NightFlow, Part, configured_parts, make_flow_factory
 from cocbot.night_result import BattleSummary, NightEnd, NightStatus
 from cocbot.night_state import NightLog
 from cocbot.night_tap import NightError
+from cocbot.state import Resources
 
 ALL = frozenset(Part)
 LIVE = NightConfig(enabled=True, dry_run=False)
@@ -54,6 +57,68 @@ def test_a_trip_collects_and_comes_home(monkeypatch):
     assert game.place == "home" and not flow.away
     assert result.taps[0] == "boat_home" and result.taps[-1] == "boat_back"
     assert flow.hand.memory.last_trip > 0
+
+
+def amounts(caplog) -> list[str]:
+    lines = [record.getMessage() for record in caplog.records]
+    head = "event=night_resources when="
+    return [line.removeprefix(head) for line in lines if line.startswith(head)]
+
+
+def test_the_amounts_are_logged_at_the_start_and_the_end(monkeypatch, caplog):
+    caplog.set_level(logging.INFO, logger="cocbot.night")
+    flow = make_flow(monkeypatch, NightGame(gold=5000, elixir=300, in_cart=700))
+    flow.run(frozenset({Part.CART}), 0)
+    assert amounts(caplog) == ["start gold=5000 elixir=300", "end gold=5000 elixir=1000"]
+
+
+def test_amounts_that_still_count_up_are_read_once_they_stand(monkeypatch, caplog):
+    """Live 23.12.2026: 121460, then 127906, on the first frames after a battle."""
+    caplog.set_level(logging.INFO, logger="cocbot.night")
+    flow = make_flow(monkeypatch, NightGame())
+    seen = iter([(121460, 130687), (127906, 137623), (127906, None), (127906, 137623)] * 2)
+    monkeypatch.setattr(night_flow, "night_resources", lambda _: Resources(*next(seen)))
+    flow.run(frozenset(), 0)
+    assert amounts(caplog) == [f"{when} gold=127906 elixir=unknown" for when in ("start", "end")]
+
+
+@pytest.mark.parametrize(
+    ("looks", "gold"),
+    [
+        ([(121460, 130687), (121460, 130700), (127906, 137000), (130000, 137623)], "unknown"),
+        ([(121460, None), (121460, None), (127906, None), (None, None)], "unknown"),
+        ([(121460, None), (121460, None), (127906, None), (127906, None)], 127906),
+        ([(127906, None), (127906, None), (None, None), (None, None)], 127906),
+    ],
+)
+def test_an_amount_a_later_look_contradicts_is_not_logged(monkeypatch, caplog, looks, gold):
+    caplog.set_level(logging.INFO, logger="cocbot.night")
+    flow = make_flow(monkeypatch, NightGame())
+    seen = iter(looks * 2)
+    monkeypatch.setattr(night_flow, "night_resources", lambda _: Resources(*next(seen)))
+    flow.run(frozenset(), 0)
+    assert amounts(caplog) == [f"{when} gold={gold} elixir=unknown" for when in ("start", "end")]
+
+
+def test_unread_amounts_are_unknown_and_change_nothing(monkeypatch, caplog):
+    caplog.set_level(logging.INFO, logger="cocbot.night")
+    game = NightGame()
+    trips = []
+
+    def broken(_frame):
+        raise ScreenshotError("x")
+
+    for reader in (None, lambda _: Resources(None, None), broken):
+        game = NightGame(in_cart=700)
+        flow = make_flow(monkeypatch, game)
+        if reader is not None:
+            caplog.clear()
+            monkeypatch.setattr(night_flow, "night_resources", reader)
+        result = flow.run(frozenset({Part.COLLECT, Part.CART}), 0)
+        trips.append((result, game.actions, game.place))
+        if reader is not None:
+            assert amounts(caplog) == [f"{w} gold=unknown elixir=unknown" for w in ("start", "end")]
+    assert trips[0] == trips[1] == trips[2] and trips[0][0].status is NightStatus.DONE
 
 
 def test_the_order_without_battles(monkeypatch):

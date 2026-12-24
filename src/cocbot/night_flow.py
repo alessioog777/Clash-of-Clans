@@ -19,14 +19,14 @@ from cocbot.errors import BotError, SessionLocked, UpgradeError, VisionError, Wi
 from cocbot.handlers import DryRunDevice
 from cocbot.night_collect import NightCollector
 from cocbot.night_config import NightConfig
-from cocbot.night_hand import NightHand, Saver
+from cocbot.night_hand import LOOK_S, NightHand, Saver
 from cocbot.night_layout import FRAME
 from cocbot.night_result import STOPS, BattleSummary, NightEnd, NightResult, NightStatus
 from cocbot.night_state import NightLog
 from cocbot.night_tap import DryStop, NightError, NightTapper
 from cocbot.night_travel import NIGHT_ARRIVAL, NightTravel
 from cocbot.night_upgrade import NightUpgrader
-from cocbot.night_vision import star_bonus_okay
+from cocbot.night_vision import night_resources, night_village_shown, star_bonus_okay
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
 from cocbot.upgrade_run import load_upgrade_files
@@ -38,6 +38,8 @@ log = logging.getLogger("cocbot.night")
 
 # Fights up to that many battles; starts and ends in the plain night village.
 Battles = Callable[[int], BattleSummary]
+# So often the amounts are looked at for the log: on arrival they count up for a second.
+AMOUNT_LOOKS = 4
 
 
 class Part(StrEnum):
@@ -131,6 +133,7 @@ class NightFlow:
         except OSError as exc:
             raise NightEnd(NightStatus.UNREADABLE, f"night.json: {exc}") from exc
         self._star_bonus()
+        self._log_amounts("start")
         fights = self._fights(parts, battles)
         self._gather(parts)
         self._build(parts, battle_planned=fights > 0)
@@ -175,9 +178,36 @@ class NightFlow:
         if Part.LAB in parts:
             self.upgrader.research()
 
+    def _log_amounts(self, when: str) -> None:
+        """Gold and elixir there, for the log only: each as two looks in a row show it, else
+        "unknown". Nothing depends on it, so an error of the device is left to the next step."""
+        hand, last = self.hand, {}
+        known: dict[str, int] = {}
+        try:
+            for look in range(AMOUNT_LOOKS):
+                if look:
+                    hand.sleep(LOOK_S)
+                frame, seen = hand.frame(), {}
+                if night_village_shown(frame):
+                    have = night_resources(frame)
+                    seen = {"gold": have.gold, "elixir": have.elixir}
+                for kind, amount in seen.items():
+                    if amount is not None and amount == last.get(kind):
+                        known[kind] = amount
+                    elif amount is not None and amount != known.get(kind):
+                        known.pop(kind, None)  # it still counts: the older pair is outdated
+                if len(known) == 2:
+                    break
+                last = seen
+        except BotError:
+            pass
+        amounts = {kind: known.get(kind, "unknown") for kind in ("gold", "elixir")}
+        log.info(format_event("night_resources", when=when, **amounts))
+
     # -- the end ---------------------------------------------------------------------------
     def _home(self, result: NightResult) -> None:
         """Back to the home village; not there is worse than how the trip itself ended."""
+        self._log_amounts("end")
         why = "the way home was not found"
         try:
             home = self.travel.back()

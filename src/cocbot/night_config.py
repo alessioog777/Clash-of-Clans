@@ -16,6 +16,7 @@ DEFAULT_FILE = Path("config") / "default.toml"
 INTERVAL_S = (300, 7 * 86400)
 MAX_BATTLES_PER_TRIP = 6
 MAX_BATTLES_PER_DAY = 20
+ARMY_CAMPS = (5, 6)
 MAX_AMOUNT = 100_000_000
 # The hero's ability is fully charged after 39 s: a longer wait only wastes time.
 MAX_HERO_HOLD_S = 45
@@ -71,6 +72,7 @@ class NightConfig:
     lab: bool = True
     walls: bool = True
     attack: bool = True
+    army_camps: int = 5
     max_battles_per_trip: int = 3
     max_battles_per_day: int = 9
     until_star_bonus: bool = True
@@ -117,6 +119,7 @@ def parse_night(raw: Mapping[str, object]) -> NightConfig:
         lab=section.boolean("lab"),
         walls=section.boolean("walls"),
         attack=section.boolean("attack"),
+        army_camps=section.integer("army_camps", *ARMY_CAMPS),
         max_battles_per_trip=section.integer("max_battles_per_trip", 0, MAX_BATTLES_PER_TRIP),
         max_battles_per_day=section.integer("max_battles_per_day", 0, MAX_BATTLES_PER_DAY),
         until_star_bonus=section.boolean("until_star_bonus"),

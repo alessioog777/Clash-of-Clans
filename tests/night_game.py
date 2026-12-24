@@ -17,7 +17,7 @@ from frames import SIZE, data, put
 from obstacles_game import CLASSIFIER, Memo
 
 from cocbot import night_bubbles as bubbles_module
-from cocbot import night_collect, night_menu, night_travel, night_upgrade
+from cocbot import night_collect, night_flow, night_menu, night_travel, night_upgrade
 from cocbot.errors import InputError
 from cocbot.geometry import Frame, Point, Region
 from cocbot.night_bubbles import NightBubble, night_bubbles
@@ -332,6 +332,7 @@ def patch_counters(monkeypatch, game: NightGame) -> None:
     monkeypatch.setattr(bubbles_module, "night_view", FAST_VIEW)
     monkeypatch.setattr(night_travel, "night_view", FAST_VIEW)
     monkeypatch.setattr(night_collect, "night_resources", lambda frame: game.resources())
+    monkeypatch.setattr(night_flow, "night_resources", lambda frame: game.resources())
     monkeypatch.setattr(
         night_upgrade, "night_resources", lambda frame, panel_open=False: game.resources()
     )
