@@ -124,6 +124,8 @@ class Farm:
         self._classifier = classifier
         # Start times of the attacks of this run.
         self.started: list[float] = []
+        # Start of the last one that found a battle (or may have: it was interrupted).
+        self.fought_at: float | None = None
         self.results: list[AttackResult] = []
         # Why farming stopped for this run; None while it goes on.
         self.stopped: str | None = None
@@ -191,13 +193,13 @@ class Farm:
             wait = cfg.full_interval_s
             # A search without a battle (none accepted, or given up for free) does not count
             # as the attack of this interval: its own, shorter waits above are enough.
-            fought = self.started and not self.no_targets and not self.free_aborts
-            if wait <= 0 or (fought and ctx.now - self.started[-1] < wait):
+            if wait <= 0 or (self.fought_at is not None and ctx.now - self.fought_at < wait):
                 return "storages_full"
         return None
 
     def _attack(self, ctx: TickContext) -> None:
         self.started.append(ctx.now)
+        fought_before, self.fought_at = self.fought_at, ctx.now
         log.info(format_event("farm_attack", number=len(self.started)))
         self._forget_storages(ctx)
         try:
@@ -214,6 +216,8 @@ class Farm:
             self._stop("the attack was interrupted")
             raise
         self.results.append(result)
+        if _no_battle(result):
+            self.fought_at = fought_before
         log.info(
             format_event(
                 "farm_attack_end",
@@ -289,6 +293,18 @@ def _connection_lost(result: AttackResult) -> bool:
         result.status is AttackStatus.ABORTED
         and not result.home
         and result.left_on is Screen.CONNECTION_LOST
+    )
+
+
+def _no_battle(result: AttackResult) -> bool:
+    """Whether ``result`` was only a search: no village accepted, or it ended (given up,
+    connection lost) before the attack was committed to one."""
+    if result.status is AttackStatus.NO_TARGET:
+        return True
+    return (
+        result.status is AttackStatus.ABORTED
+        and not result.committed
+        and not result.report.deployed
     )
 
 
