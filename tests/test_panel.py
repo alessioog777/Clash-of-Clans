@@ -60,7 +60,15 @@ OVERDUE = going(waiting=ControlAction.STOP, waited=HARD_STOP_S)
     [
         ("1", STOPPED, Do.START, Mode.CARE),
         ("2", STOPPED, Do.START, Mode.FARM),
-        ("3", STOPPED, Do.NOTHING, None),
+        ("3", STOPPED, Do.WAR, None),
+        ("3", going(), Do.WAR, None),
+        ("3", going(RunStatus.PAUSED), Do.WAR, None),
+        ("3", going(mode=Mode.WAR), Do.NOTHING, None),
+        ("3", STARTING, Do.NOTHING, None),
+        ("3", FOREIGN, Do.NOTHING, None),
+        ("p", going(mode=Mode.WAR), Do.NOTHING, None),
+        ("s", going(mode=Mode.WAR), Do.STOP, None),
+        ("w", STOPPED, Do.NOTHING, None),
         ("4", STOPPED, Do.START, Mode.NIGHT),
         ("4", going(), Do.SWITCH, Mode.NIGHT),
         ("4", going(mode=Mode.NIGHT), Do.NOTHING, None),
@@ -289,6 +297,9 @@ def test_a_start_that_fails_shows_its_error(world, tmp_path):
         (b'"C:\\x\\python.exe" "C:\\y\\cocbot.exe" run', 77, True),
         (b"C:\\Windows\\notepad.exe run", 77, False),
         (b'"C:\\x\\python.exe" -m cocbot scout', 77, False),
+        (b'"C:\\x\\python.exe" -m cocbot --quiet war --list', 77, True),
+        (b'"C:\\x\\python.exe" -m cocbot --quiet war --target 0a', 77, True),
+        (b'"C:\\x\\python.exe" -m cocbot war --look', 77, False),
         (b"", 77, False),
         (b"python -m cocbot run", 78, False),
     ],
@@ -340,7 +351,7 @@ def test_the_screen_fits_every_window():
     shown = text(render(going(), status, now, capacity={"gold": 14000000}))
     assert "Zustand      läuft seit 1 Min" in shown
     assert "Gold 7,0 Mio (50 %) | Elixier 12 | Dunkles 3 | Juwelen 4" in shown
-    assert "[3] Clankrieg    kommt noch" in shown
+    assert "[3] Clankrieg    alle Gegner zeigen" in shown and "(noch kein Angriff)" in shown
     assert "[H]" not in shown
     assert "[H] hart beenden" in text(render(OVERDUE, status, now))
 

@@ -16,6 +16,8 @@ class Ask(Enum):
     NONE = "none"
     # Leave the panel: does the bot go on?
     LEAVE = "leave"
+    # Leave the panel while a job of the clan war still goes home?
+    LEAVE_WAR = "leave_war"
     # The bot does not react: end its process?
     HARD_STOP = "hard_stop"
 
@@ -35,6 +37,10 @@ class Do(Enum):
     # Do not start the mode that was to follow a stop.
     FORGET_SWITCH = "forget_switch"
     HARD_STOP = "hard_stop"
+    # Open the enemy page of the clan war; it stops a run itself.
+    WAR = "war"
+    # Start the run again that was stopped for the clan war.
+    GO_ON = "go_on"
 
 
 @dataclass(frozen=True)
@@ -49,16 +55,19 @@ _FOREIGN = (
     "Ein anderer cocbot-Befehl oder ein Bot ohne Steuerung benutzt das Spiel. "
     "Bitte zuerst dort mit Strg+C stoppen."
 )
-_LATER = {"3": "Clankrieg kommt noch."}
 _NIGHT_OFF = "Nachtwelt ist in der config ausgeschaltet ([night] enabled = false)."
 
 
-def press(key: str, ask: Ask, view: RunView, *, night: bool = True) -> Order:
+def press(key: str, ask: Ask, view: RunView, *, night: bool = True, earlier: bool = False) -> Order:
     """The order for ``key`` while ``ask`` is open and ``view`` is what goes on. ``night``:
-    the config allows the night village."""
+    the config allows the night village. ``earlier``: a run was stopped for the clan war."""
     key = key.lower()
     if ask is Ask.LEAVE:
         return _leaving(key, view)
+    if ask is Ask.LEAVE_WAR:
+        if key in ("j", CTRL_C):
+            return Order(Do.LEAVE)
+        return Order() if key in ("n", ESC) else Order(ask=ask)
     if ask is Ask.HARD_STOP:
         if key == "j" and view.overdue:
             return Order(Do.HARD_STOP)
@@ -68,13 +77,16 @@ def press(key: str, ask: Ask, view: RunView, *, night: bool = True) -> Order:
     if key in ("q", CTRL_C):
         if view.status in (RunStatus.STOPPED, RunStatus.FOREIGN):
             return Order(Do.LEAVE)
-        return Order(ask=Ask.LEAVE)
-    if key in _LATER:
-        return Order(message=_LATER[key])
+        # There is no bot to go on: the job was asked to stop, or ends by itself.
+        return Order(ask=Ask.LEAVE_WAR if view.mode is Mode.WAR else Ask.LEAVE)
+    if key == "w" and earlier and view.status is RunStatus.STOPPED:
+        return Order(Do.GO_ON, message="Der Bot läuft gleich weiter.")
     for mode in Mode:
         if key == mode.key:
             if mode is Mode.NIGHT and not night:
                 return Order(message=_NIGHT_OFF)
+            if mode is Mode.WAR:
+                return _war(view)
             return _mode(mode, view)
     if key == "p":
         return _pause(view)
@@ -90,12 +102,24 @@ def _leaving(key: str, view: RunView) -> Order:
         return Order(Do.LEAVE)
     if key == "j":
         held = view.status is RunStatus.PAUSED or view.waiting is not None
-        return Order(Do.GO_ON_AND_LEAVE if view.controllable and held else Do.LEAVE)
+        # A job of the clan war is never told to go on: it was asked to go home.
+        resume = view.controllable and held and view.mode is not Mode.WAR
+        return Order(Do.GO_ON_AND_LEAVE if resume else Do.LEAVE)
     if key == "n":
         if view.controllable:
             return Order(Do.STOP_AND_LEAVE)
         return Order(message="Der Bot startet noch: bitte gleich noch einmal.")
     return Order() if key == ESC else Order(ask=Ask.LEAVE)
+
+
+def _war(view: RunView) -> Order:
+    if view.status is RunStatus.FOREIGN:
+        return Order(message=_FOREIGN)
+    if view.mode is Mode.WAR:
+        return Order(message="Der Clankrieg hört gerade auf: bitte kurz warten.")
+    if view.status is not RunStatus.STOPPED and not view.controllable:
+        return Order(message="Der Bot startet gerade: bitte kurz warten.")
+    return Order(Do.WAR)
 
 
 def _mode(mode: Mode, view: RunView) -> Order:
@@ -119,6 +143,8 @@ def _pause(view: RunView) -> Order:
         return Order(message=_FOREIGN)
     if not view.controllable:
         return Order(message="Es läuft kein Bot, den man anhalten kann.")
+    if view.mode is Mode.WAR:
+        return Order(message="Beim Clankrieg gibt es keine Pause, nur [S] stoppen.")
     if view.waiting is ControlAction.STOP:
         return Order(Do.RESUME, message="Der Stopp ist zurückgenommen.")
     paused = view.status is RunStatus.PAUSED and view.waiting is not ControlAction.RESUME

@@ -1,8 +1,9 @@
 """The run behind the panel: which one goes on, starting one, asking it to pause or stop.
 
-The panel never sends anything to the game. A run is a ``cocbot run`` process; that one is
-going on is known from the input lock (it is gone when the process ends, however it ends),
-who it is from the run's state file (``control_files``).
+The panel never sends anything to the game. A run is a ``cocbot run`` process, or a job of
+``cocbot war`` for the enemy page (``panel_clan``); that one is going on is known from the
+input lock (it is gone when the process ends, however it ends), who it is from its state file
+(``control_files``).
 """
 
 import logging
@@ -16,7 +17,13 @@ from enum import Enum
 from pathlib import Path
 
 from cocbot import control_files as files
-from cocbot.control_files import ControlAction, Phase, RunState
+from cocbot.control_files import (
+    RUN_SWITCHES,
+    WAR_REASON,
+    ControlAction,
+    Phase,
+    RunState,
+)
 from cocbot.errors import BotError
 from cocbot.events import error_text, format_event
 from cocbot.lock import is_held
@@ -41,6 +48,8 @@ class Mode(Enum):
     FARM = ("2", "Farmen", True)
     # Care at home, and the trips to the night village with their own battles.
     NIGHT = ("4", "Nachtwelt", False)
+    # No ``cocbot run``: the enemy page with its short jobs (``Runs.start_war``).
+    WAR = ("3", "Clankrieg", False)
 
     def __init__(self, key: str, title: str, attack: bool) -> None:
         self.key = key
@@ -52,12 +61,23 @@ class Mode(Enum):
         apprentice need none: their own ``enabled`` switches them on in every run. The army
         is chosen for attacks only (it opens the attack menu), and only when
         ``config/army.toml`` allows it: ``cocbot run --army`` refuses to start otherwise."""
+        if self is Mode.WAR:
+            raise ValueError("the clan war is no kind of cocbot run")
         care = ("--upgrade", "--items", "--research")
         if self is Mode.NIGHT:
             return (*care, "--night")
         if not self.attack:
             return care
         return ("--attack", *care, *(("--army",) if army else ()))
+
+
+@dataclass(frozen=True)
+class Earlier:
+    """The kind of a run that was stopped for the clan war, to start the same again."""
+
+    flags: tuple[str, ...]
+    dry_run: bool
+    title: str
 
 
 class RunStatus(Enum):
@@ -103,11 +123,25 @@ _ERRORS = {
 }
 
 
+# How a job of the clan war ended, by its ``WarStatus``.
+_WAR_ENDS = {
+    "done": "Clankrieg: fertig",
+    "no_button": "Clankrieg: im Dorf ist kein Knopf dafür",
+    "unreadable": "Clankrieg: Bild nicht sicher erkannt",
+    "skipped": "Clankrieg: im Spiel war ein Fenster offen",
+    "stopped": "Clankrieg: gestoppt",
+    "stuck": "Clankrieg: kein Heimweg gefunden, bitte ins Spiel schauen",
+}
+
+
 def _ended(state: RunState | None) -> str:
     if state is None:
         return ""
     if state.phase is not Phase.STOPPED:
         return "unerwartet beendet: abgestürzt oder von außen geschlossen"
+    if state.war and state.reason.startswith(WAR_REASON):
+        end = state.reason.removeprefix(WAR_REASON)
+        return _WAR_ENDS.get(end, "Clankrieg: abgebrochen, Näheres steht im Protokoll")
     known = {
         "control": "sauber gestoppt",
         "interrupt": "mit Strg+C gestoppt",
@@ -196,6 +230,8 @@ class Runs:
         mode = Mode.FARM if state.attack else Mode.CARE
         if state.night:
             mode = Mode.NIGHT
+        if state.war:
+            mode = Mode.WAR
         return RunView(status, mode, state.dry_run, state.since, state.pid, waiting, heard, waited)
 
     def _last_output(self) -> str:
@@ -211,13 +247,41 @@ class Runs:
 
     def start(self, mode: Mode) -> None:
         """Start ``cocbot run`` in ``mode``. Raises ``BotError`` or ``OSError``."""
+        dry = ("--dry-run",) if self._dry_run else ()
+        self._launch(mode, ("run", *mode.flags(army=self._army), *dry))
+
+    def start_war(self, *job: str) -> float:
+        """Start ``cocbot war`` with ``job``; returns when. Raises like ``start``."""
+        self._launch(Mode.WAR, ("war", *job))
+        return self._child_since
+
+    def earlier(self) -> Earlier | None:
+        """What kind of run goes on now; None when it is none, or a job of the clan war."""
+        state = files.read_state(self._directory)
+        if state is None or state.war or not self._goes_on(state):
+            return None
+        flags = None if state.args is None else tuple(state.args.split())
+        if flags is None or not set(flags) <= set(RUN_SWITCHES):
+            # An older bot says only this much; the rest as the panel starts its own runs.
+            flags = (Mode.FARM if state.attack else Mode.CARE).flags(army=self._army)
+            flags += ("--night",) if state.night else ()
+        names = [Mode.FARM.title] * state.attack + [Mode.NIGHT.title] * state.night
+        return Earlier(flags, state.dry_run, " + ".join(names) or Mode.CARE.title)
+
+    def start_again(self, earlier: Earlier) -> None:
+        """Start the run of before. Raises like ``start``."""
+        mode = Mode.FARM if "--attack" in earlier.flags else Mode.CARE
+        if "--night" in earlier.flags:
+            mode = Mode.NIGHT
+        dry = ("--dry-run",) if earlier.dry_run or self._dry_run else ()
+        self._launch(mode, ("run", *earlier.flags, *dry))
+
+    def _launch(self, mode: Mode, command: tuple[str, ...]) -> None:
         # Quiet: its log lines are in the bot's log, which is rotated; its output is not.
         argv = [sys.executable, "-m", "cocbot", "--quiet"]
         if self._config_path is not None:
             argv += ["--config", str(self._config_path.resolve())]
-        argv += ["run", *mode.flags(army=self._army)]
-        if self._dry_run:
-            argv.append("--dry-run")
+        argv += command
         self._child_since = self._clock()
         self._child = self._spawn(argv, self._root, self._directory / OUTPUT_FILE)
         self._child_mode = mode
@@ -235,7 +299,7 @@ class Runs:
         return True
 
     def hard_stop(self, pid: int) -> bool:
-        """End the process ``pid`` at once, if it (still) is a ``cocbot run``.
+        """End the process ``pid`` at once, if it (still) is a run or a job of the clan war.
 
         A process id is used again by Windows after its process has ended, so its command
         line is asked for first.
@@ -260,4 +324,5 @@ class Runs:
         except BotError:
             return False
         words = result.stdout.decode("utf-8", "replace").replace('"', " ").split()
-        return "run" in words and any("cocbot" in word for word in words)
+        job = "war" in words and ("--list" in words or "--target" in words)
+        return ("run" in words or job) and any("cocbot" in word for word in words)

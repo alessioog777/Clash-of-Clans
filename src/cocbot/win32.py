@@ -1,4 +1,4 @@
-"""Win32 access for the window backend. This is the only module that imports ``ctypes``.
+"""Win32 access for the window backend. Only this module and ``panel_input`` import ``ctypes``.
 
 Everything here works on a window that is in the background: frames come from
 ``PrintWindow`` and input is posted to the window's message queue. Nothing in this module
