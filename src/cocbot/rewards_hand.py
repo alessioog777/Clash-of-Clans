@@ -87,7 +87,9 @@ class Hand:
         return ""
 
     def wait(self, check: Callable[[Frame], bool], timeout_s: float = OPEN_S) -> tuple[Frame, bool]:
-        """Fresh frames until two in a row pass ``check`` (True) or the time is up."""
+        """Fresh frames until two in a row pass ``check`` (True) or the time is up. A frame
+        that passes always gets its second look: on a busy computer one look can take longer
+        than the whole time."""
         deadline = self.clock() + timeout_s
         hits = 0
         while True:
@@ -95,7 +97,7 @@ class Hand:
             hits = hits + 1 if check(frame) else 0
             if hits >= 2:
                 return frame, True
-            if self.clock() >= deadline:
+            if hits == 0 and self.clock() >= deadline:
                 return frame, False
             self.sleep(LOOK_S)
 
@@ -108,7 +110,8 @@ class Hand:
             point = find(self.shot())
             if point is not None and last is not None and near(point, last, SAME_PX):
                 return point
-            if self.clock() >= deadline:
+            # A first sighting still gets its second look.
+            if (point is None or last is not None) and self.clock() >= deadline:
                 return None
             last = point
             self.sleep(LOOK_S)

@@ -76,7 +76,8 @@ class NightHand:
             point = find(self.frame())
             if point is not None and last is not None and near(point, last, SAME_PX):
                 return point
-            if self.clock() >= deadline:
+            # A first sighting still gets its second look.
+            if (point is None or last is not None) and self.clock() >= deadline:
                 return None
             last = point
             self.sleep(LOOK_S)

@@ -168,7 +168,9 @@ class EquipmentFlow:
         )
 
     def _await(self, check: Callable[[Frame], bool], timeout_s: float | None = None):
-        """Fresh frames until two in a row pass ``check`` (True) or the time is up."""
+        """Fresh frames until two in a row pass ``check`` (True) or the time is up. A frame
+        that passes always gets its second look: on a busy computer one look can take longer
+        than the whole time."""
         deadline = self._clock() + (self._timeout_s if timeout_s is None else timeout_s)
         hits = 0
         while True:
@@ -176,7 +178,7 @@ class EquipmentFlow:
             hits = hits + 1 if check(frame) else 0
             if hits >= 2:
                 return frame, True
-            if self._clock() >= deadline:
+            if hits == 0 and self._clock() >= deadline:
                 return frame, False
             self._sleep(self._poll_s)
 

@@ -177,7 +177,10 @@ class CartVisit:
         popup is over it."""
         if not self.tidy():
             self._hand.passing("something came over the selected cart")
-            raise RewardEnd(RewardStatus.STUCK, "the selection stayed")
+            frame = self._hand.shot()
+            self._hand.save(frame, "rewards_unexpected")
+            why = self._hand.village_problem(frame) or "not at rest"
+            raise RewardEnd(RewardStatus.STUCK, f"the selection stayed: {why}")
 
     def tidy(self) -> bool:
         """Tap open grass until no bar is shown; whether the plain village is shown."""
