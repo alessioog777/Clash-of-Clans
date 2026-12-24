@@ -67,6 +67,9 @@ def test_no_tap_on_the_hud_reaches_what_is_forbidden(kind, place):
         ("buy", Point(604, 500)),
         ("bubble", Point(100, 200)),
         ("x_dialog", Point(976, 160)),
+        ("buy_troop", Point(949, 180)),  # "Finish Upgrade" for gems
+        ("buy_troop", Point(525, 640)),  # another troop of "Upgrade Units"
+        ("x_troop", Point(198, 53)),  # the arrow back
         ("shop", Point(600, 300)),
     ],
 )
@@ -75,8 +78,8 @@ def test_a_point_outside_its_band_is_refused(kind, point):
         check_point(kind, point)
 
 
-def test_only_the_green_button_of_the_dialog_pays():
-    assert [kind for kind, rule in KINDS.items() if rule.spends] == ["buy"]
+def test_only_the_green_buttons_of_the_two_windows_pay():
+    assert [kind for kind, rule in KINDS.items() if rule.spends] == ["buy", "buy_troop"]
     assert BATTLE_FORBIDDEN is KINDS["ground"].forbidden
 
 
@@ -107,6 +110,18 @@ def test_the_budget_ends_a_kind():
         tapper.wheel(-6)
     with pytest.raises(NightError):
         tapper.wheel(0)
+
+
+def test_both_ways_to_pay_share_one_budget():
+    game = NightGame(on_tap=lambda game, point: True)
+    tapper = NightTapper(game, game.clock.sleep)
+    for _ in range(4):
+        tapper.tap("buy", Point(604, 610))
+        tapper.tap("buy_troop", Point(932, 652))
+    tapper.tap("buy_troop", Point(932, 652))
+    assert tapper.left("buy") == tapper.left("buy_troop") == 0
+    with pytest.raises(NightError, match="budget"):
+        tapper.tap("buy", Point(604, 610))
 
 
 def test_a_dry_device_ends_with_the_first_input():

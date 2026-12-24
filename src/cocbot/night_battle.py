@@ -1,9 +1,10 @@
 """One night battle, from the scouted base to "Return Home".
 
 Each of the two stages: every troop in the hand goes down at the lower left outside the
-base (``night_ground``), the giant and the hero first; a card that stays in the hand is
-tried again further out. After that the squads' abilities once, the hero's whenever it is
-loaded, and the speed button.
+base, the giant and the hero first. A card that stays in the hand is tried again: further out
+in the first stage (``night_ground``), at another place in the second (``night_second``),
+where a refused place is not tried twice. After that the squads' abilities once, the hero's
+whenever it is loaded, and the speed button.
 
 The speed button "1x" is pressed only once ALL troops of the stage were seen on the field
 on two frames in a row (the owner's rule), and never when it says anything but "1x".
@@ -11,6 +12,7 @@ on two frames in a row (the owner's rule), and never when it says anything but "
 """
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import cv2
@@ -32,6 +34,7 @@ from cocbot.night_ground import FIXED, drop_points, find_outline, further_out
 from cocbot.night_hand import NightHand
 from cocbot.night_layout import RETURN_HOME, SPEED
 from cocbot.night_result import NightEnd, NightStatus
+from cocbot.night_second import next_place, second_places
 from cocbot.night_vision import battle_phase, result_screen
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
@@ -87,6 +90,9 @@ class Stage:
     complete: int = 0
     # Per slot: how often its ability was tapped, and when last.
     abilities: dict[int, tuple[int, float]] = field(default_factory=dict)
+    # The second stage: where a troop went down, and where the game refused one.
+    good: list[Point] = field(default_factory=list)
+    refused: list[Point] = field(default_factory=list)
     speed_taps: int = 0
     speed_at: float = 0.0
     speed_done: bool = False
@@ -148,28 +154,68 @@ class NightBattle:
         stage.rounds += 1
         frame = self._settled()
         waiting = in_hand(read_cards(frame))
-        outline = find_outline(frame)
         first = front_slots(frame)
         order = sorted(waiting, key=lambda slot: (slot not in first, slot == HERO, slot))
+        place = self._second(frame, order) if stage.number == 2 else self._first(frame, order)
+        for index, slot in enumerate(order):
+            if index and slot not in first and order[index - 1] in first:
+                hand.sleep(WITCHES_AFTER_S)
+            if place(index, slot) is None:
+                log.warning(format_event("night_not_placed", stage=stage.number, slot=slot))
+        stage.placed_at = hand.clock()
+
+    def _first(self, frame: Frame, order: list[int]) -> Callable[[int, int], Point | None]:
+        """How the troops of the first stage are placed: outside the red line, further out
+        when the game refuses it, then on what is left of the fixed points."""
+        outline = find_outline(frame)
         points = drop_points(outline, len(order))
         log.info(
             format_event(
                 "night_deploy",
-                stage=stage.number,
+                stage=1,
                 troops=len(order),
                 ground=outline.source if outline else "fixed",
             )
         )
         spare = [p for p in FIXED if outline is None or outline.distance(p) >= outline.margin[1]]
-        for index, (slot, point) in enumerate(zip(order, points, strict=True)):
-            if index and slot not in first and order[index - 1] in first:
-                hand.sleep(WITCHES_AFTER_S)
-            done = self._place(slot, point, spare)
-            if done is None:
-                log.warning(format_event("night_not_placed", stage=stage.number, slot=slot))
-            else:
+
+        def following(at: Point, tried: list[Point]) -> Point | None:
+            out = further_out(at)
+            if out is None or out in tried:
+                return next((p for p in spare if p not in tried), None)
+            return out
+
+        def place(index: int, slot: int) -> Point | None:
+            done = self._place(slot, points[index], following)
+            if done is not None:
                 spare.insert(0, done)
-        stage.placed_at = hand.clock()
+            return done
+
+        return place
+
+    def _second(self, frame: Frame, order: list[int]) -> Callable[[int, int], Point | None]:
+        """How those of the second stage are placed: each at its own place, after a refusal
+        where another one went down or at the next place nobody was refused at."""
+        stage = self._stage
+        places = [*stage.good, *(p for p in second_places(frame) if p not in stage.good)]
+        if all(p in stage.refused for p in places):
+            stage.refused.clear()  # the taps may have been lost: better again than never
+        log.info(format_event("night_deploy", stage=2, troops=len(order), places=len(places)))
+
+        def following(_: Point, tried: list[Point]) -> Point | None:
+            used = [*stage.refused, *tried]
+            proven = next((p for p in stage.good if p not in used), None)
+            return proven or next_place(places, used)
+
+        def place(index: int, slot: int) -> Point | None:
+            turn = index % len(places) if places else 0
+            point = next_place([*places[turn:], *places[:turn]], stage.refused)
+            done = None if point is None else self._place(slot, point, following)
+            if done is not None and done not in (*stage.good, *stage.refused):
+                stage.good.append(done)
+            return done
+
+        return place
 
     def _hand_card(self, slot: int) -> bool | None:
         """Whether the card is in the hand on a fresh frame of the battle; None: unsure."""
@@ -181,10 +227,12 @@ class NightBattle:
             self.hand.sleep(LOOK_S)
         return None
 
-    def _place(self, slot: int, point: Point, spare: list[Point]) -> Point | None:
+    def _place(
+        self, slot: int, point: Point, following: Callable[[Point, list[Point]], Point | None]
+    ) -> Point | None:
         """Tap the card and the ground until the card shows the troop on the field. A card
-        that is out already is never tapped here: that would use its ability. ``spare``:
-        the points left to try once the edge of the floor is reached."""
+        that is out already is never tapped here: that would use its ability. ``following``
+        gives the next try after a refused point and all that were tried."""
         tried: list[Point] = []
         at: Point | None = point
         while at is not None and len(tried) < MAX_TRIES:
@@ -193,12 +241,13 @@ class NightBattle:
             tried.append(at)
             self.hand.tapper.tap("card", card_point(slot))
             self.hand.tapper.tap("ground", at)
-            if self._hand_card(slot) is False:
+            still = self._hand_card(slot)
+            if still is False:
                 return at
             log.info(format_event("night_refused", slot=slot, x=at.x, y=at.y))
-            at = further_out(at)
-            if at is None or at in tried:
-                at = next((p for p in spare if p not in tried), None)
+            if still:
+                self._stage.refused.append(at)
+            at = following(at, tried)
         return None
 
     # -- the fight ---------------------------------------------------------------------

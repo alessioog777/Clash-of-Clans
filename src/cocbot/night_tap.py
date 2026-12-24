@@ -28,6 +28,7 @@ from cocbot.night_layout import (
     X_DIALOG,
     X_MENU,
     X_START,
+    X_TROOP,
 )
 from cocbot.rewards_tap import DryStop as DryStop
 from cocbot.supervisor import format_event
@@ -103,6 +104,8 @@ KINDS: Mapping[str, NightKind] = {
     "tab_lab": NightKind(Region(1010, 670, 180, 75), 24),
     "row": NightKind(Region(815, 60, 220, 590), 20),
     "buy": NightKind(Region(505, 570, 200, 85), 9, spends=True),
+    # The button of a troop's window. Both share one budget (``NightTapper.left``).
+    "buy_troop": NightKind(Region(840, 615, 185, 75), 9, spends=True),
     # "Not now" of the window "Notifications", which may come up after an upgrade began.
     "not_now": NightKind(Region(411, 485, 130, 38), 6),
     # -- the battle --
@@ -129,6 +132,7 @@ KINDS: Mapping[str, NightKind] = {
     "x_cart": _x(X_CART),
     "x_menu": _x(X_MENU, 30),
     "x_dialog": _x(X_DIALOG, 24),
+    "x_troop": _x(X_TROOP, 24),
     "x_start": _x(X_START),
     "x_army": _x(X_ARMY),
     "x_boost": _x(X_BOOST),
@@ -192,6 +196,9 @@ class NightTapper:
             return WHEEL_BUDGET - self.sent.count(kind)
         if kind == "pan":
             return PAN_BUDGET - self.sent.count(kind)
+        if kind in KINDS and KINDS[kind].spends:
+            paid = sum(self.sent.count(name) for name, rule in KINDS.items() if rule.spends)
+            return KINDS[kind].budget - paid
         budget = SWIPES[kind][2] if kind in SWIPES else KINDS[kind].budget
         return budget - self.sent.count(kind)
 

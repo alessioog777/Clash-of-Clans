@@ -43,6 +43,7 @@ from cocbot.night_layout import (
     X_CART,
     X_DIALOG,
     X_START,
+    X_TROOP,
 )
 from cocbot.state import Resources, Screen
 from cocbot.vision import TEMPLATES_DIR, Template, load_template, match_in_region
@@ -233,6 +234,23 @@ def upgrade_window(frame: Frame) -> Point | None:
     if found(require(frame), "dialog_title", Region(340, 78, 470, 48)) is None:
         return None
     return found(frame, "dialog_x", around(X_DIALOG, 33))
+
+
+def troop_window(frame: Frame) -> Point | None:
+    """The X of "Upgrade to level N?" of a troop: the wider window with the arrow back."""
+    if found(require(frame), "troop_title", Region(420, 28, 360, 50)) is None:
+        return None
+    if found(frame, "troop_back", Region(164, 24, 68, 60)) is None:
+        return None
+    return found(frame, "troop_x", around(X_TROOP, 30))
+
+
+def units_window(frame: Frame) -> Point | None:
+    """The X of "Upgrade Units", which the game shows after a troop was paid. The green
+    button on it costs gems: nothing but the X is ever tapped here."""
+    if found(require(frame), "units_title", Region(460, 28, 270, 50)) is None:
+        return None
+    return found(frame, "troop_x", around(X_TROOP, 30))
 
 
 def boost_close(frame: Frame) -> Point | None:
