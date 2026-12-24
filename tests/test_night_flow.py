@@ -82,6 +82,24 @@ def test_amounts_that_still_count_up_are_read_once_they_stand(monkeypatch, caplo
     assert amounts(caplog) == [f"{when} gold=127906 elixir=unknown" for when in ("start", "end")]
 
 
+@pytest.mark.parametrize(
+    ("looks", "gold"),
+    [
+        ([(121460, 130687), (121460, 130700), (127906, 137000), (130000, 137623)], "unknown"),
+        ([(121460, None), (121460, None), (127906, None), (None, None)], "unknown"),
+        ([(121460, None), (121460, None), (127906, None), (127906, None)], 127906),
+        ([(127906, None), (127906, None), (None, None), (None, None)], 127906),
+    ],
+)
+def test_an_amount_a_later_look_contradicts_is_not_logged(monkeypatch, caplog, looks, gold):
+    caplog.set_level(logging.INFO, logger="cocbot.night")
+    flow = make_flow(monkeypatch, NightGame())
+    seen = iter(looks * 2)
+    monkeypatch.setattr(night_flow, "night_resources", lambda _: Resources(*next(seen)))
+    flow.run(frozenset(), 0)
+    assert amounts(caplog) == [f"{when} gold={gold} elixir=unknown" for when in ("start", "end")]
+
+
 def test_unread_amounts_are_unknown_and_change_nothing(monkeypatch, caplog):
     caplog.set_level(logging.INFO, logger="cocbot.night")
     game = NightGame()

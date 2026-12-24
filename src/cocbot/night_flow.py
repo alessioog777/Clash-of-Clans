@@ -194,6 +194,8 @@ class NightFlow:
                 for kind, amount in seen.items():
                     if amount is not None and amount == last.get(kind):
                         known[kind] = amount
+                    elif amount is not None and amount != known.get(kind):
+                        known.pop(kind, None)  # it still counts: the older pair is outdated
                 if len(known) == 2:
                     break
                 last = seen
