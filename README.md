@@ -201,7 +201,8 @@ not loaded (the dome is open) or its air defenses are weak (at most early town h
 when its town hall is not recognised (only 11 and 12 are known), else **middle**. A village on an unknown scenery is middle too, and
 blue walls do not count on the winter night with its blue floor. In 49 attacks of one town hall 12 account with dragons, good ones gave three
 stars 13 of 17 times, middle ones 5 of 16 and bad ones never (0 of 16); the rule was chosen
-on the same attacks, so expect less. The first `good_first` villages of a search are
+on the same attacks, so expect less. With `avoid_loaded_eagle = true` a village whose eagle
+artillery is loaded is at most middle. The first `good_first` villages of a search are
 attacked only when good, then also when middle; a bad one never: when only bad ones are left the search ends at home. The log
 line `scout_strength` says what was seen. "shadow" only logs it. The looks are cut by
 `scripts/build_enemy_strength.py`.
