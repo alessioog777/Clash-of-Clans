@@ -8,7 +8,7 @@ from cocbot.errors import AdbError, SessionLocked
 from cocbot.geometry import Point
 from cocbot.night_hand import near
 from cocbot.war_hand import WarStatus, make_war_hand
-from cocbot.war_look import WarPhase, to_enemy, war_button
+from cocbot.war_look import WarPhase, to_enemy, war_button, war_details
 from cocbot.war_tap import KINDS, WarError, WarTapper, check_point
 
 # Where a tap does harm on a war screen or in the village (the middle of each button).
@@ -25,6 +25,11 @@ NEVER = {
     "a base": Point(440, 280),
     "Build": Point(1128, 680),
 }
+# "Build" and the shop are in the village, where these buttons are not found.
+OWN = {
+    ("shop", "to_enemy"), ("shop", "to_own"), ("a base", "base_1"),
+    ("War Details", "war_details"), ("Build", "war_details"),
+}  # fmt: skip
 
 
 def visit(game, *, dry_run=False):
@@ -273,9 +278,11 @@ def test_a_point_seen_only_once_is_not_tapped():
 
 
 # --- the tapper ----------------------------------------------------------------------------
-def test_there_are_six_kinds_of_tap():
+def test_there_is_no_other_kind_of_tap():
     assert set(KINDS) == {
         "war_button", "view_map", "to_enemy", "to_own", "return_home", "details_x",
+        "war_details", "enemy_team", "defenses", "base_1", "base_2", "base_3",
+        "panel_left", "panel_right",
     }  # fmt: skip
     assert check_point("war_button", war_button(village())) is None
     assert check_point("to_enemy", to_enemy(map_frame(False))) is None
@@ -286,8 +293,8 @@ def test_what_is_never_tapped(name):
     game = WarGame()
     tapper = WarTapper(game, game.clock.sleep)
     for kind in KINDS:
-        if name == "shop" and kind in ("to_enemy", "to_own"):
-            continue  # the arrows of the maps stand there: see the next test
+        if (name, kind) in OWN:
+            continue  # the button of this kind stands there, on another screen or this one
         with pytest.raises(WarError):
             tapper.tap(kind, NEVER[name])
     with pytest.raises(WarError):
@@ -313,7 +320,7 @@ def test_the_whole_start_war_button_is_forbidden():
 
 def test_the_arrows_are_not_found_in_the_village():
     """The shop stands at the place of the arrows, "Battle" at that of "Return Home"."""
-    assert to_enemy(village()) is None
+    assert to_enemy(village()) is None and war_details(village()) is None
     assert war_hand.to_own(village()) is None and war_hand.return_home(village()) is None
 
 

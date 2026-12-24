@@ -16,10 +16,15 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from enum import StrEnum
 from pathlib import Path
+from types import NoneType
 
 CONTROL_FILE = "control.json"
 STATE_FILE = "run_state.json"
 VERSION = 1
+# The switches of ``cocbot run`` that make up the kind of a run.
+# How the reason of an ended war job begins; its ``WarStatus`` follows.
+WAR_REASON = "war:"
+RUN_SWITCHES = ("--attack", "--upgrade", "--items", "--army", "--research", "--night")
 _MAX_BYTES = 8192
 _ID_RE = re.compile(r"[0-9a-f]{32}")
 # Windows refuses to replace a file in the moment another process reads it.
@@ -66,6 +71,11 @@ class RunState:
     reason: str = ""
     # ``--night``. A run of an older version does not write it.
     night: bool = False
+    # A job of ``cocbot war``, not a ``cocbot run``. An older version does not write it.
+    war: bool = False
+    # The switches of ``cocbot run`` (``RUN_SWITCHES``), so that the panel can start the same
+    # kind of run again. None: not known.
+    args: str | None = None
 
 
 def new_id() -> str:
@@ -148,11 +158,12 @@ def write_state(directory: Path, state: RunState) -> None:
 def read_state(directory: Path) -> RunState | None:
     data = _read_json(directory / STATE_FILE)
     if data is not None:
-        data.setdefault("night", False)
+        for key, value in (("night", False), ("war", False), ("args", None)):
+            data.setdefault(key, value)
     types = {
         "run_id": str, "pid": int, "since": (int, float), "attack": bool, "dry_run": bool,
         "phase": str, "request_id": str, "request_done": bool, "reason": str,
-        "night": bool,
+        "night": bool, "war": bool, "args": (str, NoneType),
     }  # fmt: skip
     if not _typed(data, types):
         return None

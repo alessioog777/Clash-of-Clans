@@ -684,15 +684,35 @@ Spiel sie sicher nicht selbst ausgelöst: dann `hero_hold_s` wieder auf `0` stel
 (`ready_s` unter 3 oder `gap_s` über 1,5) beweist nichts: die Karte sieht etwa 1 s zu früh
 bereit aus, und zwischen zwei Bildern kann sie ausgelöst worden sein.
 
-## Clan war (`cocbot war`, looking only)
+## Clan war (`cocbot war`, no attack yet)
 
 `cocbot war --look` opens the war from the village, reads the own and the enemy map (the
 phase, whether we are only a "War Spectator", the first five enemy bases with their stars)
 and returns to the village. `--dry-run` only looks and logs the first tap, `--read IMAGE...`
-reads saved frames. It never taps "Start War!", "War Results", the chat or a base, and
-`cocbot run` does not use it. **There is no war attack**: the screens of the battle day were
-never seen. Such a day is reported as `phase=unknown`, and its frame is kept in
-`captures/unknown` so that the attack can be built from it.
+reads saved frames. `cocbot run` does not use it. **There is no war attack**: the screens of
+the battle day were never seen. Such a day is reported as `phase=unknown`, and its frame is
+kept in `captures/unknown` so that the attack can be built from it.
+
+The bot never chooses a target. Key `3` of the control terminal shows all enemies, the user
+clicks one (or types its number and Enter) and confirms with `J`. Two short jobs do the rest,
+and both end in the village:
+
+- `cocbot war --list` reads "War Details" > "Enemy Team" > "Defenses" down to its end: number,
+  stars (`?` when they are not certain) and name. It writes `logs/war_list.json` and the
+  pictures of the names to `logs/war/<list id>` (kept for 7 days). The names as text come from
+  the recogniser built into Windows and are for the eyes only; `?` marks a doubtful one.
+- `cocbot war --target ID` uses up the choice in `logs/war_pick.json` (good for 5 minutes and
+  once), compares both clans and the name behind the number with those pictures, opens the
+  panel of a base on the enemy map, goes with its arrows to the chosen number and **stops**.
+  Another war, another name, a number that does not follow or an unknown screen end the job.
+  The panel draws names in another way than the list: when the two are not alike enough, the
+  terminal says "Name nicht bestätigt" (`name_unsure`) instead of found.
+  The frame of the open panel is kept in `captures/unknown`.
+
+The list is marked "Vorschau": neither the battle day nor being in the line-up can be proven
+yet. A stop from the terminal is obeyed between two taps, then the job goes home. No kind of
+tap can reach "Start War!", "Attack!", "Scout", "Replay", "War Results", "War Log", the chat
+or the buttons of a clan (`war_tap`).
 
 `cocbot war --base IMAGE...` judges enemy bases on saved scout pictures (zoomed out as far as
 it goes) and sends nothing: the town hall, how many air defenses, infernos, air sweepers and
@@ -762,7 +782,7 @@ cocbot research [--dry-run] [--read IMAGE...]  # one lab research call (see conf
 cocbot obstacles [--dry-run] [--limit N] [--read IMAGE...]  # remove bushes and mushrooms by [obstacles]
 cocbot rewards [--dry-run | --look | --read IMAGE...]  # loot cart, pass, achievements by [rewards]
 cocbot night [--look | --dry-run | --collect | --upgrade | --attack N | --read IMAGE...]  # one trip to the night village by [night]
-cocbot war (--look | --dry-run | --read IMAGE... | --base IMAGE...)  # look at the clan war, judge bases; never attacks
+cocbot war (--look | --dry-run | --list | --target ID | --read IMAGE... | --base IMAGE...)  # look at the clan war, judge bases; never attacks
 python -m cocbot.enemy_cli IMAGE...        # buildings of an enemy village on saved PNGs, by tile
 cocbot capture --interval S --count N [--label L] [--out DIR]   # save N frames, S seconds apart
 ```
@@ -810,7 +830,8 @@ process of its own or joins a run that already goes on, and never sends input to
 |-----|--------------|
 | `1` Betreuen | `cocbot run --upgrade --items --research`: everything but attacks |
 | `2` Farmen | the same with `--attack`, and `--army` when `config/army.toml` has `enabled = true` |
-| `3` | clan war: not there yet |
+| `3` Clankrieg | stops the bot cleanly, reads all enemies and lets the user choose one; no attack yet |
+| `W` | after `3`: start the same kind of run again that was stopped for it (never by itself) |
 | `4` Nachtwelt | the same as `1` with `--night`; only when `[night]` has `enabled = true` |
 | `P` | pause / go on |
 | `S` | stop cleanly |

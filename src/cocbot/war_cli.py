@@ -1,9 +1,12 @@
-"""``cocbot war``: look at the clan war. There is no attack.
+"""``cocbot war``: look at the clan war and find a chosen enemy. There is no attack.
 
 ``--look`` opens the war from the village, reads both maps, goes back to the village and
 prints the finding. ``--dry-run`` says what is on the screen and logs the first tap instead
 of sending it. ``--read IMAGE ...`` reads saved frames (no device, no lock), ``--base IMAGE
 ...`` saved scout pictures of enemy bases: what stands there and how an attack may go.
+
+The panel starts the two jobs behind its enemy page: ``--list`` (``war_list``) and ``--target
+ID`` (``war_target``). While one goes on the panel can stop it like a run (``control``).
 
 The attack is missing because the screens of the battle day were never seen: neither the
 header of the maps nor the attack button of an enemy base. They have to be captured first.
@@ -16,6 +19,8 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from cocbot.config import Config
+from cocbot.control import RunControl
+from cocbot.control_files import WAR_REASON
 from cocbot.errors import InputError
 from cocbot.geometry import Frame
 from cocbot.items_cli import dump_saver
@@ -23,8 +28,12 @@ from cocbot.screencap import decode_frame
 from cocbot.vision import ScreenClassifier
 from cocbot.war_base import AIR_DEFENSE, CLAN_CASTLE, INFERNO, SWEEPER, WarBase, load_war_reader
 from cocbot.war_estimate import estimate
-from cocbot.war_hand import STOPS, WarResult, make_war_hand
+from cocbot.war_files import TargetCode, is_pick_id, read_list, take_pick
+from cocbot.war_hand import STOPS, WarHand, WarResult, WarStatus, make_war_hand
+from cocbot.war_list import ListHand, save_team, saved_clans, saved_name
 from cocbot.war_look import WarLook, WarScreen, war_button, war_look
+from cocbot.war_names import NameText, names_as_text
+from cocbot.war_target import TargetHand, report
 
 
 def add_war_parser(commands: argparse._SubParsersAction) -> None:
@@ -32,7 +41,8 @@ def add_war_parser(commands: argparse._SubParsersAction) -> None:
         "war",
         help="look at the clan war and go back to the village (never attacks)",
         description="Reads the clan war: the phase, whether we only watch, the enemy bases and "
-        "their stars. It never attacks and never starts a war.",
+        "their stars; finds the base chosen in the panel. It never attacks, never starts a war "
+        "and never chooses a base.",
     )
     how = war.add_mutually_exclusive_group(required=True)
     how.add_argument(
@@ -40,6 +50,14 @@ def add_war_parser(commands: argparse._SubParsersAction) -> None:
     )
     how.add_argument(
         "--dry-run", action="store_true", help="log the first tap instead of sending it"
+    )
+    how.add_argument(
+        "--list", action="store_true", help="read all enemies for the page of cocbot panel"
+    )
+    how.add_argument(
+        "--target",
+        metavar="ID",
+        help="open the panel of the base picked in cocbot panel (ID of the pick) and stop there",
     )
     how.add_argument(
         "--read",
@@ -126,6 +144,85 @@ def read_files(
     return lines
 
 
+def _end(result: WarResult, control: RunControl, now: float) -> None:
+    control.finish(f"{WAR_REASON}{result.status.value}", now)
+    print("\n".join(summary(result)))
+
+
+def _list(make: Callable[..., ListHand], directory: Path, control: RunControl) -> int:
+    hand = make(kind=ListHand)
+    result = hand.run()
+    if hand.team is None or hand.clans is None or result.own is None:
+        _end(result, control, hand.clock())
+        return 1
+    # Read before a way home that failed or a late request to stop: the list is good.
+    names = names_as_text if not control.asked_to_halt() else _no_names
+    war_list = save_team(directory, result.own, hand.clans, hand.team, time.time(), names)
+    _end(result, control, hand.clock())
+    print(f"enemies: {len(war_list.bases)} complete={war_list.complete} list={war_list.list_id}")
+    return 1 if result.status in STOPS else 0
+
+
+def _no_names(crops: Sequence[Frame]) -> list[NameText]:
+    return [NameText()] * len(crops)
+
+
+def _target(
+    make: Callable[..., TargetHand], directory: Path, control: RunControl, pick_id: str
+) -> int:
+    war_list = read_list(directory)
+    # Used up before anything is done, so no crash can make it count twice.
+    pick = take_pick(directory, pick_id, war_list, time.time())
+    if isinstance(pick, TargetCode):
+        report(directory, war_list, pick_id, pick, time.time())
+        control.finish(f"{WAR_REASON}{WarStatus.DONE.value}", 0.0)
+        print(f"target: {pick.value}")
+        return 1
+    assert war_list is not None
+    code = TargetCode.FAILED
+    try:
+        hand = make(
+            kind=TargetHand,
+            number=pick.number,
+            clans=saved_clans(directory, war_list),
+            name=saved_name(directory, war_list, pick.number),
+            enemies=len(war_list.bases),
+        )
+        result = hand.run()
+        code = hand.outcome
+    finally:
+        # Also after an error of the device: the panel must not wait for an answer.
+        report(directory, war_list, pick_id, code, time.time(), pick.number)
+    _end(result, control, hand.clock())
+    print(f"target: {code.value} number={pick.number}")
+    return 0 if code is TargetCode.FOUND and result.status not in STOPS else 1
+
+
+def _job(
+    args: argparse.Namespace,
+    config: Config,
+    classifier: ScreenClassifier,
+    connect: Callable[[], object],
+    sleep: Callable[[float], None],
+    clock: Callable[[], float],
+) -> int:
+    directory = config.logging.dir
+    with RunControl(directory, war=True) as control:
+        # Says "running", so that the panel can send a request.
+        control.step(clock())
+
+        def make(**more: object) -> WarHand:
+            return make_war_hand(
+                config, classifier, connect(), dry_run=False,  # type: ignore[arg-type]
+                save=dump_saver(config.capture.dir), sleep=sleep, clock=clock,
+                halt=control.asked_to_halt, **more,  # type: ignore[arg-type]
+            )  # fmt: skip
+
+        if args.list:
+            return _list(make, directory, control)  # type: ignore[arg-type]
+        return _target(make, directory, control, args.target)  # type: ignore[arg-type]
+
+
 def cmd_war(
     args: argparse.Namespace,
     config: Config,
@@ -143,6 +240,11 @@ def cmd_war(
         lines = read_files(args.base, config, lambda frame: describe_base(reader.read(frame)))
         print("\n".join(lines))
         return 0
+    if args.target is not None and not is_pick_id(args.target):
+        raise InputError("--target needs the id of a pick (32 hex digits)")
+    if args.list or args.target is not None:
+        with locked("reading the clan war" if args.list else "looking for the chosen enemy"):
+            return _job(args, config, classifier, connect, sleep, clock)
     with locked("looking at the clan war"):
         device = connect()
         if args.dry_run:
