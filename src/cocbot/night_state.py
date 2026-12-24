@@ -4,13 +4,15 @@
 boosted once in ``BOOST_EVERY_S``. A purchase, a boost and a battle are written BEFORE
 their tap: when the file cannot be written, ``OSError`` keeps the tap back. A file that
 cannot be read counts as "all battles of today were fought, the tower was just boosted".
+
+Beside it ``night_battles.jsonl`` gets one line per battle, only to be read by people.
 """
 
 import json
 import logging
 import os
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -19,6 +21,7 @@ from cocbot.supervisor import format_event
 log = logging.getLogger("cocbot.night")
 
 FILE_NAME = "night.json"
+BATTLES_NAME = "night_battles.jsonl"
 BOOST_EVERY_S = 22 * 3600.0
 MAX_PURCHASES = 50
 UNREADABLE = 10**6
@@ -44,6 +47,7 @@ class NightLog:
         self._path = path
         self._wall = wall
         self._data = self._load()
+        self._record_failed = False
 
     def _load(self) -> _Data:
         if self._path is None or not self._path.exists():
@@ -102,6 +106,22 @@ class NightLog:
     def bought(self, what: str) -> None:
         purchases = [*self._data.purchases, [self._wall(), what]]
         self._changed(purchases=purchases[-MAX_PURCHASES:])
+
+    def battle_record(self, line: Mapping[str, object]) -> None:
+        """Append what a battle was like. Never raises: it must not end a trip."""
+        if self._path is None:
+            return
+        path = self._path.with_name(BATTLES_NAME)
+        try:
+            at = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(self._wall()))
+            text = json.dumps({"time": at, **line})
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("a", encoding="utf-8") as file:
+                file.write(text + "\n")
+        except (OSError, ValueError, TypeError) as exc:
+            if not self._record_failed:
+                log.warning(format_event("night_record_failed", path=str(path)) + f" - {exc}")
+            self._record_failed = True
 
 
 def night_log(logs_dir: Path) -> NightLog:

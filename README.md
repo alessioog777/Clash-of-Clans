@@ -660,6 +660,7 @@ er dort noch nicht.
 | `max_battles_per_trip`, `max_battles_per_day` | Kämpfe je Fahrt und je Tag |
 | `until_star_bonus` | nach dem verdienten Sternebonus nicht mehr kämpfen |
 | `speed_up` | den Knopf `1x` benutzen |
+| `hero_hold_s` | so lange (Spielzeit, 0 bis 45 s) spart der Held seine Fähigkeit nach dem Setzen und nach jedem Laden auf; `0` = sofort, wenn sie geladen ist |
 | `gold_capacity`, `elixir_capacity`, `full_fraction` | wann ein Lager als voll gilt |
 | `gold_reserve`, `elixir_reserve` | so viel bleibt immer übrig |
 | `upgrade_order`, `lab_order` | Reihenfolge der Ausbauten; was fehlt, wird nie ausgebaut |
@@ -668,6 +669,16 @@ er dort noch nicht.
 Datei nicht lesbar, wird an dem Tag nicht gekämpft. Findet der Bot nicht heim oder lässt sich
 ein Kauf nicht belegen, macht er in diesem Lauf keine Fahrt mehr (`night_stopped`). Der Ablauf
 ist an Aufnahmen vom 23.12.2026 geprüft, noch nicht live: die erste Fahrt bitte zuschauen.
+
+`logs/night_battles.jsonl` bekommt je Kampf eine Zeile zum Auswerten: `hero_hold_s`, Zahl der
+Setzpunkte je Runde, wann welche Karte fiel, jedes Laden der Heldenfähigkeit (`tapped`: vom
+Bot; sonst löste das Spiel sie aus), Ende der ersten Runde, Sterne. Zeiten in Sekunden seit
+der ersten Truppe. `hero_ready_to_dead`: der Held fiel, und auf dem Bild davor war seine
+Fähigkeit bereit. `ready_s` ist, wie lange sie da schon bereit aussah, `gap_s` der Abstand der
+beiden Bilder (beides Spielzeit, bei `4x` viermal so schnell). Nur bei `"sure": true` hat das
+Spiel sie sicher nicht selbst ausgelöst: dann `hero_hold_s` wieder auf `0` stellen. `false`
+(`ready_s` unter 3 oder `gap_s` über 1,5) beweist nichts: die Karte sieht etwa 1 s zu früh
+bereit aus, und zwischen zwei Bildern kann sie ausgelöst worden sein.
 
 ## Clan war (`cocbot war`, looking only)
 
