@@ -4,7 +4,8 @@ Each of the two stages: every troop in the hand goes down at the lower left outs
 base, the giant and the hero first. A card that stays in the hand is tried again: further out
 in the first stage (``night_ground``), at another place in the second (``night_second``),
 where a refused place is not tried twice. After that the squads' abilities once
-(half of them later: ``ability_spread_s``), the hero's whenever it is loaded, and the speed button.
+(half of them later: ``ability_spread_s``), the hero's whenever it is loaded (or held back:
+``hero_hold_s``), and the speed button.
 
 The speed button "1x" is pressed only once ALL troops of the stage were seen on the field
 on two frames in a row (the owner's rule), and never when it says anything but "1x".
@@ -17,7 +18,7 @@ from dataclasses import dataclass, field
 
 import cv2
 
-from cocbot.battle_speed import KNOWN_LOOK, find_speed, load_speed_looks
+from cocbot.battle_speed import FAST_LOOK, KNOWN_LOOK, find_speed, load_speed_looks
 from cocbot.battle_speed import green_button as speed_button
 from cocbot.geometry import Frame, Point
 from cocbot.night_cards import (
@@ -33,6 +34,7 @@ from cocbot.night_cards import (
 from cocbot.night_ground import FIXED, drop_points, find_outline, further_out
 from cocbot.night_hand import NightHand
 from cocbot.night_layout import RETURN_HOME, SPEED
+from cocbot.night_record import BattleRecord
 from cocbot.night_result import NightEnd, NightStatus
 from cocbot.night_second import next_place, second_places
 from cocbot.night_vision import battle_phase, result_screen
@@ -107,11 +109,19 @@ class NightBattle:
         self.hand = hand
         self._looks = load_speed_looks(TEMPLATES_DIR)
         self._stage = Stage(1)
+        self.record = BattleRecord(hand.config.hero_hold_s)
         self._results = 0
         self._known_at = 0.0
 
     def fight(self) -> BattleOutcome:
         """After "Find Now!" was tapped; ends in the night village or its bonus window."""
+        try:
+            return self._fight()
+        finally:
+            if self.record.started_at is not None:
+                self.hand.memory.battle_record(self.record.line())
+
+    def _fight(self) -> BattleOutcome:
         hand = self.hand
         frame, there = hand.wait_screen(Screen.NIGHT_SCOUT, timeout_s=FIND_S)
         if not there:
@@ -162,8 +172,11 @@ class NightBattle:
         for index, slot in enumerate(order):
             if index and slot not in first and order[index - 1] in first:
                 hand.sleep(WITCHES_AFTER_S)
-            if place(index, slot) is None:
+            point = place(index, slot)
+            if point is None:
                 log.warning(format_event("night_not_placed", stage=stage.number, slot=slot))
+            else:
+                self.record.placed(slot, point, hand.clock())
         stage.placed_at = hand.clock()
         if stage.first_at is None:
             stage.first_at = stage.placed_at
@@ -225,8 +238,11 @@ class NightBattle:
         """Whether the card is in the hand on a fresh frame of the battle; None: unsure."""
         for _ in range(3):
             frame = self.hand.frame()
-            state = read_cards(frame)[slot]
-            if state is not CardState.UNKNOWN and battle_phase(frame) is not None:
+            cards, phase = read_cards(frame), battle_phase(frame)
+            state = cards[slot]
+            if phase is Screen.NIGHT_BATTLE:
+                self.record.look(cards, self.hand.clock())  # the hero may be out already
+            if state is not CardState.UNKNOWN and phase is not None:
                 return state is CardState.READY
             self.hand.sleep(LOOK_S)
         return None
@@ -278,6 +294,8 @@ class NightBattle:
         if phase is Screen.NIGHT_BATTLE:
             stage.began = True
         cards = read_cards(frame)
+        if phase is Screen.NIGHT_BATTLE:
+            self.record.look(cards, now)
         waiting = in_hand(cards)
         if phase is not None and waiting:
             stage.complete = 0
@@ -295,6 +313,7 @@ class NightBattle:
     def _next_stage(self) -> None:
         log.info(format_event("night_stage", number=2))
         self._stage = Stage(2)
+        self.record.next_stage(self.hand.clock())
         self.hand.sleep(CAMERA_S)
         self._deploy()
 
@@ -316,10 +335,12 @@ class NightBattle:
         if stage.speed_taps and now - stage.speed_at < SPEED_AGAIN_S:
             return
         if seen.look != KNOWN_LOOK or seen.rect is None or seen.center is None:
-            if stage.speed_taps:
+            # Not readable on this frame: the next one may be, and only "1x" is tapped.
+            if stage.speed_taps and seen.look == FAST_LOOK:
                 stage.speed_done = True
-                log.info(format_event("night_speed", stage=stage.number, look=seen.look or "gone"))
+                log.info(format_event("night_speed", stage=stage.number, look=seen.look))
             return
+        self.record.fast.pop(stage.number, None)
         if stage.speed_taps >= MAX_SPEED_TAPS:
             stage.speed_done = True
             return
@@ -327,6 +348,7 @@ class NightBattle:
             stage.speed_taps += 1
             stage.speed_at = now
             self.hand.tapper.tap("speed", seen.center)
+            self.record.fast[stage.number] = now
 
     def _abilities(self, cards: Cards, now: float) -> None:
         stage = self._stage
@@ -342,6 +364,8 @@ class NightBattle:
             first_at = stage.placed_at if stage.first_at is None else stage.first_at
             if slot in late and now - first_at < wait + self.hand.config.ability_spread_s:
                 continue
+            if slot == HERO and not self.record.hero_may(now):
+                continue
             if slot != HERO and taps >= MAX_ABILITY_TAPS:
                 continue
             # A squad may have fallen or a new stage begun since the look before.
@@ -353,6 +377,8 @@ class NightBattle:
                 return
             self.hand.tapper.tap("card", card_point(slot))
             stage.abilities[slot] = taps + 1, now
+            if slot == HERO:
+                self.record.hero_tapped = True
 
     @staticmethod
     def _late(cards: Cards) -> set[int]:
@@ -370,6 +396,7 @@ class NightBattle:
         hand.sleep(STARS_S)
         seen = result_screen(hand.frame())
         outcome = BattleOutcome(None if seen is None else seen.stars, self._stage.number)
+        self.record.stars = outcome.stars
         log.info(format_event("night_battle", stars=outcome.stars, stages=outcome.stages))
         hand.close(
             "return_home",
