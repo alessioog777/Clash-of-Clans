@@ -464,6 +464,10 @@ max_battles_per_day = 9
 until_star_bonus = true
 # Press the speed button in a battle, but only after ALL troops were placed.
 speed_up = true
+# So many seconds after the abilities of the first half of the squads come those of the
+# others: something is left for the second half of the base. As soon as a squad has fallen
+# they come at once. 0 = all together. 0 to 60.
+ability_spread_s = 0
 # What the storages there hold: a kind whose storage is full is left. 0 = always collect.
 gold_capacity = 0
 # The same for elixir.
