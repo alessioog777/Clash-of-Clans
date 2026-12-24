@@ -330,56 +330,55 @@ when = ["electro_dragon"]
   unit = "electro_dragon"
   action = "deploy"
   points = [6, 1, 7]
-  each = 2
-  at_s = 8
-
-  [[plan.step]]
-  unit = "electro_dragon"
-  action = "deploy"
-  points = [1]
-  at_s = 8
+  at_s = 3
 
   [[plan.step]]
   unit = "grand_warden"
   action = "deploy"
   points = [1]
-  at_s = 12
+  at_s = 3
 
   [[plan.step]]
-  unit = "rage_spell"
-  action = "spell"
-  points = [3]
-  at_s = 14
+  unit = "electro_dragon"
+  action = "deploy"
+  points = [6, 1, 7, 1]
+  at_s = 5
 
   [[plan.step]]
   unit = "minion_prince"
   action = "deploy"
   points = [7]
-  at_s = 15
+  at_s = 7
 
   [[plan.step]]
   unit = "dragon_duke"
   action = "deploy"
-  points = [6]
-  at_s = 15
+  points = [1]
+  at_s = 8
 
   [[plan.step]]
   unit = "royal_champion"
   action = "deploy"
   points = [1]
-  at_s = 16
+  at_s = 9
 
   [[plan.step]]
   unit = "battle_blimp"
   action = "deploy"
   points = [1]
-  at_s = 17
+  at_s = 10
+
+  [[plan.step]]
+  unit = "rage_spell"
+  action = "spell"
+  points = [3]
+  at_s = 12
 
   [[plan.step]]
   unit = "balloon"
   action = "deploy"
   points = [6, 7]
-  at_s = 18
+  at_s = 15
 
   [[plan.step]]
   unit = "rage_spell"

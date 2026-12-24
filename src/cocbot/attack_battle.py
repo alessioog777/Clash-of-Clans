@@ -48,6 +48,7 @@ from cocbot.attack_tap import AttackTapper, Outcome, Sight
 from cocbot.attack_zap import Zap
 from cocbot.attack_zoom import PlanStopped, ZoomOut
 from cocbot.battle_layout import MAP_SCREENS, check_map_point
+from cocbot.enemy_hall import side_by_hall
 from cocbot.errors import InputError, VisionError
 from cocbot.geometry import Frame
 from cocbot.state import Screen
@@ -257,6 +258,7 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
         self._zoom_out()
         self._late_blimp()
         units = units_of(self._tapper.reference)
+        self._edges = side_by_hall(self._edges, self._sight().frame)
         self._move_edge_points(lambda: self._sight().frame)
         if self._aim is not None:
             self._zap(self._aim)
