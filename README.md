@@ -217,6 +217,8 @@ The game tints the ground it refuses olive and draws a red line around it;
 | `[gaps] max_distance` | tiles, 4 | a gap counts as `useful` this near to an air defense the spells leave |
 | `[gaps] min_tiles` | 2 | and with at least this many tiles |
 | `[edge_points] mode` | `off`, `shadow`, `use` | fixed deploy points on refused ground: logged (`edge_points`), or with `use` moved to the next free tile further out |
+| `[edge_points] anchor` | `off`, `shadow`, `use` | fixed deploy points that lie inside the edge of the measured field go straight out to it: logged (`edge_anchor`), or done |
+| `[edge_points] step_out` | `off`, `shadow`, `use` | a deploy point the game refused goes 0.9 tiles out before its second try, once: logged (`edge_step_out`), or done |
 
 The gap is looked for after the village was accepted, the edge points right before the first
 spell or troop, each within 1 s. Too late, an error, an unknown scenery (`why=no_map`) or no
@@ -226,6 +228,15 @@ attacked only because the search could not go on gets no `gap_seen`.
 Do not expect every point in `refused=` to fail: a tap less than a tile inside the line is
 mostly taken (75 of 80 in the attacks of 23.12.2026). On free ground all 955 were taken; the
 5 lost taps were all on refused points.
+
+`anchor` is for a large base in a view where the fixed points lie on the field itself: on
+24.12.2026 the game refused 6 of 7 of them, each more than 1.2 tiles inside the red line. It
+needs only the map (no colours) and leaves points at the edge or further out alone.
+`step_out` also works without a map. A point refused further out as well goes back
+(`edge_step_back`) unless it was refused there alone. After 4 refusals on a side
+(`edge_points_given_up`) the points refused alone are used only when no other is left.
+Taps lost on a point that took a troop before count as a slow PC, not as a refusal. Both are
+`off` as shipped: set them in `config/local.toml`.
 
 ## Stage 3b
 

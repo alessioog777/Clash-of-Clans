@@ -88,6 +88,7 @@ def cmd_attack(
         bar_dump=bar_dump_for(config.capture.dir),
         aim=aim_for(config.zap, config.capture.dir),
         edge_finder=edge_finder(config.edge_points, layout.battle),
+        step_out=config.edge_points.step_out,
     )
     result = attack.run(args.max_next, choice(device))
     aborted = result.status is AttackStatus.ABORTED

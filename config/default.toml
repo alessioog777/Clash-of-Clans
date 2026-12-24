@@ -372,6 +372,15 @@ min_tiles = 2
 # fixed points. "shadow": the same, and the log says which would be moved where
 # (edge_points). "use": those points, and no others, go to the next free tile further out.
 mode = "off"
+# Deploy points that lie inside the edge of the field as measured on this village (the view
+# differs per village) go straight out to it; all others stay. Looks at no colours. "off",
+# "shadow" (only logged: edge_anchor) or "use".
+anchor = "off"
+# A deploy point the game refused goes one step (0.9 tiles) out before its second try, once,
+# and when that is taken the untried points of the side follow; refused there too, it goes
+# back unless it was refused there alone. "off", "shadow" (only logged: edge_step_out) or
+# "use".
+step_out = "off"
 
 [equipment]
 # Hero equipment upgraded with ore from the builder menu's anvil tab ("Hero Equipment"):

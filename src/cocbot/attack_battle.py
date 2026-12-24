@@ -110,6 +110,7 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut):
         on_sight: Callable[[Sight], None] | None = None,
         aim: Aim | None = None,
         edge_finder: EdgeFinder | None = None,
+        step_out: str = "off",
     ) -> None:
         self._tapper = tapper
         self._aim = aim
@@ -124,6 +125,8 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut):
         self.rest_frames: list[tuple[str, Frame]] = []
         self._min_troops = min_troops
         self._layout = layout
+        self._battle_layout = layout.battle
+        self._init_step_out(step_out)
         self._timing = layout.plan.timing
         self._sleep = sleep
         self._clock = clock
@@ -359,6 +362,7 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut):
             wanted = points[number - 1]
             free = [n for n in range(1, len(points) + 1) if f"{edge}{n}" not in self._blocked]
             blocked = len(points) - len(free)
+            free = self._preferred(edge, free)
             if free and (self._started is not None or blocked < EDGE_BLOCKED):
                 return edge, min(
                     free,
@@ -442,6 +446,8 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut):
             if self._until(unit, _went_out(slot.count)):
                 self._strikes[name] = 0
                 self._count(unit, 1)
+                if not spell:
+                    self._points_took([target])
                 if self._started is None:
                     self._started = outcome.sight.at
                     log.info(format_event("attack_commit", edge=edge))
@@ -450,6 +456,8 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut):
             if self._strikes[name] >= 2:
                 self._blocked.add(name)
                 log.warning(format_event("attack_point_blocked", point=name))
+            if not spell:
+                self._points_refused([target])
             self._wasted(f"{'spell' if spell else 'deploy'} {unit} {name}")
 
     def _count(self, unit: str, units: int) -> None:

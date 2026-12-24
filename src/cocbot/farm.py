@@ -365,6 +365,7 @@ def make_farm(
             bar_dump=bar_dump,
             aim=aim,
             edge_finder=edges,
+            step_out=config.edge_points.step_out,
         )
         return attack.run(None, choice(device))
 

@@ -102,6 +102,7 @@ class Attack:
         bar_dump: BarDump | None = None,
         aim: Aim | None = None,
         edge_finder: EdgeFinder | None = None,
+        step_out: str = "off",
     ) -> None:
         if type(min_troops) is not int or min_troops < 0:
             raise ValueError("min_troops must be a non-negative integer")
@@ -112,6 +113,7 @@ class Attack:
         self._bar_dump = bar_dump
         self._aim = aim
         self._edge_finder = edge_finder
+        self._step_out = step_out
         self._layout = layout
         self._classifier = classifier
         self._device = device
@@ -172,6 +174,7 @@ class Attack:
             on_sight=None if reward is None or not sends_input(self._device) else reward.see,
             aim=self._aim,
             edge_finder=self._edge_finder,
+            step_out=self._step_out,
         )
         too_few = False
         result.report = battle.report
