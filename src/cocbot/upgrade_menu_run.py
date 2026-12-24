@@ -193,6 +193,10 @@ class MenuScheduler:
         elif "menu_confirm" in result.taps:
             self.purchases.append(now)
 
+    def hero_buys(self) -> int:
+        """The hero upgrades this run has confirmed (proven or not)."""
+        return sum(1 for r in self.results if r.kind == "hero" and "menu_confirm" in r.taps)
+
     def _reopened(self, ctx: TickContext) -> bool:
         """A storage now holds a price the last list found too expensive."""
         for name, price in self._reopen.items():

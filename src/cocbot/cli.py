@@ -198,7 +198,10 @@ def _cmd_run(
     upgrade = make_upgrader(config, classifier, sleep=sleep, clock=clock) if args.upgrade else None
     extra: dict[str, object] = {} if upgrade is None else {"upgrade": upgrade}
     if args.army:
-        extra["army"] = make_army_routine(config, classifier, sleep=sleep, clock=clock).wrap
+        army = make_army_routine(config, classifier, sleep=sleep, clock=clock)
+        if upgrade is not None and upgrade.menu is not None:
+            army.hero_buys = upgrade.menu.hero_buys
+        extra["army"] = army.wrap
     # Lab research (--research, [research] enabled) runs inside the farm's wrapper.
     wrapped = research_village_wrap(args, config, classifier, farm, sleep, clock)
     apprentice = make_apprentice_routine(config, classifier, sleep=sleep, clock=clock)

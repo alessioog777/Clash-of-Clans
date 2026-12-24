@@ -20,6 +20,7 @@ from cocbot.night_config import NightConfig
 from cocbot.night_hand import NightHand
 from cocbot.night_layout import RETURN_HOME, SPEED
 from cocbot.night_tap import KINDS
+from cocbot.vision import TEMPLATES_DIR
 
 BAR_AT = Point(110, 606)
 # The pictures of the bar: which one shows a card in which state.
@@ -35,7 +36,11 @@ RED = {
     "scout_c": [(262, 395), (280, 285), (572, 90), (704, 90), (869, 210), (950, 346),
                 (931, 410), (675, 601), (541, 601), (379, 529), (297, 470)],
 }  # fmt: skip
+# The hero's ability loads for so long (game time), and "4x" runs four times as fast.
+LOAD_S = 13.0
+FAST = 4
 SPEED_RECT = Region(1127, 451, 57, 61)
+SPEED_4X = cv2.imread(str(TEMPLATES_DIR / "battle" / "speed_4x.png"))
 END_BATTLE = Region(0, 535, 160, 55)
 BOOST_HEROES = Region(150, 533, 185, 57)
 
@@ -62,6 +67,12 @@ def draw_card(frame: Frame, slot: int, state: str) -> None:
     region = _slot_region(slot)
     if not state:
         return
+    if slot == HERO and state == "dead":
+        # From battle 1 of the trip of 24.12.2026, 05:06.
+        frame[region.y : region.y + region.h, region.x : region.x + region.w] = fight(
+            "hero_dead.png"
+        )
+        return
     if slot == HERO and state == "left":
         state = "hand"
     name = SIX[state] if slot >= 6 else BARS[state]
@@ -84,6 +95,10 @@ class BattleGame:
     speed_from: float = 5.0
     # The header is not readable in these seconds of a battle ("blinks").
     blink: tuple[float, float] | None = None
+    # Seconds after the hero was placed (first stage) at which his life runs out: a ready
+    # ability goes off by itself (``saves``), without one he falls.
+    hero_low: tuple[float, ...] = ()
+    saves: bool = True
     clock: FakeClock = field(default_factory=FakeClock)
     stage: int = 1
     place: str = "fight"
@@ -101,6 +116,28 @@ class BattleGame:
     def __post_init__(self) -> None:
         self.opened = self.clock()
         self.cards = self.cards or dict.fromkeys(range(self.squads + 1), "hand")
+        self.hero_at = self.load_at = 0.0
+        self.fast_at: float | None = None
+
+    def game_s(self, since: float) -> float:
+        """Seconds of the battle since then."""
+        now = self.clock()
+        fast = 0.0 if self.fast_at is None else now - max(since, self.fast_at)
+        return now - since + (FAST - 1) * fast
+
+    def _hero(self) -> None:
+        if self.cards[HERO] == "used" and self.game_s(self.load_at) >= LOAD_S:
+            self.cards[HERO] = "field"
+        now = self.clock()
+        if self.stage == 1 and self.hero_low and self.cards[HERO] in ("field", "used"):
+            if now - self.hero_at < self.hero_low[0]:
+                return
+            self.hero_low = self.hero_low[1:]
+            if self.cards[HERO] == "field" and self.saves:
+                self.log.append((now, "itself", HERO))
+                self.cards[HERO], self.load_at = "used", now
+            else:
+                self.cards[HERO] = "dead"
 
     # -- what is shown -----------------------------------------------------------------
     def _advance(self) -> None:
@@ -111,13 +148,14 @@ class BattleGame:
             self.began = now
         if self.began is None:
             return
+        self._hero()
         wins = self.wins_after[self.stage - 1]
         if wins and self.complete_at is not None and now - self.complete_at >= wins:
             if self.stage == 2:
                 self.place = "result"
                 return
             self.stage, self.opened, self.began, self.complete_at = 2, now, None, None
-            self.look = "1x"
+            self.look, self.fast_at = "1x", None
             self.cards = {
                 slot: "left" if state in ("field", "used") else state
                 for slot, state in self.cards.items()
@@ -145,7 +183,7 @@ class BattleGame:
                 button = fight("speed.png")
                 if self.look != "1x":
                     button = button.copy()
-                    button[20:50, 15:50] = 20
+                    button[6:67, 7:64] = SPEED_4X
                 frame[445:519, 1120:1190] = button
         for slot, state in self.cards.items():
             draw_card(frame, slot, state)
@@ -176,13 +214,15 @@ class BattleGame:
             state = self.cards.get(slot, "")
             self.log.append((now, "card" if state in ("hand", "left") else "ability", slot))
             self.selected = slot
-            if state == "field" and slot != HERO:
+            if state == "field":
                 self.cards[slot] = "used"
+                self.load_at = now if slot == HERO else self.load_at
         elif inside(point, SPEED):
             assert inside(point, SPEED_RECT), point
             assert not self.in_hand(), f"speed with {self.in_hand()} in the hand"
             self.log.append((now, "speed", self.stage))
             self.look = "4x" if self.look == "1x" else "1x"
+            self.fast_at = now if self.look == "4x" else None
         else:
             slot = self.selected
             assert slot in self.in_hand(), f"the ground was tapped with card {slot}"
@@ -191,6 +231,7 @@ class BattleGame:
                 return
             self.log.append((now, "ground", (slot, point)))
             self.cards[slot] = "field"
+            self.hero_at = now if slot == HERO else self.hero_at
             self.began = now if self.began is None else self.began
             if not self.in_hand():
                 self.complete_at = now

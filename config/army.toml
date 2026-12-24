@@ -18,6 +18,7 @@ dry_run = true
 town_hall = 12
 # `cocbot run --army`: once at the start of a run, later at most once per this many hours
 # and only when the chosen recipe differs from the last one selected (logs/army_state.json).
+# Once more right after a hero was sent to be upgraded: another hero takes its place.
 min_interval_h = 6
 # Swipes of the cookbook list in one direction before the list counts as read (1..20).
 max_swipes = 8
