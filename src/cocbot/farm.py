@@ -13,7 +13,7 @@ when one is due:
   shows fewer than ``min_troops`` troop units is ended for free before anything is
   deployed (status ``skipped``);
 - not every storage with a configured capacity is full, or ``full_interval_s`` is set and
-  has passed since the start of the last attack; a configured storage whose
+  has passed since the start of the last attack that found a battle; a configured storage whose
   counter was not read yet means: wait. Every attack forgets the storage values, so the
   next one waits until the village has confirmed new ones (two equal reads).
 
@@ -189,7 +189,10 @@ class Farm:
             return "resources_unknown"
         if full:
             wait = cfg.full_interval_s
-            if wait <= 0 or (self.started and ctx.now - self.started[-1] < wait):
+            # A search without a battle (none accepted, or given up for free) does not count
+            # as the attack of this interval: its own, shorter waits above are enough.
+            fought = self.started and not self.no_targets and not self.free_aborts
+            if wait <= 0 or (fought and ctx.now - self.started[-1] < wait):
                 return "storages_full"
         return None
 
