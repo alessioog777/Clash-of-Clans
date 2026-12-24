@@ -28,6 +28,7 @@ from cocbot.night_result import STOPS, NightResult
 from cocbot.night_rows import night_panel, read_night_dialog, read_night_page
 from cocbot.night_state import night_log
 from cocbot.night_travel import home_boat
+from cocbot.night_troop import read_troop_offer
 from cocbot.night_view import find_boat, find_cart, night_view, outpost_shown
 from cocbot.night_vision import builders_free, lab_free, night_resources, star_counter
 from cocbot.screencap import decode_frame
@@ -126,6 +127,14 @@ def describe(frame: Frame, screen: Screen) -> list[str]:
             f"upgrade: not read ({why})"
             if dialog is None
             else f"upgrade: {dialog.name} {dialog.level} for {dialog.price} {dialog.resource}"
+        )
+    elif screen is Screen.NIGHT_TROOP_DIALOG:
+        offer, why = read_troop_offer(frame)
+        lines.append(
+            f"troop: not read ({why})"
+            if offer is None
+            else f"troop: level {offer.level} for {offer.price} {offer.resource}, "
+            f"framed row: {offer.framed or 'not read'}"
         )
     return lines
 

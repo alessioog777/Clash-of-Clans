@@ -42,6 +42,8 @@ TAB_LAB = Point(1100, 705)
 X_CART = Point(1048, 75)
 X_MENU = Point(1176, 27)
 X_DIALOG = Point(976, 101)
+# Both windows of the star laboratory: a troop's upgrade and "Upgrade Units".
+X_TROOP = Point(1032, 53)
 X_START = Point(1044, 149)
 X_ARMY = Point(1044, 153)
 X_BOOST = Point(848, 217)

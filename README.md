@@ -627,7 +627,8 @@ Gratis-Boost des Uhrturms nutzen, kämpfen, noch einmal sammeln und ausbauen.
 **Kampf.** Gekämpft wird nur mit Battle Machine, vier Night Witches und einem Boxer Giant,
 Verstärkung Night Witch; die Armee wird vor dem ersten Kampf geprüft und richtig gestellt.
 In der ersten Runde setzt der Bot außerhalb der roten Linie, in der zweiten außerhalb der
-Gebäude, die er sieht. Bleibt eine Karte in der Hand, versucht er es weiter außen.
+Gebäude, die er sieht, und mit Abstand zum Rand der Karte. Bleibt eine Karte in der Hand,
+versucht er es in der ersten Runde weiter außen, in der zweiten an einer anderen Stelle.
 Den Knopf `1x` drückt er in jeder Runde erst, wenn alle Truppen dieser Runde gesetzt sind.
 Ist eine Karte noch in der Hand oder nicht sicher zu lesen, bleibt der Knopf unberührt.
 

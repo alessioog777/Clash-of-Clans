@@ -6,7 +6,9 @@ from night_battle_game import BattleGame, battle_hand, fight
 from cocbot.geometry import Point
 from cocbot.night_battle import NightBattle
 from cocbot.night_cards import HERO
+from cocbot.night_ground import further_out, inset
 from cocbot.night_result import NightEnd, NightStatus
+from cocbot.night_second import clearance
 
 
 def play(game: BattleGame, **config):
@@ -54,7 +56,7 @@ def test_speed_can_be_switched_off():
 
 
 @pytest.mark.parametrize("name", ["second_a.jpg", "second_b.jpg", "second_c.jpg", "second_d.jpg"])
-def test_a_refused_hero_goes_further_out_in_the_second_stage(name):
+def test_a_refused_hero_goes_somewhere_else_in_the_second_stage(name):
     """Battle 6: the hero's point lay inside the base; he stayed in the hand to the end."""
     first: list[Point] = []
 
@@ -69,6 +71,58 @@ def test_a_refused_hero_goes_further_out_in_the_second_stage(name):
     assert outcome.stages == 2 and game.in_hand() == []
     assert len(first) == 3 and len(set(first)) == 3
     assert game.kinds("speed") == [1, 2]
+
+
+# Live 24.12.2026, 03:04: every place the bot tried for the last witch.
+REFUSED = [Point(*at) for at in ((160, 251), (353, 541), (365, 525), (373, 561), (385, 545))]
+
+
+def as_live(stage, _slot, point):
+    """What the game took in the second stage: nothing within 45 px of the edge of the floor
+    and nothing on or beside a building or a wall."""
+    return stage == 2 and (inset(point) < 45 or CLEAR[point.y, point.x] < 40)
+
+
+CLEAR = clearance(fight("second_e.jpg"))
+
+
+def test_the_last_witch_goes_down_beside_two_long_walls():
+    assert all(as_live(2, 6, point) for point in REFUSED)
+    assert not as_live(2, 6, Point(420, 500))  # taken by hand
+    game = BattleGame(maps=("scout_b.jpg", "second_e.jpg"), refuses=as_live)
+    outcome, _ = play(game)
+    assert outcome.stages == 2 and game.in_hand() == [] and game.kinds("refused") == []
+
+
+def test_a_refused_place_is_not_tried_again_in_the_same_stage():
+    game = BattleGame(refuses=lambda stage, slot, point: stage == 2 and slot in (HERO, 4))
+    play(game)
+    refused = [point for _, point in game.kinds("refused")]
+    assert len(refused) >= 30 and len(set(refused)) == len(refused)
+
+
+def test_a_troop_that_was_refused_goes_where_another_one_stands():
+    taken: list[Point] = []
+
+    def refuses(stage, _slot, point):
+        if stage == 1:
+            return False
+        if not taken:
+            taken.append(point)
+        return point != taken[0]
+
+    game = BattleGame(refuses=refuses)
+    play(game)
+    assert game.in_hand() == []
+    # Each troop after the first tries its own place, then that one.
+    assert len(game.kinds("refused")) <= 5
+
+
+def test_the_first_stage_still_goes_further_out():
+    game = BattleGame(refuses=lambda stage, slot, _: (stage, slot) == (1, HERO))
+    play(game)
+    points = [point for slot, point in game.kinds("refused")][:2]
+    assert further_out(points[0]) == points[1]
 
 
 def test_every_ability_once_and_the_hero_again():

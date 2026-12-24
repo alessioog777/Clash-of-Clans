@@ -33,6 +33,8 @@ def test_screen_values_are_the_lower_case_names():
         "night_village",
         "night_menu",
         "night_upgrade_dialog",
+        "night_troop_dialog",
+        "night_upgrade_units",
         "night_cart",
         "night_boost_dialog",
         "night_start_attack",

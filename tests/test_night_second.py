@@ -1,0 +1,76 @@
+"""The places of the second stage, on the pictures of 23. and 24.12.2026."""
+
+import math
+
+import numpy as np
+import pytest
+from night_battle_game import fight
+
+from cocbot.geometry import Point
+from cocbot.night_ground import inset
+from cocbot.night_second import (
+    clearance,
+    next_place,
+    on_second_floor,
+    second_places,
+)
+from cocbot.night_tap import allowed
+
+NAMES = ["second_a", "second_b", "second_c", "second_d", "second_e"]
+# Every point of all night battles so far.
+ACCEPTED = [
+    (427, 559), (464, 585), (484, 600), (363, 449), (436, 502), (456, 517), (400, 474),
+    (494, 533), (420, 500),
+]  # fmt: skip
+REFUSED = [(353, 541), (365, 525), (373, 561), (385, 545), (376, 561), (407, 591), (398, 573)]
+
+
+def test_the_edge_takes_what_the_game_took():
+    assert all(on_second_floor(Point(*at)) for at in ACCEPTED)
+    assert not any(on_second_floor(Point(*at)) for at in REFUSED)
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_every_place_is_inside_the_edge_and_clear_of_what_is_built(name):
+    frame = fight(f"{name}.jpg")
+    away, places = clearance(frame), second_places(frame)
+    assert len(places) >= 16 and len(set(places)) == len(places)
+    for point in places:
+        assert inset(point) >= 48 and allowed("ground", point), point
+        assert away[point.y, point.x] >= 45, point
+    # The first ones stand in front of the base, each at its own place.
+    first = places[:8]
+    assert all(math.dist((a.x, a.y), (600, 350)) < 330 for a in first)
+    assert all(
+        math.dist((a.x, a.y), (b.x, b.y)) >= 12 for i, a in enumerate(first) for b in first[:i]
+    )
+
+
+def test_two_long_walls_and_a_single_building():
+    """The base of 24.12.: its hull reached the edge, and one point lay on the X-Bow."""
+    frame = fight("second_e.jpg")
+    away = clearance(frame)
+    assert away[251, 160] == 0  # the X-Bow, far away from the base
+    assert away[400, 175] < 10 and away[500, 420] >= 60
+    # The dent between the walls and the lower side of the base is used.
+    assert any(math.dist((p.x, p.y), (420, 500)) < 30 for p in second_places(frame)[:8])
+
+
+def test_without_a_base_the_fixed_places_come_first():
+    floor = np.full((750, 1200, 3), 90, np.uint8)
+    places = second_places(floor)
+    assert len(places) >= 16 and all(on_second_floor(point) for point in places)
+    assert math.dist((places[0].x, places[0].y), (295, 460)) < 5
+
+
+def test_no_free_place_is_no_error():
+    noise = np.random.default_rng(1).integers(0, 255, (750, 1200, 3), np.uint8)
+    assert second_places(noise) == []
+
+
+def test_the_next_place_is_away_from_the_refused_ones():
+    a, near, far = Point(400, 500), Point(420, 510), Point(500, 550)
+    assert next_place([a, near, far], []) == a
+    assert next_place([a, near, far], [a]) == far
+    assert next_place([a, near], [a]) == near
+    assert next_place([a], [a]) is None

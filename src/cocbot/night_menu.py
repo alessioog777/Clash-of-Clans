@@ -93,8 +93,8 @@ class NightMenu:
         log.info(format_event("night_list", rows=len(rows)))
         return list(rows.values())
 
-    def press_row(self, key: tuple[object, ...]) -> bool:
-        """Tap the row that reads exactly as before; False when it is not found."""
+    def press_row(self, key: tuple[object, ...]) -> Point | None:
+        """Tap the row that reads exactly as before, and say where; None: not found."""
 
         def find(frame: Frame) -> Point | None:
             if night_panel(frame) is None:
@@ -105,11 +105,11 @@ class NightMenu:
         frame: Frame | None = self._top()
         for _ in range(MAX_PAGES):
             if find(frame) is not None:
-                return self.hand.press("row", find) is not None
+                return self.hand.press("row", find)
             frame = self._scroll("list_down", frame)
             if frame is None:
-                return False
-        return False
+                return None
+        return None
 
     def close(self) -> None:
         hand = self.hand

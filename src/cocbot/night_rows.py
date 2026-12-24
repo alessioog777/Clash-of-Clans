@@ -94,6 +94,8 @@ class NightDialog:
     resource: Paid
     button: Point
     close: Point
+    # The green button: no gem may be on it.
+    area: Region = BUTTON
 
 
 def night_panel(frame: Frame) -> str | None:
@@ -184,11 +186,13 @@ def read_night_page(frame: Frame) -> list[NightRow]:
 
 
 # --- "Upgrade to level N?" ----------------------------------------------------------------
-def _level(frame: Frame, start: int, y: int) -> int | None:
+def title_level(
+    frame: Frame, start: int, y: int, scales: tuple[float, ...] = LEVEL_SCALES
+) -> int | None:
     """The number between "Upgrade to level" and the question mark."""
     crop = np.ascontiguousarray(frame[y : y + 36, start : start + 66])
     seen = set()
-    for scale in LEVEL_SCALES:
+    for scale in scales:
         small = cv2.resize(crop, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
         glyphs = _candidates(small)
         # The hook of the question mark ends the number: too low for a digit.
@@ -239,7 +243,7 @@ def read_night_dialog(frame: Frame) -> tuple[NightDialog | None, str]:
     if name is None:
         return None, "the name was not read"
     end = match.location.x + title.image.shape[1]
-    level = _level(frame, min(end - 5, FRAME.width - 66), match.location.y - 2)
+    level = title_level(frame, min(end - 5, FRAME.width - 66), match.location.y - 2)
     if level is None:
         return None, "the level was not read"
     icon = _button_icon(frame)

@@ -567,6 +567,26 @@ anchor = [
   { name = "close_x", template = "night/dialog_x.png", region = [944, 70, 66, 66], threshold = 0.9, max_diff = 20 },
 ]
 
+# The same of a troop of the star laboratory: a wider window with an arrow back.
+[[screen]]
+id = "night_troop_dialog"
+priority = 4
+anchor = [
+  { name = "title", template = "night/troop_title.png", region = [420, 28, 360, 50], threshold = 0.9, max_diff = 15 },
+  { name = "back", template = "night/troop_back.png", region = [164, 24, 68, 60], threshold = 0.9, max_diff = 20 },
+  { name = "close_x", template = "night/troop_x.png", region = [1002, 23, 60, 60], threshold = 0.9, max_diff = 20 },
+]
+
+# "Upgrade Units", shown once a troop was paid. Its green button costs gems: only its X is
+# ever tapped.
+[[screen]]
+id = "night_upgrade_units"
+priority = 4
+anchor = [
+  { name = "title", template = "night/units_title.png", region = [460, 28, 270, 50], threshold = 0.9, max_diff = 15 },
+  { name = "close_x", template = "night/troop_x.png", region = [1002, 23, 60, 60], threshold = 0.9, max_diff = 20 },
+]
+
 [[screen]]
 id = "night_cart"
 priority = 4

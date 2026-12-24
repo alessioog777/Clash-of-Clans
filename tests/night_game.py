@@ -42,6 +42,8 @@ WINDOWS = {
     "cart": "cart.png",
     "boost": "boost.png",
     "dialog": "dialog.png",
+    "troop": "troop_dialog.png",
+    "units": "upgrade_units.png",
     "start": "start.png",
     "army": "army.png",
     "bonus": "bonus.png",
@@ -53,12 +55,16 @@ CLOSE = {
     "cart": "x_cart",
     "boost": "x_boost",
     "dialog": "x_dialog",
+    "troop": "x_troop",
+    "units": "x_troop",
     "start": "x_start",
     "army": "x_army",
     "bonus": "bonus_okay",
     "result": "return_home",
     "menu": "x_menu",
 }
+# Where the X of a window leads when it is not the village.
+BEHIND = {"troop": "menu", "units": "menu"}
 
 
 def night(name: str) -> Frame:
@@ -125,6 +131,8 @@ class NightGame:
     page: int = 0
     # The window behind a row says this; None: the picture of the star laboratory's.
     offer: NightDialog | None = None
+    # Where the row of the laboratory was tapped that opened the window of its troop.
+    tapped: Point | None = None
     bought: list[str] = field(default_factory=list)
     clock: FakeClock = field(default_factory=FakeClock)
     actions: list[tuple] = field(default_factory=list)
@@ -153,7 +161,17 @@ class NightGame:
             return self.map()
         if self.place == "menu":
             return self.panel()
-        return night(WINDOWS[self.place]).copy()
+        frame = night(WINDOWS[self.place]).copy()
+        if self.place == "troop" and self.tapped is not None:
+            self.draw_list(frame, self.tapped.y)
+        return frame
+
+    def draw_list(self, frame: Frame, y: int) -> None:
+        """The list beside the window, at half its light, the row at ``y`` framed white."""
+        frame[55:658, 1071:] = self.panel()[55:658, 1071:] // 2
+        for top in (y - 30, y + 26):
+            frame[top : top + 4, 1071:1196] = 128
+        frame[y - 30 : y + 30, 1193:1196] = 128
 
     def map(self) -> Frame:
         frame = night(self.view).copy()
@@ -186,7 +204,17 @@ class NightGame:
             row = rows[0]
             assert not (row.new or row.busy or row.locked), f"tapped the row {row}"
             assert row.resource != "gem", "tapped a row that costs gems"
-            self.place = "strange" if self.fault == "strange_window" else "dialog"
+            window = "troop" if self.tab == "lab" and self.fault != "other_window" else "dialog"
+            self.place = "strange" if self.fault == "strange_window" else window
+            self.tapped = point
+
+    def pay_troop(self) -> None:
+        """The troop of ``troop_dialog.png``; the game shows "Upgrade Units" afterwards."""
+        self.bought.append("boxer_giant")
+        self.place = "units"
+        if self.fault != "no_effect":
+            self.elixir, self.lab = self.elixir - 1_200_000, (0, 1)
+            self.pages["lab"] = ["menu_lab_busy.png"]
 
     def pay(self) -> None:
         said = self.offer or read_night_dialog(night("dialog.png"))[0]
@@ -199,9 +227,7 @@ class NightGame:
             self.gold -= said.price
         else:
             self.elixir -= said.price
-        if self.tab == "lab":
-            self.lab = (0, 1)
-        elif said.name != "wall":
+        if said.name != "wall":
             self.builders = (self.builders[0] - 1, self.builders[1])
         if said.name == "star_laboratory":
             self.pages["builders"][0] = "menu_busy.png"
@@ -256,6 +282,8 @@ class NightGame:
             self.tap_panel(point)
         elif self.place == "dialog" and inside(point, KINDS["buy"].band):
             self.pay()
+        elif self.place == "troop" and inside(point, KINDS["buy_troop"].band):
+            self.pay_troop()
         elif self.place == "clock":
             assert inside(point, KINDS["free_boost"].band)
             self.place = "boost"
@@ -263,8 +291,11 @@ class NightGame:
             self.elixir, self.in_cart = self.elixir + self.in_cart, 0
         elif self.place == "boost" and inside(point, KINDS["boost_go"].band):
             self.place = "night"
-        elif self.fault != "no_close" and inside(point, KINDS[CLOSE[self.place]].band):
-            self.place = "night"
+        else:
+            closes = inside(point, KINDS[CLOSE[self.place]].band)
+            assert closes or self.place not in BEHIND, f"{self.place}: tapped {point}"
+            if closes and self.fault != "no_close":
+                self.place = BEHIND.get(self.place, "night")
 
     def tap_map(self, point: Point) -> None:
         frame = night(self.view)

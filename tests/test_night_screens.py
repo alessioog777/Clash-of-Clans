@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import cv2
 import numpy as np
 import pytest
 from frames import DATA_DIR, data, shipped_classifier, texture, village_frame
@@ -21,6 +22,9 @@ SHOWN = {
     "menu_lab.png": Screen.NIGHT_MENU,
     "menu_busy.png": Screen.NIGHT_MENU,
     "dialog.png": Screen.NIGHT_UPGRADE_DIALOG,
+    "menu_lab_busy.png": Screen.NIGHT_MENU,
+    "troop_dialog.png": Screen.NIGHT_TROOP_DIALOG,
+    "upgrade_units.png": Screen.NIGHT_UPGRADE_UNITS,
     "cart.png": Screen.NIGHT_CART,
     "boost.png": Screen.NIGHT_BOOST_DIALOG,
     "start.png": Screen.NIGHT_START_ATTACK,
@@ -73,6 +77,21 @@ def test_a_night_picture_matches_no_screen_of_the_home_village():
         homes = {d.screen for d in details if d.matched and d.screen not in NIGHT_SCREENS}
         # "Return Home" looks the same after every battle; the night screen goes first.
         assert homes <= {Screen.BATTLE_RESULT}, name
+
+
+def test_no_stored_picture_shows_the_windows_of_a_troop():
+    classifier = shipped_classifier()
+    new = {Screen.NIGHT_TROOP_DIALOG, Screen.NIGHT_UPGRADE_UNITS}
+    definitions = [d for d in classifier._definitions if d.screen in new]
+    own = {DATA_DIR / "night" / name for name, screen in SHOWN.items() if screen in new}
+    frames = 0
+    for path in {*DATA_DIR.rglob("*.png"), *DATA_DIR.rglob("*.jpg")} - own:
+        frame = cv2.imread(str(path))
+        if frame is None or frame.shape != (750, 1200, 3):
+            continue
+        frames += 1
+        assert not any(classifier._score(frame, d).matched for d in definitions), path.name
+    assert len(definitions) == 2 and frames > 30
 
 
 def test_the_main_loop_never_acts_on_a_night_screen():

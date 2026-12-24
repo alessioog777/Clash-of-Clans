@@ -86,7 +86,8 @@ def test_back_closes_what_is_open(window):
     game = NightGame(place=window)
     hand = make_hand(game)
     assert make_travel(hand).back()
-    assert kinds(hand) == [night_game.CLOSE[window], "boat_back"]
+    panel = ["x_menu"] if window in night_game.BEHIND else []
+    assert kinds(hand) == [night_game.CLOSE[window], *panel, "boat_back"]
 
 
 @pytest.mark.parametrize(
