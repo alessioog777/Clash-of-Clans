@@ -29,6 +29,14 @@ def test_both_stages_are_won():
     assert game.kinds("refused") == []
 
 
+def test_both_stages_with_six_squads():
+    game = BattleGame(squads=6, speed_from=0.0)
+    outcome, _ = play(game)
+    assert (outcome.stars, outcome.stages, game.in_hand()) == (6, 2, [])
+    assert order(game) == [3, HERO, 1, 2, 4, 5, 6, 3, HERO, 1, 4, 5, 6, 7]
+    assert game.kinds("speed") == [1, 2] and {6, 7} <= set(game.kinds("ability"))
+
+
 def test_speed_once_per_stage_and_only_after_the_last_troop():
     game = BattleGame(speed_from=0.0)
     play(game)

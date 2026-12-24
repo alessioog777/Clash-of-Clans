@@ -88,7 +88,9 @@ class BattleGame:
     stage: int = 1
     place: str = "fight"
     look: str = "1x"
-    cards: dict[int, str] = field(default_factory=lambda: {s: "hand" for s in range(6)})
+    # One per army camp; the reinforcement of the second stage is the card after them.
+    squads: int = 5
+    cards: dict[int, str] = field(default_factory=dict)
     selected: int | None = None
     began: float | None = None
     complete_at: float | None = None
@@ -98,6 +100,7 @@ class BattleGame:
 
     def __post_init__(self) -> None:
         self.opened = self.clock()
+        self.cards = self.cards or dict.fromkeys(range(self.squads + 1), "hand")
 
     # -- what is shown -----------------------------------------------------------------
     def _advance(self) -> None:
@@ -120,7 +123,7 @@ class BattleGame:
                 for slot, state in self.cards.items()
             }
             self.cards[2] = "dead"
-            self.cards[6] = "hand"
+            self.cards[self.squads + 1] = "hand"
         elif now - self.began >= 120:
             self.place = "result"
 
