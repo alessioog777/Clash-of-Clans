@@ -31,6 +31,9 @@ DIALOGS = {
     "orb2": ("dark_orb", False, False, {"shiny": 240, "glowy": 20}, (2518, 732, 61)),
     "pants1": ("metal_pants", True, True, {"shiny": 120}, (2518, 732, 61)),
     "pants2": ("metal_pants", False, False, {"shiny": 240, "glowy": 20}, (2398, 732, 61)),
+    # The longest names are smaller in the list and start further left in the title.
+    "boots1": ("earthquake_boots", True, True, {"shiny": 1120}, (2688, 885, 64)),
+    "puppet1": ("barbarian_puppet", True, True, {"shiny": 1120}, (2688, 885, 64)),
 }
 PRICES = {
     "barbarian_puppet": 1120,
