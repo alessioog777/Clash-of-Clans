@@ -34,7 +34,8 @@ from cocbot.geometry import Frame, Point, Region, Size
 from cocbot.reward_cards import RewardRules, load_reward_rules
 from cocbot.scout_layout import Button as ScoutButton
 from cocbot.scout_layout import ScoutLayout, check_button, load_scout_layout
-from cocbot.troop_bar import TroopBarLayout, load_troop_bar_layout
+from cocbot.siege_look import SiegeLooks, load_siege_looks
+from cocbot.troop_bar import SlotKind, TroopBarLayout, clan_name, load_troop_bar_layout
 
 
 @dataclass(frozen=True)
@@ -51,6 +52,14 @@ class CardZone:
 # y 700 in a 1200x750 frame) and below the count in its header.
 CARD_ZONES: Mapping[Size, CardZone] = {Size(1200, 750): CardZone(20, 57, 655, 688)}
 CARD_WIDTH = 77
+# The green button that changes the siege card, relative to the card like ``CARD_ZONES``,
+# and where the cards of the window it opens are tapped (``siege_look``).
+SIEGE_SWAP_ZONES: Mapping[Size, CardZone] = {Size(1200, 750): CardZone(36, 74, 712, 736)}
+SIEGE_PICK_AREAS: Mapping[Size, Region] = {Size(1200, 750): Region(100, 495, 1000, 110)}
+# How often the change is tried in one battle, at most.
+SIEGE_TRIES = 2
+# How often the banner is tapped to close the window, at most: a tap can get lost.
+SIEGE_CLOSES = 3
 # The wheel is turned over the middle of the map. One notch towards the map first: the
 # view has to move, which shows that the game takes the wheel at all (a village can
 # arrive zoomed out already, and then nothing else would move). Six notches zoom an
@@ -91,8 +100,8 @@ BUDGETS: Mapping[str, int] = {
     "zoom": 2 + MAX_ZOOM_TESTS,
     "card": 40,
     "deploy": 70,
-    # An army holds 11 at most; the rest is for taps without effect.
-    "spell": 16,
+    # An army holds 11 at most, its clan castle 3; the rest is for taps without effect.
+    "spell": 19,
     "ability": 8,
     "end_battle": 3,
     "go_home": 3,
@@ -106,6 +115,9 @@ BUDGETS: Mapping[str, int] = {
     "speed": MAX_SPEED_TAPS,
     # A card of the reward popup: the one during a battle and the one after it.
     "reward": 2,
+    # Per try the green button and the blimp once; the banner closes the window at the end.
+    "siege_swap": SIEGE_TRIES,
+    "siege_pick": SIEGE_TRIES + SIEGE_CLOSES,
 }
 
 
@@ -122,6 +134,8 @@ class AttackLayout:
     speed: SpeedLooks | None = None
     # The cards of the reward popup and which one to choose; None: none is tapped.
     reward: RewardRules | None = None
+    # The pictures around the siege card; None: it is never changed.
+    siege: SiegeLooks | None = None
 
 
 def check_card_tap(point: Point, card: Region, size: Size) -> None:
@@ -179,6 +193,22 @@ def check_try_again(point: Point, size: Size) -> None:
         raise AttackError(f'dialog tap ({point.x}, {point.y}) is not on "TRY AGAIN"')
 
 
+def check_siege_swap(point: Point, card: Region, size: Size) -> None:
+    zone = SIEGE_SWAP_ZONES.get(size)
+    if zone is None or not (
+        card.x + zone.left <= point.x <= card.x + zone.right and zone.top <= point.y <= zone.bottom
+    ):
+        raise AttackError(
+            f"siege tap ({point.x}, {point.y}) is not on the green button of the card at {card.x}"
+        )
+
+
+def check_siege_pick(point: Point, size: Size) -> None:
+    area = SIEGE_PICK_AREAS.get(size)
+    if area is None or not contains(area, point):
+        raise AttackError(f"siege tap ({point.x}, {point.y}) is not on a card of its window")
+
+
 def view_signature(frame: Frame, size: Size) -> np.ndarray | None:
     """A small grey picture of the map area of ``frame``; None for an unknown frame size."""
     probe = ZOOM_PROBES.get(size)
@@ -209,6 +239,8 @@ def view_moved(before: np.ndarray | None, after: np.ndarray | None) -> bool | No
 
 def _check_plan(plan: AttackPlan, battle: BattleLayout, bar: TroopBarLayout, where: Path) -> None:
     units = {icon.unit for icon in bar.icons}
+    # A spell of the clan castle beside one of the army (``troop_bar.name_doubles``).
+    clan = {clan_name(icon.unit) for icon in bar.icons if icon.kind is SlotKind.SPELL}
     edge_points = min(len(edge.points) for edge in battle.deploy.values())
     for one in (plan, *plan.others):
         prefix = f"{where}: " if one is plan else f"{where}: plan {one.name!r}: "
@@ -217,7 +249,8 @@ def _check_plan(plan: AttackPlan, battle: BattleLayout, bar: TroopBarLayout, whe
                 if unit not in units:
                     raise VisionError(f"{prefix}{key}: unknown unit {unit!r}")
         for number, step in enumerate(one.steps, start=1):
-            if step.unit not in units and step.action is not Action.SPELLS_LEFT:
+            known = units | clan if step.action is Action.SPELL else units
+            if step.unit not in known and step.action is not Action.SPELLS_LEFT:
                 raise VisionError(f"{prefix}step {number}: unknown unit {step.unit!r}")
             spell = step.action in (Action.SPELL, Action.SPELLS_LEFT)
             limit = len(battle.spells) if spell else edge_points
@@ -237,6 +270,7 @@ def build_attack_layout(
     where: Path = Path("attack plan"),
     speed: SpeedLooks | None = None,
     reward: RewardRules | None = None,
+    siege: SiegeLooks | None = None,
 ) -> AttackLayout:
     """Bundle the already loaded parts; raises ``VisionError`` when they do not fit."""
     if not battle.size == scout.size == bar.size:
@@ -251,7 +285,7 @@ def build_attack_layout(
         raise VisionError(str(exc)) from exc
     _check_plan(plan, battle, bar, where)
     layout = AttackLayout(
-        battle, end_battle, scout.forbidden, bar, plan, result, size, speed, reward
+        battle, end_battle, scout.forbidden, bar, plan, result, size, speed, reward, siege
     )
     try:
         zoom_point(layout)
@@ -275,6 +309,7 @@ def load_attack_layout(config: Config, templates_dir: Path) -> AttackLayout:
     result = load_result_templates(templates_dir)
     speed = load_speed_looks(templates_dir)
     reward = load_reward_rules(config.attack.reward_file, templates_dir)
+    siege = load_siege_looks(templates_dir)
     return build_attack_layout(
-        battle, scout, bar, plan, result, config.attack.plan_file, speed, reward
+        battle, scout, bar, plan, result, config.attack.plan_file, speed, reward, siege
     )

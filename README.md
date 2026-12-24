@@ -279,6 +279,11 @@ starts the same routine between its village chores.
 - The plan (`config/attack_plan.toml`) says which unit goes to which numbered point of an
   edge, how many per point and when; the points and buttons are named in
   `config/battle.toml`. Units the troop bar does not show are left out.
+- With troops in the clan castle the siege card shows its banner. When the plan has a step
+  for the Battle Blimp, the card is changed to it before the first troop: the green button
+  on the card, then the blimp in the window "Change Troops", both found by picture and at
+  most two tries in 6 s (`attack_siege.py`). If that fails the banner itself is put down
+  (`clan_banner`). A second card of a spell, from the clan castle, is `<spell>_clan`.
 - Before anything is put down the view is zoomed out and proven with the mouse wheel:
   one notch in and six out must each move the picture (the game takes the wheel; a
   village can arrive zoomed out already), two more out must not (it is at its limit). If

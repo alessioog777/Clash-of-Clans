@@ -35,10 +35,12 @@ from cocbot.attack_layout import (
     card_point,
     check_popup_close,
     check_rate_never,
+    check_siege_pick,
+    check_siege_swap,
     check_try_again,
     zoom_point,
 )
-from cocbot.attack_look import BarReader, Looks, Sight
+from cocbot.attack_look import OVERLAYS, BarReader, Looks, Sight
 from cocbot.battle_layout import (
     MAP_SCREENS,
     check_button,
@@ -53,6 +55,7 @@ from cocbot.geometry import Frame, Point, Region, Size
 from cocbot.handlers import TapLimiter
 from cocbot.reward_cards import Card, check_reward_point
 from cocbot.scout_layout import check_button as check_scout_button
+from cocbot.siege_look import BANNER, find_arrows, find_choices
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
 from cocbot.troop_bar import (
@@ -386,6 +389,46 @@ class AttackTapper(Looks):
         except InputError as exc:
             raise AttackError(str(exc)) from exc
         return self._put("spell", unit, f"spell{number}", point)
+
+    # -- the siege card of a filled clan castle ------------------------------------------
+
+    def siege_choices(self, frame: Frame) -> Mapping[str, Point] | None:
+        """The choices of the open window "Change Troops"; None when it is not open."""
+        looks = self._layout.siege
+        return None if looks is None else find_choices(frame, self._layout.bar.icons, looks)
+
+    def siege_swap(self) -> Outcome:
+        """Tap the green button on the banner's card, which opens that window."""
+        looks = self._layout.siege
+        sight = self.first_look()
+        slot = self._slot(sight.bar, BANNER)
+        if looks is None or not sight.clear or slot is None or self.committed:
+            return Outcome(False, sight, "no banner on the siege card before the first deployment")
+        point = find_arrows(sight.frame, slot.rect, looks)
+        if slot.state not in (CardState.READY, CardState.SELECTED) or point is None:
+            return Outcome(False, sight, "the siege card has no green button")
+        check_siege_swap(point, slot.rect, self._layout.size)
+        same, bar = self._again(MAP_SCREENS, lit=True)
+        second = self._slot(bar, BANNER)
+        if not same or second is None or not self._same(slot, second):
+            return self._withheld("siege_swap", BANNER, sight)
+        if self._second is None or find_arrows(self._second, second.rect, looks) != point:
+            return self._withheld("siege_swap", BANNER, sight)
+        return self._send("siege_swap", BANNER, point, sight, self._limiter)
+
+    def siege_pick(self, unit: str) -> Outcome:
+        """Tap the card of ``unit`` in the open window: two frames in a row show the window,
+        dimmed all around, with that card at one place and nothing else over it."""
+        sight = self.look()
+        point = (self.siege_choices(sight.frame) or {}).get(unit)
+        if point is None or sight.screen not in MAP_SCREENS | {Screen.UNKNOWN}:
+            return Outcome(False, sight, f"no window with {unit} to choose")
+        check_siege_pick(point, self._layout.size)
+        frame = self._device.screenshot()
+        again = (self.siege_choices(frame) or {}).get(unit)
+        if again != point or self._classifier.shows(frame, OVERLAYS):
+            return self._withheld("siege_pick", unit, sight)
+        return self._send("siege_pick", unit, point, sight, self._limiter)
 
     # -- the speed button of a running battle ------------------------------------------
 
