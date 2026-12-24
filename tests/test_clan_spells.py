@@ -62,6 +62,17 @@ def test_the_right_card_gets_a_name_of_its_own(reference):
     assert army_spells(reference) == {"lightning_spell": 6, RAGE: 1, "earthquake_spell": 3}
 
 
+def test_the_selected_card_of_the_clan_castle_is_read(layout):
+    """Live 2026-12-24: the shadow of the clan's badge hides the left part of the white line
+    on top of the card; the card was missing and its Rage never cast."""
+    frame = live_bar()
+    frames.put(frame, frames.data("troop_bar/live/clan_rage_selected.png"), Point(975, 630))
+    bar = read_troop_bar(frame, layout)
+    assert bar.clean and len(bar.slots) == 11
+    last = bar.slots[-1]
+    assert (last.unit, last.count, last.state, last.rect.x) == (RAGE, 1, SELECTED, CLAN_X)
+
+
 def test_only_spells_on_two_cards_are_renamed(reference):
     bar = reading(reference, {})
     dragon = bar.slot("dragon")

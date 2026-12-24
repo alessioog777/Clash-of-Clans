@@ -85,6 +85,11 @@ _DEPLOYED_RIMS: dict[SlotKind, tuple[int, int, tuple[tuple[int, int, int], ...]]
 _WHITE = 250
 _SELECTED_RISE = 5
 _SELECTED_TOP_RUN = (60, 82)
+# A card of the clan castle has the badge of the clan in its header, whose shadow hides the
+# left part of that line: 42 columns up to the right corner were left (2026-12-24). The line
+# is then taken as long as it is without the badge; the two sides have to prove the card.
+_BADGE_TOP_RUN = (36, 59)
+_WHOLE_TOP_RUN = 72
 # Its sides: columns that are white on at least this many of the rows of the card (76 to
 # 100 were measured; 41 where the picture of the Overgrowth spell hangs over the left
 # side), this far apart (80 or 81; a card that is still growing: up to 84).
@@ -259,6 +264,8 @@ def _selected_box(
     """Left and right side of the white outline whose top is the run at ``start``."""
     band = layout.band
     top = band.y - _SELECTED_RISE
+    if start < 0:
+        return None
     x0 = max(0, start - _SELECTED_SEARCH)
     x1 = min(frame.shape[1], start + length + _SELECTED_SEARCH)
     white = frame[top : band.y + band.h, x0:x1].min(axis=2) >= _WHITE
@@ -355,6 +362,8 @@ def find_selected(frame: Frame, layout: TroopBarLayout) -> list[FoundCard]:
     white = frame[top : top + 2, band.x : band.x + band.w].min(axis=2) >= _WHITE
     found: list[FoundCard] = []
     for start, length in _runs(white.any(axis=0), band.x):
+        if _BADGE_TOP_RUN[0] <= length <= _BADGE_TOP_RUN[1]:
+            start, length = start + length - _WHOLE_TOP_RUN, _WHOLE_TOP_RUN
         if not _SELECTED_TOP_RUN[0] <= length <= _SELECTED_TOP_RUN[1]:
             continue
         box = _selected_box(frame, layout, start, length)
