@@ -4,7 +4,10 @@
 ``army_flow.ArmySelect`` call when one is due: the village has been on screen for
 ``village.settle_s``, no collect tap was sent in this tick, and either no call was made in
 this run yet, or ``min_interval_h`` passed since the last one and the wanted recipe is not
-the one last selected (``<logs>/army_state.json``, written after a selection). A call
+the one last selected (``<logs>/army_state.json``, written after a selection). One more is
+due as soon as the builder menu sent a hero to be upgraded (``hero_buys``): the slot of that
+hero stays empty until another one is picked. When that call or the swap in it fails it is
+repeated after ``HERO_RETRY_S``, ``HERO_TRIES`` calls in all. A call
 whose "Use" led to an unknown screen (``danger``) or ``MAX_FAILURES`` failed calls in a row
 end the routine for the run (``army_stopped``).
 """
@@ -20,7 +23,7 @@ from pathlib import Path
 from cocbot.army_config import FILE, ArmyConfig, load_army_config
 from cocbot.army_cookbook import CookbookVision, load_cookbook_vision
 from cocbot.army_flow import ArmyResult, ArmySelect, ArmyStatus, Saver
-from cocbot.army_heroes import HeroVision, load_hero_vision
+from cocbot.army_heroes import HeroOutcome, HeroVision, load_hero_vision
 from cocbot.army_layout import SIZE, ArmyButton
 from cocbot.config import Config
 from cocbot.device import Device
@@ -38,6 +41,8 @@ log = logging.getLogger("cocbot.army")
 STATE_FILE = "army_state.json"
 MAX_FAILURES = 3
 HOUR_S = 3600.0
+HERO_RETRY_S = 600.0
+HERO_TRIES = 3
 _SCREENS = (Screen.VILLAGE, Screen.ATTACK_MENU, Screen.ARMY_EDITOR)
 
 
@@ -149,6 +154,13 @@ class ArmyRoutine:
         self.failures = 0
         self.stopped: str | None = None
         self._waiting: str | None = None
+        # How many hero upgrades this run has bought (``cli`` connects the builder menu), and
+        # how many of them the army has dealt with; the last count a call was made for, and
+        # how many calls that were.
+        self.hero_buys: Callable[[], int] = lambda: 0
+        self._heroes_known = 0
+        self._heroes_tried = 0
+        self._hero_tries = 0
 
     def wrap(self, village: Handler) -> Handler:
         def handle(ctx: TickContext) -> None:
@@ -169,6 +181,10 @@ class ArmyRoutine:
             return "collected"
         if not self.started:
             return None
+        heroes = self.hero_buys()
+        if heroes != self._heroes_known:
+            tried = heroes == self._heroes_tried and ctx.now - self.started[-1] < HERO_RETRY_S
+            return "hero_retry" if tried else None
         if ctx.now - self.started[-1] < self._cfg.min_interval_h * HOUR_S:
             return "interval"
         wanted = self._cfg.wanted()
@@ -185,13 +201,21 @@ class ArmyRoutine:
             return
         self._waiting = None
         self.started.append(ctx.now)
+        heroes = self.hero_buys()
+        for_hero = heroes != self._heroes_known
+        self._hero_tries = self._hero_tries + 1 if heroes == self._heroes_tried else 1
+        self._heroes_tried = heroes
         result = self._start(ctx.device)
         self.results.append(result)
+        filled = result.status is not ArmyStatus.ABORTED and result.heroes != HeroOutcome.FAILED
+        if filled or self._hero_tries >= HERO_TRIES:
+            self._heroes_known = heroes
         if result.status is ArmyStatus.SELECTED and result.recipe is not None:
             write_state(self._state_path, result.recipe, self._cfg.town_hall)
             self.failures = 0
         elif result.status is ArmyStatus.ABORTED:
-            self.failures += 1
+            # A call for a hero has its own limit (``HERO_TRIES``).
+            self.failures += 0 if for_hero else 1
             if result.danger or self.failures >= MAX_FAILURES:
                 self.stopped = result.reason
                 log.warning(format_event("army_stopped", reason=result.reason))
