@@ -90,6 +90,11 @@ _SELECTED_TOP_RUN = (60, 82)
 # is then taken as long as it is without the badge; the two sides have to prove the card.
 _BADGE_TOP_RUN = (36, 59)
 _WHOLE_TOP_RUN = 72
+# The looser look for that line (``shows_white_line``). 15 selected cards that the reader
+# missed in 609 pictures of the countdown (JPEG) had 75 or 77 such columns, one that was
+# growing 81 (lossless); no picture without a selected card had 20. The badge leaves 42.
+_NEARLY_WHITE = 200
+_LOOSE_TOP_RUN = 30
 # Its sides: columns that are white on at least this many of the rows of the card (76 to
 # 100 were measured; 41 where the picture of the Overgrowth spell hangs over the left
 # side), this far apart (80 or 81; a card that is still growing: up to 84).
@@ -371,6 +376,20 @@ def find_selected(frame: Frame, layout: TroopBarLayout) -> list[FoundCard]:
         if card is not None:
             found.append(card)
     return found
+
+
+def shows_white_line(frame: Frame, card_top: int) -> bool:
+    """Whether something like the white top line of a selected card is above the cards.
+
+    Looser than ``find_selected``, for a caller that must not miss one: a compressed
+    picture or a card that is still growing has a line the reader does not take. ``card_top``
+    is the top of the untouched cards. White ground right above the bar gives True as well.
+    """
+    top = card_top - _SELECTED_RISE
+    if top < 0:
+        return False
+    white = frame[top : top + 2].min(axis=2) >= _NEARLY_WHITE
+    return any(length >= _LOOSE_TOP_RUN for _start, length in _runs(white.any(axis=0), 0))
 
 
 def _is_grey_inside(frame: Frame, rect: Region) -> bool:

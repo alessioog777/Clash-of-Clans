@@ -121,7 +121,14 @@ class Attack:
         self._clock = clock
         self._read_bar = read_bar or (lambda frame: read_troop_bar(frame, layout.bar))
         self._scout = Scout(
-            scout_cfg, scout_layout, classifier, device, sleep=sleep, clock=clock, on_enemy=on_enemy
+            scout_cfg,
+            scout_layout,
+            classifier,
+            device,
+            sleep=sleep,
+            clock=clock,
+            on_enemy=on_enemy,
+            read_bar=self._read_bar,
         )
 
     def run(self, max_next: int | None = None, decide: Decision = always_skip) -> AttackResult:

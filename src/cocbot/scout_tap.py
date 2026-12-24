@@ -1,19 +1,44 @@
-"""The only path from the scout routine to ``device.tap``."""
+"""The only path from the scout routine to ``device.tap`` and ``device.swipe``.
+
+The one swipe (``ButtonTapper.unstick``): after turns of the mouse wheel the game sometimes
+ignores posted taps while its frames go on, and a short drag of the map ended that each time
+on 24.12. (seen on the war map). A drag with a selected card could put it down and start the
+battle. Two reads of the troop bar that agree are no proof against that: the reader can miss
+a selected card without a trace. So the drag is sent only when, besides, the cards stand
+without a gap and no picture shows anything like the white line over a selected card.
+One was selected in none of 103 pictures of the countdown, and in 15 of 609 of recorded
+attacks, all 15 s or later into the recording: the game seems to select none by itself.
+The drag also stays in the middle of the map, inside the red line, where the game refuses
+troops (but not spells).
+"""
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from itertools import pairwise
 
 from cocbot.device import Device, sends_input
 from cocbot.errors import ScoutError
-from cocbot.geometry import Point
+from cocbot.geometry import Frame, Point, Size
 from cocbot.handlers import TapLimiter
 from cocbot.scout_layout import ScoutLayout, check_button
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
+from cocbot.troop_bar import CARD_PITCH, CardState, TroopBar, confirm_bar
+from cocbot.troop_cards import shows_white_line
 from cocbot.vision import Classification, ScreenClassifier
 
 log = logging.getLogger("cocbot.scout")
+
+# The shortest drag that is known to have made taps work again (400 ms), so the view moves
+# as little as possible. Far from the buttons and the troop bar.
+UNSTICK_DRAGS: Mapping[Size, tuple[Point, Point]] = {
+    Size(1200, 750): (Point(600, 400), Point(600, 350)),
+}
+UNSTICK_MS = 400
+# Neighbouring cards are at most 102 pixels apart, 177 or more when one between them is missing.
+_MAX_STEP = CARD_PITCH * 3 // 2
+_COUNTDOWN = frozenset({Screen.SCOUT})
 
 
 @dataclass(frozen=True)
@@ -25,7 +50,7 @@ class TapRecord:
 
 
 class ButtonTapper:
-    """The only path from the scout routine to ``device.tap``.
+    """Sends the input of the scout routine.
 
     ``press`` takes the name of a button of the layout, never a point. The tap is sent
     only when a fresh frame is classified as a screen of that button, the point passes
@@ -43,6 +68,7 @@ class ButtonTapper:
         limiter: TapLimiter,
         clock: Callable[[], float],
         max_taps: int,
+        read_bar: Callable[[Frame], TroopBar | None] | None = None,
     ) -> None:
         self._device = device
         self._classifier = classifier
@@ -50,6 +76,8 @@ class ButtonTapper:
         self._limiter = limiter
         self._clock = clock
         self._max_taps = max_taps
+        # Without a reader of the troop bar there is no swipe.
+        self._read_bar = read_bar
         self.taps: list[TapRecord] = []
 
     def press(self, name: str, *, free_only: bool = False) -> tuple[bool, Classification]:
@@ -84,3 +112,44 @@ class ButtonTapper:
             )
         )
         return True, seen
+
+    def unstick(self) -> bool:
+        """Drag the map a little so that the game takes taps again; whether it was sent.
+
+        Only during the countdown and with no card selected, see the module text.
+        """
+        drag = UNSTICK_DRAGS.get(self._layout.size)
+        if drag is None or self._read_bar is None:
+            return False
+        why = self._unsafe_to_drag(self._read_bar)
+        if why:
+            log.info(format_event("scout_unstick_withheld", why=why))
+            return False
+        start, end = drag
+        self._device.swipe(start, end, UNSTICK_MS)
+        log.info(format_event("scout_unstick", x=start.x, y=start.y, to_x=end.x, to_y=end.y))
+        return True
+
+    def _unsafe_to_drag(self, read_bar: Callable[[Frame], TroopBar | None]) -> str:
+        """Why the map must not be dragged now, "" when it may be."""
+        first = self._device.screenshot()
+        if self._classifier.classify(first).screen is not Screen.SCOUT:
+            return "not_the_countdown"
+        second = self._device.screenshot()
+        bar = confirm_bar(read_bar(first), read_bar(second))
+        if bar is None or not bar.slots:
+            return "bar_unclear"
+        if any(slot.state is not CardState.READY for slot in bar.slots):
+            return "card_not_ready"
+        places = [slot.rect.x for slot in bar.slots]
+        if any(right - left > _MAX_STEP for left, right in pairwise(places)):
+            return "card_missing"
+        # Reading the bar takes over 100 ms: the countdown may be over by now.
+        third = self._device.screenshot()
+        if not self._classifier.shows(third, _COUNTDOWN):
+            return "not_the_countdown"
+        # Also proves the first and the last card, whose absence leaves no gap.
+        top = bar.slots[0].rect.y
+        if any(shows_white_line(frame, top) for frame in (first, second, third)):
+            return "white_line"
+        return ""
