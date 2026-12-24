@@ -135,7 +135,7 @@ KINDS: Mapping[str, NightKind] = {
 }
 # Fixed swipes: the ends, and how often per trip.
 SWIPES: Mapping[str, tuple[Point, Point, int]] = {
-    "to_outpost": (Point(300, 220), Point(900, 560), 2),
+    "to_outpost": (Point(300, 220), Point(900, 560), 4),
     "to_village": (Point(900, 560), Point(300, 220), 6),
     "view_down": (Point(600, 250), Point(600, 520), 6),
     "list_down": (Point(925, 560), Point(925, 230), 120),

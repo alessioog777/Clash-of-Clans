@@ -103,6 +103,8 @@ class NightGame:
     # The bubbles over the first part of the map, and the one over the outpost.
     bubbles: set[str] = field(default_factory=lambda: {"gold", "elixir", "gem", "clock"})
     outpost_bubble: bool = True
+    # So many swipes lead there.
+    outpost_after: int = 1
     # What waits in the elixir cart.
     in_cart: int = 0
     # What goes wrong: "no_sail" (the boats do nothing), "no_close" (no X works),
@@ -226,7 +228,7 @@ class NightGame:
             step = {"list_down": 1, "list_up": -1}[name]
             self.page = min(max(self.page + step, 0), len(self.pages[self.tab]) - 1)
             return
-        if name == "to_outpost":
+        if name == "to_outpost" and self.swipes.count(name) >= self.outpost_after:
             self.view = "outpost.jpg"
         elif name in ("to_village", "view_down") and self.fault != "no_view":
             self.view = "village.jpg"

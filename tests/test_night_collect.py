@@ -50,6 +50,16 @@ def test_both_parts_of_the_map_are_collected_and_the_clock_is_left(monkeypatch):
     )
 
 
+@pytest.mark.parametrize(("after", "swipes"), [(2, 2), (9, 2)])
+def test_a_second_swipe_leads_to_the_outpost(monkeypatch, after, swipes):
+    game = NightGame(place="night", outpost_after=after)
+    hand, collect = collector(monkeypatch, game)
+    collect.bubbles()
+    assert game.swipes.count("to_outpost") == swipes
+    assert game.outpost_bubble == (after > swipes)
+    assert any("outpost" in note for note in hand.result.notes) == (after > swipes)
+
+
 def test_a_full_storage_skips_only_its_own_kind(monkeypatch):
     game = NightGame(place="night", elixir=5000)
     hand, collect = collector(monkeypatch, game, elixir_capacity=5000, gold_capacity=10**6)

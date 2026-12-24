@@ -34,6 +34,7 @@ GONE_S = 6.0
 REST_S = 1.2
 # One tap collects every building of a kind; a second one for a building out of its reach.
 TAPS_PER_KIND = 2
+OUTPOST_SWIPES = 2
 SAME_BUBBLE_PX = 12
 KINDS_IN_ORDER = (ELIXIR, "gold", GEM)
 
@@ -76,9 +77,15 @@ class NightCollector:
         hand = self.hand
         if hand.tapper.left("to_outpost") <= 0 or hand.tapper.left("to_village") <= 0:
             return
-        hand.tapper.swipe("to_outpost")
-        hand.sleep(REST_S)
-        if outpost_shown(hand.frame()):
+        shown = False
+        # One swipe is enough from some views only (live 24.12.).
+        for _ in range(OUTPOST_SWIPES):
+            if shown or hand.tapper.left("to_outpost") <= 0:
+                break
+            hand.tapper.swipe("to_outpost")
+            hand.sleep(REST_S)
+            shown = outpost_shown(hand.frame())
+        if shown:
             self._visible()
         else:
             hand.note("bubbles: the outpost was not recognised")
