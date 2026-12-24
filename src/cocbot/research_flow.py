@@ -8,7 +8,8 @@ R1  two looks at the plain village: nothing selected, the counters read alike, a
     least one research storage (elixir, dark elixir) ``min_fill`` full; else nothing
     is sent (``skipped``).
 R2  open the menu at the builder face; wait for its lit panel (any tab).
-R3  read the lab's counter on its tab twice alike: "0/1" (busy) ends the call
+R3  read the lab's counter on its tab twice alike: "0/1" (busy) or "1/2" (busy, and the
+    Goblin Researcher of an event is there, who takes gems) ends the call
     (``skipped``, ``lab_busy``) and the menu is closed.
 R4  tap the lab tab unless it is shown (never the forge's: it is only recognised);
     wait for "Army Upgrades".
@@ -98,7 +99,14 @@ class ResearchResult:
 
     @property
     def lab_busy(self) -> bool:
-        return self.lab is not None and self.lab[0] < 1
+        return self.lab is not None and lab_taken(*self.lab)
+
+
+def lab_taken(free: int, total: int) -> bool:
+    """No research can start without gems. The second place of an event is the Goblin
+    Researcher's: he is there while the lab works, wants a gem on top of the price (live
+    24.12.: "1/2") and is never hired."""
+    return free < max(total, 1)
 
 
 class _End(Exception):
@@ -210,7 +218,7 @@ class ResearchCall:
         self._sleep(self._after_tap_s)
         frame = self._wait_panel()
         self._lab = self._lab_count(frame)
-        if self._lab[0] < 1:
+        if lab_taken(*self._lab):
             return UpgradeStatus.SKIPPED, f"lab_busy: the lab reads {self._lab[0]}/{self._lab[1]}"
         if shown_tab(self.lab.shot()) != LAB:
             self._open_lab()

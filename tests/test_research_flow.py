@@ -7,13 +7,14 @@ from dataclasses import replace
 
 import frames
 import menu_game as mg
+import pytest
 import research_game as rg
 import upgrade_rig as ur
 from fakes import FakeClock
 
 from cocbot.handlers import DryRunDevice
 from cocbot.research_config import ResearchConfig
-from cocbot.research_flow import ResearchCall
+from cocbot.research_flow import ResearchCall, lab_taken
 from cocbot.research_layout import BUILDERS_TAB_POINT, FORGE_AND_LOCKED, LAB_TAB_POINT
 from cocbot.research_tap import ResearchTapper
 from cocbot.upgrade_layout import CONFIRM_POINT
@@ -220,3 +221,23 @@ def test_the_live_busy_lab_shown_at_once_goes_home_without_a_row_tap(window_conf
     assert all(action[0] != "swipe" for action in game.actions)
     assert game.entered is None and game.elixir == mg.ELIXIR and game.gems == 0
     never_sent(game)
+
+
+@pytest.mark.parametrize("opens_on", ["builders", "lab"])
+def test_the_goblin_researcher_who_takes_gems_is_never_hired(window_config, monkeypatch, opens_on):
+    monkeypatch.setitem(rg.PANELS, "lab_busy", rg.PANELS["lab_goblin"])
+    game = rg.ResearchGame(real_busy=True, opens_on=opens_on)
+    result = call(window_config, game, cfg=replace(CFG, dry_run=False)).run()
+    assert result.status is UpgradeStatus.SKIPPED and result.lab_busy
+    assert result.lab == (1, 2) and result.reason == "lab_busy: the lab reads 1/2"
+    assert game.entered is None and game.elixir == mg.ELIXIR and game.gems == 0
+    assert game.state == "home" and all(action[0] != "swipe" for action in game.actions)
+    never_sent(game)
+
+
+@pytest.mark.parametrize(
+    ("lab", "taken"),
+    [((0, 1), True), ((1, 1), False), ((0, 2), True), ((1, 2), True), ((2, 2), False)],
+)
+def test_only_a_lab_with_every_place_free_takes_a_research(lab, taken):
+    assert lab_taken(*lab) is taken
