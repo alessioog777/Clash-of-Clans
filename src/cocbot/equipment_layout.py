@@ -81,9 +81,12 @@ DIALOG_X_POINT = Point(1110, 57)
 DIALOG_X_BAND = Region(1083, 33, 55, 52)
 DIALOG_X_AREA = Region(1070, 22, 80, 75)
 TITLE_BAND = Region(280, 25, 640, 55)
+# "Upgrade" of the longest titles starts left of that (at x 261).
+QUESTION_BAND = Region(240, 25, 420, 55)
 # The list name is 12..13 px high, the title's 22..24: the name template is scaled by
-# these factors and the best one counts (1.80..1.85 on every capture).
-TITLE_SCALES = (1.75, 1.8, 1.85, 1.9)
+# these factors and the best one counts: 1.80..1.85 on most captures, 2.1 for the longest
+# names ("Barbarian Puppet", "Earthquake Boots"), which the list writes smaller.
+TITLE_SCALES = (1.75, 1.8, 1.85, 1.9, 2.05, 2.1, 2.15)
 # The ore counters of the dialog: plain numbers (no groups) 18 px high, icon left of them.
 DIALOG_COUNTERS: Mapping[str, Region] = {
     "shiny": Region(665, 535, 80, 36),
