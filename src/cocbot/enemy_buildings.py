@@ -70,6 +70,11 @@ KINDS: Mapping[str, Kind] = {
 }
 
 
+def _rule(kind: str | Kind) -> Kind:
+    """A name is one of ``KINDS``; readers with kinds of their own (``war_base``) give those."""
+    return KINDS[kind] if isinstance(kind, str) else kind
+
+
 def reported(kind: str) -> str:
     """The kind of building that a look of ``kind`` shows."""
     return KINDS[kind].of or kind
@@ -115,17 +120,17 @@ class EnemyTemplates:
 
 
 @cache
-def cells(kind: str) -> npt.NDArray[np.float64]:
+def cells(kind: str | Kind) -> npt.NDArray[np.float64]:
     """Every middle a building of ``kind`` can have, (n, 2) in tiles."""
-    half = KINDS[kind].size / 2
+    half = _rule(kind).size / 2
     line = np.arange(half, TILES - half + 0.1)
     return np.array([(tx, ty) for tx in line for ty in line])
 
 
 @cache
-def _weight(kind: str) -> Floats:
+def patch_weight(kind: str | Kind) -> Floats:
     """An ellipse with a soft edge: the corners of a patch belong to the neighbours."""
-    hw, hh = KINDS[kind].half
+    hw, hh = _rule(kind).half
     y, x = np.mgrid[-hh:hh, -hw:hw] + 0.5
     weight = np.sqrt(np.clip(1.35 - ((x / hw) ** 2 + (y / hh) ** 2), 0, 1))
     return np.repeat(weight[..., None], 3, 2).ravel().astype(np.float32)
@@ -140,10 +145,10 @@ def compare_picture(frame: Frame, enemy_map: EnemyMap) -> npt.NDArray[np.uint8]:
 
 
 def cut_patches(
-    picture: npt.NDArray[np.uint8], kind: str, at: npt.NDArray[np.float64]
+    picture: npt.NDArray[np.uint8], kind: str | Kind, at: npt.NDArray[np.float64]
 ) -> npt.NDArray[np.uint8]:
     """The raw patches (n, height, width, 3) of ``kind`` for the middles ``at``."""
-    rule = KINDS[kind]
+    rule = _rule(kind)
     hw, hh = rule.half
     x = CANONICAL_TOP.x + (at[:, 0] - at[:, 1]) * TILE_X
     y = CANONICAL_TOP.y + (at[:, 0] + at[:, 1]) * TILE_Y - rule.height
@@ -153,9 +158,9 @@ def cut_patches(
     return picture[row[:, None, None] + dy, column[:, None, None] + dx]
 
 
-def normalised(patches: npt.NDArray[np.uint8], kind: str) -> Floats:
+def normalised(patches: npt.NDArray[np.uint8], kind: str | Kind) -> Floats:
     """Patches as weighted vectors of mean 0 and length 1: their products are scores."""
-    weight = _weight(kind)
+    weight = patch_weight(kind)
     flat = patches.reshape(len(patches), -1).astype(np.float32)
     flat -= (flat @ weight)[:, None] / weight.sum()
     flat *= np.sqrt(weight)

@@ -105,8 +105,9 @@ def test_the_ring_decides_about_a_hole(ring, proven):
     assert Hole(((1, 1),), *ring).proven is proven
 
 
-@pytest.mark.parametrize("scenery, read", [("haunted", True), ("workshop", False)])
+@pytest.mark.parametrize("scenery, read", [("haunted", True), ("workshop", False), ("war", False)])
 def test_ground_of_another_colour_is_not_read(scenery, read):
-    """The yellow grass of the workshop: free ground all around was read as refused."""
+    """The yellow grass of the workshop: free ground all around was read as refused; that
+    of a war base is as red."""
     known = EnemyMap(ef.PLAIN.scale, ef.PLAIN.top_x, ef.PLAIN.top_y, scenery=scenery)
     assert (read_outline(of.village(), known) is not None) == read

@@ -9,7 +9,8 @@ scale and shift from it.
 
 An unknown scenery, a zoomed-in view or a covered frame gives None, never a guess. Known
 today are the ``SCENERIES`` (assets/enemy/scenery_*.npz, points and descriptors, no
-picture). Reads a frame, sends nothing.
+picture); ``war`` is that of the ten bases of a clan war of 24.12.2026. Reads a frame, sends
+nothing.
 
 Tiles are those of the bot's diamond: (0, 0) is the top corner of the field, (44, 0) the
 right one, (0, 44) the left one and (44, 44) the bottom one.
@@ -33,8 +34,10 @@ from cocbot.geometry import Frame, Point, Region, Size
 ENEMY_DIR = Path(__file__).parent / "assets" / "enemy"
 SCENERY_FILE = ENEMY_DIR / "scenery_default.npz"
 # In the order they are tried: nearly every village has the first one. The names of the
-# others are our own words for what they show.
-SCENERIES = ("default", "pixel", "haunted", "workshop", "winter_night")
+# others are our own words for what they show. No farm village has the last one: tried after
+# all others it costs time only where nothing fits (below 0.1 s).
+WAR_SCENERY = "war"
+SCENERIES = ("default", "pixel", "haunted", "workshop", "winter_night", WAR_SCENERY)
 FRAME_SIZE = Size(1200, 750)
 # What reading a missing, cut or foreign asset file raises.
 ASSET_ERRORS = (OSError, KeyError, ValueError, EOFError, BadZipFile)
