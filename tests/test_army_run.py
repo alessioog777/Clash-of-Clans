@@ -4,6 +4,7 @@ import logging
 import shutil
 import tomllib
 from dataclasses import replace
+from types import SimpleNamespace
 
 import army_rig as rig
 import pytest
@@ -13,6 +14,7 @@ from fakes import png_bytes
 from cocbot import cli
 from cocbot.army_config import ArmyConfig, load_army_config, parse_army
 from cocbot.army_flow import ArmyResult, ArmyStatus
+from cocbot.army_heroes import HeroOutcome
 from cocbot.army_run import (
     STATE_FILE,
     ArmyRoutine,
@@ -130,6 +132,60 @@ def test_the_routine_waits_away_from_the_village(tmp_path):
     assert army.not_now(state_tick) == "collected"
 
 
+def test_a_hero_sent_to_be_upgraded_is_replaced_at_once(tmp_path):
+    ok = ArmyResult(ArmyStatus.SELECTED, recipe=FIRE, home=True)
+    army, calls = routine(tmp_path, [ok, ok])
+    bought = 0
+    army.hero_buys = lambda: bought
+    army.handle(tick(10.0))
+    bought = 1
+    army.handle(tick(20.0))
+    assert len(calls) == 2
+    assert army.not_now(tick(30.0)) == "interval"
+
+
+def test_a_failed_look_after_a_hero_upgrade_is_repeated_later(tmp_path):
+    ok = ArmyResult(ArmyStatus.SELECTED, recipe=FIRE, home=True)
+    army, calls = routine(tmp_path, [ok, ArmyResult(ArmyStatus.ABORTED, reason="popup"), ok])
+    bought = 0
+    army.hero_buys = lambda: bought
+    army.handle(tick(10.0))
+    bought = 1
+    army.handle(tick(20.0))
+    assert army.not_now(tick(30.0)) == "hero_retry"
+    army.handle(tick(620.0))
+    assert len(calls) == 3 and army.stopped is None
+    assert army.not_now(tick(630.0)) == "interval"
+
+
+def test_a_swap_that_failed_is_tried_again_but_not_for_ever(tmp_path):
+    ok = ArmyResult(ArmyStatus.SELECTED, recipe=FIRE, home=True)
+    empty = replace(ok, heroes=HeroOutcome.FAILED)
+    army, calls = routine(tmp_path, [ok, *[empty] * 3])
+    bought = 0
+    army.hero_buys = lambda: bought
+    army.handle(tick(10.0))
+    bought = 1
+    for now in (20.0, 620.0, 1220.0):
+        army.handle(tick(now))
+        army.handle(tick(now + 10.0))
+    assert len(calls) == 4 and army.stopped is None
+    assert army.not_now(tick(1900.0)) == "interval"
+
+
+def test_an_older_failure_does_not_delay_the_look_after_a_hero_upgrade(tmp_path):
+    bad = ArmyResult(ArmyStatus.ABORTED, reason="popup")
+    army, calls = routine(tmp_path, [bad, bad, bad, bad])
+    bought = 0
+    army.hero_buys = lambda: bought
+    army.handle(tick(10.0))
+    bought = 1
+    for now in (20.0, 620.0, 1220.0):
+        army.handle(tick(now))
+    assert len(calls) == 4
+    assert army.stopped is None and army.failures == 1
+
+
 def test_danger_stops_the_routine(tmp_path):
     bad = ArmyResult(ArmyStatus.ABORTED, reason="after Use ...", danger=True)
     army, calls = routine(tmp_path, [bad])
@@ -185,6 +241,25 @@ def test_the_parser_knows_the_command():
     assert parser.parse_args(["run", "--army"]).army
     with pytest.raises(SystemExit):
         parser.parse_args(["army"])
+
+
+def test_the_run_tells_the_army_of_hero_upgrades(project_config, monkeypatch):
+    class Built(Exception):
+        pass
+
+    def stop(*args, **kwargs):
+        raise Built
+
+    army = ArmyRoutine(CFG, 3.0, lambda device: None, project_config.root / STATE_FILE)
+    menu = SimpleNamespace(hero_buys=lambda: 7)
+    monkeypatch.setattr(cli, "_build_classifier", lambda config: rig.classifier())
+    monkeypatch.setattr(cli, "make_army_routine", lambda *a, **k: army)
+    monkeypatch.setattr(cli, "make_upgrader", lambda *a, **k: SimpleNamespace(menu=menu))
+    monkeypatch.setattr(cli, "research_village_wrap", stop)
+    args = cli.build_parser().parse_args(["run", "--army", "--upgrade"])
+    with pytest.raises(Built):
+        cli._cmd_run(args, project_config, None, None, None)
+    assert army.hero_buys() == 7
 
 
 @pytest.fixture
