@@ -1,5 +1,6 @@
 """The army of the night battles: the battle machine, four night witches and a boxer giant,
 with a night witch as the reinforcement of the second stage (23.12.2026: 200 % twice).
+A sixth army camp (``night.army_camps``) holds a second giant.
 
 Read in the window "Choose Army", which shows the reinforcement too. A card that does not
 fit is taken out by its red minus and the wanted troop is put in from the row below; every
@@ -32,8 +33,7 @@ WITCH, GIANT = "witch", "giant"
 TROOPS = (WITCH, GIANT)
 OTHER = "other"
 EMPTY = None
-WANTED = {WITCH: 4, GIANT: 1}
-MAX_EDITS = 12
+WITCHES = 4
 # The portraits score 0.97 and more on their own card, 0.48 at most on another.
 CARD_SCORE = 0.85
 # In the row below they are grey while the army is full: 0.90 (witch), 0.78 (giant); any
@@ -43,17 +43,23 @@ EMPTY_STD = 25.0
 HERO_PORTRAIT = Region(158, 238, 64, 74)
 
 
+def wanted(camps: int) -> dict[str, int]:
+    """The troops that start, one to each army camp."""
+    return {WITCH: WITCHES, GIANT: camps - WITCHES}
+
+
 @dataclass(frozen=True)
 class ArmySeen:
     hero: bool
-    # Per card a name of ``TROOPS``, "other" or None (nothing in it).
+    # Per army camp a name of ``TROOPS``, "other" or None (nothing in it).
     start: tuple[str | None, ...]
     reserve: str | None
 
     @property
     def fits(self) -> bool:
-        counts = {name: self.start.count(name) for name in WANTED}
-        return self.hero and counts == WANTED and self.reserve == WITCH
+        want = wanted(len(self.start))
+        counts = {name: self.start.count(name) for name in want}
+        return self.hero and counts == want and self.reserve == WITCH
 
 
 def _score(area: Frame, image: Frame) -> float:
@@ -69,14 +75,14 @@ def _troop(frame: Frame, at: Point) -> str | None:
     return best if scores[best] >= CARD_SCORE else OTHER
 
 
-def read_army(frame: Frame) -> ArmySeen | None:
-    """The cards of "Choose Army"; None when that window is not open."""
+def read_army(frame: Frame, camps: int) -> ArmySeen | None:
+    """The cards of "Choose Army", of the starting ones the first ``camps``; None when that
+    window is not open."""
     if army_window(require(frame)) is None:
         return None
     hero = _score(HERO_PORTRAIT.crop(frame), template("troop_hero").image) >= CARD_SCORE
-    return ArmySeen(
-        hero, tuple(_troop(frame, at) for at in ARMY_CARDS), _troop(frame, ARMY_RESERVE)
-    )
+    start = tuple(_troop(frame, at) for at in ARMY_CARDS[:camps])
+    return ArmySeen(hero, start, _troop(frame, ARMY_RESERVE))
 
 
 def pool_card(frame: Frame, name: str) -> Point | None:
@@ -108,11 +114,12 @@ class Edit:
 
 
 def next_edit(army: ArmySeen) -> Edit | None:
-    """What brings the army closer to the wanted one; None when nothing is left to do.
+    """What brings the army closer to the wanted one; None when nothing is left to do (or a
+    card is free and no troop is wanted for it).
     The starting cards first: a troop goes into the first free card."""
-    left = dict(WANTED)
+    left = wanted(len(army.start))
     free = False
-    for at, name in zip(ARMY_CARDS, army.start, strict=True):
+    for at, name in zip(ARMY_CARDS[: len(army.start)], army.start, strict=True):
         if name is EMPTY:
             free = True
         elif left.get(name, 0) > 0:
@@ -120,7 +127,8 @@ def next_edit(army: ArmySeen) -> Edit | None:
         else:
             return Edit(at=at)
     if free:
-        return Edit(next(name for name in (GIANT, WITCH) if left[name] > 0))
+        missing = next((name for name in (GIANT, WITCH) if left[name] > 0), None)
+        return None if missing is None else Edit(missing)
     if army.reserve is EMPTY:
         return Edit(WITCH)
     return None if army.reserve == WITCH else Edit(at=ARMY_RESERVE)
@@ -149,7 +157,7 @@ class NightArmy:
         seen: list[ArmySeen | None] = []
 
         def same(frame: Frame) -> bool:
-            seen.append(read_army(frame))
+            seen.append(read_army(frame, self.hand.config.army_camps))
             return seen[-1] is not None and seen[-1] == seen[-2 if len(seen) > 1 else -1]
 
         return seen[-1] if self.hand.wait(same, 4.0)[1] else None
@@ -157,7 +165,8 @@ class NightArmy:
     def _edit(self) -> str:
         hand = self.hand
         army = self._read()
-        for _ in range(MAX_EDITS):
+        # Every card, the reinforcement too, out and in again.
+        for _ in range(2 * (hand.config.army_camps + 1)):
             if army is None:
                 return "the army could not be read"
             if army.fits:

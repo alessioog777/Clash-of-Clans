@@ -5,7 +5,7 @@ no dark elixir and a price that is red when it cannot be paid. Unsure is always 
 with a field that was not read is never bought.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 
 import cv2
@@ -28,8 +28,10 @@ from cocbot.upgrade_menu_layout import (
     NAME_ANCHOR,
     PRICE_AREA,
     ROW_HEIGHT,
+    SHEEN_SHARE,
+    SHEEN_X,
 )
-from cocbot.upgrade_menu_rows import RowBox, row_boxes
+from cocbot.upgrade_menu_rows import RowBox, _dark_share, row_boxes
 from cocbot.upgrade_menu_vision import _at, _blue_share, _clock, _green_pixels
 from cocbot.upgrade_vision import template as menu_template
 from cocbot.vision import match_in_region
@@ -44,6 +46,8 @@ RED = (120, 120, 255)
 HALL_HEIGHT = (78, 95)
 HALL_DOWN = 14
 HALL_ANCHOR = 907
+# The dark rows between the box of a section header and the row below it: 1 (all pictures).
+HEADER_GAP = 3
 MAX_PRICE = 20_000_000
 
 BUTTON = Region(498, 578, 216, 78)
@@ -127,8 +131,7 @@ def paid_with(pixels: np.ndarray) -> Paid | None:
 
 
 def _odd_row(frame: Frame, box: RowBox, reason: str) -> NightRow:
-    """A row that is not read. A blue one is "New" all the same: right under a busy row the
-    header "Suggested upgrades" and the blue row below it read as one box."""
+    """A row that is not read. A blue one is "New" all the same."""
     body = _at(box.bottom + 1 - ROW_HEIGHT[0], BLUE_BODY)
     new = body.y >= box.top and _blue_share(frame, body) >= BLUE_MIN_SHARE
     return NightRow(box.top, None, new=new, reason=reason)
@@ -179,9 +182,30 @@ def read_row(frame: Frame, box: RowBox) -> NightRow | None:
     )
 
 
+def _below_headers(frame: Frame, boxes: list[RowBox]) -> list[RowBox]:
+    """``boxes`` with a row that was read together with the header above it on its own again.
+    With one job running the glow of the first row's icon lights the left end of the border
+    between them (23.12.2026, "Army Camp"). Cut only where the rest of that border is dark
+    and exactly a row is left."""
+    dark = _dark_share(frame, SHEEN_X) >= SHEEN_SHARE
+    ends = [box.bottom for box in boxes if box.header]
+    out = []
+    for box in boxes:
+        for end in ends:
+            if box.header or box.partial or not box.top <= end < box.bottom:
+                continue
+            border = [y for y in range(end + 1, end + 1 + HEADER_GAP) if dark[y]]
+            if border and ROW_HEIGHT[0] <= box.bottom - border[-1] <= ROW_HEIGHT[1]:
+                box = replace(box, top=border[-1] + 1)
+                break
+        out.append(box)
+    return out
+
+
 def read_night_page(frame: Frame) -> list[NightRow]:
     """The whole rows of the open panel, top to bottom."""
-    rows = (read_row(frame, box) for box in row_boxes(require(frame)))
+    boxes = _below_headers(frame, row_boxes(require(frame)))
+    rows = (read_row(frame, box) for box in boxes)
     return [row for row in rows if row is not None]
 
 

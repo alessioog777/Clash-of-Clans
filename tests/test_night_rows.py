@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 from frames import data
 
+from cocbot.geometry import Point
 from cocbot.night_names import NAMES, UNSEEN, dialog_name, mask
 from cocbot.night_rows import (
     NightDialog,
@@ -136,8 +137,25 @@ def test_no_name_is_read_from_another_window():
     assert dialog_name(night("cart.png")) is None
 
 
-def test_a_new_row_read_as_one_box_with_the_header_is_still_new():
-    odd = [row for row in read_night_page(night("menu_busy.png")) if not (row.name or row.busy)]
+def test_the_row_right_below_the_header_with_exactly_one_job_running():
+    """Both read as one box: the glow of the icon lights the border between them."""
+    frame = night("menu_busy.png").copy()
+    page = read_night_page(frame)
+    assert all(row.name or row.busy for row in page)
+    assert (page[1].name, page[1].new, page[1].tap) == ("army_camp", True, Point(925, 162))
+    assert (page[1].price, page[1].affordable, page[1].resource) == (3000000, False, ELIXIR)
+    # Drawn: the price once it can be paid.
+    price = frame[161:186, 1040:1168]
+    red = (price[:, :, 2] > 100) & (price[:, :, 2] > price[:, :, 1] * 1.6)
+    price[red] = price[red][:, 2:3]
+    row = read_night_page(frame)[1]
+    assert (row.name, row.price, row.affordable) == ("army_camp", 3000000, True)
+
+
+def test_a_header_and_a_row_without_a_border_between_them_stay_one_unread_box():
+    frame = night("menu_busy.png").copy()
+    frame[133, 880:1000] = 200
+    odd = [row for row in read_night_page(frame) if not (row.name or row.busy)]
     assert [(row.new, row.price) for row in odd] == [(True, None)]
 
 

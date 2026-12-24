@@ -17,6 +17,8 @@ def test_the_committed_table_is_off_dry_and_equal_to_the_defaults_in_code():
     cfg = parse_night(TABLE)
     assert (cfg.enabled, cfg.dry_run) == (False, True)
     assert cfg == NightConfig()
+    assert cfg.army_camps == 5
+    assert parse_night({**TABLE, "army_camps": 6}).army_camps == 6
 
 
 def test_an_override_is_merged_and_left_alone_by_load_config(tmp_path):
@@ -32,6 +34,8 @@ def test_an_override_is_merged_and_left_alone_by_load_config(tmp_path):
     [
         ("enabled", 1),
         ("interval_s", 299),
+        ("army_camps", 4),
+        ("army_camps", 7),
         ("max_battles_per_trip", 7),
         ("max_battles_per_day", 21),
         ("hero_hold_s", -1),
