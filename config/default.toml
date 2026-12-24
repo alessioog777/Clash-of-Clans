@@ -477,6 +477,10 @@ speed_up = true
 # others: something is left for the second half of the base. As soon as a squad has fallen
 # they come at once. 0 = all together. 0 to 60.
 ability_spread_s = 0
+# The hero's ability is held back so many seconds after he was placed and after each load
+# (it grows for about 39 s; the game fires it by itself when he is about to fall). Counted
+# in game time, so four times as fast at "4x". 0 = whenever it is loaded. 0 to 45.
+hero_hold_s = 0
 # What the storages there hold: a kind whose storage is full is left. 0 = always collect.
 gold_capacity = 0
 # The same for elixir.

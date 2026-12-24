@@ -17,6 +17,8 @@ INTERVAL_S = (300, 7 * 86400)
 MAX_BATTLES_PER_TRIP = 6
 MAX_BATTLES_PER_DAY = 20
 MAX_AMOUNT = 100_000_000
+# The hero's ability is fully charged after 39 s: a longer wait only wastes time.
+MAX_HERO_HOLD_S = 45
 
 # Names of the panel's rows, whole as the game writes them (``night_names``).
 UPGRADE_NAMES = (
@@ -74,6 +76,7 @@ class NightConfig:
     until_star_bonus: bool = True
     speed_up: bool = True
     ability_spread_s: float = 0.0
+    hero_hold_s: float = 0.0
     gold_capacity: int = 0
     elixir_capacity: int = 0
     full_fraction: float = 0.98
@@ -119,6 +122,7 @@ def parse_night(raw: Mapping[str, object]) -> NightConfig:
         until_star_bonus=section.boolean("until_star_bonus"),
         speed_up=section.boolean("speed_up"),
         ability_spread_s=section.number("ability_spread_s", 0, 60),
+        hero_hold_s=section.number("hero_hold_s", 0, MAX_HERO_HOLD_S),
         gold_capacity=section.integer("gold_capacity", 0, MAX_AMOUNT),
         elixir_capacity=section.integer("elixir_capacity", 0, MAX_AMOUNT),
         full_fraction=section.number("full_fraction", 0.5, 1),
