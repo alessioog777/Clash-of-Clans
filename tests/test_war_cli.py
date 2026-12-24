@@ -1,12 +1,15 @@
 from contextlib import nullcontext
 
 import cv2
+import enemy_frames as ef
 import pytest
 from frames import shipped_classifier
 from war_game import WarGame, map_frame, results_frame, village
 
 from cocbot import cli, war_cli
 from cocbot.config import load_config
+from cocbot.enemy_map import EnemyMap
+from cocbot.war_base import WarBase, WarBuilding
 
 
 def parse(*argv):
@@ -29,7 +32,12 @@ def call(monkeypatch, game, *argv):
 
 
 def test_it_needs_exactly_one_option():
-    for argv in ((), ("--look", "--dry-run"), ("--attack",)):
+    for argv in (
+        (),
+        ("--look", "--dry-run"),
+        ("--read", "a.png", "--base", "a.png"),
+        ("--attack",),
+    ):
         with pytest.raises(SystemExit):
             parse(*argv)
 
@@ -73,3 +81,29 @@ def test_read_describes_saved_frames(tmp_path, capsys):
     assert "phase=preparation part=spectator" in out and "1:? 2:? 3:? 4:? 5:?" in out
     assert "war screen: results" in out
     assert "war screen: none\nwar button: shown" in out
+
+
+def test_base_judges_saved_scout_pictures_without_a_device(tmp_path, capsys):
+    paths = []
+    for name in ("w04", "v12"):
+        paths.append(str(tmp_path / f"{name}.png"))
+        cv2.imwrite(paths[-1], ef.scenery_frame(name))
+    assert cli.main(["war", "--base", *paths]) == 0
+    first, second = capsys.readouterr().out.split("== v12.png")
+    # Only the edge of the map is drawn: a war base of which nothing is known.
+    assert "war base: town hall unknown" in first and "air defenses: unknown" in first
+    assert "chance: unknown - Rathaus nicht erkannt" in first
+    assert "war base: none" in second and "chance: unknown" in second
+
+
+def test_a_base_is_printed_as_found_of_expected_or_unknown():
+    seen = tuple(WarBuilding("air_defense", 5.5 + 5 * n, 5.5, 0.9) for n in range(3))
+    lines = war_cli.describe_base(WarBase(EnemyMap(1, 600, 29), seen, 14, 14.0, 0))
+    assert lines == [
+        "war base: town hall 14",
+        "  air defenses: found 3 of 4 expected",
+        "  infernos: unknown",
+        "  air sweepers: unknown",
+        "  clan castle: unknown",
+        "  chance: unknown - Rathaus 14, aber nur 3 von 4 Luftabwehren erkannt",
+    ]

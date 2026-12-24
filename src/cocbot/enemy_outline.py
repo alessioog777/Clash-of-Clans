@@ -47,8 +47,8 @@ LINE_SHARE = 0.5
 _LINE_SEEN = 0.25
 _NO_LINE_SEEN = 0.5
 # The grass of the one is so yellow that free ground reads as refused, the floor of the other
-# is blue: nothing is read there.
-_OTHER_GROUND = frozenset({"workshop", "winter_night"})
+# is blue, and the free grass of a war base has 1.07: nothing is read there.
+_OTHER_GROUND = frozenset({"workshop", "winter_night", "war"})
 # The countdown, beside the areas of ``battle_layout``.
 _CLOCK = Region(480, 0, 240, 75)
 

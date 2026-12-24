@@ -26,7 +26,8 @@ def sceneries():
 
 
 def labelled(village: str) -> EnemyMap:
-    labels = json.loads((ENEMY_DATA / "labels.json").read_text(encoding="utf-8"))
+    name = "war_labels.json" if village.startswith("w") else "labels.json"
+    labels = json.loads((ENEMY_DATA / name).read_text(encoding="utf-8"))
     return EnemyMap(*next(e["map"] for e in labels if e["village"] == village))
 
 
@@ -64,6 +65,9 @@ OTHERS = [
     ("v78", "haunted"),
     ("v81", "workshop"),
     ("v82", "winter_night"),
+    # Two other bases of the war than the one its points come from; no plain picture fitted w09.
+    ("w04", "war"),
+    ("w09", "war"),
 ]
 
 

@@ -18,6 +18,7 @@ import json
 import sys
 import time
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -39,11 +40,14 @@ from cocbot.enemy_buildings import (
 from cocbot.enemy_map import (
     ENEMY_DIR,
     SCENERIES,
+    WAR_SCENERY,
     EnemyMap,
+    Scenery,
     load_sceneries,
     measure_enemy_map,
     scenery_points,
 )
+from cocbot.geometry import Region
 
 ROOT = Path(__file__).resolve().parents[1]
 LABELS = ROOT / "tests" / "data" / "enemy" / "labels.json"
@@ -56,7 +60,15 @@ SCENERY_VILLAGES = {
     "pixel": "v79",
     "workshop": "v81",
     "winter_night": "v82",
+    WAR_SCENERY: "w03",
 }
+# The lava of the war scenery moves: only points found again at their place in so many other
+# pictures are kept.
+CONFIRMATIONS = 2
+_CONFIRMED_PX = 2.5
+_RATIO = 0.75
+# The chat button of the war screens. Its points alone made nine war maps and menus a village.
+CHAT_BUTTON = Region(10, 322, 102, 103)
 # A look counts from this score on, and only this far above its best wrong score.
 FLOOR = 0.65
 MARGIN = 0.08
@@ -100,13 +112,40 @@ def load_villages(labels: Path, captures: Path) -> list[Village]:
     return villages
 
 
-def write_sceneries(villages: list[Village]) -> None:
+def confirmed(source: Scenery, others: Sequence[tuple[np.ndarray, EnemyMap]]) -> Scenery:
+    """Only the points of ``source`` that enough of the ``others`` (frame, map) show at the
+    same place of the scenery, and none on the chat button."""
+    votes = np.zeros(len(source.points), int)
+    own = source.map
+    for frame, other in others:
+        seen = scenery_points(frame)
+        if seen is None:
+            continue
+        points, descriptors = seen
+        pairs = cv2.BFMatcher(cv2.NORM_HAMMING).knnMatch(source.descriptors, descriptors, k=2)
+        good = [p[0] for p in pairs if len(p) == 2 and p[0].distance < _RATIO * p[1].distance]
+        here = np.array([m.queryIdx for m in good], int)
+        moved = (source.points[here] - (own.top_x, own.top_y)) * (other.scale / own.scale)
+        off = moved + (other.top_x, other.top_y) - points[[m.trainIdx for m in good]]
+        votes[here[np.linalg.norm(off, axis=1) < _CONFIRMED_PX]] += 1
+    x, y = source.points.T
+    chat = (CHAT_BUTTON.x <= x) & (x <= CHAT_BUTTON.x + CHAT_BUTTON.w)
+    chat &= (CHAT_BUTTON.y <= y) & (y <= CHAT_BUTTON.y + CHAT_BUTTON.h)
+    keep = (votes >= CONFIRMATIONS) & ~chat
+    return Scenery(source.name, own, source.points[keep], source.descriptors[keep])
+
+
+def write_sceneries(villages: list[Village], names: Sequence[str]) -> None:
     ENEMY_DIR.mkdir(parents=True, exist_ok=True)
-    for name in SCENERIES:
+    for name in names:
         source = next(v for v in villages if v.name == SCENERY_VILLAGES[name])
         # The oldest file keeps the points it was measured with.
         without = None if name == "default" else source.map
         points, descriptors = scenery_points(source.frame, without)
+        if name == WAR_SCENERY:
+            others = [(v.frame, v.map) for v in villages if v is not source]
+            kept = confirmed(Scenery(name, source.map, points, descriptors), others)
+            points, descriptors = kept.points, kept.descriptors
         known = np.array([source.map.scale, source.map.top_x, source.map.top_y])
         path = ENEMY_DIR / f"scenery_{name}.npz"
         np.savez_compressed(path, points=points, descriptors=descriptors, map=known)
@@ -233,7 +272,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     villages = load_villages(args.labels, args.captures)
     if args.write:
-        write_sceneries(villages)
+        # That of the war comes from other pictures: scripts/build_war_looks.py.
+        write_sceneries(villages, [name for name in SCENERIES if name != WAR_SCENERY])
     sceneries = load_sceneries()
     measured: dict[str, EnemyMap] = {}
     for village in villages:

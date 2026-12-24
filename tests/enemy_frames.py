@@ -4,7 +4,9 @@
 of its picture in the middle, ``<village>_none_<n>.png`` something that is no building the
 bot looks for (mortar, laboratory, cannon, builder's hut, walls, grass), ``scenery_*.png``
 the edge of the map at x 900 to 1199, y 140 to 509 (``other``: another scenery; v11 and v78
-to v82 with the field and its rim painted over). None of them shows a name.
+to v82 with the field and its rim painted over). ``w<nn>_*`` and ``scenery_w*`` are the same
+from bases of a clan war (war_labels.json); badge and name of the clan are painted over. None
+of them shows a name.
 """
 
 from functools import cache

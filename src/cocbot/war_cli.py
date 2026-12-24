@@ -2,7 +2,8 @@
 
 ``--look`` opens the war from the village, reads both maps, goes back to the village and
 prints the finding. ``--dry-run`` says what is on the screen and logs the first tap instead
-of sending it. ``--read IMAGE ...`` reads saved frames (no device, no lock).
+of sending it. ``--read IMAGE ...`` reads saved frames (no device, no lock), ``--base IMAGE
+...`` saved scout pictures of enemy bases: what stands there and how an attack may go.
 
 The attack is missing because the screens of the battle day were never seen: neither the
 header of the maps nor the attack button of an enemy base. They have to be captured first.
@@ -20,6 +21,8 @@ from cocbot.geometry import Frame
 from cocbot.items_cli import dump_saver
 from cocbot.screencap import decode_frame
 from cocbot.vision import ScreenClassifier
+from cocbot.war_base import AIR_DEFENSE, CLAN_CASTLE, INFERNO, SWEEPER, WarBase, load_war_reader
+from cocbot.war_estimate import estimate
 from cocbot.war_hand import STOPS, WarResult, make_war_hand
 from cocbot.war_look import WarLook, WarScreen, war_button, war_look
 
@@ -44,6 +47,13 @@ def add_war_parser(commands: argparse._SubParsersAction) -> None:
         type=Path,
         metavar="IMAGE",
         help="print what the reader sees on saved frames; sends nothing",
+    )
+    how.add_argument(
+        "--base",
+        nargs="+",
+        type=Path,
+        metavar="IMAGE",
+        help="judge enemy bases on saved, zoomed out scout pictures; sends nothing",
     )
 
 
@@ -79,7 +89,32 @@ def summary(result: WarResult) -> list[str]:
     return lines
 
 
-def read_files(paths: Sequence[Path], config: Config) -> list[str]:
+_COUNTED = {
+    AIR_DEFENSE: "air defenses",
+    INFERNO: "infernos",
+    SWEEPER: "air sweepers",
+    CLAN_CASTLE: "clan castle",
+}
+
+
+def describe_base(base: WarBase | None) -> list[str]:
+    """Never "none": what was not found may stand there with a look nobody has stored."""
+    said = estimate(base)
+    lines = ["war base: none"]
+    if base is not None:
+        lines = [f"war base: town hall {base.town_hall or 'unknown'}"]
+        for kind, name in _COUNTED.items():
+            found, expected = base.found(kind), base.expected(kind)
+            of = "" if expected is None else f" of {expected} expected"
+            lines.append(f"  {name}: {'unknown' if found is None else f'found {found}{of}'}")
+    return [*lines, f"  chance: {said.chance.value} - {said.reason}"]
+
+
+def read_files(
+    paths: Sequence[Path],
+    config: Config,
+    describe_one: Callable[[Frame], list[str]] = describe_frame,
+) -> list[str]:
     lines = []
     for path in paths:
         try:
@@ -87,7 +122,7 @@ def read_files(paths: Sequence[Path], config: Config) -> list[str]:
         except OSError as exc:
             raise InputError(f"cannot read image {path}: {exc}") from exc
         frame = decode_frame(raw, config.size, reject_blank=False)
-        lines += [f"== {path.name}", *describe_frame(frame)]
+        lines += [f"== {path.name}", *describe_one(frame)]
     return lines
 
 
@@ -102,6 +137,11 @@ def cmd_war(
 ) -> int:
     if args.read:
         print("\n".join(read_files(args.read, config)))
+        return 0
+    if args.base:
+        reader = load_war_reader()
+        lines = read_files(args.base, config, lambda frame: describe_base(reader.read(frame)))
+        print("\n".join(lines))
         return 0
     with locked("looking at the clan war"):
         device = connect()

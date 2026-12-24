@@ -694,6 +694,19 @@ reads saved frames. It never taps "Start War!", "War Results", the chat or a bas
 never seen. Such a day is reported as `phase=unknown`, and its frame is kept in
 `captures/unknown` so that the attack can be built from it.
 
+`cocbot war --base IMAGE...` judges enemy bases on saved scout pictures (zoomed out as far as
+it goes) and sends nothing: the town hall, how many air defenses, infernos, air sweepers and
+clan castles were found of those expected, and a chance for the bot's dragons (`good`,
+`middle`, `poor` or `unknown`) with a German reason. The rules (`war_estimate.py`) are
+judgement, no war attack was ever measured: town hall 15 and higher is not recommended, and
+without a town hall or with an air defense missing it says `unknown`. `unknown` never means
+that a building is not there. Known are town halls 10 to 12 (looks of farm villages, not yet
+seen in a war) and 14, 17 and 18, whose levels were read by eye, all in one war of ten bases;
+13, 15 and 16 and any other war scenery are `unknown`. It is a hint: the bot never picks a
+target. `python scripts/build_war_looks.py --captures DIR --write` stores further bases that
+were added to `tests/data/enemy/war_labels.json`; the pictures stay out of the repository,
+they show names.
+
 ## Setup
 
 Requirements: Windows, Python 3.12+ and either Google Play Games on PC (window backend) or
@@ -749,7 +762,7 @@ cocbot research [--dry-run] [--read IMAGE...]  # one lab research call (see conf
 cocbot obstacles [--dry-run] [--limit N] [--read IMAGE...]  # remove bushes and mushrooms by [obstacles]
 cocbot rewards [--dry-run | --look | --read IMAGE...]  # loot cart, pass, achievements by [rewards]
 cocbot night [--look | --dry-run | --collect | --upgrade | --attack N | --read IMAGE...]  # one trip to the night village by [night]
-cocbot war (--look | --dry-run | --read IMAGE...)  # look at the clan war; never attacks
+cocbot war (--look | --dry-run | --read IMAGE... | --base IMAGE...)  # look at the clan war, judge bases; never attacks
 python -m cocbot.enemy_cli IMAGE...        # buildings of an enemy village on saved PNGs, by tile
 cocbot capture --interval S --count N [--label L] [--out DIR]   # save N frames, S seconds apart
 ```
