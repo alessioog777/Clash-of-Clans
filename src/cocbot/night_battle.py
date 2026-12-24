@@ -3,8 +3,8 @@
 Each of the two stages: every troop in the hand goes down at the lower left outside the
 base, the giant and the hero first. A card that stays in the hand is tried again: further out
 in the first stage (``night_ground``), at another place in the second (``night_second``),
-where a refused place is not tried twice. After that the squads' abilities once, the hero's
-whenever it is loaded, and the speed button.
+where a refused place is not tried twice. After that the squads' abilities once
+(half of them later: ``ability_spread_s``), the hero's whenever it is loaded, and the speed button.
 
 The speed button "1x" is pressed only once ALL troops of the stage were seen on the field
 on two frames in a row (the owner's rule), and never when it says anything but "1x".
@@ -326,11 +326,14 @@ class NightBattle:
 
     def _abilities(self, cards: Cards, now: float) -> None:
         stage = self._stage
+        late = self._late(cards)
         for slot, state in cards.items():
             if state is not CardState.PLACED:
                 continue
             taps, last = stage.abilities.get(slot, (0, now - ABILITY_EVERY_S))
             wait = HERO_AFTER_S if slot == HERO else ABILITY_AFTER_S
+            if slot in late:
+                wait += self.hand.config.ability_spread_s
             if now - stage.placed_at < wait or now - last < ABILITY_EVERY_S:
                 continue
             if slot != HERO and taps >= MAX_ABILITY_TAPS:
@@ -344,6 +347,15 @@ class NightBattle:
                 return
             self.hand.tapper.tap("card", card_point(slot))
             stage.abilities[slot] = taps + 1, now
+
+    @staticmethod
+    def _late(cards: Cards) -> set[int]:
+        """The squads whose abilities wait for the second half of the base: the later half
+        of them, until the first squad has fallen (a dead squad has no ability any more)."""
+        squads = [s for s, state in cards.items() if s != HERO and state is not CardState.EMPTY]
+        if any(cards[slot] is CardState.DEAD for slot in squads):
+            return set()
+        return set(squads[(len(squads) + 1) // 2 :])
 
     # -- the end -----------------------------------------------------------------------
     def _home(self) -> BattleOutcome:
