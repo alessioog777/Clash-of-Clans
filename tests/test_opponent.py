@@ -62,6 +62,28 @@ def test_a_good_village_is_taken_at_once_and_a_middle_one_only_later():
     assert answers(USE, MIDDLE, MIDDLE, MIDDLE) == [False, False, True]
 
 
+@pytest.mark.parametrize(
+    ("avoid", "unloaded", "taken"),
+    [(False, False, True), (True, False, False), (True, True, True), (True, None, True)],
+)
+def test_a_loaded_eagle_makes_a_good_village_a_middle_one(logs, avoid, unloaded, taken):
+    found = Judgement(GOOD, unloaded, True, 0)
+    cfg = replace(USE, avoid_loaded_eagle=avoid)
+    decide = Choice(cfg, MIN_LOOT, lambda: frames.texture(), lambda _frame: found)
+    assert decide(RICH) is taken
+    assert f"strength={'good' if taken else 'middle'}" in logs.text
+    # Still attacked when no other village can follow, and after good_first villages.
+    assert decide.last_resort(RICH) is True
+    assert decide(RICH) is taken and decide(RICH) is True
+
+
+def test_a_loaded_eagle_never_lifts_a_bad_village():
+    found = Judgement(BAD, False, False, 0)
+    cfg = replace(USE, avoid_loaded_eagle=True)
+    decide = Choice(cfg, MIN_LOOT, lambda: frames.texture(), lambda _frame: found)
+    assert [decide(RICH) for _ in range(4)] == [False] * 4 and not decide.last_resort(RICH)
+
+
 def test_a_bad_village_is_not_even_the_last_resort_but_a_middle_one_is():
     # Live 23.12.: the only bad one that was attacked gave two stars.
     decide = choice(USE, MIDDLE, BAD, None)
@@ -236,9 +258,12 @@ class Section(dict):
     def integer(self, key, _low, _high):
         return self[key]
 
+    def boolean(self, key):
+        return self[key]
+
 
 def test_an_unknown_mode_is_refused():
-    values = {"good_first": 1, "rich_loot": 0}
-    assert parse_opponent(Section(mode="use", **values)) == OpponentConfig("use", 1, 0)
+    values = {"good_first": 1, "rich_loot": 0, "avoid_loaded_eagle": True}
+    assert parse_opponent(Section(mode="use", **values)) == OpponentConfig("use", 1, 0, True)
     with pytest.raises(ConfigError, match="opponent.mode"):
         parse_opponent(Section(mode="maybe", **values))

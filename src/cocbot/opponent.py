@@ -4,7 +4,8 @@
 loot is skipped without a closer look. The others are zoomed out and judged
 (``enemy_strength``):
 
-* a GOOD one is attacked;
+* a GOOD one is attacked; with ``avoid_loaded_eagle`` one whose eagle artillery is loaded
+  counts as MIDDLE (23./24.12.: 7 of 10 gave three stars, all 18 with an unloaded one did);
 * a MIDDLE one only when ``good_first`` villages were seen without a good one, or at once
   when it offers ``rich_loot``;
 * a MIDDLE one before that only when the search cannot go on (``last_resort``: no "next" is
@@ -96,6 +97,9 @@ class Choice:
         found = None if frame is None else self._judge(frame)
         strength = Strength.MIDDLE if found is None else found.strength
         self._bad = strength is Strength.BAD
+        loaded = found is not None and found.eagle_unloaded is False
+        if strength is Strength.GOOD and loaded and self._cfg.avoid_loaded_eagle:
+            strength = Strength.MIDDLE
         fits = self._fits(strength, loot)
         log.info(
             format_event(

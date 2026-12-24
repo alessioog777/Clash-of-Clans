@@ -14,6 +14,8 @@ class OpponentConfig:
     good_first: int
     # Gold plus elixir from which a middle one is attacked at once; 0 = never.
     rich_loot: int
+    # A good village whose eagle artillery is loaded only counts as a middle one.
+    avoid_loaded_eagle: bool = False
 
 
 def parse_opponent(section) -> OpponentConfig:  # section: config._Section
@@ -24,4 +26,5 @@ def parse_opponent(section) -> OpponentConfig:  # section: config._Section
         mode=mode,
         good_first=section.integer("good_first", 0, 61),
         rich_loot=section.integer("rich_loot", 0, 100_000_000),
+        avoid_loaded_eagle=section.boolean("avoid_loaded_eagle"),
     )
