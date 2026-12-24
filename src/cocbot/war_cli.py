@@ -1,0 +1,121 @@
+"""``cocbot war``: look at the clan war. There is no attack.
+
+``--look`` opens the war from the village, reads both maps, goes back to the village and
+prints the finding. ``--dry-run`` says what is on the screen and logs the first tap instead
+of sending it. ``--read IMAGE ...`` reads saved frames (no device, no lock).
+
+The attack is missing because the screens of the battle day were never seen: neither the
+header of the maps nor the attack button of an enemy base. They have to be captured first.
+"""
+
+import argparse
+import contextlib
+import time
+from collections.abc import Callable, Sequence
+from pathlib import Path
+
+from cocbot.config import Config
+from cocbot.errors import InputError
+from cocbot.geometry import Frame
+from cocbot.items_cli import dump_saver
+from cocbot.screencap import decode_frame
+from cocbot.vision import ScreenClassifier
+from cocbot.war_hand import STOPS, WarResult, make_war_hand
+from cocbot.war_look import WarLook, WarScreen, war_button, war_look
+
+
+def add_war_parser(commands: argparse._SubParsersAction) -> None:
+    war = commands.add_parser(
+        "war",
+        help="look at the clan war and go back to the village (never attacks)",
+        description="Reads the clan war: the phase, whether we only watch, the enemy bases and "
+        "their stars. It never attacks and never starts a war.",
+    )
+    how = war.add_mutually_exclusive_group(required=True)
+    how.add_argument(
+        "--look", action="store_true", help="open both war maps, print the finding, go back"
+    )
+    how.add_argument(
+        "--dry-run", action="store_true", help="log the first tap instead of sending it"
+    )
+    how.add_argument(
+        "--read",
+        nargs="+",
+        type=Path,
+        metavar="IMAGE",
+        help="print what the reader sees on saved frames; sends nothing",
+    )
+
+
+def describe(look: WarLook | None) -> list[str]:
+    if look is None:
+        return ["war screen: none"]
+    lines = [f"war screen: {look.screen.value}"]
+    if look.phase is None:
+        return lines
+    part = "spectator" if look.spectator else "not said"
+    lines.append(f"  phase={look.phase.value} part={part}")
+    if look.screen is WarScreen.MAP_ENEMY:
+        seen = " ".join(f"{b.number}:{'?' if b.stars is None else b.stars}" for b in look.bases)
+        lines.append(f"  enemy bases (number:stars): {seen or '-'}")
+    return lines
+
+
+def describe_frame(frame: Frame) -> list[str]:
+    lines = describe(war_look(frame))
+    if war_button(frame) is not None:
+        lines.append("war button: shown")
+    return lines
+
+
+def summary(result: WarResult) -> list[str]:
+    lines = [
+        f"war: {result.status.value} results_window={result.results} "
+        f"inputs={len(result.taps)} ({result.reason or '-'})"
+    ]
+    for look in (result.own, result.enemy):
+        if look is not None:
+            lines += describe(look)
+    return lines
+
+
+def read_files(paths: Sequence[Path], config: Config) -> list[str]:
+    lines = []
+    for path in paths:
+        try:
+            raw = path.read_bytes()
+        except OSError as exc:
+            raise InputError(f"cannot read image {path}: {exc}") from exc
+        frame = decode_frame(raw, config.size, reject_blank=False)
+        lines += [f"== {path.name}", *describe_frame(frame)]
+    return lines
+
+
+def cmd_war(
+    args: argparse.Namespace,
+    config: Config,
+    classifier: ScreenClassifier,
+    connect: Callable[[], object],
+    locked: Callable[[str], contextlib.AbstractContextManager],
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> int:
+    if args.read:
+        print("\n".join(read_files(args.read, config)))
+        return 0
+    with locked("looking at the clan war"):
+        device = connect()
+        if args.dry_run:
+            print("\n".join(describe_frame(device.screenshot())))  # type: ignore[attr-defined]
+        hand = make_war_hand(
+            config,
+            classifier,
+            device,  # type: ignore[arg-type]
+            dry_run=args.dry_run,
+            save=dump_saver(config.capture.dir),
+            sleep=sleep,
+            clock=clock,
+        )
+        result = hand.run()
+    print("\n".join(summary(result)))
+    return 1 if result.status in STOPS else 0

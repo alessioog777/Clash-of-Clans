@@ -63,6 +63,7 @@ from cocbot.upgrade_menu_close import StrayCloser
 from cocbot.upgrade_run import make_upgrader
 from cocbot.village import VillageLayout, format_resources, load_village_layout, read_resources
 from cocbot.vision import TEMPLATES_DIR, ScreenClassifier, load_screens
+from cocbot.war_cli import add_war_parser, cmd_war
 from cocbot.win32 import WindowApi
 from cocbot.window_game import build_window_session
 
@@ -145,6 +146,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_obstacles_parsers(commands)
     add_rewards_parsers(commands)
     add_night_parsers(commands)
+    add_war_parser(commands)
     return parser
 
 
@@ -424,6 +426,7 @@ def _dispatch(
         "obstacles": cmd_obstacles,
         "rewards": cmd_rewards,
         "night": cmd_night,
+        "war": cmd_war,
     }
     if command in routines:
         classifier = _build_classifier(config)
