@@ -35,10 +35,12 @@ _QUERY_S = 20.0
 
 
 class Mode(Enum):
-    """The modes of the panel: menu key, title, and whether attacks are made."""
+    """The modes of the panel: menu key, title, and whether the home village attacks."""
 
     CARE = ("1", "Betreuen", False)
     FARM = ("2", "Farmen", True)
+    # Care at home, and the trips to the night village with their own battles.
+    NIGHT = ("4", "Nachtwelt", False)
 
     def __init__(self, key: str, title: str, attack: bool) -> None:
         self.key = key
@@ -51,6 +53,8 @@ class Mode(Enum):
         is chosen for attacks only (it opens the attack menu), and only when
         ``config/army.toml`` allows it: ``cocbot run --army`` refuses to start otherwise."""
         care = ("--upgrade", "--items", "--research")
+        if self is Mode.NIGHT:
+            return (*care, "--night")
         if not self.attack:
             return care
         return ("--attack", *care, *(("--army",) if army else ()))
@@ -190,6 +194,8 @@ class Runs:
             if not (heard and state.request_done):
                 waiting, waited = request.action, max(0.0, now - request.at)
         mode = Mode.FARM if state.attack else Mode.CARE
+        if state.night:
+            mode = Mode.NIGHT
         return RunView(status, mode, state.dry_run, state.since, state.pid, waiting, heard, waited)
 
     def _last_output(self) -> str:

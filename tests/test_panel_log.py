@@ -179,3 +179,31 @@ def test_the_last_important_events():
         (3, "Angriffe: aus bis zum nächsten Start des Bots", 1),
         (5, "Pause", 1),
     ]
+
+
+def test_the_night_village_in_plain_words():
+    status = Status()
+    doing = []
+    for event in (
+        "night_call number=1",
+        "night_collected kind=gold",
+        'night_upgrade what="star_laboratory 2 for 1000000 gold"',
+        "night_fight number=2 limit=3",
+        "night_attack number=2 limit=3 stars=6",
+        "night_trip status=done",
+        "night_trip status=boat_not_found",
+        "night_trip status=dry_run",
+        "night_stopped - stuck",
+    ):
+        status.feed([line("16:42:51", event, "night")])
+        doing.append(status.activity)
+    assert doing[1] == "Nachtwelt: sammelt ein"
+    assert doing[3] == "Nachtwelt: Angriff 2 von 3"
+    assert [item.text for item in status.news] == [
+        "Nachtwelt: Ausbau gestartet: Star Laboratory",
+        "Nachtwelt: Angriff 2 von 3, 6 Sterne",
+        "Nachtwelt: Schiff nicht gefunden",
+        "Nachtwelt: Probelauf, nichts angetippt ([night] dry_run)",
+        "Nachtwelt: aus bis zum nächsten Start des Bots",
+    ]
+    assert status.attacks == []

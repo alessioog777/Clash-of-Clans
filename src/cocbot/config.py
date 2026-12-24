@@ -163,9 +163,9 @@ class Config:
         return Size(self.emulator.width, self.emulator.height)
 
 
-# Sections of the override file that a loader of their own reads (items, obstacles and
-# research _config modules): load_config leaves them to it.
-OWN_LOADER_SECTIONS = frozenset({"items", "research", "obstacles"})
+# Sections that a loader of their own reads (items, obstacles, research and night _config
+# modules): parse_config leaves them to it.
+OWN_LOADER_SECTIONS = frozenset({"items", "research", "obstacles", "night"})
 
 _SECTIONS: dict[str, type] = {
     "bot": BotConfig,
@@ -410,7 +410,7 @@ def parse_config(data: Mapping[str, object], root: Path) -> Config:
     if not isinstance(data, Mapping):
         raise ConfigError("configuration must be a table")
     for name in data:
-        if name not in _SECTIONS:
+        if name not in _SECTIONS and name not in OWN_LOADER_SECTIONS:
             raise ConfigError(f"{name}: unknown section")
     for name in _SECTIONS:
         if name not in data:
@@ -487,8 +487,5 @@ def load_config(config_path: Path | None = None, *, root: Path | None = None) ->
     local = root / "config" / "local.toml"
     override = Path(config_path) if config_path is not None else local
     if config_path is not None or local.is_file():
-        extra = _read_toml(override)
-        # These are read from the same file by their own loaders.
-        extra = {k: v for k, v in extra.items() if k not in OWN_LOADER_SECTIONS}
-        data = _deep_merge(data, extra)
+        data = _deep_merge(data, _read_toml(override))
     return parse_config(data, root)

@@ -79,12 +79,12 @@ def _is_slash(patch: np.ndarray) -> bool:
 
 
 def read_fraction(
-    frame: Frame, region: Region, scale: float = FRACTION_SCALE
+    frame: Frame, region: Region, scale: float = FRACTION_SCALE, most: int = MAX_BUILDERS
 ) -> tuple[int, int] | None:
     """Read "F/T" (one digit each) in ``region`` of ``frame``; None when unsure.
 
     Exactly three glyphs, none touching the strip's border: a digit, the slash and a
-    digit, on one baseline and close together, with ``0 <= F <= T <= MAX_BUILDERS``.
+    digit, on one baseline and close together, with ``0 <= F <= T <= most``.
     ``scale`` brings the digits to the size of the counter templates (the builders tab
     of the builder menu draws them smaller than the village does).
     """
@@ -112,7 +112,7 @@ def read_fraction(
     total = _digits_of([second], _digits(), MIN_SCORE, MIN_MARGIN)
     if free is None or total is None:
         return None
-    if not 0 <= int(free) <= int(total) <= MAX_BUILDERS:
+    if not 0 <= int(free) <= int(total) <= most:
         return None
     return int(free), int(total)
 

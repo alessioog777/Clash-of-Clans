@@ -18,6 +18,8 @@ _EQUIPMENT = "kümmert sich um die Helden-Ausrüstung"
 _OBSTACLES = "räumt Bäume, Steine und Büsche weg"
 _LAB = "ist im Labor"
 _ARMY = "stellt die Armee ein"
+_NIGHT = "ist in der Nachtwelt"
+_NIGHT_HOME = "kommt aus der Nachtwelt zurück"
 
 # What the bot is doing from this event on.
 _ACTIVITIES = {
@@ -49,6 +51,14 @@ _ACTIVITIES = {
     "attack_result": "ist mit dem Kampf fertig und geht nach Hause",
     "attack_end": _NEXT,
     "farm_attack_end": _NEXT,
+    "night_call": "fährt mit dem Schiff in die Nachtwelt",
+    "night_arrived": _NIGHT,
+    "night_collected": "Nachtwelt: sammelt ein",
+    "night_list": "Nachtwelt: schaut nach Ausbauten",
+    "night_battle": _NIGHT,
+    "night_return": _NIGHT_HOME,
+    "night_home": _NEXT,
+    "night_trip": _NEXT,
     "session_locked": "wartet: Windows ist gesperrt",
     "session_unlocked": _NEXT,
     "window_minimized": "wartet: das Spielfenster ist minimiert",
@@ -85,6 +95,7 @@ _ROUTINES = {
     "apprentice": "Lehrling",
     "equipment": "Ausrüstung",
     "obstacles": "Hindernisse",
+    "night": "Nachtwelt",
 }
 
 
@@ -107,9 +118,15 @@ def activity(event: LogEvent) -> str | None:
     if event.name == "scout_enemy":
         seen = event.number("number") or 1
         return f"sucht einen Gegner ({seen} {'Dorf' if seen == 1 else 'Dörfer'} angeschaut)"
+    if event.name == "night_fight":
+        return f"Nachtwelt: {_night_number(event)}"
     if event.name.endswith("_wait"):
         return _WAITS
     return _ACTIVITIES.get(event.name)
+
+
+def _night_number(event: LogEvent) -> str:
+    return f"Angriff {event.number('number') or 1} von {event.number('limit') or 1}"
 
 
 def _amount(event: LogEvent) -> str:
@@ -145,6 +162,33 @@ def _walls(event: LogEvent) -> str:
     return f"Gekauft: {walls} Mauern{_amount(event)}"
 
 
+def _night_attack(event: LogEvent) -> str:
+    stars = event.number("stars")
+    if stars is None:
+        return f"Nachtwelt: {_night_number(event)} ist vorbei"
+    return f"Nachtwelt: {_night_number(event)}, {stars} {'Stern' if stars == 1 else 'Sterne'}"
+
+
+def _night_upgrade(event: LogEvent) -> str:
+    """what="star_laboratory 2 for 1000000 gold"."""
+    words = event.fields.get("what", "").partition(" for ")[0].split()
+    name = " ".join(word for word in words if not word.isdigit())
+    return f"Nachtwelt: Ausbau gestartet: {name.replace('_', ' ').title() or '?'}"
+
+
+_NIGHT_ENDS = {
+    "dry_run": "Probelauf, nichts angetippt ([night] dry_run)",
+    "boat_not_found": "Schiff nicht gefunden",
+    "unreadable": "etwas war nicht zu lesen, neuer Versuch später",
+    "skipped": "ein Fenster kam dazwischen, neuer Versuch später",
+}
+
+
+def _night_trip(event: LogEvent) -> str | None:
+    end = _NIGHT_ENDS.get(event.fields.get("status", ""))
+    return None if end is None else f"Nachtwelt: {end}"
+
+
 _NEWS: dict[str, Callable[[LogEvent], str | None]] = {
     "attack_result": _attack,
     "menu_confirmed": lambda e: f"Gekauft: {_title(e, 'item')}{_amount(e)}",
@@ -154,6 +198,10 @@ _NEWS: dict[str, Callable[[LogEvent], str | None]] = {
     "equipment_upgraded": lambda e: f"Ausrüstung verbessert: {_title(e, 'item')}",
     "obstacles_removed": lambda e: "Hindernis entfernt",
     "items_confirm": lambda e: f"Gegenstand benutzt: {_title(e, 'item')}",
+    "night_attack": _night_attack,
+    "night_upgrade": _night_upgrade,
+    "night_trip": _night_trip,
+    "night_return_failed": lambda e: "Nachtwelt: Heimweg nicht gefunden",
     "farm_backoff": lambda e: "Angriff abgebrochen, neuer Versuch später",
     "session_locked": lambda e: "Windows ist gesperrt: der Bot wartet",
     "window_minimized": lambda e: "Spielfenster ist minimiert: der Bot wartet",
