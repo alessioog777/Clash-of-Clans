@@ -153,6 +153,24 @@ def test_the_run_and_hour_limits_count_confirms(window_config, logs):
     assert len(rig.menu_calls.devices) == 2
 
 
+def test_only_confirmed_hero_upgrades_count_as_hero_buys(window_config):
+    hero = replace(DONE, item="archer_queen", kind="hero")
+    seen = replace(NOTHING, item="barbarian_king", kind="hero")
+    rig = Rig(
+        window_config,
+        replace(DONE, kind="building"),
+        hero,
+        seen,
+        menu_max_total=5,
+        menu_max_per_hour=5,
+    )
+    counts = []
+    for now in (100.0, 200.0, 300.0):
+        rig.tick(now)
+        counts.append(rig.scheduler.hero_buys())
+    assert len(rig.menu_calls.devices) == 3 and counts == [0, 1, 1]
+
+
 def test_the_interval_between_menu_calls(window_config):
     rig = Rig(window_config, MenuResult(UpgradeStatus.SKIPPED, reason="no free builder"))
     rig.tick(100.0)
