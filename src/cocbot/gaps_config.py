@@ -20,6 +20,10 @@ class GapsConfig:
 @dataclass(frozen=True)
 class EdgePointsConfig:
     mode: str
+    # Points inside the edge of the measured field go out to it (``enemy_edge``).
+    anchor: str = "off"
+    # A refused point goes one step out before it is tried again (``attack_edge``).
+    step_out: str = "off"
 
 
 def parse_gaps(section) -> GapsConfig:  # section: config._Section
@@ -39,7 +43,8 @@ def parse_gaps(section) -> GapsConfig:  # section: config._Section
 
 
 def parse_edge_points(section) -> EdgePointsConfig:  # section: config._Section
-    mode = section.string("mode")
-    if mode not in MODES:
-        raise ConfigError(f"edge_points.mode: must be one of {', '.join(MODES)}, got {mode!r}")
-    return EdgePointsConfig(mode)
+    modes = {key: section.string(key) for key in ("mode", "anchor", "step_out")}
+    for key, mode in modes.items():
+        if mode not in MODES:
+            raise ConfigError(f"edge_points.{key}: must be one of {', '.join(MODES)}, got {mode!r}")
+    return EdgePointsConfig(**modes)
