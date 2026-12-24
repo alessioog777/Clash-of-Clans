@@ -26,6 +26,9 @@ from cocbot.proc import Runner, run_command
 # names of the same place: 0.74 and less. Names that differ in one small letter may pass, so
 # this goes with the number, never instead of it.
 MIN_SAME = 0.82
+# Two pictures of one list name: a row that stopped half a pixel elsewhere gave 0.816 in the
+# game, different names never more than 0.74.
+MIN_SAME_LISTED = 0.78
 # The list against the panel title, the list scaled to it. Same name, in four titles: 0.77,
 # 0.84, 0.85, 0.89; other names 0.70 and less. Too close together to be a proof.
 MIN_HINT = 0.74
@@ -110,7 +113,7 @@ def compare_list_names(first: Frame, second: Frame) -> bool | None:
     """Whether two names of the list are the same; None: neither picture shows anything."""
     white = white_ink(first), white_ink(second)
     if max(white[0].sum(), white[1].sum()) >= MIN_INK:
-        return similarity(*white) >= MIN_SAME
+        return similarity(*white) >= MIN_SAME_LISTED
     # Only emoji, or a very thin name.
     colored = color_ink(first), color_ink(second)
     drawn = [np.abs(ink).max(axis=2).sum() >= MIN_INK for ink in colored]

@@ -61,7 +61,8 @@ ROW_PITCH = 83.25
 # Every row has a dark line right of its number. It begins below the top of the row.
 ROW_LINE_X, ROW_LINE_FROM, ROW_LINE_LEN = 188, 5, 60
 # When the list is at its end the last row begins here, cut below its content.
-LAST_ROW_TOP = 616
+# After a swipe that found nothing more to show, the list came to rest 14 px higher.
+LAST_ROW_TOP = (602, 616)
 # One swipe up the list, from and to: nothing that can be tapped lies between them. It moves
 # the list by 363, so every row is in full view at least once.
 TEAM_SWIPE = (Point(950, 640), Point(950, 300))

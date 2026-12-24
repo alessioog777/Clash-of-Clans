@@ -34,6 +34,14 @@ def test_a_name_of_the_list_is_only_like_itself():
             assert names.same_list_name(one, other) is (i == j), (NAMES[i], NAMES[j])
 
 
+@pytest.mark.parametrize(("likeness", "same"), [(0.816, True), (0.75, False)])
+def test_the_limit_between_two_names_of_the_list(monkeypatch, likeness, same):
+    # 0.816: one enemy of a real list on two pages; 0.75: the most alike two enemies in it.
+    monkeypatch.setattr(names, "similarity", lambda first, second: likeness)
+    one = crops()[0]
+    assert names.same_list_name(one, one) is same
+
+
 def test_without_a_name_nothing_is_the_same():
     empty = np.full((32, 272, 3), 90, np.uint8)
     assert not names.same_list_name(empty, empty)

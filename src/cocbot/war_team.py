@@ -240,7 +240,8 @@ def team_page(frame: Frame) -> TeamPage | None:
         rows.append(TeamRow(number, _row_stars(frame, top), top, _name(frame, top)))
     last = lines[-1][0] - ROW_LINE_FROM if lines else 0
     view = cv2.cvtColor(np.ascontiguousarray(TEAM_VIEW.crop(frame)), cv2.COLOR_BGR2GRAY)
-    return TeamPage(tuple(rows), unread, abs(last - LAST_ROW_TOP) <= 4, view)
+    at_end = LAST_ROW_TOP[0] - 4 <= last <= LAST_ROW_TOP[1] + 4
+    return TeamPage(tuple(rows), unread, at_end, view)
 
 
 def same_page(first: TeamPage, second: TeamPage) -> bool:

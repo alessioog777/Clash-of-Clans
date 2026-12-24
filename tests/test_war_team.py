@@ -85,6 +85,12 @@ def test_the_last_row_is_read_at_the_end():
     assert page.at_end
 
 
+def test_the_end_after_the_list_came_to_rest_higher():
+    # Seen live: a further swipe at the end leaves the last row at 602 instead of 616.
+    page = team_page(team_frame(END - 14))
+    assert page.rows[-1].number == 10 and page.at_end
+
+
 @pytest.mark.parametrize("number", range(11, 51))
 def test_numbers_of_two_digits(number):
     frame = team_frame(MIDDLE, names=NAMES[:1])
