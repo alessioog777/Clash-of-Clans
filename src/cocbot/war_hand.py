@@ -1,5 +1,6 @@
-"""One look at the clan war: from the village to both maps and back. It never attacks.
+"""One visit to the clan war: from the village to its screens and back. It never attacks.
 
+``WarHand`` looks at both maps; ``war_list`` and ``war_target`` build their own ``visit`` on it.
 The way: the war button, "View Map" when the result window is shown, the own map, the arrow
 "Enemy", read, "Return Home". A visit may also begin on a war screen. ``WarHand.press`` is
 the one way to tap: the finder must give the same point on two fresh frames in a row, the
@@ -74,6 +75,8 @@ class WarStatus(StrEnum):
     UNREADABLE = "unreadable"
     # A popup of the game came between; nothing was tapped, or the village is back.
     SKIPPED = "skipped"
+    # The user asked for a stop; the village is back.
+    STOPPED = "stopped"
     # The way back to the village was not found.
     STUCK = "stuck"
     # A tap was refused by the tapper: a mistake of the routine.
@@ -118,6 +121,8 @@ class WarHand:
     result: WarResult = field(default_factory=WarResult)
     # A war screen was seen in this visit.
     arrived: bool = False
+    # Whether the user asked for a stop or a pause. The way home is always finished.
+    halt: Callable[[], bool] = lambda: False
 
     # -- looking -----------------------------------------------------------------------
     def wait(self, check: Callable[[Frame], bool], timeout_s: float) -> tuple[Frame, bool]:
@@ -165,6 +170,10 @@ class WarHand:
             self.sleep(LOOK_S)
 
     # -- acting ------------------------------------------------------------------------
+    def check_halt(self) -> None:
+        if self.halt():
+            raise WarEnd(WarStatus.STOPPED, "asked to stop")
+
     def press(self, kind: str, find: Finder) -> bool:
         """Tap what ``find`` sees twice. False: not seen, nothing sent."""
         point = self.aim(find)
@@ -192,10 +201,11 @@ class WarHand:
         away = False
         broken: BotError | None = None
         try:
+            self.check_halt()
             away = self.arrived = war_look(self.device.screenshot()) is not None
             if not away:
                 self._open()
-            self._maps()
+            self.visit()
             result.status = WarStatus.DONE
         except DryStop as stop:
             # Nothing was sent, so there is no way to go back.
@@ -236,7 +246,8 @@ class WarHand:
                 return
         raise self.lost(self.device.screenshot(), "the war button led to no known war screen")
 
-    def _maps(self) -> None:
+    def visit(self) -> None:
+        """What is done between arriving and going home. A subclass has its own."""
         result = self.result
         for _ in range(MAX_STEPS):
             frame, look = self.read()
@@ -373,7 +384,7 @@ def _way_out(frame: Frame) -> tuple[str, Finder] | None:
     return None
 
 
-def make_war_hand(
+def make_war_hand[H: WarHand](
     config: Config,
     classifier: ScreenClassifier,
     device: Device,
@@ -382,7 +393,10 @@ def make_war_hand(
     save: Saver,
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
-) -> WarHand:
+    kind: type[H] = WarHand,  # type: ignore[assignment]
+    **more: object,
+) -> H:
+    """The hand of class ``kind``; ``more`` are the fields it has besides those of ``WarHand``."""
     if config.size != FRAME:
         raise VisionError(f"the clan war is known on {FRAME} frames only, not {config.size}")
     if dry_run:
@@ -390,7 +404,7 @@ def make_war_hand(
     files = load_upgrade_files(config)
     # Only its look at the plain village is used; it taps and buys nothing.
     eyes = UpgradeTapper(device, classifier, files.layout, files.village.collect, clock, cost_cap=0)
-    return WarHand(
+    return kind(
         device=device,
         tapper=WarTapper(device, sleep),
         classifier=classifier,
@@ -398,4 +412,5 @@ def make_war_hand(
         save=save,
         sleep=sleep,
         clock=clock,
+        **more,  # type: ignore[arg-type]
     )

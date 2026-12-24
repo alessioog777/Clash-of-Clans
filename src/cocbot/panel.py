@@ -1,7 +1,8 @@
 """``cocbot panel``: a terminal that shows what the bot does and lets the user steer it.
 
 It starts ``cocbot run`` as a process of its own or joins one that already goes on, reads
-its log and asks it to pause or stop between two routines (``control``). It never sends
+its log and asks it to pause or stop between two routines (``control``). The enemy page of
+the clan war (``panel_clan``) takes the place of its screen while it is open. It never sends
 input to the game and does not hold the input lock.
 """
 
@@ -25,11 +26,14 @@ from cocbot.events import error_text, format_event
 from cocbot.farm_config import STORAGE_NAMES
 from cocbot.log_setup import LOG_FILE_NAME
 from cocbot.night_config import night_config
+from cocbot.panel_clan import ClanDesk
+from cocbot.panel_input import Event, open_input
 from cocbot.panel_keys import CTRL_C, Ask, Do, Order, press
 from cocbot.panel_log import LogTail
-from cocbot.panel_run import Mode, Runs, RunStatus, RunView
+from cocbot.panel_run import Earlier, Mode, Runs, RunStatus, RunView
 from cocbot.panel_status import Status
 from cocbot.panel_view import AnsiPainter, Line, PlainPainter, render
+from cocbot.panel_war import Act
 from cocbot.proc import Runner
 
 log = logging.getLogger("cocbot.panel")
@@ -84,6 +88,7 @@ class Panel:
         *,
         capacity: dict[str, int] | None = None,
         night: Callable[[], bool] = lambda: True,
+        desk: ClanDesk | None = None,
         size: Callable[[], tuple[int, int]] = shutil.get_terminal_size,
         clock: Callable[[], float] = time.monotonic,
         now: Callable[[], datetime] = datetime.now,
@@ -94,6 +99,8 @@ class Panel:
         self._capacity = capacity
         # Asked at every key press: the config may be changed while the panel is open.
         self._night = night
+        # None: this panel only starts dry runs, and the clan war has none.
+        self.desk = desk
         self._size = size
         self._drawn_size: tuple[int, int] | None = None
         self._clock = clock
@@ -115,6 +122,8 @@ class Panel:
             elif self.next_mode is not None:
                 mode, self.next_mode = self.next_mode, None
                 self._start(mode)
+        if self.desk is not None:
+            urgent = self.desk.tick(self.view) or urgent
         if self.ask is Ask.HARD_STOP and not self.view.overdue:
             self.ask = Ask.NONE  # it reacted after all
         self.paint(urgent=urgent)
@@ -124,18 +133,44 @@ class Panel:
         if self._drawn_size not in (None, size):
             self._painter.open()  # the console moved the old lines about: start afresh
         self._drawn_size = size
+        if self.desk is not None and self.desk.page is not None:
+            lines = self.desk.lines(self._clock(), self._now(), (columns, rows))
+            self._painter.paint(lines, urgent=urgent)
+            return
         text = self._message.text if self._clock() < self._message.until else ""
         lines = render(
             self.view, self.status, self._now(), ask=self.ask, message=text,
+            earlier="" if self._earlier is None else self._earlier.title,
             capacity=self._capacity, width=columns - 1, height=rows,
         )  # fmt: skip
         self._painter.paint(lines, urgent=urgent)
+
+    @property
+    def _earlier(self) -> Earlier | None:
+        return None if self.desk is None else self.desk.earlier
+
+    def event(self, event: Event) -> None:
+        """A key, or a click or turn of the wheel, which only the enemy page knows."""
+        if self.desk is None or self.desk.page is None:
+            if isinstance(event, str):
+                self.press(event)
+            return
+        columns, rows = self._size()
+        act, message = self.desk.handle(event, self._clock(), (columns, rows), self.view)
+        if act is Act.GO_ON:
+            self.say("Der Bot läuft gleich weiter.")
+            self._go_on()
+        elif self.desk.page is None:
+            self.say(message)
+        self.refresh(urgent=True)
 
     def press(self, key: str) -> None:
         if self.leaving and self.ask is Ask.NONE and key.lower() in ("q", CTRL_C):
             self.done = True  # the stop is ordered: the bot obeys it without the panel
             return
-        order = press(key, self.ask, self.view, night=self._night())
+        order = press(
+            key, self.ask, self.view, night=self._night(), earlier=self._earlier is not None
+        )
         self.ask = order.ask
         if order.message:
             self.say(order.message)
@@ -149,6 +184,10 @@ class Panel:
     def _carry_out(self, order: Order) -> None:
         if order.do is Do.START and order.mode is not None:
             self._start(order.mode)
+        elif order.do is Do.WAR:
+            self._open_war()
+        elif order.do is Do.GO_ON:
+            self._go_on()
         elif order.do is Do.LEAVE:
             self.done = True
         elif order.do is Do.FORGET_SWITCH:
@@ -185,9 +224,26 @@ class Panel:
         if self.leaving:
             self.say("Der Bot macht noch fertig, dann schließt sich das Terminal. [Q] sofort weg")
 
+    def _open_war(self) -> None:
+        if self.desk is None:
+            self.say("Im Probelauf gibt es den Clankrieg nicht.")
+            return
+        self.next_mode, self.leaving = None, False
+        self.say(self.desk.open(self.view))
+
+    def _go_on(self) -> None:
+        """The run that was stopped for the clan war once more. It stays on offer until a bot
+        really goes on (``ClanDesk.tick``)."""
+        earlier = self._earlier
+        if earlier is not None:
+            self._launch(lambda: self._runs.start_again(earlier))
+
     def _start(self, mode: Mode) -> None:
+        self._launch(lambda: self._runs.start(mode))
+
+    def _launch(self, start: Callable[[], None]) -> None:
         try:
-            self._runs.start(mode)
+            start()
         except (BotError, OSError) as exc:
             log.error(format_event("panel_start_failed", error=error_text(exc)))
             self.say("Der Bot konnte nicht gestartet werden (siehe logs/panel.log).")
@@ -224,19 +280,27 @@ class WindowsKeys:
             return CTRL_C
 
 
-def run_panel(panel: Panel, painter: Painter, wait: Callable[[float], str | None]) -> None:
+def run_panel(panel: Panel, painter: Painter, wait: Callable[[float], Event | None]) -> None:
     painter.open()
+    event: Event | None = None
     try:
         while not panel.done:
             try:
-                panel.refresh()
-                key = None if panel.done else wait(REFRESH_S)
+                # An event has painted already. Waiting at once keeps the time short in which
+                # a click can meet other rows than the user saw (``MOVED_GUARD_S``).
+                if event is None:
+                    panel.refresh()
+                event = None if panel.done else wait(REFRESH_S)
             except KeyboardInterrupt:
-                key = CTRL_C
-            if key is not None:
-                panel.press(key)
+                event = CTRL_C
+            if event is not None:
+                panel.event(event)
     finally:
-        painter.close()
+        try:
+            if panel.desk is not None:
+                panel.desk.close()
+        finally:
+            painter.close()
 
 
 def _ansi_ready() -> bool:
@@ -264,6 +328,20 @@ def _night_enabled(path: Path | None) -> bool:
         return False
 
 
+def _farewell(view: RunView, *, stopped: bool) -> str:
+    """The last line. ``stopped``: a bot was stopped for the clan war and not started again."""
+    if view.mode is Mode.WAR:
+        text = "Terminal verlassen, der Clankrieg-Auftrag geht noch ins Dorf zurück."
+        return text + (" Der Bot steht danach still." if stopped else "")
+    if view.status is RunStatus.STOPPED and stopped:
+        return "Terminal verlassen. Der Bot steht still, er wurde für den Clankrieg gestoppt."
+    if view.status in (RunStatus.STOPPED, RunStatus.FOREIGN):
+        return "Terminal verlassen."
+    if view.waiting is ControlAction.STOP:
+        return "Terminal verlassen, der Bot macht noch fertig und stoppt dann."
+    return "Terminal verlassen, der Bot läuft weiter. Mit 'cocbot panel' geht es zurück."
+
+
 def cmd_panel(args: argparse.Namespace, config: Config, runner: Runner) -> int:
     if sys.platform != "win32" or not (sys.stdin.isatty() and sys.stdout.isatty()):
         raise InputError("cocbot panel needs a console window of Windows")
@@ -282,13 +360,18 @@ def cmd_panel(args: argparse.Namespace, config: Config, runner: Runner) -> int:
     plain = args.plain or not _ansi_ready()
     painter: Painter = PlainPainter(sys.stdout) if plain else AnsiPainter(sys.stdout)
     capacity = {name: config.farm.capacity(name) for name in STORAGE_NAMES}
-    panel = Panel(runs, tail, painter, capacity=capacity, night=lambda: _night_enabled(args.config))
+    # The only reader of this console: beside another one keys and clicks would get lost.
+    source = open_input(sys.stdout, lambda: WindowsKeys().wait)
+    # A printed page (plain) moves away under its clicks.
+    mouse = (lambda _on: False) if plain else source.mouse
+    desk = None if args.dry_run else ClanDesk(runs, directory, mouse=mouse)
+    panel = Panel(
+        runs, tail, painter, capacity=capacity, night=lambda: _night_enabled(args.config), desk=desk
+    )
     print("Einen Moment, das Protokoll wird gelesen ...")
-    run_panel(panel, painter, WindowsKeys().wait)
-    if panel.view.status in (RunStatus.STOPPED, RunStatus.FOREIGN):
-        print("Terminal verlassen.")
-    elif panel.view.waiting is ControlAction.STOP:
-        print("Terminal verlassen, der Bot macht noch fertig und stoppt dann.")
-    else:
-        print("Terminal verlassen, der Bot läuft weiter. Mit 'cocbot panel' geht es zurück.")
+    try:
+        run_panel(panel, painter, source.wait)
+    finally:
+        source.close()
+    print(_farewell(panel.view, stopped=desk is not None and desk.earlier is not None))
     return 0

@@ -39,6 +39,9 @@ BASES = {
     4: Point(717, 578),
     5: Point(488, 690),
 }
+# Where a base is tapped to open its panel: its middle, well below its label. Bases 4 and 5
+# stand too close to the panel and to the edge; from the others the arrows reach all.
+BASE_TAPS = {1: Point(438, 284), 2: Point(746, 322), 3: Point(866, 478)}
 # Left of that middle the number is searched: names are centred, so a long one moves it.
 NUMBER_LEFT, NUMBER_RIGHT, NUMBER_HALF = 100, 4, 13
 # So far left of a number no other digit may stand: base 12 is not base 2.
@@ -46,6 +49,39 @@ NUMBER_BEFORE = 8
 # From the middle of the label to the middle of each star, from left to right.
 STARS = (Point(-27, -25), Point(-2, -31), Point(25, -25))
 STAR_HALF = 17
+
+# --- the War Details: tab "Enemy Team" ---------------------------------------------------------
+# The white tab and the two buttons below it, each with its word in two shades.
+ENEMY_TAB_ON = Region(756, 60, 146, 56)
+ATTACKS_TAB = Region(346, 134, 106, 40)
+DEFENSES_TAB = Region(776, 134, 124, 40)
+# The list scrolls behind this window; its rows are 83.25 apart and 74 high.
+TEAM_VIEW = Region(126, 187, 951, 499)
+ROW_PITCH = 83.25
+# Every row has a dark line right of its number. It begins below the top of the row.
+ROW_LINE_X, ROW_LINE_FROM, ROW_LINE_LEN = 188, 5, 60
+# When the list is at its end the last row begins here, cut below its content.
+LAST_ROW_TOP = 616
+# One swipe up the list, from and to: nothing that can be tapped lies between them. It moves
+# the list by 363, so every row is in full view at least once.
+TEAM_SWIPE = (Point(950, 640), Point(950, 300))
+# Inside a row, from its top.
+ROW_NUMBER = Region(129, 8, 58, 50)
+ROW_NAME = Region(242, 6, 272, 32)
+ROW_STARS = tuple(Region(x, 8, 21, 22) for x in (813, 832, 851))
+
+# --- the panel of a tapped base ------------------------------------------------------------------
+# Its light upper edge: 505 with the "Attack!" button, 566 with "Scout" alone.
+PANEL_EDGE = Region(385, 495, 100, 90)
+PANEL_SIDES = (365, 835)
+# The title, from the upper edge down.
+PANEL_TITLE = Region(385, 4, 430, 29)
+PANEL_LEFT = Region(300, 584, 56, 76)
+PANEL_RIGHT = Region(844, 584, 56, 76)
+PANEL_ATTACK = Region(682, 570, 136, 60)
+
+# --- the header of both maps: our clan left, theirs right -----------------------------------
+CLAN_NAMES = (Region(345, 33, 203, 29), Region(652, 33, 203, 29))
 
 # --- never tapped --------------------------------------------------------------------------
 # Whatever war screen is shown: these areas get no tap of any kind.
@@ -58,4 +94,19 @@ FORBIDDEN = {
     # The panel under a tapped base with its arrows, down to the end of the button "Scout"
     # (an attack button is likely there). "View Map" of the result window begins below it.
     "base panel": Region(296, 526, 610, 119),
+}
+# The same inside the War Details, tab "Enemy Team", with the clan info in view.
+DETAILS_FORBIDDEN = {
+    "War Log": Region(515, 473, 177, 52),
+    "clan statistics": Region(130, 326, 120, 135),
+    "clan badges": Region(253, 388, 193, 55),
+    "bookmark": Region(1026, 192, 54, 48),
+}
+# The buttons of an open base panel. Its arrows are the only thing on it that may be used.
+PANEL_FORBIDDEN = {
+    "Attack!": Region(684, 572, 132, 56),
+    "Replay": Region(384, 655, 131, 42),
+    "Scout": Region(684, 655, 132, 42),
+    "Scout alone": Region(538, 606, 132, 42),
+    "panel above": Region(490, 526, 206, 42),
 }

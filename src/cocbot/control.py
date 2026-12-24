@@ -22,6 +22,7 @@ from pathlib import Path
 from types import TracebackType
 
 from cocbot.control_files import (
+    RUN_SWITCHES,
     ControlAction,
     ControlRequest,
     Phase,
@@ -71,6 +72,8 @@ class RunControl:
         attack: bool = False,
         night: bool = False,
         dry_run: bool = False,
+        war: bool = False,
+        args: str | None = None,
         wall_clock: Callable[[], float] = time.time,
     ) -> None:
         self._directory = directory
@@ -82,7 +85,10 @@ class RunControl:
             night=night,
             dry_run=dry_run,
             phase=Phase.STARTING,
+            war=war,
+            args=args,
         )
+        self._reason = ""
         self._pending: ControlRequest | None = None
         self._pending_since = 0.0
         self._stop = False
@@ -99,7 +105,7 @@ class RunControl:
         traceback: TracebackType | None,
     ) -> None:
         if exc is None:
-            reason = "control" if self._stop else "max_ticks"
+            reason = self._reason or ("control" if self._stop else "max_ticks")
         elif isinstance(exc, KeyboardInterrupt):
             reason = "interrupt"
         else:
@@ -139,6 +145,12 @@ class RunControl:
             return False
         done = request.id == self.state.request_id and self.state.request_done
         return not done and request.action is not ControlAction.RESUME
+
+    def finish(self, reason: str, now: float) -> None:
+        """For a job that ends by itself (``cocbot war``): why it ended. A request that still
+        waits is carried out by the end."""
+        self.step(now, idle=True)
+        self._reason = reason
 
     def _read(self, now: float) -> None:
         request = read_request(self._directory)
@@ -190,6 +202,11 @@ class RunControl:
 
 def make_control(directory: Path, args: argparse.Namespace) -> RunControl:
     """The control of a ``cocbot run`` with these arguments."""
+    given = [flag for flag in RUN_SWITCHES if getattr(args, flag[2:], False)]
     return RunControl(
-        directory, attack=bool(args.attack), night=bool(args.night), dry_run=bool(args.dry_run)
+        directory,
+        attack=bool(args.attack),
+        night=bool(args.night),
+        dry_run=bool(args.dry_run),
+        args=" ".join(given),
     )

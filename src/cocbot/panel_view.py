@@ -128,12 +128,14 @@ def _doing(view: RunView, status: Status, now: datetime) -> str:
     return f"{status.activity} (seit {ago})"
 
 
-def _menu(view: RunView) -> list[Line]:
+def _menu(view: RunView, earlier: str) -> list[Line]:
     paused = view.status is RunStatus.PAUSED or view.waiting is ControlAction.PAUSE
+    go_on = Line(f"  [W] Bot weiterlaufen lassen ({earlier}), wie vor dem Clankrieg", Style.GOOD)
     return [
+        *([go_on] if earlier and view.status is RunStatus.STOPPED else []),
         Line("  [1] Betreuen     sammeln, ausbauen, forschen, aufräumen - ohne Angriffe"),
         Line("  [2] Farmen       alles, auch Angriffe"),
-        Line("  [3] Clankrieg    kommt noch", Style.DIM),
+        Line("  [3] Clankrieg    alle Gegner zeigen, du wählst das Ziel (noch kein Angriff)"),
         Line("  [4] Nachtwelt    betreuen, dazu Schifffahrten mit Angriffen dort"),
         Line(f"  [P] {'Weiter' if paused else 'Pause '}       [S] sauber stoppen"
              "       [Q] Terminal verlassen"),
@@ -143,6 +145,11 @@ def _menu(view: RunView) -> list[Line]:
 def _question(ask: Ask) -> str | None:
     if ask is Ask.LEAVE:
         return "Soll der Bot weiterlaufen?  [J] ja  [N] nein, sauber stoppen  [Esc] zurück"
+    if ask is Ask.LEAVE_WAR:
+        return (
+            "Der Clankrieg-Auftrag geht noch ins Dorf zurück, danach steht der Bot still. "
+            "Terminal verlassen?  [J] ja  [N] nein"
+        )
     if ask is Ask.HARD_STOP:
         return (
             "Der Bot reagiert nicht. Jetzt hart beenden? Ein laufender Kampf oder ein offenes "
@@ -165,11 +172,13 @@ def render(
     *,
     ask: Ask = Ask.NONE,
     message: str = "",
+    earlier: str = "",
     capacity: Mapping[str, int] | None = None,
     width: int = WIDTH,
     height: int = 40,
 ) -> list[Line]:
-    """The whole screen; no line is longer than ``width`` and there are at most ``height``."""
+    """The whole screen; no line is longer than ``width`` and there are at most ``height``.
+    ``earlier``: the title of the run that was stopped for the clan war."""
     width = max(MIN_WIDTH, min(width, WIDTH))
     mode = "-" if view.mode is None else view.mode.title
     if view.mode is Mode.CARE:
@@ -200,7 +209,7 @@ def render(
         top.append(Line(_table_row("Seit Start", status.totals(began), width)))
     top += [Line(_table_row("Heute", status.totals(midnight), width)), Line("")]
 
-    bottom = [Line("-" * width, Style.DIM), *_menu(view)]
+    bottom = [Line("-" * width, Style.DIM), *_menu(view, earlier)]
     question = _question(ask)
     if question is not None:
         bottom += [Line(""), Line(question, Style.WARN)]
