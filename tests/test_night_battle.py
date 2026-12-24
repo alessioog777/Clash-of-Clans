@@ -133,6 +133,58 @@ def test_every_ability_once_and_the_hero_again():
     assert used.count(HERO) > 4
 
 
+def first_abilities(game: BattleGame) -> dict[int, float]:
+    """Per squad of the first stage: seconds from the first ability to its own."""
+    used = [(at, slot) for at, kind, slot in game.log if kind == "ability" and slot != HERO]
+    first: dict[int, float] = {}
+    for at, slot in used:
+        first.setdefault(slot, at - used[0][0])
+    return {slot: at for slot, at in first.items() if slot != 6}
+
+
+def test_half_of_the_abilities_wait_for_the_second_half_of_the_base():
+    """Live 24.12.: all bats flew at the start, three battles ended at 71 to 86 percent."""
+    game = BattleGame()
+    play(game, ability_spread_s=15.0)
+    at = first_abilities(game)
+    assert all(at[slot] < 5 for slot in (1, 2, 3))
+    assert all(14 <= at[slot] < 20 for slot in (4, 5))
+    together = BattleGame()
+    play(together)
+    assert max(first_abilities(together).values()) < 5
+
+
+def test_a_troop_that_is_tried_again_does_not_start_the_wait_again():
+    game = BattleGame(refuses=lambda stage, slot, _: (stage, slot) == (1, 5))
+    play(game, ability_spread_s=15.0)
+    assert 14 <= first_abilities(game)[4] < 24
+
+
+def test_nobody_waits_in_the_second_stage_after_a_loss_in_the_first():
+    game = BattleGame()
+    play(game, ability_spread_s=15.0)
+    # Squad 2 fell in the first stage; the last ability of the others comes soon after them.
+    down = max(at for at, kind, _ in game.log if kind == "ground")
+    used = [at for at, kind, slot in game.log if kind == "ability" and at > down and slot != HERO]
+    assert used and max(used) - down < 15
+
+
+def test_the_abilities_that_wait_come_at_once_when_a_squad_has_fallen():
+    game = BattleGame()
+    hand = battle_hand(game, ability_spread_s=15.0)
+    inner = game.screenshot
+
+    def shot():
+        if game.stage == 1 and "ability" in {kind for _, kind, _ in game.log}:
+            game.cards[1] = "dead"
+        return inner()
+
+    game.screenshot = shot
+    NightBattle(hand).fight()
+    at = first_abilities(game)
+    assert at[4] < 6 and at[5] < 6
+
+
 def test_a_blinking_header_does_not_end_the_battle():
     game = BattleGame(wins_after=(0.0, 0.0), blink=(80.0, 120.0))
     outcome, _ = play(game)
