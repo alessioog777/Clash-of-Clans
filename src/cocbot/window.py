@@ -9,8 +9,11 @@ a hidden window with another title, so every operation looks the window up again
 """
 
 import logging
+import os
 import time
 from collections.abc import Callable
+
+import cv2
 
 from cocbot.config import WindowConfig
 from cocbot.device import require_swipe, require_wheel
@@ -28,6 +31,15 @@ from cocbot.geometry import Frame, Point, Size, require_point
 from cocbot.win32 import WHEEL_DELTA, WindowApi
 
 log = logging.getLogger(__name__)
+
+# The game draws the whole picture of one account about 12 % darker than that of another
+# (24.12.): COCBOT_GAIN=1.145 brings it back to the brightness the templates were cut at.
+_GAIN = float(os.environ.get("COCBOT_GAIN", "1"))
+
+
+def _gained(frame: Frame) -> Frame:
+    return frame if _GAIN == 1 else cv2.convertScaleAbs(frame, alpha=_GAIN)
+
 
 CLASS_PREFIX = "CROSVM"
 START_HINT = "run: cocbot start"
@@ -218,7 +230,7 @@ class WindowDevice:
         attempts = self._screenshot_retries + 1
         for attempt in range(1, attempts + 1):
             try:
-                return self._capture()
+                return _gained(self._capture())
             except BotError as exc:
                 if exc.transient is not True or attempt == attempts:
                     raise

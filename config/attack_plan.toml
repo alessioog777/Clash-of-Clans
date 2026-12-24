@@ -315,3 +315,123 @@ unless = ["pekka"]
   action = "spells_left"
   points = [1, 2]
   at_s = 48
+
+# The large account (town hall 19): 11 Electro Dragons in one broad line, five Rages on their way in.
+[[plan]]
+name = "electro"
+when = ["electro_dragon"]
+
+  [[plan.step]]
+  unit = "electro_dragon"
+  action = "deploy"
+  points = [2, 3, 4, 5]
+
+  [[plan.step]]
+  unit = "electro_dragon"
+  action = "deploy"
+  points = [6, 1, 7]
+  each = 2
+  at_s = 8
+
+  [[plan.step]]
+  unit = "electro_dragon"
+  action = "deploy"
+  points = [1]
+  at_s = 8
+
+  [[plan.step]]
+  unit = "grand_warden"
+  action = "deploy"
+  points = [1]
+  at_s = 12
+
+  [[plan.step]]
+  unit = "rage_spell"
+  action = "spell"
+  points = [3]
+  at_s = 14
+
+  [[plan.step]]
+  unit = "minion_prince"
+  action = "deploy"
+  points = [7]
+  at_s = 15
+
+  [[plan.step]]
+  unit = "dragon_duke"
+  action = "deploy"
+  points = [6]
+  at_s = 15
+
+  [[plan.step]]
+  unit = "royal_champion"
+  action = "deploy"
+  points = [1]
+  at_s = 16
+
+  [[plan.step]]
+  unit = "battle_blimp"
+  action = "deploy"
+  points = [1]
+  at_s = 17
+
+  [[plan.step]]
+  unit = "balloon"
+  action = "deploy"
+  points = [6, 7]
+  at_s = 18
+
+  [[plan.step]]
+  unit = "rage_spell"
+  action = "spell"
+  points = [4]
+  at_s = 22
+
+  [[plan.step]]
+  unit = "minion_prince"
+  action = "ability"
+  at_s = 28
+
+  [[plan.step]]
+  unit = "rage_spell"
+  action = "spell"
+  points = [5]
+  at_s = 30
+
+  [[plan.step]]
+  unit = "dragon_duke"
+  action = "ability"
+  at_s = 32
+
+  [[plan.step]]
+  unit = "royal_champion"
+  action = "ability"
+  at_s = 34
+
+  [[plan.step]]
+  unit = "grand_warden"
+  action = "ability"
+  at_s = 36
+
+  [[plan.step]]
+  unit = "rage_spell"
+  action = "spell"
+  points = [2]
+  at_s = 38
+
+  [[plan.step]]
+  unit = "rage_spell"
+  action = "spell"
+  points = [1]
+  at_s = 44
+
+  [[plan.step]]
+  unit = "rage_spell_clan"
+  action = "spell"
+  points = [1]
+  at_s = 50
+
+  [[plan.step]]
+  action = "spells_left"
+  points = [1, 2]
+  at_s = 54

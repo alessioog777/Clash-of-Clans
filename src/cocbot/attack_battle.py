@@ -43,6 +43,7 @@ from cocbot.attack_layout import AttackLayout
 from cocbot.attack_plan import Action, Step, choose_plan
 from cocbot.attack_row import RowOut
 from cocbot.attack_siege import SiegeOut
+from cocbot.attack_spells import SpellsOnTroops
 from cocbot.attack_tap import AttackTapper, Outcome, Sight
 from cocbot.attack_zap import Zap
 from cocbot.attack_zoom import PlanStopped, ZoomOut
@@ -97,7 +98,7 @@ class _Over(Exception):
     """The battle is over (or was never there): nothing is left to do but go home."""
 
 
-class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut):
+class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
     def __init__(
         self,
         tapper: AttackTapper,
@@ -474,7 +475,7 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut):
 
     def _putter(self, unit: str, edge: str, point: int) -> Callable[[], Outcome]:
         if edge == "spell":
-            return lambda: self._tapper.spell(unit, point)
+            return lambda: self._spell_on_troops(unit, point)
         return lambda: self._tapper.deploy(unit, edge, point)
 
     def _ability(self, unit: str) -> None:
