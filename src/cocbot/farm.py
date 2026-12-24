@@ -13,7 +13,7 @@ when one is due:
   shows fewer than ``min_troops`` troop units is ended for free before anything is
   deployed (status ``skipped``);
 - not every storage with a configured capacity is full, or ``full_interval_s`` is set and
-  has passed since the start of the last attack; a configured storage whose
+  has passed since the start of the last attack that found a battle; a configured storage whose
   counter was not read yet means: wait. Every attack forgets the storage values, so the
   next one waits until the village has confirmed new ones (two equal reads).
 
@@ -124,6 +124,8 @@ class Farm:
         self._classifier = classifier
         # Start times of the attacks of this run.
         self.started: list[float] = []
+        # Start of the last one that found a battle (or may have: it was interrupted).
+        self.fought_at: float | None = None
         self.results: list[AttackResult] = []
         # Why farming stopped for this run; None while it goes on.
         self.stopped: str | None = None
@@ -189,12 +191,15 @@ class Farm:
             return "resources_unknown"
         if full:
             wait = cfg.full_interval_s
-            if wait <= 0 or (self.started and ctx.now - self.started[-1] < wait):
+            # A search without a battle (none accepted, or given up for free) does not count
+            # as the attack of this interval: its own, shorter waits above are enough.
+            if wait <= 0 or (self.fought_at is not None and ctx.now - self.fought_at < wait):
                 return "storages_full"
         return None
 
     def _attack(self, ctx: TickContext) -> None:
         self.started.append(ctx.now)
+        fought_before, self.fought_at = self.fought_at, ctx.now
         log.info(format_event("farm_attack", number=len(self.started)))
         self._forget_storages(ctx)
         try:
@@ -211,6 +216,8 @@ class Farm:
             self._stop("the attack was interrupted")
             raise
         self.results.append(result)
+        if _no_battle(result):
+            self.fought_at = fought_before
         log.info(
             format_event(
                 "farm_attack_end",
@@ -286,6 +293,18 @@ def _connection_lost(result: AttackResult) -> bool:
         result.status is AttackStatus.ABORTED
         and not result.home
         and result.left_on is Screen.CONNECTION_LOST
+    )
+
+
+def _no_battle(result: AttackResult) -> bool:
+    """Whether ``result`` was only a search: no village accepted, or it ended (given up,
+    connection lost) before the attack was committed to one."""
+    if result.status is AttackStatus.NO_TARGET:
+        return True
+    return (
+        result.status is AttackStatus.ABORTED
+        and not result.committed
+        and not result.report.deployed
     )
 
 
