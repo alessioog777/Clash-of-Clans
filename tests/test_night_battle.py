@@ -154,6 +154,21 @@ def test_half_of_the_abilities_wait_for_the_second_half_of_the_base():
     assert max(first_abilities(together).values()) < 5
 
 
+def test_a_troop_that_is_tried_again_does_not_start_the_wait_again():
+    game = BattleGame(refuses=lambda stage, slot, _: (stage, slot) == (1, 5))
+    play(game, ability_spread_s=15.0)
+    assert 14 <= first_abilities(game)[4] < 24
+
+
+def test_nobody_waits_in_the_second_stage_after_a_loss_in_the_first():
+    game = BattleGame()
+    play(game, ability_spread_s=15.0)
+    # Squad 2 fell in the first stage; the last ability of the others comes soon after them.
+    down = max(at for at, kind, _ in game.log if kind == "ground")
+    used = [at for at, kind, slot in game.log if kind == "ability" and at > down and slot != HERO]
+    assert used and max(used) - down < 15
+
+
 def test_the_abilities_that_wait_come_at_once_when_a_squad_has_fallen():
     game = BattleGame()
     hand = battle_hand(game, ability_spread_s=15.0)

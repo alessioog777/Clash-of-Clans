@@ -82,6 +82,8 @@ class Stage:
 
     number: int
     placed_at: float = 0.0
+    # The first time troops went down; a later try does not move it.
+    first_at: float | None = None
     rounds: int = 0
     # "Battle ends in" was seen: from then on "Battle starts in" is the next stage.
     began: bool = False
@@ -163,6 +165,8 @@ class NightBattle:
             if place(index, slot) is None:
                 log.warning(format_event("night_not_placed", stage=stage.number, slot=slot))
         stage.placed_at = hand.clock()
+        if stage.first_at is None:
+            stage.first_at = stage.placed_at
 
     def _first(self, frame: Frame, order: list[int]) -> Callable[[int, int], Point | None]:
         """How the troops of the first stage are placed: outside the red line, further out
@@ -332,9 +336,11 @@ class NightBattle:
                 continue
             taps, last = stage.abilities.get(slot, (0, now - ABILITY_EVERY_S))
             wait = HERO_AFTER_S if slot == HERO else ABILITY_AFTER_S
-            if slot in late:
-                wait += self.hand.config.ability_spread_s
             if now - stage.placed_at < wait or now - last < ABILITY_EVERY_S:
+                continue
+            # Not from ``placed_at``: every new try of a refused troop would start it again.
+            first_at = stage.placed_at if stage.first_at is None else stage.first_at
+            if slot in late and now - first_at < wait + self.hand.config.ability_spread_s:
                 continue
             if slot != HERO and taps >= MAX_ABILITY_TAPS:
                 continue
@@ -351,7 +357,8 @@ class NightBattle:
     @staticmethod
     def _late(cards: Cards) -> set[int]:
         """The squads whose abilities wait for the second half of the base: the later half
-        of them, until the first squad has fallen (a dead squad has no ability any more)."""
+        of them, until the first squad has fallen (a dead squad has no ability any more).
+        In the second stage a squad that fell in the first one counts: nobody waits."""
         squads = [s for s, state in cards.items() if s != HERO and state is not CardState.EMPTY]
         if any(cards[slot] is CardState.DEAD for slot in squads):
             return set()
