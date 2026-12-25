@@ -9,11 +9,14 @@ import numpy as np
 import pytest
 import research_game as rg
 import upgrade_rig as rig
+from test_upgrade_menu_wall_title import BARE_ELIXIR, BARE_GOLD, bar_frame
+from test_upgrade_wall_bar_en import DESELECT, TAP_VIEW, live_bar
 from test_war_look import ENDED, map_frame
 
 from cocbot import glyphs, scaled
 from cocbot.geometry import Region
 from cocbot.glyphs import read_fraction
+from cocbot.night_rows import read_row
 from cocbot.research_dialog import UPGRADE, UPGRADING, dialog_state, x_shown
 from cocbot.research_layout import LAB_COUNTER, LAB_COUNTER_SCALE
 from cocbot.troop_bar import CardState, read_troop_bar
@@ -22,6 +25,8 @@ from cocbot.upgrade_dialog_title import read_title
 from cocbot.upgrade_layout import CONFIRM_AREA, TITLE_BAND
 from cocbot.upgrade_menu_rows import row_boxes
 from cocbot.upgrade_menu_vision import is_builder_menu
+from cocbot.upgrade_menu_wall import read_wall_bar
+from cocbot.upgrade_view import view_fit
 from cocbot.war_look import war_look
 
 SHIFTS = ((0.0, 0.4), (0.0, -0.4), (0.4, 0.4), (-0.3, 0.3), (0.0, 0.0))
@@ -161,3 +166,46 @@ def test_a_deployed_card_is_never_one_that_can_be_put_down(card, shift, size):
     slots = bar.slots if bar else ()
     assert all(slot.state is CardState.DEPLOYED or slot.unit is None for slot in slots)
     assert shift or [slot.state for slot in slots] == [CardState.DEPLOYED]
+
+
+@pytest.mark.parametrize("shift", ((0.4, -0.45), (0.5, 0.5), (-0.5, 0.5), (0.0, 0.0)))
+@pytest.mark.parametrize("name", ("heap_bar", "dark_front_bar", "pale_front_bar"))
+def test_both_buttons_of_a_wall_bar_are_found_between_the_pixels(name, shift):
+    """The hammer of the elixir button was missed there, and the wall left out."""
+    with scaled.reading_scaled():
+        buttons = read_wall_bar(drawn(bar_frame(name), *shift)).buttons
+    assert [button.resource for button in buttons] == ["gold", "elixir"]
+    for button, place in zip(buttons, (BARE_GOLD, BARE_ELIXIR), strict=True):
+        assert abs(button.centre.x - place.x) <= 1 and abs(button.centre.y - place.y) <= 1
+        assert button.price in (250_000, None)
+
+
+def test_a_night_row_is_not_locked_because_its_price_was_not_read():
+    """Walls got the gold of a building that was taken for locked."""
+    frame = frames.data("night/menu_3.png").copy()
+    boxes = [box for box in row_boxes(frame) if not (box.header or box.partial)]
+    exact = next(r for r in (read_row(frame, b) for b in boxes) if r and r.name == "cannon")
+    box = next(box for box in boxes if box.top == exact.top)
+    assert (exact.price, exact.locked) == (1_800_000, False)
+    frame[box.top : box.top + 30, 1164:1196] = frame[box.top + 10, 1000]  # no clock
+    frame[box.top + 38 : box.top + 40, 1040:1168] = frame[box.top + 10, 1000]  # no digit whole
+    with scaled.reading_scaled():
+        row = read_row(frame, box)
+    assert (row.price, row.locked) == (None, False)
+
+
+def test_the_padlocks_of_the_night_laboratory_are_still_seen():
+    with scaled.reading_scaled():
+        frame = drawn(frames.data("night/menu_lab.png"), 0.4, -0.45)
+        boxes = [box for box in row_boxes(frame) if not (box.header or box.partial)]
+        assert len(boxes) == 8
+        assert [read_row(frame, box).locked for box in boxes] == [False] * 4 + [True] * 4
+
+
+def test_a_snowy_view_that_is_found_only_in_a_scaled_picture_is_the_true_one():
+    """Snow keeps it below the limit in the exact picture; softer it passes, where it is."""
+    probes = rig.shipped_upgrade_layout().view_probes
+    assert not view_fit(live_bar(), probes).ok
+    with scaled.reading_scaled():
+        fit = view_fit(drawn(live_bar(), 0.5, 0.5), probes)
+    assert fit.ok and fit.same_view(TAP_VIEW, DESELECT)

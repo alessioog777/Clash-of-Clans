@@ -50,6 +50,8 @@ HALL_ANCHOR = 907
 # The dark rows between the box of a section header and the row below it: 1 (all pictures).
 HEADER_GAP = 3
 MAX_PRICE = 20_000_000
+# White or red pixels of a price: 265 and more ("1 000"), of a locked row none.
+PRICE_MIN_PIXELS = 130
 
 BUTTON = Region(498, 578, 216, 78)
 BUTTON_POINT = Point(604, 610)
@@ -135,6 +137,17 @@ def _odd_row(frame: Frame, box: RowBox, reason: str) -> NightRow:
     return NightRow(box.top, None, new=new, reason=reason)
 
 
+def _price_stands(strip: Frame) -> bool:
+    """Whether ``strip`` of a scaled picture shows a price, read or not. A row without one is
+    taken for locked, and what a locked row would cost is spent on others."""
+    if not scaled.active():
+        return False
+    pixels = strip.astype(np.int16)
+    white = pixels.min(axis=2) >= 200
+    red = (pixels[:, :, 2] >= 140) & (pixels[:, :, 2] - pixels[:, :, 1] >= 60)
+    return int((white | red).sum()) >= PRICE_MIN_PIXELS
+
+
 def read_row(frame: Frame, box: RowBox) -> NightRow | None:
     """One row; None for a header or a row that is cut by the edge of the list."""
     height = box.bottom - box.top + 1
@@ -174,7 +187,7 @@ def read_row(frame: Frame, box: RowBox) -> NightRow | None:
         affordable=affordable if price is not None else None,
         resource=resource if price is not None else None,
         # Neither a price nor a time: the padlock of a troop the laboratory cannot do yet.
-        locked=price is None and not timed,
+        locked=price is None and not timed and not _price_stands(strip),
         tap=Point(925, (box.top + box.bottom) // 2),
         reason=name.reason,
     )

@@ -203,7 +203,9 @@ def _hammers(frame: Frame) -> list[Point]:
     """Top-left corners of the bar's hammers in MENU_BAR_ROW, left to right."""
     tpl = template(HAMMER)
     crop = MENU_BAR_ROW.crop(frame)
-    result = np.nan_to_num(cv2.matchTemplate(crop, tpl.image, cv2.TM_CCOEFF_NORMED))
+    # As far between the pixels as the best one: the other one scores less, and was missed.
+    image = scaled.fitted(crop, tpl.image, text=False)
+    result = np.nan_to_num(cv2.matchTemplate(crop, image, cv2.TM_CCOEFF_NORMED))
     height, width = tpl.image.shape[:2]
     found: list[Point] = []
     for y, x in sorted(
@@ -213,7 +215,7 @@ def _hammers(frame: Frame) -> list[Point]:
         if any(abs(point.x - p.x) < width and abs(point.y - p.y) < height for p in found):
             continue
         patch = frame[point.y : point.y + height, point.x : point.x + width]
-        if scaled.difference(patch, tpl.image) <= HAMMER_MAX_DIFF:
+        if scaled.difference(patch, image) <= HAMMER_MAX_DIFF:
             found.append(point)
     return sorted(found, key=lambda p: p.x)
 
