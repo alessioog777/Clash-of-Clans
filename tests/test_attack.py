@@ -344,6 +344,7 @@ def test_what_the_game_shows_after_a_battle_is_closed(cfg, sim, clock, homecomin
     assert result.status is AttackStatus.DONE
     assert_home_after_battle(sim, result)
     assert sim.pressed[-len(pressed) :] == pressed
+    assert result.reconnected == ("lost" in homecoming)
 
 
 def test_the_way_home_through_the_star_bonus(cfg, sim, clock, logs):
