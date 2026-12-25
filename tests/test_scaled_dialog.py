@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 import research_game as rg
 import upgrade_rig as rig
+from test_upgrade_menu_refused import WINDOWS, window
 from test_upgrade_menu_wall_title import BARE_ELIXIR, BARE_GOLD, bar_frame
 from test_upgrade_wall_bar_en import DESELECT, TAP_VIEW, live_bar
 from test_war_look import ENDED, map_frame
@@ -21,8 +22,9 @@ from cocbot.research_dialog import UPGRADE, UPGRADING, dialog_state, x_shown
 from cocbot.research_layout import LAB_COUNTER, LAB_COUNTER_SCALE
 from cocbot.troop_bar import CardState, read_troop_bar
 from cocbot.upgrade_dialog import HERO_SPEC, MENU_SPEC, MENU_WALL_SPEC, check_dialog
+from cocbot.upgrade_dialog_refused import refused_window, refused_x
 from cocbot.upgrade_dialog_title import read_title
-from cocbot.upgrade_layout import CONFIRM_AREA, TITLE_BAND
+from cocbot.upgrade_layout import CONFIRM_AREA, DIALOG_X_POINT, TITLE_BAND
 from cocbot.upgrade_menu_rows import row_boxes
 from cocbot.upgrade_menu_vision import is_builder_menu
 from cocbot.upgrade_menu_wall import read_wall_bar
@@ -209,3 +211,13 @@ def test_a_snowy_view_that_is_found_only_in_a_scaled_picture_is_the_true_one():
     with scaled.reading_scaled():
         fit = view_fit(drawn(live_bar(), 0.5, 0.5), probes)
     assert fit.ok and fit.same_view(TAP_VIEW, DESELECT)
+
+
+@pytest.mark.parametrize("shift", SHIFTS)
+@pytest.mark.parametrize("name", WINDOWS)
+def test_a_window_that_is_no_upgrade_dialog_is_closed_by_its_x(name, shift):
+    with scaled.reading_scaled():
+        frame = drawn(window(name), *shift)
+        assert refused_window(frame) == WINDOWS[name]
+        x = refused_x(frame)
+    assert abs(x.x - DIALOG_X_POINT.x) <= 1 and abs(x.y - DIALOG_X_POINT.y) <= 1

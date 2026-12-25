@@ -13,13 +13,11 @@ or an upgrade dialog that failed a check.
 
 import logging
 
-import cv2
-
 from cocbot.geometry import Frame, Point, Region
 from cocbot.supervisor import format_event
 from cocbot.upgrade_layout import TITLE_BAND
 from cocbot.upgrade_vision import TEXT_MAX_DIFF, TEXT_MIN_SCORE, template
-from cocbot.vision import match_in_region
+from cocbot.vision import difference, match_in_region
 
 log = logging.getLogger("cocbot.upgrade")
 
@@ -41,8 +39,7 @@ def _place(frame: Frame, name: str, region: Region) -> Point | None:
     match = match_in_region(frame, tpl, region)
     height, width = tpl.image.shape[:2]
     at = match.location
-    patch = frame[at.y : at.y + height, at.x : at.x + width]
-    if match.score < TEXT_MIN_SCORE or cv2.absdiff(patch, tpl.image).mean() > TEXT_MAX_DIFF:
+    if match.score < TEXT_MIN_SCORE or difference(frame, tpl, match) > TEXT_MAX_DIFF:
         return None
     return Point(at.x + width // 2, at.y + height // 2)
 
