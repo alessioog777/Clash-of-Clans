@@ -273,8 +273,12 @@ def test_the_other_plans_do_not_look_for_troops(config, clock, monkeypatch):
 
 def test_an_invisibility_spell_stays_in_the_bar(config, clock, monkeypatch):
     """On a fixed point it would only shield the enemy buildings there (review 25.12.)."""
+    assert NEVER_LEFT == ("invisibility_spell",)
+    layout = shipped_attack_layout()
+    dragons = layout.plan.others[0]
+    steps = tuple(s for s in dragons.steps if s.unit not in (RAGE, CLAN_RAGE))
+    plan = replace(layout.plan, others=(replace(dragons, steps=steps),))
     monkeypatch.setattr("cocbot.attack_battle.NEVER_LEFT", (CLAN_RAGE,))
     sim = SiegeSim(clock)
-    attack(config, sim, clock)
+    attack(config, sim, clock, replace(layout, plan=plan))
     assert [unit for unit, _ in rages(sim)] == [RAGE]
-    assert NEVER_LEFT == ("invisibility_spell",)
