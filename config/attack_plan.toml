@@ -153,10 +153,13 @@ at_s = 88
 # Dragons: the army of the cookbook recipe "TH12 - Fire in the Sky 3" (11 Dragons, 2 Baby
 # Dragons, 8 Balloons, King, Minion Prince, Warden, 6 Lightning, 1 Rage, 3 Earthquake;
 # the siege card is the Wall Wrecker of the clan castle, else the Battle Blimp). The bot
-# cannot find the air defenses, so it plays a line drop along the edge: the Dragons spread
-# over the whole edge clear it side by side, the Baby Dragons on both ends keep them from
-# bunching up, the heroes follow a few seconds behind the middle, the Balloons go in once
-# the Dragons have cleared the edge, the Rage goes on the line once the Dragons are inside.
+# cannot find the air defenses, so it plays a funnel along the edge: two Dragons and a
+# Baby Dragon on either side clear the outer buildings, then the other seven go in close
+# together through the middle, towards the town hall. (Until 23.12. all eleven went down
+# in one line: in 5 of 10 attacks they flew off along both outer sides and left the
+# middle or the far corner standing, 60 to 97 %.) The heroes follow behind the middle, the
+# Balloons go in once the Dragons have cleared the edge, the Rage goes on the line once the
+# Dragons are inside.
 # Lightning and Earthquake go on the spell points (the middle of the village, where the
 # town hall and most air defenses stand) and whatever is left at the end goes by
 # "spells_left".
@@ -168,17 +171,11 @@ when = ["dragon"]
 # plan: this plan has no step for P.E.K.K.A, Archers or the Queen.
 unless = ["pekka"]
 
-  # Eleven Dragons: one on every point of the line, then four more between the ends and
-  # the middle.
+  # Four of the eleven Dragons make the funnel, two on either side.
   [[plan.step]]
   unit = "dragon"
   action = "deploy"
-  points = [2, 3, 6, 1, 7, 4, 5]
-
-  [[plan.step]]
-  unit = "dragon"
-  action = "deploy"
-  points = [3, 6, 7, 4]
+  points = [2, 3, 4, 5]
 
   # The Baby Dragons on both flanks of the line.
   [[plan.step]]
@@ -186,11 +183,27 @@ unless = ["pekka"]
   action = "deploy"
   points = [2, 5]
 
+  # The other seven close together, once the funnel is at work. Heroes, siege and Balloons
+  # keep their distance to them: 6 s behind (23.12., 66 %) the Queen and the King stood
+  # beside Dragons still held at the edge and died after 32 and 45 s.
+  [[plan.step]]
+  unit = "dragon"
+  action = "deploy"
+  points = [6, 1, 7]
+  each = 2
+  at_s = 9
+
+  [[plan.step]]
+  unit = "dragon"
+  action = "deploy"
+  points = [1]
+  at_s = 9
+
   [[plan.step]]
   unit = "barbarian_king"
   action = "deploy"
   points = [6]
-  at_s = 4
+  at_s = 17
 
   # The Archer Queen takes the King's place while he is upgrading (three hero slots:
   # the army brings her instead); a battle has only one of them in the bar, the step of
@@ -199,19 +212,19 @@ unless = ["pekka"]
   unit = "archer_queen"
   action = "deploy"
   points = [6]
-  at_s = 4
+  at_s = 17
 
   [[plan.step]]
   unit = "grand_warden"
   action = "deploy"
   points = [1]
-  at_s = 4
+  at_s = 17
 
   [[plan.step]]
   unit = "minion_prince"
   action = "deploy"
   points = [7]
-  at_s = 4
+  at_s = 17
 
   # The siege card: the Wall Wrecker of the clan castle, or the Battle Blimp when the
   # clan castle is empty. A battle has one of them; the step of the other is skipped
@@ -220,13 +233,13 @@ unless = ["pekka"]
   unit = "wall_wrecker"
   action = "deploy"
   points = [1]
-  at_s = 6
+  at_s = 20
 
   [[plan.step]]
   unit = "battle_blimp"
   action = "deploy"
   points = [1]
-  at_s = 6
+  at_s = 20
 
   # With troops in the clan castle the siege card shows its banner; it is changed to the
   # Battle Blimp before the first troop (src/cocbot/attack_siege.py). Only when that failed
@@ -235,31 +248,25 @@ unless = ["pekka"]
   unit = "clan_banner"
   action = "deploy"
   points = [1]
-  at_s = 6
+  at_s = 20
 
   # The Balloons behind the Dragons, once the defenses of the edge are down.
   [[plan.step]]
   unit = "balloon"
   action = "deploy"
-  points = [3, 6, 7, 4]
-  each = 2
-  at_s = 16
-
-  [[plan.step]]
-  unit = "rage_spell"
-  action = "spell"
-  points = [2]
-  at_s = 20
+  points = [6, 7]
+  each = 4
+  at_s = 26
 
   [[plan.step]]
   unit = "barbarian_king"
   action = "ability"
-  at_s = 22
+  at_s = 33
 
   [[plan.step]]
   unit = "archer_queen"
   action = "ability"
-  at_s = 22
+  at_s = 33
 
   # The Minion Prince's card has the same two forms as the other heroes: coloured while
   # he is out, grey with his health bar once his ability is used (captures/en/dragon2:
@@ -267,37 +274,170 @@ unless = ["pekka"]
   [[plan.step]]
   unit = "minion_prince"
   action = "ability"
-  at_s = 22
+  at_s = 33
+
+  # After the heroes: cast at 31 s (23.12., 66 %) it lay there 7 s before the Dragons came.
+  [[plan.step]]
+  unit = "rage_spell"
+  action = "spell"
+  points = [2]
+  at_s = 35
 
   [[plan.step]]
   unit = "earthquake_spell"
   action = "spell"
   points = [1]
   each = 3
-  at_s = 24
+  at_s = 38
 
   [[plan.step]]
   unit = "lightning_spell"
   action = "spell"
   points = [1, 2]
   each = 3
-  at_s = 26
+  at_s = 40
 
   [[plan.step]]
   unit = "grand_warden"
   action = "ability"
-  at_s = 30
+  at_s = 42
 
   # The Rage of the clan castle, beside the one of the army: on the town hall in the middle
   # of the map, for the clan troops. Live (24.12.) the blimp stood there about 27 s after
-  # it was put down (at 6 s): move the two steps together.
+  # it was put down (at 20 s): move the two steps together.
   [[plan.step]]
   unit = "rage_spell_clan"
   action = "spell"
   points = [1]
-  at_s = 34
+  at_s = 47
 
   [[plan.step]]
   action = "spells_left"
   points = [1, 2]
-  at_s = 40
+  at_s = 48
+
+# The large account (town hall 19): 11 Electro Dragons in one broad line, five Rages on their way in.
+[[plan]]
+name = "electro"
+when = ["electro_dragon"]
+
+  [[plan.step]]
+  unit = "electro_dragon"
+  action = "deploy"
+  points = [2, 3, 4, 5]
+
+  [[plan.step]]
+  unit = "electro_dragon"
+  action = "deploy"
+  points = [6, 1, 7]
+  at_s = 3
+
+  [[plan.step]]
+  unit = "grand_warden"
+  action = "deploy"
+  points = [1]
+  at_s = 3
+
+  [[plan.step]]
+  unit = "electro_dragon"
+  action = "deploy"
+  points = [6, 1, 7, 1]
+  at_s = 5
+
+  [[plan.step]]
+  unit = "minion_prince"
+  action = "deploy"
+  points = [7]
+  at_s = 7
+
+  [[plan.step]]
+  unit = "dragon_duke"
+  action = "deploy"
+  points = [1]
+  at_s = 8
+
+  [[plan.step]]
+  unit = "royal_champion"
+  action = "deploy"
+  points = [1]
+  at_s = 9
+
+  [[plan.step]]
+  unit = "battle_blimp"
+  action = "deploy"
+  points = [1]
+  at_s = 10
+
+  [[plan.step]]
+  unit = "rage_spell"
+  action = "spell"
+  points = [3]
+  at_s = 12
+
+  [[plan.step]]
+  unit = "balloon"
+  action = "deploy"
+  points = [6, 7]
+  at_s = 15
+
+  [[plan.step]]
+  unit = "royal_champion"
+  action = "ability"
+  at_s = 18
+
+  [[plan.step]]
+  unit = "dragon_duke"
+  action = "ability"
+  at_s = 20
+
+  [[plan.step]]
+  unit = "rage_spell"
+  action = "spell"
+  points = [4]
+  at_s = 22
+
+  # On the defenses the army is fighting just then, not on what is left at the end.
+  [[plan.step]]
+  unit = "freeze_spell"
+  action = "spell"
+  points = [4]
+  at_s = 25
+
+  [[plan.step]]
+  unit = "minion_prince"
+  action = "ability"
+  at_s = 28
+
+  [[plan.step]]
+  unit = "rage_spell"
+  action = "spell"
+  points = [5]
+  at_s = 30
+
+  [[plan.step]]
+  unit = "grand_warden"
+  action = "ability"
+  at_s = 36
+
+  [[plan.step]]
+  unit = "rage_spell"
+  action = "spell"
+  points = [2]
+  at_s = 38
+
+  [[plan.step]]
+  unit = "rage_spell"
+  action = "spell"
+  points = [1]
+  at_s = 44
+
+  [[plan.step]]
+  unit = "rage_spell_clan"
+  action = "spell"
+  points = [1]
+  at_s = 50
+
+  [[plan.step]]
+  action = "spells_left"
+  points = [1, 2]
+  at_s = 54

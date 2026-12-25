@@ -1,0 +1,113 @@
+"""A spell of the plan goes to where the own troops are, not to a fixed point
+(``SpellsOnTroops``, mixed into ``Battle``); ``attack_troops`` finds them.
+
+While no troop is to be seen the spell stays in the bar: on a fixed point it would only hit
+an empty town hall (25.12.). ``spells_left`` looks once more at the end.
+"""
+
+import logging
+from collections.abc import Callable
+
+import cv2
+
+from cocbot.attack_layout import AttackLayout
+from cocbot.attack_look import Sight
+from cocbot.attack_tap import AttackTapper, Outcome
+from cocbot.attack_troops import spell_point
+from cocbot.battle_layout import check_map_point
+from cocbot.errors import InputError
+from cocbot.geometry import Point
+from cocbot.supervisor import format_event
+
+log = logging.getLogger("cocbot.attack")
+
+# So long another spell of the same kind keeps away from the place of one that still works.
+WORKS_S = 12.0
+# Between the two looks that show what moves.
+MOVE_S = 0.35
+# With less of the army under it than this a spell waits for a better place: so many looks,
+# this far apart. The last one counts.
+ENOUGH = 700
+LOOKS = 3
+# Why such a spell was not sent.
+NO_TROOPS = "no_troops"
+LOOK_AGAIN_S = 0.8
+# Shares of the way to the middle a point off the map is moved, the shortest that will do.
+BACK = (0.0, 0.1, 0.2, 0.3, 0.4)
+# The way of an army from the edge it was put down on.
+AHEAD = {"sw": (0.8, -0.6), "se": (-0.8, -0.6), "nw": (0.8, 0.6), "ne": (-0.8, 0.6)}
+
+
+class SpellsOnTroops:
+    _tapper: AttackTapper
+    _layout: AttackLayout
+    _edges: list[str]
+    _sleep: Callable[[float], None]
+    _clock: Callable[[], float]
+    _sight: Callable[[], Sight]
+    _spells_out: tuple[tuple[str, Point, float], ...] = ()
+
+    def _spell_on_troops(self, unit: str, number: int) -> Outcome:
+        kind = unit.removesuffix("_clan")
+        place = None
+        for look in range(LOOKS):
+            if look:
+                self._sleep(LOOK_AGAIN_S)
+            seen, army = self._army_place(kind)
+            # Nothing seen in this look: the place of an earlier one still counts.
+            place = seen or place
+            if army >= ENOUGH:
+                break
+        if place is None:
+            return Outcome(False, self._sight(), NO_TROOPS)
+        tapper = self._tapper
+        kept = tapper.aimed
+        tapper.aimed = (*kept, place)
+        try:
+            outcome = tapper.spell(unit, len(self._layout.battle.spells) + len(tapper.aimed))
+        finally:
+            tapper.aimed = kept
+        if outcome.sent:
+            self._spells_out = (*self._spells_out, (kind, place, self._clock()))
+        return outcome
+
+    def _army_place(self, kind: str) -> tuple[Point | None, int]:
+        battle, size = self._layout.battle, self._layout.size
+        before = self._sight().frame
+        self._sleep(MOVE_S)
+        frame = self._sight().frame
+        now = self._clock()
+        taken = [p for unit, p, at in self._spells_out if unit == kind and now - at < WORKS_S]
+        left, right = battle.inner_left, battle.inner_right
+        middle = Point((left.x + right.x) // 2, left.y)
+        half = (right.x - left.x) // 2
+        village = (middle, half, half * 3 // 4)
+        ahead = AHEAD.get(self._edges[0]) if self._edges else None
+        try:
+            found = spell_point(frame, before, village, taken, ahead)
+        except (cv2.error, ValueError) as exc:
+            # A spell that stays in the bar is better than a battle that stops.
+            log.warning(format_event("attack_spell_aim", status="error", why=str(exc)[:80]))
+            return None, 0
+        if found is None:
+            log.info(format_event("attack_spell_aim", status="no_troops"))
+            return None, 0
+        place, amount = found
+        # Troops at the lower edge fight behind the buttons: as close to them as the map goes.
+        for back in BACK:
+            nearer = Point(
+                round(place.x + (middle.x - place.x) * back),
+                round(place.y + (middle.y - place.y) * back),
+            )
+            try:
+                check_map_point(nearer, size, battle.map, battle.hud)
+            except InputError as exc:
+                log.debug(format_event("attack_spell_aim", status="off_map", why=str(exc)))
+                continue
+            place = nearer
+            break
+        else:
+            log.info(format_event("attack_spell_aim", status="off_map", x=place.x, y=place.y))
+            return None, 0
+        log.info(format_event("attack_spell_aim", x=place.x, y=place.y, army=amount))
+        return place, amount
