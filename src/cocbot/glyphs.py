@@ -16,6 +16,7 @@ from functools import cache
 import cv2
 import numpy as np
 
+from cocbot import scaled
 from cocbot.counters import (
     _candidates,
     _digits_of,
@@ -88,7 +89,11 @@ def read_fraction(
     ``scale`` brings the digits to the size of the counter templates (the builders tab
     of the builder menu draws them smaller than the village does).
     """
-    crop = _require(frame, region)
+    return _fraction(_require(frame, region), scale, most)
+
+
+@scaled.agreed
+def _fraction(crop: Frame, scale: float, most: int) -> tuple[int, int] | None:
     strip = cv2.resize(
         np.ascontiguousarray(crop),
         None,
@@ -130,16 +135,21 @@ def read_green_number(frame: Frame, region: Region) -> int | None:
     """Read the green number in ``region`` of ``frame`` (groups of three digits); None when
     unsure, when nothing green is there, or when a glyph touches the region's border (a
     number cut by it)."""
-    cores = green_cores(_require(frame, region))
+    return _green_number(_require(frame, region))
+
+
+@scaled.agreed
+def _green_number(crop: Frame) -> int | None:
+    cores = green_cores(crop)
     solid = cores >= 0.5
     if not solid.any():
         return None
     if solid[0].any() or solid[-1].any() or solid[:, 0].any() or solid[:, -1].any():
         return None
-    scaled = cv2.resize(cores, None, fx=GREEN_SCALE, fy=GREEN_SCALE, interpolation=cv2.INTER_AREA)
+    small = cv2.resize(cores, None, fx=GREEN_SCALE, fy=GREEN_SCALE, interpolation=cv2.INTER_AREA)
     # White glyphs on black: the font's black shadow below every stroke is given.
-    strip = np.zeros((scaled.shape[0] + 2 * _PAD, scaled.shape[1] + 2 * _PAD, 3), np.uint8)
-    strip[_PAD:-_PAD, _PAD:-_PAD] = (np.clip(scaled, 0, 1) * 255).astype(np.uint8)[:, :, None]
+    strip = np.zeros((small.shape[0] + 2 * _PAD, small.shape[1] + 2 * _PAD, 3), np.uint8)
+    strip[_PAD:-_PAD, _PAD:-_PAD] = (np.clip(small, 0, 1) * 255).astype(np.uint8)[:, :, None]
     # The soft rim of a narrow "1" (its foot scaled to grey below the white core) would
     # read as a missing shadow: on the black strip every column has it.
     glyphs = [replace(glyph, shadow=glyph.w) for glyph in _candidates(strip)]

@@ -122,6 +122,9 @@ BUILDERS_TAB_SCALE = 1.1
 # dimming keeps). The tab template alone cannot tell them apart (the face covers 90 %).
 TAB_BACKGROUNDS = (Region(815, 668, 16, 5), Region(915, 668, 16, 5), Region(1015, 668, 16, 5))
 ACTIVE_TAB_MIN_RATIO = 1.1
+# In a scaled picture the dark border right above it may reach into the strip, which is even
+# from this many rows further down.
+SCALED_TAB_DOWN = 3
 
 # The anchors of the open, lit menu: (template, search region). All lie in the panel.
 # With a popup over the menu (c6) the panel is dimmed and differs by 60 and more.

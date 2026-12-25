@@ -22,6 +22,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from cocbot import scaled
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Point, Region, Size
 from cocbot.glyphs import read_green_number
@@ -38,7 +39,7 @@ from cocbot.upgrade_layout import (
     TIME_BOX,
     TITLE_BAND,
 )
-from cocbot.vision import TEMPLATES_DIR, Template, load_template, match_in_region
+from cocbot.vision import TEMPLATES_DIR, Template, difference, load_template, match_in_region
 
 # Text and icons of the bar and the dialog: 1.0 where they are, below 0.6 elsewhere.
 TEXT_MIN_SCORE = 0.9
@@ -169,10 +170,8 @@ class DialogVerdict:
 def _score(frame: Frame, tpl: Template, region: Region, max_diff: float) -> tuple[float, Point]:
     """Best correlation of ``tpl`` in ``region``; 0.0 when the pixels differ too much."""
     match = match_in_region(frame, tpl, region)
-    height, width = tpl.image.shape[:2]
     loc = match.location
-    patch = frame[loc.y : loc.y + height, loc.x : loc.x + width]
-    if float(cv2.absdiff(patch, tpl.image).mean()) > max_diff:
+    if difference(frame, tpl, match) > max_diff:
         return 0.0, loc
     return match.score, loc
 
@@ -265,7 +264,7 @@ def find_banner(
     crop = _text_mask(band.crop(frame))
     if not crop.any():
         return Verdict(False, "no wall banner", 0.0), None
-    result = cv2.matchTemplate(crop, _banner_mask(), cv2.TM_CCOEFF_NORMED)
+    result = cv2.matchTemplate(crop, scaled.fitted(crop, _banner_mask()), cv2.TM_CCOEFF_NORMED)
     result = np.nan_to_num(result, nan=0.0, posinf=0.0, neginf=0.0)
     _, score, _, (x, y) = cv2.minMaxLoc(result)
     if score < BANNER_MIN_SCORE:
@@ -319,12 +318,13 @@ def wall_title(frame: Frame) -> bool:
     score, loc = _score(
         frame, template("upgrade/dialog_wall_title_en.png"), TITLE_BAND, TEXT_MAX_DIFF
     )
-    if score < TEXT_MIN_SCORE or not WALL_TITLE_X[0] <= loc.x <= WALL_TITLE_X[1]:
+    slack = scaled.slack(TO_LEVEL_OFFSET.x)
+    if score < TEXT_MIN_SCORE or not WALL_TITLE_X[0] - slack <= loc.x <= WALL_TITLE_X[1] + slack:
         return False
     score, to = _score(frame, template("upgrade/dialog_to_level_en.png"), TITLE_BAND, TEXT_MAX_DIFF)
     return (
         score >= TEXT_MIN_SCORE
-        and abs(to.x - loc.x - TO_LEVEL_OFFSET.x) <= OFFSET_TOLERANCE
+        and abs(to.x - loc.x - TO_LEVEL_OFFSET.x) <= OFFSET_TOLERANCE + slack
         and abs(to.y - loc.y - TO_LEVEL_OFFSET.y) <= OFFSET_TOLERANCE
     )
 

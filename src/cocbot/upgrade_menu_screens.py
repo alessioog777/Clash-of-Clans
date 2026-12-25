@@ -13,7 +13,6 @@ correlation and a small pixel difference (a dimmed or covered copy fails).
 
 from dataclasses import dataclass, replace
 
-import cv2
 import numpy as np
 
 from cocbot.geometry import Frame, Point, Region
@@ -45,7 +44,7 @@ from cocbot.upgrade_menu_points import (
 from cocbot.upgrade_menu_vision import read_builders_tab
 from cocbot.upgrade_vision import template
 from cocbot.village import CounterLayout, read_resources
-from cocbot.vision import match_in_region
+from cocbot.vision import difference, match_in_region
 
 
 @dataclass(frozen=True)
@@ -85,8 +84,7 @@ def locate(
         return None
     height, width = tpl.image.shape[:2]
     loc = match.location
-    patch = frame[loc.y : loc.y + height, loc.x : loc.x + width]
-    if float(cv2.absdiff(patch, tpl.image).mean()) > max_diff:
+    if difference(frame, tpl, match) > max_diff:
         return None
     return Located(Region(loc.x, loc.y, width, height))
 

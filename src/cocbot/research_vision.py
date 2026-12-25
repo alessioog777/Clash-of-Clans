@@ -28,7 +28,7 @@ from cocbot.research_layout import (
     TITLE_TEMPLATE,
 )
 from cocbot.research_names import match_research_name
-from cocbot.upgrade_menu_layout import ACTIVE_TAB_MIN_RATIO, TAB_BACKGROUNDS, RowKind
+from cocbot.upgrade_menu_layout import ACTIVE_TAB_MIN_RATIO, RowKind
 from cocbot.upgrade_menu_rows import RowBox
 from cocbot.upgrade_menu_vision import (
     MenuRow,
@@ -37,6 +37,7 @@ from cocbot.upgrade_menu_vision import (
     menu_anchors,
     read_row,
     segment_rows,
+    tab_lights,
 )
 
 # The menu's anchors every tab shows (the title differs per tab).
@@ -62,7 +63,7 @@ def panel_open(frame: Frame) -> bool:
 def active_tab(frame: Frame) -> int | None:
     """The index of the lit tab (``research_layout.BUILDERS``, ``LAB``, ``FORGE``): its
     background brighter than both others by ACTIVE_TAB_MIN_RATIO; None otherwise."""
-    means = [float(region.crop(_require(frame)).mean()) for region in TAB_BACKGROUNDS]
+    means = tab_lights(_require(frame))
     for index, value in enumerate(means):
         others = [m for i, m in enumerate(means) if i != index]
         if all(value >= other * ACTIVE_TAB_MIN_RATIO for other in others):

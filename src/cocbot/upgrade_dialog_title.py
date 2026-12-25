@@ -35,6 +35,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from cocbot import scaled
 from cocbot.counters import load_digit_templates, read_left_number
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame
@@ -49,6 +50,9 @@ LEVEL_W = (60, 100)
 WORD_GAP = 5
 # Rows of the compared band around "Level", at the reference scale.
 BAND_ABOVE, BAND_BELOW = 8, 8
+# So many more in a scaled picture: the outermost yellow rows come and go with a part of a
+# pixel there, and a band lower than the templates (39 rows) fits none of them.
+SCALED_MARGIN = 3
 # Normalized columns between the end of "to" and "Level" (13, 13, 12 measured).
 NAME_GAP_REF = 13
 SHIFT = 5
@@ -143,6 +147,16 @@ def best_fit(band: np.ndarray, tpl: np.ndarray) -> tuple[float, int]:
     return float(score), int(location[0])
 
 
+def band_rows(level: np.ndarray, scale: float) -> tuple[int, int]:
+    """The rows (first, end) of the compared band around the yellow word ``level`` (its
+    columns, True where yellow, in all rows of the title band)."""
+    margin = SCALED_MARGIN if scaled.active() else 0
+    rows = np.nonzero(level.any(axis=1))[0]
+    top = max(int(round(rows[0] - (BAND_ABOVE + margin) * scale)), 0)
+    bottom = int(round(rows[-1] + 1 + (BAND_BELOW + margin) * scale))
+    return top, min(bottom, level.shape[0])
+
+
 def _read_level(band: Frame, start: int, end: int) -> int | None:
     """The yellow number between ``start`` and ``end`` (the question mark excluded): read
     at each of DIGIT_SCALES; the reads that give a number must all give the same one."""
@@ -210,9 +224,7 @@ def read_title(frame: Frame) -> Title:
     if not LEVEL_W[0] <= lx1 - lx0 <= LEVEL_W[1]:
         return _fail("no Level word")
     scale = (lx1 - lx0) / REF_LEVEL_W
-    rows = np.nonzero(gold[:, lx0:lx1].any(axis=1))[0]
-    top = max(int(round(rows[0] - BAND_ABOVE * scale)), 0)
-    bottom = min(int(round(rows[-1] + 1 + BAND_BELOW * scale)), band.shape[0])
+    top, bottom = band_rows(gold[:, lx0:lx1], scale)
     white = soft_white(band[top:bottom])
     level_tpl = mask("title_level_en")
     word = normalize(gold[top:bottom, max(lx0 - 2, 0) : lx1 + 2].astype(np.float32), scale)

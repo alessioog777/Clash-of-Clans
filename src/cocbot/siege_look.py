@@ -17,7 +17,7 @@ import numpy as np
 from cocbot.dimming import FRAME_SIZE, is_dimmed
 from cocbot.geometry import Frame, Point, Region
 from cocbot.troop_bar_layout import SlotKind, UnitIcon
-from cocbot.vision import Template, _mean_abs_diff, load_template, match_in_region
+from cocbot.vision import Template, difference, load_template, match_in_region
 
 BANNER = "clan_banner"
 BLIMP = "battle_blimp"
@@ -79,10 +79,7 @@ def find_arrows(frame: Frame, card: Region, looks: SiegeLooks) -> Point | None:
     area = Region(card.x + ARROWS_AREA.x, card.y + ARROWS_AREA.y, ARROWS_AREA.w, ARROWS_AREA.h)
     for picture in looks.arrows:
         match = match_in_region(frame, picture, area)
-        if (
-            match.score >= ARROWS_MIN_SCORE
-            and _mean_abs_diff(frame, picture, match.location) <= ARROWS_MAX_DIFF
-        ):
+        if match.score >= ARROWS_MIN_SCORE and difference(frame, picture, match) <= ARROWS_MAX_DIFF:
             return Point(match.location.x + ARROWS_TAP.x, match.location.y + ARROWS_TAP.y)
     return None
 
@@ -110,7 +107,7 @@ def find_choices(
         match = match_in_region(frame, icon.template, area)
         if (
             match.score >= CHOICE_MIN_SCORE
-            and _mean_abs_diff(frame, icon.template, match.location) <= CHOICE_MAX_DIFF
+            and difference(frame, icon.template, match) <= CHOICE_MAX_DIFF
         ):
             found[icon.unit] = Point(
                 match.location.x - icon.offset.x + CHOICE_TAP.x,

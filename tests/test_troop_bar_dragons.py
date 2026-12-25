@@ -8,7 +8,7 @@ import pytest
 from cocbot.geometry import Point, Region
 from cocbot.troop_bar import CardState, SlotKind, read_troop_bar
 from cocbot.troop_cards import unit_of
-from cocbot.vision import _mean_abs_diff, match_in_region
+from cocbot.vision import difference, match_in_region
 
 T, P, S, H = SlotKind.TROOP, SlotKind.SPELL, SlotKind.SIEGE, SlotKind.HERO
 # What the reader must say about the dragon army: kind, unit, count, x.
@@ -50,7 +50,7 @@ def best(frame: np.ndarray, card_x: int, layout, unit: str) -> tuple[float, floa
         height + 2 * slack,
     )
     match = match_in_region(frame, icon.template, region)
-    return match.score, _mean_abs_diff(frame, icon.template, match.location)
+    return match.score, difference(frame, icon.template, match)
 
 
 def test_the_test_data_is_complete():

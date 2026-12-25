@@ -16,10 +16,11 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from cocbot import scaled
 from cocbot.army_layout import LIST_VIEW, inside
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Point, Region
-from cocbot.vision import Template, load_template, match_in_region
+from cocbot.vision import Template, difference, load_template, match_in_region
 
 UNKNOWN = "unknown"
 TEMPLATE_DIR = "army"
@@ -119,35 +120,35 @@ def _near(mean: np.ndarray, color: tuple[int, int, int]) -> bool:
 
 
 def _peaks(frame: Frame, template: Template, region: Region) -> list[tuple[float, Point]]:
-    """Every match of ``template`` in ``region`` (best first, 20 pixels apart)."""
+    """Every match of ``template`` in ``region`` (20 pixels apart), each with its mean
+    difference and its top-left corner; the best match first."""
     crop = np.ascontiguousarray(region.crop(frame))
-    scores = cv2.matchTemplate(crop, template.image, cv2.TM_CCOEFF_NORMED)
+    image = scaled.fitted(crop, template.image)
+    dx, dy = scaled.offset(image, template.image)
+    height, width = image.shape[:2]
+    scores = cv2.matchTemplate(crop, image, cv2.TM_CCOEFF_NORMED)
     scores = np.nan_to_num(scores, nan=-1.0, posinf=-1.0, neginf=-1.0)
     found: list[tuple[float, Point]] = []
     while True:
         _, best, _, (x, y) = cv2.minMaxLoc(scores)
         if best < USE_MIN_SCORE:
             return found
-        found.append((float(best), Point(region.x + x, region.y + y)))
+        diff = scaled.difference(crop[y : y + height, x : x + width], image)
+        found.append((diff, Point(region.x + x + dx, region.y + y + dy)))
         scores[max(0, y - 20) : y + 20, max(0, x - 20) : x + 20] = -1.0
-
-
-def _diff(frame: Frame, template: Template, at: Point) -> float:
-    height, width = template.image.shape[:2]
-    patch = frame[at.y : at.y + height, at.x : at.x + width]
-    if patch.shape != template.image.shape:
-        return 255.0
-    return float(cv2.absdiff(patch, template.image).mean())
 
 
 def _title_score(frame: Frame, template: Template, region: Region) -> float | None:
     """The score of one title template in ``region``; None when a check fails."""
     match = match_in_region(frame, template, region)
-    if match.score < TITLE_MIN_SCORE or _diff(frame, template, match.location) > TITLE_MAX_DIFF:
+    if match.score < TITLE_MIN_SCORE or difference(frame, template, match) > TITLE_MAX_DIFF:
         return None
-    height, width = template.image.shape[:2]
-    at = match.location
-    tail = Template(template.name, np.ascontiguousarray(template.image[:, width - TAIL_W :]))
+    # What matched, and where it starts: in a scaled picture not the template's own size.
+    image = template.image if match.image is None else match.image
+    height, width = image.shape[:2]
+    dx, dy = scaled.offset(image, template.image)
+    at = Point(match.location.x - dx, match.location.y - dy)
+    tail = Template(template.name, np.ascontiguousarray(image[:, width - TAIL_W :]))
     near = Region(at.x + width - TAIL_W - 2, at.y - 2, TAIL_W + 4, height + 4)
     if not inside(near, Region(0, 0, frame.shape[1], frame.shape[0])):
         return None
@@ -181,8 +182,8 @@ def read_title(frame: Frame, vision: CookbookVision, region: Region) -> str:
 def read_cards(frame: Frame, vision: CookbookVision) -> tuple[Card, ...]:
     """The recipe cards whose "Use" button lies fully in the list, top to bottom."""
     cards: list[Card] = []
-    for _, at in _peaks(frame, vision.use, USE_COLUMN):
-        if _diff(frame, vision.use, at) > USE_MAX_DIFF:
+    for diff, at in _peaks(frame, vision.use, USE_COLUMN):
+        if diff > USE_MAX_DIFF:
             continue
         use = Region(at.x + USE_OFFSET.x, at.y + USE_OFFSET.y, *USE_SIZE)
         if not inside(use, LIST_VIEW):

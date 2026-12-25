@@ -19,6 +19,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from cocbot import scaled
 from cocbot.config import Config
 from cocbot.counters import load_digit_templates, read_number
 from cocbot.device import Device
@@ -81,7 +82,8 @@ def _word() -> np.ndarray:
 
 def tip_open(frame: Frame, name: str) -> bool:
     area = TIPS[name].word.crop(frame)
-    return float(cv2.matchTemplate(area, _word(), cv2.TM_CCOEFF_NORMED).max()) >= WORD_SCORE
+    word = scaled.fitted(area, _word())
+    return float(cv2.matchTemplate(area, word, cv2.TM_CCOEFF_NORMED).max()) >= WORD_SCORE
 
 
 def read_capacity(frame: Frame, name: str) -> int | None:

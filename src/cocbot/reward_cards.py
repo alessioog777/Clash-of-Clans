@@ -31,6 +31,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from cocbot import scaled
 from cocbot.errors import AttackError, VisionError
 from cocbot.geometry import Frame, Point, Region, Size
 from cocbot.images import read_image
@@ -156,6 +157,8 @@ def load_reward_rules(path: Path, templates_dir: Path) -> RewardRules:
 
 def _matches(crop: np.ndarray, picture: np.ndarray) -> list[tuple[int, int, float]]:
     """Top-left corners (in ``crop``) and scores of every match of ``picture``."""
+    usual, picture = picture, scaled.fitted(crop, picture)
+    dx, dy = scaled.offset(picture, usual)
     height, width = picture.shape[:2]
     if crop.shape[0] < height or crop.shape[1] < width:
         return []
@@ -166,8 +169,9 @@ def _matches(crop: np.ndarray, picture: np.ndarray) -> list[tuple[int, int, floa
         if score < MIN_SCORE:
             return found
         piece = crop[y : y + height, x : x + width].astype(np.float32)
-        if float(np.abs(piece - picture.astype(np.float32)).mean()) <= MAX_DIFF:
-            found.append((x, y, float(score)))
+        diff = float(np.abs(piece - picture.astype(np.float32)).mean())
+        if scaled.allowed(diff) <= MAX_DIFF:
+            found.append((x + dx, y + dy, float(score)))
         scores[max(0, y - height) : y + height, max(0, x - width) : x + width] = -1.0
 
 

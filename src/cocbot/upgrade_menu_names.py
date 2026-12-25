@@ -57,6 +57,7 @@ from cocbot.counters import (
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame
 from cocbot.images import read_image
+from cocbot.scaled_lines import read_line
 from cocbot.upgrade_menu_layout import (
     ANCHOR_TOLERANCE,
     BUSY_NAME_BAND,
@@ -247,6 +248,17 @@ def match_name(frame: Frame, top: int, anchor: int, *, busy: bool = False) -> Na
     """The whitelisted name of the row whose box starts at ``top``; ``anchor`` is where
     its first letter must be (x in the frame); ``busy``: a row of an upgrade in progress
     (its smaller font, no count read: text after the name leaves it unknown)."""
+    return read_line(
+        frame,
+        top,
+        anchor,
+        BUSY_NAME_X[1] if busy else NAME_X[1] - TIME_MAX_WIDTH,
+        lambda rows, y: _match_name(rows, y, anchor, busy),
+        lambda match: (match.score, match.name_id and (match.name_id, match.count)),
+    )
+
+
+def _match_name(frame: Frame, top: int, anchor: int, busy: bool) -> NameMatch:
     band = _band(frame, top, busy)
     x0 = BUSY_NAME_X[0] if busy else NAME_X[0]
     # Columns are judged on the name line itself, matching may shift into the margins.

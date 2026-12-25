@@ -16,8 +16,6 @@ Every template was cut from those frames (UI only, no name) and matches every r0
 frame of its kind at 0.94 and more; the other windows stay below 0.73.
 """
 
-import cv2
-
 from cocbot.geometry import Frame, Point, Region
 from cocbot.upgrade_dialog import WALL_SPEC, _time_ok
 from cocbot.upgrade_dialog_title import read_title
@@ -36,7 +34,7 @@ from cocbot.upgrade_vision import (
     template,
     wall_title,
 )
-from cocbot.vision import match_in_region
+from cocbot.vision import difference, match_in_region
 
 RING_ICON = "menu/wall_bar_ring.png"
 RING_LABEL = "menu/ring_confirm_en.png"
@@ -61,12 +59,7 @@ def _match(frame: Frame, name: str, region: Region) -> Point | None:
     found = match_in_region(frame, tpl, region)
     if found.score < MIN_SCORE:
         return None
-    height, width = tpl.image.shape[:2]
-    at = found.location
-    patch = frame[at.y : at.y + height, at.x : at.x + width]
-    if patch.shape[:2] != (height, width):
-        return None
-    return at if float(cv2.absdiff(patch, tpl.image).mean()) <= MAX_DIFF else None
+    return found.location if difference(frame, tpl, found) <= MAX_DIFF else None
 
 
 def _near(frame: Frame, name: str, at: Point) -> Point | None:

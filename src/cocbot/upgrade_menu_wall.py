@@ -34,6 +34,7 @@ from functools import cache
 import cv2
 import numpy as np
 
+from cocbot import scaled
 from cocbot.counters import _candidates, _digits_of, _evenly_spaced, load_digit_templates
 from cocbot.geometry import Frame, Point, Region
 from cocbot.upgrade_bar import HAMMER_MAX_DIFF, HAMMER_MIN_SCORE
@@ -212,7 +213,7 @@ def _hammers(frame: Frame) -> list[Point]:
         if any(abs(point.x - p.x) < width and abs(point.y - p.y) < height for p in found):
             continue
         patch = frame[point.y : point.y + height, point.x : point.x + width]
-        if float(cv2.absdiff(patch, tpl.image).mean()) <= HAMMER_MAX_DIFF:
+        if scaled.difference(patch, tpl.image) <= HAMMER_MAX_DIFF:
             found.append(point)
     return sorted(found, key=lambda p: p.x)
 

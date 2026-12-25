@@ -19,6 +19,7 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
+from cocbot import scaled
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Point, Region, Size
 from cocbot.troop_bar_layout import (
@@ -145,6 +146,8 @@ def _read_ready(frame: Frame, start: int, layout: TroopBarLayout) -> FoundCard:
         # The picture is found to the pixel, the start of the rim only to one or two.
         card = Region(match[1], card.y, card.w, card.h)
     count = count_of(card.crop(frame), layout) if kind in COUNTED_KINDS else None
+    if scaled.active() and unit is None and count is None and kind in COUNTED_KINDS:
+        kind = None  # soft colours alone: a hero behind a haze looks like a spell
     return FoundCard(card, CardState.READY, kind, unit, count)
 
 

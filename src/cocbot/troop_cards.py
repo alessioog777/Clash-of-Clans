@@ -34,8 +34,10 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
+from cocbot import scaled
 from cocbot.counters import read_count
 from cocbot.geometry import Frame, Point, Region, Size
+from cocbot.scaled_rims import best_kind, rim_matches
 from cocbot.troop_bar_layout import (
     COUNTED_KINDS,
     KIND_ROWS,
@@ -45,7 +47,7 @@ from cocbot.troop_bar_layout import (
     TroopBarLayout,
     UnitIcon,
 )
-from cocbot.vision import Template, _mean_abs_diff, match_in_region
+from cocbot.vision import Template, difference, match_in_region
 
 # A column belongs to the rim of a coloured card when the outline is dark, the rim is
 # light and much lighter than the outline (max channel; relative, because the haze right
@@ -61,6 +63,9 @@ _GREY_RIM_MIN = 38
 _GREY_OUTLINE_MAX = 30
 _GREY_CONTRAST = 30
 _GREY_STEP = 15
+# So much less is enough in a scaled picture, whose rows are a mix of two of these.
+_SOFT = 0.75
+_SOFT_RIM_MIN = 100
 # The part of a rim run (from its start) whose colours tell the kind of the card.
 _KIND_PROBE = (4, 40)
 # A grey card is grey all over: this share of its inside has no colour.
@@ -101,6 +106,8 @@ _LOOSE_TOP_RUN = 30
 _SELECTED_SIDE = 35
 _SELECTED_SPAN = (79, 82)
 _SELECTED_SEARCH = 8
+# In a scaled picture the line is softer (``_NEARLY_WHITE``) and up to two pixels wider.
+_SCALED_SPAN = (78, 84)
 # The outline box of a selected card is this high; its left side lies this far left of
 # the place of the untouched card, and its kind rim two rows lower.
 _SELECTED_HEIGHT = 110
@@ -151,21 +158,22 @@ def rim_runs(
     outline = rows[4]
     # The first rim row is a highlight on some cards and covered by a button on others.
     light = np.minimum(rows[1], rows[2])
+    soft = _SOFT if scaled.active() else 1.0
     if grey:
         spread = (rows - pixels.min(axis=2))[:KIND_ROWS].max(axis=0)
         # A deployed card has one outline row only; below it the map shows through the bar.
         dark = np.minimum(rows[3], outline)
         rim = (
             (spread <= _GREY_SPREAD)
-            & (dark <= _GREY_OUTLINE_MAX)
-            & (np.minimum(light, rows[0]) >= _GREY_RIM_MIN)
-            & (light - dark >= _GREY_CONTRAST)
-            & (np.maximum(rows[3], outline) <= light - _GREY_STEP)
+            & (scaled.allowed(dark) <= _GREY_OUTLINE_MAX)
+            & (np.minimum(light, rows[0]) >= soft * _GREY_RIM_MIN)
+            & (light - dark >= soft * _GREY_CONTRAST)
+            & (np.maximum(rows[3], outline) <= light - soft * _GREY_STEP)
         )
     else:
         rim = (
             (outline <= _OUTLINE_MAX)
-            & (np.minimum(light, rows[0]) >= _RIM_MIN)
+            & (np.minimum(light, rows[0]) >= (_RIM_MIN if soft == 1 else _SOFT_RIM_MIN))
             & (light - outline >= _RIM_CONTRAST)
             & (rows[3] <= light - _OUTLINE_STEP)
         )
@@ -180,6 +188,8 @@ def rim_colors_match(
     tolerance: int,
 ) -> bool:
     """Whether the rim rows from ``y`` on, right of ``start``, have ``colors``."""
+    if scaled.active():
+        return rim_matches(frame, (start + _KIND_PROBE[0], start + _KIND_PROBE[1]), y, colors)
     probe = frame[y : y + len(colors), start + _KIND_PROBE[0] : start + _KIND_PROBE[1]]
     if probe.shape[0] != len(colors) or probe.shape[1] == 0:
         return False
@@ -190,6 +200,9 @@ def rim_colors_match(
 def kind_of(frame: Frame, start: int, layout: TroopBarLayout) -> SlotKind | None:
     """The kind whose rim colours an untouched card with a rim run at ``start`` has."""
     y = layout.band.y + layout.rim_row
+    if scaled.active():
+        columns = (start + _KIND_PROBE[0], start + _KIND_PROBE[1])
+        return best_kind(frame, columns, y, layout.rim_colors)
     kinds = [
         kind
         for kind, colors in layout.rim_colors.items()
@@ -241,7 +254,7 @@ def unit_of(
         match = match_in_region(image, template, region)
         if match.score < layout.min_icon_score - (GREY_SLACK if grey else 0):
             continue
-        if grey or _mean_abs_diff(image, template, match.location) <= layout.max_icon_diff:
+        if grey or difference(image, template, match) <= layout.max_icon_diff:
             found.append((icon, match.location.x - icon.offset.x))
     return found[0] if len(found) == 1 else None
 
@@ -261,6 +274,10 @@ def count_of(card: Frame, layout: TroopBarLayout, gain: float = 1.0) -> int | No
     )
 
 
+def _white() -> int:
+    return _NEARLY_WHITE if scaled.active() else _WHITE
+
+
 def _card_rect(left: int, layout: TroopBarLayout) -> Region | None:
     band = layout.band
     if left < band.x or left + layout.card_width > band.x + band.w:
@@ -278,14 +295,15 @@ def _selected_box(
         return None
     x0 = max(0, start - _SELECTED_SEARCH)
     x1 = min(frame.shape[1], start + length + _SELECTED_SEARCH)
-    white = frame[top : band.y + band.h, x0:x1].min(axis=2) >= _WHITE
+    white = frame[top : band.y + band.h, x0:x1].min(axis=2) >= _white()
     sides = np.flatnonzero(white.sum(axis=0) >= _SELECTED_SIDE)
     if len(sides) < 2:
         return None
     left, right = x0 + int(sides[0]), x0 + int(sides[-1])
     if left >= start or right < start + length - 1:
         return None
-    if not _SELECTED_SPAN[0] <= right - left <= _SELECTED_SPAN[1]:
+    span = _SCALED_SPAN if scaled.active() else _SELECTED_SPAN
+    if not span[0] <= right - left <= span[1]:
         return None
     return left, right
 
@@ -299,12 +317,16 @@ def _read_selected(frame: Frame, layout: TroopBarLayout, left: int, right: int) 
     # The two lower rim rows of the kind are below the white line; the top one is under it.
     y = band.y + layout.rim_row + _SELECTED_SHIFT + 1
     start = rect.x + layout.rim_inset
-    kinds = [
-        kind
-        for kind, colors in layout.rim_colors.items()
-        if rim_colors_match(frame, start, y, colors[1:], layout.kind_tolerance)
-    ]
-    kind = kinds[0] if len(kinds) == 1 else None
+    lower = {kind: colors[1:] for kind, colors in layout.rim_colors.items()}
+    if scaled.active():
+        kind = best_kind(frame, (start + _KIND_PROBE[0], start + _KIND_PROBE[1]), y, lower)
+    else:
+        kinds = [
+            kind
+            for kind, colors in lower.items()
+            if rim_colors_match(frame, start, y, colors, layout.kind_tolerance)
+        ]
+        kind = kinds[0] if len(kinds) == 1 else None
     box = frame[top : top + _SELECTED_HEIGHT, left - 1 : right]
     size = (layout.card_width, band.h)
     card = cv2.resize(box, size, interpolation=cv2.INTER_AREA)
@@ -357,7 +379,7 @@ def _scaled_icon(frame: Frame, layout: TroopBarLayout, left: int, right: int) ->
         match = match_in_region(frame, template, region)
         if (
             match.score >= layout.min_icon_score
-            and _mean_abs_diff(frame, template, match.location) <= layout.max_icon_diff
+            and difference(frame, template, match) <= layout.max_icon_diff
         ):
             found.append(icon)
     return found[0] if len(found) == 1 else None
@@ -369,7 +391,7 @@ def find_selected(frame: Frame, layout: TroopBarLayout) -> list[FoundCard]:
     top = band.y - _SELECTED_RISE
     if top < 0:
         return []
-    white = frame[top : top + 2, band.x : band.x + band.w].min(axis=2) >= _WHITE
+    white = frame[top : top + 2, band.x : band.x + band.w].min(axis=2) >= _white()
     found: list[FoundCard] = []
     for start, length in _runs(white.any(axis=0), band.x):
         if _BADGE_TOP_RUN[0] <= length <= _BADGE_TOP_RUN[1]:

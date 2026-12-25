@@ -14,6 +14,7 @@ from functools import cache
 import cv2
 import numpy as np
 
+from cocbot import scaled
 from cocbot.geometry import Frame, Point, Region
 from cocbot.vision import TEMPLATES_DIR, Template, load_template
 
@@ -58,6 +59,6 @@ def hammer_peaks(frame: Frame, row: Region) -> list[Point]:
         if any(abs(point.x - p.x) < width and abs(point.y - p.y) < height for p in found):
             continue
         patch = frame[point.y : point.y + height, point.x : point.x + width]
-        if float(cv2.absdiff(patch, image)[mask > 0].mean()) <= HAMMER_MAX_DIFF:
+        if scaled.allowed(float(cv2.absdiff(patch, image)[mask > 0].mean())) <= HAMMER_MAX_DIFF:
             found.append(point)
     return found

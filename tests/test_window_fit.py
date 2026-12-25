@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 from fakes import FakeWindow, FakeWindowApi
 
+from cocbot import scaled
 from cocbot.errors import WindowResizing, WrongResolutionError
 from cocbot.events import is_fatal
 from cocbot.geometry import Point, Size
@@ -39,7 +40,7 @@ def rig(config, clock, maximized: Size) -> tuple[FakeWindowApi, WindowDevice]:
 
 
 @pytest.mark.parametrize("width", [1400, 1500, 1541, 1600, 1715, 1912, 2400, 3000, 3800])
-def test_the_next_step_above_is_taken_on_every_16_10_screen(window_config, clock, width):
+def test_a_well_read_step_is_taken_on_every_16_10_screen(window_config, clock, width):
     api, device = rig(window_config, clock, Size(width, round(width / 1.6)))
     frame = device.screenshot()
     assert frame.shape == (750, 1200, 3)
@@ -49,6 +50,23 @@ def test_the_next_step_above_is_taken_on_every_16_10_screen(window_config, clock
     device.screenshot()
     device.tap(Point(600, 375))
     assert api.count("resize_client") == resized  # found once
+
+
+def test_the_readers_are_told_that_the_picture_was_scaled(window_config, clock):
+    rig(window_config, clock, Size(1680, 1050))[1].screenshot()
+    assert scaled.active()
+    rig(window_config, clock, Size(2400, 1500))[1].screenshot()
+    assert not scaled.active()
+
+
+@pytest.mark.parametrize(
+    "maximized, chosen",
+    [(1523, 1446), (1920, 1440), (2560, 1408), (1366, 1366), (3840, 1344)],
+)
+def test_the_step_whose_texts_are_read_best_is_chosen(window_config, clock, maximized, chosen):
+    api, device = rig(window_config, clock, Size(maximized, maximized * 10 // 16))
+    device.screenshot()
+    assert api.surface_size(HWND).width == chosen
 
 
 def test_a_small_screen_gets_the_largest_step_there_is(window_config, clock):
@@ -217,3 +235,37 @@ def test_the_next_command_keeps_the_size_of_a_small_screen(window_config, clock)
     window = GameWindow(api, window_config.window, sleep=clock.sleep)
     window.prepare()
     assert api.count("resize_client") == before
+
+
+def limited(api: FakeWindowApi, most: Size) -> None:
+    """Windows makes no window larger than ``most``."""
+    resize = api.resize_client
+
+    def smaller(hwnd: int, size: Size) -> None:
+        resize(hwnd, Size(min(size.width, most.width), min(size.height, most.height)))
+
+    api.resize_client = smaller
+
+
+@pytest.mark.parametrize("width", [1205, 1215, 1230, 1245, 1260, 1275, 1300])
+def test_a_screen_hardly_larger_than_the_picture_is_searched_only_once(window_config, clock, width):
+    most = Size(width, round(width / 1.6) + 1)
+    api, device = rig(window_config, clock, Size(width, round(width / 1.6)))
+    limited(api, most)
+    device.screenshot()
+    client, resized = api.client_size(HWND), api.count("resize_client")
+    for _ in range(3):
+        GameWindow(api, window_config.window, sleep=clock.sleep).prepare()
+    assert api.client_size(HWND) == client
+    assert api.count("resize_client") == resized
+
+
+def test_a_size_that_an_older_version_chose_is_looked_for_anew_once(window_config, clock):
+    """It took the smallest picture that is large enough, where fewer texts are read."""
+    api, device = rig(window_config, clock, Size(1541, 963))
+    api.windows[0].client, api.windows[0].surface = Size(1248, 780), Size(1232, 770)
+    device.screenshot()
+    assert api.surface_size(HWND).width / SIZE.width > 1.1
+    resized = api.count("resize_client")
+    GameWindow(api, window_config.window, sleep=clock.sleep).prepare()
+    assert api.count("resize_client") == resized

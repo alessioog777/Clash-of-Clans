@@ -1,15 +1,15 @@
 """Template matching and the data-driven screen classifier."""
 
 import logging
-import math
 import tomllib
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import cv2
 import numpy as np
 
+from cocbot import scaled
 from cocbot.config import VisionConfig
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Point, Region, Size
@@ -38,6 +38,9 @@ class Template:
 class MatchResult:
     score: float
     location: Point  # top-left corner of the best match, in frame coordinates
+    # In a scaled picture: what matched, when that is the template in another size. The
+    # ``location`` is then the one a template of the usual size has around the same middle.
+    image: Frame | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -137,25 +140,20 @@ def match_in_region(frame: Frame, template: Template, region: Region) -> MatchRe
             f"template {template.name!r} ({width}x{height}) is larger than its region "
             f"({region.w}x{region.h})"
         )
+    region = scaled.room(region, template.image, Size(frame.shape[1], frame.shape[0]))
     crop = region.crop(frame)
     if int(crop.max()) == int(crop.min()):
         return MatchResult(0.0, Point(region.x, region.y))
-    result = cv2.matchTemplate(crop, template.image, cv2.TM_CCOEFF_NORMED)
-    result = np.nan_to_num(result, nan=0.0, posinf=0.0, neginf=0.0)
-    _, best, _, best_location = cv2.minMaxLoc(result)
-    score = float(best)
-    if not math.isfinite(score):
-        score = 0.0
-    score = max(-1.0, min(1.0, score))
-    return MatchResult(
-        score, Point(region.x + int(best_location[0]), region.y + int(best_location[1]))
-    )
+    score, x, y, image = scaled.match(crop, template.image)
+    return MatchResult(max(-1.0, min(1.0, score)), Point(region.x + x, region.y + y), image)
 
 
-def _mean_abs_diff(frame: Frame, template: Template, location: Point) -> float:
-    height, width = template.image.shape[:2]
-    patch = frame[location.y : location.y + height, location.x : location.x + width]
-    return float(cv2.absdiff(patch, template.image).mean())
+def difference(frame: Frame, template: Template, match: MatchResult, lit: bool = False) -> float:
+    """The mean absolute difference of ``template`` and the frame at ``match``."""
+    image = template.image if match.image is None else match.image
+    dx, dy = scaled.offset(image, template.image)
+    x, y = match.location.x - dx, match.location.y - dy
+    return scaled.difference(frame[y : y + image.shape[0], x : x + image.shape[1]], image, lit)
 
 
 def color_fraction(
@@ -183,10 +181,8 @@ def anchor_score(frame: Frame, anchor: Anchor) -> float:
     for template in (anchor.template, *anchor.alternatives):
         result = match_in_region(frame, template, anchor.region)
         score = result.score
-        if (
-            anchor.max_diff is not None
-            and _mean_abs_diff(frame, template, result.location) > anchor.max_diff
-        ):
+        limit = anchor.max_diff
+        if limit is not None and difference(frame, template, result, lit=True) > limit:
             score = 0.0
         best = max(best, score)
     return best
@@ -240,15 +236,20 @@ class ScreenClassifier:
         return any(definition.screen is screen for definition in self._definitions)
 
     def _score(self, frame: Frame, definition: ScreenDefinition) -> ScreenScore:
-        anchor_scores: list[tuple[str, float]] = []
+        scores: dict[int, float] = {}
         matched = True
-        for anchor in definition.anchors:
-            score = anchor_score(frame, anchor)
+        order = range(len(definition.anchors))
+        if scaled.active():  # texts last: they are looked for in many sizes
+            images = [a.template.image if a.template else None for a in definition.anchors]
+            order = sorted(order, key=lambda n: images[n] is not None and scaled.is_text(images[n]))
+        for n in order:
+            anchor = definition.anchors[n]
+            with scaled.reading_scaled(scaled.active() and matched):
+                scores[n] = anchor_score(frame, anchor)
             threshold = anchor.threshold if anchor.threshold > 0 else self.min_score
-            matched = matched and score >= threshold
-            anchor_scores.append((anchor.name, score))
-        lowest = min(score for _, score in anchor_scores)
-        return ScreenScore(definition.screen, lowest, matched, tuple(anchor_scores))
+            matched = matched and scores[n] >= threshold
+        named = tuple((a.name, scores[n]) for n, a in enumerate(definition.anchors))
+        return ScreenScore(definition.screen, min(scores.values()), matched, named)
 
     def shows(self, frame: Frame, screens: Collection[Screen]) -> bool:
         """Whether every anchor of one of ``screens`` matches ``frame``.

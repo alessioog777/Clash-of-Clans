@@ -2,7 +2,7 @@
 
 Google Play Games draws the game in 5 % steps of the maximized window, so whether the
 reference size (1200x750) is one of them depends on the screen of the PC: 1920x1200 at
-150 % has it, 1680x1050 does not. The window is then given the next step above it, every
+150 % has it, 1680x1050 does not. The window is then given a larger step (``BEST``), every
 frame is scaled down to the reference size and every point is scaled up on its way to the
 window. The picture lies at the top left of the client area; the rest of it is black.
 
@@ -24,7 +24,12 @@ ASPECT_SLACK = 0.01
 # maximized window, which is less than 9 % of the reference width up to a 4K screen.
 # With a larger picture than this the numbers are no longer known to be read (25.12.).
 MAX_SCALE = 1.4
-_GROW = tuple(1 + 0.02 * n for n in range(1, 16))
+# At this scale the most is read (1446x904 on 25.12.: everything; at 1.08, 1.14 and 1.27 nearly
+# everything, at 0.95 and 1.02 the open builder menu is not recognised). The picture may be up
+# to a step smaller than the client area, so the first one asked for is a little larger.
+BEST = 1.205
+FIRST = 1.24
+_GROW = tuple(sorted((1 + 0.02 * n for n in range(1, 16)), key=lambda part: abs(part - FIRST)))
 _SHRINK = tuple(1 - 0.03 * n for n in range(1, 8))
 
 
@@ -35,9 +40,14 @@ def same_shape(surface: Size, size: Size) -> bool:
 
 
 def clients_to_try(size: Size) -> Iterator[Size]:
-    """Client sizes, the best first: a larger picture loses nothing when it is scaled."""
+    """Client sizes, the best first; the smaller ones than the reference size last.
+
+    Each is one row higher than the picture needs: that marks a window whose size this search
+    has chosen. The next command leaves it alone, also on a screen so small that the picture
+    is hardly larger than the reference size; a size that an older version chose (without the
+    row, and the smallest picture instead of the best one) is looked for anew, once."""
     for part in (*_GROW, *_SHRINK):
-        yield Size(round(size.width * part), round(size.height * part))
+        yield Size(round(size.width * part), round(size.height * part) + 1)
 
 
 def usable(client: Size, surface: Size, size: Size) -> bool:

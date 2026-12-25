@@ -9,12 +9,12 @@ from dataclasses import dataclass
 from enum import StrEnum
 from functools import cache
 
-import cv2
 import numpy as np
 
+from cocbot import scaled
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Point, Region
-from cocbot.vision import TEMPLATES_DIR, Template, load_template, match_in_region
+from cocbot.vision import TEMPLATES_DIR, Template, difference, load_template, match_in_region
 from cocbot.war_layout import (
     ARROW,
     BASES,
@@ -113,8 +113,7 @@ def _match(frame: Frame, name: str, region: Region) -> tuple[float, float, Point
     match = match_in_region(frame, tpl, region)
     height, width = tpl.image.shape[:2]
     at = match.location
-    patch = frame[at.y : at.y + height, at.x : at.x + width]
-    diff = float(cv2.absdiff(patch, tpl.image).mean())
+    diff = difference(frame, tpl, match)
     return match.score, diff, Point(at.x + width // 2, at.y + height // 2)
 
 
@@ -215,7 +214,9 @@ def _number_shown(frame: Frame, number: int, label: Point) -> bool:
         return False
     height, width = _template(name).image.shape[:2]
     left, top = middle.x - width // 2, middle.y - height // 2
-    before = Region(left - NUMBER_BEFORE, top, NUMBER_BEFORE, height).crop(frame)
+    # In a scaled picture its own outline may reach the column beside it.
+    clear = NUMBER_BEFORE - scaled.active()
+    before = Region(left - NUMBER_BEFORE, top, clear, height).crop(frame)
     if int((before.max(axis=2) < OUTLINE).sum()) >= OUTLINE_PIXELS:
         return False  # the end of a longer number
     others = (_match(frame, f"number_{n}", area)[0] for n in BASES if n != number)

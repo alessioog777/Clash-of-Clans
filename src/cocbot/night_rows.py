@@ -11,6 +11,7 @@ from enum import StrEnum
 import cv2
 import numpy as np
 
+from cocbot import scaled
 from cocbot.counters import _candidates, _digit_sized, _digits_of, read_number
 from cocbot.geometry import Frame, Point, Region
 from cocbot.night_layout import FRAME, X_DIALOG
@@ -34,7 +35,7 @@ from cocbot.upgrade_menu_layout import (
 from cocbot.upgrade_menu_rows import RowBox, _dark_share, row_boxes
 from cocbot.upgrade_menu_vision import _at, _blue_share, _clock, _green_pixels
 from cocbot.upgrade_vision import template as menu_template
-from cocbot.vision import match_in_region
+from cocbot.vision import difference, match_in_region
 
 TITLE = Region(893, 7, 218, 40)
 CLOSE_X = Region(1150, 3, 50, 48)
@@ -111,10 +112,7 @@ def night_panel(frame: Frame) -> str | None:
         return "lab"
     title = menu_template("menu/title_en.png")
     match = match_in_region(frame, title, TITLE)
-    height, width = title.image.shape[:2]
-    at = match.location
-    patch = frame[at.y : at.y + height, at.x : at.x + width]
-    lit = float(cv2.absdiff(patch, title.image).mean()) <= TITLE_DIFF
+    lit = difference(frame, title, match) <= TITLE_DIFF
     return "builders" if match.score >= TITLE_SCORE and lit else None
 
 
@@ -266,7 +264,7 @@ def read_night_dialog(frame: Frame) -> tuple[NightDialog | None, str]:
     name = dialog_name(frame)
     if name is None:
         return None, "the name was not read"
-    end = match.location.x + title.image.shape[1]
+    end = match.location.x + scaled.right(match.image, title.image)
     level = title_level(frame, min(end - 5, FRAME.width - 66), match.location.y - 2)
     if level is None:
         return None, "the level was not read"
