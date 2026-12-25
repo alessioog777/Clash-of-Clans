@@ -59,11 +59,11 @@ def test_a_job_that_did_not_get_the_game_is_not_waited_for(rig, stage, controlla
         rig.world.locked = True
         rig.look()
         rig.world.now += FOREIGN_AFTER_S
-    assert "Ein anderer Bot benutzt das Spiel." in rig.look()
+    assert "Another copy of the bot is using the game." in rig.look()
     assert rig.desk.stage is Stage.READY
     # The bot of before cannot be started beside it.
     started = len(rig.started)
-    assert "gerade belegt" in rig.key("w") and len(rig.started) == started
+    assert "The game is busy" in rig.key("w") and len(rig.started) == started
     before = read_request(rig.directory)
     assert "hört auf" not in rig.key(ESC)
     rig.desk.close()

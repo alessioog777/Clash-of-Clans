@@ -8,8 +8,9 @@ second taken right before the tap. Whatever ends the visit once it has begun, th
 is tried, and tried again after an error of the device; only a locked session or a minimized
 window goes straight up, no input would arrive.
 
-The battle day was never seen. A map whose header has no name here is read as ``unknown``
-and its frame is saved, as is every screen that is not known.
+A map whose header has no name here is read as ``unknown`` and its frame is saved, as is every
+screen that is not known. So is a map of a war that goes on without "War Spectator" on it: what
+stands there for somebody who takes part was never seen.
 """
 
 import logging
@@ -62,6 +63,7 @@ HOME_TRIES = 3
 AGAIN_S = 2.0
 MAX_STEPS = 8
 MAPS = (WarScreen.MAP_OWN, WarScreen.MAP_ENEMY)
+GOING_ON = (WarPhase.PREPARATION, WarPhase.BATTLE)
 
 
 class WarStatus(StrEnum):
@@ -190,6 +192,15 @@ class WarHand:
         log.warning(format_event("war_unexpected") + f" - {why}")
         return WarEnd(WarStatus.UNREADABLE, why)
 
+    def keep_unknown(self, frame: Frame, look: WarLook) -> None:
+        """Save a map whose header says something no picture has shown yet."""
+        if look.screen not in MAPS:
+            return
+        if look.phase is WarPhase.UNKNOWN:
+            self.save(frame, "war_phase")
+        elif look.phase in GOING_ON and look.spectator is None:
+            self.save(frame, "war_part")
+
     def village_button(self, frame: Frame) -> Point | None:
         """The war button, only while this very frame is the plain village."""
         button = war_button(frame)
@@ -253,8 +264,7 @@ class WarHand:
             frame, look = self.read()
             if look is None:
                 raise self.lost(frame, "the war screen cannot be read")
-            if look.screen in MAPS and look.phase is WarPhase.UNKNOWN:
-                self.save(frame, "war_phase")
+            self.keep_unknown(frame, look)
             kind, find = "details_x", details_x
             if look.screen is WarScreen.RESULTS:
                 result.results = True
@@ -365,7 +375,7 @@ def _whole(look: WarLook) -> bool:
         return True
     if look.phase is WarPhase.UNKNOWN:
         return False
-    if look.phase is WarPhase.PREPARATION and look.spectator is None:
+    if look.phase in GOING_ON and look.spectator is None:
         return False  # the words may still be fading in
     return look.screen is WarScreen.MAP_OWN or bool(look.bases)
 

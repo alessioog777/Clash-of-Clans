@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
-from frames import village_frame
-from war_game import details_frame, dimmed, map_frame, results_frame
+from frames import put, village_frame
+from war_game import details_frame, dimmed, map_frame, results_frame, war
 from war_team_frames import NAMES, end_top, number_crop, panel_frame, team_frame
 
 from cocbot import war_team as team
@@ -221,6 +221,18 @@ def test_the_panel_after_the_war():
 def test_the_low_panel_of_the_preparation_day():
     panel = war_panel(panel_frame(4, "Dora", button=False))
     assert (panel.number, panel.attack) == (4, AttackButton.UNKNOWN)
+
+
+def test_the_panel_of_the_battle_day_for_somebody_who_only_watches():
+    frame = panel_frame(6, header="battle")
+    frame[570:640, 680:820] //= 3  # no "Replay", so the button stands in the middle
+    assert war_panel(frame).attack is AttackButton.UNKNOWN
+    put(frame, war("panel_buttons_day"), Point(610, 583))
+    assert war_panel(frame).attack is AttackButton.INACTIVE
+    # A lit one was never seen, so it has no name.
+    button = frame[583:633, 610:734]
+    button[:] = np.minimum(button * np.array([0.4, 0.7, 1.0]), 255)
+    assert war_panel(frame).attack is AttackButton.UNKNOWN
 
 
 def test_a_name_of_digits_does_not_change_the_number():

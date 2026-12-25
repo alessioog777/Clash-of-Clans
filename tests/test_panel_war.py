@@ -14,7 +14,6 @@ from cocbot.panel_war import (
     MIN_HEIGHT,
     MIN_WIDTH,
     MOVED_GUARD_S,
-    NOT_BUILT,
     OLD_S,
     QUESTION_S,
     Act,
@@ -22,6 +21,7 @@ from cocbot.panel_war import (
     PageOrder,
     WarPage,
 )
+from cocbot.panel_war_text import NOT_BUILT, PREVIEW
 from cocbot.war_files import (
     ListPhase,
     TargetCode,
@@ -93,10 +93,10 @@ class Screen:
 def test_every_enemy_is_listed_and_nothing_is_marked():
     bases = (WarBase(1, 2, "Eins"), WarBase(2, None, None), WarBase(3, 3, "Drei"))
     screen = Screen(enemies(bases=bases))
-    rows = screen.texts[7:10]
+    rows = screen.texts[8:11]
     assert "1." in rows[0] and "2/3" in rows[0] and "Eins" in rows[0]
-    assert "2." in rows[1] and "?/3" in rows[1] and "nicht lesbar" in rows[1]
-    assert "3/3" in rows[2] and "schon 3 Sterne" in rows[2]
+    assert "2." in rows[1] and "?/3" in rows[1] and "not readable" in rows[1]
+    assert "3/3" in rows[2] and "3 stars already" in rows[2]
     assert ">" not in screen.text
     assert screen.page.asking is None
     assert screen.send("\r", "j") == NOTHING  # no default target
@@ -107,7 +107,7 @@ def test_a_click_and_j_choose_exactly_that_base(number):
     screen = Screen(enemies())
     assert screen.click(f"Beispiel {number}" if number > 1 else " 1. ") == NOTHING
     assert screen.page.asking == number
-    assert f"Nr. {number} " in screen.text
+    assert f"no. {number} " in screen.text
     assert screen.send("J") == PageOrder(Act.PICK, number)
     assert screen.send("j") == NOTHING  # once
 
@@ -116,7 +116,7 @@ def test_a_click_on_yes_chooses_and_on_no_does_not():
     screen = Screen(enemies())
     screen.click("Beispiel 4")
     screen.at += CLICK_GUARD_S
-    assert screen.click("[J]") == PageOrder(Act.PICK, 4)
+    assert screen.click("[Y]") == PageOrder(Act.PICK, 4)
     screen.click("Beispiel 5")
     screen.at += CLICK_GUARD_S
     assert screen.click("[N]") == NOTHING
@@ -128,7 +128,7 @@ def test_an_early_click_does_not_answer():
     screen = Screen(enemies())
     screen.click("Beispiel 4")
     screen.at += CLICK_GUARD_S - 0.01
-    assert screen.click("[J]") == NOTHING
+    assert screen.click("[Y]") == NOTHING
     assert screen.page.asking == 4
 
 
@@ -164,7 +164,7 @@ def test_a_number_that_is_not_there_asks_nothing():
     screen = Screen(enemies(10))
     screen.send("1", "1", "\r")
     assert screen.page.asking is None
-    assert "Nr. 11 steht nicht" in screen.text
+    assert "No. 11 is not in the list" in screen.text
     screen.send("0", "\r")
     assert screen.page.asking is None
 
@@ -205,7 +205,7 @@ def test_clicks_hit_the_right_base_after_scrolling():
     screen = Screen(enemies(50))
     assert "Beispiel 50" not in screen.text
     screen.send(Wheel(2))
-    assert "Beispiel 6" not in screen.texts[7] and "Beispiel 7" in screen.texts[7]
+    assert "Beispiel 6" not in screen.texts[8] and "Beispiel 7" in screen.texts[8]
     screen.at += MOVED_GUARD_S
     screen.click("Beispiel 9")
     assert screen.page.asking == 9
@@ -214,9 +214,9 @@ def test_clicks_hit_the_right_base_after_scrolling():
     screen.click("Beispiel 50")
     assert screen.page.asking == 50
     screen.send("n", "-", "-", "-", "-", Wheel(-9))
-    assert "Beispiel 1" in screen.texts[7]
+    assert "Beispiel 1" in screen.texts[8]
     screen.send("+")
-    assert "Beispiel 1" not in screen.texts[7:8]
+    assert "Beispiel 1" not in screen.texts[8:9]
 
 
 def test_a_click_on_rows_that_are_no_longer_true_does_nothing():
@@ -279,22 +279,22 @@ def test_without_a_mouse_there_is_only_the_number():
     screen = Screen(enemies(), clicks=False)
     screen.click("Beispiel 4")
     assert screen.page.asking is None
-    assert "anklicken" not in screen.text and "Nummer tippen + Enter" in screen.text
+    assert "Click" not in screen.text and "Type a number + Enter" in screen.text
     screen.send("4", "\r")
     screen.at += 1
-    assert screen.click("[J]") == NOTHING
+    assert screen.click("[Y]") == NOTHING
     assert screen.send("j") == PageOrder(Act.PICK, 4)
 
 
 def test_nothing_can_be_chosen_while_a_job_goes_on():
     screen = Screen()
-    assert "werden gelesen" in screen.text
+    assert "Reading all enemies" in screen.text
     screen.page.show(enemies())
     screen.paint()
     screen.send("4", "\r")
-    screen.page.wait("Nr. 4 wird geprüft ...")
+    screen.page.wait("Nr. 4 wird im Spiel gesucht, es wird nicht angegriffen ...")
     screen.paint()
-    assert "Nr. 4 wird geprüft" in screen.text
+    assert "Looking for no. 4" in screen.text
     assert screen.painted.hits == {}
     assert screen.send("j", "4", "\r", "j", "r") == NOTHING
     assert screen.send(ESC) == PageOrder(Act.BACK)
@@ -302,9 +302,9 @@ def test_nothing_can_be_chosen_while_a_job_goes_on():
 
 def test_no_list_says_so():
     screen = Screen()
-    screen.page.show(None, "Das Lesen hat nicht geklappt.")
+    screen.page.show(None, "Es wurde keine Liste gelesen.")
     screen.paint()
-    assert "Keine Gegner gelesen" in screen.text and "nicht geklappt" in screen.text
+    assert "No enemies were read." in screen.text and "No enemies were found." in screen.text
     assert screen.send("1", "\r") == NOTHING
 
 
@@ -313,24 +313,24 @@ def test_no_list_says_so():
 
 def test_the_page_is_honest_about_what_it_can_do():
     screen = Screen(enemies())
-    assert "VORSCHAU" in screen.text and NOT_BUILT in screen.text
+    assert "PREVIEW" in screen.text and NOT_BUILT in screen.text
     screen.send("4", "\r")
-    assert "Es wird nicht angegriffen." in screen.text
+    assert "Nothing is attacked." in screen.text
     ready = enemies(phase=ListPhase.BATTLE, spectator=False, armed=True)
     screen = Screen(ready)
-    assert "VORSCHAU" not in screen.text and NOT_BUILT in screen.text
+    assert "PREVIEW" not in screen.text and NOT_BUILT in screen.text
 
 
 @pytest.mark.parametrize("size", [(MIN_WIDTH + 1, MIN_HEIGHT), SIZE])
 def test_the_safety_lines_are_never_cut(size):
     screen = Screen(enemies(bases=(WarBase(1, 2, "W" * 60),)), size=size)
-    assert "VORSCHAU: Der Bot sucht das Ziel nur." in screen.texts
+    assert PREVIEW in screen.texts
     assert NOT_BUILT in screen.texts
     screen.send("1", "\r")
-    assert "Es wird nicht angegriffen." in screen.texts
-    assert any(text.startswith("Nr. 1 ") and text.endswith("prüfen?") for text in screen.texts)
+    assert "Nothing is attacked." in screen.texts
+    assert any(text.startswith("Look at no. 1 ") and text.endswith("?") for text in screen.texts)
     screen.at += 1
-    assert screen.click("[J]") == PageOrder(Act.PICK, 1)
+    assert screen.click("[Y]") == PageOrder(Act.PICK, 1)
 
 
 @pytest.mark.parametrize("number", [10, None])
@@ -339,9 +339,7 @@ def test_every_result_of_a_job_has_a_text_that_fits(code, number):
     result = TargetResult(new_id(), code, NOW.timestamp(), number)
     screen = Screen(enemies(result=result), size=(MIN_WIDTH + 1, 30))
     first, second = screen.texts[-4:-2]
-    assert first.startswith(
-        "Nr. 10 " if number else ("Nicht", "Abgebrochen", "Im", "Hat", "W", "O")
-    )
+    assert first.startswith("No. 10 " if number else ("Not", "Cancelled", "Is", "Was", "Has"))
     for text in (first, second):
         assert len(text) < MIN_WIDTH and "..." not in text
 
@@ -349,13 +347,13 @@ def test_every_result_of_a_job_has_a_text_that_fits(code, number):
 def test_a_name_that_is_not_confirmed_is_not_shown_as_found():
     result = TargetResult(new_id(), TargetCode.NAME_UNSURE, NOW.timestamp(), 3)
     text = Screen(enemies(result=result)).text
-    assert "Name nicht bestätigt" in text and "wiedergefunden" not in text
+    assert "name not confirmed" in text and "found" not in text
 
 
 def test_an_incomplete_and_an_old_list_say_so():
     screen = Screen(enemies(at=NOW.timestamp() - OLD_S, complete=False))
-    assert "Liste unvollständig" in screen.text and "besser neu lesen" in screen.text
-    assert "unvollständig" not in Screen(enemies()).text
+    assert "not complete" in screen.text and "better read again" in screen.text
+    assert "not complete" not in Screen(enemies()).text
 
 
 @pytest.mark.parametrize("letter", ["W", "\u732b", "\U0001f525", "q\u0301"], ids=ascii)
