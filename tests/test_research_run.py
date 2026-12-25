@@ -161,7 +161,7 @@ def test_a_locked_session_interrupts_a_call_without_stopping_research():
 
 @pytest.mark.parametrize("on", [True, False])
 def test_run_research_alone_registers_the_stray_closers(window_config, monkeypatch, on):
-    import cocbot.cli as cli
+    from cocbot import cli, run_cli
 
     seen: dict[str, object] = {}
 
@@ -172,9 +172,9 @@ def test_run_research_alone_registers_the_stray_closers(window_config, monkeypat
         seen.update(extra, farm=farm)
         raise ConfigError("stop")
 
-    monkeypatch.setattr(cli, "_build_classifier", lambda config: object())
-    monkeypatch.setattr(cli, "research_village_wrap", wrap)
-    monkeypatch.setattr(cli, "build_registry", registry)
+    monkeypatch.setattr(run_cli, "build_classifier", lambda config: object())
+    monkeypatch.setattr(run_cli, "research_village_wrap", wrap)
+    monkeypatch.setattr(run_cli, "build_registry", registry)
     args = build_parser().parse_args(["run", "--research"])
     with pytest.raises(ConfigError, match="stop"):
         cli._cmd_run(args, window_config, lambda: None, lambda s: None, lambda: 0.0)

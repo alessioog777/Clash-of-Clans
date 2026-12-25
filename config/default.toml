@@ -3,6 +3,10 @@
 [bot]
 # What the bot drives: "window" (Google Play Games on PC) or "emulator" (LDPlayer over adb).
 backend = "window"
+# true: `cocbot run` first reads the town hall and the size of the storages in the game and
+# takes them wherever this file says "not known" (0); the search for a village ([attack]
+# min_loot, [scout] max_next) then follows from the town hall. Cocbot.exe has it on.
+detect_account = false
 
 [window]
 # The game window is the visible top-level window whose title starts with this text.

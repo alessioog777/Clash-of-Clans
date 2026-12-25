@@ -12,6 +12,7 @@ import logging
 import time
 from collections.abc import Callable
 
+from cocbot.brightness import AutoGain
 from cocbot.config import WindowConfig
 from cocbot.device import require_swipe, require_wheel
 from cocbot.errors import (
@@ -201,6 +202,7 @@ class WindowDevice:
         self._screenshot_retries = screenshot_retries
         self._retry_backoff_s = retry_backoff_s
         self._sleep = sleep
+        self._gain = AutoGain()
 
     def _capture(self) -> Frame:
         hwnd = self._window.prepare()
@@ -218,7 +220,7 @@ class WindowDevice:
         attempts = self._screenshot_retries + 1
         for attempt in range(1, attempts + 1):
             try:
-                return self._capture()
+                return self._gain.apply(self._capture())
             except BotError as exc:
                 if exc.transient is not True or attempt == attempts:
                     raise

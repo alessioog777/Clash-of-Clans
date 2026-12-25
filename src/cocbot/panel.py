@@ -19,6 +19,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
+from cocbot.account import load_account
 from cocbot.config import Config
 from cocbot.control_files import ControlAction, read_state
 from cocbot.errors import BotError, InputError
@@ -35,6 +36,7 @@ from cocbot.panel_status import Status
 from cocbot.panel_view import AnsiPainter, Line, PlainPainter, render
 from cocbot.panel_war import Act
 from cocbot.proc import Runner
+from cocbot.updates import EXIT_UPDATE, Updater, make_updater, take_resume
 
 log = logging.getLogger("cocbot.panel")
 
@@ -89,6 +91,8 @@ class Panel:
         capacity: dict[str, int] | None = None,
         night: Callable[[], bool] = lambda: True,
         desk: ClanDesk | None = None,
+        updater: Updater | None = None,
+        learned: Callable[[], dict[str, int]] = dict,
         size: Callable[[], tuple[int, int]] = shutil.get_terminal_size,
         clock: Callable[[], float] = time.monotonic,
         now: Callable[[], datetime] = datetime.now,
@@ -101,6 +105,12 @@ class Panel:
         self._night = night
         # None: this panel only starts dry runs, and the clan war has none.
         self.desk = desk
+        # None: not started by Cocbot.exe, nothing is updated from here.
+        self._updater = updater
+        # What the bot read about the storages of the account since.
+        self._learned = learned
+        # Leave with ``EXIT_UPDATE``: the launcher installs a release and comes back.
+        self.updating = False
         self._size = size
         self._drawn_size: tuple[int, int] | None = None
         self._clock = clock
@@ -126,7 +136,16 @@ class Panel:
             urgent = self.desk.tick(self.view) or urgent
         if self.ask is Ask.HARD_STOP and not self.view.overdue:
             self.ask = Ask.NONE  # it reacted after all
+        if self._updater is not None and self._updater.tick(self.view, busy=self._busy()):
+            self.updating = self.done = True
         self.paint(urgent=urgent)
+
+    def _busy(self) -> bool:
+        """The user is in the middle of something an update would take away."""
+        desk = self.desk is not None and (
+            self.desk.page is not None or self.desk.earlier is not None
+        )
+        return desk or self.leaving or self.ask is not Ask.NONE or self.next_mode is not None
 
     def paint(self, *, urgent: bool = False) -> None:
         columns, rows = size = tuple(self._size())
@@ -138,10 +157,12 @@ class Panel:
             self._painter.paint(lines, urgent=urgent)
             return
         text = self._message.text if self._clock() < self._message.until else ""
+        if not text and self._updater is not None:
+            text = self._updater.message
         lines = render(
             self.view, self.status, self._now(), ask=self.ask, message=text,
             earlier="" if self._earlier is None else self._earlier.title,
-            capacity=self._capacity, width=columns - 1, height=rows,
+            capacity={**(self._capacity or {}), **self._learned()}, width=columns - 1, height=rows,
         )  # fmt: skip
         self._painter.paint(lines, urgent=urgent)
 
@@ -182,6 +203,8 @@ class Panel:
         self._message = _Message(text, self._clock() + MESSAGE_S)
 
     def _carry_out(self, order: Order) -> None:
+        if self._updater is not None and order.do is not Do.NOTHING:
+            self._updater.user_acted(leaving=order.do is Do.LEAVE)
         if order.do is Do.START and order.mode is not None:
             self._start(order.mode)
         elif order.do is Do.WAR:
@@ -342,6 +365,20 @@ def _farewell(view: RunView, *, stopped: bool) -> str:
     return "Terminal verlassen, der Bot läuft weiter. Mit 'cocbot panel' geht es zurück."
 
 
+def _resume(panel: Panel, runs: Runs, directory: Path) -> None:
+    """After an update: the kind of run that was stopped for it goes on by itself."""
+    earlier = take_resume(directory, time.time())
+    if earlier is None or runs.look().status is not RunStatus.STOPPED:
+        return
+    try:
+        runs.start_again(earlier)
+    except (BotError, OSError) as exc:
+        log.warning(format_event("update_resume_failed", error=error_text(exc)))
+        panel.say("Neue Version. Bitte den Bot noch einmal starten.")
+        return
+    panel.say("Der Bot ist auf dem neuesten Stand und läuft weiter.")
+
+
 def cmd_panel(args: argparse.Namespace, config: Config, runner: Runner) -> int:
     if sys.platform != "win32" or not (sys.stdin.isatty() and sys.stdout.isatty()):
         raise InputError("cocbot panel needs a console window of Windows")
@@ -360,18 +397,33 @@ def cmd_panel(args: argparse.Namespace, config: Config, runner: Runner) -> int:
     plain = args.plain or not _ansi_ready()
     painter: Painter = PlainPainter(sys.stdout) if plain else AnsiPainter(sys.stdout)
     capacity = {name: config.farm.capacity(name) for name in STORAGE_NAMES}
+
+    def learned() -> dict[str, int]:
+        if not config.bot.detect_account:
+            return {}
+        account = load_account(directory)
+        return {name: getattr(account, name) for name, size in capacity.items() if not size}
+
+    updater = make_updater(runs, directory, config.root)
     # The only reader of this console: beside another one keys and clicks would get lost.
     source = open_input(sys.stdout, lambda: WindowsKeys().wait)
     # A printed page (plain) moves away under its clicks.
     mouse = (lambda _on: False) if plain else source.mouse
     desk = None if args.dry_run else ClanDesk(runs, directory, mouse=mouse)
     panel = Panel(
-        runs, tail, painter, capacity=capacity, night=lambda: _night_enabled(args.config), desk=desk
-    )
+        runs, tail, painter, capacity=capacity, night=lambda: _night_enabled(args.config),
+        desk=desk, updater=updater, learned=learned,
+    )  # fmt: skip
     print("Einen Moment, das Protokoll wird gelesen ...")
+    if updater is not None:
+        _resume(panel, runs, directory)
+        updater.watch()
     try:
         run_panel(panel, painter, source.wait)
     finally:
         source.close()
+    if panel.updating:
+        print("Eine neue Version ist da. Einen Moment ...")
+        return EXIT_UPDATE
     print(_farewell(panel.view, stopped=desk is not None and desk.earlier is not None))
     return 0

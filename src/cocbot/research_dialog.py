@@ -31,6 +31,7 @@ import cv2
 import numpy as np
 
 from cocbot.geometry import Frame, Region
+from cocbot.images import read_image
 from cocbot.research_names import RESEARCH_NAMES
 from cocbot.upgrade_dialog import BLUE_SLOT, TIME_SOME, DialogSpec, check_dialog
 from cocbot.upgrade_dialog_title import (
@@ -107,7 +108,7 @@ def check_research_dialog(
 def _load(path: str) -> np.ndarray | None:
     if not os.path.isfile(path):
         return None
-    image = cv2.imread(path, cv2.IMREAD_GRAYSCALE)
+    image = read_image(path, cv2.IMREAD_GRAYSCALE)
     return None if image is None else image.astype(np.float32) / 255
 
 

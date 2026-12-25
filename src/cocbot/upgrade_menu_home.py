@@ -39,6 +39,7 @@ from cocbot.geometry import Frame, Size
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
 from cocbot.upgrade_layout import ZOOM_OUT_NOTCHES
+from cocbot.upgrade_menu_listing import MenuListing
 from cocbot.upgrade_menu_tap import MenuTapper
 from cocbot.upgrade_menu_verify import (
     UNREAD,
@@ -242,6 +243,7 @@ class MenuFinish:
 
     tapper: MenuTapper
     home: MenuHome
+    _listing: MenuListing | None
     _capture: Capture | None
     _open_s: float
     _verify_s: float
@@ -256,6 +258,11 @@ class MenuFinish:
     _walls_bought: int
     # The payment whose counter was not readable, and its walls (``_late_proof``).
     _unread: tuple[dict, int] | None = None
+
+    @property
+    def listing(self) -> MenuListing | None:
+        """The rows this call read (None: the menu was not read)."""
+        return self._listing
 
     def _prove(self, *, walls: int, **payment) -> tuple[UpgradeStatus, str, int | None]:
         """``verify_payment`` of this call; a payment only unread is kept for home."""

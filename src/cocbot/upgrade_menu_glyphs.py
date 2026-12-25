@@ -24,6 +24,7 @@ from cocbot.counters import (
 )
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Region
+from cocbot.images import read_image
 from cocbot.upgrade_menu_layout import (
     BADGE_AREA,
     TOWN_HALL_LEVEL_DIGITS,
@@ -130,7 +131,7 @@ def _badge_templates() -> tuple[tuple[str, np.ndarray], ...]:
     templates = []
     for path in sorted(directory.glob("*.png")):
         digit = path.stem.split("_")[0]
-        image = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
+        image = read_image(path, cv2.IMREAD_GRAYSCALE)
         if digit not in DIGITS or image is None or image.shape != (PATCH_H, PATCH_W):
             raise VisionError(f"badge template {path} must be an {PATCH_W}x{PATCH_H} digit")
         templates.append((digit, _prepare(image.astype(np.float32) / 255)))

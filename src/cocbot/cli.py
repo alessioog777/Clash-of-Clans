@@ -11,58 +11,49 @@ from pathlib import Path
 from cocbot import __version__
 from cocbot.apprentice_cli import add_parsers as add_apprentice_parsers
 from cocbot.apprentice_cli import cmd_apprentice
-from cocbot.apprentice_run import chain, make_apprentice_routine
 from cocbot.army_cli import add_parser as add_army_parser
 from cocbot.army_cli import cmd_army
-from cocbot.army_run import make_army_routine
 from cocbot.attack_cli import add_parsers as add_attack_parsers
 from cocbot.attack_cli import cmd_attack
 from cocbot.capture_cli import add_parser as add_capture_parser
 from cocbot.capture_cli import cmd_capture
 from cocbot.collect import annotate, detect_bubbles, is_covered, tap_order
 from cocbot.config import Config, load_config
-from cocbot.control import make_control
 from cocbot.device import require_swipe
 from cocbot.doctor import format_results, run_checks
 from cocbot.emulator import build_session
-from cocbot.equipment_cli import add_equipment_parser, add_to_run, cmd_equipment
+from cocbot.equipment_cli import add_equipment_parser, cmd_equipment
 from cocbot.errors import BotError, InputError, VisionError
-from cocbot.farm import make_farm
-from cocbot.game import AdbGame
 from cocbot.geometry import Frame, Point, require_point
-from cocbot.handlers import DryRunSession, build_registry
 from cocbot.items_cli import add_parsers as add_items_parsers
 from cocbot.items_cli import add_run_flag as add_items_flag
-from cocbot.items_cli import cmd_items, items_for_run, items_village_wrap
+from cocbot.items_cli import cmd_items
 from cocbot.lock import InputLock
 from cocbot.log_setup import FILE_ONLY, setup_logging
 from cocbot.night_cli import add_night_parsers, cmd_night
 from cocbot.night_run import add_run_flag as add_night_flag
-from cocbot.night_run import night_for_run, night_village_wrap
 from cocbot.obstacles_cli import add_parsers as add_obstacles_parsers
-from cocbot.obstacles_cli import cmd_obstacles, obstacles_village_wrap
+from cocbot.obstacles_cli import cmd_obstacles
 from cocbot.panel import add_parser as add_panel_parser
 from cocbot.panel import cmd_panel
 from cocbot.proc import Runner, run_command
 from cocbot.research_cli import add_parsers as add_research_parsers
 from cocbot.research_cli import add_run_flag as add_research_flag
-from cocbot.research_cli import cmd_research, research_village_wrap
+from cocbot.research_cli import cmd_research
 from cocbot.rewards_cli import add_parsers as add_rewards_parsers
-from cocbot.rewards_cli import cmd_rewards, rewards_village_wrap
+from cocbot.rewards_cli import cmd_rewards
+from cocbot.run_cli import build_classifier as _build_classifier
+from cocbot.run_cli import cmd_run as _cmd_run
 from cocbot.scout_cli import add_parsers as add_scout_parsers
 from cocbot.scout_cli import cmd_loot, cmd_scout
 from cocbot.screencap import decode_frame, require_label, save_png
 from cocbot.state import GameState
-from cocbot.supervisor import Supervisor
 from cocbot.troops_cli import add_parsers as add_troops_parsers
 from cocbot.troops_cli import cmd_troops
-from cocbot.unknown_dump import unknown_dump_for
 from cocbot.upgrade_cli import add_parsers as add_upgrade_parsers
 from cocbot.upgrade_cli import cmd_upgrade
-from cocbot.upgrade_menu_close import StrayCloser
-from cocbot.upgrade_run import make_upgrader
 from cocbot.village import VillageLayout, format_resources, load_village_layout, read_resources
-from cocbot.vision import TEMPLATES_DIR, ScreenClassifier, load_screens
+from cocbot.vision import TEMPLATES_DIR
 from cocbot.war_cli import add_war_parser, cmd_war
 from cocbot.win32 import WindowApi
 from cocbot.window_game import build_window_session
@@ -170,101 +161,6 @@ def _cmd_screenshot(args: argparse.Namespace, config: Config, session_factory) -
     except OSError as exc:
         raise InputError(f"cannot write screenshot to {directory}: {exc}") from exc
     print(path)
-    return 0
-
-
-def _build_classifier(config: Config) -> ScreenClassifier:
-    definitions = load_screens(
-        config.vision.screens_file, TEMPLATES_DIR, config.vision, config.size
-    )
-    return ScreenClassifier(definitions, config.vision.min_score, config.vision.ambiguity_margin)
-
-
-def _cmd_run(
-    args: argparse.Namespace,
-    config: Config,
-    session_factory,
-    sleep: Callable[[float], None],
-    clock: Callable[[], float],
-) -> int:
-    if args.max_ticks is not None and args.max_ticks < 1:
-        raise InputError(f"--max-ticks must be at least 1, got {args.max_ticks}")
-    classifier = _build_classifier(config)
-    # Magic items (--items, [items] enabled): potions before an attack, treats, inside the farm.
-    items = items_for_run(args, config, classifier, sleep, clock)
-    hook = {} if items is None else {"before_attack": items.before_attack}
-    farm = make_farm(config, classifier, sleep=sleep, clock=clock, **hook) if args.attack else None
-    farm = items_village_wrap(items, farm)
-    upgrade = make_upgrader(config, classifier, sleep=sleep, clock=clock) if args.upgrade else None
-    extra: dict[str, object] = {} if upgrade is None else {"upgrade": upgrade}
-    if args.army:
-        army = make_army_routine(config, classifier, sleep=sleep, clock=clock)
-        if upgrade is not None and upgrade.menu is not None:
-            army.hero_buys = upgrade.menu.hero_buys
-        extra["army"] = army.wrap
-    # Lab research (--research, [research] enabled) runs inside the farm's wrapper.
-    wrapped = research_village_wrap(args, config, classifier, farm, sleep, clock)
-    apprentice = make_apprentice_routine(config, classifier, sleep=sleep, clock=clock)
-    if apprentice is not None:  # [apprentice] enabled: after the army, before the attack
-        extra["army"] = chain(extra.get("army"), apprentice.wrap)  # type: ignore[arg-type]
-    if (upgrade is not None and upgrade.menu is not None) or wrapped is not farm:
-        # The builder menu or research is on: a menu, placement or popup left open is closed.
-        extra["closers"] = StrayCloser(classifier, clock).handlers()
-    add_to_run(config, classifier, extra, sleep, clock)  # [equipment] enabled: after them
-    farm = obstacles_village_wrap(args, config, classifier, wrapped, sleep, clock)
-    farm = rewards_village_wrap(config, classifier, farm, sleep, clock)
-    control = make_control(config.logging.dir, args)
-    # --night: a trip to the night village when nothing else sent an input in this tick.
-    night = night_for_run(args, config, classifier, control.asked_to_halt, sleep, clock)
-    farm = night_village_wrap(night, farm, extra)
-    registry = build_registry(config, classifier, sleep=sleep, farm=farm, **extra)
-    session = session_factory()
-    if args.dry_run:
-        session = DryRunSession(session)
-        log.info("dry run: taps, swipes and watchdog restarts are logged, not carried out")
-
-    lock_state = None
-    if config.bot.backend == "window":
-        # The window backend has one game object for the whole run: it is not tied to a
-        # device connection.
-        def game_factory(_device):
-            return session.game
-
-        # Input is ignored while the Windows session is locked: the loop pauses then.
-        lock_state = session.lock_state
-    else:
-
-        def game_factory(device):
-            return AdbGame(
-                device.adb,
-                config.game,
-                poll_interval_s=config.timeouts.poll_interval_s,
-                sleep=sleep,
-                clock=clock,
-            )
-
-    supervisor = Supervisor(
-        config,
-        session,
-        classifier,
-        registry,
-        game_factory=game_factory,
-        sleep=sleep,
-        clock=clock,
-        dry_run=args.dry_run,
-        unknown_dump=unknown_dump_for(config.capture.dir),
-        lock_state=lock_state,
-        control=control,
-    )
-    try:
-        with control:
-            supervisor.run(args.max_ticks)
-    except KeyboardInterrupt:
-        # Ctrl+C is the intended way to stop: game and emulator are left running.
-        supervisor.log_stop("interrupt")
-        print("stopped")
-        return 0
-    print(f"stopped after {supervisor.ticks} tick(s)")
     return 0
 
 

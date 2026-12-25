@@ -11,7 +11,7 @@ import pytest
 from conftest import REPO_ROOT
 from fakes import png_bytes
 
-from cocbot import cli
+from cocbot import cli, run_cli
 from cocbot.army_config import ArmyConfig, load_army_config, parse_army
 from cocbot.army_flow import ArmyResult, ArmyStatus
 from cocbot.army_heroes import HeroOutcome
@@ -252,10 +252,10 @@ def test_the_run_tells_the_army_of_hero_upgrades(project_config, monkeypatch):
 
     army = ArmyRoutine(CFG, 3.0, lambda device: None, project_config.root / STATE_FILE)
     menu = SimpleNamespace(hero_buys=lambda: 7)
-    monkeypatch.setattr(cli, "_build_classifier", lambda config: rig.classifier())
-    monkeypatch.setattr(cli, "make_army_routine", lambda *a, **k: army)
-    monkeypatch.setattr(cli, "make_upgrader", lambda *a, **k: SimpleNamespace(menu=menu))
-    monkeypatch.setattr(cli, "research_village_wrap", stop)
+    monkeypatch.setattr(run_cli, "build_classifier", lambda config: rig.classifier())
+    monkeypatch.setattr(run_cli, "make_army_routine", lambda *a, **k: army)
+    monkeypatch.setattr(run_cli, "make_upgrader", lambda *a, **k: SimpleNamespace(menu=menu))
+    monkeypatch.setattr(run_cli, "research_village_wrap", stop)
     args = cli.build_parser().parse_args(["run", "--army", "--upgrade"])
     with pytest.raises(Built):
         cli._cmd_run(args, project_config, None, None, None)

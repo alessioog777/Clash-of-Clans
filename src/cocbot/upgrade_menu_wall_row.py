@@ -26,6 +26,7 @@ import numpy as np
 
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Point, Region
+from cocbot.images import read_image
 from cocbot.upgrade_menu_wall import (
     PRICE_LABEL,
     WallButton,
@@ -133,7 +134,7 @@ def _shapes() -> dict[str, tuple[np.ndarray, float]]:
     """Each digit of the game font cut to its ink at SHAPE, and its width by its height."""
     shapes = {}
     for digit in "0123456789":
-        image = cv2.imread(str(TEMPLATES_DIR / "digits" / f"{digit}.png"), cv2.IMREAD_GRAYSCALE)
+        image = read_image(TEMPLATES_DIR / "digits" / f"{digit}.png", cv2.IMREAD_GRAYSCALE)
         if image is None:
             raise VisionError(f"cannot read the digit template {digit}")
         ys, xs = np.nonzero(image > 128)
@@ -272,7 +273,7 @@ def total_problem(total: int, *, price: int, most: int, spendable: int) -> str:
 
 @cache
 def _ink_template(path: str) -> np.ndarray | None:
-    image = cv2.imread(path, cv2.IMREAD_GRAYSCALE)
+    image = read_image(path, cv2.IMREAD_GRAYSCALE)
     return None if image is None else image.astype(np.float32) / 255.0
 
 

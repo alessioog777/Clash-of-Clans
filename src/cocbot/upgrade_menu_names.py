@@ -56,6 +56,7 @@ from cocbot.counters import (
 )
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame
+from cocbot.images import read_image
 from cocbot.upgrade_menu_layout import (
     ANCHOR_TOLERANCE,
     BUSY_NAME_BAND,
@@ -129,7 +130,7 @@ def letter_mask(image: Frame) -> np.ndarray:
 def _load_mask(path: str) -> np.ndarray | None:
     if not os.path.isfile(path):
         return None
-    image = cv2.imread(path, cv2.IMREAD_GRAYSCALE)
+    image = read_image(path, cv2.IMREAD_GRAYSCALE)
     if image is None:
         return None
     mask = (image >= 128).astype(np.float32)
