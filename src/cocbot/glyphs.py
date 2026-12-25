@@ -1,4 +1,4 @@
-"""Two more readers of the game font, kept out of ``counters.py`` (near its size limit).
+"""Three more readers of the game font, kept out of ``counters.py`` (near its size limit).
 
 * ``read_fraction``: the builder counter "F/T" above the hammer (shop) button. Its digits are a
   little larger than those of the resource counters, so the strip is scaled down first;
@@ -6,8 +6,11 @@
 * ``read_green_number``: the green price on the confirm button of the upgrade dialog. The
   glyph cores are green (G high, R and B much lower) on a light green button; they are cut
   out by that colour, scaled to the size of the counter digits and matched like those.
+* ``read_white_number``: the white price of the same button when nothing is on sale (town
+  hall 19, 25.12.: 120 000 to 320 000 dark elixir). It stands lower than the green one.
+  The same digits are red when the storage does not hold the price: those are not read.
 
-Both prefer no answer to a wrong one, as ``counters.read_number`` does.
+All prefer no answer to a wrong one, as ``counters.read_number`` does.
 """
 
 from dataclasses import replace
@@ -46,6 +49,11 @@ GREEN_LEAD_HIGH = 100
 # The green digits are 16..18 px high: 0.8 brings them to the counter templates' size
 # (measured on s5x_12: score 0.83..0.89, lead over the second digit at least 0.1).
 GREEN_SCALE = 0.8
+# White price: the min channel of a core is 200..255, of the button behind it 75.
+WHITE_LOW, WHITE_HIGH = 90, 255
+# Measured on 42 prices of 25.12. (the 38 red ones with their red taken for white): all
+# are read at 0.80 to 0.84, here with 0.84 or more and a lead of 0.1 over the next digit.
+WHITE_SCALE = 0.82
 _PAD = 4
 MIN_SCORE = 0.80
 MIN_MARGIN = 0.05
@@ -130,13 +138,28 @@ def read_green_number(frame: Frame, region: Region) -> int | None:
     """Read the green number in ``region`` of ``frame`` (groups of three digits); None when
     unsure, when nothing green is there, or when a glyph touches the region's border (a
     number cut by it)."""
-    cores = green_cores(_require(frame, region))
+    return _read_cores(green_cores(_require(frame, region)), GREEN_SCALE)
+
+
+def read_white_number(frame: Frame, region: Region) -> int | None:
+    """Read the white number in ``region`` of ``frame`` as ``read_green_number`` does; None
+    also when a green glyph is there (a sale: the white number is the crossed-out price)."""
+    crop = _require(frame, region)
+    if (green_cores(crop) >= 0.5).any():
+        return None
+    lowest = crop.min(axis=2).astype(np.float32)
+    cores = np.clip((lowest - WHITE_LOW) / (WHITE_HIGH - WHITE_LOW), 0, 1)
+    return _read_cores(cores, WHITE_SCALE)
+
+
+def _read_cores(cores: np.ndarray, scale: float) -> int | None:
+    """The number of ``cores`` (0..1), brought to the size of the counter digits."""
     solid = cores >= 0.5
     if not solid.any():
         return None
     if solid[0].any() or solid[-1].any() or solid[:, 0].any() or solid[:, -1].any():
         return None
-    scaled = cv2.resize(cores, None, fx=GREEN_SCALE, fy=GREEN_SCALE, interpolation=cv2.INTER_AREA)
+    scaled = cv2.resize(cores, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
     # White glyphs on black: the font's black shadow below every stroke is given.
     strip = np.zeros((scaled.shape[0] + 2 * _PAD, scaled.shape[1] + 2 * _PAD, 3), np.uint8)
     strip[_PAD:-_PAD, _PAD:-_PAD] = (np.clip(scaled, 0, 1) * 255).astype(np.uint8)[:, :, None]

@@ -469,6 +469,8 @@ class MenuUpgrade(WallRounds, FreePlacement, MenuFinish):
             if not result.ok:
                 if self._capture is not None:
                     self._capture(frame, f"menu_dialog_{result.reason}")
+                if kind != "wall" and self._decision is not None and self._decision.item:
+                    self._chooser.refuse_row(self._decision.item, row.badge)
                 return UpgradeStatus.ABORTED, f"dialog check {result.reason}"
             prices.add(result.price)
         if len(prices) != 1:

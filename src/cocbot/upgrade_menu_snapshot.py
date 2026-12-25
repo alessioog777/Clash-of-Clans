@@ -79,6 +79,13 @@ class MenuSnapshot:
     buildings_allowed: bool = True
 
 
+def maybe_busy_hero(row: MenuRow) -> bool:
+    """A hero row not proven idle, or a busy row that may be a hero's (name unread)."""
+    if row.kind == "hero":
+        return row.busy is not False
+    return row.kind == "unknown" and row.busy is True
+
+
 def list_name(row: ReadRow) -> str:
     if row.kind is RowKind.TOWN_HALL:
         return TOWN_HALL_NAME

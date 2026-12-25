@@ -220,6 +220,8 @@ def test_a_dialog_that_fails_its_spec_is_closed_unconfirmed(window_config):
     )
     assert CONFIRM_POINT not in game.taps and DIALOG_X_POINT in game.taps
     assert captures(game) == ["menu_dialog_price_over_storage"]
+    # The chooser counts the failed dialog against the king's row.
+    assert [item for item, _ in upgrade._chooser._dialog_misses] == ["barbarian_king"]
     assert (game.state, game.strays) == ("home", [])
 
 

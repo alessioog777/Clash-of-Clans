@@ -65,9 +65,12 @@ DIALOG_X_POINT = Point(1110, 57)
 BAR_ROW = Region(120, 550, 960, 110)
 BANNER_BAND = Region(200, 512, 800, 50)
 # The green price above the crossed-out old price of the dialog's confirm. Every captured
-# dialog showed such a discount; an undiscounted price is not read (price_unreadable).
+# dialog of 17. to 24.12. showed such a discount.
 # From the button's left edge to the icon (COIN_SPOT): "3 700 000" (d_warden) fits.
 PRICE_STRIP = Region(770, 638, 155, 26)
+# The white price without a discount (25.12.) stands in the middle of both lines. The strip
+# starts on the darker half of the button and still holds a part of a green price.
+FULL_PRICE_STRIP = Region(766, 650, 159, 40)
 # "Upgrade time" and the time below it ("None" for walls).
 TIME_BOX = Region(985, 615, 150, 75)
 # The title line of the dialog ("Upgrade Wall to Level 11?").

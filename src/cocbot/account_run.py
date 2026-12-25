@@ -53,6 +53,9 @@ class NothingToBuy:
     def choose(self, snapshot: MenuSnapshot) -> MenuDecision:
         return MenuDecision(None, None, "only reading the town hall")
 
+    def refuse_row(self, item: str, level: int | None) -> None:
+        """Nothing is ever opened here."""
+
     def refuse_free(self, item: str) -> None:
         return None
 
