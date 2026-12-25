@@ -10,6 +10,7 @@ import pytest
 from fakes import FakeDevice
 from supervisor_rig import Rig
 
+from cocbot import run_cli
 from cocbot.attack import AttackResult, AttackStatus
 from cocbot.cli import build_parser
 from cocbot.errors import ConfigError, InputError, ScreenshotError
@@ -140,9 +141,9 @@ def test_without_the_flag_run_never_builds_a_farm(window_config, monkeypatch):
         assert farm is None
         raise InputError("stop")
 
-    monkeypatch.setattr(cli, "make_farm", refuse)
-    monkeypatch.setattr(cli, "_build_classifier", lambda config: ScreenSequence())
-    monkeypatch.setattr(cli, "build_registry", registry)
+    monkeypatch.setattr(run_cli, "make_farm", refuse)
+    monkeypatch.setattr(run_cli, "build_classifier", lambda config: ScreenSequence())
+    monkeypatch.setattr(run_cli, "build_registry", registry)
     args = build_parser().parse_args(["run"])
     with pytest.raises(InputError, match="stop"):
         cli._cmd_run(args, window_config, lambda: None, lambda s: None, lambda: 0.0)
@@ -172,9 +173,9 @@ def test_with_the_flag_run_hands_the_farm_to_the_registry(window_config, monkeyp
     def clock():
         return 0.0
 
-    monkeypatch.setattr(cli, "make_farm", make_farm)
-    monkeypatch.setattr(cli, "_build_classifier", lambda config: classifier)
-    monkeypatch.setattr(cli, "build_registry", registry)
+    monkeypatch.setattr(run_cli, "make_farm", make_farm)
+    monkeypatch.setattr(run_cli, "build_classifier", lambda config: classifier)
+    monkeypatch.setattr(run_cli, "build_registry", registry)
     args = build_parser().parse_args(["run", "--attack", *extra])
     with pytest.raises(InputError, match="stop"):
         cli._cmd_run(args, window_config, lambda: None, sleep, clock)

@@ -33,6 +33,8 @@ MAX_SCOUT_NEXT = 60
 @dataclass(frozen=True)
 class BotConfig:
     backend: str
+    # `cocbot run` first reads town hall and storages in the game (``account``).
+    detect_account: bool
 
 
 @dataclass(frozen=True)
@@ -269,7 +271,7 @@ def _parse_bot(section: _Section) -> BotConfig:
     backend = section.string("backend")
     if backend not in BACKENDS:
         raise section._fail("backend", f"must be one of {', '.join(BACKENDS)}")
-    return BotConfig(backend=backend)
+    return BotConfig(backend=backend, detect_account=section.boolean("detect_account"))
 
 
 def _parse_window(section: _Section) -> WindowConfig:

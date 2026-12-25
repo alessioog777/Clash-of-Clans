@@ -65,6 +65,8 @@ def load_army_files(
         raise VisionError(f"the screen definitions lack {', '.join(missing)}")
     vision = load_cookbook_vision(templates_dir)
     cfg = load_army_config(config.root / FILE, vision.recipes)
+    if config.bot.detect_account and config.upgrade.town_hall_level:
+        cfg = replace(cfg, town_hall=config.upgrade.town_hall_level)
     scout = load_scout_layout(config.scout.layout_file, templates_dir, config.size)
     if scout is None:
         raise VisionError("the scout layout has no attack button for these frames")
@@ -238,4 +240,11 @@ def make_army_routine(
         select = make_select(config, files, classifier, device, sleep=sleep, clock=clock)
         return select.run(files.cfg.wanted())
 
-    return ArmyRoutine(files.cfg, config.village.settle_s, start, config.logging.dir / STATE_FILE)
+    routine = ArmyRoutine(
+        files.cfg, config.village.settle_s, start, config.logging.dir / STATE_FILE
+    )
+    if config.bot.detect_account and not files.cfg.wanted():
+        # No recipe for the town hall that was read: the army stays as the player set it.
+        routine.stopped = "no recipe"
+        log.info(format_event("army_kept", town_hall=files.cfg.town_hall))
+    return routine

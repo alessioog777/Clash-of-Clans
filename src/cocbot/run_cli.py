@@ -1,0 +1,176 @@
+"""``cocbot run``: which routines go into the loop, and the loop itself.
+
+With ``[bot] detect_account`` the run has two parts under one control: the look at the
+account (``account_run``), then the routines with what was read. A dry run does not look.
+"""
+
+import argparse
+import logging
+from collections.abc import Callable
+from functools import partial
+
+from cocbot.account_run import detect_account
+from cocbot.apprentice_run import chain, make_apprentice_routine
+from cocbot.army_run import make_army_routine
+from cocbot.config import Config
+from cocbot.control import RunControl, make_control
+from cocbot.equipment_cli import add_to_run
+from cocbot.errors import InputError
+from cocbot.farm import make_farm
+from cocbot.game import AdbGame
+from cocbot.handlers import DryRunSession, build_registry
+from cocbot.items_cli import items_for_run, items_village_wrap
+from cocbot.night_run import night_for_run, night_village_wrap
+from cocbot.obstacles_cli import obstacles_village_wrap
+from cocbot.research_cli import research_village_wrap
+from cocbot.rewards_cli import rewards_village_wrap
+from cocbot.supervisor import HandlerRegistry, Supervisor
+from cocbot.unknown_dump import unknown_dump_for
+from cocbot.upgrade_menu_close import StrayCloser
+from cocbot.upgrade_run import make_upgrader
+from cocbot.vision import TEMPLATES_DIR, ScreenClassifier, load_screens
+
+log = logging.getLogger("cocbot.cli")
+
+
+def build_classifier(config: Config) -> ScreenClassifier:
+    definitions = load_screens(
+        config.vision.screens_file, TEMPLATES_DIR, config.vision, config.size
+    )
+    return ScreenClassifier(definitions, config.vision.min_score, config.vision.ambiguity_margin)
+
+
+def cmd_run(
+    args: argparse.Namespace,
+    config: Config,
+    session_factory,
+    sleep: Callable[[float], None],
+    clock: Callable[[], float],
+) -> int:
+    if args.max_ticks is not None and args.max_ticks < 1:
+        raise InputError(f"--max-ticks must be at least 1, got {args.max_ticks}")
+    classifier = build_classifier(config)
+    control = make_control(config.logging.dir, args)
+    if not config.bot.detect_account or args.dry_run:
+        registry = _run_registry(args, config, classifier, control, sleep, clock)
+        make = _supervisors(args, _session(args, session_factory), classifier, sleep, clock)
+        with control:
+            return _run_loop(make(config, registry, control), args.max_ticks)
+    make = _supervisors(args, _session(args, session_factory), classifier, sleep, clock)
+    with control:
+        try:
+            found = detect_account(
+                config, classifier, control, partial(make, config), sleep=sleep, clock=clock
+            )
+        except KeyboardInterrupt:
+            found = None
+        if found is None:
+            print("stopped")
+            return 0
+        registry = _run_registry(args, found, classifier, control, sleep, clock)
+        return _run_loop(make(found, registry, control), args.max_ticks)
+
+
+def _session(args: argparse.Namespace, session_factory):
+    session = session_factory()
+    if args.dry_run:
+        session = DryRunSession(session)
+        log.info("dry run: taps, swipes and watchdog restarts are logged, not carried out")
+    return session
+
+
+def _run_loop(supervisor: Supervisor, max_ticks: int | None) -> int:
+    try:
+        supervisor.run(max_ticks)
+    except KeyboardInterrupt:
+        # Ctrl+C is the intended way to stop: game and emulator are left running.
+        supervisor.log_stop("interrupt")
+        print("stopped")
+        return 0
+    print(f"stopped after {supervisor.ticks} tick(s)")
+    return 0
+
+
+def _run_registry(
+    args: argparse.Namespace,
+    config: Config,
+    classifier: ScreenClassifier,
+    control: RunControl,
+    sleep: Callable[[float], None],
+    clock: Callable[[], float],
+) -> HandlerRegistry:
+    """The routines of this run, as its switches and the configuration say."""
+    # Magic items (--items, [items] enabled): potions before an attack, treats, inside the farm.
+    items = items_for_run(args, config, classifier, sleep, clock)
+    hook = {} if items is None else {"before_attack": items.before_attack}
+    farm = make_farm(config, classifier, sleep=sleep, clock=clock, **hook) if args.attack else None
+    farm = items_village_wrap(items, farm)
+    upgrade = make_upgrader(config, classifier, sleep=sleep, clock=clock) if args.upgrade else None
+    extra: dict[str, object] = {} if upgrade is None else {"upgrade": upgrade}
+    if args.army:
+        army = make_army_routine(config, classifier, sleep=sleep, clock=clock)
+        if upgrade is not None and upgrade.menu is not None:
+            army.hero_buys = upgrade.menu.hero_buys
+        extra["army"] = army.wrap
+    # Lab research (--research, [research] enabled) runs inside the farm's wrapper.
+    wrapped = research_village_wrap(args, config, classifier, farm, sleep, clock)
+    apprentice = make_apprentice_routine(config, classifier, sleep=sleep, clock=clock)
+    if apprentice is not None:  # [apprentice] enabled: after the army, before the attack
+        extra["army"] = chain(extra.get("army"), apprentice.wrap)  # type: ignore[arg-type]
+    if (upgrade is not None and upgrade.menu is not None) or wrapped is not farm:
+        # The builder menu or research is on: a menu, placement or popup left open is closed.
+        extra["closers"] = StrayCloser(classifier, clock).handlers()
+    add_to_run(config, classifier, extra, sleep, clock)  # [equipment] enabled: after them
+    farm = obstacles_village_wrap(args, config, classifier, wrapped, sleep, clock)
+    farm = rewards_village_wrap(config, classifier, farm, sleep, clock)
+    # --night: a trip to the night village when nothing else sent an input in this tick.
+    night = night_for_run(args, config, classifier, control.asked_to_halt, sleep, clock)
+    farm = night_village_wrap(night, farm, extra)
+    return build_registry(config, classifier, sleep=sleep, farm=farm, **extra)
+
+
+def _supervisors(
+    args: argparse.Namespace,
+    session,
+    classifier: ScreenClassifier,
+    sleep: Callable[[float], None],
+    clock: Callable[[], float],
+) -> Callable[..., Supervisor]:
+    """Builds the loop of a run: ``make(config, registry, control)``."""
+
+    def make(config: Config, registry: HandlerRegistry, control) -> Supervisor:
+        lock_state = None
+        if config.bot.backend == "window":
+            # The window backend has one game object for the whole run: it is not tied to a
+            # device connection.
+            def game_factory(_device):
+                return session.game
+
+            # Input is ignored while the Windows session is locked: the loop pauses then.
+            lock_state = session.lock_state
+        else:
+
+            def game_factory(device):
+                return AdbGame(
+                    device.adb,
+                    config.game,
+                    poll_interval_s=config.timeouts.poll_interval_s,
+                    sleep=sleep,
+                    clock=clock,
+                )
+
+        return Supervisor(
+            config,
+            session,
+            classifier,
+            registry,
+            game_factory=game_factory,
+            sleep=sleep,
+            clock=clock,
+            dry_run=args.dry_run,
+            unknown_dump=unknown_dump_for(config.capture.dir),
+            lock_state=lock_state,
+            control=control,
+        )
+
+    return make

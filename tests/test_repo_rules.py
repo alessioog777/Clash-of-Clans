@@ -24,6 +24,7 @@ ALLOWED_TRACKED = {
     "tests",
     "config",
     "scripts",
+    "launcher",
     "pyproject.toml",
     "README.md",
     "AGENTS.md",
