@@ -21,8 +21,12 @@ reference scale (``normalize``).
   Archer Tower to", "Upgrade Bomb to" no "Upgrade Air Bomb to" and the reverse.
   Masks are cut from the English captures (18.12.): archer_tower, barbarian_king,
   minion_prince, grand_warden, cannon, seeking_air_mine, skeleton_trap, spring_trap,
-  giant_bomb, air_bomb, bomb; archer_queen (22.12.).
+  giant_bomb, air_bomb, bomb; archer_queen (22.12.); every other one from the windows of
+  a town hall 19 account (25.12.). A Spell Tower is named after its spell: only "Rage
+  Spell Tower" was captured, one with another spell does not pass.
 * Nothing white follows the question mark.
+* "Supercharge <Name> to Charge <N>?" (a building at its last level) and "<Name> (Locked)"
+  have no yellow words: they are no upgrade and never pass.
 
 A missing mask gives the score 0.0: a name never captured never passes.
 """
@@ -114,6 +118,14 @@ def normalize(image: np.ndarray, scale: float) -> np.ndarray:
     )
 
 
+def title_scale(level_width: int) -> float:
+    """The scale of a title whose word "Level" is ``level_width`` columns wide. One column
+    more or less than REF_LEVEL_W is only where the word lies between two pixels: all 44
+    titles of 25.12. (86..88) were drawn at one size, and 1/87 of a name of 550 columns
+    would put its first letter 6 columns off."""
+    return 1.0 if abs(level_width - REF_LEVEL_W) <= 1 else level_width / REF_LEVEL_W
+
+
 @cache
 def _load_mask(path: str) -> np.ndarray | None:
     if not os.path.isfile(path):
@@ -150,6 +162,9 @@ def _read_level(band: Frame, start: int, end: int) -> int | None:
     strip = band[:, x0:x1]
     # White letters (blue 150+) go; the yellow digits and their dark outline stay.
     kept = np.where(strip[:, :, 0] <= DIGIT_MAX_BLUE, strip[:, :, 1], 0).astype(np.uint8)
+    # The strip ends at the question mark, one column behind some digits ("3?", 25.12.). A
+    # glyph at the edge of a strip is taken for cut off, but nothing is cut there.
+    kept = np.pad(kept, ((0, 0), (0, DIGIT_MARGIN)))
     grey = np.dstack([kept, kept, kept])
     reads = set()
     for factor in DIGIT_SCALES:
@@ -209,7 +224,7 @@ def read_title(frame: Frame) -> Title:
     (lx0, lx1), (dx0, dx1) = found
     if not LEVEL_W[0] <= lx1 - lx0 <= LEVEL_W[1]:
         return _fail("no Level word")
-    scale = (lx1 - lx0) / REF_LEVEL_W
+    scale = title_scale(lx1 - lx0)
     rows = np.nonzero(gold[:, lx0:lx1].any(axis=1))[0]
     top = max(int(round(rows[0] - BAND_ABOVE * scale)), 0)
     bottom = min(int(round(rows[-1] + 1 + BAND_BELOW * scale)), band.shape[0])

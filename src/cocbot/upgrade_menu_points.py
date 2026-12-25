@@ -147,6 +147,8 @@ TH_BLOCKED_X_TEMPLATE = "menu/th_blocked_x.png"
 TH_BLOCKED_X_AREA = Region(915, 60, 95, 80)
 TH_BLOCKED_TITLE_TEMPLATE = "menu/th_locked_title_en.png"
 TH_BLOCKED_TITLE_AREA = Region(300, 60, 600, 75)
+# "Supercharge" and "(Locked)" windows: the banner, both confirms and "Go" (25.12.).
+REFUSED_FORBIDDEN: Mapping[str, Region] = {"buttons": Region(555, 505, 588, 205)}
 TH_BLOCKED_FORBIDDEN: Mapping[str, Region] = {"okay": Region(505, 558, 192, 95)}
 
 # -- Placing a new building (village layout, menu closed, c8) -------------------------------

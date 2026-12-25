@@ -5,6 +5,11 @@ The bar over a hurt own troop is yellow-green, that of every enemy is purple. A 
 a pale and a green row of at most 40 pixels in a dark frame. A troop
 in the air flies ``BAR_TO_GROUND`` pixels under its bar, seen on the ground. A troop that
 was not hit yet shows no bar, so a few bars are enough to tell where the army is.
+
+The wings of the Electro Dragons show without a bar, in the colours of ``_troops``. Buildings
+take these colours too: the ability of the Minion Prince freezes a group of them ice-blue,
+that of the Grand Warden lays gold over all in its circle. But a building keeps its shape in
+a new colour, and a troop does not: only what looks different in shape counts (``_reshaped``).
 """
 
 import cv2
@@ -21,6 +26,12 @@ BODY_TO_GROUND = 34
 Village = tuple[Point, int, int]
 # The search runs on a picture this much smaller.
 SCALE = 4
+# Two looks at one place are alike in shape above this correlation, compared in squares of
+# ALIKE_SIDE pixels on pictures half the size.
+ALIKE = 0.3
+ALIKE_SIDE = 11
+# So much variance has a square without any drawing in it.
+PLAIN = 20.0
 # Less of the army than this under a spell is no army.
 MIN_SEEN = 250
 # The half axes of a spell's area on the map, and how far apart two spells lie at least.
@@ -69,20 +80,45 @@ def own_bars(frame: Frame) -> list[Point]:
     ]
 
 
+def _reshaped(frame: Frame, before: Frame) -> NDArray[np.bool_]:
+    """Where another shape is to be seen than before, whatever its colour and brightness."""
+    size = (frame.shape[1] // 2, frame.shape[0] // 2)
+    now, then = (
+        cv2.resize(cv2.cvtColor(picture, cv2.COLOR_BGR2GRAY), size, interpolation=cv2.INTER_AREA)
+        for picture in (frame, before)
+    )
+    side = (ALIKE_SIDE, ALIKE_SIDE)
+
+    def mean(picture: NDArray[np.uint8], other: NDArray[np.uint8]) -> NDArray[np.float32]:
+        product = cv2.multiply(picture, other, dtype=cv2.CV_32F)
+        return np.asarray(cv2.blur(product, side), np.float32)
+
+    ones = np.ones_like(now)
+    mean_now, mean_then = mean(now, ones), mean(then, ones)
+    both = mean(now, then) - mean_now * mean_then
+    spread_now = np.maximum(mean(now, now) - mean_now * mean_now, PLAIN)
+    spread_then = np.maximum(mean(then, then) - mean_then * mean_then, PLAIN)
+    other = (both < ALIKE * np.sqrt(spread_now * spread_then)).astype(np.uint8)
+    full = (frame.shape[1], frame.shape[0])
+    return cv2.resize(other, full, interpolation=cv2.INTER_NEAREST) > 0
+
+
 def _troops(frame: Frame, before: Frame) -> NDArray[np.float32]:
     """How much of the own army shows at every pixel, moved down to the ground under it."""
-    hue, sat, val = cv2.split(cv2.cvtColor(frame, cv2.COLOR_BGR2HSV))
-    moved = cv2.absdiff(frame, before).max(axis=2) >= 45
+    # Only the map: the rest would be thrown away at the end.
+    area = (slice(_TOP, _BOTTOM), slice(_LEFT, _RIGHT))
+    now, then = frame[area], before[area]
+    hue, sat, val = cv2.split(cv2.cvtColor(now, cv2.COLOR_BGR2HSV))
+    moved = cv2.absdiff(now, then).max(axis=2) >= 45
     # The wings of an Electro Dragon, and any troop glowing in a Rage spell.
     wings = (hue >= 100) & (hue <= 128) & (sat >= 25) & (sat <= 130) & (val >= 165)
     raging = (hue >= 136) & (hue <= 162) & (sat >= 90) & (val >= 215)
-    seen = ((wings | raging) & moved).astype(np.uint8)
+    # Any troop while the ability of the Grand Warden protects it: nearly white, some gold.
+    golden = ((hue <= 34) | (hue >= 172)) & (sat <= 120) & (val >= 225)
+    mask = ((wings | raging | golden) & moved & _reshaped(now, then)).astype(np.uint8)
     # Single pixels are sparks, not troops.
-    seen = cv2.morphologyEx(seen, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
-    seen[:, :_LEFT] = 0
-    seen[:, _RIGHT:] = 0
-    seen[:_TOP] = 0
-    seen[_BOTTOM:] = 0
+    seen = np.zeros(frame.shape[:2], np.uint8)
+    seen[area] = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
     ground = np.zeros(seen.shape, np.float32)
     ground[BODY_TO_GROUND:] = seen[:-BODY_TO_GROUND]
     for bar in own_bars(frame):
