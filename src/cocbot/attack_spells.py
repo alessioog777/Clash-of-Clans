@@ -1,7 +1,8 @@
 """A spell of the plan goes to where the own troops are, not to a fixed point
 (``SpellsOnTroops``, mixed into ``Battle``); ``attack_troops`` finds them.
 
-The numbered point of the plan is used only while no troop is to be seen.
+While no troop is to be seen the spell stays in the bar: on a fixed point it would only hit
+an empty town hall (25.12.). ``spells_left`` looks once more at the end.
 """
 
 import logging
@@ -26,8 +27,10 @@ WORKS_S = 12.0
 MOVE_S = 0.35
 # With less of the army under it than this a spell waits for a better place: so many looks,
 # this far apart. The last one counts.
-ENOUGH = 800
-LOOKS = 4
+ENOUGH = 700
+LOOKS = 3
+# Why such a spell was not sent.
+NO_TROOPS = "no_troops"
 LOOK_AGAIN_S = 0.8
 # The way of an army from the edge it was put down on.
 AHEAD = {"sw": (0.8, -0.6), "se": (-0.8, -0.6), "nw": (0.8, 0.6), "ne": (-0.8, 0.6)}
@@ -48,11 +51,13 @@ class SpellsOnTroops:
         for look in range(LOOKS):
             if look:
                 self._sleep(LOOK_AGAIN_S)
-            place, army = self._army_place(kind)
+            seen, army = self._army_place(kind)
+            # Nothing seen in this look: the place of an earlier one still counts.
+            place = seen or place
             if army >= ENOUGH:
                 break
         if place is None:
-            return self._tapper.spell(unit, number)
+            return Outcome(False, self._sight(), NO_TROOPS)
         tapper = self._tapper
         kept = tapper.aimed
         tapper.aimed = (*kept, place)
@@ -79,7 +84,7 @@ class SpellsOnTroops:
         try:
             found = spell_point(frame, before, village, taken, ahead)
         except (cv2.error, ValueError) as exc:
-            # A spell on its fixed point is better than a battle that stops.
+            # A spell that stays in the bar is better than a battle that stops.
             log.warning(format_event("attack_spell_aim", status="error", why=str(exc)[:80]))
             return None, 0
         if found is None:

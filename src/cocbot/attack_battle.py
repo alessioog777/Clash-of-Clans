@@ -43,7 +43,7 @@ from cocbot.attack_layout import AttackLayout
 from cocbot.attack_plan import Action, Step, choose_plan
 from cocbot.attack_row import RowOut
 from cocbot.attack_siege import SiegeOut
-from cocbot.attack_spells import SpellsOnTroops
+from cocbot.attack_spells import NO_TROOPS, SpellsOnTroops
 from cocbot.attack_tap import AttackTapper, Outcome, Sight
 from cocbot.attack_zap import Zap
 from cocbot.attack_zoom import PlanStopped, ZoomOut
@@ -442,7 +442,7 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
             outcome = self._try(self._putter(unit, edge, point))
             if not outcome.sent:
                 refused += 1
-                if refused >= 3:
+                if refused >= 3 or outcome.why == NO_TROOPS:
                     log.warning(format_event("attack_step_ended", unit=unit, why=outcome.why))
                     return False
                 continue

@@ -381,10 +381,27 @@ when = ["electro_dragon"]
   at_s = 15
 
   [[plan.step]]
+  unit = "royal_champion"
+  action = "ability"
+  at_s = 18
+
+  [[plan.step]]
+  unit = "dragon_duke"
+  action = "ability"
+  at_s = 20
+
+  [[plan.step]]
   unit = "rage_spell"
   action = "spell"
   points = [4]
   at_s = 22
+
+  # On the defenses the army is fighting just then, not on what is left at the end.
+  [[plan.step]]
+  unit = "freeze_spell"
+  action = "spell"
+  points = [4]
+  at_s = 25
 
   [[plan.step]]
   unit = "minion_prince"
@@ -396,16 +413,6 @@ when = ["electro_dragon"]
   action = "spell"
   points = [5]
   at_s = 30
-
-  [[plan.step]]
-  unit = "dragon_duke"
-  action = "ability"
-  at_s = 32
-
-  [[plan.step]]
-  unit = "royal_champion"
-  action = "ability"
-  at_s = 34
 
   [[plan.step]]
   unit = "grand_warden"
