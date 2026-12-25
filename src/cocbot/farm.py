@@ -334,6 +334,7 @@ def make_farm(
     from cocbot.enemy_aim import aim_for
     from cocbot.enemy_edge import edge_finder
     from cocbot.opponent import choice_for
+    from cocbot.plan_trial import plan_turns
     from cocbot.scout_layout import load_scout_layout
     from cocbot.vision import TEMPLATES_DIR
     from cocbot.zoom_dump import bar_dump_for, speed_dump_for, zoom_dump_for
@@ -366,6 +367,7 @@ def make_farm(
             aim=aim,
             edge_finder=edges,
             step_out=config.edge_points.step_out,
+            turns=plan_turns(config.logging.dir),
         )
         return attack.run(None, choice(device))
 

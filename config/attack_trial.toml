@@ -1,0 +1,23 @@
+# A change of one plan of config/attack_plan.toml, on trial: with [attack] trial_file set to
+# this file every second battle of that plan's army plays it (src/cocbot/plan_trial.py). A
+# [[step]] here takes the place of all steps of the plan for its unit and action; a [[deploy]]
+# gives a side deploy points of its own. All other things stay as they are in the plan.
+#
+# What is tried: the line of Electro Dragons in front of the middle of a side. The points of
+# config/battle.toml begin at the left or right corner of the village and end before its
+# middle, because buttons cover the lower half of the two lower sides. In 179 attacks without
+# three stars (24./25.12.) what was left stood at the other end of the side and behind it.
+# The two upper sides are free, so the trial attacks only from those. The line is also 1.5
+# times as wide, 22 to 78 percent of the side: the outer four Dragons clear both flanks, the
+# other seven go in through the middle.
+name = "electro_middle"
+trial_of = "electro"
+
+# Numbered as in config/battle.toml: 2, 3, 6, 1, 7, 4, 5 along the side, 1 = its middle.
+[[deploy]]
+edge = "nw"
+points = [[363, 178], [230, 277], [287, 234], [439, 121], [495, 78], [329, 202], [396, 153]]
+
+[[deploy]]
+edge = "ne"
+points = [[837, 178], [970, 277], [913, 234], [761, 121], [705, 78], [871, 202], [804, 153]]
