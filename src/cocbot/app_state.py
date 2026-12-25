@@ -273,10 +273,15 @@ def _footer(panel: Panel) -> str:
     return "You can close this window. The bot keeps running in the background."
 
 
-def _shown(trouble: Problem | None) -> dict[str, str] | None:
+def _shown(trouble: Problem | None) -> dict[str, object] | None:
     if trouble is None:
         return None
-    return {"level": trouble.level, "title": trouble.title, "text": trouble.text}
+    return {
+        "level": trouble.level,
+        "title": trouble.title,
+        "text": trouble.text,
+        "fix": trouble.fix,
+    }
 
 
 def snapshot(panel: Panel, now: datetime) -> dict[str, object]:

@@ -246,6 +246,8 @@ class Panel:
             self._open_war()
         elif order.do is Do.GO_ON:
             self._go_on()
+        elif order.do is Do.FIX_SCREEN:
+            self._launch(self._runs.fix_screen)
         elif order.do is Do.LEAVE:
             self.done = True
         elif order.do is Do.FORGET_SWITCH:

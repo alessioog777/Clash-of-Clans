@@ -20,6 +20,7 @@ from cocbot.capture_cli import add_parser as add_capture_parser
 from cocbot.capture_cli import cmd_capture
 from cocbot.collect import annotate, detect_bubbles, is_covered, tap_order
 from cocbot.config import Config, load_config
+from cocbot.control_files import FIX_SCREEN
 from cocbot.device import require_swipe
 from cocbot.doctor import format_results, run_checks
 from cocbot.emulator import build_session
@@ -47,6 +48,7 @@ from cocbot.run_cli import build_classifier as _build_classifier
 from cocbot.run_cli import cmd_run as _cmd_run
 from cocbot.scout_cli import add_parsers as add_scout_parsers
 from cocbot.scout_cli import cmd_loot, cmd_scout
+from cocbot.screen_modes import mend, user_folder
 from cocbot.screencap import decode_frame, require_label, save_png
 from cocbot.state import GameState
 from cocbot.troops_cli import add_parsers as add_troops_parsers
@@ -57,11 +59,22 @@ from cocbot.village import VillageLayout, format_resources, load_village_layout,
 from cocbot.vision import TEMPLATES_DIR
 from cocbot.war_cli import add_war_parser, cmd_war
 from cocbot.win32 import WindowApi
+from cocbot.win32_place import Win32Screens
 from cocbot.window_game import build_window_session
 
 log = logging.getLogger("cocbot.cli")
 
 EXIT_DOCTOR_FAILED = 4
+
+
+def _add_fix_flag(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        FIX_SCREEN,
+        action="store_true",
+        help="when the game picture is not 16:10: restart the game with a 16:10 screen for a "
+        "moment (the screen flickers for about 20 s), also at every later restart of a run; a "
+        "dry run does it at its start, too",
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -78,9 +91,10 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
 
     commands.add_parser("doctor", help="run read-only health checks")
-    commands.add_parser(
+    start = commands.add_parser(
         "start", help="start the game window, or launch the emulator instance and wait for boot"
     )
+    _add_fix_flag(start)
     commands.add_parser("stop", help="close the game window, or quit the emulator instance")
 
     screenshot = commands.add_parser("screenshot", help="save one frame as PNG")
@@ -108,6 +122,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run.add_argument("--attack", action="store_true", help="also farm: attack by [farm] rules")
     run.add_argument("--upgrade", action="store_true", help="also spend full gold on walls")
+    _add_fix_flag(run)
     add_items_flag(run)
     run.add_argument("--army", action="store_true", help="also select the army (config/army.toml)")
     add_research_flag(run)
@@ -249,10 +264,15 @@ def _dispatch(
     window_api: WindowApi | None,
 ) -> int:
     window_backend = config.bot.backend == "window"
+    fix = getattr(args, "fix_screen", False)
+    if fix and not window_backend:
+        raise InputError(f'{FIX_SCREEN} works only with the game window ([bot] backend = "window")')
 
     def session_factory():
         if window_backend:
-            return build_window_session(config, runner, window_api, sleep=sleep, clock=clock)
+            return build_window_session(
+                config, runner, window_api, fix_screen=fix, sleep=sleep, clock=clock
+            )
         return build_session(config, runner, sleep=sleep, clock=clock)
 
     def locked(what: str) -> InputLock:
@@ -260,10 +280,19 @@ def _dispatch(
         return InputLock(config.logging.dir, what)
 
     command = args.command
+    if window_backend and command in ("start", "run", "panel"):
+        mend(user_folder(), Win32Screens)
     if command == "doctor":
         return _cmd_doctor(config, runner, window_api)
     if command == "start":
         session = session_factory()
+        if fix:
+            print("the game may restart now, and the screen may flicker for about 20 seconds")
+            with locked("restarting the game"):
+                session.start()
+                session.connect()
+            print("game window is ready")
+            return 0
         inst = session.start()
         if window_backend:
             session.connect()
@@ -296,6 +325,9 @@ def _dispatch(
     if command == "screen":
         return _cmd_screen(args, config, session_factory)
     if command == "run":
+        if fix and args.dry_run:
+            log.warning("dry run with %s: the game may be restarted once at the start", FIX_SCREEN)
+            print("dry run: only at the start the game may really be restarted, for its shape")
         with locked("starting another run"):
             return _cmd_run(args, config, session_factory, sleep, clock)
     if command == "panel":

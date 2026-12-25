@@ -9,23 +9,40 @@ import atexit
 import logging
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from cocbot.config import Config, GameConfig
-from cocbot.errors import GameError, GameLaunchTimeout, WindowMinimized
+from cocbot.errors import (
+    BotError,
+    GameError,
+    GameLaunchTimeout,
+    ScreenFixError,
+    ToolNotFoundError,
+    WindowMinimized,
+    WrongResolutionError,
+    WrongShapeError,
+)
+from cocbot.events import error_text, format_event
 from cocbot.lock import held_by_another, is_held
 from cocbot.proc import Runner, run_command
+from cocbot.screen_modes import user_folder
 from cocbot.session_lock import LockState
 from cocbot.win32 import Win32Api, WindowApi
-from cocbot.win32_place import Win32Place
+from cocbot.win32_place import Win32Place, Win32Screens
 from cocbot.window import CLASS_PREFIX, GameWindow, WindowDevice
+from cocbot.window_format import Plan, ScreenFormat, Waker
 from cocbot.window_place import Parking
 
 log = logging.getLogger(__name__)
 
 LAUNCH_URI = "googleplaygames://launch/?id={package}&lid=1&pid=1"
 STOP_POLL_S = 0.5
+# The screen is put back as soon as the window is there.
+APPEAR_POLL_S = 0.25
+# A picture of the wrong shape right after a start: the game may still be setting it up.
+SHAPE_WAIT_S = 10.0
 _PACKAGE_RE = re.compile(r"[A-Za-z0-9_.]+")
 
 
@@ -43,6 +60,7 @@ class WindowGame:
         poll_interval_s: float,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
+        shape: tuple[ScreenFormat, Waker] | None = None,
     ) -> None:
         if not isinstance(game_cfg.package, str) or not _PACKAGE_RE.fullmatch(game_cfg.package):
             raise ValueError(f"invalid package name: {game_cfg.package!r}")
@@ -58,6 +76,10 @@ class WindowGame:
         self._poll_interval_s = poll_interval_s
         self._sleep = sleep
         self._clock = clock
+        # None: the user has not allowed to change the screen.
+        self._shape = shape
+        # The game was closed here and not started again yet.
+        self._closed = False
         self.package = game_cfg.package
 
     def is_installed(self) -> bool:
@@ -82,6 +104,7 @@ class WindowGame:
         game is not lost (a restart would bring the window back minimized), the window
         has to be restored first, and until then nothing may be sent to it.
         """
+        self.finish_start()
         hwnd = self._window.find()
         if hwnd is None:
             return False
@@ -112,6 +135,97 @@ class WindowGame:
             if minimized:
                 self._restore_again(hwnd)
             return
+        if self._shape is None:
+            self._launch_plain()
+        else:
+            self._start_shaped(None)
+
+    def _launch_plain(self) -> None:
+        self._run_launcher()
+        self._wait_usable(self._clock() + self._cfg.launch_timeout_s)
+        self._closed = False
+
+    def _plan(self, hwnd: int | None) -> Plan:
+        """What has to be right before the game is closed. Changes nothing."""
+        assert self._shape is not None
+        if not self._launcher_path.is_file():
+            raise ToolNotFoundError(f"executable not found: {self._launcher_path}")
+        with self._lock_only_pauses():
+            plan = self._shape[0].plan(hwnd)
+        if plan.changes:
+            self._window.require_unlocked()
+        return plan
+
+    @contextmanager
+    def _lock_only_pauses(self) -> Iterator[None]:
+        """A locked Windows refuses to change a screen, there and back. That is no failure: the
+        run goes on after the unlock, and the helper watches the screen meanwhile."""
+        try:
+            yield
+        except ScreenFixError:
+            self._window.require_unlocked()
+            raise
+
+    def finish_start(self) -> None:
+        """After the unlock: the rest of a start that a lock has interrupted."""
+        if self._shape is None or not self._shape[0].left:
+            return
+        screens, waker = self._shape
+        with self._lock_only_pauses():
+            screens.finish()
+        if (hwnd := self._window.find()) is not None:
+            waker.wake(hwnd, waker.former())
+
+    def require_way_back(self) -> None:
+        """Before the game is closed to be started again: raises while that cannot work."""
+        if self._shape is not None and (hwnd := self._window.find()) is not None:
+            self._plan(hwnd)
+
+    def _start_shaped(self, hwnd: int | None) -> None:
+        """``hwnd``: the window of the game that has to be closed first."""
+        try:
+            with self._lock_only_pauses():
+                self._launch_shaped(self._plan(hwnd), close=hwnd is not None)
+        except ScreenFixError:
+            if self._closed:
+                self._open_anyway()
+            raise
+
+    def _open_anyway(self) -> None:
+        """The bot ends now: it does not leave the user without the game it has closed."""
+        try:
+            self._launch_plain()
+        except BotError as exc:
+            log.warning(format_event("game_stays_closed", error=error_text(exc)))
+        else:
+            log.info(format_event("game_opened_as_before"))
+
+    def _launch_shaped(self, plan: Plan, *, close: bool) -> None:
+        """Start the game with the screens as ``plan`` says; they are back as before once its
+        window exists."""
+        assert self._shape is not None
+        screens, waker = self._shape
+        former = waker.former()
+        with screens.guarded(plan) as switch:
+            if close:
+                self.force_stop()
+            switch()
+            started = self._clock()
+            self._run_launcher()
+            deadline = self._clock() + self._cfg.launch_timeout_s
+            while self._window.find() is None:
+                if self._clock() >= deadline:
+                    raise self._too_late(None)
+                self._sleep(APPEAR_POLL_S)
+            self._closed = False
+            log.info(format_event("game_window_there", after_s=float(self._clock() - started)))
+        hwnd = self._wait_usable(deadline)
+        if plan.changes:
+            waker.wake(hwnd, former)
+        else:
+            log.info(format_event("window_not_woken", why="the screen was not changed"))
+
+    def _run_launcher(self) -> None:
         argv = [str(self._launcher_path), LAUNCH_URI.format(package=self.package)]
         result = self._runner(argv, self._command_timeout_s)
         if result.returncode != 0:
@@ -121,20 +235,24 @@ class WindowGame:
                 f"exited with code {result.returncode}"
             )
             raise GameError(f"{message}: {detail}" if detail else message)
-        timeout_s = self._cfg.launch_timeout_s
-        deadline = self._clock() + timeout_s
+
+    def _wait_usable(self, deadline: float) -> int:
+        """The window it is in the end: Google Play Games may have made a new one."""
         while True:
             hwnd = self._window.find()
             if hwnd is not None and self._window.restore(hwnd):
                 self._restore_again(hwnd)
-                return
+                return hwnd
             if self._clock() >= deadline:
-                state = "is not usable" if hwnd is not None else "did not appear"
-                raise GameLaunchTimeout(
-                    f"the game window (class {CLASS_PREFIX}*, title starting with "
-                    f"{self._window.title_prefix!r}) {state} within {timeout_s:g} s"
-                )
+                raise self._too_late(hwnd)
             self._sleep(self._poll_interval_s)
+
+    def _too_late(self, hwnd: int | None) -> GameLaunchTimeout:
+        state = "is not usable" if hwnd is not None else "did not appear"
+        return GameLaunchTimeout(
+            f"the game window (class {CLASS_PREFIX}*, title starting with "
+            f"{self._window.title_prefix!r}) {state} within {self._cfg.launch_timeout_s:g} s"
+        )
 
     def _restore_again(self, hwnd: int) -> None:
         """Restore the window once more if it went (back) to minimized after a moment."""
@@ -155,6 +273,7 @@ class WindowGame:
         deadline = self._clock() + timeout_s
         while True:
             if self._window.find() is None:
+                self._closed = True
                 return
             if self._clock() >= deadline:
                 raise GameError(
@@ -164,8 +283,39 @@ class WindowGame:
 
     def restart(self) -> None:
         log.info("restarting %s", self.package)
-        self.force_stop()
-        self.launch()
+        if self._shape is None:
+            self.force_stop()
+            self.launch()
+            return
+        self._start_shaped(self._window.find())
+        try:
+            self.ensure_shape()  # or every later look would ask for one more restart
+        except WrongResolutionError as exc:  # no size fits: may pass, the loop looks again
+            log.warning(format_event("game_size_unclear", error=error_text(exc)))
+
+    def ensure_shape(self) -> None:
+        """Start the game anew while its picture has the wrong shape, if that is allowed.
+        Raises ``ScreenFixError`` when it does not help."""
+        if self._shape is None:
+            return
+        screens = self._shape[0]
+        patience = self._clock() + SHAPE_WAIT_S
+        while True:
+            try:
+                screens.good(self._window.prepare())
+                return
+            except WrongShapeError as exc:
+                if not screens.may_help(self._window.find()):
+                    if self._clock() < patience:
+                        self._sleep(self._poll_interval_s)
+                        continue
+                    raise ScreenFixError(
+                        "the game was not brought into the 16:10 shape: a new start did not "
+                        f"change it ({exc.actual})"
+                    ) from exc
+            log.info("restarting %s for another shape", self.package)
+            self._start_shaped(self._window.find())
+            patience = self._clock() + SHAPE_WAIT_S
 
 
 class WindowSession:
@@ -193,10 +343,17 @@ class WindowSession:
 
     def start(self) -> None:
         """Start the game when its window does not exist and wait for the window."""
+        self.game.finish_start()
         self.game.launch()
+        self.game.ensure_shape()
+
+    def require_way_back(self) -> None:
+        self.game.require_way_back()
 
     def stop(self) -> None:
-        """Close the game window. Google Play Games itself keeps running."""
+        """Close the game window. Google Play Games itself keeps running. A run does that only
+        to start the game again, so it stays open while that is not possible."""
+        self.game.require_way_back()
         self.game.force_stop()
 
     def lock_state(self) -> LockState:
@@ -205,6 +362,7 @@ class WindowSession:
 
     def connect(self) -> WindowDevice:
         """Return a device for the existing game window. Never launches anything."""
+        self.game.finish_start()
         self._window.prepare()
         return WindowDevice(
             self._window,
@@ -232,9 +390,11 @@ def build_window_session(
     runner: Runner = run_command,
     api: WindowApi | None = None,
     *,
+    fix_screen: bool = False,
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
 ) -> WindowSession:
+    """``fix_screen``: the size of the screen may be changed for a start of the game."""
     if api is None:
         window = GameWindow(
             Win32Api(),
@@ -246,6 +406,14 @@ def build_window_session(
         atexit.register(_leave, window, config.logging.dir)
     else:
         window = GameWindow(api, config.window, sleep=sleep)
+    shape = None
+    if fix_screen:
+        start_s = config.game.stop_timeout_s + config.game.launch_timeout_s
+        start_s += config.timeouts.command_s
+        screens = ScreenFormat(
+            Win32Screens(), window.size, user_folder(), config.root, start_s, sleep=sleep
+        )
+        shape = screens, Waker(Win32Place(), sleep)
     game = WindowGame(
         window,
         config.game,
@@ -255,6 +423,7 @@ def build_window_session(
         poll_interval_s=config.timeouts.poll_interval_s,
         sleep=sleep,
         clock=clock,
+        shape=shape,
     )
     return WindowSession(
         window,

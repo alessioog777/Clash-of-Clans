@@ -10,6 +10,7 @@ RESOURCES = {"gold": "Gold", "elixir": "Elixir", "dark_elixir": "Dark Elixir"}
 # Something the user should know; the window makes a warning of them.
 LOCKED = "Waiting: Windows is locked"
 MINIMIZED = "Waiting for the game window"
+SCREEN_BUSY = "Waiting: the screen cannot be changed right now"
 
 _NEXT = "Looking for the next job"
 _WAITS = "Waiting for the next job"
@@ -66,6 +67,7 @@ _ACTIVITIES = {
     "escalation": "Restarting the game",
     "game_restart": "Restarting the game",
     "recovered": _NEXT,
+    "restart_postponed": SCREEN_BUSY,
 }
 _SCREENS = {
     "village": _NEXT,
@@ -226,6 +228,9 @@ _NEWS: dict[str, Callable[[LogEvent], Note | None]] = {
     "window_minimized": lambda e: _trouble("The bot cannot see the game and waits"),
     "escalation": lambda e: _trouble(_HUNG),
     "game_restart": lambda e: _trouble(_HUNG),
+    "restart_postponed": lambda e: _trouble(
+        "The restart has to wait: the screen cannot be changed right now"
+    ),
     "give_up": lambda e: _trouble(_GAVE_UP),
     "start": lambda e: Note("Bot started"),
     "stop": lambda e: Note("Bot stopped"),

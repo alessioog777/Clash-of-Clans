@@ -59,14 +59,18 @@ def cached_template_matching():
 
 
 @pytest.fixture(autouse=True)
-def no_real_window_api(monkeypatch):
-    """Safety net: a test that forgets to inject a fake must never reach a real window."""
+def no_real_window_api(monkeypatch, tmp_path_factory):
+    """Safety net: a test that forgets to inject a fake must never reach a real window, nor
+    the file about the screen of the bot that plays on this PC."""
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path_factory.getbasetemp() / "localappdata"))
 
     def refuse():
         raise AssertionError("tests must inject a fake window API")
 
     monkeypatch.setattr("cocbot.window_game.Win32Api", refuse)
     monkeypatch.setattr("cocbot.doctor.Win32Api", refuse)
+    for module in ("window_game", "screen_guard", "cli"):
+        monkeypatch.setattr(f"cocbot.{module}.Win32Screens", refuse)
 
 
 @pytest.fixture

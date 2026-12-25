@@ -41,6 +41,8 @@ class Do(Enum):
     WAR = "war"
     # Start the run again that was stopped for the clan war.
     GO_ON = "go_on"
+    # Start the game anew in the shape the bot reads, then the same kind of run again.
+    FIX_SCREEN = "fix_screen"
 
 
 @dataclass(frozen=True)
@@ -81,6 +83,11 @@ def press(key: str, ask: Ask, view: RunView, *, night: bool = True, earlier: boo
         return Order(ask=Ask.LEAVE_WAR if view.mode is Mode.WAR else Ask.LEAVE)
     if key == "w" and earlier and view.status is RunStatus.STOPPED:
         return Order(Do.GO_ON, message="Der Bot läuft gleich weiter.")
+    if key == "f" and view.wrong_shape:
+        return Order(
+            Do.FIX_SCREEN,
+            message="Das Spiel startet neu, der Bildschirm flackert etwa 20 Sekunden lang.",
+        )
     for mode in Mode:
         if key == mode.key:
             if mode is Mode.NIGHT and not night:

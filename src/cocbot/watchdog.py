@@ -74,6 +74,8 @@ class Watchdog:
         self._since: dict[Symptom, float] = {}
         self._game_restarts = 0
         self._emulator_restarts = 0
+        # Both as they were before the last step.
+        self._former = (0, 0)
         # Start of the current healthy period; None while the bot is not healthy.
         self._healthy_since: float | None = None
 
@@ -126,6 +128,7 @@ class Watchdog:
     def escalate(self, symptom: Symptom, now: float, duration_s: float = 0.0) -> Decision:
         """Take the next step of the ladder for ``symptom``."""
         symptom = Symptom(symptom)
+        self._former = (self._game_restarts, self._emulator_restarts)
         # A lost device cannot be cured by restarting the game: that needs adb itself.
         if symptom is not Symptom.DEVICE_LOST and self._game_restarts < self._cfg.max_game_restarts:
             self._game_restarts += 1
@@ -146,6 +149,12 @@ class Watchdog:
             game_restarts=self._game_restarts,
             emulator_restarts=self._emulator_restarts,
         )
+
+    def take_back(self, now: float) -> None:
+        """The last step was not carried out: it does not count, and the symptom has to last
+        as long again."""
+        self._game_restarts, self._emulator_restarts = self._former
+        self.settle(now)
 
     def settle(self, now: float) -> None:
         """Start a fresh observation period, e.g. after a recovery action has finished.
