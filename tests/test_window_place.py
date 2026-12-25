@@ -43,10 +43,12 @@ class FakePlace:
         self.at = self.normal = Region(x, corner.y, self.normal.w, self.normal.h)
         self.minimized = False
 
-    def move(self, hwnd, corner):
+    def move(self, hwnd, corner, *, behind=False):
+        self.behind = behind
         self.at = self.normal = Region(corner.x, corner.y, self.at.w, self.at.h)
 
-    def minimize(self, hwnd):
+    def minimize_at(self, hwnd, corner):
+        self.normal = Region(corner.x, corner.y, self.normal.w, self.normal.h)
         self.minimized = True
 
 
@@ -54,7 +56,7 @@ class FakePlace:
 def test_a_minimized_window_comes_back_beside_every_screen(desktop):
     api = FakePlace(desktop=desktop)
     assert Parking(api).park(GAME)
-    assert not api.minimized
+    assert not api.minimized and api.behind
     assert api.at.x + api.at.w == desktop.x - GAP and api.at.y == HOME.y
     assert (api.at.w, api.at.h) == (HOME.w, HOME.h)
 
@@ -118,6 +120,15 @@ def test_a_window_that_was_opened_again_is_not_minimized_at_the_end():
     parking.look(GAME)
     parking.leave(GAME)
     assert not api.minimized
+
+
+def test_a_window_that_is_opened_as_the_bot_ends_stays_open():
+    api = FakePlace()
+    parking = Parking(api)
+    parking.park(GAME)
+    api.active = GAME
+    parking.leave(GAME)
+    assert not api.minimized and api.at == HOME
 
 
 def test_errors_of_windows_stop_nothing():

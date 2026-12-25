@@ -13,6 +13,7 @@ _SM_XVIRTUALSCREEN, _SM_YVIRTUALSCREEN, _SM_CXVIRTUALSCREEN, _SM_CYVIRTUALSCREEN
 _SPI_GETWORKAREA = 0x30
 _SW_SHOWNOACTIVATE, _SW_SHOWMINNOACTIVE = 4, 7
 _SWP_NOSIZE, _SWP_NOZORDER, _SWP_NOACTIVATE = 0x1, 0x4, 0x10
+_HWND_BOTTOM = 1
 
 
 class _Placement(ctypes.Structure):
@@ -69,7 +70,9 @@ class Win32Place:
 
     def normal_rect(self, hwnd: int) -> Region:
         """Where a minimized window was before."""
-        return _region(self._placement(hwnd).rcNormalPosition)
+        rect, area = _region(self._placement(hwnd).rcNormalPosition), self.work_area()
+        # A placement counts from the work area, everything else from the screen.
+        return Region(rect.x + area.x, rect.y + area.y, rect.w, rect.h)
 
     def _placement(self, hwnd: int) -> _Placement:
         placement = _Placement(length=ctypes.sizeof(_Placement))
@@ -78,21 +81,28 @@ class Win32Place:
         return placement
 
     def restore_at(self, hwnd: int, corner: Point) -> None:
-        """Bring a minimized window back with its top left at ``corner``, in one step."""
-        placement = self._placement(hwnd)
-        old = placement.rcNormalPosition
+        """Bring a minimized window back with its top left at ``corner``."""
+        self._place(hwnd, corner, _SW_SHOWNOACTIVATE)
+
+    def minimize_at(self, hwnd: int, corner: Point) -> None:
+        """Minimize the window; it opens with its top left at ``corner``."""
+        self._place(hwnd, corner, _SW_SHOWMINNOACTIVE)
+
+    def _place(self, hwnd: int, corner: Point, show: int) -> None:
+        placement, area = self._placement(hwnd), self.work_area()
+        old, x, y = placement.rcNormalPosition, corner.x - area.x, corner.y - area.y
         placement.rcNormalPosition = wintypes.RECT(
-            corner.x, corner.y, corner.x + old.right - old.left, corner.y + old.bottom - old.top
+            x, y, x + old.right - old.left, y + old.bottom - old.top
         )
         placement.flags = 0  # not back to maximized
-        placement.showCmd = _SW_SHOWNOACTIVATE
+        placement.showCmd = show
         if not self._user32.SetWindowPlacement(hwnd, ctypes.byref(placement)):
             raise WindowError(f"SetWindowPlacement failed (error {ctypes.get_last_error()})")
 
-    def move(self, hwnd: int, corner: Point) -> None:
-        flags = _SWP_NOSIZE | _SWP_NOZORDER | _SWP_NOACTIVATE
-        if not self._user32.SetWindowPos(hwnd, None, corner.x, corner.y, 0, 0, flags):
+    def move(self, hwnd: int, corner: Point, *, behind: bool = False) -> None:
+        """``behind``: below every other window, so that Windows does not make it the
+        active one when the user closes another."""
+        flags = _SWP_NOSIZE | _SWP_NOACTIVATE | (0 if behind else _SWP_NOZORDER)
+        after = _HWND_BOTTOM if behind else None
+        if not self._user32.SetWindowPos(hwnd, after, corner.x, corner.y, 0, 0, flags):
             raise WindowError(f"SetWindowPos failed (error {ctypes.get_last_error()})")
-
-    def minimize(self, hwnd: int) -> None:
-        self._user32.ShowWindow(hwnd, _SW_SHOWMINNOACTIVE)

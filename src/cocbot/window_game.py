@@ -14,6 +14,7 @@ from pathlib import Path
 
 from cocbot.config import Config, GameConfig
 from cocbot.errors import GameError, GameLaunchTimeout, WindowMinimized
+from cocbot.lock import is_held
 from cocbot.proc import Runner, run_command
 from cocbot.session_lock import LockState
 from cocbot.win32 import Win32Api, WindowApi
@@ -213,6 +214,19 @@ class WindowSession:
         )
 
 
+def _leave(window: GameWindow, locks: Path) -> None:
+    """At the end of a command: a window it has parked is minimized again, unless another
+    cocbot still plays in it."""
+    if not is_held(locks):
+        window.leave()
+
+
+def minimize_lost_window(config: Config) -> None:
+    """After a run was ended by force: it had no chance to bring its window back."""
+    window = GameWindow(Win32Api(), config.window, parking=Parking(Win32Place()))
+    window.leave(lost=True)
+
+
 def build_window_session(
     config: Config,
     runner: Runner = run_command,
@@ -223,7 +237,7 @@ def build_window_session(
 ) -> WindowSession:
     if api is None:
         window = GameWindow(Win32Api(), config.window, sleep=sleep, parking=Parking(Win32Place()))
-        atexit.register(window.leave)
+        atexit.register(_leave, window, config.logging.dir)
     else:
         window = GameWindow(api, config.window, sleep=sleep)
     game = WindowGame(

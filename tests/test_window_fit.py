@@ -4,12 +4,13 @@ from itertools import product
 
 import numpy as np
 import pytest
+from fakes import FakeWindow, FakeWindowApi
 
-from cocbot.errors import WrongResolutionError
+from cocbot.errors import WindowResizing, WrongResolutionError
+from cocbot.events import is_fatal
 from cocbot.geometry import Point, Size
 from cocbot.window import GameWindow, WindowDevice
 from cocbot.window_fit import Fit, clients_to_try, same_shape, shape_name
-from tests.fakes import FakeWindow, FakeWindowApi
 
 SIZE = Size(1200, 750)
 HWND = FakeWindow().hwnd
@@ -130,3 +131,61 @@ def test_a_window_the_user_makes_larger_while_the_bot_runs_is_kept(window_config
     window.prepare()
     assert api.count("resize_client") == 0
     assert (window.fit.client, window.fit.surface) == (Size(1700, 1100), Size(1629, 1018))
+
+
+def test_a_window_that_is_large_at_the_start_gets_the_exact_size(window_config, clock):
+    api, device = rig(window_config, clock, Size(1500, 938))
+    api.windows[0].client = api.windows[0].surface = Size(1500, 938)
+    device.screenshot()
+    assert api.windows[0].client == SIZE
+
+
+def test_a_little_larger_than_the_picture_is_cut_off(window_config, clock):
+    """Pulled by 40 pixels: the next step of the picture is 60 away, the rest is black."""
+    api, device = rig(window_config, clock, Size(1500, 938))
+    device.screenshot()
+    api.windows[0].client, api.windows[0].surface = Size(1240, 775), SIZE
+    assert device.screenshot().shape == (750, 1200, 3)
+
+
+def held_by_the_user(api: FakeWindowApi) -> None:
+    pulls = iter(range(1, 1000))
+
+    def pull(_hwnd: int) -> Size:
+        return Size(1100 - next(pulls), 700)
+
+    api.client_size = pull
+
+
+def test_a_window_that_is_being_pulled_smaller_does_not_end_the_run(window_config, clock):
+    api, device = rig(window_config, clock, Size(1500, 938))
+    device.screenshot()
+    held_by_the_user(api)
+    with pytest.raises(WindowResizing) as error:
+        device.tap(Point(5, 5))
+    assert not is_fatal(error.value) and error.value.transient
+
+
+def test_a_size_that_changes_during_the_picture_is_looked_at_again(window_config, clock):
+    api, _ = rig(window_config, clock, Size(1500, 938))
+    window = GameWindow(api, window_config.window, sleep=clock.sleep)
+    device = WindowDevice(window, screenshot_retries=1, retry_backoff_s=0, sleep=clock.sleep)
+    device.screenshot()
+    capture = api.capture_client
+
+    def pulled(hwnd):
+        api.capture_client = capture
+        api.windows[0].client = api.windows[0].surface = Size(1350, 844)
+        return capture(hwnd)
+
+    api.capture_client = pulled
+    assert device.screenshot().shape == (750, 1200, 3)
+
+
+def test_the_next_command_keeps_the_size_of_a_small_screen(window_config, clock):
+    api, device = rig(window_config, clock, Size(1150, 719))
+    device.screenshot()
+    before = api.count("resize_client")
+    window = GameWindow(api, window_config.window, sleep=clock.sleep)
+    window.prepare()
+    assert api.count("resize_client") == before

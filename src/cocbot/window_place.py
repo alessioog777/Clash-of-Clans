@@ -33,9 +33,9 @@ class PlaceApi(Protocol):
 
     def restore_at(self, hwnd: int, corner: Point) -> None: ...
 
-    def move(self, hwnd: int, corner: Point) -> None: ...
+    def minimize_at(self, hwnd: int, corner: Point) -> None: ...
 
-    def minimize(self, hwnd: int) -> None: ...
+    def move(self, hwnd: int, corner: Point, *, behind: bool = False) -> None: ...
 
 
 def _overlap(a: Region, b: Region) -> bool:
@@ -58,7 +58,7 @@ class Parking:
             corner = Point(desktop.x - before.w - GAP, max(before.y, desktop.y))
             self._api.restore_at(hwnd, corner)
             # Windows puts a restored window back onto the desktop (25.12.); a moved one stays.
-            self._api.move(hwnd, corner)
+            self._api.move(hwnd, corner, behind=True)
         except BotError as exc:
             log.warning(format_event("window_park_failed", error=error_text(exc)))
             return False
@@ -72,29 +72,36 @@ class Parking:
         try:
             hidden = self._hwnd == hwnd or not _overlap(self._api.rect(hwnd), self._api.desktop())
             if hidden and self._api.is_active(hwnd):
-                self._bring_back(hwnd)
+                self.bring_back(hwnd)
                 log.info(format_event("window_shown"))
             elif hidden:
                 self._hwnd = hwnd
         except BotError as exc:
             log.warning(format_event("window_place_failed", error=error_text(exc)))
 
-    def _bring_back(self, hwnd: int) -> None:
-        rect = self._api.rect(hwnd)
-        if not _overlap(rect, self._api.desktop()):  # else the user has moved it already
-            area = self._api.work_area()
-            middle = Point(
-                area.x + max((area.w - rect.w) // 2, 0), area.y + max((area.h - rect.h) // 2, 0)
-            )
-            self._api.move(hwnd, self._home or middle)
+    def _place(self, hwnd: int) -> Point:
+        """Where the user had the window; the middle of the screen when that is not known."""
+        if self._home is not None:
+            return self._home
+        area, rect = self._api.work_area(), self._api.normal_rect(hwnd)
+        return Point(
+            area.x + max((area.w - rect.w) // 2, 0), area.y + max((area.h - rect.h) // 2, 0)
+        )
+
+    def bring_back(self, hwnd: int) -> None:
+        """Move a parked window to where the user had it."""
+        if hwnd != self._hwnd and _overlap(self._api.rect(hwnd), self._api.desktop()):
+            return
+        if not _overlap(self._api.rect(hwnd), self._api.desktop()):  # else the user moved it
+            self._api.move(hwnd, self._place(hwnd))
         self._hwnd = None
 
     def leave(self, hwnd: int | None) -> None:
         """The bot ends: the window is minimized as before, and opens where it was."""
-        if self._hwnd is None or hwnd != self._hwnd:
+        if hwnd is None or hwnd != self._hwnd:
             return
-        try:
-            self._bring_back(hwnd)
-            self._api.minimize(hwnd)
-        except BotError as exc:
-            log.warning(format_event("window_place_failed", error=error_text(exc)))
+        if self._api.is_active(hwnd):
+            self.bring_back(hwnd)  # the user has just opened it
+        else:
+            self._api.minimize_at(hwnd, self._place(hwnd))
+            self._hwnd = None

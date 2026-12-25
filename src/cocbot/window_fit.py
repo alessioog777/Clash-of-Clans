@@ -22,6 +22,8 @@ from cocbot.geometry import Frame, Point, Size
 ASPECT_SLACK = 0.01
 # The client widths that are tried, as parts of the reference width: a step is 5 % of the
 # maximized window, which is less than 9 % of the reference width up to a 4K screen.
+# With a larger picture than this the numbers are no longer known to be read (25.12.).
+MAX_SCALE = 1.4
 _GROW = tuple(1 + 0.02 * n for n in range(1, 16))
 _SHRINK = tuple(1 - 0.03 * n for n in range(1, 8))
 
@@ -36,6 +38,13 @@ def clients_to_try(size: Size) -> Iterator[Size]:
     """Client sizes, the best first: a larger picture loses nothing when it is scaled."""
     for part in (*_GROW, *_SHRINK):
         yield Size(round(size.width * part), round(size.height * part))
+
+
+def usable(client: Size, surface: Size, size: Size) -> bool:
+    """Whether the window can stay as it is."""
+    inside = surface.width <= client.width and surface.height <= client.height
+    scale = surface.width / size.width
+    return inside and 1 <= scale <= MAX_SCALE and same_shape(surface, size)
 
 
 def shape_name(surface: Size) -> str:
@@ -60,9 +69,11 @@ class Fit:
 
     def frame(self, picture: Frame) -> Frame:
         """The client area ``picture`` as a frame of the reference size."""
-        if self.exact:
+        if self.exact and self.client == self.size:
             return picture
         game = picture[: self.surface.height, : self.surface.width]
+        if self.exact:
+            return game  # the client area may still be larger than the picture
         # The sharpest way: with INTER_AREA the gold of 25.12. was not read at 4 of 5 sizes.
         return cv2.resize(game, (self.size.width, self.size.height), interpolation=cv2.INTER_CUBIC)
 

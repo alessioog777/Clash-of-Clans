@@ -22,12 +22,13 @@ from cocbot.errors import (
     WindowError,
     WindowMinimized,
     WindowNotFound,
+    WindowResizing,
     WrongResolutionError,
 )
-from cocbot.events import format_event
+from cocbot.events import error_text, format_event
 from cocbot.geometry import Frame, Point, Size, require_point
 from cocbot.win32 import WHEEL_DELTA, WindowApi
-from cocbot.window_fit import Fit, clients_to_try, same_shape, shape_name
+from cocbot.window_fit import Fit, clients_to_try, same_shape, shape_name, usable
 from cocbot.window_place import Parking
 
 log = logging.getLogger(__name__)
@@ -75,6 +76,7 @@ class GameWindow:
         self._stuck_minimized = False
         # The size the window has, and how its picture becomes a frame.
         self.fit = Fit(self.size, self.size, self.size)
+        self._fitted: int | None = None  # the window that ``fit`` belongs to
 
     @property
     def api(self) -> WindowApi:
@@ -157,6 +159,7 @@ class GameWindow:
             raise WindowError("the game window stays maximized")
         if (api.client_size(hwnd), self._surface(hwnd)) != (self.fit.client, self.fit.surface):
             self.fit = self._find_fit(hwnd)
+        self._fitted = hwnd
         return hwnd
 
     def _surface(self, hwnd: int) -> Size:
@@ -170,22 +173,29 @@ class GameWindow:
             log.info("resizing the client area of the game window to %s", size)
             self._api.resize_client(hwnd, size)
             self._sleep(self._cfg.settle_s)
-        return self._api.client_size(hwnd) == size
+        client = self._api.client_size(hwnd)
+        if client != size:
+            self._sleep(self._cfg.settle_s)
+            if self._api.client_size(hwnd) != client:
+                raise WindowResizing("the game window is being resized by hand")
+        return client == size
 
     def _find_fit(self, hwnd: int) -> Fit:
         """Give the window the reference size, or the next one Google Play Games offers."""
         client, surface = self._api.client_size(hwnd), self._surface(hwnd)
-        large = client.width >= surface.width >= self.size.width
-        if large and same_shape(surface, self.size):
-            # An earlier command chose it, or the user has made the window larger.
-            return Fit(self.size, client, surface)
-        if not self._resize(hwnd, self.size):
-            actual = self._api.client_size(hwnd)
-            raise WrongResolutionError(self.size, actual, "client area of the game window")
+        if usable(client, surface, self.size):
+            # The best size, or one an earlier command chose, or the user has pulled the
+            # window larger while the bot runs.
+            chosen = client in clients_to_try(self.size) or self._fitted == hwnd
+            if chosen or surface == self.size:
+                return Fit(self.size, client, surface)
+        elif client in clients_to_try(self.size) and same_shape(surface, self.size):
+            return Fit(self.size, client, surface)  # a small screen has no larger step
+        reached = self._resize(hwnd, self.size)
         surface = self._surface(hwnd)
-        if surface == self.size:
+        if reached and surface == self.size:
             return Fit(self.size, self.size, surface)
-        if not same_shape(surface, self.size):
+        if reached and not same_shape(surface, self.size):
             raise WrongResolutionError(
                 self.size,
                 surface,
@@ -195,19 +205,33 @@ class GameWindow:
         for client in clients_to_try(self.size):
             if not self._resize(hwnd, client):
                 continue  # larger than the screen allows
+            reached = True
             surface = self._surface(hwnd)
             larger = surface.width >= self.size.width
             if same_shape(surface, self.size) and (larger or client.width < self.size.width):
                 log.info(format_event("window_scaled", client=client, surface=surface))
                 return Fit(self.size, client, surface)
+        if not reached:
+            actual = self._api.client_size(hwnd)
+            raise WrongResolutionError(self.size, actual, "client area of the game window")
         raise WrongResolutionError(self.size, surface, "game surface: no size of it fits")
 
-    def leave(self) -> None:
-        """The bot ends: a window it has parked is minimized again."""
-        if self._parking is not None:
-            self._parking.leave(self.find())
+    def leave(self, *, lost: bool = False) -> None:
+        """The bot ends: a window it has parked is minimized again. ``lost``: also one that
+        another run has left beside the desktop."""
+        if self._parking is None:
+            return
+        try:
+            hwnd = self.find()
+            if lost and hwnd is not None and not self._api.is_minimized(hwnd):
+                self._parking.look(hwnd)
+            self._parking.leave(hwnd)
+        except BotError as exc:
+            log.warning(format_event("window_place_failed", error=error_text(exc)))
 
     def close(self, hwnd: int) -> None:
+        if self._parking is not None:
+            self._parking.bring_back(hwnd)  # Google Play Games may remember the place
         self._api.close(hwnd)
 
     def require_unlocked(self) -> None:
@@ -255,7 +279,7 @@ class WindowDevice:
         client = self._window.fit.client
         if frame.shape != (client.height, client.width, 3):
             actual = "x".join(str(n) for n in frame.shape[1::-1]) if frame.ndim >= 2 else "?"
-            raise WrongResolutionError(client, actual, "frame size")
+            raise WindowResizing(f"frame size {actual} instead of {client}")
         frame = self._window.fit.frame(frame)
         if int(frame.max()) == 0:
             raise ScreenshotError("blank frame (all pixels are black)")

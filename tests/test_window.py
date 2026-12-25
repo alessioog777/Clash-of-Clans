@@ -20,6 +20,7 @@ from cocbot.errors import (
     WindowError,
     WindowMinimized,
     WindowNotFound,
+    WindowResizing,
     WrongResolutionError,
 )
 from cocbot.geometry import Point, Size
@@ -163,7 +164,6 @@ def test_prepare_fails_when_the_size_does_not_stick(window_config, clock):
     api.resize_ignored = True
     with pytest.raises(WrongResolutionError, match="client area") as info:
         window.prepare()
-    assert api.count("resize_client") == 2
     assert info.value.actual == Size(1000, 625)
 
 
@@ -226,13 +226,13 @@ def test_screenshot_raises_after_the_last_blank_frame(window_config, clock):
     assert clock.sleeps == [0.5, 0.5]
 
 
-def test_screenshot_does_not_retry_a_wrong_frame_shape(window_config, clock):
+def test_screenshot_looks_again_when_the_frame_has_another_size(window_config, clock):
+    """The window was resized between the look at its size and the picture."""
     api, _, device = build(window_config, clock, FakeWindow())
     api.frames = [make_frame(Size(1000, 625), seed=3)]
-    with pytest.raises(WrongResolutionError, match="frame size") as info:
+    with pytest.raises(WindowResizing, match="frame size 1000x625 instead of 1200x750"):
         device.screenshot()
-    assert info.value.actual == "1000x625"
-    assert api.count("capture_client") == 1
+    assert api.count("capture_client") == 3
 
 
 def test_screenshot_does_not_retry_a_non_transient_error(window_config, clock):
