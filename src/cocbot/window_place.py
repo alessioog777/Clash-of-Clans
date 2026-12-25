@@ -96,6 +96,12 @@ class Parking:
             self._api.move(hwnd, self._place(hwnd))
         self._hwnd = None
 
+    def repair_minimized(self, hwnd: int) -> None:
+        """A minimized window must not open beside the desktop."""
+        if not _overlap(self._api.normal_rect(hwnd), self._api.desktop()):
+            self._api.minimize_at(hwnd, self._place(hwnd))
+        self._hwnd = None
+
     def leave(self, hwnd: int | None) -> None:
         """The bot ends: the window is minimized as before, and opens where it was."""
         if hwnd is None or hwnd != self._hwnd:

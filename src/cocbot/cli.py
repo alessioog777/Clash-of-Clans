@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from cocbot import __version__
+from cocbot.app_run import cmd_app
 from cocbot.apprentice_cli import add_parsers as add_apprentice_parsers
 from cocbot.apprentice_cli import cmd_apprentice
 from cocbot.army_cli import add_parser as add_army_parser
@@ -298,7 +299,8 @@ def _dispatch(
         with locked("starting another run"):
             return _cmd_run(args, config, session_factory, sleep, clock)
     if command == "panel":
-        return cmd_panel(args, config, runner)
+        show = cmd_panel if args.terminal or args.plain else cmd_app
+        return show(args, config, runner)
     if command == "resources":
         return _cmd_resources(args, config, session_factory)
     if command == "bubbles":

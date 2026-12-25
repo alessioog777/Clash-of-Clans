@@ -36,7 +36,7 @@ _ENTER = ("\r", "\n")
 
 # The lines about safety are short: they have to fit into the narrowest window.
 NOT_BUILT = "Greift nicht an: noch nicht eingebaut."
-_PHASES = {
+PHASES = {
     ListPhase.PREPARATION: "Vorbereitungstag",
     ListPhase.BATTLE: "Kampftag",
     ListPhase.ENDED: "Krieg beendet",
@@ -160,6 +160,15 @@ class WarPage:
     def asking(self) -> int | None:
         """The number the open question is about."""
         return self._asked
+
+    @property
+    def busy(self) -> str:
+        """What goes on while nothing can be chosen."""
+        return self._busy
+
+    @property
+    def message(self) -> str:
+        return self._message
 
     def wait(self, text: str) -> None:
         """A job goes on: show ``text``; nothing can be chosen until ``show``."""
@@ -343,7 +352,7 @@ class WarPage:
         old = age >= OLD_S
         lines.append(
             Line(
-                f"Phase: {_PHASES[war.phase]}   Aufgeboten: {_PART[war.spectator]}",
+                f"Phase: {PHASES[war.phase]}   Aufgeboten: {_PART[war.spectator]}",
                 Style.PLAIN,
             )
         )
@@ -402,7 +411,7 @@ class WarPage:
         result = None if self.war_list is None else self.war_list.result
         if result is None:
             return "", ""
-        return _result_text(result)
+        return result_text(result)
 
     def _question(self, number: int, hits: dict[int, tuple[Spot, ...]], row: int) -> list[Line]:
         assert self.war_list is not None
@@ -424,7 +433,7 @@ class WarPage:
         ]
 
 
-def _result_text(result: TargetResult) -> tuple[str, str]:
+def result_text(result: TargetResult) -> tuple[str, str]:
     """The end of the last target job, on two lines."""
     what, then = _RESULTS[result.code]
     if result.number is None:  # a pick that was refused before it was read

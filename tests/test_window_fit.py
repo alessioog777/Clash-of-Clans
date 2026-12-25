@@ -182,6 +182,34 @@ def test_a_size_that_changes_during_the_picture_is_looked_at_again(window_config
     assert device.screenshot().shape == (750, 1200, 3)
 
 
+def test_a_window_minimized_while_it_is_resized_does_not_end_the_run(window_config, clock):
+    api, device = rig(window_config, clock, Size(1500, 938))
+    device.screenshot()
+    api.windows[0].client = api.windows[0].surface = Size(1100, 688)
+
+    def minimized(_hwnd, _size):
+        api.windows[0].minimized, api.windows[0].client = True, Size(0, 0)
+
+    api.resize_client = minimized
+    with pytest.raises(WindowResizing, match="minimized"):
+        device.tap(Point(5, 5))
+
+
+def test_a_search_that_was_stopped_is_done_again(window_config, clock):
+    """1224x765 with a picture of 1155 is a step on the way, not the size of a small screen."""
+    api, device = rig(window_config, clock, Size(1500, 938))
+    api.windows[0].client, api.windows[0].surface = Size(1224, 765), Size(1155, 722)
+    device.screenshot()
+    assert api.windows[0].surface.width >= SIZE.width
+
+
+def test_a_second_command_leaves_the_size_to_the_bot_that_plays(window_config, clock):
+    api, _ = rig(window_config, clock, Size(1500, 938))
+    api.windows[0].client = api.windows[0].surface = Size(1500, 938)
+    GameWindow(api, window_config.window, sleep=clock.sleep, shared=lambda: True).prepare()
+    assert api.count("resize_client") == 0
+
+
 def test_the_next_command_keeps_the_size_of_a_small_screen(window_config, clock):
     api, device = rig(window_config, clock, Size(1150, 719))
     device.screenshot()

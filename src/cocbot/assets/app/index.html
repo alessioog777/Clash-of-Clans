@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Cocbot</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="views.css">
+<script src="app.js" type="module"></script>
+</head>
+<body>
+
+<svg class="defs" aria-hidden="true">
+  <symbol id="i-care" viewBox="0 0 48 48">
+    <path d="M7 24 24 9l17 15" class="line"/>
+    <path d="M12 22v17h24V22L24 11.5z" class="fill"/>
+    <path d="M20 39V29a4 4 0 0 1 8 0v10z" class="cut"/>
+    <path d="M33 9h4v8l-4-3.5z" class="fill"/>
+  </symbol>
+  <symbol id="i-farm" viewBox="0 0 48 48">
+    <path d="m9 8 2 8 19 19 5-5L16 11z" class="fill"/>
+    <path d="m39 8-2 8-19 19-5-5 19-19z" class="fill"/>
+    <path d="m27 38 11-11M21 38 10 27M35 35l5 5M13 35l-5 5" class="line"/>
+  </symbol>
+  <symbol id="i-war" viewBox="0 0 48 48">
+    <path d="m24 6 15 5v12c0 9-6 15-15 19C15 38 9 32 9 23V11z" class="fill"/>
+    <path d="m24 14 2.6 5.4 5.9.8-4.3 4.1 1.1 5.9-5.3-2.9-5.3 2.9 1.1-5.9-4.3-4.1 5.9-.8z" class="cut"/>
+  </symbol>
+  <symbol id="i-night" viewBox="0 0 48 48">
+    <path d="M31 6a14 14 0 1 0 9 20.5A12 12 0 0 1 31 6z" class="fill"/>
+    <path d="M6 40c3-3 6-3 9 0s6 3 9 0 6-3 9 0 6 3 9 0" class="line"/>
+    <path d="m13 8 1.2 2.8L17 12l-2.8 1.2L13 16l-1.2-2.8L9 12l2.8-1.2z" class="fill"/>
+  </symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z" class="fill"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z" class="fill"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2.5" class="fill"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5 8 12l6.5 7" class="line"/></symbol>
+  <symbol id="i-reload" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1M19 3.5V8h-4.5" class="line"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.5 22 20.5H2z" class="fill"/><path d="M11 9.5h2l-.4 5.5h-1.2zM11 16.3h2v2h-2z" class="cut"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2.5 2.9 6.1 6.7.9-4.9 4.7 1.2 6.7L12 17.7l-5.9 3.2 1.2-6.7L2.4 9.5l6.7-.9z" class="fill"/></symbol>
+  <symbol id="i-gold" viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="9" ry="4.5" class="cut"/><ellipse cx="12" cy="14.5" rx="9" ry="4.5" class="fill"/><ellipse cx="12" cy="9.5" rx="9" ry="4.5" class="cut"/><ellipse cx="12" cy="8" rx="9" ry="4.5" class="fill"/></symbol>
+  <symbol id="i-elixir" viewBox="0 0 24 24"><path d="M12 2.5c3.6 5 6.5 8.3 6.5 12a6.5 6.5 0 0 1-13 0c0-3.7 2.9-7 6.5-12z" class="fill"/><path d="M8.8 14.5a3.3 3.3 0 0 0 2.7 3.2" class="shine"/></symbol>
+  <symbol id="i-gem" viewBox="0 0 24 24"><path d="M7.5 3.5h9L21.5 9 12 21 2.5 9z" class="fill"/><path d="M8 9h8M12 9v7" class="shine"/></symbol>
+  <symbol id="i-builder" viewBox="0 0 24 24"><g transform="rotate(38 12 12)"><path d="M10.6 10h2.8v11a1.4 1.4 0 0 1-2.8 0zM5.5 2.5H16l3.5 3.2V9h-14A1.5 1.5 0 0 1 4 7.5V4a1.5 1.5 0 0 1 1.5-1.5z" class="fill"/></g></symbol>
+  <symbol id="i-n-attack" viewBox="0 0 24 24"><g transform="rotate(45 12 12)"><path d="M10 1.8 12 0l2 1.8V15h-4zM6.5 15.5h11v2.3h-11zM10.9 18h2.2v5a1.1 1.1 0 0 1-2.2 0z" class="fill"/></g></symbol>
+  <symbol id="i-n-build" viewBox="0 0 24 24"><g transform="rotate(38 12 12)"><path d="M10.6 10h2.8v11a1.4 1.4 0 0 1-2.8 0zM5.5 2.5H16l3.5 3.2V9h-14A1.5 1.5 0 0 1 4 7.5V4a1.5 1.5 0 0 1 1.5-1.5z" class="fill"/></g></symbol>
+  <symbol id="i-n-research" viewBox="0 0 24 24"><path d="M9.5 3h5M10.5 3v6L5 18.5A1.7 1.7 0 0 0 6.5 21h11a1.7 1.7 0 0 0 1.5-2.5L13.5 9V3" class="line"/><path d="M8.5 15h7l2.3 4H6.2z" class="fill"/></symbol>
+  <symbol id="i-n-night" viewBox="0 0 24 24"><path d="M15 3a9.5 9.5 0 1 0 6 13.5A8 8 0 0 1 15 3z" class="fill"/></symbol>
+  <symbol id="i-n-warn" viewBox="0 0 24 24"><path d="M12 3.5 22 20.5H2z" class="fill"/><path d="M11 9.5h2l-.4 5.5h-1.2zM11 16.3h2v2h-2z" class="cut"/></symbol>
+  <symbol id="i-n-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" class="fill"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5M6.5 10v9h11v-9" class="line"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20h16" class="line"/><path d="M5.5 11h3v6.5h-3zM10.5 5h3v12.5h-3zM15.5 8.5h3v9h-3z" class="fill"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" class="line"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><path d="M12 3.2a8.8 8.8 0 1 1 0 17.6 8.8 8.8 0 0 1 0-17.6zM12 11.2V16M12 7.8h.01" class="line"/></symbol>
+  <symbol id="i-small" viewBox="0 0 24 24"><path d="M10 4v6H4M14 20v-6h6M10 10 4.5 4.5M14 14l5.5 5.5" class="line"/></symbol>
+  <symbol id="i-big" viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-6 6M4 20l6-6" class="line"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" class="fill"/><path d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.7a7.5 7.5 0 0 1 0 10.6" class="line"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" class="fill"/><path d="m16 9.5 5 5M21 9.5l-5 5" class="line"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><path d="M8.8 9a3.2 3.2 0 1 1 4.7 2.8c-1 .6-1.5 1.2-1.5 2.4M12 17.8h.01" class="line"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" class="line"/></symbol>
+</svg>
+
+<nav class="rail" id="rail" aria-label="Pages">
+  <img class="logo" src="icon.svg" alt="" width="40" height="40">
+  <button type="button" class="tab" data-tab="overview"><svg><use href="#i-home"/></svg><span>Overview</span></button>
+  <button type="button" class="tab" data-tab="stats"><svg><use href="#i-chart"/></svg><span>Stats</span></button>
+  <button type="button" class="tab" data-tab="activity"><svg><use href="#i-list"/></svg><span>Activity</span></button>
+  <button type="button" class="tab" data-tab="about"><svg><use href="#i-info"/></svg><span>About</span><i class="dot-new" id="update-mark" hidden></i></button>
+  <span class="gap"></span>
+  <button type="button" class="tool" id="tool-sound" title="Sound (M)"><svg><use href="#i-mute"/></svg><span class="unseen">Sound when the bot needs you</span></button>
+  <button type="button" class="tool" id="tool-compact" title="Compact view (C)"><svg><use href="#i-small"/></svg><span class="unseen">Compact view</span></button>
+  <button type="button" class="tool" id="tool-help" title="Keyboard shortcuts (?)"><svg><use href="#i-help"/></svg><span class="unseen">Keyboard shortcuts</span></button>
+</nav>
+
+<div class="stage">
+<div id="home">
+  <header class="hero" id="hero">
+    <div class="hero-text">
+      <p class="chip"><span class="dot"></span><span id="chip-text"></span></p>
+      <h1 id="title">One moment</h1>
+      <p class="sub" id="sub" role="status"></p>
+      <span class="bar" id="working" hidden></span>
+      <p class="pending" id="pending" hidden></p>
+    </div>
+    <div class="controls">
+      <button type="button" class="big primary" id="go-on" hidden><svg><use href="#i-play"/></svg><span></span></button>
+      <button type="button" class="big" id="toggle" hidden><svg><use href="#i-pause"/></svg><span></span></button>
+      <button type="button" class="big" id="stop" hidden><svg><use href="#i-stop"/></svg><span></span></button>
+      <button type="button" class="round" id="expand" title="Full view (C)" aria-label="Full view" hidden><svg><use href="#i-big"/></svg></button>
+    </div>
+  </header>
+
+  <section class="banner" id="banner" role="alert" hidden>
+    <svg><use href="#i-warn"/></svg>
+    <div><strong id="banner-title"></strong><p id="banner-text"></p></div>
+    <button type="button" class="danger" id="hard-stop" hidden>End it now</button>
+  </section>
+
+  <main class="view" data-view="overview">
+    <section class="cards" id="cards" aria-label="What the bot should do"></section>
+    <section class="facts">
+      <article class="panel stores">
+        <header><h2>Storages</h2><span class="gems" id="gems-line" title="Gems" hidden><svg><use href="#i-gem"/></svg><b id="gems"></b><span class="unseen">gems</span></span><span class="when" id="stores-at"></span></header>
+        <div id="stores"></div>
+        <div class="builders" id="builders-line" hidden><svg><use href="#i-builder"/></svg><span id="builders"></span><span class="huts" id="huts"></span><span class="when" id="builders-at"></span></div>
+      </article>
+      <article class="panel today">
+        <header><h2>Today</h2><button type="button" class="link" data-tab="stats">All stats</button></header>
+        <div class="figures" id="today"></div>
+        <div class="loot"><table id="loot-table">
+          <thead><tr><th scope="col">Loot</th><th scope="col">Today</th><th scope="col">This run</th></tr></thead>
+          <tbody id="loot"></tbody>
+        </table></div>
+      </article>
+      <article class="panel latest">
+        <header><h2>Latest</h2><button type="button" class="link" data-tab="activity">See all</button></header>
+        <ol class="lines" id="latest"></ol>
+      </article>
+    </section>
+  </main>
+
+  <main class="view" data-view="stats" hidden>
+    <div class="toolbar">
+      <div class="switch" id="range" role="group" aria-label="Time">
+        <button type="button" data-value="today">Today</button><button type="button" data-value="week">Last 7 days</button>
+      </div>
+      <p class="when" id="stats-note"></p>
+    </div>
+    <section class="tiles" id="tiles" aria-label="Attacks"></section>
+    <section class="deep">
+      <article class="panel plot" id="plot">
+        <header><h2 id="plot-title"></h2><div class="switch small" id="metric" role="group" aria-label="What the chart shows"></div></header>
+        <div class="chart" id="chart"></div>
+      </article>
+      <article class="panel battles">
+        <header><h2>Last battles</h2></header>
+        <ol class="fights" id="battles" tabindex="0" aria-label="Last battles"></ol>
+      </article>
+    </section>
+  </main>
+
+  <main class="view" data-view="activity" hidden>
+    <div class="toolbar"><div class="switch" id="filter" role="group" aria-label="Show"></div></div>
+    <article class="panel whole"><ol class="lines" id="activity" tabindex="0" aria-label="Activity"></ol></article>
+  </main>
+
+  <main class="view" data-view="about" hidden>
+    <section class="about">
+      <article class="panel release-card">
+        <img src="icon.svg" alt="" width="72" height="72">
+        <div>
+          <h2>Cocbot <span id="version"></span></h2>
+          <p class="release" id="release"><svg><use href="#i-check"/></svg><span></span></p>
+          <p class="when" id="release-more"></p>
+        </div>
+        <p class="hall" id="hall" hidden></p>
+      </article>
+      <article class="panel">
+        <header><h2>Preferences</h2></header>
+        <button type="button" class="option" id="option-sound" role="switch"><span><b>Sound</b>Plays a short sound when the bot needs you.</span><i></i></button>
+        <button type="button" class="option" id="option-compact" role="switch"><span><b>Compact view</b>Only the most important things, for a small window.</span><i></i></button>
+      </article>
+      <article class="panel">
+        <header><h2>Good to know</h2></header>
+        <ul class="tips">
+          <li>The bot works on its own. Close this window and open it again whenever you like.</li>
+          <li>You can move, resize or minimize the game window while the bot plays.</li>
+          <li>Press <kbd>?</kbd> to see all keyboard shortcuts.</li>
+        </ul>
+      </article>
+    </section>
+  </main>
+</div>
+
+<main id="war" hidden>
+  <div class="war-top">
+    <header class="war-head">
+      <button type="button" class="round" id="war-back" aria-label="Back"><svg><use href="#i-back"/></svg></button>
+      <div><h1>Clan War</h1><p id="war-facts"></p></div>
+      <div class="controls">
+        <button type="button" class="big" id="war-reload"><svg><use href="#i-reload"/></svg><span>Read again</span></button>
+        <button type="button" class="big primary" id="war-go-on" hidden><svg><use href="#i-play"/></svg><span>Let the bot carry on</span></button>
+      </div>
+    </header>
+    <p class="safety" id="war-safety"></p>
+    <section class="banner" id="war-banner" role="alert" hidden>
+      <svg><use href="#i-warn"/></svg>
+      <div><strong id="war-banner-title"></strong><p id="war-banner-text"></p></div>
+      <button type="button" class="danger" id="war-hard-stop" hidden>End it now</button>
+    </section>
+    <p class="note" id="war-note" role="status" hidden></p>
+    <div class="working" id="war-busy" role="status" hidden><span class="bar"></span><p id="war-busy-text"></p></div>
+  </div>
+  <div class="bases" id="bases"></div>
+</main>
+
+<footer><p id="footer"></p></footer>
+</div>
+
+<div class="cover" id="cover">
+  <div><span class="bar"></span><h1 id="cover-title">One moment</h1><p id="cover-text">Asking the bot what it is doing.</p></div>
+</div>
+
+<dialog id="dialog" aria-labelledby="ask-title">
+  <h2 id="ask-title"></h2>
+  <p id="ask-text"></p>
+  <div class="answers">
+    <button type="button" class="big" id="ask-no"></button>
+    <button type="button" class="big primary" id="ask-yes"></button>
+  </div>
+</dialog>
+
+<dialog id="help" aria-labelledby="help-title">
+  <h2 id="help-title">Keyboard shortcuts</h2>
+  <dl class="keys">
+    <div><dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></dt><dd>Village Care, Farming, Clan War, Builder Base</dd></div>
+    <div><dt><kbd>P</kbd></dt><dd>Pause or carry on</dd></div>
+    <div><dt><kbd>S</kbd></dt><dd>Stop the bot</dd></div>
+    <div><dt><kbd>O</kbd> <kbd>T</kbd> <kbd>L</kbd> <kbd>A</kbd></dt><dd>Overview, stats, activity log, about</dd></div>
+    <div><dt><kbd>C</kbd></dt><dd>Compact view on or off</dd></div>
+    <div><dt><kbd>M</kbd></dt><dd>Sound on or off</dd></div>
+    <div><dt><kbd>Esc</kbd></dt><dd>Close a question or leave Clan War</dd></div>
+    <div><dt><kbd>?</kbd></dt><dd>This list</dd></div>
+  </dl>
+  <div class="answers"><button type="button" class="big primary" id="help-close">Got it</button></div>
+</dialog>
+</body>
+</html>

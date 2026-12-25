@@ -18,6 +18,7 @@ class Attack:
     # None: the result screen was not read.
     stars: int | None = None
     loot: dict[str, int] = field(default_factory=dict)
+    percent: int | None = None
 
 
 @dataclass(frozen=True)
@@ -36,6 +37,10 @@ class News:
 
 class Status:
     """Feed it every log line once, oldest first."""
+
+    # The words for an event; the window has its own (``app_history``).
+    _activity = staticmethod(activity)
+    _waits = staticmethod(farm_wait)
 
     def __init__(self) -> None:
         self.activity: str | None = None
@@ -65,6 +70,9 @@ class Status:
         self._note_activity(event)
         self._note_village(event)
         self._note_attack(event)
+        self._note_news(event)
+
+    def _note_news(self, event: LogEvent) -> None:
         text = news(event)
         if text is not None:
             last = self.news[-1] if self.news else None
@@ -75,10 +83,10 @@ class Status:
 
     def _note_activity(self, event: LogEvent) -> None:
         if event.name == "farm_wait":
-            self._farm_wait = farm_wait(event) or self._farm_wait
+            self._farm_wait = self._waits(event) or self._farm_wait
         elif event.name == "farm_attack":
             self._farm_wait = None
-        text = activity(event)
+        text = self._activity(event)
         if text is None:
             return
         if event.name.endswith("_wait"):
@@ -105,7 +113,7 @@ class Status:
             self._result = None
         elif event.name == "attack_result":
             loot = {name: event.number(name) or 0 for name in RESOURCES}
-            self._result = Attack(event.at, event.number("stars"), loot)
+            self._result = Attack(event.at, event.number("stars"), loot, event.number("percent"))
         elif event.name == "attack_end" and event.fields.get("committed") == "True":
             self.attacks.append(self._result or Attack(event.at))
             self._result = None

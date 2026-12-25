@@ -62,6 +62,7 @@ class GameWindow:
         *,
         sleep: Callable[[float], None] = time.sleep,
         parking: Parking | None = None,
+        shared: Callable[[], bool] = lambda: False,
     ) -> None:
         self._api = api
         self._cfg = cfg
@@ -76,6 +77,7 @@ class GameWindow:
         self._stuck_minimized = False
         # The size the window has, and how its picture becomes a frame.
         self.fit = Fit(self.size, self.size, self.size)
+        self._shared = shared  # whether another cocbot plays in the window now
         self._fitted: int | None = None  # the window that ``fit`` belongs to
 
     @property
@@ -175,6 +177,8 @@ class GameWindow:
             self._sleep(self._cfg.settle_s)
         client = self._api.client_size(hwnd)
         if client != size:
+            if not self._is_normal(hwnd):  # it has no size now; the next look restores it
+                raise WindowResizing("the game window was minimized while it was resized")
             self._sleep(self._cfg.settle_s)
             if self._api.client_size(hwnd) != client:
                 raise WindowResizing("the game window is being resized by hand")
@@ -187,9 +191,13 @@ class GameWindow:
             # The best size, or one an earlier command chose, or the user has pulled the
             # window larger while the bot runs.
             chosen = client in clients_to_try(self.size) or self._fitted == hwnd
-            if chosen or surface == self.size:
+            if chosen or surface == self.size or self._shared():
                 return Fit(self.size, client, surface)
-        elif client in clients_to_try(self.size) and same_shape(surface, self.size):
+        elif (
+            client.width < self.size.width
+            and client in clients_to_try(self.size)
+            and same_shape(surface, self.size)
+        ):
             return Fit(self.size, client, surface)  # a small screen has no larger step
         reached = self._resize(hwnd, self.size)
         surface = self._surface(hwnd)
@@ -223,15 +231,26 @@ class GameWindow:
             return
         try:
             hwnd = self.find()
-            if lost and hwnd is not None and not self._api.is_minimized(hwnd):
+            if lost and hwnd is not None:
+                if self._api.is_minimized(hwnd):
+                    self._parking.repair_minimized(hwnd)
+                    return
                 self._parking.look(hwnd)
             self._parking.leave(hwnd)
         except BotError as exc:
             log.warning(format_event("window_place_failed", error=error_text(exc)))
 
     def close(self, hwnd: int) -> None:
+        """Close the window; Google Play Games may remember the place it had."""
         if self._parking is not None:
-            self._parking.bring_back(hwnd)  # Google Play Games may remember the place
+            try:
+                if self._api.is_minimized(hwnd):
+                    self._parking.repair_minimized(hwnd)
+                else:
+                    self._parking.bring_back(hwnd)
+            except BotError as exc:
+                log.warning(format_event("window_place_failed", error=error_text(exc)))
+        self._fitted = None
         self._api.close(hwnd)
 
     def require_unlocked(self) -> None:

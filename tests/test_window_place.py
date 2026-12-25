@@ -131,6 +131,15 @@ def test_a_window_that_is_opened_as_the_bot_ends_stays_open():
     assert not api.minimized and api.at == HOME
 
 
+def test_a_minimized_window_does_not_open_beside_the_desktop():
+    api = FakePlace()
+    parking = Parking(api)
+    parking.park(GAME)
+    api.minimized = True
+    parking.repair_minimized(GAME)
+    assert api.minimized and api.normal == HOME
+
+
 def test_errors_of_windows_stop_nothing():
     api = FakePlace()
     api.broken = True
