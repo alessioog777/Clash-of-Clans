@@ -25,6 +25,25 @@ ATTACK_TOML = REPO_ROOT / "config" / "attack.toml"
 UPGRADE_TOML = REPO_ROOT / "config" / "upgrade.toml"
 
 
+def pytest_addoption(parser):
+    parser.addoption("--part", metavar="K/N", help="only the K-th of N equal parts of the tests")
+
+
+def pytest_collection_modifyitems(config, items):
+    """The machines of ci.yml share the tests. They are dealt out like cards, so that the slow
+    ones of a file do not all go to one machine."""
+    part = config.getoption("--part")
+    if part is None:
+        return
+    number, count = (int(text) for text in part.split("/"))
+    if not 1 <= number <= count:
+        raise pytest.UsageError(f"--part {part}: there is no such part")
+    dealt = [item for at, item in enumerate(items) if at % count == number - 1]
+    kept = set(dealt)
+    config.hook.pytest_deselected(items=[item for item in items if item not in kept])
+    items[:] = dealt
+
+
 @pytest.fixture(scope="session", autouse=True)
 def cached_template_matching():
     """Memoise ``vision.match_in_region`` and ``collect._peaks`` by their exact inputs (see
