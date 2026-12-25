@@ -14,7 +14,7 @@ from pathlib import Path
 
 from cocbot.config import Config, GameConfig
 from cocbot.errors import GameError, GameLaunchTimeout, WindowMinimized
-from cocbot.lock import is_held
+from cocbot.lock import held_by_another, is_held
 from cocbot.proc import Runner, run_command
 from cocbot.session_lock import LockState
 from cocbot.win32 import Win32Api, WindowApi
@@ -236,7 +236,13 @@ def build_window_session(
     clock: Callable[[], float] = time.monotonic,
 ) -> WindowSession:
     if api is None:
-        window = GameWindow(Win32Api(), config.window, sleep=sleep, parking=Parking(Win32Place()))
+        window = GameWindow(
+            Win32Api(),
+            config.window,
+            sleep=sleep,
+            parking=Parking(Win32Place()),
+            shared=lambda: held_by_another(config.logging.dir),
+        )
         atexit.register(_leave, window, config.logging.dir)
     else:
         window = GameWindow(api, config.window, sleep=sleep)

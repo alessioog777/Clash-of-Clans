@@ -19,7 +19,7 @@ from pathlib import Path
 
 from cocbot.config import Config
 from cocbot.device import Device
-from cocbot.errors import InputError, ScreenshotError, WrongResolutionError
+from cocbot.errors import InputError, ScreenshotError, WindowResizing, WrongResolutionError
 from cocbot.screencap import require_label, save_png
 
 log = logging.getLogger("cocbot.cli")
@@ -125,7 +125,7 @@ def capture_frames(
                 taken = clock()
                 try:
                     frame = device.screenshot()
-                except (ScreenshotError, WrongResolutionError) as exc:
+                except (ScreenshotError, WindowResizing, WrongResolutionError) as exc:
                     # Blank, corrupt or rotated frame: skip it, as the supervisor does.
                     log.warning("screenshot %d/%d skipped: %s", number, count, exc)
                 else:
