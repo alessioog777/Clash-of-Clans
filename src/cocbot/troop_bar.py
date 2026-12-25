@@ -39,6 +39,7 @@ from cocbot.troop_cards import (
     find_selected,
     find_used,
     kind_of,
+    prefer_named,
     rim_runs,
     unit_of,
 )
@@ -68,6 +69,8 @@ log = logging.getLogger("cocbot.troop_bar")
 
 # Two reads of the same card may differ by this many pixels.
 _CONFIRM_SHIFT = 2
+# In a scaled picture the soft ends of a rim move by up to this many.
+_SCALED_SHIFT = 4
 # A card the game adds during a battle moves every card right of it this many pixels
 # (84 and 85 were measured), give or take ``_SHIFT_SLACK`` (a grey card is placed by its
 # rim, an untouched one by its picture: 3 apart were measured); at most ``MAX_ADDED``.
@@ -183,8 +186,13 @@ def read_troop_bar(frame: Frame, layout: TroopBarLayout) -> TroopBar | None:
             clean = False
             continue
         cards.append(_read_ready(frame, start, layout))
-    cards.extend(find_selected(frame, layout))
-    cards.extend(find_used(frame, layout))
+    selected, used = find_selected(frame, layout), find_used(frame, layout)
+    if scaled.active():
+        grown = [card for card in used if card.state in (CardState.DEPLOYED, CardState.SPENT)]
+        used = [card for card in used if card not in grown]
+        cards = prefer_named(cards + selected, grown)
+        selected = []
+    cards.extend(selected + used)
     if not cards:
         return None
     cards.sort(key=lambda card: card.rect.x)
@@ -200,6 +208,10 @@ def read_troop_bar(frame: Frame, layout: TroopBarLayout) -> TroopBar | None:
     return TroopBar(tuple(slots), clean)
 
 
+def _place_slack() -> int:
+    return _SCALED_SHIFT if scaled.active() else _CONFIRM_SHIFT
+
+
 def confirm_bar(previous: TroopBar | None, current: TroopBar | None) -> TroopBar | None:
     """What two reads in a row agree on. None unless both are clean and show the same
     number of cards at the same places; a kind, unit, count or state they read
@@ -212,7 +224,7 @@ def confirm_bar(previous: TroopBar | None, current: TroopBar | None) -> TroopBar
         return None
     slots: list[Slot] = []
     for old, new in zip(previous.slots, current.slots, strict=True):
-        if abs(old.rect.x - new.rect.x) > _CONFIRM_SHIFT:
+        if abs(old.rect.x - new.rect.x) > _place_slack():
             return None
         slots.append(
             Slot(
@@ -286,7 +298,7 @@ def with_known_units(bar: TroopBar | None, reference: TroopBar | None) -> TroopB
                 index
                 for index, card in enumerate(cards)
                 if abs(slot.rect.x - shift * CARD_PITCH - card.rect.x)
-                <= (_CONFIRM_SHIFT if shift == 0 else _SHIFT_SLACK)
+                <= (_place_slack() if shift == 0 else max(_place_slack(), _SHIFT_SLACK))
                 and _agrees(slot, card)
                 and (slot.unit is not None or slot.state in _CARRIED)
             ]

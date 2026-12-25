@@ -1,6 +1,8 @@
 """The troop bar in a scaled picture: a simulation, the cards of the other tests drawn at
 1446x904 and back. The live bar of 25.12. was read the same way (not kept: it is large)."""
 
+from dataclasses import replace
+
 import cv2
 import frames
 import numpy as np
@@ -9,7 +11,9 @@ from test_troop_bar import hazy
 from test_troop_cards import STATES
 
 from cocbot import scaled
-from cocbot.troop_bar import read_troop_bar
+from cocbot.troop_bar import CardState, SlotKind, TroopBar, read_troop_bar, with_known_units
+
+READY, DEPLOYED, SPENT = CardState.READY, CardState.DEPLOYED, CardState.SPENT
 
 
 def there_and_back(frame: np.ndarray) -> np.ndarray:
@@ -46,3 +50,67 @@ def test_a_haze_never_makes_another_card(haze):
         assert other.kind in (None, one.kind)
         assert other.unit in (None, one.unit)
         assert other.count in (None, one.count)
+
+
+# The hero cards of three live bars of 25.12. (a 1446x904 window), from the untouched bar on.
+LIVE = {
+    "warden": (READY, READY, DEPLOYED, READY),
+    "out": (DEPLOYED, DEPLOYED, SPENT, READY),
+    "gone": (SPENT, SPENT, SPENT, SPENT),
+}
+LIVE_AT = (394, 479, 563, 647)
+LIVE_X, LIVE_Y = 385, 610
+
+
+def live_bar(name: str) -> np.ndarray:
+    image = cv2.imread(str(frames.DATA_DIR / "scaled" / f"heroes_{name}.png"))
+    frame = np.zeros((750, 1200, 3), np.uint8)
+    frame[LIVE_Y : LIVE_Y + image.shape[0], LIVE_X : LIVE_X + image.shape[1]] = image
+    return frame
+
+
+@pytest.mark.parametrize("name", LIVE)
+def test_the_heroes_that_are_out_are_seen_in_a_live_scaled_picture(name):
+    # Without this every hero took 12 s: the bot did not see that its card had gone out.
+    with scaled.reading_scaled():
+        bar = read_troop_bar(live_bar(name), frames.shipped_troop_bar_layout())
+    assert bar.clean
+    assert tuple(slot.state for slot in bar.slots) == LIVE[name]
+    assert all(slot.kind is SlotKind.HERO for slot in bar.slots)
+    for slot, x in zip(bar.slots, LIVE_AT, strict=True):
+        assert abs(slot.rect.x - x) <= 3
+
+
+def test_the_heroes_that_are_out_keep_their_names():
+    layout = frames.shipped_troop_bar_layout()
+    with scaled.reading_scaled():
+        reference = read_troop_bar(live_bar("warden"), layout)
+        names = ("minion_prince", "dragon_duke", "grand_warden", "royal_champion")
+        slots = zip(reference.slots, names, strict=True)
+        reference = TroopBar(tuple(replace(slot, unit=name) for slot, name in slots))
+        for name in LIVE:
+            known = with_known_units(read_troop_bar(live_bar(name), layout), reference)
+            assert tuple(slot.unit for slot in known.slots) == names
+
+
+@pytest.mark.parametrize("name", LIVE)
+def test_a_card_is_out_only_with_the_top_of_a_taller_card(name):
+    frame = live_bar(name)
+    frame[:641] = 60
+    with scaled.reading_scaled():
+        bar = read_troop_bar(frame, frames.shipped_troop_bar_layout())
+    states = {slot.state for slot in bar.slots} if bar else set()
+    assert not states & {DEPLOYED, SPENT}
+
+
+def test_a_tree_above_an_untouched_card_makes_no_deployed_one():
+    # Live 25.12.: the map above the card looked like the top edge of a taller one, no card
+    # could be tapped and not one troop was put down.
+    layout = frames.shipped_troop_bar_layout()
+    frame = there_and_back(frames.bar_frame(1))
+    with scaled.reading_scaled():
+        before = read_troop_bar(frame, layout)
+        frame[612:624] = 60
+        frame[619:621] = 200
+        assert read_troop_bar(frame, layout) == before
+    assert before.clean and any(slot.kind is SlotKind.HERO for slot in before.slots)

@@ -37,7 +37,7 @@ import numpy as np
 from cocbot import scaled
 from cocbot.counters import read_count
 from cocbot.geometry import Frame, Point, Region, Size
-from cocbot.scaled_rims import best_kind, rim_matches
+from cocbot.scaled_rims import best_kind, find_grown, rim_matches
 from cocbot.troop_bar_layout import (
     COUNTED_KINDS,
     KIND_ROWS,
@@ -85,6 +85,8 @@ _DEPLOYED_RIMS: dict[SlotKind, tuple[int, int, tuple[tuple[int, int, int], ...]]
     SlotKind.HERO: (1, 8, ((129, 57, 60), (139, 59, 63), (119, 45, 48))),
     SlotKind.SIEGE: (3, 5, ((202, 182, 86), (142, 120, 60), (150, 127, 63))),
 }
+# Two forms of one card lie at most this far apart in a scaled picture.
+_SAME_CARD = 6
 # The white outline of a selected card. Its top: two rows, this many pixels above the bar,
 # white over this many columns (69 to 75 were measured).
 _WHITE = 250
@@ -425,6 +427,31 @@ def _is_grey_inside(frame: Frame, rect: Region) -> bool:
     return float((spread <= _GREY_SPREAD).mean()) >= _GREY_INSIDE
 
 
+def _with_grown(frame: Frame, layout: TroopBarLayout, found: list[FoundCard]) -> list[FoundCard]:
+    """``found`` and the deployed cards of a scaled picture, told by their height."""
+    cards: list[FoundCard] = []
+    for rect, kind, grey in find_grown(frame, layout, _DEPLOYED_RIMS):
+        apart = all(abs(card.rect.x - rect.x) >= layout.card_width // 2 for card in cards)
+        if apart and (not grey or _is_grey_inside(frame, rect)):
+            state = CardState.SPENT if grey else CardState.DEPLOYED
+            cards.append(FoundCard(rect, state, kind, None, None))
+    # The same card in grey looks like a used-up one too.
+    return prefer_named(found, cards)
+
+
+def prefer_named(cards: list[FoundCard], grown: list[FoundCard]) -> list[FoundCard]:
+    """``cards`` and the deployed ``grown`` ones, one form at each place. The map right above
+    an untouched card can look like the top of a taller one (a tree, 25.12.), but the
+    picture of a deployed card is never read as a unit: a card with a unit is not deployed."""
+
+    def clash(one: FoundCard, others: list[FoundCard]) -> bool:
+        return any(abs(one.rect.x - other.rect.x) <= _SAME_CARD for other in others)
+
+    named = [card for card in cards if card.unit is not None]
+    out = [card for card in grown if not clash(card, named)]
+    return [card for card in cards if not clash(card, out)] + out
+
+
 def _cards_at(
     frame: Frame, layout: TroopBarLayout, shift: int, inset: int, *, grey: bool
 ) -> list[tuple[int, Region]]:
@@ -454,6 +481,8 @@ def find_used(frame: Frame, layout: TroopBarLayout) -> list[FoundCard]:
         if count_of(rect.crop(frame), layout, _GREY_GAIN) == 0:
             count = 0
         found.append(FoundCard(rect, CardState.EMPTY, kind, unit, count))
+    if scaled.active():
+        return _with_grown(frame, layout, found)
     y = layout.band.y + layout.rim_row
     for kind, (shift, inset, colors) in _DEPLOYED_RIMS.items():
         for start, rect in _cards_at(frame, layout, shift, inset, grey=False):
