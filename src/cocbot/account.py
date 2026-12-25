@@ -24,6 +24,7 @@ from cocbot.counters import load_digit_templates, read_number
 from cocbot.device import Device
 from cocbot.events import error_text, format_event
 from cocbot.geometry import Frame, Point, Region
+from cocbot.images import read_image
 from cocbot.vision import TEMPLATES_DIR
 
 log = logging.getLogger("cocbot.supervisor")
@@ -75,7 +76,7 @@ def _digits() -> dict[str, np.ndarray]:
 
 @cache
 def _word() -> np.ndarray:
-    return cv2.imread(str(TEMPLATES_DIR / "account" / "max_en.png"))
+    return read_image(TEMPLATES_DIR / "account" / "max_en.png")
 
 
 def tip_open(frame: Frame, name: str) -> bool:
@@ -165,7 +166,8 @@ def apply_account(config: Config, account: Account) -> Config:
     }
     config = replace(config, farm=replace(farm, **known))
     level = account.town_hall or (13 if account.gold > MOST_GOLD_12 else 0)
-    if account.town_hall and config.upgrade.town_hall_level == 0:
+    # Town hall 1 has no walls, and so no entry in the tables of the upgrades.
+    if account.town_hall > 1 and config.upgrade.town_hall_level == 0:
         upgrade = replace(config.upgrade, town_hall_level=account.town_hall)
         config = replace(config, upgrade=upgrade)
     if level != 12:

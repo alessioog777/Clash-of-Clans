@@ -25,10 +25,13 @@ log = logging.getLogger("cocbot.panel")
 EXIT_UPDATE = 75
 RESUME_FILE = "resume.json"
 # Older than this it says nothing about now any more.
-RESUME_MAX_S = 1800.0
+RESUME_MAX_S = 7200.0
 URL = "https://github.com/alessioog777/Clash-of-Clans/releases/latest/download/version.txt"
 FIRST_CHECK_S = 60.0
 CHECK_EVERY_S = 3600.0
+# The launcher found nothing to install although this panel did: not again for a while.
+NOT_NOW = "*"
+NOT_NOW_S = 21600.0
 _TIMEOUT_S = 20.0
 _MAX_BYTES = 4096
 
@@ -72,7 +75,7 @@ class Updater:
         threading.Thread(target=self._watch, name="updates", daemon=True).start()
 
     def _watch(self) -> None:
-        time.sleep(FIRST_CHECK_S)
+        time.sleep(NOT_NOW_S if self._skip == NOT_NOW else FIRST_CHECK_S)
         while not self._found:
             self.check()
             time.sleep(CHECK_EVERY_S)
@@ -109,6 +112,7 @@ class Updater:
             log.warning(format_event("update_stop_failed", error=error_text(exc)))
             return False
         self._earlier, self._ordered = earlier, True
+        self._note(earlier)  # now already: the window may be closed before the bot is done
         return False
 
     def user_acted(self, *, leaving: bool = False) -> None:
@@ -119,6 +123,8 @@ class Updater:
                 self._runs.request(ControlAction.RESUME)
             except OSError as exc:
                 log.warning(format_event("update_resume_failed", error=error_text(exc)))
+        if self._ordered:
+            self._path.unlink(missing_ok=True)
         self._earlier, self._ordered = None, False
 
     @property

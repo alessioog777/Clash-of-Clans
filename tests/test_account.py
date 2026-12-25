@@ -24,6 +24,7 @@ from cocbot.config import parse_config
 from cocbot.control import Step
 from cocbot.errors import ScreenshotError, WindowMinimized
 from cocbot.geometry import Point
+from cocbot.images import read_image
 from cocbot.menu_filter import BUTTON, chosen, clear_filter, filter_on, window_open
 from cocbot.state import Screen
 from cocbot.upgrade_menu_layout import RowKind
@@ -153,8 +154,8 @@ def listing(*rows, reason="complete"):
     return SimpleNamespace(rows=rows, reason=reason, complete=True)
 
 
-def row(kind=RowKind.BUILDING, name="cannon", level=None):
-    return SimpleNamespace(kind=kind, name_id=name, th_level=level)
+def row(kind=RowKind.BUILDING, name="cannon", level=None, busy=False):
+    return SimpleNamespace(kind=kind, name_id=name, th_level=level, in_progress=busy)
 
 
 def hall(level):
@@ -168,6 +169,8 @@ def test_the_menu_names_the_next_town_hall():
     assert town_hall_of(None) == 0
     assert town_hall_of(listing(*[row()] * 5, reason=NO_TOWN_HALL)) == 19
     assert town_hall_of(listing(*[row()] * 4, reason=NO_TOWN_HALL)) == 0
+    maybe = row(RowKind.UNKNOWN, None, busy=True)  # the town hall itself in progress?
+    assert town_hall_of(listing(maybe, *[row()] * 5, reason=NO_TOWN_HALL)) == 0
     assert town_hall_of(listing(*[row()] * 9, reason="no end proof")) == 0
 
 
@@ -305,3 +308,11 @@ def test_a_dark_picture_is_brightened_after_a_while():
         now[0] += HOLD_S
         last = gain.apply(normal)
     assert np.array_equal(last, normal)
+
+
+def test_a_picture_is_read_from_a_path_with_an_umlaut(tmp_path):
+    folder = tmp_path / "Jörg Müller"
+    folder.mkdir()
+    (folder / "x.png").write_bytes((DATA / "menu_filtered.png").read_bytes())
+    assert read_image(folder / "x.png").shape == (55, 394, 3)
+    assert read_image(folder / "y.png") is None

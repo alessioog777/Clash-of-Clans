@@ -90,6 +90,16 @@ def test_ctypes_is_imported_only_by_the_two_windows_modules():
     assert offenders == []
 
 
+def test_pictures_are_read_from_any_path():
+    """``cv2.imread`` fails for a user called Jörg (``images.read_image``)."""
+    offenders = [
+        path.name
+        for path in sorted((REPO_ROOT / "src" / "cocbot").glob("*.py"))
+        if "cv2.imread(" in path.read_text(encoding="utf-8")
+    ]
+    assert offenders == []
+
+
 def test_only_the_allowed_files_sit_in_the_repo_root():
     tracked_candidates = {
         path.name

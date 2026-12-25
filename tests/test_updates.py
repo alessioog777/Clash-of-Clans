@@ -214,3 +214,9 @@ def test_the_panel_ends_for_a_new_version_and_the_next_one_goes_on(tmp_path):
     after = Panel(world.runs, LogTail(tmp_path / "cocbot.log"), PlainPainter(io.StringIO()))
     _resume(after, world.runs, tmp_path)
     assert len(world.started) == 1 and "--attack" in world.started[0]
+
+
+def test_the_note_is_there_before_the_bot_has_stopped(updater, tmp_path):
+    ready(updater)
+    updater.tick(RUNNING, busy=False)
+    assert take_resume(tmp_path, 130.0) == Earlier(FLAGS, False, "")

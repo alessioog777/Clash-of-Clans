@@ -139,6 +139,8 @@ def runtime_files() -> dict[str, bytes]:
         shutil.rmtree(target / "bin", ignore_errors=True)
         for path in target.rglob("*"):
             inner = path.relative_to(target).as_posix()
+            if path.name == "RECORD":
+                continue  # sums of generated files: another runtime.zip with every build
             if path.is_file() and "/tests/" not in inner and "__pycache__" not in inner:
                 files[f"Lib/site-packages/{inner}"] = path.read_bytes()
     return files

@@ -42,6 +42,7 @@ import numpy as np
 from cocbot.counters import load_digit_templates, read_number
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Region, Size
+from cocbot.images import read_image
 
 FRAME_SIZE = Size(1200, 750)
 # A result that is not read in full is given after this many seconds of reads.
@@ -129,11 +130,11 @@ class BattleResult:
 def load_result_templates(templates_dir: Path) -> ResultTemplates:
     signs = []
     for relative, gap in _SIGNS:
-        sign = cv2.imread(str(templates_dir / relative), cv2.IMREAD_GRAYSCALE)
+        sign = read_image(templates_dir / relative, cv2.IMREAD_GRAYSCALE)
         if sign is None:
             raise VisionError(f"percent sign template not found: {templates_dir / relative}")
         signs.append((sign, gap))
-    shapes = cv2.imread(str(templates_dir / STAR_SHAPES), cv2.IMREAD_GRAYSCALE)
+    shapes = read_image(templates_dir / STAR_SHAPES, cv2.IMREAD_GRAYSCALE)
     if shapes is None or shapes.shape != (_STARS_AT.h, _STARS_AT.w):
         raise VisionError(f"star shapes not found: {templates_dir / STAR_SHAPES}")
     cores, background = _star_areas(shapes)

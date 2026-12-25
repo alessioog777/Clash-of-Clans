@@ -37,6 +37,7 @@ import numpy as np
 from cocbot.battle_layout import SpeedSettings
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Point, Region
+from cocbot.images import read_image
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
 
@@ -105,7 +106,7 @@ def load_speed_looks(templates_dir: Path) -> SpeedLooks:
         path = templates_dir / TEMPLATE.format(look=look)
         if not path.is_file():
             continue
-        picture = cv2.imread(str(path), cv2.IMREAD_COLOR)
+        picture = read_image(path, cv2.IMREAD_COLOR)
         if picture is None:
             raise VisionError(f"speed button picture not readable: {path}")
         templates[look] = picture

@@ -12,6 +12,7 @@ from dataclasses import replace
 
 from cocbot.account import (
     MAX_TOWN_HALL,
+    MOST_GOLD_12,
     Account,
     apply_account,
     look_at_storages,
@@ -58,8 +59,8 @@ class NothingToBuy:
 
 def town_hall_of(listing: MenuListing | None) -> int:
     """The menu offers the next level; the highest town hall has no row any more."""
-    if listing is None:
-        return 0
+    if listing is None or any(row.in_progress and row.name_id is None for row in listing.rows):
+        return 0  # a row in progress without a name may be the town hall itself
     levels = {row.th_level for row in listing.rows if row.kind is RowKind.TOWN_HALL}
     if levels:
         level = levels.pop() if len(levels) == 1 else None
@@ -160,6 +161,9 @@ def make_look(
         if not (account.gold and account.elixir):
             hud = lambda frame: read_resources(frame, counters)  # noqa: E731
             account = replace(account, **look_at_storages(device, village, hud, sleep))
+        if account.town_hall == MAX_TOWN_HALL and account.gold <= MOST_GOLD_12:
+            # Storages this small are not those of the highest town hall: its row was missed.
+            account = replace(account, town_hall=0)
         return account
 
     return look

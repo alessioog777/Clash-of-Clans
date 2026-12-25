@@ -38,6 +38,7 @@ import numpy as np
 from cocbot.counters import load_digit_templates, read_left_number
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame
+from cocbot.images import read_image
 from cocbot.upgrade_layout import TITLE_BAND
 from cocbot.vision import TEMPLATES_DIR
 
@@ -117,7 +118,7 @@ def normalize(image: np.ndarray, scale: float) -> np.ndarray:
 def _load_mask(path: str) -> np.ndarray | None:
     if not os.path.isfile(path):
         return None
-    image = cv2.imread(path, cv2.IMREAD_GRAYSCALE)
+    image = read_image(path, cv2.IMREAD_GRAYSCALE)
     if image is None:
         return None
     return image.astype(np.float32) / 255

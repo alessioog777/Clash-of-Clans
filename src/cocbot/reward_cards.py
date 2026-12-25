@@ -33,6 +33,7 @@ import numpy as np
 
 from cocbot.errors import AttackError, VisionError
 from cocbot.geometry import Frame, Point, Region, Size
+from cocbot.images import read_image
 from cocbot.vision import read_layout_toml
 
 # The cards known by name, and their kind.
@@ -132,7 +133,7 @@ def parse_reward_settings(data: Mapping[str, object], where: str) -> RewardSetti
 
 
 def _picture(path: Path) -> np.ndarray:
-    picture = cv2.imread(str(path), cv2.IMREAD_COLOR)
+    picture = read_image(path, cv2.IMREAD_COLOR)
     if picture is None:
         raise VisionError(f"reward card picture not readable: {path}")
     return picture

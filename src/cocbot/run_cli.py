@@ -54,21 +54,24 @@ def cmd_run(
     if not config.bot.detect_account or args.dry_run:
         registry = _run_registry(args, config, classifier, control, sleep, clock)
         make = _supervisors(args, _session(args, session_factory), classifier, sleep, clock)
-        with control:
-            return _run_loop(make(config, registry, control), args.max_ticks)
+        return _run_loop(make(config, registry, control), control, args.max_ticks)
     make = _supervisors(args, _session(args, session_factory), classifier, sleep, clock)
-    with control:
-        try:
+    try:
+        with control:
             found = detect_account(
                 config, classifier, control, partial(make, config), sleep=sleep, clock=clock
             )
-        except KeyboardInterrupt:
-            found = None
-        if found is None:
-            print("stopped")
-            return 0
-        registry = _run_registry(args, found, classifier, control, sleep, clock)
-        return _run_loop(make(found, registry, control), args.max_ticks)
+            if found is not None:
+                registry = _run_registry(args, found, classifier, control, sleep, clock)
+                supervisor = make(found, registry, control)
+                supervisor.run(args.max_ticks)
+    except KeyboardInterrupt:
+        found = None
+    if found is None:
+        print("stopped")
+        return 0
+    print(f"stopped after {supervisor.ticks} tick(s)")
+    return 0
 
 
 def _session(args: argparse.Namespace, session_factory):
@@ -79,9 +82,10 @@ def _session(args: argparse.Namespace, session_factory):
     return session
 
 
-def _run_loop(supervisor: Supervisor, max_ticks: int | None) -> int:
+def _run_loop(supervisor: Supervisor, control: RunControl, max_ticks: int | None) -> int:
     try:
-        supervisor.run(max_ticks)
+        with control:
+            supervisor.run(max_ticks)
     except KeyboardInterrupt:
         # Ctrl+C is the intended way to stop: game and emulator are left running.
         supervisor.log_stop("interrupt")
