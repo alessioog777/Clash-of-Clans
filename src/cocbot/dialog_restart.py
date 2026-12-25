@@ -26,6 +26,7 @@ DIALOG_SCREENS = (
     Screen.CONNECTION_LOST,
     Screen.RATE_DIALOG,
     Screen.NOTIFICATION_POPUP,
+    Screen.WELCOME_BACK,
     Screen.POPUP,
 )
 HOUR_S = 3600.0

@@ -122,6 +122,14 @@ def test_the_wish_for_a_rating_is_answered_with_never(shipped, seed):
 
 
 @pytest.mark.parametrize("seed", range(3))
+def test_the_news_of_an_attack_are_answered_with_okay(shipped, seed):
+    result = shipped.classify(frames.welcome_frame(seed))
+    assert result.screen is Screen.WELCOME_BACK
+    # The green button stands at 541..690, 585..653.
+    assert 600 <= result.tap.x <= 630 and 607 <= result.tap.y <= 627
+
+
+@pytest.mark.parametrize("seed", range(3))
 def test_the_question_for_notifications_is_answered_with_not_now(shipped, seed):
     result = shipped.classify(frames.notifications_frame(seed))
     assert result.screen is Screen.NOTIFICATION_POPUP

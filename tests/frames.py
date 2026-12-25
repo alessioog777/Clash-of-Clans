@@ -230,6 +230,13 @@ def notifications_frame(seed: int = 0) -> Frame:
     return frame
 
 
+def welcome_frame(seed: int = 0) -> Frame:
+    """ "Welcome Back Chief!" over a village (live 25.12.), without the attacker's name."""
+    frame = village_frame(seed)
+    put(frame, data("en/welcome_back.png"), Point(118, 64))
+    return frame
+
+
 def lost_frame(seed: int = 0) -> Frame:
     """ "Connection lost" over a village (live 23.12.)."""
     frame = village_frame(seed)

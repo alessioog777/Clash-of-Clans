@@ -18,6 +18,7 @@ def test_screen_values_are_the_lower_case_names():
         "reward_popup",
         "battle_result",
         "notification_popup",
+        "welcome_back",
         "star_bonus",
         "bonus_chest",
         "chest_reward",
