@@ -336,7 +336,7 @@ class Scout:
     ) -> Classification | None:
         """Look until one of ``targets`` shows (returned) or the time is over (None).
 
-        A screen that is neither a target nor in ``passing`` ends the walk.
+        Another screen ends the walk (a battle after a moment).
         """
         deadline = self._clock() + timeout_s
         while True:
@@ -447,7 +447,7 @@ class Scout:
                     return seen
             elif seen.screen is not Screen.UNKNOWN:
                 self._unexpected(seen)
-            if self._clock() >= deadline:
+            if self._battle_at is None and self._clock() >= deadline:
                 return None
 
     def _return_home(self) -> tuple[bool, Screen | None]:

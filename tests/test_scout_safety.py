@@ -351,6 +351,45 @@ def test_a_next_button_that_comes_a_moment_later_does_not_end_the_search(cfg, si
     assert sim.pressed == ["attack", "find_match", "start_search", "next", "next", "end_battle"]
 
 
+class LateBattle(LateNext):
+    """After the first "next" the old village stays for ``lag_s`` and the clouds are missed."""
+
+    def __init__(self, sim: GameSim, clock, lag_s: float, late_s: float) -> None:
+        super().__init__(sim, 0.0)
+        self.clock, self.lag_s, self.gone_s = clock, lag_s, late_s
+        self.old, self.at = None, None
+
+    def screenshot(self):
+        self.late_s = 0.0
+        if self.at is None:
+            return super().screenshot()
+        age = self.clock.now - self.at
+        if age < self.lag_s:
+            self.sim.screenshot()
+            return self.old
+        self.late_s = 99.0 if age < self.gone_s else 0.0
+        return super().screenshot()
+
+    def tap(self, point: Point) -> None:
+        if self.at is None:
+            self.old = self.sim.screenshot()
+        super().tap(point)
+        if self.at is None and self.sim.pressed[-1] == "next":
+            self.at = self.clock.now
+
+
+@pytest.mark.parametrize("late_s", [2.95, 3.45, 3.95, 4.45])
+def test_a_village_without_next_at_the_end_of_the_wait_is_still_read(cfg, clock, late_s):
+    """It must not count as an ignored tap: the next one would skip it unread."""
+    sim = GameSim(clock, clouds_s=0.1)
+    device = LateBattle(sim, clock, 2.7, late_s)
+    slow = SlowClassifier(shipped_classifier(), clock, 0.2)
+    result = make(cfg, sim, clock, device=device, classifier=slow).run(3)
+    assert result.status is ScoutStatus.DONE, result.reason
+    assert device.early and len(result.enemies) == sim.enemy_index + 1 == 4
+    assert sim.pressed.count("next") == 3
+
+
 def test_a_battle_that_stays_still_ends_the_search(cfg, sim, clock):
     result = make(cfg, sim, clock, device=LateNext(sim, 4 * BRIEF_BATTLE_S)).run(2)
     assert result.status is ScoutStatus.ABORTED
