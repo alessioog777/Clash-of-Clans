@@ -120,6 +120,9 @@ _ERRORS = {
     "WatchdogGaveUp": "aufgegeben: das Spiel kam nicht wieder in Gang, bitte nachsehen",
     "SessionLocked": "beendet, weil Windows gesperrt war",
     "WindowMinimized": "beendet, weil das Spielfenster minimiert war",
+    "WrongResolutionError": "beendet: Das Bild des Spiels hat ein Format, das der Bot noch nicht "
+    "kennt. Er braucht einen Bildschirm im Format 16:10, zum Beispiel 1920x1200 oder 1680x1050. "
+    "Danach das Spiel neu starten",
 }
 
 

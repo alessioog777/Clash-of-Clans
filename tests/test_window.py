@@ -176,7 +176,7 @@ def test_prepare_fails_when_the_surface_differs(window_config, clock):
         window.prepare()
     assert info.value.expected == Size(1280, 720)
     assert info.value.actual == Size(1200, 750)
-    assert "set window.width/height to 1200x750" in str(info.value)
+    assert "16:10 screen, the bot needs 16:9" in str(info.value)
     assert "doctor" not in str(info.value)
 
 

@@ -232,8 +232,9 @@ def test_session_connect_never_launches(window_config, clock):
 
 
 def test_session_connect_reports_a_surface_that_cannot_match(window_config, clock):
-    api, _, session, _ = build(window_config, clock, FakeWindow(surface=Size(1286, 804)))
-    with pytest.raises(WrongResolutionError, match="game surface"):
+    api, _, session, _ = build(window_config, clock, FakeWindow(surface=Size(1147, 645)))
+    api.surface_for = lambda _size: Size(1147, 645)
+    with pytest.raises(WrongResolutionError, match="16:9 screen, the bot needs 16:10"):
         session.connect()
 
 
