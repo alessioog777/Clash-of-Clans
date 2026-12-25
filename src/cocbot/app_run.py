@@ -18,12 +18,12 @@ import secrets
 import sys
 import threading
 import time
-import urllib.error
 import urllib.request
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from http import HTTPStatus
+from http.client import HTTPException
 from pathlib import Path
 
 from cocbot import win32_place
@@ -67,8 +67,9 @@ RECONNECT_HIDDEN_S = 90.0
 RECONNECT_MAX_S = 1800.0
 # Long enough for every page to hear of the update before the server is gone.
 FAREWELL_S = 2.5
-# A second start: how long the first one gets to answer or to end.
-SECOND_S, SECOND_LOOK_S = 25.0, 0.5
+# A second start: how long the first one gets to answer or to end, and how long to begin with
+# it (on a busy PC reading the log alone may take a minute).
+SECOND_S, SECOND_BEGIN_S, SECOND_LOOK_S = 25.0, 180.0, 0.5
 _ASK_S = 5.0
 _ADDRESS_TRIES = 4
 
@@ -257,8 +258,11 @@ class Window:
             works, self._works = self._works, lambda: None
             works()
         if self._show.is_set():
-            self._open()
-            return False
+            if self._opening and self._browser.running():
+                self._show.clear()  # a second double click: the window is on its way already
+            else:
+                self._open()
+                return False
         if self._presence.gone(at, self._browser.running()):
             return not self._must_stay(at)
         self._closed_at = None
@@ -271,10 +275,16 @@ class Window:
         dead = waiting >= OPEN_DEAD_S and self._browser.running() is False
         if dead or waiting >= OPEN_S:
             log.warning(format_event("window_not_shown", waited_s=round(waiting)))
+            if self._presence.keep_older(at):
+                return False
             if not self._browser.skip():
                 raise NoWindowError("the window of the panel did not open in any browser")
             self._open()
         return False
+
+    @property
+    def _opening(self) -> bool:
+        return not (self._reconnect or self._presence.arrived)
 
     def _must_stay(self, at: float) -> bool:
         """The user has chosen another mode and closed the window: the bot of before still
@@ -301,7 +311,7 @@ def read_address(folder: Path) -> Address | None:
     try:
         data = json.loads((folder / ADDRESS_FILE).read_text(encoding="utf-8"))
         address = Address(**data)
-    except (OSError, ValueError, TypeError):
+    except (OSError, ValueError, TypeError, RecursionError):
         return None
     good = type(address.port) is int and 0 < address.port < 65536 and type(address.window) is int
     good = good and isinstance(address.token, str) and address.token.isascii()
@@ -327,7 +337,7 @@ def ask_for_window(address: Address) -> bool:
     try:
         with opener.open(request, timeout=_ASK_S):
             return True
-    except (OSError, ValueError, urllib.error.URLError):
+    except (OSError, ValueError, HTTPException):  # also another program at this address
         return False
 
 
@@ -335,7 +345,7 @@ def _first_or_ask(
     folder: Path, sleep: Callable[[float], None], clock: Callable[[], float]
 ) -> InputLock | bool:
     """The lock when no other panel runs, else True when that one has opened a window."""
-    until = clock() + SECOND_S
+    began = since = clock()
     while True:
         lock = InputLock(folder, "opening the panel")
         try:
@@ -344,7 +354,9 @@ def _first_or_ask(
             address = read_address(folder)
             if address is not None and ask_for_window(address):
                 return True
-        if clock() >= until:
+            if address is None or address.left_at:
+                since = clock()  # it is just starting: no server yet
+        if clock() - since >= SECOND_S or clock() - began >= SECOND_BEGIN_S:
             return False
         sleep(SECOND_LOOK_S)
 
@@ -469,6 +481,8 @@ def _cmd_app(args: argparse.Namespace, config: Config, runner: Runner) -> int:
         log.warning(format_event("window_second_panel"))
         folder = folder / "second"
     before = _before_update(folder) if known else None
+    if known and before is None:
+        (folder / ADDRESS_FILE).unlink(missing_ok=True)  # of a panel that was ended hard
     panel, runs, updater = build_panel(
         args, config, runner, NoPainter(), status=AppStatus(folder / HISTORY_FILE), days=DAYS - 1
     )

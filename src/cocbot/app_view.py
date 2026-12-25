@@ -42,7 +42,7 @@ class ViewChoices:
         self._values = {name: values[0] for name, values in CHOICES.items()}
         try:
             data = {} if path is None else json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             data = {}
         if isinstance(data, dict):
             self._values |= {k: v for k, v in data.items() if _allowed(k, v)}

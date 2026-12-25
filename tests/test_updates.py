@@ -131,6 +131,8 @@ def test_a_version_that_did_not_start_is_not_fetched_again(runs, tmp_path):
     [
         "no json",
         "[]",
+        "[" * 100_000,
+        json.dumps({"at": 100, "flags": [["--attack"]], "dry_run": False}),
         json.dumps({"at": 100, "flags": ["--rm"], "dry_run": False}),
         json.dumps({"at": 100, "flags": ["--attack"], "dry_run": 1}),
         json.dumps({"at": 130 - RESUME_MAX_S - 1, "flags": ["--attack"], "dry_run": False}),

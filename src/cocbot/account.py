@@ -196,7 +196,7 @@ def load_account(directory: Path) -> Account:
     try:
         data = json.loads((directory / FILE).read_text(encoding="utf-8"))
         account = Account(**data)
-    except (OSError, ValueError, TypeError):
+    except (OSError, ValueError, TypeError, RecursionError):
         return Account()
     good = all(type(value) is int and value >= 0 for value in asdict(account).values())
     return account if good else Account()

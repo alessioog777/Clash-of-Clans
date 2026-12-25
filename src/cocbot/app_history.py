@@ -25,6 +25,10 @@ KEEP_DAYS = 8
 # A bot that runs writes at least once a minute. A longer silence was a pause or a stop.
 GAP_S = 150.0
 SAVE_EVERY_S = 60.0
+# What a file may say at most: anything else was not written by us.
+MAX_DAY_S, MAX_STARS, MAX_LOOT = 90000.0, 6, 10**9
+# A file from the future (the clock of the PC was wrong) would stop all counting.
+MAX_AHEAD = timedelta(hours=1)
 # So many lines of each group stay in the activity log.
 MAX_NOTES = 80
 
@@ -120,25 +124,34 @@ class History:
             data = json.loads(path.read_text(encoding="utf-8"))
             if data["version"] != VERSION:
                 return
-            through = datetime.fromisoformat(data["through"])
-            first = datetime.fromisoformat(data["first"])
-            active = {str(day): float(seconds) for day, seconds in data["active"].items()}
+            through, first = _time(data["through"]), _time(data["first"])
+            if through > datetime.now() + MAX_AHEAD:
+                raise ValueError("a time in the future")
+            active = {day: s for day, s in data["active"].items() if 0 <= s <= MAX_DAY_S}
             battles = [
-                Battle(datetime.fromisoformat(at), night is True, _number(stars),
-                       _number(percent), {k: int(loot[k]) for k in RESOURCES if k in loot})
+                Battle(_time(at), night is True, _number(stars, MAX_STARS), _number(percent, 100),
+                       {k: _number(loot[k], MAX_LOOT) or 0 for k in RESOURCES if k in loot})
                 for at, night, stars, percent, loot in data["battles"]
             ]  # fmt: skip
         except FileNotFoundError:
             return
-        except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError) as exc:
             # The log is counted anew, as far as it reaches back.
             log.warning(format_event("window_history_unread", error=error_text(exc)))
             return
         self._through, self.first, self.active, self.battles = through, first, active, battles
 
 
-def _number(value: object) -> int | None:
-    return value if type(value) is int else None
+def _number(value: object, most: int) -> int | None:
+    return value if type(value) is int and 0 <= value <= most else None
+
+
+def _time(text: str) -> datetime:
+    """Raises ``ValueError``, also for a time with a zone: ours have none."""
+    at = datetime.fromisoformat(text)
+    if at.tzinfo is not None:
+        raise ValueError("a time with a zone")
+    return at
 
 
 class AppStatus(Status):
@@ -153,6 +166,8 @@ class AppStatus(Status):
         self._groups: dict[str, list[LogLine]] = {}
         self._last: LogLine | None = None
         self._order = 0
+        # How many builders there are: only some events say it.
+        self._all_builders = 0
 
     def add(self, event: LogEvent) -> None:
         if self.history.first is None or event.at < self.history.first:
@@ -161,6 +176,14 @@ class AppStatus(Status):
         if event.name == "night_attack":
             self.history.add(Battle(event.at, True, event.number("stars")))
         self.history.seen(event.at)
+
+    def _note_village(self, event: LogEvent) -> None:
+        super()._note_village(event)
+        free, _, total = (self.builders or "").partition(" von ")
+        if total:
+            self._all_builders = int(total)
+        elif free and int(free) <= self._all_builders:
+            self.builders = f"{free} von {self._all_builders}"
 
     def _note_attack(self, event: LogEvent) -> None:
         before = len(self.attacks)

@@ -82,6 +82,8 @@ def test_the_reason_of_an_error_is_kept(ctl, tmp_path, error, reason):
         {"run_id": 5},
         {"at": "now"},
         {"at": True},
+        {"at": float("nan")},
+        {"at": 1e30},
         {"extra": 1},
     ],
 )
@@ -91,6 +93,14 @@ def test_a_request_that_is_not_exactly_as_expected_counts_as_none(ctl, tmp_path,
     assert read_request(tmp_path).action is ControlAction.STOP
     path.write_text(json.dumps(json.loads(path.read_text()) | change))
     assert read_request(tmp_path) is None
+
+
+@pytest.mark.parametrize("since", [float("inf"), float("nan"), 1e30, -5])
+def test_a_state_with_an_impossible_time_counts_as_none(ctl, tmp_path, since):
+    with ctl:
+        path = tmp_path / STATE_FILE
+        path.write_text(json.dumps(json.loads(path.read_text()) | {"since": since}))
+        assert read_state(tmp_path) is None
 
 
 @pytest.mark.parametrize("raw", [b"", b"[]", b"{", b"\xff\xfe{", b"[" * 5000, b" " * 9000 + b"{}"])

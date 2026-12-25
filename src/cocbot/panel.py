@@ -374,7 +374,7 @@ def _army_enabled(config: Config) -> bool:
     try:
         with (config.root / "config" / "army.toml").open("rb") as handle:
             return tomllib.load(handle).get("enabled") is True
-    except (OSError, tomllib.TOMLDecodeError):
+    except (OSError, ValueError):  # also a file that is no text
         return False
 
 

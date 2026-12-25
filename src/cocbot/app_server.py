@@ -67,6 +67,8 @@ class AppServer(ThreadingHTTPServer):
     daemon_threads = True
     # On Windows this option would let another program take the port as well.
     allow_reuse_address = False
+    # So many lines may wait on a busy PC; with the usual 5 Windows refuses the page.
+    request_queue_size = 64
 
     def __init__(self, answers: Answers, *, port: int = 0, token: str = "") -> None:
         self.answers = answers

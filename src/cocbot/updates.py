@@ -161,9 +161,10 @@ def take_resume(directory: Path, now: float) -> Earlier | None:
         data = json.loads(text)
         flags, dry_run, at = tuple(data["flags"]), data["dry_run"], data["at"]
         fresh = 0 <= now - at <= RESUME_MAX_S
-    except (OSError, ValueError, KeyError, TypeError):
+        known = all(flag in RUN_SWITCHES for flag in flags)
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
         return None
-    if not fresh or type(dry_run) is not bool or not set(flags) <= set(RUN_SWITCHES):
+    if not (fresh and known) or type(dry_run) is not bool:
         return None
     return Earlier(flags, dry_run, "")
 
@@ -176,6 +177,6 @@ def make_updater(
         return None
     try:
         current = (root / "version.txt").read_text(encoding="utf-8").strip()
-    except OSError:
+    except (OSError, ValueError):
         return None
     return Updater(runs, directory, current, skip=env.get("COCBOT_SKIP_UPDATE", ""))

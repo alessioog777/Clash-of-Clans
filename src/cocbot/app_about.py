@@ -22,7 +22,7 @@ class About:
         self._now = now
         try:
             released = (config.root / "version.txt").read_text(encoding="utf-8").strip()
-        except OSError:
+        except (OSError, ValueError):
             released = ""
         self._version = released or __version__
 

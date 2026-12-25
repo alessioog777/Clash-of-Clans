@@ -95,9 +95,27 @@ def test_the_battles_outlast_the_log_and_are_counted_once(tmp_path):
 
 def test_a_broken_file_and_old_days_do_no_harm(tmp_path):
     path = tmp_path / "history.json"
-    for text in ("{", "[]", '{"version": 1}', '{"version": 9}'):
+    now = datetime.now()
+    good = {"version": 1, "first": NOW.isoformat(), "through": NOW.isoformat(), "active": {}}
+    fight = [NOW.isoformat(), False, 2, 50, {"gold": 5}]
+    broken = (
+        good | {"battles": [[f"{NOW.isoformat()}+01:00", *fight[1:]]]},
+        good | {"battles": [fight], "first": f"{NOW.isoformat()}+00:00"},
+        # The clock of the PC was wrong: nothing would be counted until then.
+        good | {"battles": [fight], "through": (now + timedelta(days=2)).isoformat()},
+    )
+    for text in ("{", "[]", '{"version": 1}', '{"version": 9}', "[" * 100_000,
+                 *(json.dumps(each) for each in broken)):  # fmt: skip
         path.write_text(text, encoding="utf-8")
         assert AppStatus(path).history.battles == []
+    today = NOW.date().isoformat()
+    odd = [NOW.isoformat(), False, 99, 500, {"gold": float("inf"), "elixir": -5}]
+    active = {today: float("inf"), "2020-01-01": -5}
+    path.write_text(json.dumps(good | {"battles": [odd], "active": active}), encoding="utf-8")
+    history = AppStatus(path).history
+    assert history.active == {} and history.battles[0].stars is history.battles[0].percent is None
+    assert set(history.battles[0].loot.values()) == {0}
+    path.unlink()
     status = feed(
         AppStatus(path),
         *battle(NOW - timedelta(days=KEEP_DAYS + 1), "stars=1"),
@@ -118,6 +136,18 @@ def test_the_activity_log_counts_repeats_and_keeps_rare_lines():
     assert lines[0].count == 2 and lines[0].note.group == "problem"
     assert sum(line.note.group == "battle" for line in lines) == MAX_NOTES
     assert lines[-1].note.group == "upgrade"
+
+
+def test_the_number_of_builders_is_remembered():
+    """An upgrade that was paid says only how many are free."""
+    status = AppStatus()
+    feed(status, (NOW, "menu_paid resource=gold price=1 builders=3 gold=3"))
+    assert status.builders == "3"
+    feed(status, (NOW, "upgrade_decision target=wall builders=2/6"))
+    feed(status, (NOW, "menu_paid resource=gold price=1 builders=1 gold=3"))
+    assert status.builders == "1 von 6"
+    feed(status, (NOW, "menu_paid resource=gold price=1 builders=7 gold=3"))
+    assert status.builders == "7"
 
 
 # -- the choices of the user -----------------------------------------------------------------
@@ -146,7 +176,7 @@ def test_nothing_else_is_a_choice(tmp_path, order):
 
 def test_a_broken_file_of_choices_is_ignored(tmp_path):
     path = tmp_path / "view.json"
-    for text in ("{", "[1]", '{"tab": "x", "compact": "yes"}'):
+    for text in ("{", "[1]", '{"tab": "x", "compact": "yes"}', "[" * 100_000):
         path.write_text(text, encoding="utf-8")
         assert ViewChoices(path).values["tab"] == "overview"
 
@@ -158,6 +188,9 @@ def test_about_says_what_is_known(tmp_path, config):
     ours = replace(config, root=tmp_path)
     alone = About(ours, None)()
     assert (alone["version"], alone["state"]) == (__version__, "off")
+    (tmp_path / "version.txt").write_text("1.2.3\n", encoding="utf-8")
+    (tmp_path / "version.txt").write_bytes(b"\xff\xfe")
+    assert About(ours, None)()["version"] == __version__
     (tmp_path / "version.txt").write_text("1.2.3\n", encoding="utf-8")
     updater = SimpleNamespace(found="", checked_at=None, refused="")
     about = About(ours, updater, now=NOW.timestamp)

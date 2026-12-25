@@ -7,6 +7,7 @@ import time
 import urllib.request
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from test_panel_clan import Rig
@@ -14,7 +15,7 @@ from test_panel_clan import Rig
 from cocbot import app_run, cli
 from cocbot.app_browser import Browser, arguments, find_programs
 from cocbot.app_history import AppStatus
-from cocbot.app_presence import BROWSER_GONE_S, BYE_S, SILENT_S, Presence
+from cocbot.app_presence import BROWSER_GONE_S, BYE_BUSY_S, BYE_S, SILENT_S, Presence
 from cocbot.app_run import Address, ask_for_window, read_address, run_window
 from cocbot.app_server import HEADER
 from cocbot.control_files import ControlAction, Phase, read_request
@@ -37,11 +38,12 @@ def test_a_closed_window_is_noticed_and_a_reload_is_not_one():
     assert here.opened(0) == 1 and not here.gone(100, False)
     assert here.seen(1, 5)
     here.bye(1, 6)
-    assert not here.gone(6 + BYE_S - 0.1, True)
+    assert not here.gone(6 + BYE_S - 0.1, False)
+    assert not here.gone(6 + BYE_BUSY_S - 0.1, True)  # a busy PC loads it slowly
     assert here.seen(1, 6.5)  # loaded again
     assert not here.gone(60, True)
     here.bye(1, 61)
-    assert here.gone(61 + BYE_S, True)
+    assert here.gone(61 + BYE_S, False) and here.gone(61 + BYE_BUSY_S, True)
 
 
 def test_silence_counts_only_without_the_browser():
@@ -80,6 +82,20 @@ def test_the_newest_window_counts():
     assert not here.gone(100, True)
 
 
+def test_the_window_before_stays_when_the_newest_never_comes():
+    here = Presence()
+    here.opened(0)
+    here.seen(1, 0)
+    here.opened(10)
+    assert not here.keep_older(11)  # nobody has looked since
+    assert here.seen(1, 60) and here.keep_older(130)
+    assert here.window == 1 and here.seen(1, 131) and here.waiting(131) == 0
+    here.opened(140)
+    here.seen(1, 141)
+    here.bye(1, 142)
+    assert not here.keep_older(150)  # that one is closed as well
+
+
 # -- the browser -----------------------------------------------------------------------------
 
 
@@ -115,6 +131,15 @@ def test_the_next_browser_when_one_does_not_start(tmp_path):
     assert browser.running() is True
     assert browser.skip() and browser.open("u") and asked == ["u"]
     assert browser.running() is None and browser.skip() is False
+
+
+def test_a_browser_that_is_only_slow_counts_as_running(tmp_path):
+    """On a busy PC (25.12.) Edge was given up while it was still starting."""
+    child = SimpleNamespace(poll=lambda: None)
+    browser = Browser(tmp_path, programs=lambda: [Path("edge.exe")], spawn=lambda *_a: child)
+    assert browser.open("u") and browser.running() is True
+    child.poll = lambda: 0
+    assert browser.running() is False
 
 
 # -- the whole panel --------------------------------------------------------------------------
@@ -167,13 +192,13 @@ class Started:
         return self
 
     def ends(self) -> int | None:
-        self.thread.join(20)
+        self.thread.join(60)
         assert not self.thread.is_alive()
         return self.code
 
 
 def until(ready) -> None:
-    end = time.monotonic() + 15
+    end = time.monotonic() + 60  # these tests also run beside a bot that needs all of the PC
     while not ready():
         assert time.monotonic() < end
         time.sleep(0.02)
@@ -183,8 +208,8 @@ def until(ready) -> None:
 def quick(monkeypatch):
     monkeypatch.setattr(app_run, "REFRESH_S", 0.05)
     monkeypatch.setattr(app_run, "FAREWELL_S", 0.3)
-    monkeypatch.setattr("cocbot.app_presence.BYE_S", 0.3)
-    monkeypatch.setattr("cocbot.app_presence.BROWSER_GONE_S", 0.3)
+    for name in ("BYE_S", "BYE_BUSY_S", "BROWSER_GONE_S"):
+        monkeypatch.setattr(f"cocbot.app_presence.{name}", 0.3)
 
 
 def test_a_click_reaches_the_bot_and_closing_leaves_it_alone(tmp_path, quick):
@@ -252,12 +277,22 @@ def test_a_second_start_gets_a_window_of_the_first(tmp_path, quick, monkeypatch,
     started.page.ask("api/bye", post=True)
     started.ends()
     assert ask_for_window(Address(1, "x", 1)) is False
+    assert ask_for_window(Address(1, "a b", 1)) is False
 
 
-def test_a_first_panel_that_does_not_answer_is_not_waited_for_forever(tmp_path):
-    times = iter(range(0, 1000, 10))
-    with InputLock(tmp_path, "testing"):
-        assert app_run._first_or_ask(tmp_path, lambda _s: None, lambda: next(times)) is False
+def test_a_first_panel_that_does_not_answer_is_not_waited_for_forever(tmp_path, monkeypatch):
+    monkeypatch.setattr(app_run, "ask_for_window", lambda _address: False)
+
+    def patience() -> int:
+        clock = Clock()
+        with InputLock(tmp_path, "testing"):
+            assert app_run._first_or_ask(tmp_path, lambda _s: None, clock) is False
+        return round(clock.at)
+
+    # It says nothing yet: a busy PC is slow, and a panel of our own would be a second one.
+    assert patience() >= app_run.SECOND_BEGIN_S
+    app_run._write_address(tmp_path, Address(1, "x", 1))
+    assert app_run.SECOND_S <= patience() < 60
     lock = app_run._first_or_ask(tmp_path, time.sleep, time.monotonic)
     assert isinstance(lock, InputLock)
     lock.__exit__(None, None, None)
@@ -317,8 +352,40 @@ def test_a_hidden_window_gets_more_time_after_an_update(tmp_path, alive, patienc
     assert page.urls == ["?w=2"] and patience <= clock.at < patience + 10
 
 
+def test_a_second_double_click_while_the_window_is_on_its_way(tmp_path, quick):
+    started = Started(tmp_path).start()
+    address = read_address(started.folder)
+    assert ask_for_window(address)
+    time.sleep(0.4)
+    assert len(started.page.urls) == 1
+    started.page.ask("api/state")
+    assert ask_for_window(address)
+    until(lambda: len(started.page.urls) == 2)
+    started.page.alive = False
+    started.page.ask("api/state")
+    assert started.ends() == 0
+
+
+def test_a_second_window_that_never_shows_does_not_end_the_first(tmp_path):
+    rig, page, presence, clock = made(tmp_path), Page(), Presence(), Clock()
+    window = app_run.Window(rig.panel, presence, page, clock=clock)
+    looks = []
+
+    def refresh(**_urgent):
+        looks.append(presence.seen(1, clock.at))
+        if len(looks) == 5:
+            window.answers().show()
+        rig.panel.done = presence.arrived and len(page.urls) == 2
+
+    rig.panel.refresh = refresh
+    window.run(lambda number: f"?w={number}")
+    assert page.urls == ["?w=1", "?w=2"] and all(looks) and presence.window == 1
+    assert clock.at >= app_run.OPEN_S
+
+
 def test_the_exe_hears_when_the_page_works(tmp_path, quick, monkeypatch):
-    monkeypatch.setattr("cocbot.app_presence.BYE_S", 3.0)  # a busy PC is slow between two looks
+    # A busy PC is slow between two looks.
+    monkeypatch.setattr("cocbot.app_presence.BYE_BUSY_S", 3.0)
     proof = tmp_path / "proof.txt"
     proof.touch()
     monkeypatch.setenv("COCBOT_PROOF", str(proof))

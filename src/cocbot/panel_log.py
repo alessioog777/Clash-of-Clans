@@ -52,6 +52,8 @@ def parse_line(line: str) -> LogEvent | None:
         at = datetime.fromisoformat(stamp)
     except ValueError:
         return None
+    if not 2000 <= at.year < 2100:  # Windows cannot count with it
+        return None
     fields = {}
     for key, raw in _FIELD_RE.findall(rest):
         value = raw
