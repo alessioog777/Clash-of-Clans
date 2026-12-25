@@ -55,7 +55,10 @@ class Parking:
             desktop, before = self._api.desktop(), self._api.normal_rect(hwnd)
             if _overlap(before, desktop):
                 self._home = Point(before.x, before.y)
-            self._api.restore_at(hwnd, Point(desktop.x - before.w - GAP, max(before.y, desktop.y)))
+            corner = Point(desktop.x - before.w - GAP, max(before.y, desktop.y))
+            self._api.restore_at(hwnd, corner)
+            # Windows puts a restored window back onto the desktop (25.12.); a moved one stays.
+            self._api.move(hwnd, corner)
         except BotError as exc:
             log.warning(format_event("window_park_failed", error=error_text(exc)))
             return False

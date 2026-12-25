@@ -39,7 +39,8 @@ class FakePlace:
     def restore_at(self, hwnd, corner):
         if self.broken:
             raise WindowError("SetWindowPlacement failed")
-        self.at = self.normal = Region(corner.x, corner.y, self.normal.w, self.normal.h)
+        x = max(corner.x, self.screens.x)  # as Windows does it
+        self.at = self.normal = Region(x, corner.y, self.normal.w, self.normal.h)
         self.minimized = False
 
     def move(self, hwnd, corner):
