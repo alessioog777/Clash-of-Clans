@@ -350,7 +350,7 @@ def test_cocbot_panel_needs_no_console(tmp_path, monkeypatch, config):
     monkeypatch.setattr(cli, "load_config", lambda _path: ours)
     shown, consoles = [], []
     monkeypatch.setattr(app_run, "run_window", lambda panel, *a, **k: shown.append(panel) or 0)
-    monkeypatch.setattr(app_run.win32, "show_console", lambda on: consoles.append(on) or True)
+    monkeypatch.setattr(app_run.win32_place, "show_console", lambda on: consoles.append(on) or True)
     monkeypatch.delenv("COCBOT_LAUNCHER", raising=False)
 
     class Broken:
@@ -368,7 +368,7 @@ def test_cocbot_panel_needs_no_console(tmp_path, monkeypatch, config):
 @pytest.mark.skipif(sys.platform != "win32", reason="the panel runs on Windows")
 def test_the_console_of_an_old_exe_is_hidden_and_back_after_an_error(monkeypatch):
     consoles = []
-    monkeypatch.setattr(app_run.win32, "show_console", lambda on: consoles.append(on) or True)
+    monkeypatch.setattr(app_run.win32_place, "show_console", lambda on: consoles.append(on) or True)
     monkeypatch.setattr(app_run, "_streams_that_work", lambda: None)
     monkeypatch.setenv("COCBOT_LAUNCHER", "1")
     monkeypatch.delenv("COCBOT_PROOF", raising=False)

@@ -26,7 +26,7 @@ from datetime import datetime
 from http import HTTPStatus
 from pathlib import Path
 
-from cocbot import win32
+from cocbot import win32_place
 from cocbot.app_about import About
 from cocbot.app_browser import Browser
 from cocbot.app_history import FILE as HISTORY_FILE
@@ -446,7 +446,7 @@ def cmd_app(args: argparse.Namespace, config: Config, runner: Runner) -> int:
     # Cocbot.exe of an older version still starts us in a console window. Any other console
     # is the user's own.
     old_exe = os.environ.get("COCBOT_LAUNCHER") == "1" and PROOF not in os.environ
-    hidden = old_exe and win32.show_console(False)
+    hidden = old_exe and win32_place.show_console(False)
     try:
         return _cmd_app(args, config, runner)
     except Exception as exc:
@@ -454,7 +454,7 @@ def cmd_app(args: argparse.Namespace, config: Config, runner: Runner) -> int:
         if not isinstance(exc, BotError):
             log.exception(format_event("window_crashed", error=error_text(exc)))
         if hidden:
-            win32.show_console(True)  # it says there what went wrong
+            win32_place.show_console(True)  # it says there what went wrong
         raise
 
 

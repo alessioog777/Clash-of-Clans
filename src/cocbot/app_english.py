@@ -92,6 +92,10 @@ _SENTENCES = {
     "sauber gestoppt": "Stopped cleanly.",
     "mit Strg+C gestoppt": "Stopped by hand.",
     "fertig (Anzahl Runden erreicht)": "Finished.",
+    "beendet: Das Bild des Spiels hat ein Format, das der Bot noch nicht kennt. Er braucht "
+    "einen Bildschirm im Format 16:10, zum Beispiel 1920x1200 oder 1680x1050. Danach das "
+    "Spiel neu starten": "The bot cannot read the game on this screen yet. Set the screen to a "
+    "16:10 size, for example 1920x1200 or 1680x1050, then start the game again.",
     "unerwartet beendet: abgestürzt oder von außen geschlossen": "The bot ended unexpectedly.",
     "aufgegeben: das Spiel kam nicht wieder in Gang, bitte nachsehen": "The bot gave up because "
     "the game did not come back.",

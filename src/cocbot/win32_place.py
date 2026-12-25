@@ -14,6 +14,7 @@ _SPI_GETWORKAREA = 0x30
 _SW_SHOWNOACTIVATE, _SW_SHOWMINNOACTIVE = 4, 7
 _SWP_NOSIZE, _SWP_NOZORDER, _SWP_NOACTIVATE = 0x1, 0x4, 0x10
 _HWND_BOTTOM = 1
+_SW_HIDE, _GA_ROOTOWNER = 0, 3
 
 
 class _Placement(ctypes.Structure):
@@ -29,6 +30,22 @@ class _Placement(ctypes.Structure):
 
 def _region(rect: wintypes.RECT) -> Region:
     return Region(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top)
+
+
+def show_console(visible: bool) -> bool:
+    """Hide the console window of this process, or bring it back. In a terminal program with
+    tabs the window may hold other work, so that one is only minimized. False: none is there."""
+    kernel32, user32 = ctypes.WinDLL("kernel32"), ctypes.WinDLL("user32")
+    kernel32.GetConsoleWindow.restype = user32.GetAncestor.restype = wintypes.HWND
+    user32.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
+    user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+    console = kernel32.GetConsoleWindow()
+    window = user32.GetAncestor(console, _GA_ROOTOWNER) if console else None
+    if not window or not (visible or user32.IsWindowVisible(wintypes.HWND(window))):
+        return False
+    away = _SW_HIDE if window == console else _SW_SHOWMINNOACTIVE
+    user32.ShowWindow(window, _SW_SHOWNOACTIVATE if visible else away)
+    return True
 
 
 class Win32Place:
