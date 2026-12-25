@@ -7,6 +7,7 @@ back. There is one such file for each user of Windows, not for each bot folder: 
 share the screens.
 """
 
+import contextlib
 import json
 import logging
 import os
@@ -91,6 +92,10 @@ class ScreenApi(Protocol):
         ...
 
 
+# The short side of the smallest mode that is used: 320x200 and 640x400 have the shape too.
+SMALLEST = 720
+
+
 def _same_rate(a: Mode, b: Mode) -> bool:
     return abs(a.rate - b.rate) <= _RATE_SLACK
 
@@ -101,7 +106,10 @@ def candidates(now: Mode, modes: Iterable[Mode], shape: Size) -> list[Mode]:
     good = {
         mode
         for mode in modes
-        if same_shape(mode.size, shape) and mode.turn == now.turn and mode.bits == now.bits
+        if same_shape(mode.size, shape)
+        and mode.turn == now.turn
+        and mode.bits == now.bits
+        and min(mode.width, mode.height) >= SMALLEST
     }
 
     def distance(mode: Mode) -> tuple[bool, int, int, int]:
@@ -144,7 +152,7 @@ def put_back(
     stays another one is no failure when the sizes are right: some laptops choose it."""
     for number in range(BACK_TRIES):
         try:
-            stored = api.stored()
+            stored = _stored_or_reset(api)
             if _is_back(api, before, stored):
                 return True
             if number % 2 == 0:
@@ -164,6 +172,16 @@ def put_back(
         return False
     log.warning(format_event("screen_back_other_rate", rates=[each.mode.rate for each in now]))
     return True
+
+
+def _stored_or_reset(api: ScreenApi) -> tuple[Shown, ...]:
+    """``api.stored``. One screen that cannot be read must not keep the others changed."""
+    try:
+        return api.stored()
+    except WindowError:
+        with contextlib.suppress(WindowError):
+            api.reset()
+        raise
 
 
 def _is_back(api: ScreenApi, before: tuple[Shown, ...], stored: tuple[Shown, ...]) -> bool:

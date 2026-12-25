@@ -6,12 +6,14 @@ from dataclasses import replace
 import pytest
 from test_window_format import FULL_HD, WIDE, A, B, FakeScreens, screen
 
-from cocbot.errors import ScreenBusyError, ScreenFixError
+from cocbot.errors import ScreenBusyError, ScreenFixError, WindowError
+from cocbot.geometry import Size
 from cocbot.screen_guard import OUTPUT_FILE, READY, start_guard, watch
 from cocbot.screen_modes import (
     FILE,
     Mode,
     Note,
+    candidates,
     forget,
     mend,
     put_back,
@@ -39,6 +41,29 @@ def test_a_laptop_that_chooses_its_rate_itself_is_back(clock, size_too):
 
     screens.reset, screens.put = reset, lambda _screen: reset()
     assert put_back(screens, before, clock.sleep) is not size_too
+
+
+def test_a_screen_whose_settings_cannot_be_read_does_not_keep_the_others_changed(clock):
+    screens = FakeScreens()
+    before = screens.shown()
+    screens.change(A, WIDE)
+
+    def stored():
+        raise WindowError("EnumDisplaySettingsExW failed")
+
+    screens.stored = stored
+    put_back(screens, before, clock.sleep)
+    assert screens.shown() == before
+
+
+def test_a_tiny_mode_of_the_right_shape_is_not_used():
+    laptop = Mode(1366, 768, 60, 32)
+    tiny = [Mode(640, 400, 60, 32), Mode(320, 200, 60, 32)]
+    assert candidates(laptop, [laptop, *tiny], Size(1200, 750)) == []
+    # Not even when only the tiny one has the refresh rate of now.
+    fast = replace(FULL_HD, rate=144)
+    offered = [fast, Mode(640, 400, 144, 32), WIDE]
+    assert candidates(fast, offered, Size(1200, 750)) == [WIDE]
 
 
 @pytest.fixture
