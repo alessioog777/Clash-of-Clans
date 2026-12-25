@@ -203,3 +203,27 @@ def test_the_aim_gets_the_spells_of_the_army_only(config, clock):
     attack(config, sim, clock, aim=lambda _frame, spells: asked.append(spells) or [])
     assert asked == [{"lightning_spell": 6, RAGE: 1, "earthquake_spell": 3}]
     assert len(rages(sim)) == 2
+
+
+def test_while_no_troop_is_to_be_seen_the_spells_stay_in_the_bar(config, clock, real_aim):
+    sim = SiegeSim(clock)
+    attack(config, sim, clock)
+    assert sim.bad == [] and rages(sim) == []
+
+
+def test_a_spell_goes_to_where_the_troops_are(config, clock, monkeypatch, real_aim):
+    seen = [(Point(500, 300), 2000), (Point(700, 250), 2000)]
+    monkeypatch.setattr("cocbot.attack_spells.spell_point", lambda *_: seen[len(rages(sim)) % 2])
+    sim = SiegeSim(clock)
+    attack(config, sim, clock)
+    assert [point for _, point in rages(sim)] == [point for point, _ in seen]
+
+
+def test_troops_behind_the_buttons_get_the_spell_as_close_as_the_map_goes(
+    config, clock, monkeypatch, real_aim
+):
+    monkeypatch.setattr("cocbot.attack_spells.spell_point", lambda *_: (Point(560, 582), 2000))
+    sim = SiegeSim(clock)
+    attack(config, sim, clock)
+    assert sim.bad == [] and rages(sim)
+    assert all(540 <= point.x <= 600 and 500 < point.y < 560 for _, point in rages(sim))

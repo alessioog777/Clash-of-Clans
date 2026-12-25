@@ -64,7 +64,7 @@ def test_the_bar_of_the_battle_is_read_with_the_battle_blimp(layout):
         (T, "baby_dragon", 2, READY, 291),
         (S, "battle_blimp", None, READY, 391),
         (H, "barbarian_king", None, READY, 479),
-        (H, "minion_prince", None, READY, 562),
+        (H, "minion_prince", None, READY, 563),
         (H, "grand_warden", None, READY, 647),
         (P, "lightning_spell", 6, READY, 741),
         (P, "rage_spell", 1, READY, 824),

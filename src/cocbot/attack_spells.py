@@ -32,6 +32,8 @@ LOOKS = 3
 # Why such a spell was not sent.
 NO_TROOPS = "no_troops"
 LOOK_AGAIN_S = 0.8
+# Shares of the way to the middle a point off the map is moved, the shortest that will do.
+BACK = (0.0, 0.1, 0.2, 0.3, 0.4)
 # The way of an army from the edge it was put down on.
 AHEAD = {"sw": (0.8, -0.6), "se": (-0.8, -0.6), "nw": (0.8, 0.6), "ne": (-0.8, 0.6)}
 
@@ -91,10 +93,21 @@ class SpellsOnTroops:
             log.info(format_event("attack_spell_aim", status="no_troops"))
             return None, 0
         place, amount = found
-        try:
-            check_map_point(place, size, battle.map, battle.hud)
-        except InputError as exc:
-            log.info(format_event("attack_spell_aim", status="off_map", why=str(exc)))
+        # Troops at the lower edge fight behind the buttons: as close to them as the map goes.
+        for back in BACK:
+            nearer = Point(
+                round(place.x + (middle.x - place.x) * back),
+                round(place.y + (middle.y - place.y) * back),
+            )
+            try:
+                check_map_point(nearer, size, battle.map, battle.hud)
+            except InputError as exc:
+                log.debug(format_event("attack_spell_aim", status="off_map", why=str(exc)))
+                continue
+            place = nearer
+            break
+        else:
+            log.info(format_event("attack_spell_aim", status="off_map", x=place.x, y=place.y))
             return None, 0
         log.info(format_event("attack_spell_aim", x=place.x, y=place.y, army=amount))
         return place, amount

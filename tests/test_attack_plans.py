@@ -119,7 +119,7 @@ def test_a_further_plan_must_fit_the_other_files():
 
 def test_the_shipped_file_has_a_pekka_plan_and_a_dragon_plan():
     plan = load_attack_plan(PLAN_TOML)
-    assert plan.name == "pekka" and [o.name for o in plan.others] == ["dragons"]
+    assert plan.name == "pekka" and [o.name for o in plan.others] == ["dragons", "electro"]
     assert choose_plan(plan, DRAGON_UNITS).name == "dragons"
     assert choose_plan(plan, PEKKA_UNITS) is plan
     # Nothing the plans know (or nothing at all): the plan of the top, as before.
