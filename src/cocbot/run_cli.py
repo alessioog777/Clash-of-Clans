@@ -5,7 +5,9 @@ account (``account_run``), then the routines with what was read. A dry run does 
 """
 
 import argparse
+import ctypes
 import logging
+import sys
 from collections.abc import Callable
 from functools import partial
 
@@ -32,6 +34,9 @@ from cocbot.vision import TEMPLATES_DIR, ScreenClassifier, load_screens
 
 log = logging.getLogger("cocbot.cli")
 
+# Windows: ABOVE_NORMAL_PRIORITY_CLASS.
+ABOVE_NORMAL = 0x8000
+
 
 def build_classifier(config: Config) -> ScreenClassifier:
     definitions = load_screens(
@@ -49,6 +54,7 @@ def cmd_run(
 ) -> int:
     if args.max_ticks is not None and args.max_ticks < 1:
         raise InputError(f"--max-ticks must be at least 1, got {args.max_ticks}")
+    go_first()
     classifier = build_classifier(config)
     control = make_control(config.logging.dir, args)
     if not config.bot.detect_account or args.dry_run:
@@ -72,6 +78,15 @@ def cmd_run(
         return 0
     print(f"stopped after {supervisor.ticks} tick(s)")
     return 0
+
+
+def go_first() -> None:
+    """Other programs must not slow a battle down: with a busy PC the army took 43 and 51 s
+    to go down instead of 25, and both battles were lost (25.12.)."""
+    if sys.platform == "win32":
+        kernel = ctypes.windll.kernel32
+        kernel.GetCurrentProcess.restype = ctypes.c_void_p
+        kernel.SetPriorityClass(ctypes.c_void_p(kernel.GetCurrentProcess()), ABOVE_NORMAL)
 
 
 def _session(args: argparse.Namespace, session_factory):
