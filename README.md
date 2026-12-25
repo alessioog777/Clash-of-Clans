@@ -7,6 +7,11 @@
 
 Supervisor, watchdog and screen recognition are the same for both.
 
+For players there is **Cocbot.exe** (see Releases): a double click opens the window of the
+bot, everything else is loaded and kept up to date by itself, in `%LOCALAPPDATA%\Cocbot`
+(`start.log` there says what was loaded and what went wrong). With arguments, as in
+`start /wait Cocbot.exe --version`, it writes to the console it was started from.
+
 ## Window backend (Google Play Games on PC)
 
 Requirements: Google Play Games on PC is installed, Clash of Clans is installed in it and
@@ -774,7 +779,7 @@ cocbot tap X Y                             # tap a pixel of the frame (1200x750 
 cocbot swipe X1 Y1 X2 Y2 [--duration-ms N]
 cocbot screen [--image PATH]               # classify the live screen or a saved PNG
 cocbot run [--max-ticks N] [--dry-run] [--attack] [--upgrade] [--items] [--army] [--research] [--night]  # until Ctrl+C
-cocbot panel [--dry-run] [--plain]         # control terminal for the bot (or double-click scripts\panel.cmd)
+cocbot panel [--dry-run] [--terminal]      # control window for the bot (or double-click scripts\panel.cmd)
 cocbot resources [--image PATH]            # read the four resource counters once
 cocbot bubbles [--image PATH] [--annotate] # list the collect bubbles; never taps
 cocbot loot [--image PATH]                 # read the loot of the enemy village on screen
@@ -825,28 +830,34 @@ Exit codes: 0 ok, 1 invalid input, 2 configuration error,
 4 failed `doctor` check, 5 the watchdog gave up, 6 input refused because the Windows
 session is locked. Logs are written to `logs/`.
 
-## Control terminal (`cocbot panel`)
+## Control panel (`cocbot panel`)
 
-`cocbot panel`, or a double-click on `scripts\panel.cmd`, opens a terminal (its texts are
-German) that shows the mode, the storages, what the bot is doing, attacks, stars and loot
-since the start and today, and the last important events. It starts `cocbot run` as a
+`cocbot panel`, or a double-click on `scripts\panel.cmd`, opens a window with buttons (its texts
+are English, those of the terminal are German). It is a page in Microsoft Edge without address bar (else Chrome, else the default
+browser), served by the panel itself on 127.0.0.1 behind a secret address (`app_server`).
+Closing the window ends the panel, not the bot; a second start only opens the window again.
+The address, the browser's profile, the user's choices (`view.json`) and the battles of the last
+days (`history.json`) are in `logs/window/`. `cocbot panel --terminal` shows the most important
+things in the terminal, with keys. The panel shows the mode, the storages, what the bot is
+doing, attacks, stars and loot since the start and today, and the last important events; the
+window also has the statistics of the last seven days. It starts `cocbot run` as a
 process of its own or joins a run that already goes on, and never sends input to the game.
 
-| Key | What it does |
+| Card or key | What it does |
 |-----|--------------|
-| `1` Betreuen | `cocbot run --upgrade --items --research`: everything but attacks |
-| `2` Farmen | the same with `--attack`, and `--army` when `config/army.toml` has `enabled = true` |
-| `3` Clankrieg | stops the bot cleanly, reads all enemies and lets the user choose one; no attack yet |
+| `1` Betreuen (Village Care) | `cocbot run --upgrade --items --research`: everything but attacks |
+| `2` Farmen (Farming) | the same with `--attack`, and `--army` when `config/army.toml` has `enabled = true` |
+| `3` Clankrieg (Clan War) | stops the bot cleanly, reads all enemies and lets the user choose one; no attack yet |
 | `W` | after `3`: start the same kind of run again that was stopped for it (never by itself) |
-| `4` Nachtwelt | the same as `1` with `--night`; only when `[night]` has `enabled = true` |
+| `4` Nachtwelt (Builder Base) | the same as `1` with `--night`; only when `[night]` has `enabled = true` |
 | `P` | pause / go on |
 | `S` | stop cleanly |
 | `Q` | leave the terminal; it asks whether the bot goes on |
 
 What a routine may do stays with the config: `[obstacles]`, `[equipment]`, `[apprentice]`,
 `[items]`, `[research]` and `[upgrade.menu]` run in both modes when they are enabled there.
-Changing the mode stops the run cleanly first. `--dry-run` starts dry runs, `--plain` leaves out
-colours and prints the screen again only now and then.
+Changing the mode stops the run cleanly first. `--dry-run` starts dry runs, `--plain` is
+`--terminal` without colours and prints the screen again only now and then.
 
 The panel writes a request (`pause`, `resume`, `stop`) for exactly this run into
 `logs/control.json`; the run answers in `logs/run_state.json` and logs `event=control`. The

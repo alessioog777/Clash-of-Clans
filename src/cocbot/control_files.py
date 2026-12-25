@@ -122,6 +122,11 @@ def _typed(data: dict[str, object] | None, types: dict[str, type | tuple[type, .
     )
 
 
+def _is_time(value: object) -> bool:
+    """Not in a far year, which Windows cannot count with; ``nan`` is not in the range either."""
+    return 0 <= value < 1e10  # type: ignore[operator]
+
+
 def _is_id(value: object) -> bool:
     return isinstance(value, str) and _ID_RE.fullmatch(value) is not None
 
@@ -145,7 +150,7 @@ def read_request(directory: Path) -> ControlRequest | None:
     if not _typed(data, {"id": str, "run_id": str, "action": str, "at": (int, float)}):
         return None
     assert data is not None
-    if not (_is_id(data["id"]) and _is_id(data["run_id"])):
+    if not (_is_id(data["id"]) and _is_id(data["run_id"]) and _is_time(data["at"])):
         return None
     action = data.pop("action")
     return _build(lambda: ControlRequest(action=ControlAction(action), **data))  # type: ignore[arg-type]
@@ -168,7 +173,7 @@ def read_state(directory: Path) -> RunState | None:
     if not _typed(data, types):
         return None
     assert data is not None
-    if not _is_id(data["run_id"]) or data["pid"] <= 0:  # type: ignore[operator]
+    if not (_is_id(data["run_id"]) and _is_time(data["since"])) or data["pid"] <= 0:  # type: ignore[operator]
         return None
     phase = data.pop("phase")
     return _build(lambda: RunState(phase=Phase(phase), **data))  # type: ignore[arg-type]

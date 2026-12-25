@@ -1,35 +1,42 @@
-// Cocbot.exe: starts the control terminal of the bot and keeps the bot up to date.
+// Cocbot.exe: opens the window of the bot and keeps the bot up to date.
 //
 // Everything lives in %LOCALAPPDATA%\Cocbot (not beside the exe: OneDrive and long paths
 // get in the way there): "runtime" (Python with its packages)
 // and "bot" (the bot of one release: src, config, version.txt, and what belongs to this PC:
-// config\local.toml, logs, captures). At every start, and whenever the terminal ends with
+// config\local.toml, logs, captures). At every start, and whenever the bot's window ends with
 // code 75, the newest release is looked up; each file is checked against the SHA-256 of the
-// release before it is used. A version that ends with an error right after its update is
-// taken back. Without internet the installed version starts.
+// release before it is used. A version that ends with an error before its window has worked
+// once is taken back. Without internet the installed version starts.
+//
+// A Windows program, so there is no console: Window.cs shows what is loaded and what went
+// wrong. With arguments ("Cocbot.exe screen") it writes to the console it was started from
+// and shows no window; nor does it with COCBOT_QUIET set (nobody is there who could click).
 //
 // Built by scripts/build_release.py with the C# compiler of the .NET Framework (C# 5).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.IO.Compression;
 using System.Net;
 using System.Reflection;
-using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
+using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Cocbot")]
 [assembly: AssemblyVersion("1.0.0.0")]
 // Another number here: every PC fetches this new exe with the next release.
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
-static class Cocbot
+static partial class Cocbot
 {
     const string Releases = "https://github.com/alessioog777/Clash-of-Clans/releases/latest/download/";
     const int UpdateCode = 75;
+    const int OtherPanelCode = 77; // only a window of the bot that is open already
     const int CrashSeconds = 30;
+    const int OpenSeconds = 100; // for the window of the bot; the first time takes longest
+    const string Starting = "Starting Cocbot ...";
     static readonly string Exe = Assembly.GetExecutingAssembly().Location;
     static readonly string Home = HomeFolder();
     static readonly string Bot = Path.Combine(Home, "bot");
@@ -39,11 +46,18 @@ static class Cocbot
     static readonly string OldRuntime = Path.Combine(Home, "runtime.alt");
     // The version that was taken back, also after a restart of this exe.
     static readonly string Bad = Path.Combine(Home, "startet-nicht.txt");
+    // There while an installed version still has to show that it works: src/cocbot/app_run.py
+    // deletes it once the page of the window is there. Inside: "runtime" with a new Python.
+    static readonly string Fresh = Path.Combine(Home, "ungeprueft.txt");
     static readonly string[] Parts = { "src", "config" };
     // A version that could not be installed or did not start: not tried again by this exe.
     static string skip = "";
     static string problem = "";
     static bool newRuntime = false;
+    static bool crashed; // Python ended with an error: the log says more
+    static LoadWindow window; // null: only text
+    static bool console;
+    static readonly string LogFile = Path.Combine(Home, "start.log");
 
     static string HomeFolder()
     {
@@ -52,56 +66,132 @@ static class Cocbot
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cocbot");
     }
 
+    [STAThread]
     static int Main(string[] args)
     {
         // A new exe is started like this once before it takes the place of the old one.
         if (args.Length == 1 && args[0] == "--selbsttest") return 0;
-        Console.OutputEncoding = new UTF8Encoding(false);
-        Console.Title = "Cocbot";
         ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2
-        // Ctrl+C belongs to the terminal of the bot, which asks before it leaves.
-        Console.CancelKeyPress += delegate(object s, ConsoleCancelEventArgs e) { e.Cancel = true; };
-        try
+        bool quiet = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("COCBOT_QUIET"));
+        if (args.Length > 0 || quiet)
         {
-            Directory.CreateDirectory(Home);
-            skip = Read(Bad);
-            bool asked = false;
-            while (true)
-            {
-                bool updated = Locked(Update);
-                if (!File.Exists(Python()) || !Directory.Exists(Path.Combine(Bot, "src")))
-                    return Fail("Der Bot konnte nicht geladen werden (" + problem + "). Bitte später noch einmal starten.");
-                Stopwatch watch = Stopwatch.StartNew();
-                // Asked for an update and got none: "*" keeps the terminal from asking again at once.
-                int code = Start(args, asked && !updated ? "*" : skip);
-                asked = code == UpdateCode;
-                if (code == 0 || asked || watch.Elapsed.TotalSeconds >= CrashSeconds) Locked(Settle);
-                if (asked) continue;
-                if (code != 0 && updated && watch.Elapsed.TotalSeconds < CrashSeconds && Locked(TakeBack))
-                {
-                    Console.WriteLine("Die neue Version startet nicht. Die vorherige läuft weiter.");
-                    continue;
-                }
-                if (code != 0) return Fail("Der Bot wurde mit einem Fehler beendet (Code " + code + ").");
-                return 0;
-            }
+            console = args.Length > 0 && Native.JoinConsole();
+            // The console of a user keeps its own code page.
+            if (Console.IsOutputRedirected)
+                Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true });
+            // Ctrl+C belongs to the bot, which finishes cleanly.
+            Console.CancelKeyPress += delegate(object s, ConsoleCancelEventArgs e) { e.Cancel = true; };
+            return Run(args);
         }
-        catch (Exception e)
+        Native.SetProcessDPIAware();
+        Application.EnableVisualStyles();
+        window = new LoadWindow(Exe);
+        int code = 1;
+        Thread work = new Thread(delegate()
         {
-            return Fail("Fehler: " + e.Message);
+            try { code = Run(args); }
+            finally { window.Finish(); }
+        });
+        work.IsBackground = true;
+        work.Start();
+        Application.Run();
+        return code;
+    }
+
+    static int Run(string[] args)
+    {
+        while (true)
+        {
+            string trouble;
+            try { trouble = Work(args); }
+            catch (Exception e)
+            {
+                trouble = Sentence("Cocbot cannot start: " + Loader.Reason(e));
+                Log(e.ToString());
+            }
+            if (trouble == "") return 0;
+            Log(trouble);
+            if (window == null)
+            {
+                Console.WriteLine();
+                Console.WriteLine(trouble);
+                return 1;
+            }
+            if (!window.Ask(trouble, crashed ? LogFile : null)) return 1;
         }
     }
 
-    static int Fail(string text)
+    // Until the bot's window is closed. The result says what went wrong, "" for nothing.
+    static string Work(string[] args)
     {
-        Console.WriteLine();
-        Console.WriteLine(text);
-        if (!Console.IsInputRedirected)
+        Directory.CreateDirectory(Home);
+        skip = Read(Bad);
+        problem = "";
+        crashed = false;
+        bool asked = false;
+        if (window != null) window.Status(Starting, !File.Exists(Python()));
+        while (true)
         {
-            Console.WriteLine("Zum Schließen eine Taste drücken.");
-            Console.ReadKey(true);
+            bool updated = Locked(Update);
+            // Closed while loading. An update that is in place still has to show that it starts.
+            if (Stopped() && !updated) return "";
+            if (!File.Exists(Python()) || !Directory.Exists(Path.Combine(Bot, "src")))
+                return Sentence("The bot could not be downloaded: "
+                    + (problem == "" ? "Another copy of Cocbot is downloading right now" : problem));
+            Stopwatch watch = Stopwatch.StartNew();
+            // Asked for an update and got none: "*" keeps the window from asking again at once.
+            int code = Start(args, asked && !updated ? "*" : skip);
+            asked = code == UpdateCode;
+            if (code == OtherPanelCode) return ""; // this version has not been tried
+            // A command has no window to show: there the end or some time has to do.
+            bool lasted = args.Length > 0 && (code == 0 || watch.Elapsed.TotalSeconds >= CrashSeconds);
+            bool works = lasted || !File.Exists(Fresh);
+            if (works) Locked(Settle);
+            if (asked) continue;
+            // A command may end with an error of its own: that counts only right after the update.
+            if (code != 0 && !works && (updated || args.Length == 0) && Locked(TakeBack))
+            {
+                Say("The new version does not start. Going back to the one before.");
+                continue;
+            }
+            if (code == 0) return "";
+            crashed = true;
+            if (window == null) return "The bot ended with an error (code " + code + ").";
+            return "The bot ended with an error. Please try again. "
+                + "If it happens again, send us this file.";
         }
-        return 1;
+    }
+
+    static bool Stopped() { return window != null && window.Quit; }
+
+    static string Sentence(string text)
+    {
+        return text.EndsWith("?") || text.EndsWith("!") || text.EndsWith(".") ? text : text + ".";
+    }
+
+    // One argument for a command line. Backslashes count there only before a quote, and each
+    // of those has to be written twice.
+    static string Quoted(string arg)
+    {
+        arg = Regex.Replace(arg, "(\\\\*)\"", "$1$1\\\"");
+        return "\"" + Regex.Replace(arg, "(\\\\+)\\z", "$1$1") + "\"";
+    }
+
+    static void Say(string text)
+    {
+        if (window != null) window.Status(text, true);
+        else Console.WriteLine(text);
+        Log(text);
+    }
+
+    static void Log(string text)
+    {
+        try
+        {
+            if (File.Exists(LogFile) && new FileInfo(LogFile).Length > 200000) File.Delete(LogFile);
+            File.AppendAllText(LogFile, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + text + "\r\n");
+        }
+        catch (Exception) { } // two at once, or no right to write: not worth an end
     }
 
     static string Python() { return Path.Combine(Runtime, "python.exe"); }
@@ -110,17 +200,69 @@ static class Cocbot
     {
         StringBuilder line = new StringBuilder("-m cocbot");
         if (args.Length == 0) line.Append(" panel");
-        foreach (string arg in args) line.Append(" \"").Append(arg.Replace("\"", "\\\"")).Append("\"");
+        foreach (string arg in args) line.Append(" ").Append(Quoted(arg));
         ProcessStartInfo info = new ProcessStartInfo(Python(), line.ToString());
         info.UseShellExecute = false;
         info.WorkingDirectory = Bot;
         info.EnvironmentVariables["COCBOT_LAUNCHER"] = "1";
+        info.EnvironmentVariables["COCBOT_PROOF"] = Fresh;
         info.EnvironmentVariables["COCBOT_SKIP_UPDATE"] = skipped;
         info.EnvironmentVariables["PYTHONDONTWRITEBYTECODE"] = "1";
+        // Without a console here Windows would open one for Python. The empty input makes
+        // .NET hand over the outputs of this program as well, wherever they go.
+        info.CreateNoWindow = info.RedirectStandardInput = !console;
+        if (args.Length == 0) return Panel(info);
         using (Process process = Process.Start(info))
         {
+            if (!console) process.StandardInput.Close();
             process.WaitForExit();
             return process.ExitCode;
+        }
+    }
+
+    // The window of the bot. What Python writes meanwhile matters only after an error.
+    static int Panel(ProcessStartInfo info)
+    {
+        info.RedirectStandardOutput = info.RedirectStandardError = true;
+        Queue<string> last = new Queue<string>();
+        DataReceivedEventHandler keep = delegate(object s, DataReceivedEventArgs e)
+        {
+            if (e.Data == null) return;
+            lock (last)
+            {
+                last.Enqueue(e.Data);
+                if (last.Count > 40) last.Dequeue();
+            }
+        };
+        if (window != null)
+        {
+            window.Quit = false;
+            window.Status(Starting, false);
+            Native.LetOthersInFront();
+        }
+        using (Process process = Process.Start(info))
+        {
+            process.StandardInput.Close();
+            process.OutputDataReceived += keep;
+            process.ErrorDataReceived += keep;
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+            Stopwatch watch = Stopwatch.StartNew();
+            bool shown = window == null;
+            // Always with a time: without one .NET waits for everybody who has inherited the
+            // outputs, and the bot may go on when its window is closed.
+            while (!process.WaitForExit(shown ? int.MaxValue : 200))
+            {
+                if (shown || (watch.Elapsed.TotalSeconds < OpenSeconds && !Native.PanelOpen())) continue;
+                window.Away();
+                shown = true;
+            }
+            if (window != null) window.Quit = false; // closing it did not mean the bot
+            int code = process.ExitCode;
+            if (code == 0 || code == UpdateCode || code == OtherPanelCode) return code;
+            Thread.Sleep(300); // the last lines are still on their way
+            lock (last) Log("Code " + code + "\r\n" + string.Join("\r\n", last));
+            return code;
         }
     }
 
@@ -131,7 +273,12 @@ static class Cocbot
         using (Mutex mutex = new Mutex(false, name))
         {
             bool mine;
-            try { mine = mutex.WaitOne(TimeSpan.FromMinutes(10)); }
+            try
+            {
+                Stopwatch watch = Stopwatch.StartNew();
+                while (!(mine = mutex.WaitOne(200)))
+                    if (watch.Elapsed.TotalMinutes >= 10 || Stopped()) break;
+            }
             catch (AbandonedMutexException) { mine = true; }
             if (!mine) return false;
             try { return work(); }
@@ -139,11 +286,17 @@ static class Cocbot
         }
     }
 
-    // Whether a bot started earlier still runs (the terminal may be closed meanwhile): it
-    // holds a lock on the first byte of this file, see src/cocbot/lock.py.
-    static bool BotRuns()
+    // Whether a bot started earlier still runs (its window may be closed meanwhile), or its
+    // window is open: its files are not changed under it.
+    static bool InUse()
     {
-        string path = Path.Combine(Bot, "logs", "input.lock");
+        string logs = Path.Combine(Bot, "logs");
+        return Held(Path.Combine(logs, "input.lock")) || Held(Path.Combine(logs, "window", "input.lock"));
+    }
+
+    // Each holds a lock on the first byte of its file, see src/cocbot/lock.py.
+    static bool Held(string path)
+    {
         if (!File.Exists(path)) return false;
         try
         {
@@ -158,7 +311,7 @@ static class Cocbot
     static bool Update()
     {
         Repair();
-        if (BotRuns()) return false;
+        if (InUse()) return false;
         string wanted = "";
         try
         {
@@ -169,27 +322,35 @@ static class Cocbot
             if (File.Exists(Python()) && wanted == skip) return false;
             if (!File.Exists(Python()) || Read(stamp) != release["runtime_sha256"])
             {
-                Console.WriteLine("Einen Moment, die Grundlage des Bots wird geladen (einmalig, etwa 80 MB) ...");
+                Say("One moment, getting everything the bot needs. This is rarely necessary.");
                 Unpack(release["runtime"], release["runtime_sha256"]);
-                Clear(OldRuntime);
-                if (Directory.Exists(Runtime)) Move(Runtime, OldRuntime);
-                Move(New, Runtime);
+                Folder.Clear(OldRuntime);
+                if (Directory.Exists(Runtime)) Folder.Move(Runtime, OldRuntime);
+                Folder.Move(New, Runtime);
                 File.WriteAllText(stamp, release["runtime_sha256"]);
                 newRuntime = Directory.Exists(OldRuntime);
             }
             if (Read(Path.Combine(Bot, "version.txt")) == wanted || wanted == skip) return false;
-            Console.WriteLine("Neue Version " + wanted + " wird geladen ...");
+            Say("Downloading version " + wanted + " ...");
             Unpack(release["app"], release["app_sha256"]);
             Install(wanted);
-            Console.WriteLine("Version " + wanted + " ist bereit.");
+            Say("Version " + wanted + " is ready.");
             return true;
         }
         catch (Exception e)
         {
             // Offline, a broken download, a file in use: the installed version goes on.
             if (wanted != "") skip = wanted;
-            problem = e.Message;
-            Console.WriteLine("Kein Update möglich (" + e.Message + ").");
+            problem = Loader.Reason(e);
+            if (window == null) Console.WriteLine(Sentence("No update possible: " + problem));
+            Log("No update possible: " + e);
+            // Closed between the new Python and the new bot: back to the Python that fits.
+            if (Stopped() && newRuntime && Directory.Exists(OldRuntime))
+            {
+                Folder.Clear(Runtime);
+                Folder.Move(OldRuntime, Runtime);
+                newRuntime = false;
+            }
             Repair();
             return false;
         }
@@ -201,16 +362,17 @@ static class Cocbot
         string given = Path.Combine(Path.GetDirectoryName(Exe), "local.toml");
         if (File.Exists(local)) File.Copy(local, Path.Combine(New, "config", "local.toml"), true);
         else if (File.Exists(given)) File.Copy(given, Path.Combine(New, "config", "local.toml"), true);
-        Clear(Old);
+        Folder.Clear(Old);
         Directory.CreateDirectory(Old);
         Directory.CreateDirectory(Bot);
         string stamp = Path.Combine(Bot, "version.txt");
         if (File.Exists(stamp)) File.Copy(stamp, Path.Combine(Old, "version.txt"));
         foreach (string part in Parts)
-            if (Directory.Exists(Path.Combine(Bot, part))) Move(Path.Combine(Bot, part), Path.Combine(Old, part));
-        foreach (string part in Parts) Move(Path.Combine(New, part), Path.Combine(Bot, part));
+            if (Directory.Exists(Path.Combine(Bot, part))) Folder.Move(Path.Combine(Bot, part), Path.Combine(Old, part));
+        foreach (string part in Parts) Folder.Move(Path.Combine(New, part), Path.Combine(Bot, part));
+        File.WriteAllText(Fresh, newRuntime ? "runtime" : "bot");
         File.WriteAllText(stamp, version);
-        Clear(New);
+        Folder.Clear(New);
     }
 
     // An installation that was cut off half way: the parts that are missing come back.
@@ -220,21 +382,22 @@ static class Cocbot
         foreach (string part in Parts)
             if (!Directory.Exists(Path.Combine(Bot, part)) && Directory.Exists(Path.Combine(Old, part))) cut = true;
         if (cut) Restore();
-        if (!Directory.Exists(Runtime) && Directory.Exists(OldRuntime)) Move(OldRuntime, Runtime);
+        if (!Directory.Exists(Runtime) && Directory.Exists(OldRuntime)) Folder.Move(OldRuntime, Runtime);
     }
 
     static bool TakeBack()
     {
-        if (BotRuns() || !Directory.Exists(Path.Combine(Old, "src"))) return false;
+        if (InUse() || !Directory.Exists(Path.Combine(Old, "src"))) return false;
         skip = Read(Path.Combine(Bot, "version.txt"));
         File.WriteAllText(Bad, skip);
         Restore();
-        if (newRuntime && Directory.Exists(OldRuntime))
+        if ((newRuntime || Read(Fresh) == "runtime") && Directory.Exists(OldRuntime))
         {
-            Clear(Runtime);
-            Move(OldRuntime, Runtime);
+            Folder.Clear(Runtime);
+            Folder.Move(OldRuntime, Runtime);
         }
         newRuntime = false;
+        File.Delete(Fresh);
         return true;
     }
 
@@ -242,7 +405,8 @@ static class Cocbot
     static bool Settle()
     {
         newRuntime = false;
-        try { Clear(OldRuntime); }
+        File.Delete(Fresh);
+        try { Folder.Clear(OldRuntime); }
         catch (Exception) { } // still in use: gone another time
         return true;
     }
@@ -252,123 +416,12 @@ static class Cocbot
         foreach (string part in Parts)
         {
             if (!Directory.Exists(Path.Combine(Old, part))) continue;
-            Clear(Path.Combine(Bot, part));
-            Move(Path.Combine(Old, part), Path.Combine(Bot, part));
+            Folder.Clear(Path.Combine(Bot, part));
+            Folder.Move(Path.Combine(Old, part), Path.Combine(Bot, part));
         }
         string stamp = Path.Combine(Old, "version.txt");
         if (File.Exists(stamp)) File.Copy(stamp, Path.Combine(Bot, "version.txt"), true);
     }
 
-    // The exe itself: Windows lets a running program be renamed, the new one starts next time.
-    static void Renew(Dictionary<string, string> release)
-    {
-        string kept = Exe + ".alt";
-        try { if (File.Exists(kept)) File.Delete(kept); }
-        catch (Exception) { return; }
-        if (FileVersionInfo.GetVersionInfo(Exe).FileVersion == release["exe_version"]) return;
-        try
-        {
-            string file = Fetch(release["exe"], release["exe_sha256"]);
-            if (!Works(file)) return;
-            // Beside the old one first: from there on it is two renames and nothing else.
-            string beside = Exe + ".neu";
-            File.Copy(file, beside, true);
-            File.Delete(file);
-            File.Move(Exe, kept);
-            for (int tries = 0; ; tries++)
-            {
-                try { File.Move(tries < 5 ? beside : kept, Exe); return; }
-                catch (Exception) { if (tries >= 40) throw; }
-                Thread.Sleep(300);
-            }
-        }
-        catch (Exception) { } // a folder without the right to write: the old one still works
-    }
-
-    static bool Works(string file)
-    {
-        ProcessStartInfo info = new ProcessStartInfo(file, "--selbsttest");
-        info.UseShellExecute = false;
-        using (Process process = Process.Start(info))
-            return process.WaitForExit(60000) && process.ExitCode == 0;
-    }
-
-    static string Source()
-    {
-        string other = Environment.GetEnvironmentVariable("COCBOT_RELEASES"); // for tests
-        return string.IsNullOrEmpty(other) ? Releases : other;
-    }
-
-    static Dictionary<string, string> Manifest()
-    {
-        Dictionary<string, string> values = new Dictionary<string, string>();
-        string text;
-        using (WebClient client = new WebClient()) text = client.DownloadString(Source() + "version.txt");
-        foreach (string line in text.Split('\n'))
-        {
-            int at = line.IndexOf('=');
-            if (at > 0) values[line.Substring(0, at).Trim()] = line.Substring(at + 1).Trim();
-        }
-        foreach (string key in new[] { "version", "app", "app_sha256", "runtime", "runtime_sha256", "exe", "exe_sha256", "exe_version" })
-            if (!values.ContainsKey(key)) throw new InvalidDataException("Versionsdatei unvollständig");
-        return values;
-    }
-
-    static string Fetch(string name, string sha256)
-    {
-        if (name != Path.GetFileName(name)) throw new InvalidDataException("falscher Dateiname");
-        string file = Path.Combine(Home, name + ".laden");
-        using (WebClient client = new WebClient()) client.DownloadFile(Source() + name, file);
-        if (Hash(File.ReadAllBytes(file)) != sha256)
-        {
-            File.Delete(file);
-            throw new InvalidDataException("die Prüfsumme von " + name + " stimmt nicht");
-        }
-        return file;
-    }
-
-    static void Unpack(string name, string sha256)
-    {
-        string file = Fetch(name, sha256);
-        Clear(New);
-        ZipFile.ExtractToDirectory(file, New);
-        File.Delete(file);
-    }
-
-    static string Hash(byte[] data)
-    {
-        using (SHA256 sha = SHA256.Create())
-            return BitConverter.ToString(sha.ComputeHash(data)).Replace("-", "").ToLowerInvariant();
-    }
-
     static string Read(string path) { return File.Exists(path) ? File.ReadAllText(path).Trim() : ""; }
-
-    static void Clear(string folder)
-    {
-        for (int tries = 0; Directory.Exists(folder); tries++)
-        {
-            try
-            {
-                // Directory.Delete stops at anything marked as read-only.
-                DirectoryInfo all = new DirectoryInfo(folder);
-                all.Attributes = FileAttributes.Directory;
-                foreach (FileSystemInfo item in all.GetFileSystemInfos("*", SearchOption.AllDirectories))
-                    if ((item.Attributes & FileAttributes.ReadOnly) != 0) item.Attributes &= ~FileAttributes.ReadOnly;
-                Directory.Delete(folder, true);
-            }
-            catch (Exception) { if (tries >= 10) throw; }
-            Thread.Sleep(tries == 0 ? 20 : 300);
-        }
-    }
-
-    // A virus scanner may hold a new file for a moment.
-    static void Move(string from, string to)
-    {
-        for (int tries = 0; ; tries++)
-        {
-            try { Directory.Move(from, to); return; }
-            catch (Exception) { if (tries >= 10) throw; }
-            Thread.Sleep(300);
-        }
-    }
 }

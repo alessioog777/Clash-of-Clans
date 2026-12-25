@@ -1,0 +1,123 @@
+"""What a click in the window does: the same orders as the keys of the panel.
+
+A click was aimed at what the page showed up to a second ago. So a button that means two
+things (pause and go on) says which one the user saw, and the choice of an enemy names the list
+it was made in: what does not fit any more is refused with a message, never guessed.
+"""
+
+from collections.abc import Callable, Mapping
+
+from cocbot.app_english import LATE, NEW_LIST, REACTS
+from cocbot.app_state import MODES
+from cocbot.panel import Panel
+from cocbot.panel_clan import Stage
+from cocbot.panel_keys import ESC, Ask, Do, press
+from cocbot.panel_war import Act, PageOrder
+
+
+class BadOrder(ValueError):
+    """Not an order of the page."""
+
+
+def _mode(panel: Panel, order: Mapping[str, object]) -> None:
+    name = order.get("mode")
+    if not isinstance(name, str) or name not in MODES:
+        raise BadOrder("mode")
+    panel.press(MODES[name][0].key)
+
+
+def _toggle(wanted: Do) -> Callable[[Panel, Mapping[str, object]], None]:
+    def carry_out(panel: Panel, _order: Mapping[str, object]) -> None:
+        now = press("p", Ask.NONE, panel.view)
+        if now.do in (Do.PAUSE, Do.RESUME) and now.do is not wanted:
+            panel.say(LATE)
+        else:
+            panel.press("p")
+
+    return carry_out
+
+
+def _stop(panel: Panel, _order: Mapping[str, object]) -> None:
+    panel.press("s")
+
+
+def _go_on(panel: Panel, _order: Mapping[str, object]) -> None:
+    if panel.desk is not None and panel.desk.page is not None:
+        if _ready(panel):
+            panel.war(PageOrder(Act.GO_ON))
+    else:
+        panel.press("w")
+
+
+def _hard_stop(panel: Panel, _order: Mapping[str, object]) -> None:
+    """The page has asked already; the panel asks once more whether it is still overdue."""
+    if panel.desk is not None and panel.desk.page is not None:
+        if not panel.view.overdue:
+            return  # it stopped after all, and the page goes on with its own job
+        # Back first: with the page still open the end of the bot would start that job, in a
+        # game that nobody has looked at. The answer is shown on the main page only, too.
+        panel.war(PageOrder(Act.BACK))
+    panel.press("h")
+    if panel.ask is Ask.HARD_STOP:
+        panel.press("j")
+    else:
+        panel.say(REACTS)
+    if panel.ask is not Ask.NONE:
+        panel.press(ESC)
+
+
+def _war_back(panel: Panel, _order: Mapping[str, object]) -> None:
+    panel.war(PageOrder(Act.BACK))
+
+
+def _war_reload(panel: Panel, _order: Mapping[str, object]) -> None:
+    if _ready(panel):
+        panel.war(PageOrder(Act.RELOAD))
+
+
+def _war_pick(panel: Panel, order: Mapping[str, object]) -> None:
+    """The enemy the user clicked and then confirmed. It is never filled in here."""
+    number, list_id = order.get("number"), order.get("list_id")
+    if type(number) is not int or not isinstance(list_id, str):
+        raise BadOrder("number")
+    if not _ready(panel):
+        return
+    assert panel.desk is not None and panel.desk.page is not None
+    war = panel.desk.page.war_list
+    if war is None or war.list_id != list_id or war.base(number) is None:
+        panel.desk.page.show(war, NEW_LIST)
+        return
+    panel.war(PageOrder(Act.PICK, number))
+
+
+def _ready(panel: Panel) -> bool:
+    desk = panel.desk
+    return desk is not None and desk.page is not None and desk.stage is Stage.READY
+
+
+_ORDERS: Mapping[str, Callable[[Panel, Mapping[str, object]], None]] = {
+    "mode": _mode,
+    "pause": _toggle(Do.PAUSE),
+    "resume": _toggle(Do.RESUME),
+    "stop": _stop,
+    "go_on": _go_on,
+    "hard_stop": _hard_stop,
+    "war_back": _war_back,
+    "war_reload": _war_reload,
+    "war_pick": _war_pick,
+}
+# While the enemy page is open the others are not on the screen, as in the terminal.
+_ON_WAR_PAGE = {"go_on", "hard_stop", "war_back", "war_reload", "war_pick"}
+
+
+def carry_out(panel: Panel, order: Mapping[str, object]) -> None:
+    """Raises ``BadOrder`` for anything the page never sends."""
+    name = order.get("do")
+    if not isinstance(name, str) or name not in _ORDERS:
+        raise BadOrder("do")
+    open_page = panel.desk is not None and panel.desk.page is not None
+    if open_page and name not in _ON_WAR_PAGE:
+        return
+    if name.startswith("war_") and not open_page:
+        return  # a second click on a page that is closed by now
+    _ORDERS[name](panel, order)

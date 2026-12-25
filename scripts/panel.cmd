@@ -1,12 +1,12 @@
 @echo off
-rem Double-click: opens the control terminal of the bot (cocbot panel).
+rem Double-click: opens the control window of the bot (cocbot panel).
 setlocal
 title Cocbot
 cd /d "%~dp0.."
 set "PY=%CD%\.venv\Scripts\python.exe"
 if not exist "%PY%" (
-    echo Die Python-Umgebung fehlt: "%PY%"
-    echo Bitte zuerst einrichten, siehe README.md, Abschnitt "Setup".
+    echo The Python environment is missing: "%PY%"
+    echo Set it up first, see "Setup" in README.md.
     pause
     exit /b 1
 )

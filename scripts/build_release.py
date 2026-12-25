@@ -4,7 +4,8 @@
 
 ``dist`` then holds what ``launcher/Cocbot.cs`` downloads: ``version.txt`` with the names and
 SHA-256 sums, ``app.zip`` (src and config), ``runtime.zip`` (Python with its two packages)
-and ``Cocbot.exe``. ``.github/workflows/release.yml`` runs this for a tag ``v*``.
+and ``Cocbot.exe`` (from ``launcher``). ``.github/workflows/release.yml`` runs this for a
+tag ``v*``.
 
 The configuration in ``app.zip`` differs from the one in the repository: ``SETTINGS`` switches
 on what is off by default. A user's own ``config/local.toml`` still wins over it.
@@ -21,6 +22,8 @@ import tempfile
 import urllib.request
 import zipfile
 from pathlib import Path
+
+from make_icon import write_icon
 
 ROOT = Path(__file__).resolve().parents[1]
 PYTHON_URL = "https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip"
@@ -154,12 +157,23 @@ def launcher_version(source: str) -> str:
 
 
 def build_exe(target: Path) -> None:
-    references = ("System.IO.Compression.dll", "System.IO.Compression.FileSystem.dll")
-    command = [
-        str(CSC), "/nologo", "/optimize", "/target:exe", "/codepage:65001", f"/out:{target}",
-        *(f"/reference:{name}" for name in references), str(ROOT / "launcher" / "Cocbot.cs"),
-    ]  # fmt: skip
-    subprocess.run(command, check=True)
+    references = (
+        "System.IO.Compression.dll",
+        "System.IO.Compression.FileSystem.dll",
+        "System.Drawing.dll",
+        "System.Windows.Forms.dll",
+    )
+    with tempfile.TemporaryDirectory() as temp:
+        icon = Path(temp) / "cocbot.ico"
+        write_icon(icon)
+        # winexe: a double click opens no console.
+        command = [
+            str(CSC), "/nologo", "/optimize", "/target:winexe", "/codepage:65001",
+            f"/out:{target}", f"/win32icon:{icon}",
+            *(f"/reference:{name}" for name in references),
+            *(str(path) for path in sorted((ROOT / "launcher").glob("*.cs"))),
+        ]  # fmt: skip
+        subprocess.run(command, check=True)
 
 
 def main() -> None:

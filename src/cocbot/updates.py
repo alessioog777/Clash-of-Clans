@@ -67,6 +67,9 @@ class Updater:
         self._latest = latest
         self._clock = clock
         self._found = ""
+        # For the user: when the last answer came, and a release that did not start here.
+        self.checked_at: float | None = None
+        self.refused = ""
         self._earlier: Earlier | None = None
         self._ordered = False
 
@@ -86,6 +89,8 @@ class Updater:
         except (OSError, ValueError) as exc:
             log.info(format_event("update_check", status="failed", error=error_text(exc)))
             return
+        self.checked_at = self._clock()
+        self.refused = version if version == self._skip else ""
         if version not in (self._current, self._skip):
             log.info(format_event("update_found", version=version, current=self._current))
             self._found = version
@@ -128,6 +133,11 @@ class Updater:
         self._earlier, self._ordered = None, False
 
     @property
+    def found(self) -> str:
+        """The newer version that is about to be installed; "" when there is none."""
+        return self._found
+
+    @property
     def message(self) -> str:
         """For the panel while the bot finishes what it is doing."""
         if not self._ordered:
@@ -151,9 +161,10 @@ def take_resume(directory: Path, now: float) -> Earlier | None:
         data = json.loads(text)
         flags, dry_run, at = tuple(data["flags"]), data["dry_run"], data["at"]
         fresh = 0 <= now - at <= RESUME_MAX_S
-    except (OSError, ValueError, KeyError, TypeError):
+        known = all(flag in RUN_SWITCHES for flag in flags)
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
         return None
-    if not fresh or type(dry_run) is not bool or not set(flags) <= set(RUN_SWITCHES):
+    if not (fresh and known) or type(dry_run) is not bool:
         return None
     return Earlier(flags, dry_run, "")
 
@@ -166,6 +177,6 @@ def make_updater(
         return None
     try:
         current = (root / "version.txt").read_text(encoding="utf-8").strip()
-    except OSError:
+    except (OSError, ValueError):
         return None
     return Updater(runs, directory, current, skip=env.get("COCBOT_SKIP_UPDATE", ""))

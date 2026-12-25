@@ -484,7 +484,7 @@ def test_the_command_needs_a_console_and_never_opens_the_bots_log(
 
     ours = replace(config, logging=replace(config.logging, dir=tmp_path))
     monkeypatch.setattr(cli, "load_config", lambda _path: ours)
-    assert cli.main(["panel"]) == 1
+    assert cli.main(["panel", "--terminal"]) == 1
     assert "needs a console window" in capsys.readouterr().err
     logging.getLogger("cocbot.panel").error("event=x")
     assert (tmp_path / "panel.log").is_file()

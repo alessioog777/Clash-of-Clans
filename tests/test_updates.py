@@ -10,7 +10,7 @@ import pytest
 from test_panel import World
 
 from cocbot.control_files import ControlAction, Phase, read_request
-from cocbot.panel import Panel, _resume
+from cocbot.panel import Panel, resume
 from cocbot.panel_log import LogTail
 from cocbot.panel_run import Earlier, Mode, RunStatus, RunView
 from cocbot.panel_view import PlainPainter
@@ -131,6 +131,8 @@ def test_a_version_that_did_not_start_is_not_fetched_again(runs, tmp_path):
     [
         "no json",
         "[]",
+        "[" * 100_000,
+        json.dumps({"at": 100, "flags": [["--attack"]], "dry_run": False}),
         json.dumps({"at": 100, "flags": ["--rm"], "dry_run": False}),
         json.dumps({"at": 100, "flags": ["--attack"], "dry_run": 1}),
         json.dumps({"at": 130 - RESUME_MAX_S - 1, "flags": ["--attack"], "dry_run": False}),
@@ -212,7 +214,7 @@ def test_the_panel_ends_for_a_new_version_and_the_next_one_goes_on(tmp_path):
     assert panel.done and panel.updating
 
     after = Panel(world.runs, LogTail(tmp_path / "cocbot.log"), PlainPainter(io.StringIO()))
-    _resume(after, world.runs, tmp_path)
+    resume(after, world.runs, tmp_path)
     assert len(world.started) == 1 and "--attack" in world.started[0]
 
 

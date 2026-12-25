@@ -22,7 +22,7 @@ from cocbot.events import error_text, format_event
 from cocbot.panel_input import Event
 from cocbot.panel_run import Earlier, Mode, Runs, RunStatus, RunView
 from cocbot.panel_view import Line, duration
-from cocbot.panel_war import Act, WarPage
+from cocbot.panel_war import Act, PageOrder, WarPage
 from cocbot.war_files import WarList, drop_pick, read_list, write_pick
 
 log = logging.getLogger("cocbot.panel")
@@ -70,8 +70,19 @@ class ClanDesk:
         self._undo: ControlAction | None = None
         self._since = 0.0
         self._pick_id = ""
+        self._number: int | None = None
         # The page was left while a job goes on that has not been asked to stop yet.
         self._ending = False
+
+    @property
+    def takes_back(self) -> bool:
+        """Leaving the page now takes back the stop that was ordered for it."""
+        return self.stage is Stage.STOPPING and self._undo is not None
+
+    @property
+    def looking_for(self) -> int | None:
+        """The number of the base the bot looks for right now."""
+        return self._number if self.stage is Stage.TARGET else None
 
     # -- opening and leaving --------------------------------------------------------------
     def open(self, view: RunView) -> str:
@@ -172,7 +183,7 @@ class ClanDesk:
 
     def _say_stopping(self, view: RunView) -> None:
         assert self.page is not None
-        text = f"Der Bot macht noch fertig ({duration(view.waiting_s)}), dann wird gelesen."
+        text = f"Der Bot macht noch fertig (seit {duration(view.waiting_s)}), dann wird gelesen."
         if view.overdue:
             text = "Der Bot reagiert nicht. [Esc], dann [H] beendet ihn hart."
         self.page.wait(text)
@@ -222,7 +233,7 @@ class ClanDesk:
             log.error(format_event("panel_pick_failed", error=error_text(exc)))
             self._ready(war_list, "Die Auswahl konnte nicht gespeichert werden.")
             return
-        self._pick_id = pick.id
+        self._pick_id, self._number = pick.id, number
         text = f"Nr. {number} wird im Spiel gesucht, es wird nicht angegriffen ..."
         self._begin(Stage.TARGET, text, "--target", pick.id)
 
@@ -240,7 +251,11 @@ class ClanDesk:
         """Hand ``event`` to the page and carry its order out. Returns the act and what to tell
         the user in the menu."""
         assert self.page is not None
-        order = self.page.handle(event, at, size)
+        return self.carry_out(self.page.handle(event, at, size), view)
+
+    def carry_out(self, order: PageOrder, view: RunView) -> tuple[Act, str]:
+        """The order of the page, or of the window in its place. Returns like ``handle``."""
+        assert self.page is not None
         if order.act is Act.BACK:
             return order.act, self._close(view)
         if order.act in (Act.PICK, Act.RELOAD, Act.GO_ON):

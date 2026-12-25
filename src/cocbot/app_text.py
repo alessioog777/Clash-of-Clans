@@ -1,0 +1,201 @@
+"""What the window says about problems, times and numbers, in plain English.
+
+The errors of the bot are for developers: each gets a sentence here that says what the user can
+do. What is not known gets a general one, never the raw text.
+"""
+
+from dataclasses import dataclass
+from datetime import datetime
+
+from cocbot.app_events import LOCKED, MINIMIZED
+from cocbot.panel_run import RunStatus, RunView
+
+ERROR, WARN = "error", "warn"
+
+
+@dataclass(frozen=True)
+class Problem:
+    level: str
+    title: str
+    text: str
+
+
+_NOT_OPEN = Problem(
+    ERROR,
+    "The game is not open",
+    "Open Clash of Clans, then start the bot again.",
+)
+_LOCKED = Problem(
+    WARN,
+    "Windows is locked",
+    "The bot cannot tap while the PC is locked. Unlock it and the bot carries on.",
+)
+_MINIMIZED = Problem(
+    WARN,
+    "Waiting for the game",
+    "The bot cannot see the game right now. It carries on as soon as it can.",
+)
+_SIZE = Problem(
+    ERROR,
+    "The bot could not set up the game window",
+    "Close the game, open it again, then start the bot once more.",
+)
+_BUSY = Problem(
+    ERROR,
+    "The game is already in use",
+    "Another copy of the bot is using it. Please stop it there first.",
+)
+_CONFIG = Problem(
+    ERROR,
+    "Something is wrong in the settings",
+    "The bot cannot start with them. Undo your last change to the settings file.",
+)
+_GAVE_UP = Problem(
+    ERROR,
+    "The bot gave up",
+    "The game did not come back. Take a look at it, then start the bot again.",
+)
+_CRASHED = Problem(
+    ERROR,
+    "The bot ended unexpectedly",
+    "It crashed or was closed from outside. Just start it again.",
+)
+_STUCK = Problem(
+    ERROR,
+    "The bot did not find the way home",
+    "Go back to your village in the game before you start the bot again.",
+)
+_GAME = Problem(
+    ERROR,
+    "The game did not respond",
+    "Check that Clash of Clans is open and running, then start the bot again.",
+)
+_FAILED = Problem(
+    ERROR,
+    "The bot ran into a problem and stopped",
+    "Take a quick look at the game, then start the bot again.",
+)
+_NO_START = Problem(
+    ERROR,
+    "The bot could not start",
+    "Check that Clash of Clans is open, then try again.",
+)
+_FOREIGN = Problem(
+    WARN,
+    "Another program is using the game",
+    "A bot is running that cannot be controlled from here. Please stop it there first.",
+)
+_OVERDUE = Problem(
+    ERROR,
+    "The bot has not responded for a long time",
+    "You can keep waiting or end it now.",
+)
+
+# By the class of the error a run ended with.
+_BY_CLASS = {
+    "WindowNotFound": _NOT_OPEN,
+    "WindowMinimized": _MINIMIZED,
+    "SessionLocked": _LOCKED,
+    "WrongResolutionError": _SIZE,
+    "InputBusyError": _BUSY,
+    "ConfigError": _CONFIG,
+    "UpgradeConfigError": _CONFIG,
+    "WatchdogGaveUp": _GAVE_UP,
+    "WindowError": _GAME,
+    "ScreenshotError": _GAME,
+    "CorruptImageError": _GAME,
+    "GameError": _GAME,
+    "GameNotInstalled": _GAME,
+    "GameLaunchTimeout": _GAME,
+}
+# By words of the error line of a run that did not get far.
+_BY_WORDS = (
+    ("session is locked", _LOCKED),
+    ("minimized", _MINIMIZED),
+    ("no game window", _NOT_OPEN),
+    ("another cocbot command", _BUSY),
+    ("wrong resolution", _SIZE),
+    ("stays maximized", _SIZE),
+    ("config", _CONFIG),
+)
+_ENDED_LOCKED = Problem(
+    WARN, "Windows was locked", "The bot cannot tap then, so it ended. Just start it again."
+)
+_ENDED_UNSEEN = Problem(
+    WARN,
+    "The bot could not see the game",
+    "It waited for a while and then ended. Just start it again.",
+)
+# How ``RunView.ended`` begins when the bot did not end as it should.
+_BY_END = (
+    ("unerwartet beendet", _CRASHED),
+    ("aufgegeben", _GAVE_UP),
+    ("beendet, weil Windows gesperrt", _ENDED_LOCKED),
+    ("beendet, weil das Spielfenster minimiert", _ENDED_UNSEEN),
+    ("Clankrieg: kein Heimweg", _STUCK),
+)
+_ERROR_END = "mit einem Fehler beendet: "
+_START_END = "Start fehlgeschlagen: "
+
+
+def _of_ended(ended: str) -> Problem | None:
+    for start, problem in _BY_END:
+        if ended.startswith(start):
+            return problem
+    if ended.startswith(_ERROR_END):
+        name = ended.removeprefix(_ERROR_END).partition(":")[0]
+        return _BY_CLASS.get(name, _FAILED)
+    if ended.startswith(_START_END):
+        lower = ended.lower()
+        return next((problem for words, problem in _BY_WORDS if words in lower), _NO_START)
+    return None
+
+
+def problem(view: RunView, activity: str | None) -> Problem | None:
+    """What the user should know or do something about; None when all is well."""
+    if view.overdue:
+        return _OVERDUE
+    if view.status is RunStatus.FOREIGN:
+        return _FOREIGN
+    if view.status is RunStatus.STOPPED:
+        return _of_ended(view.ended)
+    if view.status is RunStatus.RUNNING:
+        return {LOCKED: _LOCKED, MINIMIZED: _MINIMIZED}.get(activity or "")
+    return None
+
+
+# -- times and numbers -----------------------------------------------------------------------
+
+
+def duration(seconds: float) -> str:
+    """12 s, 4 min, 2 h 5 min, 3 days 4 h."""
+    whole = max(0, int(seconds))
+    if whole < 60:
+        return f"{whole} s"
+    minutes = whole // 60
+    if minutes < 60:
+        return f"{minutes} min"
+    hours, minutes = divmod(minutes, 60)
+    if hours < 24:
+        return f"{hours} h {minutes} min"
+    days, hours = divmod(hours, 24)
+    return f"{days} {'day' if days == 1 else 'days'} {hours} h"
+
+
+def clock(at: datetime, now: datetime) -> str:
+    """14:05 today, Dec 23 14:05 before."""
+    time = f"{at:%H:%M}"
+    return time if at.date() == now.date() else f"{day(at)}, {time}"
+
+
+# Not the names of Windows, which speaks the language of the user.
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+_WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+
+
+def day(at: datetime) -> str:
+    return f"{_MONTHS[at.month - 1]} {at.day}"
+
+
+def weekday(at: datetime) -> str:
+    return _WEEKDAYS[at.weekday()]

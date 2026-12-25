@@ -49,8 +49,10 @@ def parse_line(line: str) -> LogEvent | None:
         return None
     stamp, level, _logger, name, rest = match.groups()
     try:
-        at = datetime.strptime(stamp, "%Y-%m-%d %H:%M:%S")
+        at = datetime.fromisoformat(stamp)
     except ValueError:
+        return None
+    if not 2000 <= at.year < 2100:  # Windows cannot count with it
         return None
     fields = {}
     for key, raw in _FIELD_RE.findall(rest):
