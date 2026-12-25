@@ -58,6 +58,9 @@ MIDDLE = (28, 44)
 DIGIT_SIZE = (16, 24)
 MIN_DIGIT, MIN_DIGIT_LEAD = 0.80, 0.04
 MIN_HALL, HALL_SIZE = 0.75, (65, 51)
+# A swipe ends a little elsewhere each time (-11 live on 26.12.2026: 0.95 for the right hall,
+# 0.15 at most for the others). From -25 to 30 the right one had 0.95 and more, others 0.31.
+HALL_SHIFTS = -25, 30
 # What unlocks at which town hall, beside the heroes. Guardians: release notes of town hall 18
 # (Supercell, November 2025). Spells: bloxodes.com/wiki/clash-of-clans/spells, 25.12.2026.
 UNLOCKS = {"longshot": 18, "smasher": 18, "heroic_spell": 17, "totem_spell": 16,
@@ -152,7 +155,7 @@ def _digits() -> tuple[npt.NDArray[np.int64], Floats]:
 def _halls() -> tuple[tuple[int, ...], tuple[Frame, ...]]:
     levels, pictures = [], []
     for path in sorted(FOLDER.glob("hall_*.png")):
-        levels.append(int(path.stem.removeprefix("hall_")))
+        levels.append(int(path.stem.split("_")[1]))
         pictures.append(load_template(path).image)
     return tuple(levels), tuple(pictures)
 
@@ -315,13 +318,15 @@ def _merged(a: Unit | None, b: Unit) -> Unit:
 
 
 def hall_picture(frame: Frame, shift: int) -> npt.NDArray[np.uint8] | None:
+    """The town hall; its hidden top is left out. None: too much of it is hidden, or the button
+    of the first view may lie over it."""
     region = at.HALL
-    top = region.y + shift
-    if top != region.y:  # cut off, or drawn over by the button of the first view
+    if not HALL_SHIFTS[0] <= shift <= HALL_SHIFTS[1]:
         return None
-    return cv2.resize(
-        np.ascontiguousarray(region.crop(frame)), HALL_SIZE, interpolation=cv2.INTER_AREA
-    )
+    top = region.y + shift
+    seen = frame[max(top, at.VIEW_TOP) : top + region.h, region.x : region.x + region.w]
+    size = HALL_SIZE[0], round(seen.shape[0] * HALL_SIZE[1] / region.h)
+    return cv2.resize(np.ascontiguousarray(seen), size, interpolation=cv2.INTER_AREA)
 
 
 def _hall(frame: Frame, shift: int) -> int | None:
@@ -329,7 +334,10 @@ def _hall(frame: Frame, shift: int) -> int | None:
     levels, pictures = _halls()
     if seen is None or not levels:
         return None
-    scores = [float(unit_vector(seen) @ unit_vector(picture)) for picture in pictures]
+    scores = []
+    for picture in pictures:  # some were taken with their top hidden
+        rows = min(len(seen), len(picture))
+        scores.append(float(unit_vector(seen[-rows:]) @ unit_vector(picture[-rows:])))
     best = int(np.argmax(scores))
     return levels[best] if scores[best] >= MIN_HALL else None
 

@@ -37,6 +37,14 @@ def test_a_page_that_rests_between_two_pixels(member, part):
     assert len(read) >= sum(unit.unlocked for unit in seen) - 2 > 20
 
 
+@pytest.mark.parametrize("shift", [-25, -11, 30])
+def test_the_hall_is_known_wherever_the_swipe_ends(shift):
+    for member in MEMBERS:
+        profile = pu.read_profile([profile_frame(member, shift)])
+        assert profile.hall == labels(member)["town_hall"]
+    assert pu.hall_picture(profile_frame("m08", -60), -60) is None
+
+
 def test_a_unit_that_was_not_seen_is_unknown_not_locked():
     profile = pu.read_profile([profile_frame("m08", 0)])
     assert profile.unit("wall_wrecker").unlocked is None
