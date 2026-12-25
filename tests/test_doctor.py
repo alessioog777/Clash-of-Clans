@@ -422,7 +422,7 @@ def test_window_backend_rejects_a_configured_size_with_another_aspect(window_con
     api, results = window_checks(replace(window_config, window=cfg), game)
     assert results[3].status == "fail"
     assert results[3].detail.startswith("configured size 1280x720 does not have the aspect")
-    assert "5 % steps" in results[3].hint
+    assert "when the game starts" in results[3].hint
     assert results[4].status == "skip"
     assert api.count("resize_client") == api.count("capture_client") == 0
 
@@ -440,7 +440,15 @@ def test_window_backend_surface_mismatch_fails(window_config):
     _, results = window_checks(replace(window_config, window=cfg), game)
     assert statuses(results) == ["ok", "ok", "ok", "fail", "skip", "warn", "warn", "warn", "ok"]
     assert results[3].detail == "game surface is 1200x750 inside a 1280x720 client area"
-    assert "5 % steps" in results[3].hint
+    assert "when the game starts" in results[3].hint
+
+
+def test_window_backend_accepts_a_larger_step(window_config):
+    """The bot chose it, because 1200x750 is no step on this screen."""
+    game = FakeWindow(client=Size(1248, 780), surface=Size(1233, 770))
+    _, results = window_checks(window_config, game)
+    assert statuses(results)[:5] == ["ok"] * 5
+    assert results[3].detail == "1233x770, scaled to 1200x750"
 
 
 def test_window_backend_accepts_a_missing_surface_child(window_config):

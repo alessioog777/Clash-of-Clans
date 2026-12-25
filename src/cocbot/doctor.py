@@ -33,6 +33,7 @@ from cocbot.village import load_village_layout
 from cocbot.vision import TEMPLATES_DIR, load_screens, read_frame_size, read_layout_toml
 from cocbot.win32 import Win32Api, WindowApi
 from cocbot.window import CLASS_PREFIX, GameWindow
+from cocbot.window_fit import Fit, same_shape
 
 Status = Literal["ok", "warn", "fail", "skip"]
 START_HINT = "cocbot start"
@@ -191,8 +192,8 @@ def _check_scout(config: Config, templates_dir: Path) -> CheckResult:
 
 WINDOW_RESTORE_HINT = f"{START_HINT} restores it without taking focus"
 SURFACE_HINT = (
-    "set window.width/height to the surface size; Google Play Games renders in 5 % steps "
-    "of the maximized window"
+    "Google Play Games takes the shape of the picture from the screen when the game starts; "
+    "the bot needs the shape of window.width/height"
 )
 
 
@@ -201,12 +202,6 @@ SURFACE_HINT = (
 SIZE_UNVERIFIED_HINT = (
     f"the size is verified only once the window has it: {START_HINT}, then run doctor again"
 )
-
-
-def _same_aspect(expected: Size, surface: Size) -> bool:
-    """Whether ``expected`` has the aspect ratio of ``surface``, give or take one pixel."""
-    difference = abs(expected.width * surface.height - expected.height * surface.width)
-    return difference <= expected.width + expected.height
 
 
 def _check_window_state(api: WindowApi, hwnd: int) -> CheckResult:
@@ -233,27 +228,32 @@ def _check_window_size(api: WindowApi, hwnd: int, expected: Size) -> CheckResult
         surface = api.surface_size(hwnd)
     except BotError as exc:
         return _fail(name, exc)
-    if client != expected:
-        if surface is not None and not _same_aspect(expected, surface):
+    if surface is not None and not same_shape(surface, expected):
+        if client != expected:
             detail = (
                 f"configured size {expected} does not have the aspect ratio of the game "
                 f"surface ({surface})"
             )
             return CheckResult(name, "fail", detail, SURFACE_HINT)
-        detail = f"client area is {client}; the bot resizes it to {expected} when it runs"
-        return CheckResult(name, "warn", detail, SIZE_UNVERIFIED_HINT)
-    if surface is not None and surface != expected:
         detail = f"game surface is {surface} inside a {client} client area"
         return CheckResult(name, "fail", detail, SURFACE_HINT)
+    if surface and surface.width > expected.width and not api.is_maximized(hwnd):
+        return CheckResult(name, "ok", f"{surface}, scaled to {expected}")
+    if client != expected or surface not in (None, expected):
+        detail = f"client area is {client}; the bot resizes it to {expected} when it runs"
+        return CheckResult(name, "warn", detail, SIZE_UNVERIFIED_HINT)
     return CheckResult(name, "ok", str(expected))
 
 
 def _check_window_screenshot(api: WindowApi, hwnd: int, expected: Size) -> CheckResult:
     name = "screenshot"
     try:
+        client = api.client_size(hwnd)
         frame = api.capture_client(hwnd)
     except BotError as exc:
         return _fail(name, exc)
+    if client != expected and frame.shape == (client.height, client.width, 3):
+        frame = Fit(expected, client, api.surface_size(hwnd) or client).frame(frame)
     if frame.shape != (expected.height, expected.width, 3):
         actual = "x".join(str(n) for n in frame.shape[1::-1])
         return _fail(name, WrongResolutionError(expected, actual, "frame size"))

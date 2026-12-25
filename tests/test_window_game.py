@@ -1,5 +1,6 @@
 import logging
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 from fakes import CLOSED_TITLE, FakeRunner, FakeWindow, FakeWindowApi
@@ -16,12 +17,14 @@ from cocbot.errors import (
     WrongResolutionError,
 )
 from cocbot.geometry import Size
+from cocbot.lock import InputLock
 from cocbot.proc import CommandResult
 from cocbot.supervisor import Supervisor, default_registry
 from cocbot.vision import ScreenClassifier
 from cocbot.watchdog import Action
-from cocbot.window import WindowDevice
-from cocbot.window_game import LAUNCH_URI, STOP_POLL_S, WindowGame, build_window_session
+from cocbot.window import GameWindow, WindowDevice
+from cocbot.window_game import LAUNCH_URI, STOP_POLL_S, WindowGame, _leave, build_window_session
+from cocbot.window_place import Parking
 
 HWND = 0x5A0
 URI = "googleplaygames://launch/?id=com.supercell.clashofclans&lid=1&pid=1"
@@ -232,8 +235,9 @@ def test_session_connect_never_launches(window_config, clock):
 
 
 def test_session_connect_reports_a_surface_that_cannot_match(window_config, clock):
-    api, _, session, _ = build(window_config, clock, FakeWindow(surface=Size(1286, 804)))
-    with pytest.raises(WrongResolutionError, match="game surface"):
+    api, _, session, _ = build(window_config, clock, FakeWindow(surface=Size(1147, 645)))
+    api.surface_for = lambda _size: Size(1147, 645)
+    with pytest.raises(WrongResolutionError, match="16:9 screen, the bot needs 16:10"):
         session.connect()
 
 
@@ -342,3 +346,19 @@ def test_no_log_record_contains_the_rest_of_the_title(fast_window, clock, caplog
     rig.ticks(7)
     assert len(caplog.records) > 3
     assert all("Sample Player" not in record.getMessage() for record in caplog.records)
+
+
+def test_a_short_command_leaves_the_window_to_the_bot_that_plays(tmp_path):
+    """Both use the same parked window: minimized by the first the second loses its taps."""
+    left = []
+    window = SimpleNamespace(leave=lambda: left.append(True))
+    with InputLock(tmp_path, "run"):
+        _leave(window, tmp_path)
+        assert left == []
+    _leave(window, tmp_path)
+    assert left == [True]
+
+
+def test_two_game_windows_at_the_end_are_no_error(window_config, clock):
+    api = FakeWindowApi([FakeWindow(), FakeWindow(hwnd=9)])
+    GameWindow(api, window_config.window, sleep=clock.sleep, parking=Parking(None)).leave()

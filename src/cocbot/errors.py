@@ -138,6 +138,12 @@ class WindowNotFound(WindowError):
     transient = True
 
 
+class WindowResizing(WindowError):
+    """The size of the game window changed at this moment: the user pulls at its edge."""
+
+    transient = True
+
+
 class WindowMinimized(WindowError):
     """The game window is minimized and could not be restored: no input is sent.
 

@@ -1,8 +1,8 @@
 """The game window of Google Play Games on PC as a device: frames and touch input.
 
 Google Play Games renders the game only at a fixed aspect ratio and in fixed steps of the
-maximized window size. The bot therefore enforces one reference client size; every frame
-and every coordinate refers to it.
+maximized window size. Every frame and every coordinate refers to one reference size: the
+window is given it where that is a step, else the next one, and is scaled (``window_fit``).
 
 No window handle is stored anywhere: after the game is closed the same handle lives on as
 a hidden window with another title, so every operation looks the window up again.
@@ -22,11 +22,14 @@ from cocbot.errors import (
     WindowError,
     WindowMinimized,
     WindowNotFound,
+    WindowResizing,
     WrongResolutionError,
 )
-from cocbot.events import format_event
+from cocbot.events import error_text, format_event
 from cocbot.geometry import Frame, Point, Size, require_point
 from cocbot.win32 import WHEEL_DELTA, WindowApi
+from cocbot.window_fit import Fit, clients_to_try, same_shape, shape_name, usable
+from cocbot.window_place import Parking
 
 log = logging.getLogger(__name__)
 
@@ -58,9 +61,12 @@ class GameWindow:
         cfg: WindowConfig,
         *,
         sleep: Callable[[float], None] = time.sleep,
+        parking: Parking | None = None,
     ) -> None:
         self._api = api
         self._cfg = cfg
+        # None: a minimized window comes back where it was, in sight.
+        self._parking = parking
         self._sleep = sleep
         self.size = Size(cfg.width, cfg.height)
         # How often a minimized window was brought back; the supervisor reads it to not
@@ -68,6 +74,9 @@ class GameWindow:
         self.restores = 0
         # Whether the failure to restore a minimized window was logged (once per episode).
         self._stuck_minimized = False
+        # The size the window has, and how its picture becomes a frame.
+        self.fit = Fit(self.size, self.size, self.size)
+        self._fitted: int | None = None  # the window that ``fit`` belongs to
 
     @property
     def api(self) -> WindowApi:
@@ -115,6 +124,11 @@ class GameWindow:
         """
         api = self._api
         was_minimized = api.is_minimized(hwnd)
+        if self._parking is not None:
+            if not was_minimized:
+                self._parking.look(hwnd)
+            elif self._parking.park(hwnd):
+                self._sleep(self._cfg.settle_s)
         for _ in range(RESTORE_ATTEMPTS):
             if self._is_normal(hwnd):
                 break
@@ -143,26 +157,81 @@ class GameWindow:
                     "input then, so none is sent"
                 )
             raise WindowError("the game window stays maximized")
+        if (api.client_size(hwnd), self._surface(hwnd)) != (self.fit.client, self.fit.surface):
+            self.fit = self._find_fit(hwnd)
+        self._fitted = hwnd
+        return hwnd
+
+    def _surface(self, hwnd: int) -> Size:
+        """The size of the game picture; the whole client area when it cannot be told."""
+        return self._api.surface_size(hwnd) or self._api.client_size(hwnd)
+
+    def _resize(self, hwnd: int, size: Size) -> bool:
         for _ in range(RESIZE_ATTEMPTS):
-            if api.client_size(hwnd) == self.size:
+            if self._api.client_size(hwnd) == size:
                 break
-            log.info("resizing the client area of the game window to %s", self.size)
-            api.resize_client(hwnd, self.size)
+            log.info("resizing the client area of the game window to %s", size)
+            self._api.resize_client(hwnd, size)
             self._sleep(self._cfg.settle_s)
-        actual = api.client_size(hwnd)
-        if actual != self.size:
-            raise WrongResolutionError(self.size, actual, "client area of the game window")
-        surface = api.surface_size(hwnd)
-        if surface is not None and surface != self.size:
+        client = self._api.client_size(hwnd)
+        if client != size:
+            self._sleep(self._cfg.settle_s)
+            if self._api.client_size(hwnd) != client:
+                raise WindowResizing("the game window is being resized by hand")
+        return client == size
+
+    def _find_fit(self, hwnd: int) -> Fit:
+        """Give the window the reference size, or the next one Google Play Games offers."""
+        client, surface = self._api.client_size(hwnd), self._surface(hwnd)
+        if usable(client, surface, self.size):
+            # The best size, or one an earlier command chose, or the user has pulled the
+            # window larger while the bot runs.
+            chosen = client in clients_to_try(self.size) or self._fitted == hwnd
+            if chosen or surface == self.size:
+                return Fit(self.size, client, surface)
+        elif client in clients_to_try(self.size) and same_shape(surface, self.size):
+            return Fit(self.size, client, surface)  # a small screen has no larger step
+        reached = self._resize(hwnd, self.size)
+        surface = self._surface(hwnd)
+        if reached and surface == self.size:
+            return Fit(self.size, self.size, surface)
+        if reached and not same_shape(surface, self.size):
             raise WrongResolutionError(
                 self.size,
                 surface,
-                "game surface inside the window; Google Play Games renders in fixed steps, "
-                f"set window.width/height to {surface}",
+                f"game surface inside the window; the game was started on a {shape_name(surface)} "
+                f"screen, the bot needs {shape_name(self.size)}",
             )
-        return hwnd
+        for client in clients_to_try(self.size):
+            if not self._resize(hwnd, client):
+                continue  # larger than the screen allows
+            reached = True
+            surface = self._surface(hwnd)
+            larger = surface.width >= self.size.width
+            if same_shape(surface, self.size) and (larger or client.width < self.size.width):
+                log.info(format_event("window_scaled", client=client, surface=surface))
+                return Fit(self.size, client, surface)
+        if not reached:
+            actual = self._api.client_size(hwnd)
+            raise WrongResolutionError(self.size, actual, "client area of the game window")
+        raise WrongResolutionError(self.size, surface, "game surface: no size of it fits")
+
+    def leave(self, *, lost: bool = False) -> None:
+        """The bot ends: a window it has parked is minimized again. ``lost``: also one that
+        another run has left beside the desktop."""
+        if self._parking is None:
+            return
+        try:
+            hwnd = self.find()
+            if lost and hwnd is not None and not self._api.is_minimized(hwnd):
+                self._parking.look(hwnd)
+            self._parking.leave(hwnd)
+        except BotError as exc:
+            log.warning(format_event("window_place_failed", error=error_text(exc)))
 
     def close(self, hwnd: int) -> None:
+        if self._parking is not None:
+            self._parking.bring_back(hwnd)  # Google Play Games may remember the place
         self._api.close(hwnd)
 
     def require_unlocked(self) -> None:
@@ -207,10 +276,11 @@ class WindowDevice:
     def _capture(self) -> Frame:
         hwnd = self._window.prepare()
         frame = self._api.capture_client(hwnd)
-        expected = (self.size.height, self.size.width, 3)
-        if frame.shape != expected:
+        client = self._window.fit.client
+        if frame.shape != (client.height, client.width, 3):
             actual = "x".join(str(n) for n in frame.shape[1::-1]) if frame.ndim >= 2 else "?"
-            raise WrongResolutionError(self.size, actual, "frame size")
+            raise WindowResizing(f"frame size {actual} instead of {client}")
+        frame = self._window.fit.frame(frame)
         if int(frame.max()) == 0:
             raise ScreenshotError("blank frame (all pixels are black)")
         return frame
@@ -237,6 +307,7 @@ class WindowDevice:
         require_point(point, self.size)
         self._window.require_unlocked()
         hwnd = self._window.prepare()
+        point = self._window.fit.point(point)
         self._api.mouse_move(hwnd, point, pressed=False)
         self._sleep(TAP_SETTLE_S)
         self._api.mouse_down(hwnd, point)
@@ -256,6 +327,7 @@ class WindowDevice:
         require_swipe(start, end, duration_ms, self.size)
         self._window.require_unlocked()
         hwnd = self._window.prepare()
+        start, end = self._window.fit.point(start), self._window.fit.point(end)
         steps = max(2, duration_ms // SWIPE_STEP_MS)
         step_s = duration_ms / 1000 / steps
         self._api.mouse_move(hwnd, start, pressed=False)
@@ -285,6 +357,7 @@ class WindowDevice:
         require_wheel(point, notches, self.size)
         self._window.require_unlocked()
         hwnd = self._window.prepare()
+        point = self._window.fit.point(point)
         delta = WHEEL_DELTA if notches > 0 else -WHEEL_DELTA
         for _ in range(abs(notches)):
             self._api.mouse_move(hwnd, point, pressed=False)
