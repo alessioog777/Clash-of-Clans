@@ -1,4 +1,8 @@
+import tempfile
 from contextlib import nullcontext
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
 
 import cv2
 import enemy_frames as ef
@@ -6,9 +10,10 @@ import pytest
 from frames import shipped_classifier
 from war_game import WarGame, map_frame, results_frame, village
 
-from cocbot import cli, war_cli
+from cocbot import cli, war_cli, war_friend
 from cocbot.config import load_config
 from cocbot.enemy_map import EnemyMap
+from cocbot.errors import InputError
 from cocbot.war_base import WarBase, WarBuilding
 
 
@@ -19,15 +24,18 @@ def parse(*argv):
 def call(monkeypatch, game, *argv):
     monkeypatch.setattr(war_cli, "dump_saver", lambda _dir: lambda frame, label: None)
     locks = []
-    code = war_cli.cmd_war(
-        parse(*argv),
-        load_config(),
-        shipped_classifier(),
-        lambda: game,
-        lambda what: locks.append(what) or nullcontext(),
-        game.clock.sleep,
-        game.clock,
-    )
+    config = load_config()
+    # Not the logs of this folder: a visit leaves its status there, and the panel believes it.
+    with tempfile.TemporaryDirectory() as logs:
+        code = war_cli.cmd_war(
+            parse(*argv),
+            replace(config, logging=replace(config.logging, dir=Path(logs))),
+            shipped_classifier(),
+            lambda: game,
+            lambda what: locks.append(what) or nullcontext(),
+            game.clock.sleep,
+            game.clock,
+        )
     return code, locks
 
 
@@ -64,6 +72,45 @@ def test_a_visit_that_is_stuck_is_an_error(monkeypatch, capsys):
     assert call(monkeypatch, WarGame(fault="no_home"), "--look")[0] == 1
     assert "war: stuck" in capsys.readouterr().out
     assert call(monkeypatch, WarGame(fault="popup"), "--look")[0] == 1
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ("--friend", "3", "--look"), ("--friend", "3", "--target", "x"),
+        ("--friend", "3", "--target", "51"), ("--friend", "0", "--target", "4"),
+        ("--friend", "3", "--target", "\u0663"),
+    ],
+)  # fmt: skip
+def test_a_plan_for_a_friend_needs_two_numbers_of_the_map(monkeypatch, argv):
+    game = WarGame()
+    with pytest.raises(InputError, match="--friend N needs --target M"):
+        call(monkeypatch, game, *argv)
+    assert game.taps == []
+
+
+def test_a_plan_for_a_friend_is_made_by_the_planner(monkeypatch):
+    asked = []
+
+    def options(commands):
+        plan = commands.add_parser("war-plan")
+        plan.add_argument("--friend", action="store_true")
+        for name in ("--member", "--enemy", "--later"):
+            plan.add_argument(name, type=int)
+
+    planner = SimpleNamespace(
+        add_war_plan_parser=options,
+        cmd_war_plan=lambda args, *rest: asked.append((args, rest)) or 0,
+    )
+    monkeypatch.setattr(war_friend, "can_plan", lambda: True)
+    monkeypatch.setattr(war_friend.importlib, "import_module", lambda _name: planner)
+    assert call(monkeypatch, WarGame(), "--friend", "3", "--target", "9")[0] == 0
+    ((args, rest),) = asked
+    assert (args.member, args.enemy, args.friend, args.later) == (3, 9, True, None)
+    assert len(rest) == 6
+    monkeypatch.setattr(war_friend, "can_plan", lambda: False)
+    with pytest.raises(InputError, match="not part of this version"):
+        call(monkeypatch, WarGame(), "--friend", "3", "--target", "9")
 
 
 def test_read_describes_saved_frames(tmp_path, capsys):

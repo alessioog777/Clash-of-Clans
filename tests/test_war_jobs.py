@@ -141,14 +141,14 @@ def test_a_list_of_thirty_is_scrolled_to_its_end(desk):
     assert game.place == "village" and len(game.swipes) < SWIPES
 
 
-@pytest.mark.parametrize("header", ["ended", "preparation", "battle"])
+@pytest.mark.parametrize("header", ["ended", "preparation", "battle", "strange"])
 def test_the_list_is_never_armed(desk, header):
-    """Neither the battle day nor the line-up is proven by any picture."""
+    """No picture proves that we are in the line-up."""
     war = desk.list(header=header)
     assert war.armed is False and war.complete
-    assert war.phase.value == {"battle": "unknown"}.get(header, header)
-    assert war.spectator is (True if header == "preparation" else None)
-    assert ("war_phase" in desk.saved) is (header == "battle")
+    assert war.phase.value == {"strange": "unknown"}.get(header, header)
+    assert war.spectator is (True if header in ("preparation", "battle") else None)
+    assert ("war_phase" in desk.saved) is (header == "strange")
 
 
 def test_a_swallowed_swipe_where_a_row_stands_like_the_last_one_is_no_end(desk):

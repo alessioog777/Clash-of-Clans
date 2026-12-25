@@ -1,11 +1,12 @@
 """What a screen of the clan war shows. Pure: no I/O besides templates, no input.
 
-``war_look`` names the screen and reads a map. Unsure is always None or ``unknown``: the
-battle day was never seen, so its header has no name here and is reported as ``unknown``.
+``war_look`` names the screen and reads a map. Unsure is always None or ``unknown``. The Battle
+Day was seen on 25.12.2026, as "War Spectator" only: what the header says to somebody who is
+in the war is not known, so "in the war" is never reported.
 A template must be there in shape and in brightness: a window dims the map under it.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from functools import cache
 
@@ -15,9 +16,11 @@ from cocbot import scaled
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Point, Region
 from cocbot.vision import TEMPLATES_DIR, Template, difference, load_template, match_in_region
+from cocbot.war_clock import time_left
 from cocbot.war_layout import (
     ARROW,
     BASES,
+    BATTLE,
     DESTRUCTION,
     DETAILS_TABS,
     DETAILS_X,
@@ -26,6 +29,7 @@ from cocbot.war_layout import (
     NUMBER_HALF,
     NUMBER_LEFT,
     NUMBER_RIGHT,
+    OUR_STARS,
     PREPARATION,
     RETURN_HOME,
     SPECTATOR,
@@ -37,6 +41,7 @@ from cocbot.war_layout import (
     WAR_DETAILS,
     WAR_ENDED,
 )
+from cocbot.war_names import white_ink
 
 MIN_SCORE = 0.9
 MAX_DIFF = 18.0
@@ -54,6 +59,8 @@ OUTLINE_PIXELS = 3
 # Stars on another piece of map: 0.84 and more, a difference of 22 at most.
 STAR_SCORE = 0.78
 STAR_DIFF = 32.0
+# Our "0" stars on the other map: 0.96 and 13. "29" stars: 0.28.
+ZERO_SCORE = 0.9
 # The selected tab of the details looks different: two of the three others are enough.
 MIN_TABS = 2
 
@@ -68,15 +75,17 @@ class WarScreen(StrEnum):
 
 class WarPhase(StrEnum):
     PREPARATION = "preparation"
+    BATTLE = "battle"
     ENDED = "ended"
-    # The header says something no picture has shown yet. The battle day is one of these.
+    # The header says something no picture has shown yet.
     UNKNOWN = "unknown"
 
 
 @dataclass(frozen=True)
 class EnemyBase:
     number: int
-    # 0..3; None: no stars are drawn (Preparation Day), or they are not certain.
+    # 0..3; None: no stars are drawn (Preparation Day, or a base nobody has attacked while our
+    # clan has stars), or they are not certain.
     stars: int | None
 
 
@@ -90,6 +99,9 @@ class WarLook:
     spectator: bool | None = None
     # The enemy bases in view whose number was read; empty on the own map.
     bases: tuple[EnemyBase, ...] = ()
+    # Seconds until this phase ends, as the header says; None: not read. It counts down, so two
+    # looks at the same screen may differ in it.
+    left_s: int | None = field(default=None, compare=False)
 
 
 def _require(frame: Frame) -> Frame:
@@ -190,11 +202,18 @@ def war_screen(frame: Frame) -> WarScreen | None:
 
 
 def _phase(frame: Frame) -> WarPhase:
-    ended = _found(frame, "war_ended", WAR_ENDED, WORDS_SCORE, WORDS_DIFF) is not None
-    preparing = _found(frame, "preparation", PREPARATION, WORDS_SCORE, WORDS_DIFF) is not None
-    if ended == preparing:
-        return WarPhase.UNKNOWN
-    return WarPhase.ENDED if ended else WarPhase.PREPARATION
+    words = {
+        WarPhase.ENDED: ("war_ended", WAR_ENDED),
+        WarPhase.PREPARATION: ("preparation", PREPARATION),
+        # Against the words of the two others 0.42 at most.
+        WarPhase.BATTLE: ("battle_day", BATTLE),
+    }
+    said = [
+        phase
+        for phase, (name, region) in words.items()
+        if _found(frame, name, region, WORDS_SCORE, WORDS_DIFF) is not None
+    ]
+    return said[0] if len(said) == 1 else WarPhase.UNKNOWN
 
 
 def _spectator(frame: Frame) -> bool | None:
@@ -241,6 +260,15 @@ def _stars(frame: Frame, label: Point) -> int | None:
     return seen.count(True)
 
 
+def _no_stars_yet(frame: Frame) -> bool:
+    """Whether our clan's bar ends with "0" and nothing before it."""
+    if _found(frame, "stars_none", OUR_STARS, ZERO_SCORE, WORDS_DIFF) is None:
+        return False
+    # A digit before it: "10" ends with the same 0.
+    drawn = np.flatnonzero((white_ink(OUR_STARS.crop(frame)) >= 1).any(axis=0))
+    return len(drawn) > 0 and int(drawn[-1] - drawn[0]) < 12
+
+
 def _bases(frame: Frame) -> tuple[EnemyBase, ...]:
     return tuple(
         EnemyBase(number, _stars(frame, label))
@@ -258,4 +286,8 @@ def war_look(frame: Frame) -> WarLook | None:
         return WarLook(screen)
     phase = _phase(frame)
     bases = _bases(frame) if screen is WarScreen.MAP_ENEMY else ()
-    return WarLook(screen, phase, _spectator(frame), bases)
+    if phase is WarPhase.BATTLE and bases and _no_stars_yet(frame):
+        # Nobody has earned a star, so no base has lost one. The map draws none then.
+        bases = tuple(replace(base, stars=base.stars or 0) for base in bases)
+    counts = phase in (WarPhase.PREPARATION, WarPhase.BATTLE)
+    return WarLook(screen, phase, _spectator(frame), bases, time_left(frame) if counts else None)

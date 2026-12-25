@@ -27,6 +27,8 @@ NEVER = {
     "War Results": Region(503, 119, 196, 64),
     "War Log": Region(517, 475, 173, 48),
     "chat": Region(16, 332, 88, 86),
+    "Attack! (Battle Day)": Region(611, 583, 122, 48),
+    "Scout (own base)": Region(540, 686, 123, 32),
     "badges": Region(256, 391, 187, 50),
 }
 

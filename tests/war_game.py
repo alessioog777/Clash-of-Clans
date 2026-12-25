@@ -77,6 +77,10 @@ def _map(enemy: bool, header: str, stars: tuple[tuple[int, int], ...]) -> Frame:
         put(frame, war("header_preparation"), Point(515, 74))
     elif header == "no_spectator":
         put(frame, war("header_preparation")[:62], Point(515, 74))
+    elif header in ("battle", "battle_no_spectator"):
+        crop = war("header_battle" if enemy else "header_battle_own")
+        put(frame, crop if header == "battle" else crop[:62], Point(515, 74))
+        put(frame, war("stars_total_0"), Point(480, 70))
     if enemy:
         for number, at in NUMBER_AT.items():
             put(frame, war(f"number_{number}"), at)
@@ -86,7 +90,8 @@ def _map(enemy: bool, header: str, stars: tuple[tuple[int, int], ...]) -> Frame:
 
 
 def map_frame(enemy: bool, header: str = "ended", stars: dict[int, int] | None = None) -> Frame:
-    """``header``: ended, preparation, no_spectator or another word (nothing is written)."""
+    """``header``: ended, preparation, no_spectator, battle, battle_no_spectator or another
+    word (nothing is written)."""
     if stars is None:
         stars = ENDED if header == "ended" else {}
     return _map(enemy, header, tuple(sorted(stars.items()))).copy()

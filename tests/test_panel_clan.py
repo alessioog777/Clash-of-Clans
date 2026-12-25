@@ -149,23 +149,23 @@ def rig(tmp_path):
 
 def test_the_whole_way_with_a_bot_that_runs(rig):
     rig.bot()
-    assert "Der Bot macht noch fertig" in rig.key("3")
+    assert "The bot finishes up" in rig.key("3")
     assert read_request(rig.directory).action is ControlAction.STOP
     assert rig.started == [] and rig.mouse == [True]
-    assert "werden gelesen" in rig.bot_ends()
+    assert "Reading all enemies" in rig.bot_ends()
     assert rig.started == [["war", "--list"]]
     rig.listed()
     text = rig.screen.text
-    assert all(f"Gegner{n}" in text for n in range(1, 11)) and "VORSCHAU" in text
-    assert "[W] Bot weiterlaufen lassen" in text
+    assert all(f"Gegner{n}" in text for n in range(1, 11)) and "PREVIEW" in text
+    assert "[W] let the bot carry on" in text
     # Nothing is chosen until the user has said yes.
     assert read_pick(rig.directory) is None
-    assert "prüfen?" in rig.key("4", "\r") and read_pick(rig.directory) is None
-    assert "Nr. 4 wird im Spiel gesucht" in rig.key("j")
+    assert "Look at no. 4" in rig.key("4", "\r") and read_pick(rig.directory) is None
+    assert "Looking for no. 4" in rig.key("j")
     pick = read_pick(rig.directory)
     assert pick.number == 4 and rig.started[1:] == [["war", "--target", pick.id]]
     text = rig.looked()
-    assert "Nr. 4 wiedergefunden" in text and "Greift nicht an" in text
+    assert "No. 4 is found" in text and "does not attack" in text
     # No automatic restart, however long it takes.
     for _ in range(5):
         rig.look()
@@ -181,8 +181,8 @@ def test_a_click_chooses_and_a_click_on_yes_confirms(rig):
     rig.key("3")
     rig.listed()
     rig.key(Wheel(1), Click(12, rig.screen.row("Gegner7")))
-    assert "Nr. 7" in rig.screen.text and read_pick(rig.directory) is None
-    rig.key(Click(2, rig.screen.row("[J] ja")))
+    assert "no. 7" in rig.screen.text and read_pick(rig.directory) is None
+    rig.key(Click(2, rig.screen.row("[Y] yes")))
     assert read_pick(rig.directory).number == 7
 
 
@@ -226,7 +226,7 @@ def test_a_bot_that_does_not_react_can_still_be_ended(rig):
     rig.bot()
     rig.key("3")
     rig.world.now += HARD_STOP_S
-    assert "[Esc], dann [H]" in rig.look()
+    assert "[Esc], then [H]" in rig.look()
     rig.key(ESC)
     assert read_request(rig.directory).action is ControlAction.STOP
     rig.key("h", "j")
@@ -294,10 +294,10 @@ def test_without_a_bot_there_is_nothing_to_go_on_with(rig):
 @pytest.mark.parametrize(
     ("end", "text"),
     [
-        ("no_button", "kein Knopf"),
-        ("unreadable", "nicht sicher erkannt"),
-        ("stuck", "kein Heimweg"),
-        ("lost", "Protokoll"),
+        ("no_button", "no war button"),
+        ("unreadable", "could not read the war map"),
+        ("stuck", "did not find the way"),
+        ("lost", "was cancelled"),
     ],
 )
 def test_no_list_says_why_and_shows_no_older_one(rig, end, text):
@@ -313,7 +313,7 @@ def test_a_job_that_did_not_get_home_says_so_above_its_result(rig):
     rig.key("3")
     rig.listed()
     rig.key("4", "\r", "j")
-    assert "bitte ins Spiel schauen" in rig.looked(end="stuck")
+    assert "did not find the way" in rig.looked(end="stuck")
 
 
 def test_the_result_of_another_pick_is_not_shown(rig):
@@ -324,7 +324,7 @@ def test_the_result_of_another_pick_is_not_shown(rig):
     rig.job_runs()
     write_result(rig.directory, war.list_id, other)
     text = rig.job_ends("unreadable")
-    assert "Kein Ergebnis" in text and "wiedergefunden" not in text
+    assert "No result" in text and "is found" not in text
 
 
 def test_nothing_is_started_while_something_else_has_the_game(rig):
@@ -333,8 +333,8 @@ def test_nothing_is_started_while_something_else_has_the_game(rig):
     rig.key("4", "\r")
     rig.world.state(attack=True)
     rig.panel.refresh()
-    assert "gerade belegt" in rig.key("j")
-    assert "gerade belegt" in rig.key("r")
+    assert "The game is busy" in rig.key("j")
+    assert "The game is busy" in rig.key("r")
     assert len(rig.started) == 1 and read_pick(rig.directory) is None
 
 
@@ -345,7 +345,7 @@ def test_another_command_instead_of_the_bot_ends_the_waiting(rig):
     rig.world.locked = True
     rig.look()
     rig.world.now += FOREIGN_AFTER_S
-    assert "von einem anderen Befehl belegt" in rig.look()
+    assert "Another copy of the bot" in rig.look()
     assert rig.desk.stage is Stage.READY and rig.started == []
 
 
@@ -357,7 +357,7 @@ def test_a_pick_that_cannot_be_written_starts_nothing(rig, monkeypatch):
         raise OSError("disk full")
 
     monkeypatch.setattr("cocbot.panel_clan.write_pick", broken)
-    assert "konnte nicht gespeichert" in rig.key("4", "\r", "j")
+    assert "That did not work" in rig.key("4", "\r", "j")
     assert len(rig.started) == 1
 
 
@@ -448,5 +448,5 @@ def test_the_plain_output_works_without_a_mouse(tmp_path):
                   size=lambda: (80, 40), clock=lambda: world.now)  # fmt: skip
     panel.refresh()
     panel.event("3")
-    assert "werden gelesen" in out.getvalue() and world.started
+    assert "Reading all enemies" in out.getvalue() and world.started
     assert read_list(tmp_path) is None and NOW > 0
