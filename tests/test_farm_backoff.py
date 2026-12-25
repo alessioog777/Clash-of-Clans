@@ -81,6 +81,22 @@ def test_a_lost_connection_never_ends_farming(farm_logs, committed):
     assert len(messages(farm_logs, "farm_connection_lost")) == 4
 
 
+def test_a_connection_that_came_back_on_the_way_home_never_ends_farming(farm_logs):
+    back = AttackResult(
+        AttackStatus.ABORTED,
+        "nothing was deployed: no step of the plan put a unit down",
+        home=True,
+        committed=True,
+        reconnected=True,
+    )
+    h = Harness(farm_cfg(min_interval_s=0, max_attacks_per_hour=60), Attacks(back, back, done()))
+    for number, now in enumerate((100.0, 220.0, 340.0), start=1):
+        h.tick(now)
+        assert h.attacked == number and h.farm.stopped is None
+    assert h.farm.free_aborts == 0
+    assert len(messages(farm_logs, "farm_connection_lost")) == 2
+
+
 def test_a_done_attack_starts_the_count_again():
     cfg = farm_cfg(min_interval_s=0, max_attacks_per_hour=60)
     h = Harness(cfg, Attacks(free(), free(), done(), free(), free(), done()))

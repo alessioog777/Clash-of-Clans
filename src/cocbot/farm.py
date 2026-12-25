@@ -288,12 +288,12 @@ class Farm:
 
 
 def _connection_lost(result: AttackResult) -> bool:
-    """Whether ``result`` ended on the "Connection lost" window: no fault of farming."""
-    return (
-        result.status is AttackStatus.ABORTED
-        and not result.home
-        and result.left_on is Screen.CONNECTION_LOST
-    )
+    """Whether ``result`` ended by the "Connection lost" window: no fault of farming. It is
+    still shown, or the way home has answered it (25.12.: it came with the first troop, the
+    game was home again, and farming stopped for the whole run)."""
+    if result.status is not AttackStatus.ABORTED:
+        return False
+    return result.reconnected if result.home else result.left_on is Screen.CONNECTION_LOST
 
 
 def _no_battle(result: AttackResult) -> bool:

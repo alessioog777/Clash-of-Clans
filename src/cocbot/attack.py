@@ -73,6 +73,8 @@ class AttackResult:
     reason: str = ""
     home: bool = False
     left_on: Screen | None = None
+    # Whether the way home had to answer the "Connection lost" window.
+    reconnected: bool = False
     scout: ScoutResult | None = None
     # Whether a tap was sent to the map: troops may be out.
     committed: bool = False
@@ -226,6 +228,7 @@ class Attack:
     def _end(result: AttackResult, tapper: AttackTapper, home: WayHome) -> AttackResult:
         result.committed = tapper.committed
         result.battle = home.battle_result
+        result.reconnected = home.reconnected
         log.info(
             format_event(
                 "attack_end",

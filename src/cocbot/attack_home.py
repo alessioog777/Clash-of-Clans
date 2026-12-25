@@ -125,6 +125,11 @@ class WayHome:
                 log.info(format_event("attack_waiting", screen="-" if last is None else last.value))
             self._sleep(timing.poll_interval_s)
 
+    @property
+    def reconnected(self) -> bool:
+        """Whether "Try again" of the "Connection lost" window was tapped on the way."""
+        return self._used.get("try_again", 0) > 0
+
     def _press(self, kind: str, action: Callable[[], Outcome]) -> None:
         """One guarded input, unless the routine already spent what a run may send."""
         if self._used.get(kind, 0) >= BUDGETS[kind]:
