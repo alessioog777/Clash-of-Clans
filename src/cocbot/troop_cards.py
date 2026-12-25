@@ -430,7 +430,7 @@ def _is_grey_inside(frame: Frame, rect: Region) -> bool:
 def _with_grown(frame: Frame, layout: TroopBarLayout, found: list[FoundCard]) -> list[FoundCard]:
     """``found`` and the deployed cards of a scaled picture, told by their height."""
     cards: list[FoundCard] = []
-    for rect, kind, grey in find_grown(frame, layout, _DEPLOYED_RIMS):
+    for rect, kind, grey in find_grown(frame, layout):
         apart = all(abs(card.rect.x - rect.x) >= layout.card_width // 2 for card in cards)
         if apart and (not grey or _is_grey_inside(frame, rect)):
             state = CardState.SPENT if grey else CardState.DEPLOYED

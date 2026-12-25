@@ -24,8 +24,16 @@ _OFF, _LEAD = 17.5, 5.0
 # A deployed card is taller: its top edge, a light row between two dark ones, lies so many
 # rows above the untouched cards. Live 25.12. the light row was 1.5 times as light as the
 # darkest ones around it or more, that of the map above other cards 1.25 times at most.
-_GROWN_RISE = 21
+_GROWN_RISES = {SlotKind.HERO: 21, SlotKind.SIEGE: 18}
+# Its lower edge: how many rows below the one of an untouched card it lies in a scaled
+# picture, and the colours of its two light rows.
+_GROWN_EDGES: dict[SlotKind, tuple[int, Colors]] = {
+    SlotKind.HERO: (1, ((129, 57, 60), (139, 59, 63))),
+    SlotKind.SIEGE: (4, ((136, 114, 58), (151, 128, 63))),
+}
 _GROWN_LIGHTER, _GROWN_STEP = 1.35, 30
+# A row this dark is the outline: it is there above no other card.
+_BLACK = 30
 # The middle columns of a card, whose top edge is looked at.
 _GROWN_INSET = 14
 # The middle of the lower edge of such a card, right of the place of the untouched card (33.5
@@ -39,17 +47,20 @@ _LIGHT, _DIM = (82, 52), (28, 22)
 _OUTLINE, _GREY = 35, 8
 
 
-def is_grown(frame: Frame, columns: tuple[int, int], top: int) -> bool:
+def is_grown(frame: Frame, columns: tuple[int, int], top: int, kind: SlotKind) -> bool:
     """Whether the card in ``columns`` is taller than the untouched ones, which start at
     the row ``top``: a hero or a siege machine that is out. The rows of its lower edge are
     too much alike to tell in a scaled picture."""
-    edge = top - _GROWN_RISE
+    edge = top - _GROWN_RISES[kind]
     if edge < 5 or columns[0] >= columns[1]:
         return False
-    strip = frame[edge - 5 : edge + 5, slice(*columns)].max(axis=2)
+    strip = frame[edge - 5 : edge + 10, slice(*columns)].max(axis=2)
     rows = np.median(strip, axis=1)
     light = int(np.argmax(rows[4:7])) + 4
-    dark = max(rows[light - 3 : light].min(), rows[light + 1 : light + 4].min())
+    above = rows[light - 3 : light].min()
+    # The full health bar of the Dragon Duke touches the light row: the next dark one is 7 on.
+    below = rows[light + 1 : light + (9 if above <= _BLACK else 4)].min()
+    dark = max(above, below)
     return bool(rows[light] >= _GROWN_LIGHTER * dark and rows[light] - dark >= _GROWN_STEP)
 
 
@@ -59,15 +70,10 @@ def _runs(mask: np.ndarray) -> list[tuple[int, int]]:
     return [(int(a), int(b)) for a, b in zip(edges[::2], edges[1::2], strict=True)]
 
 
-def find_grown(
-    frame: Frame, layout: TroopBarLayout, rims: Mapping[SlotKind, tuple[int, int, Colors]]
-) -> list[tuple[Region, SlotKind, bool]]:
-    """(place of the untouched card, kind, whether it is grey) of every deployed card.
-
-    ``rims``: per kind how many rows lower its lower edge ends, where that starts at the
-    reference size (not used: a soft end is 4 pixels off), and its colours."""
+def find_grown(frame: Frame, layout: TroopBarLayout) -> list[tuple[Region, SlotKind, bool]]:
+    """(place of the untouched card, kind, whether it is grey) of every deployed card."""
     band, found = layout.band, list[tuple[Region, SlotKind, bool]]()
-    for kind, (shift, _inset, colors) in rims.items():
+    for kind, (shift, colors) in _GROWN_EDGES.items():
         top = band.y + layout.rim_row + shift
         if top + 4 > frame.shape[0]:
             continue
@@ -84,10 +90,9 @@ def find_grown(
                 if x < band.x or x + layout.card_width > band.x + band.w:
                     continue
                 columns = (x + _GROWN_INSET, x + layout.card_width - _GROWN_INSET)
-                if not is_grown(frame, columns, band.y):
+                if not is_grown(frame, columns, band.y, kind):
                     continue
-                # The last row of the colours is the mixed one.
-                if grey or rim_matches(frame, columns, top, colors[:-1]):
+                if grey or rim_matches(frame, columns, top, colors):
                     found.append((Region(x, band.y, layout.card_width, band.h), kind, grey))
     return found
 
