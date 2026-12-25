@@ -25,6 +25,7 @@ SURFACE_CLASS = "subWin"
 _CLASS_NAME_CHARS = 256
 
 _SW_SHOWNOACTIVATE = 4
+_SW_HIDE, _SW_SHOWMINNOACTIVE, _GA_ROOTOWNER = 0, 7, 3
 _GWL_STYLE = -16
 _GWL_EXSTYLE = -20
 # SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER
@@ -144,6 +145,22 @@ def _screen_lparam(x: int, y: int) -> int:
     """Screen coordinates (which may be negative left of or above the primary monitor)
     packed the way ``WM_MOUSEWHEEL`` carries them."""
     return ((y & 0xFFFF) << 16) | (x & 0xFFFF)
+
+
+def show_console(visible: bool) -> bool:
+    """Hide the console window of this process, or bring it back. In a terminal program with
+    tabs the window may hold other work, so that one is only minimized. False: none is there."""
+    kernel32, user32 = ctypes.WinDLL("kernel32"), ctypes.WinDLL("user32")
+    kernel32.GetConsoleWindow.restype = user32.GetAncestor.restype = wintypes.HWND
+    user32.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
+    user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+    console = kernel32.GetConsoleWindow()
+    window = user32.GetAncestor(console, _GA_ROOTOWNER) if console else None
+    if not window or not (visible or user32.IsWindowVisible(wintypes.HWND(window))):
+        return False
+    away = _SW_HIDE if window == console else _SW_SHOWMINNOACTIVE
+    user32.ShowWindow(window, _SW_SHOWNOACTIVATE if visible else away)
+    return True
 
 
 class Win32Api:

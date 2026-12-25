@@ -67,6 +67,9 @@ class Updater:
         self._latest = latest
         self._clock = clock
         self._found = ""
+        # For the user: when the last answer came, and a release that did not start here.
+        self.checked_at: float | None = None
+        self.refused = ""
         self._earlier: Earlier | None = None
         self._ordered = False
 
@@ -86,6 +89,8 @@ class Updater:
         except (OSError, ValueError) as exc:
             log.info(format_event("update_check", status="failed", error=error_text(exc)))
             return
+        self.checked_at = self._clock()
+        self.refused = version if version == self._skip else ""
         if version not in (self._current, self._skip):
             log.info(format_event("update_found", version=version, current=self._current))
             self._found = version
@@ -126,6 +131,11 @@ class Updater:
         if self._ordered:
             self._path.unlink(missing_ok=True)
         self._earlier, self._ordered = None, False
+
+    @property
+    def found(self) -> str:
+        """The newer version that is about to be installed; "" when there is none."""
+        return self._found
 
     @property
     def message(self) -> str:

@@ -49,7 +49,7 @@ def parse_line(line: str) -> LogEvent | None:
         return None
     stamp, level, _logger, name, rest = match.groups()
     try:
-        at = datetime.strptime(stamp, "%Y-%m-%d %H:%M:%S")
+        at = datetime.fromisoformat(stamp)
     except ValueError:
         return None
     fields = {}

@@ -10,7 +10,7 @@ import pytest
 from test_panel import World
 
 from cocbot.control_files import ControlAction, Phase, read_request
-from cocbot.panel import Panel, _resume
+from cocbot.panel import Panel, resume
 from cocbot.panel_log import LogTail
 from cocbot.panel_run import Earlier, Mode, RunStatus, RunView
 from cocbot.panel_view import PlainPainter
@@ -212,7 +212,7 @@ def test_the_panel_ends_for_a_new_version_and_the_next_one_goes_on(tmp_path):
     assert panel.done and panel.updating
 
     after = Panel(world.runs, LogTail(tmp_path / "cocbot.log"), PlainPainter(io.StringIO()))
-    _resume(after, world.runs, tmp_path)
+    resume(after, world.runs, tmp_path)
     assert len(world.started) == 1 and "--attack" in world.started[0]
 
 

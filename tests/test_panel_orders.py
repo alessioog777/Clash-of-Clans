@@ -11,8 +11,9 @@ import pytest
 from test_panel import World, make_panel
 
 from cocbot.control_files import CONTROL_FILE, ControlAction, Phase, read_request
+from cocbot.errors import ConfigError
 from cocbot.log_setup import setup_logging
-from cocbot.panel import Panel
+from cocbot.panel import NightSwitch, Panel
 from cocbot.panel_log import LogTail
 from cocbot.panel_run import FOREIGN_AFTER_S, Mode, RunStatus, RunView
 from cocbot.panel_view import AnsiPainter
@@ -133,3 +134,17 @@ def test_a_window_of_another_size_is_drawn_afresh_and_the_table_still_fits(world
     assert out.getvalue().count("\x1b[2J") == 1
     rows = [line for line in out.getvalue().splitlines() if "Heute" in line]
     assert len(rows) == 4 and all(len(row.split()) >= 6 for row in rows)
+
+
+def test_a_config_that_cannot_be_read_is_written_down_once(monkeypatch, caplog):
+    """The window asks every second."""
+    answers = [ConfigError("bad"), ConfigError("bad"), ConfigError("worse")]
+
+    def night_config(_path):
+        raise answers.pop(0)
+
+    monkeypatch.setattr("cocbot.panel.night_config", night_config)
+    switch = NightSwitch(None)
+    with caplog.at_level(logging.WARNING, logger="cocbot.panel"):
+        assert [switch() for _ in range(3)] == [False] * 3
+    assert len(caplog.records) == 2

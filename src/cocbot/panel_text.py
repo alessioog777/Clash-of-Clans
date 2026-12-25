@@ -21,6 +21,10 @@ _ARMY = "stellt die Armee ein"
 _NIGHT = "ist in der Nachtwelt"
 _NIGHT_HOME = "kommt aus der Nachtwelt zurück"
 
+# Something the user has to change; the window makes a warning of them.
+LOCKED = "wartet: Windows ist gesperrt"
+MINIMIZED = "wartet: das Spielfenster ist minimiert"
+
 # What the bot is doing from this event on.
 _ACTIVITIES = {
     "start": "bereitet das Spiel vor",
@@ -59,9 +63,9 @@ _ACTIVITIES = {
     "night_return": _NIGHT_HOME,
     "night_home": _NEXT,
     "night_trip": _NEXT,
-    "session_locked": "wartet: Windows ist gesperrt",
+    "session_locked": LOCKED,
     "session_unlocked": _NEXT,
-    "window_minimized": "wartet: das Spielfenster ist minimiert",
+    "window_minimized": MINIMIZED,
     "window_unminimized": _NEXT,
     "war_tap": "schaut im Clankrieg nach",
     "war_visit": "ist mit dem Clankrieg fertig",

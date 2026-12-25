@@ -1,9 +1,12 @@
-"""``cocbot panel``: a terminal that shows what the bot does and lets the user steer it.
+"""The control panel: shows what the bot does and lets the user steer it.
 
 It starts ``cocbot run`` as a process of its own or joins one that already goes on, reads
 its log and asks it to pause or stop between two routines (``control``). The enemy page of
 the clan war (``panel_clan``) takes the place of its screen while it is open. It never sends
 input to the game and does not hold the input lock.
+
+``cocbot panel`` shows it in a window of its own (``app_run``), with ``--terminal`` or
+``--plain`` in the terminal (``cmd_panel``).
 """
 
 import argparse
@@ -34,7 +37,7 @@ from cocbot.panel_log import LogTail
 from cocbot.panel_run import Earlier, Mode, Runs, RunStatus, RunView
 from cocbot.panel_status import Status
 from cocbot.panel_view import AnsiPainter, Line, PlainPainter, render
-from cocbot.panel_war import Act
+from cocbot.panel_war import Act, PageOrder
 from cocbot.proc import Runner
 from cocbot.updates import EXIT_UPDATE, Updater, make_updater, take_resume
 
@@ -64,13 +67,14 @@ class Painter(Protocol):
 
 
 def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    parser = commands.add_parser(
-        "panel", help="control terminal: shows and steers the bot (German, for users)"
-    )
+    parser = commands.add_parser("panel", help="control window: shows and steers the bot")
     parser.add_argument(
         "--dry-run", action="store_true", help="runs started here only log their taps"
     )
-    parser.add_argument("--plain", action="store_true", help="no colours, no redrawing in place")
+    parser.add_argument("--terminal", action="store_true", help="in this terminal, no window")
+    parser.add_argument(
+        "--plain", action="store_true", help="--terminal without colours and redrawing in place"
+    )
 
 
 @dataclass
@@ -93,6 +97,7 @@ class Panel:
         desk: ClanDesk | None = None,
         updater: Updater | None = None,
         learned: Callable[[], dict[str, int]] = dict,
+        status: Status | None = None,
         size: Callable[[], tuple[int, int]] = shutil.get_terminal_size,
         clock: Callable[[], float] = time.monotonic,
         now: Callable[[], datetime] = datetime.now,
@@ -116,7 +121,7 @@ class Panel:
         self._clock = clock
         self._now = now
         self._message = _Message()
-        self.status = Status()
+        self.status = Status() if status is None else status
         self.ask = Ask.NONE
         self.view = RunView(RunStatus.STOPPED)
         self.next_mode: Mode | None = None
@@ -156,18 +161,36 @@ class Panel:
             lines = self.desk.lines(self._clock(), self._now(), (columns, rows))
             self._painter.paint(lines, urgent=urgent)
             return
-        text = self._message.text if self._clock() < self._message.until else ""
-        if not text and self._updater is not None:
-            text = self._updater.message
         lines = render(
-            self.view, self.status, self._now(), ask=self.ask, message=text,
-            earlier="" if self._earlier is None else self._earlier.title,
-            capacity={**(self._capacity or {}), **self._learned()}, width=columns - 1, height=rows,
+            self.view, self.status, self._now(), ask=self.ask, message=self.message,
+            earlier="" if self.earlier is None else self.earlier.title,
+            capacity=self.capacity(), width=columns - 1, height=rows,
         )  # fmt: skip
         self._painter.paint(lines, urgent=urgent)
 
     @property
-    def _earlier(self) -> Earlier | None:
+    def message(self) -> str:
+        """The answer to the last order for a while, else what the update has to say."""
+        if self._clock() < self._message.until:
+            return self._message.text
+        return self.update_note
+
+    @property
+    def update_note(self) -> str:
+        """Not empty while the bot is stopped for an update and started again afterwards."""
+        return "" if self._updater is None else self._updater.message
+
+    def capacity(self) -> dict[str, int]:
+        """What each storage holds at most; 0 or missing: not known."""
+        return {**(self._capacity or {}), **self._learned()}
+
+    def night(self) -> bool:
+        """Whether the config allows the night village."""
+        return self._night()
+
+    @property
+    def earlier(self) -> Earlier | None:
+        """The run that was stopped for the clan war and can be started again."""
         return None if self.desk is None else self.desk.earlier
 
     def event(self, event: Event) -> None:
@@ -177,20 +200,31 @@ class Panel:
                 self.press(event)
             return
         columns, rows = self._size()
-        act, message = self.desk.handle(event, self._clock(), (columns, rows), self.view)
+        self._after_war(*self.desk.handle(event, self._clock(), (columns, rows), self.view))
+
+    def war(self, order: PageOrder) -> None:
+        """What the user ordered on the enemy page of the window."""
+        if self.desk is not None and self.desk.page is not None:
+            self._after_war(*self.desk.carry_out(order, self.view))
+
+    def _after_war(self, act: Act, message: str) -> None:
         if act is Act.GO_ON:
             self.say("Der Bot läuft gleich weiter.")
             self._go_on()
-        elif self.desk.page is None:
+        elif self.desk is not None and self.desk.page is None:
             self.say(message)
         self.refresh(urgent=True)
+
+    def leave(self) -> None:
+        """The window was closed: the bot goes on, also when an update had asked it to stop."""
+        self._carry_out(Order(Do.LEAVE))
 
     def press(self, key: str) -> None:
         if self.leaving and self.ask is Ask.NONE and key.lower() in ("q", CTRL_C):
             self.done = True  # the stop is ordered: the bot obeys it without the panel
             return
         order = press(
-            key, self.ask, self.view, night=self._night(), earlier=self._earlier is not None
+            key, self.ask, self.view, night=self._night(), earlier=self.earlier is not None
         )
         self.ask = order.ask
         if order.message:
@@ -257,7 +291,7 @@ class Panel:
     def _go_on(self) -> None:
         """The run that was stopped for the clan war once more. It stays on offer until a bot
         really goes on (``ClanDesk.tick``)."""
-        earlier = self._earlier
+        earlier = self.earlier
         if earlier is not None:
             self._launch(lambda: self._runs.start_again(earlier))
 
@@ -343,12 +377,23 @@ def _army_enabled(config: Config) -> bool:
         return False
 
 
-def _night_enabled(path: Path | None) -> bool:
-    try:
-        return night_config(path).enabled
-    except BotError as exc:
-        log.warning(format_event("panel_night_config", error=error_text(exc)))
-        return False
+class NightSwitch:
+    """Whether the config allows the night village. The window asks every second, so a
+    config that cannot be read is written down once."""
+
+    def __init__(self, path: Path | None) -> None:
+        self._path = path
+        self._said = ""
+
+    def __call__(self) -> bool:
+        try:
+            allowed, error = night_config(self._path).enabled, ""
+        except BotError as exc:
+            allowed, error = False, error_text(exc)
+        if error and error != self._said:
+            log.warning(format_event("panel_night_config", error=error))
+        self._said = error
+        return allowed
 
 
 def _farewell(view: RunView, *, stopped: bool) -> str:
@@ -365,7 +410,7 @@ def _farewell(view: RunView, *, stopped: bool) -> str:
     return "Terminal verlassen, der Bot läuft weiter. Mit 'cocbot panel' geht es zurück."
 
 
-def _resume(panel: Panel, runs: Runs, directory: Path) -> None:
+def resume(panel: Panel, runs: Runs, directory: Path) -> None:
     """After an update: the kind of run that was stopped for it goes on by itself."""
     earlier = take_resume(directory, time.time())
     if earlier is None or runs.look().status is not RunStatus.STOPPED:
@@ -379,23 +424,24 @@ def _resume(panel: Panel, runs: Runs, directory: Path) -> None:
     panel.say("Der Bot ist auf dem neuesten Stand und läuft weiter.")
 
 
-def cmd_panel(args: argparse.Namespace, config: Config, runner: Runner) -> int:
-    if sys.platform != "win32" or not (sys.stdin.isatty() and sys.stdout.isatty()):
-        raise InputError("cocbot panel needs a console window of Windows")
-    for stream in (sys.stdout, sys.stderr):
-        stream.reconfigure(errors="replace")  # type: ignore[union-attr]
+def build_panel(
+    args: argparse.Namespace, config: Config, runner: Runner, painter: Painter,
+    mouse: Callable[[bool], bool] = lambda _on: False,
+    *, status: Status | None = None, days: int = 0,
+) -> tuple[Panel, Runs, Updater | None]:  # fmt: skip
+    """The panel of this project folder. Raises nothing that a missing file could cause.
+    ``days``: the log is read from so many days before today on."""
     directory = config.logging.dir
     runs = Runs(
         directory, config.root, runner, config_path=args.config, dry_run=args.dry_run,
         army=_army_enabled(config),
     )  # fmt: skip
     midnight = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+    midnight -= days * 86400
     state = read_state(directory)
     tail = LogTail(
         directory / LOG_FILE_NAME, midnight if state is None else min(midnight, state.since)
     )
-    plain = args.plain or not _ansi_ready()
-    painter: Painter = PlainPainter(sys.stdout) if plain else AnsiPainter(sys.stdout)
     capacity = {name: config.farm.capacity(name) for name in STORAGE_NAMES}
 
     def learned() -> dict[str, int]:
@@ -405,18 +451,30 @@ def cmd_panel(args: argparse.Namespace, config: Config, runner: Runner) -> int:
         return {name: getattr(account, name) for name, size in capacity.items() if not size}
 
     updater = make_updater(runs, directory, config.root)
+    desk = None if args.dry_run else ClanDesk(runs, directory, mouse=mouse)
+    panel = Panel(
+        runs, tail, painter, capacity=capacity, night=NightSwitch(args.config),
+        desk=desk, updater=updater, learned=learned, status=status,
+    )  # fmt: skip
+    return panel, runs, updater
+
+
+def cmd_panel(args: argparse.Namespace, config: Config, runner: Runner) -> int:
+    """The panel in the terminal (``--terminal``, ``--plain``)."""
+    if sys.platform != "win32" or not (sys.stdin.isatty() and sys.stdout.isatty()):
+        raise InputError("cocbot panel --terminal needs a console window of Windows")
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(errors="replace")  # type: ignore[union-attr]
+    plain = args.plain or not _ansi_ready()
+    painter: Painter = PlainPainter(sys.stdout) if plain else AnsiPainter(sys.stdout)
     # The only reader of this console: beside another one keys and clicks would get lost.
     source = open_input(sys.stdout, lambda: WindowsKeys().wait)
     # A printed page (plain) moves away under its clicks.
     mouse = (lambda _on: False) if plain else source.mouse
-    desk = None if args.dry_run else ClanDesk(runs, directory, mouse=mouse)
-    panel = Panel(
-        runs, tail, painter, capacity=capacity, night=lambda: _night_enabled(args.config),
-        desk=desk, updater=updater, learned=learned,
-    )  # fmt: skip
+    panel, runs, updater = build_panel(args, config, runner, painter, mouse)
     print("Einen Moment, das Protokoll wird gelesen ...")
     if updater is not None:
-        _resume(panel, runs, directory)
+        resume(panel, runs, config.logging.dir)
         updater.watch()
     try:
         run_panel(panel, painter, source.wait)
@@ -425,5 +483,5 @@ def cmd_panel(args: argparse.Namespace, config: Config, runner: Runner) -> int:
     if panel.updating:
         print("Eine neue Version ist da. Einen Moment ...")
         return EXIT_UPDATE
-    print(_farewell(panel.view, stopped=desk is not None and desk.earlier is not None))
+    print(_farewell(panel.view, stopped=panel.earlier is not None))
     return 0
