@@ -23,6 +23,7 @@ import cv2
 import numpy as np
 
 from cocbot.geometry import Region, Size
+from cocbot.likeness import MARGIN, rough_scores
 
 # The factors a text is tried at, first at half the size.
 _FACTORS = tuple(round(0.94 + 0.02 * n, 2) for n in range(8))
@@ -187,9 +188,21 @@ def is_text(image: np.ndarray) -> bool:
     return image.shape[1] >= _TEXT_SHAPE * image.shape[0]
 
 
+def worth_a_search(score: float) -> float:
+    """The least score of a template at its own size and place from which on ``match`` may
+    give it ``score``: an icon with less than ``_ALMOST`` is not looked for between the pixels."""
+    return min(score, _ALMOST) if _active else score
+
+
 def _stretch(image: np.ndarray, factor: float, dx: float = 0.0, dy: float = 0.0) -> np.ndarray:
     """``image`` drawn ``factor`` times as large, ``dx`` and ``dy`` pixels further."""
     return _kept(image, (factor, dx, dy), lambda: _drawn(image, factor, dx, dy))
+
+
+def kept(image: np.ndarray, how: str, draw: Callable[[], np.ndarray]) -> np.ndarray:
+    """The copy of the template ``image`` that ``draw`` makes, made once: the copies made of
+    that one in turn are only found again (by its id) when it is the same picture each time."""
+    return _kept(image, (how,), draw)
 
 
 def _kept(image: np.ndarray, how: tuple[object, ...], draw: Callable[[], np.ndarray]) -> np.ndarray:
@@ -326,8 +339,11 @@ def _shifted(area: np.ndarray, image: np.ndarray, best: float, x: int, y: int) -
     height, width = image.shape[:2]
     near = area[max(y - 2, 0) : y + height + 2, max(x - 2, 0) : x + width + 2]
     found = image
-    for dx, dy in _PARTS:
-        drawn = _stretch(image, 1.0, dx, dy)
+    copies = [_stretch(image, 1.0, dx, dy) for dx, dy in _PARTS]
+    rough = rough_scores(near, copies)
+    # Only what may be the best is compared exactly.
+    least = max(best, float(rough.max(initial=-1.0, where=np.isfinite(rough)))) - MARGIN
+    for drawn in (copies[index] for index in np.flatnonzero(rough >= least)):
         score = _best(near, drawn)[0]
         if score > best:
             best, found = score, drawn
