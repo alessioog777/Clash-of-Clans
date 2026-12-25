@@ -210,6 +210,15 @@ def _read(name: str) -> list[tuple[str | None, int | None]]:
     return [(row.name_id, row.count) for row in page.rows if not row.partial]
 
 
+def test_the_longer_of_two_names_that_fit_wins():
+    """Both "Bomb" and "Bomb Tower" fit a row "Bomb Tower"; only "Bomb" fits a row "Bomb"."""
+    scores = {"bomb": (0.99, 6, 40), "bomb_tower": (0.93, 6, 118), "wall": (0.5, 6, 30)}
+    assert names._ranked(scores)[0] == "bomb_tower"
+    assert names._ranked({**scores, "bomb_tower": (0.4, 6, 118)})[0] == "bomb"
+    # Not the start of the other name: the better one, and the margin decides.
+    assert names._ranked({"wall": (0.99, 6, 30), "bomb": (0.95, 6, 40)}) == ["wall", "bomb"]
+
+
 def test_the_list_of_a_town_hall_19_account_is_read_whole():
     """25.12.: names of the high town halls, times in two parts ("12d 12h"), "x 3" in
     front of them, and the Smasher, whose picture reaches into the name line."""
@@ -242,4 +251,15 @@ def test_the_list_of_a_town_hall_19_account_is_read_whole():
         ("x_bow", 4),
         ("air_defense", 4),
         ("spell_tower", 2),
+    ]
+    # "Bomb" is the start of "Bomb Tower".
+    assert _read("menu_th19_p4") == [
+        ("bomb_tower", 2),
+        ("hidden_tesla", 5),
+        ("mortar", 4),
+        ("builder_hut", 2),
+        ("wizard_tower", 1),
+        ("air_defense", 1),
+        ("giga_bomb", 1),
+        ("skeleton_trap", 4),
     ]

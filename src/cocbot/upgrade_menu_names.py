@@ -37,6 +37,7 @@ never the closest name:
 """
 
 import os
+from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cache
 
@@ -118,6 +119,12 @@ NAMES: dict[str, tuple[str, RowKind]] = {
     "scattershot": ("Scattershot", RowKind.BUILDING),
     "x_bow": ("X-Bow", RowKind.BUILDING),
     "spell_tower": ("Spell Tower", RowKind.BUILDING),
+    "bomb_tower": ("Bomb Tower", RowKind.BUILDING),
+    "hidden_tesla": ("Hidden Tesla", RowKind.BUILDING),
+    "mortar": ("Mortar", RowKind.BUILDING),
+    "giga_bomb": ("Giga Bomb", RowKind.BUILDING),
+    "inferno_tower": ("Inferno Tower", RowKind.BUILDING),
+    "firecracker_tower": ("Firecracker Tower", RowKind.BUILDING),
 }
 KIND_OF = {name_id: kind for name_id, (_, kind) in NAMES.items()}
 
@@ -291,6 +298,17 @@ def _time_start(frame: Frame, top: int) -> int:
     return min(NAME_X[0] + start, NAME_X[1])
 
 
+def _ranked(scores: Mapping[str, tuple[float, int, int]]) -> list[str]:
+    """The names, the best first. "Bomb" fits a row "Bomb Tower" as well as its own: of two
+    names that fit, one the start of the other, the longer is meant and the shorter out."""
+    fits = [name_id for name_id in scores if scores[name_id][0] >= MIN_SCORE]
+    starts = {
+        short for short in fits for long in fits if NAMES[long][0].startswith(NAMES[short][0] + " ")
+    }
+    rest = [name_id for name_id in scores if name_id not in starts]
+    return sorted(rest, key=lambda name_id: scores[name_id][0], reverse=True)
+
+
 def match_name(frame: Frame, top: int, anchor: int, *, busy: bool = False) -> NameMatch:
     """The whitelisted name of the row whose box starts at ``top``; ``anchor`` is where
     its first letter must be (x in the frame); ``busy``: a row of an upgrade in progress
@@ -306,7 +324,7 @@ def match_name(frame: Frame, top: int, anchor: int, *, busy: bool = False) -> Na
     if abs(x0 + first - anchor) > ANCHOR_TOLERANCE:
         return NameMatch(None, 0.0, reason=f"text starts at x {x0 + first}")
     scores = mask_scores(band, first, busy)
-    ranked = sorted(scores, key=lambda name_id: scores[name_id][0], reverse=True)
+    ranked = _ranked(scores)
     best, second = ranked[0], ranked[1]
     score = scores[best][0]
     if score < MIN_SCORE:
