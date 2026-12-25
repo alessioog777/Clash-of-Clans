@@ -1,4 +1,5 @@
 from dataclasses import replace
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -11,12 +12,13 @@ from cocbot.enemy_hall import HALL_DIR, find_hall, nearest_first, side_by_hall
 from cocbot.geometry import Point
 
 EDGES = ["sw", "se", "nw", "ne"]
+CROPS = Path(__file__).parent / "data" / "enemy_hall"
 
 
-def village(name, x, y):
+def village(name, x, y, folder=HALL_DIR):
     rng = np.random.default_rng(1)
     frame = rng.integers(60, 120, (750, 1200, 3), np.uint8)
-    picture = cv2.imread(str(HALL_DIR / name))
+    picture = cv2.imread(str(folder / name))
     frame[y : y + picture.shape[0], x : x + picture.shape[1]] = picture
     return frame
 
@@ -26,6 +28,42 @@ def test_hall_found(name):
     hall, score = find_hall(village(name, 700, 150))
     assert score > 0.9
     assert abs(hall.x - 732) < 8 and abs(hall.y - 185) < 25
+
+
+@pytest.mark.parametrize(
+    ("name", "corner", "middle"),
+    [
+        ("th11.png", (552, 262), (595, 302)),
+        ("th12.png", (556, 265), (601, 305)),
+        # Half behind a hero, and the colours of town hall 19.
+        ("th19_hero.png", (595, 345), (640, 400)),
+        ("th19_cyan.png", (560, 140), (605, 185)),
+        ("th19_pink.png", (510, 336), (552, 378)),
+        ("th19_gold.png", (542, 290), (587, 336)),
+        # Only the top shows above the troop bar.
+        ("cut_th11.png", (598, 584), (648, 615)),
+        ("cut_th12.png", (530, 584), (582, 625)),
+        ("cut_th19.png", (545, 584), (597, 628)),
+    ],
+)
+def test_hall_of_a_real_village_found(name, corner, middle):
+    """Cut from battles whose pictures are not among the templates."""
+    hall, score = find_hall(village(name, *corner, folder=CROPS))
+    assert score > 0.54
+    assert abs(hall.x - middle[0]) < 15 and abs(hall.y - middle[1]) < 20
+
+
+@pytest.mark.parametrize(
+    ("name", "corner"), [("none_tree.png", (315, 475)), ("none_walls.png", (515, 580))]
+)
+def test_what_looks_most_like_a_hall_is_none(name, corner):
+    assert find_hall(village(name, *corner, folder=CROPS)) is None
+
+
+def test_no_hall_outside_the_village():
+    """Trees and rocks around the village are never taken for one."""
+    assert find_hall(village("th12.png", 130, 60)) is None
+    assert find_hall(village("th12.png", 980, 540)) is None
 
 
 @pytest.mark.parametrize(
