@@ -85,6 +85,10 @@ class _Glyph:
     edge: bool = False
 
 
+# Far more than the rounding error of a rough similarity (about 1e-6).
+_ROUGH = 1e-3
+
+
 def _prepare(patch: np.ndarray) -> np.ndarray:
     scaled = cv2.resize(patch, None, fx=_UPSCALE, fy=_UPSCALE, interpolation=cv2.INTER_CUBIC)
     return cv2.GaussianBlur(scaled.clip(0, 1), (0, 0), _BLUR_SIGMA)
@@ -99,12 +103,22 @@ def _similarities(patch: np.ndarray, templates: np.ndarray) -> np.ndarray:
     # same frames as np.roll(np.roll(patch, dy, 0), dx, 1), built without a Python loop.
     wrapped = np.pad(patch, _MAX_SHIFT, mode="wrap")
     windows = sliding_window_view(wrapped, patch.shape)[::-1, ::-1]
-    a = windows.reshape(1, windows.shape[0] * windows.shape[1], -1)
-    b = templates.reshape(len(templates), 1, -1)
-    overlap = np.minimum(a, b).sum(axis=2, dtype=np.float64)
-    union = np.maximum(a, b).sum(axis=2, dtype=np.float64)
-    ratio = np.divide(overlap, union, out=np.zeros_like(overlap), where=union > 0)
-    return ratio.max(axis=1)
+    a = windows.reshape(windows.shape[0] * windows.shape[1], -1)
+    least = np.empty_like(a)
+    size = patch.sum(dtype=np.float64)
+    best = []
+    for template in templates.reshape(len(templates), -1):
+        np.minimum(a, template, out=least)
+        # First roughly (sums of 4 bytes, and the union as the rest of both), then exactly for
+        # the shifts that may be the best: less than half the time, the same result.
+        rough = least.sum(axis=1)
+        rough = rough / np.maximum(size + template.sum(dtype=np.float64) - rough, 1e-9)
+        near = rough >= rough.max() - _ROUGH
+        overlap = least[near].sum(axis=1, dtype=np.float64)
+        union = np.maximum(a[near], template).sum(axis=1, dtype=np.float64)
+        ratio = np.divide(overlap, union, out=np.zeros_like(overlap), where=union > 0)
+        best.append(ratio.max())
+    return np.array(best)
 
 
 def load_glyph_template(path: Path, what: str = "digit template") -> np.ndarray:

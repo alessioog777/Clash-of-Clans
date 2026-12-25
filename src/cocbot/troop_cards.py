@@ -30,6 +30,7 @@ other siege machines and other heroes may look different.
 """
 
 from dataclasses import dataclass
+from functools import partial
 
 import cv2
 import numpy as np
@@ -37,6 +38,7 @@ import numpy as np
 from cocbot import scaled
 from cocbot.counters import read_count
 from cocbot.geometry import Frame, Point, Region, Size
+from cocbot.icon_search import may_match, unit_of
 from cocbot.scaled_rims import best_kind, find_grown, rim_matches
 from cocbot.troop_bar_layout import (
     COUNTED_KINDS,
@@ -213,54 +215,6 @@ def kind_of(frame: Frame, start: int, layout: TroopBarLayout) -> SlotKind | None
     return kinds[0] if len(kinds) == 1 else None
 
 
-def _grey_image(image: Frame) -> Frame:
-    grey = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-    return cv2.cvtColor(grey, cv2.COLOR_GRAY2BGR)
-
-
-# A grey card matches a little worse: the Grand Warden of another level 0.88, no other
-# picture more than 0.44 (25.12.).
-GREY_SLACK = 0.05
-
-
-def unit_of(
-    image: Frame, card: Point, layout: TroopBarLayout, *, grey: bool = False, extra: int = 0
-) -> tuple[UnitIcon, int] | None:
-    """The one icon that is in the card at ``card`` and the x of the card it implies; None
-    when no icon matches or more than one does.
-
-    ``grey`` compares the brightness pattern only (a grey card shows the same picture
-    without its colours and darker), so the absolute difference is not checked. ``extra``
-    widens the search beyond ``icon_slack`` by that many pixels.
-    """
-    slack = layout.icon_slack + extra
-    size = Size(image.shape[1], image.shape[0])
-    if grey:
-        image = _grey_image(image)
-    found: list[tuple[UnitIcon, int]] = []
-    for icon in layout.icons:
-        height, width = icon.template.image.shape[:2]
-        region = Region(
-            card.x + icon.offset.x - slack,
-            card.y + icon.offset.y - slack,
-            width + 2 * slack,
-            height + 2 * slack,
-        )
-        try:
-            region.require_inside(size)
-        except ValueError:
-            continue
-        template = icon.template
-        if grey:
-            template = Template(template.name, _grey_image(template.image))
-        match = match_in_region(image, template, region)
-        if match.score < layout.min_icon_score - (GREY_SLACK if grey else 0):
-            continue
-        if grey or difference(image, template, match) <= layout.max_icon_diff:
-            found.append((icon, match.location.x - icon.offset.x))
-    return found[0] if len(found) == 1 else None
-
-
 def count_of(card: Frame, layout: TroopBarLayout, gain: float = 1.0) -> int | None:
     """The count "xN" in the header of ``card`` (an image of one untouched-size card)."""
     strip = layout.count_strip.crop(card)
@@ -350,6 +304,12 @@ def _read_selected(frame: Frame, layout: TroopBarLayout, left: int, right: int) 
     return FoundCard(rect, CardState.SELECTED, kind, unit, count)
 
 
+def _enlarged(icon: UnitIcon) -> Frame:
+    height, width = icon.template.image.shape[:2]
+    size = (round(width * _SELECTED_SCALE), round(height * _SELECTED_SCALE))
+    return cv2.resize(icon.template.image, size, interpolation=cv2.INTER_CUBIC)
+
+
 def _scaled_icon(frame: Frame, layout: TroopBarLayout, left: int, right: int) -> UnitIcon | None:
     """The one icon whose picture, scaled like the art of a selected card, is in the
     outline box from ``left`` to ``right``; None when none or more than one is."""
@@ -357,14 +317,9 @@ def _scaled_icon(frame: Frame, layout: TroopBarLayout, left: int, right: int) ->
     middle_x = (left + right) / 2
     middle_y = layout.band.y - _SELECTED_RISE + _SELECTED_HEIGHT / 2
     search = _SELECTED_ICON_SEARCH
-    found: list[UnitIcon] = []
+    places: list[tuple[UnitIcon, Template, Region]] = []
     for icon in layout.icons:
-        height, width = icon.template.image.shape[:2]
-        image = cv2.resize(
-            icon.template.image,
-            (round(width * _SELECTED_SCALE), round(height * _SELECTED_SCALE)),
-            interpolation=cv2.INTER_CUBIC,
-        )
+        image = scaled.kept(icon.template.image, "selected", partial(_enlarged, icon))
         template = Template(icon.template.name, image)
         x = middle_x + (icon.offset.x - layout.card_width / 2) * _SELECTED_SCALE
         y = middle_y + (icon.offset.y - layout.band.h / 2) * _SELECTED_SCALE
@@ -378,6 +333,9 @@ def _scaled_icon(frame: Frame, layout: TroopBarLayout, left: int, right: int) ->
             region.require_inside(size)
         except ValueError:
             continue
+        places.append((icon, template, region))
+    found: list[UnitIcon] = []
+    for icon, template, region in may_match(frame, places, layout.min_icon_score):
         match = match_in_region(frame, template, region)
         if (
             match.score >= layout.min_icon_score
