@@ -19,6 +19,7 @@ from test_upgrade_priority import CAPS, DEFAULTS, FULL
 from cocbot.geometry import Point
 from cocbot.glyphs import read_green_number, read_white_number
 from cocbot.upgrade_dialog import HERO_IDS, HERO_SPEC, MENU_SPEC, WALL_SPEC, check_dialog
+from cocbot.upgrade_dialog_refused import MAX_DIALOG_MISSES
 from cocbot.upgrade_dialog_title import (
     TEMPLATES_DIR,
     _name_ids,
@@ -32,7 +33,7 @@ from cocbot.upgrade_menu_caps import game_caps
 from cocbot.upgrade_menu_names import KIND_OF, NAMES
 from cocbot.upgrade_menu_snapshot import MenuRow, MenuSnapshot, plan_row
 from cocbot.upgrade_menu_vision import read_page
-from cocbot.upgrade_priority import MAX_DIALOG_MISSES, PriorityChooser, load_priority
+from cocbot.upgrade_priority import PriorityChooser, load_priority
 
 REPO = Path(__file__).resolve().parents[1]
 # The window's name -> its level, price and resource, read by eye.

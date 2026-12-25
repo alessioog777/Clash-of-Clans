@@ -49,9 +49,10 @@ troop_buildings = [
   "squad_barracks",
 ]
 storage = ["gold_storage", "elixir_storage", "dark_elixir_storage"]
-# Rows of town hall 18 and 19 whose building is at its last level open a "Supercharge"
-# window (Monolith, Inferno Tower, Revenge Tower on 25.12.): its title fails the check. A
-# building without a cut title (menu/title_<id>.png) is skipped as "no_dialog_title".
+# A building without a cut title (menu/title_<id>.png: the Monolith, the Inferno Tower) is
+# skipped as "no_dialog_title". A row that opens a "Supercharge ..." (a building at its last
+# level, town hall 18 and 19) or "... (Locked)" window is not bought: the window is closed by
+# its X, the call ends, and after two of them the row is given up for the run.
 splash_air = [
   "inferno_tower",
   "eagle_artillery",

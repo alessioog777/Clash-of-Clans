@@ -16,8 +16,8 @@ M6  swipe back until the chosen row is fully visible (a swipe back that left the
     where it was is sent once more after BACK_RETRY_S), M7 tap its name (a wall: the
     walls of the call, ``upgrade_menu_walls_run``: rings, then its bar's beige button of
     the paying resource, ``upgrade_menu_wall_flow``, M8 and M9 for each wall).
-M8  the dialog passes its spec (``upgrade_dialog``: MENU_SPEC, HERO_SPEC, MENU_WALL_SPEC)
-    on every look with one price; then the green confirm, once.
+M8  (``upgrade_menu_dialog``) the dialog passes its spec (``upgrade_dialog``: MENU_SPEC,
+    HERO_SPEC, MENU_WALL_SPEC) on every look with one price; then the green confirm, once.
 M9  verify: on the menu or the village (either HUD layout) the counter of the resource
     dropped by exactly the price and the builders by one (a wall: none), on two equal
     reads. Any other screen: capture ``menu_after_confirm``, ``stop_supervised``.
@@ -39,8 +39,8 @@ from cocbot.errors import UpgradeError
 from cocbot.geometry import Frame
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
-from cocbot.upgrade_dialog import HERO_SPEC, MENU_SPEC, MENU_WALL_SPEC, check_dialog
 from cocbot.upgrade_menu_config import MenuConfig
+from cocbot.upgrade_menu_dialog import DialogStep
 from cocbot.upgrade_menu_dump import MenuDump
 from cocbot.upgrade_menu_home import COMMITS, MenuFinish, MenuHome
 from cocbot.upgrade_menu_listing import GAP, MenuListing, same_page, same_row, union_pages
@@ -49,7 +49,6 @@ from cocbot.upgrade_menu_snapshot import MenuSnapshot, snapshot
 from cocbot.upgrade_menu_tap import MenuTapper, entry_problem
 from cocbot.upgrade_menu_verify import LOOK_S, BuilderReader, Capture, HudReader
 from cocbot.upgrade_menu_vision import MenuPage, MenuRow, is_builder_menu, read_page
-from cocbot.upgrade_menu_wall_flow import wall_cap
 from cocbot.upgrade_menu_walls_run import PAGE_UNREAD, Village, WallRounds
 from cocbot.upgrade_menu_walls_run import MenuEnd as _End
 from cocbot.upgrade_priority import MenuDecision, UpgradeChooser, is_free_row, too_expensive
@@ -82,7 +81,7 @@ PAGE_LOOKS = 5
 BOUGHT = ("building", "hero", "wall")
 
 
-class MenuUpgrade(WallRounds, FreePlacement, MenuFinish):
+class MenuUpgrade(DialogStep, WallRounds, FreePlacement, MenuFinish):
     def __init__(
         self,
         cfg: MenuConfig,
@@ -159,6 +158,7 @@ class MenuUpgrade(WallRounds, FreePlacement, MenuFinish):
             status, reason = self._finish(status, reason)
         # Aborted at home (else not_home) with nothing bought or confirmed: a free abort.
         free = status is UpgradeStatus.ABORTED and not self._error and not self._spent
+        self._tell_bought()
         return self.result(status, reason, free)
 
     def result(self, status: UpgradeStatus, reason: str, free: bool = False) -> MenuResult:
@@ -191,6 +191,7 @@ class MenuUpgrade(WallRounds, FreePlacement, MenuFinish):
             walls=self._walls_bought,
             rings=self._rings_used,
             row_walls=self._row_walls,
+            dialogs_failing=getattr(self._chooser, "dialogs_failing", False),
         )
         log.info(
             format_event(
@@ -280,14 +281,19 @@ class MenuUpgrade(WallRounds, FreePlacement, MenuFinish):
         alike = {name: v if v == values_b.get(name) else None for name, v in values.items()}
         return Village(builders, alike)
 
-    def _wait(self, screen: Screen, why: str) -> Frame:
-        """The first frame showing ``screen`` (the menu: lit, its builders tab) within
-        OPEN_S; ``_End`` otherwise (aborted on the screen the tap left, else stuck)."""
+    def _wait(
+        self, screen: Screen, why: str, other: Callable[[Frame], object] = lambda frame: False
+    ) -> Frame:
+        """The first frame showing ``screen`` (the menu: lit, its builders tab) or, on an
+        unknown screen, passing ``other``, within OPEN_S; ``_End`` otherwise (aborted on the
+        screen the tap left, else stuck)."""
         deadline = self._clock() + OPEN_S
         while True:
             frame = self.tapper.shot()
             shown = self.tapper.screen(frame)
             if shown is screen and (screen is not Screen.BUILDER_MENU or is_builder_menu(frame)):
+                return frame
+            if shown is Screen.UNKNOWN and other(frame):
                 return frame
             if self._clock() >= deadline:
                 break
@@ -438,61 +444,3 @@ class MenuUpgrade(WallRounds, FreePlacement, MenuFinish):
         if self._dump is not None:
             self._dump(looks)
         raise _End(UpgradeStatus.ABORTED, why)
-
-    def _on_dialog(
-        self, row: MenuRow, kind: str, resource: str, before: Village
-    ) -> tuple[UpgradeStatus, str]:
-        spec = {"hero": HERO_SPEC, "wall": MENU_WALL_SPEC}.get(kind, MENU_SPEC)
-        held = before.resources.get(resource)
-        storage = None if held is None else held - self._cfg.reserve(resource)
-
-        def verdict(frame: Frame):
-            return check_dialog(
-                frame,
-                spec,
-                resource=resource,
-                storage=storage,
-                name_id=row.name_id,
-                level=row.badge,
-                list_price=row.price,
-                sale=row.sale,
-                cost_cap=wall_cap(row) if kind == "wall" else None,
-            )
-
-        frame = self._wait(Screen.UPGRADE_DIALOG, "the dialog did not open")
-        prices = set()
-        for index in range(spec.looks):
-            if index:
-                self._sleep(LOOK_S)
-                frame = self.tapper.shot()
-            result = verdict(frame)
-            if not result.ok:
-                if self._capture is not None:
-                    self._capture(frame, f"menu_dialog_{result.reason}")
-                if kind != "wall" and self._decision is not None and self._decision.item:
-                    self._chooser.refuse_row(self._decision.item, row.badge)
-                return UpgradeStatus.ABORTED, f"dialog check {result.reason}"
-            prices.add(result.price)
-        if len(prices) != 1:
-            return UpgradeStatus.ABORTED, "the dialog price changed between the looks"
-        price = prices.pop()
-        assert price is not None and held is not None
-        self._price = price
-
-        def same(frame: Frame) -> str:
-            again = verdict(frame)
-            if not again.ok:
-                return f"dialog check {again.reason}"
-            return "" if again.price == price else f"the price changed to {again.price}"
-
-        outcome = self.tapper.confirm(same)
-        if not outcome.sent:
-            return UpgradeStatus.ABORTED, f"the confirm was withheld: {outcome.why}"
-        log.info(format_event("menu_confirmed", item=row.name_id, price=price, resource=resource))
-        status, why, builders = self._prove(
-            resource=resource, held=held, free=before.builders[0], price=price,
-            taken=int(kind != "wall"), walls=int(kind == "wall"),
-        )  # fmt: skip
-        if status is UpgradeStatus.DONE:
-            self._spent, self._builders = price, builders
-        return status, why

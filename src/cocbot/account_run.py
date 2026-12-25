@@ -56,6 +56,9 @@ class NothingToBuy:
     def refuse_row(self, item: str, level: int | None) -> None:
         """Nothing is ever opened here."""
 
+    def row_bought(self, item: str) -> None:
+        """Nothing is ever bought here."""
+
     def refuse_free(self, item: str) -> None:
         return None
 
