@@ -14,9 +14,8 @@ against the forbidden regions (map and troop bar) and against their areas in the
 the layout is loaded and again before every tap. The one other input is a short drag of the
 map after an ignored "next", with no card selected (``ButtonTapper.unstick``).
 
-However a run ends (also by Ctrl+C or an unexpected exception), the routine first ends a
-battle that is on screen, where that is known to be free (see ``_return_home``), and
-waits for the home village.
+However a run ends (also by Ctrl+C), the routine first ends a battle that is on screen,
+where that is known to be free (see ``_return_home``), and waits for the home village.
 """
 
 import logging
@@ -30,7 +29,7 @@ from cocbot.device import Device, sends_input
 from cocbot.errors import BotError, InputError, SessionLocked
 from cocbot.geometry import Frame
 from cocbot.handlers import TapLimiter
-from cocbot.loot import LOOT_NAMES, Loot, confirm, read_loot
+from cocbot.loot import LOOT_NAMES, Loot, confirm, differs, read_loot, value_text
 from cocbot.scout_layout import ENEMY_SCREENS, ScoutLayout
 from cocbot.scout_tap import ButtonTapper, TapRecord
 from cocbot.state import Screen
@@ -50,6 +49,8 @@ MAX_HOME_WAIT_S = 600.0
 _UNATTENDED = ENEMY_SCREENS | {Screen.ATTACK_SEARCH}
 # Screens that pass by themselves between two steps.
 _IN_BETWEEN = frozenset({Screen.ATTACK_SEARCH, Screen.UNKNOWN})
+# A new village can show before its "next" button: like a battle, but only for a moment.
+BRIEF_BATTLE_S = 3.0
 
 
 class ScoutStatus(StrEnum):
@@ -130,8 +131,9 @@ class Scout:
         self._on_enemy = on_enemy
         self._read_bar = read_bar
         self._frame: Frame | None = None
-        # When ``_frame`` was taken.
+        # When ``_frame`` was taken, and when the first of the battle frames seen in a row.
         self._frame_at = 0.0
+        self._battle_at: float | None = None
         self._tapper: ButtonTapper | None = None
         # The way home found a battle that this run did not start and left it alone.
         self._foreign = False
@@ -206,9 +208,7 @@ class Scout:
         return result
 
     def _interrupted(self, exc: BaseException) -> None:
-        """The way home after Ctrl+C or an exception nobody expected; never raises one of
-        its own (a second Ctrl+C does end it).
-        """
+        """The way home after Ctrl+C or a bug; raises nothing itself but a second Ctrl+C."""
         log.warning(
             format_event("scout_interrupted", error=type(exc).__name__)
             + " - going home first; Ctrl+C again stops at once"
@@ -227,7 +227,17 @@ class Scout:
     def _look(self) -> Classification:
         self._frame_at = self._clock()
         self._frame = self._device.screenshot()
-        return self._classifier.classify(self._frame)
+        seen = self._classifier.classify(self._frame)
+        if seen.screen is not Screen.BATTLE:
+            self._battle_at = None
+        elif self._battle_at is None:
+            self._battle_at = self._frame_at
+        return seen
+
+    def _unexpected(self, seen: Classification) -> None:
+        """End the walk, but look again while a battle has shown only for a moment."""
+        if self._battle_at is None or self._frame_at - self._battle_at >= BRIEF_BATTLE_S:
+            raise _Stop(ScoutStatus.ABORTED, f"unexpected screen: {seen.screen.value}")
 
     def _walk(self, result: ScoutResult, limit: int, decide: Decision) -> None:
         seen = self._look()
@@ -258,7 +268,7 @@ class Scout:
                 raise _Stop(ScoutStatus.ABORTED, f"the decision callback failed: {exc}") from exc
             enemy = ScoutedEnemy(len(result.enemies) + 1, loot, accepted)
             result.enemies.append(enemy)
-            fields = {name: _text(getattr(loot, name)) for name in LOOT_NAMES}
+            fields = {name: value_text(getattr(loot, name)) for name in LOOT_NAMES}
             log.info(format_event("scout_enemy", number=enemy.number, accepted=accepted, **fields))
             if self._on_enemy is not None:
                 try:
@@ -290,7 +300,7 @@ class Scout:
             return False
         if self._look().screen not in ENEMY_SCREENS or self._frame is None:
             return False
-        stays = not _differs(read_loot(self._frame, self._layout.loot), loot)
+        stays = not differs(read_loot(self._frame, self._layout.loot), loot)
         log.info(format_event("scout_last_resort", accepted=stays))
         return stays
 
@@ -335,7 +345,7 @@ class Scout:
             if seen.screen in targets:
                 return seen
             if seen.screen not in passing:
-                raise _Stop(ScoutStatus.ABORTED, f"unexpected screen: {seen.screen.value}")
+                self._unexpected(seen)
             if self._clock() >= deadline:
                 return None
 
@@ -364,7 +374,7 @@ class Scout:
             if seen.screen is Screen.ATTACK_SEARCH:
                 since = self._frame_at
             elif seen.screen not in _IN_BETWEEN:
-                raise _Stop(ScoutStatus.ABORTED, f"unexpected screen: {seen.screen.value}")
+                self._unexpected(seen)
             if self._clock() >= deadline:
                 raise _Stop(
                     ScoutStatus.ABORTED, f"no enemy village appeared within {timeout_s:g} s"
@@ -432,11 +442,11 @@ class Scout:
                 return seen
             if seen.screen is Screen.SCOUT:
                 assert self._frame is not None
-                if _differs(read_loot(self._frame, self._layout.loot), loot):
+                if differs(read_loot(self._frame, self._layout.loot), loot):
                     log.info(format_event("scout_clouds_missed"))
                     return seen
             elif seen.screen is not Screen.UNKNOWN:
-                raise _Stop(ScoutStatus.ABORTED, f"unexpected screen: {seen.screen.value}")
+                self._unexpected(seen)
             if self._clock() >= deadline:
                 return None
 
@@ -487,13 +497,3 @@ class Scout:
                     log.warning(format_event("scout_left_unattended", screen=last.value))
                 return False, last
             self._sleep(self._cfg.poll_interval_s)
-
-
-def _text(value: int | None) -> object:
-    return "unknown" if value is None else value
-
-
-def _differs(read: Loot, known: Loot) -> bool:
-    """Whether a value that was read is not the known one: this is another village."""
-    pairs = ((getattr(read, name), getattr(known, name)) for name in LOOT_NAMES)
-    return any(a is not None and b is not None and a != b for a, b in pairs)

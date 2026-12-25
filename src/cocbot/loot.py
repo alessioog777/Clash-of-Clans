@@ -177,3 +177,13 @@ def format_loot(loot: Loot) -> str:
         for name in LOOT_NAMES
     )
     return text + " loot_event=yes" if loot.boosted else text
+
+
+def differs(read: Loot, known: Loot) -> bool:
+    """Whether a value that was read is not the known one: this is another village."""
+    pairs = ((getattr(read, name), getattr(known, name)) for name in LOOT_NAMES)
+    return any(a is not None and b is not None and a != b for a, b in pairs)
+
+
+def value_text(value: int | None) -> object:
+    return "unknown" if value is None else value

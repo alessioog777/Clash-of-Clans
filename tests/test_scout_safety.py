@@ -14,7 +14,7 @@ from cocbot.errors import ScoutError
 from cocbot.geometry import Point, Region, Size
 from cocbot.handlers import DryRunDevice, TapLimiter
 from cocbot.loot import Loot
-from cocbot.scout import ButtonTapper, Scout, ScoutStatus
+from cocbot.scout import BRIEF_BATTLE_S, ButtonTapper, Scout, ScoutStatus
 from cocbot.scout_layout import BUTTON_SCREENS, Button
 from cocbot.state import Screen
 
@@ -319,3 +319,40 @@ def test_a_countdown_this_run_did_not_start_is_ended_only_while_it_lasts(clock):
     # "next" has no screen but the countdown: the narrowing changes nothing for it.
     device = FakeDevice([scout], frames.SIZE)
     assert tapper_for(device, clock).press("next", free_only=True)[0]
+
+
+# --- a village that shows before its "next" button ---
+
+
+class LateNext:
+    """``Device`` in front of a ``GameSim``: "next" comes ``late_s`` after a new village."""
+
+    def __init__(self, sim: GameSim, late_s: float) -> None:
+        self.sim, self.size, self.late_s, self.early = sim, sim.size, late_s, 0
+
+    def screenshot(self):
+        frame = self.sim.screenshot()
+        if self.sim.state != "scout" or self.sim.state_age >= self.late_s:
+            return frame
+        self.early += 1
+        strips = frames.enemy_strips(self.sim.enemy)
+        return frames.enemy_frame(int(self.sim.enemy[1:]), strips, battle=True)
+
+    def tap(self, point: Point) -> None:
+        self.sim.tap(point)
+
+
+def test_a_next_button_that_comes_a_moment_later_does_not_end_the_search(cfg, sim, clock):
+    """Seen three times on 25.12.: each cost a wait of ten minutes."""
+    device = LateNext(sim, 1.5)
+    result = make(cfg, sim, clock, device=device).run(2)
+    assert result.status is ScoutStatus.DONE and result.home, result.reason
+    assert len(result.enemies) == 3 and device.early >= 3
+    assert sim.pressed == ["attack", "find_match", "start_search", "next", "next", "end_battle"]
+
+
+def test_a_battle_that_stays_still_ends_the_search(cfg, sim, clock):
+    result = make(cfg, sim, clock, device=LateNext(sim, 4 * BRIEF_BATTLE_S)).run(2)
+    assert result.status is ScoutStatus.ABORTED
+    assert result.reason == "unexpected screen: battle" and result.home
+    assert sim.pressed == ["attack", "find_match", "start_search", "end_battle"]
