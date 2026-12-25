@@ -52,7 +52,7 @@ function drawTiles(sum) {
     const empty = make("article", "panel tile none");
     const more = sum.night
       ? `${sum.night} ${plural(sum.night, "battle", "battles")} at the Builder Base so far.`
-      : "Start Farming and the numbers show up here.";
+      : "Start Home Farm and the numbers show up here.";
     empty.append(icon("farm"), make("h2", "", "No attacks yet"), make("p", "", more));
     return [empty];
   }

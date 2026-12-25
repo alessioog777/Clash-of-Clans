@@ -134,9 +134,12 @@ def _menu(view: RunView, earlier: str) -> list[Line]:
     return [
         *([go_on] if earlier and view.status is RunStatus.STOPPED else []),
         Line("  [1] Betreuen     sammeln, ausbauen, forschen, aufräumen - ohne Angriffe"),
-        Line("  [2] Farmen       alles, auch Angriffe"),
+        Line("  [2] Farmen       betreuen, dazu Angriffe, bis Lager voll oder Limit erreicht"),
         Line("  [3] Clankrieg    alle Gegner zeigen, du wählst das Ziel (noch kein Angriff)"),
-        Line("  [4] Nachtwelt    betreuen, dazu Schifffahrten mit Angriffen dort"),
+        Line("  [4] Nachtwelt    betreuen, dazu dort Angriffe bis zum Limit des Tages"),
+        Line("  [5] Beides       Farmen + Nachtwelt, das Schiff fährt in den Pausen"),
+        Line("  [6] / [7]        ein einziger Angriff daheim / in der Nachtwelt, dann Stopp"),
+        Line("  [8] Gewertet     kommt später", Style.DIM),
         Line(f"  [P] {'Weiter' if paused else 'Pause '}       [S] sauber stoppen"
              "       [Q] Terminal verlassen"),
     ]  # fmt: skip

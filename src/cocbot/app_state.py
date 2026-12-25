@@ -15,7 +15,7 @@ from cocbot.app_text import Problem, clock, duration, problem
 from cocbot.control_files import ControlAction
 from cocbot.panel import Panel
 from cocbot.panel_clan import Stage
-from cocbot.panel_keys import Ask, Do, press
+from cocbot.panel_keys import RANKED_KEY, Ask, Do, press
 from cocbot.panel_run import Mode, RunStatus, RunView
 from cocbot.panel_status import Status, Totals
 from cocbot.panel_war import OLD_S
@@ -28,9 +28,24 @@ _WORTH_SAYING_S = 5.0
 # The cards from left to right, with what the mode does.
 MODES: Mapping[str, tuple[Mode, str]] = {
     "care": (Mode.CARE, "Collects, upgrades, researches and tidies up. No attacks."),
-    "farm": (Mode.FARM, "Everything from Village Care, plus raids on other villages."),
+    "farm": (Mode.FARM, "Village Care, plus attacks until storages are full or a limit is hit."),
+    "night": (Mode.NIGHT, "Village Care, plus Builder Base battles up to the daily limit."),
+    "both": (Mode.BOTH, "Attacks at home, and boat trips in the breaks between."),
+    "single": (Mode.SINGLE, "One attack from your home village, then the bot stops."),
+    "night_single": (Mode.NIGHT_SINGLE, "One battle at the Builder Base, then the bot stops."),
     "war": (Mode.WAR, "Shows every enemy and you pick the target. No attack yet."),
-    "night": (Mode.NIGHT, "Runs your village and battles at the Builder Base in between."),
+}
+# No mode: there is nothing to start. The card only says that it is on the list.
+RANKED: Mapping[str, object] = {
+    "mode": "ranked",
+    "key": RANKED_KEY,
+    "title": "Ranked (coming later)",
+    "text": "",
+    "active": False,
+    "next": False,
+    "locked": "The bot cannot play ranked battles yet.",
+    "own": True,
+    "ask": False,
 }
 _NAMES = {mode: name for name, (mode, _text) in MODES.items()}
 _PHASES = {
@@ -164,7 +179,7 @@ def _cards(panel: Panel) -> list[dict[str, object]]:
         active = view.mode is mode and view.status is not RunStatus.STOPPED
         locked = ""
         # Why this card alone cannot be used. Otherwise all of them are locked together.
-        own = (mode is Mode.WAR and panel.desk is None) or (mode is Mode.NIGHT and not night)
+        own = (mode is Mode.WAR and panel.desk is None) or (mode.night and not night)
         if mode is Mode.WAR and panel.desk is None:
             locked = "Clan War is not part of a trial run."
         elif order.do is Do.NOTHING and not active:
@@ -183,7 +198,7 @@ def _cards(panel: Panel) -> list[dict[str, object]]:
                 "ask": view.status is not RunStatus.STOPPED and order.do in (Do.SWITCH, Do.WAR),
             }
         )
-    return cards
+    return [*cards, dict(RANKED)]
 
 
 def _controls(panel: Panel) -> dict[str, object]:

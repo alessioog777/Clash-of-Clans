@@ -11,7 +11,7 @@ import os
 import signal
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
@@ -19,6 +19,7 @@ from pathlib import Path
 from cocbot import control_files as files
 from cocbot.control_files import (
     FIX_SCREEN,
+    ONCE_REASON,
     RUN_SWITCHES,
     WAR_REASON,
     ControlAction,
@@ -77,8 +78,13 @@ class Mode(Enum):
 
     CARE = ("1", "Betreuen", False)
     FARM = ("2", "Farmen", True)
-    # Care at home, and the trips to the night village with their own battles.
+    # Care at home, and one trip with battles in the night village after the other.
     NIGHT = ("4", "Nachtwelt", False)
+    # Both in one run, which takes the boat in the breaks (``night_pace``).
+    BOTH = ("5", "Farmen + Nachtwelt", True)
+    # Exactly one attack, then the run ends by itself.
+    SINGLE = ("6", "Einzelangriff", True)
+    NIGHT_SINGLE = ("7", "Nachtangriff", False)
     # No ``cocbot run``: the enemy page with its short jobs (``Runs.start_war``).
     WAR = ("3", "Clankrieg", False)
 
@@ -87,6 +93,21 @@ class Mode(Enum):
         self.title = title
         self.attack = attack
 
+    @property
+    def night(self) -> bool:
+        """Only when the config allows the night village."""
+        return self in (Mode.NIGHT, Mode.BOTH, Mode.NIGHT_SINGLE)
+
+    @classmethod
+    def of(cls, flags: Collection[str]) -> "Mode":
+        """The mode of a ``cocbot run`` with these arguments, also of one not started here."""
+        attack, night = "--attack" in flags, "--night" in flags
+        if "--once" in flags:
+            return cls.SINGLE if attack else cls.NIGHT_SINGLE
+        if night:
+            return cls.BOTH if attack else cls.NIGHT
+        return cls.FARM if attack else cls.CARE
+
     def flags(self, *, army: bool) -> tuple[str, ...]:
         """The arguments of ``cocbot run``. Collecting, obstacles, equipment and the
         apprentice need none: their own ``enabled`` switches them on in every run. The army
@@ -94,12 +115,17 @@ class Mode(Enum):
         ``config/army.toml`` allows it: ``cocbot run --army`` refuses to start otherwise."""
         if self is Mode.WAR:
             raise ValueError("the clan war is no kind of cocbot run")
+        fighters = ("--army",) if army else ()
+        # A single attack comes first: no upgrades, no research, no potions.
+        if self is Mode.SINGLE:
+            return ("--attack", "--once", *fighters)
+        if self is Mode.NIGHT_SINGLE:
+            return ("--night", "--once")
         care = ("--upgrade", "--items", "--research")
-        if self is Mode.NIGHT:
-            return (*care, "--night")
+        night = ("--night", "--night-farm") if self.night else ()
         if not self.attack:
-            return care
-        return ("--attack", *care, *(("--army",) if army else ()))
+            return (*care, *night)
+        return ("--attack", *care, *fighters, *night)
 
 
 @dataclass(frozen=True)
@@ -177,6 +203,14 @@ _WAR_ENDS = {
     "stuck": "Clankrieg: kein Heimweg gefunden, bitte ins Spiel schauen",
 }
 
+# How a run of a single attack ended (``control_files.ONCE_ENDS``).
+_ONCE_ENDS = {
+    "done": "fertig: Der eine Angriff ist gemacht",
+    "no_battle": "beendet: Es kam kein Angriff zustande, es wurde nicht gekämpft",
+    "interrupted": "beendet: Der Angriff wurde unterbrochen. Bitte kurz ins Spiel schauen",
+    "limit": "beendet: Für heute sind in der Nachtwelt alle erlaubten Angriffe gemacht",
+}
+
 
 def _ended(state: RunState | None) -> str:
     if state is None:
@@ -186,6 +220,9 @@ def _ended(state: RunState | None) -> str:
     if state.war and state.reason.startswith(WAR_REASON):
         end = state.reason.removeprefix(WAR_REASON)
         return _WAR_ENDS.get(end, "Clankrieg: abgebrochen, Näheres steht im Protokoll")
+    if state.reason.startswith(ONCE_REASON):
+        end = state.reason.removeprefix(ONCE_REASON)
+        return _ONCE_ENDS.get(end, _ONCE_ENDS["interrupted"])
     known = {
         "control": "sauber gestoppt",
         "interrupt": "mit Strg+C gestoppt",
@@ -195,6 +232,16 @@ def _ended(state: RunState | None) -> str:
         return known[state.reason]
     error = state.reason.partition(":")[0]
     return _ERRORS.get(error, f"mit einem Fehler beendet: {state.reason}")
+
+
+def _kind(state: RunState) -> set[str]:
+    """The switches that make up the mode; an older bot does not write its ``args``."""
+    kind = {"--once"} & set((state.args or "").split())
+    if state.attack:
+        kind.add("--attack")
+    if state.night:
+        kind.add("--night")
+    return kind
 
 
 class Runs:
@@ -278,11 +325,7 @@ class Runs:
             heard = request.id == state.request_id
             if not (heard and state.request_done):
                 waiting, waited = request.action, max(0.0, now - request.at)
-        mode = Mode.FARM if state.attack else Mode.CARE
-        if state.night:
-            mode = Mode.NIGHT
-        if state.war:
-            mode = Mode.WAR
+        mode = Mode.WAR if state.war else Mode.of(_kind(state))
         return RunView(status, mode, state.dry_run, state.since, state.pid, waiting, heard, waited)
 
     def _last_output(self) -> str:
@@ -307,23 +350,23 @@ class Runs:
         return self._child_since
 
     def earlier(self) -> Earlier | None:
-        """What kind of run goes on now; None when it is none, or a job of the clan war."""
+        """What kind of run goes on now; None when it is none, or a job of the clan war. Also
+        None for a single attack: started again it would attack a second time."""
         state = files.read_state(self._directory)
         if state is None or state.war or not self._goes_on(state):
+            return None
+        if "--once" in _kind(state):
             return None
         flags = None if state.args is None else tuple(state.args.split())
         if flags is None or not set(flags) <= set(RUN_SWITCHES):
             # An older bot says only this much; the rest as the panel starts its own runs.
             flags = (Mode.FARM if state.attack else Mode.CARE).flags(army=self._army)
             flags += ("--night",) if state.night else ()
-        names = [Mode.FARM.title] * state.attack + [Mode.NIGHT.title] * state.night
-        return Earlier(flags, state.dry_run, " + ".join(names) or Mode.CARE.title)
+        return Earlier(flags, state.dry_run, Mode.of(_kind(state)).title)
 
     def start_again(self, earlier: Earlier) -> None:
         """Start the run of before. Raises like ``start``."""
-        mode = Mode.FARM if "--attack" in earlier.flags else Mode.CARE
-        if "--night" in earlier.flags:
-            mode = Mode.NIGHT
+        mode = Mode.of(earlier.flags)
         dry = ("--dry-run",) if earlier.dry_run or self._dry_run else ()
         self._launch(mode, ("run", *earlier.flags, *dry))
 

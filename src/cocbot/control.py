@@ -22,6 +22,7 @@ from pathlib import Path
 from types import TracebackType
 
 from cocbot.control_files import (
+    ONCE_REASON,
     RUN_SWITCHES,
     ControlAction,
     ControlRequest,
@@ -89,6 +90,8 @@ class RunControl:
             args=args,
         )
         self._reason = ""
+        # ``cocbot run --once``: how the one attack ended, "" while it is still to come.
+        self.ended: Callable[[], str] = lambda: ""
         self._pending: ControlRequest | None = None
         self._pending_since = 0.0
         self._stop = False
@@ -131,11 +134,20 @@ class RunControl:
         return Step.RESUMED if paused else Step.TICK
 
     def holds(self, screen: Screen) -> bool:
-        """Whether a request takes effect on this fresh ``screen``: no handler is called."""
-        if self._pending is None or screen not in SAFE_SCREENS:
+        """Whether a request takes effect on this fresh ``screen``: no handler is called. A run
+        with ``--once`` ends here too, once its attack is over and the village is shown."""
+        if self._pending is None:
+            return screen is Screen.VILLAGE and self._is_over()
+        if screen not in SAFE_SCREENS:
             return False
         self._carry_out(forced=False)
         return self._stop or self.state.phase is Phase.PAUSED
+
+    def _is_over(self) -> bool:
+        end = self.ended()
+        if end:
+            self._reason, self._stop = f"{ONCE_REASON}{end}", True
+        return bool(end)
 
     def asked_to_halt(self) -> bool:
         """Whether a pause or a stop waits for this run. For a routine in the middle of a
