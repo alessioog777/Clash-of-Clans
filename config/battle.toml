@@ -58,7 +58,7 @@ points = [[929, 246], [1017, 312], [973, 279], [885, 213], [842, 181], [950, 262
 
 # Points on which a spell was dropped (near the middle of the map).
 [spells]
-points = [[600, 335], [520, 375]]
+points = [[600, 335], [520, 375], [385, 415], [430, 350], [500, 440]]
 
 # Regions [x, y, w, h] of a battle frame that are never tapped as map: buttons and
 # displays drawn over it.

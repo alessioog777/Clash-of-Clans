@@ -203,6 +203,11 @@ def _grey_image(image: Frame) -> Frame:
     return cv2.cvtColor(grey, cv2.COLOR_GRAY2BGR)
 
 
+# A grey card matches a little worse: the Grand Warden of another level 0.88, no other
+# picture more than 0.44 (25.12.).
+GREY_SLACK = 0.05
+
+
 def unit_of(
     image: Frame, card: Point, layout: TroopBarLayout, *, grey: bool = False, extra: int = 0
 ) -> tuple[UnitIcon, int] | None:
@@ -234,7 +239,7 @@ def unit_of(
         if grey:
             template = Template(template.name, _grey_image(template.image))
         match = match_in_region(image, template, region)
-        if match.score < layout.min_icon_score:
+        if match.score < layout.min_icon_score - (GREY_SLACK if grey else 0):
             continue
         if grey or _mean_abs_diff(image, template, match.location) <= layout.max_icon_diff:
             found.append((icon, match.location.x - icon.offset.x))

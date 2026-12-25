@@ -119,7 +119,7 @@ def test_a_further_plan_must_fit_the_other_files():
 
 def test_the_shipped_file_has_a_pekka_plan_and_a_dragon_plan():
     plan = load_attack_plan(PLAN_TOML)
-    assert plan.name == "pekka" and [o.name for o in plan.others] == ["dragons"]
+    assert plan.name == "pekka" and [o.name for o in plan.others] == ["dragons", "electro"]
     assert choose_plan(plan, DRAGON_UNITS).name == "dragons"
     assert choose_plan(plan, PEKKA_UNITS) is plan
     # Nothing the plans know (or nothing at all): the plan of the top, as before.
@@ -129,6 +129,28 @@ def test_the_shipped_file_has_a_pekka_plan_and_a_dragon_plan():
     assert choose_plan(plan, [*PEKKA_UNITS, "dragon"]) is plan
     assert choose_plan(plan, ["pekka", "dragon"]) is plan
     assert plan.others[0].unless == ("pekka",)
+
+
+def test_the_electro_plan_leaves_no_common_card_at_home():
+    plan = load_attack_plan(PLAN_TOML)
+    electro = plan.others[1]
+    assert choose_plan(plan, ["electro_dragon", "barbarian_king", "archer_queen"]) is electro
+    # One stray Electro Dragon does not switch another army over.
+    assert choose_plan(plan, [*PEKKA_UNITS, "electro_dragon"]) is plan
+    assert choose_plan(plan, [*DRAGON_UNITS, "electro_dragon"]).name == "dragons"
+    deployed = {s.unit for s in electro.steps if s.action is Action.DEPLOY}
+    heroes = {"barbarian_king", "archer_queen", "grand_warden", "minion_prince"}
+    heroes |= {"royal_champion", "dragon_duke"}
+    assert deployed >= heroes | {"wall_wrecker", "battle_blimp", "clan_banner", "balloon"}
+    assert {s.unit for s in electro.steps if s.action is Action.ABILITY} == heroes
+    assert electro.steps[-1].action is Action.SPELLS_LEFT
+
+
+def test_aim_spells_is_true_or_false(tmp_path):
+    aimed = load_text(tmp_path, HEAD + DRAGONS.replace(WHEN, WHEN + "\naim_spells = true"))
+    assert aimed.others[0].aim_spells and not aimed.aim_spells
+    with pytest.raises(VisionError, match="aim_spells"):
+        load_text(tmp_path, HEAD + DRAGONS.replace(WHEN, WHEN + "\naim_spells = 1"))
 
 
 def test_unless_rules_a_plan_out(tmp_path):
@@ -156,12 +178,16 @@ def test_the_dragon_plan_uses_every_card_of_the_dragon_army():
     }
     sieges = [s for s in dragons.steps if s.unit in ("wall_wrecker", "battle_blimp", "clan_banner")]
     assert [(s.unit, s.points, s.at_s) for s in sieges] == [
-        ("wall_wrecker", (1,), 6.0),
-        ("battle_blimp", (1,), 6.0),
-        ("clan_banner", (1,), 6.0),
+        ("wall_wrecker", (1,), 20.0),
+        ("battle_blimp", (1,), 20.0),
+        ("clan_banner", (1,), 20.0),
     ]
     deploys = [s for s in dragons.steps if s.unit == "dragon"]
     assert sum(len(s.points) * s.each for s in deploys) == KINDS["dragon"][1]
+    # A funnel: two on either side at once, the seven others later and close to the middle.
+    funnel, *body = deploys
+    assert (set(funnel.points), funnel.each, funnel.at_s) == ({2, 3, 4, 5}, 1, 0.0)
+    assert body and all(set(s.points) <= {6, 1, 7} and s.at_s >= 8 for s in body)
     balloons = [s for s in dragons.steps if s.unit == "balloon"]
     assert sum(len(s.points) * s.each for s in balloons) == KINDS["balloon"][1]
     assert all(s.at_s >= 15 for s in balloons)
@@ -229,11 +255,13 @@ def test_the_dragon_army_is_played_by_the_dragon_plan_to_the_last_card(config, c
     # Nothing is left in the bar.
     for card in sim.cards:
         assert card.state in (CardState.EMPTY, CardState.DEPLOYED, CardState.SPENT), card
-    # The Dragons go first, spread over every point of the first edge; then the rest.
+    # The funnel goes first, on both sides of the first edge; then the body of Dragons.
     units = [unit for unit, _ in sim.deployed]
-    assert units[:11] == ["dragon"] * 11
-    first = {point for unit, point in sim.deployed[:7]}
-    assert len(first) == 7 and {sim.edge_of(point) for point in first} == {"sw"}
+    assert units[:13] == ["dragon"] * 4 + ["baby_dragon"] * 2 + ["dragon"] * 7
+    first = {point for unit, point in sim.deployed[:4]}
+    assert len(first) == 4 and {sim.edge_of(point) for point in first} == {"sw"}
+    body = {point for unit, point in sim.deployed[6:13]}
+    assert len(body) == 3 and not body & first
     assert units.index("balloon") > units.index("minion_prince")
 
 

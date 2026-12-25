@@ -173,7 +173,7 @@ def test_unknown_targets_are_refused_before_anything_is_looked_at():
         lambda: tapper.deploy("pekka", "sw", 8),
         lambda: tapper.deploy("pekka", "sw", True),
         lambda: tapper.spell("rage_spell", 0),
-        lambda: tapper.spell("rage_spell", 3),
+        lambda: tapper.spell("rage_spell", 6),
         lambda: tapper.zoom(6),
         lambda: tapper.zoom(-3),
     ):

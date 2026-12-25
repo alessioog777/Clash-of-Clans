@@ -218,7 +218,7 @@ def test_the_old_reader_left_seven_balloons_as_in_the_live_battle(config, clock,
     assert [unit for unit, _ in sim.deployed].count("balloon") == 1
     assert sim.card("balloon").count == 7
     assert "balloon" not in result.report.deployed
-    assert "event=attack_no_effect tap=deploy_balloon_sw3" in messages(logs, "attack_no_effect")
+    assert "event=attack_no_effect tap=deploy_balloon_sw6" in messages(logs, "attack_no_effect")
     assert "event=attack_step_ended unit=balloon why=not_readable" in messages(
         logs, "attack_step_ended"
     )

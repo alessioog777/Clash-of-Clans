@@ -120,7 +120,7 @@ def test_the_shipped_plan():
         ('action = "spells_left"', 'unit = "rage_spell"\naction = "spells_left"', "no unit"),
         ('action = "spells_left"', 'action = "spells_left"\neach = 2', "no unit and no 'each'"),
         ("points = [1, 2]\nat_s = 88", "at_s = 88", "needs at least one point"),
-        ("points = [1, 2]\nat_s = 88", "points = [1, 3]\nat_s = 88", None),
+        ("points = [1, 2]\nat_s = 88", "points = [1, 6]\nat_s = 88", None),
     ],
 )
 def test_a_broken_plan_is_rejected(tmp_path, text, old, new, message):
@@ -128,7 +128,7 @@ def test_a_broken_plan_is_rejected(tmp_path, text, old, new, message):
     if message is None:
         # Fine for the plan alone; the bundle refuses it (see below).
         plan = load_text(tmp_path, text.replace(old, new, 1))
-        with pytest.raises(VisionError, match="only 2 such point"):
+        with pytest.raises(VisionError, match="only 5 such point"):
             rebuilt(plan)
         return
     with pytest.raises(VisionError, match=message):
@@ -169,10 +169,10 @@ def test_a_plan_must_fit_the_other_files():
         rebuilt(replace(plan, steps=(Step("hog_rider", Action.DEPLOY, (1,)),)))
     with pytest.raises(VisionError, match="only 7 such point"):
         rebuilt(replace(plan, steps=(Step("pekka", Action.DEPLOY, (8,)),)))
-    with pytest.raises(VisionError, match="only 2 such point"):
-        rebuilt(replace(plan, steps=(Step("rage_spell", Action.SPELL, (3,)),)))
-    with pytest.raises(VisionError, match="only 2 such point"):
-        rebuilt(replace(plan, steps=(Step(ANY_SPELL, Action.SPELLS_LEFT, (3,)),)))
+    with pytest.raises(VisionError, match="only 5 such point"):
+        rebuilt(replace(plan, steps=(Step("rage_spell", Action.SPELL, (6,)),)))
+    with pytest.raises(VisionError, match="only 5 such point"):
+        rebuilt(replace(plan, steps=(Step(ANY_SPELL, Action.SPELLS_LEFT, (6,)),)))
     assert rebuilt(plan).plan is plan
 
 

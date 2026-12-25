@@ -82,7 +82,7 @@ def test_the_shipped_file(layout):
     )
     # The game took every point of each edge in a live battle, with no tap without effect.
     assert [edge.verified for edge in layout.deploy.values()] == [True, True, True, True]
-    assert layout.spells == (Point(600, 335), Point(520, 375))
+    assert layout.spells[:2] == (Point(600, 335), Point(520, 375)) and len(layout.spells) == 5
     assert (layout.card_inset, layout.card_y) == (38, 668)
     assert tuple(layout.buttons) == tuple(BUTTON_SCREENS)
     assert layout.buttons["go_home"].tap == Point(601, 645)
@@ -106,6 +106,9 @@ def test_no_point_of_the_file_lies_on_something_that_is_never_tapped(layout):
                 assert not contains(region, point), name
     assert Screen.REWARD_POPUP not in MAP_SCREENS
     assert MAP_SCREENS == {Screen.SCOUT, Screen.BATTLE, Screen.BATTLE_ACTIVE}
+
+
+SPELLS = "points = [[600, 335], [520, 375], [385, 415], [430, 350], [500, 440]]"
 
 
 @pytest.mark.parametrize("name", [name for name in NEVER if name != "reward cards"])
@@ -244,13 +247,37 @@ def test_a_button_cannot_be_moved_out_of_its_area():
         ("[271, 464]", "[290, 450]", "too close to the buildings"),
         ("[271, 464]", "[125, 370]", "too close to the edge of the map"),
         ("[271, 464], [183, 398]", "[271, 464], [271, 464]", "listed twice"),
-        ("points = [[600, 335], [520, 375]]", "points = [[1150, 430]]", "outside the map"),
-        ("points = [[600, 335], [520, 375]]", "points = [[500, 600]]", "HUD area"),
-        ("points = [[600, 335], [520, 375]]", "points = [[600, 680]]", "HUD area"),
+        (
+            SPELLS,
+            "points = [[1150, 430]]",
+            "outside the map",
+        ),
+        (
+            SPELLS,
+            "points = [[500, 600]]",
+            "HUD area",
+        ),
+        (
+            SPELLS,
+            "points = [[600, 680]]",
+            "HUD area",
+        ),
         # The sixth equipment icon and the battle clock.
-        ("points = [[600, 335], [520, 375]]", "points = [[600, 598]]", "HUD area"),
-        ("points = [[600, 335], [520, 375]]", "points = [[600, 40]]", "HUD area"),
-        ("points = [[600, 335], [520, 375]]", "points = []", "needs 1 to"),
+        (
+            SPELLS,
+            "points = [[600, 598]]",
+            "HUD area",
+        ),
+        (
+            SPELLS,
+            "points = [[600, 40]]",
+            "HUD area",
+        ),
+        (
+            SPELLS,
+            "points = []",
+            "needs 1 to",
+        ),
         ("tap = [601, 645]", "tap = [800, 648]", "outside its rect"),
         (
             "tap = [867, 201]\nrect = [848, 183, 38, 37]",

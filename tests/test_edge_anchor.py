@@ -174,10 +174,20 @@ def test_the_modes_of_the_settings(tmp_path):
 # -- whole attacks on the simulator --------------------------------------------------
 
 
-def fight(config, sim, clock, find=None, step_out="off"):
+def in_one_line():
+    """The eleven Dragons on every point of the edge at once, as until 23.12."""
+    dragons = LAYOUT.plan.others[0]
+    steps = [step for step in dragons.steps if step.unit != "dragon"]
+    first = next(step for step in dragons.steps if step.unit == "dragon")
+    line = [replace(first, points=points) for points in ((2, 3, 6, 1, 7, 4, 5), (3, 6, 7, 4))]
+    plan = replace(LAYOUT.plan, others=(replace(dragons, steps=(*line, *steps)),))
+    return replace(LAYOUT, plan=plan)
+
+
+def fight(config, sim, clock, find=None, step_out="off", layout=LAYOUT):
     result = Attack(
         config.scout,
-        shipped_attack_layout(),
+        layout,
         shipped_scout_layout(),
         quick_classifier(),
         sim,
@@ -335,7 +345,7 @@ def test_after_a_lost_row_the_points_go_back_where_the_step_is_refused(
 ):
     big_base.red_points = AllBut(*SW)
     lose(big_base, 2, 3, 4, 5, 6, 7)
-    result = fight(config, big_base, clock, step_out="use")
+    result = fight(config, big_base, clock, step_out="use", layout=in_one_line())
     # One tap further out, then all seven at their old places.
     assert result.report.wasted == ["deploy dragon sw3"]
     assert places_used(big_base) == set(SW) and whole_army_out(big_base)
@@ -346,7 +356,7 @@ def test_a_point_that_only_takes_further_out_is_found_after_the_others_failed(
     config, big_base, clock
 ):
     big_base.red_points = AllBut(SW[1], stepped(7))
-    fight(config, big_base, clock, step_out="use")
+    fight(config, big_base, clock, step_out="use", layout=in_one_line())
     assert places_used(big_base) == {SW[1], stepped(7)} and whole_army_out(big_base)
 
 

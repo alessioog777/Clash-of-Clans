@@ -365,7 +365,8 @@ def test_a_frame_of_the_wrong_type_or_size_is_a_vision_error(layout, frame):
 def test_the_shipped_pictures_avoid_everything_that_moves(layout):
     dragons = [("balloon", T), ("dragon", T), ("baby_dragon", T), ("minion_prince", H)]
     dragons += [("lightning_spell", P), ("earthquake_spell", P), ("battle_blimp", S)]
-    dragons += [("clan_banner", S)]
+    dragons += [("clan_banner", S), ("electro_dragon", T), ("dragon_duke", H)]
+    dragons += [("royal_champion", H), ("freeze_spell", P), ("invisibility_spell", P)]
     assert [(icon.unit, icon.kind) for icon in layout.icons] == [
         (unit, kind) for kind, unit, _, _ in EXPECTED
     ] + dragons

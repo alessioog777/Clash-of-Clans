@@ -43,10 +43,12 @@ from cocbot.attack_layout import AttackLayout
 from cocbot.attack_plan import Action, Step, choose_plan
 from cocbot.attack_row import RowOut
 from cocbot.attack_siege import SiegeOut
+from cocbot.attack_spells import NEVER_LEFT, NO_TROOPS, SpellsOnTroops
 from cocbot.attack_tap import AttackTapper, Outcome, Sight
 from cocbot.attack_zap import Zap
 from cocbot.attack_zoom import PlanStopped, ZoomOut
 from cocbot.battle_layout import MAP_SCREENS, check_map_point
+from cocbot.enemy_hall import side_by_hall
 from cocbot.errors import InputError, VisionError
 from cocbot.geometry import Frame
 from cocbot.state import Screen
@@ -97,7 +99,7 @@ class _Over(Exception):
     """The battle is over (or was never there): nothing is left to do but go home."""
 
 
-class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut):
+class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
     def __init__(
         self,
         tapper: AttackTapper,
@@ -256,6 +258,9 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut):
         self._zoom_out()
         self._late_blimp()
         units = units_of(self._tapper.reference)
+        if plan.aim_spells and not plan.edge_chosen:  # fixed spell points belong to one side
+            self._edges = side_by_hall(self._edges, self._sight().frame)
+        self._aim_spells = plan.aim_spells
         self._move_edge_points(lambda: self._sight().frame)
         if self._aim is not None:
             self._zap(self._aim)
@@ -398,7 +403,7 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut):
         spells = [
             (slot.unit, slot.count or 1)
             for slot in cards
-            if slot.kind is SlotKind.SPELL and slot.unit is not None
+            if slot.kind is SlotKind.SPELL and slot.unit not in (None, *NEVER_LEFT)
         ]
         if not spells:
             log.info(format_event("attack_step_skipped", unit="spells_left", why="no_spell"))
@@ -439,7 +444,7 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut):
             outcome = self._try(self._putter(unit, edge, point))
             if not outcome.sent:
                 refused += 1
-                if refused >= 3:
+                if refused >= 3 or outcome.why == NO_TROOPS:
                     log.warning(format_event("attack_step_ended", unit=unit, why=outcome.why))
                     return False
                 continue
@@ -474,7 +479,7 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut):
 
     def _putter(self, unit: str, edge: str, point: int) -> Callable[[], Outcome]:
         if edge == "spell":
-            return lambda: self._tapper.spell(unit, point)
+            return lambda: self._drop_spell(unit, point)
         return lambda: self._tapper.deploy(unit, edge, point)
 
     def _ability(self, unit: str) -> None:
