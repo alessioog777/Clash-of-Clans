@@ -50,22 +50,6 @@ def no_real_window_api(monkeypatch):
     monkeypatch.setattr("cocbot.doctor.Win32Api", refuse)
 
 
-@pytest.fixture(autouse=True)
-def spells_on_the_points_of_the_plan(monkeypatch, request):
-    """The battles of the simulations show no troops a spell could be aimed at. A test of the
-    aim itself asks for ``real_aim``."""
-    if "real_aim" not in request.fixturenames:
-        monkeypatch.setattr(
-            "cocbot.attack_battle.Battle._spell_on_troops",
-            lambda battle, unit, number: battle._tapper.spell(unit, number),
-        )
-
-
-@pytest.fixture
-def real_aim() -> None:
-    """See ``spells_on_the_points_of_the_plan``."""
-
-
 @pytest.fixture
 def default_data() -> dict:
     """The committed default configuration as plain data (a fresh copy per test)."""

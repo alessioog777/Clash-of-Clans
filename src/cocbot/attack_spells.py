@@ -1,5 +1,9 @@
-"""A spell of the plan goes to where the own troops are, not to a fixed point
+"""A Rage or a Freeze goes to where the own troops are, not to a fixed point
 (``SpellsOnTroops``, mixed into ``Battle``); ``attack_troops`` finds them.
+
+Only in a plan with ``aim_spells``, and never the spells of ``[zap]``, whose points are
+buildings. Lightning and Earthquake keep the points of the plan in every one: they work
+by falling on the same place.
 
 While no troop is to be seen the spell stays in the bar: on a fixed point it would only hit
 an empty town hall (25.12.). ``spells_left`` looks once more at the end.
@@ -21,6 +25,8 @@ from cocbot.supervisor import format_event
 
 log = logging.getLogger("cocbot.attack")
 
+# The spells that work on the own troops or on what those fight.
+FOR_TROOPS = ("rage_spell", "freeze_spell")
 # So long another spell of the same kind keeps away from the place of one that still works.
 WORKS_S = 12.0
 # Between the two looks that show what moves.
@@ -46,8 +52,16 @@ class SpellsOnTroops:
     _clock: Callable[[], float]
     _sight: Callable[[], Sight]
     _spells_out: tuple[tuple[str, Point, float], ...] = ()
+    _aim_spells: bool = False
 
-    def _spell_on_troops(self, unit: str, number: int) -> Outcome:
+    def _drop_spell(self, unit: str, number: int) -> Outcome:
+        """``number``: the point of the plan, or behind those one of ``AttackTapper.aimed``."""
+        planned = number <= len(self._layout.battle.spells)
+        if self._aim_spells and planned and unit.removesuffix("_clan") in FOR_TROOPS:
+            return self._spell_on_troops(unit)
+        return self._tapper.spell(unit, number)
+
+    def _spell_on_troops(self, unit: str) -> Outcome:
         kind = unit.removesuffix("_clan")
         place = None
         for look in range(LOOKS):

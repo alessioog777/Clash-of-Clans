@@ -15,6 +15,7 @@ import numpy as np
 
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Point
+from cocbot.images import read_image
 from cocbot.supervisor import format_event
 
 log = logging.getLogger("cocbot.attack")
@@ -35,7 +36,7 @@ MUCH_NEARER = 0.3
 @cache
 def _pictures() -> tuple[Frame, ...]:
     paths = sorted(HALL_DIR.glob("*.png"))
-    pictures = [cv2.imread(str(path)) for path in paths]
+    pictures = [read_image(path) for path in paths]
     if not pictures or any(picture is None for picture in pictures):
         raise VisionError(f"cannot read the town hall pictures in {HALL_DIR}")
     return tuple(
