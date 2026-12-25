@@ -291,8 +291,9 @@ class WakeApi(Protocol):
 
 
 # After a start with a changed screen taps did not arrive before the window had been given the
-# focus, minimized and opened by hand (25.12.; which of them helps is not known). This list is
-# the one place to change that; () does nothing.
+# focus, minimized and opened by hand (25.12.; which of them helps is not known). After a plain
+# start it happens only sometimes, and the same steps cured it (25.12.). This list is the one
+# place to change that; () does nothing.
 #   "open"      open the window and give it the focus
 #   "minimize"  minimize it: Windows gives the focus back to the window that had it before
 #   "show"      open it without the focus
@@ -318,11 +319,11 @@ class Waker:
         """The window the user works in. To be asked before the game is started."""
         return self._api.foreground()
 
-    def wake(self, hwnd: int, former: int) -> None:
+    def wake(self, hwnd: int, former: int, after_s: float = WAKE_AFTER_S) -> None:
         """Whether taps arrive cannot be asked, and a tap for a test could hit anything: the
         game is still loading. So the log says after each step who has the focus:
         ``got_focus=False`` or ``focus_back=False`` is where to look when taps are ignored."""
-        self._sleep(WAKE_AFTER_S)
+        self._sleep(after_s)
         got = False
         for name, step in self._steps:
             step(hwnd)

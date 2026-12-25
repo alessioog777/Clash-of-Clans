@@ -1,7 +1,7 @@
 """Where the game window is on the desktop, and the screens: Win32 calls for
 ``window_place`` and ``window_format``.
 
-Only ``open_active`` gives the window the focus, for a start with a changed screen.
+Only ``open_active`` gives the game the focus, to make its taps arrive (``Waker``).
 """
 
 import ctypes

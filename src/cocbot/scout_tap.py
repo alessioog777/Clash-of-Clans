@@ -41,6 +41,11 @@ _MAX_STEP = CARD_PITCH * 3 // 2
 _COUNTDOWN = frozenset({Screen.SCOUT})
 
 
+def no_effect(button: str) -> str:
+    """The reason of a run that ended because the game ignored every tap on ``button``."""
+    return f"tapping the button {button!r} had no effect"
+
+
 @dataclass(frozen=True)
 class TapRecord:
     button: str

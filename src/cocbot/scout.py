@@ -31,7 +31,7 @@ from cocbot.geometry import Frame
 from cocbot.handlers import TapLimiter
 from cocbot.loot import LOOT_NAMES, Loot, confirm, differs, read_loot, value_text
 from cocbot.scout_layout import ENEMY_SCREENS, ScoutLayout
-from cocbot.scout_tap import ButtonTapper, TapRecord
+from cocbot.scout_tap import ButtonTapper, TapRecord, no_effect
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
 from cocbot.troop_bar import TroopBar
@@ -361,7 +361,7 @@ class Scout:
             if seen is not None:
                 return seen
             log.warning(format_event("scout_tap_ignored", button=name))
-        raise _Stop(ScoutStatus.ABORTED, f"tapping the button {name!r} had no effect")
+        raise _Stop(ScoutStatus.ABORTED, no_effect(name))
 
     def _await_enemy(self, seen: Classification, since: float) -> float:
         """Wait through the clouds for the enemy village. Returns the time the last frame
