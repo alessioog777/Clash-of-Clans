@@ -131,6 +131,28 @@ def test_the_shipped_file_has_a_pekka_plan_and_a_dragon_plan():
     assert plan.others[0].unless == ("pekka",)
 
 
+def test_the_electro_plan_leaves_no_common_card_at_home():
+    plan = load_attack_plan(PLAN_TOML)
+    electro = plan.others[1]
+    assert choose_plan(plan, ["electro_dragon", "barbarian_king", "archer_queen"]) is electro
+    # One stray Electro Dragon does not switch another army over.
+    assert choose_plan(plan, [*PEKKA_UNITS, "electro_dragon"]) is plan
+    assert choose_plan(plan, [*DRAGON_UNITS, "electro_dragon"]).name == "dragons"
+    deployed = {s.unit for s in electro.steps if s.action is Action.DEPLOY}
+    heroes = {"barbarian_king", "archer_queen", "grand_warden", "minion_prince"}
+    heroes |= {"royal_champion", "dragon_duke"}
+    assert deployed >= heroes | {"wall_wrecker", "battle_blimp", "clan_banner", "balloon"}
+    assert {s.unit for s in electro.steps if s.action is Action.ABILITY} == heroes
+    assert electro.steps[-1].action is Action.SPELLS_LEFT
+
+
+def test_aim_spells_is_true_or_false(tmp_path):
+    aimed = load_text(tmp_path, HEAD + DRAGONS.replace(WHEN, WHEN + "\naim_spells = true"))
+    assert aimed.others[0].aim_spells and not aimed.aim_spells
+    with pytest.raises(VisionError, match="aim_spells"):
+        load_text(tmp_path, HEAD + DRAGONS.replace(WHEN, WHEN + "\naim_spells = 1"))
+
+
 def test_unless_rules_a_plan_out(tmp_path):
     extra = DRAGONS.replace(WHEN, WHEN + '\nunless = ["pekka"]')
     plan = load_text(tmp_path, HEAD + extra)

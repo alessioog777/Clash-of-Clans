@@ -1,6 +1,11 @@
+from dataclasses import replace
+
 import cv2
 import numpy as np
 import pytest
+from attack_rig import shipped_attack_layout
+from siege_rig import SiegeSim
+from test_attack_siege import attack
 
 from cocbot.enemy_hall import HALL_DIR, find_hall, nearest_first, side_by_hall
 from cocbot.geometry import Point
@@ -45,3 +50,21 @@ def test_no_hall_or_one_side_keeps_the_order():
     empty = np.full((750, 1200, 3), 90, np.uint8)
     assert side_by_hall(EDGES, empty) == EDGES
     assert side_by_hall(["se"], village("th19.png", 700, 150)) == ["se"]
+
+
+@pytest.mark.parametrize(
+    ("aim", "chosen", "first"), [(True, False, "ne"), (True, True, "sw"), (False, False, "sw")]
+)
+def test_only_a_plan_that_aims_its_spells_turns_to_the_hall(
+    config, clock, monkeypatch, aim, chosen, first
+):
+    """Its fixed spell points belong to one side, and a side the user named stays."""
+    monkeypatch.setattr("cocbot.enemy_hall.find_hall", lambda _frame: (Point(750, 200), 0.9))
+    layout = shipped_attack_layout()
+    dragons = replace(layout.plan.others[0], aim_spells=aim, edge_chosen=chosen)
+    layout = replace(layout, plan=replace(layout.plan, others=(dragons,)))
+    sim = SiegeSim(clock)
+    attack(config, sim, clock, layout)
+    point = next(point for unit, point in sim.deployed if unit == "dragon")
+    middle = layout.battle.spells[0]
+    assert ("ne" if point.x > middle.x and point.y < middle.y else "sw") == first

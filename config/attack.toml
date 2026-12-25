@@ -137,7 +137,7 @@ icon_slack = 2
   name = "minion_prince"
   kind = "hero"
   template = "troop_bar/minion_prince.png"
-  offset = [32, 23]
+  offset = [33, 23]
 
   [[troop_bar.unit]]
   name = "lightning_spell"

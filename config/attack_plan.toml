@@ -320,6 +320,10 @@ unless = ["pekka"]
 [[plan]]
 name = "electro"
 when = ["electro_dragon"]
+# One Electro Dragon in another army (say, donated into the clan castle) changes nothing.
+unless = ["pekka", "dragon"]
+# Rage and Freeze go to where the Electro Dragons are: their wings are seen from far.
+aim_spells = true
 
   [[plan.step]]
   unit = "electro_dragon"
@@ -363,10 +367,41 @@ when = ["electro_dragon"]
   at_s = 9
 
   [[plan.step]]
+  unit = "barbarian_king"
+  action = "deploy"
+  points = [2]
+  at_s = 9
+
+  [[plan.step]]
+  unit = "archer_queen"
+  action = "deploy"
+  points = [7]
+  at_s = 9
+
+  [[plan.step]]
   unit = "battle_blimp"
   action = "deploy"
   points = [1]
   at_s = 10
+
+  [[plan.step]]
+  unit = "wall_wrecker"
+  action = "deploy"
+  points = [1]
+  at_s = 10
+
+  [[plan.step]]
+  unit = "clan_banner"
+  action = "deploy"
+  points = [1]
+  at_s = 10
+
+  [[plan.step]]
+  unit = "baby_dragon"
+  action = "deploy"
+  points = [2, 5]
+  each = 2
+  at_s = 11
 
   [[plan.step]]
   unit = "rage_spell"
@@ -378,6 +413,7 @@ when = ["electro_dragon"]
   unit = "balloon"
   action = "deploy"
   points = [6, 7]
+  each = 4
   at_s = 15
 
   [[plan.step]]
@@ -413,6 +449,16 @@ when = ["electro_dragon"]
   action = "spell"
   points = [5]
   at_s = 30
+
+  [[plan.step]]
+  unit = "barbarian_king"
+  action = "ability"
+  at_s = 30
+
+  [[plan.step]]
+  unit = "archer_queen"
+  action = "ability"
+  at_s = 34
 
   [[plan.step]]
   unit = "grand_warden"
