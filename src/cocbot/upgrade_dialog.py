@@ -26,8 +26,6 @@ does not hold it) is not read (``price_unreadable``).
 
 from dataclasses import dataclass
 
-import cv2
-
 from cocbot.geometry import Frame, Region
 from cocbot.glyphs import read_green_number, read_white_number
 from cocbot.upgrade_dialog_title import name_score, read_title
@@ -56,7 +54,7 @@ from cocbot.upgrade_vision import (
     template,
     wall_title,
 )
-from cocbot.vision import match_in_region
+from cocbot.vision import difference, match_in_region
 
 TIME_NONE = "none"  # "None": a wall
 TIME_SOME = "some"  # a build time ("12H", "3d")
@@ -161,10 +159,7 @@ def _found(frame: Frame, name: str, region: Region) -> bool:
     match = match_in_region(frame, tpl, region)
     if match.score < TEXT_MIN_SCORE:
         return False
-    height, width = tpl.image.shape[:2]
-    loc = match.location
-    patch = frame[loc.y : loc.y + height, loc.x : loc.x + width]
-    return float(cv2.absdiff(patch, tpl.image).mean()) <= TEXT_MAX_DIFF
+    return difference(frame, tpl, match) <= TEXT_MAX_DIFF
 
 
 def icon_at_coin_spot(frame: Frame) -> str | None:

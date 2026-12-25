@@ -16,6 +16,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
+from cocbot import scaled
 from cocbot.geometry import Frame, Point, Region
 from cocbot.upgrade_layout import FORBIDDEN, FRAME, ZOOM_POINT, ViewProbe
 
@@ -157,7 +158,7 @@ def _probe_at(
     if factor == 1:
         diff = cv2.absdiff(patch, image).mean(axis=2)
         shown = diff if mask is None else diff[mask > 0]
-        if float(shown.mean()) > VIEW_MAX_DIFF:
+        if scaled.allowed(float(shown.mean())) > VIEW_MAX_DIFF:
             return 0.0, 0.0, 0.0
     return float(score), (px - x) / factor, (py - y) / factor
 

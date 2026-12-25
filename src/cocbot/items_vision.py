@@ -13,6 +13,7 @@ from functools import cache
 import cv2
 import numpy as np
 
+from cocbot import scaled
 from cocbot.counters import (
     _candidates,
     _classify,
@@ -52,7 +53,7 @@ from cocbot.items_layout import (
     USE_SEARCH,
     WITH_ICON,
 )
-from cocbot.vision import TEMPLATES_DIR, Template, load_template, match_in_region
+from cocbot.vision import TEMPLATES_DIR, Template, difference, load_template, match_in_region
 
 # Template checks: normalised correlation at least MIN_SCORE and a mean absolute
 # difference at the match of at most MAX_DIFF (a dimmed copy correlates as well).
@@ -95,17 +96,11 @@ def _require(frame: Frame) -> None:
         raise VisionError(f"the items readers need a uint8 BGR frame of {FRAME}")
 
 
-def _diff(frame: Frame, tpl: Template, at: Point) -> float:
-    h, w = tpl.image.shape[:2]
-    patch = frame[at.y : at.y + h, at.x : at.x + w]
-    return float(cv2.absdiff(patch, tpl.image).mean())
-
-
 def score_at(frame: Frame, name: str, region: Region) -> tuple[float, Point]:
     """Best score of template ``name`` in ``region`` (0 when the difference is too big)."""
     tpl = template(name)
     match = match_in_region(frame, tpl, region)
-    score = match.score if _diff(frame, tpl, match.location) <= MAX_DIFF else 0.0
+    score = match.score if difference(frame, tpl, match) <= MAX_DIFF else 0.0
     return score, match.location
 
 
@@ -209,14 +204,17 @@ def _peaks(frame: Frame, name: str, region: Region) -> list[Point]:
     """Top-left corners of every clear match of ``name`` in ``region``, left to right."""
     tpl = template(name)
     crop = np.ascontiguousarray(region.crop(frame))
-    result = np.nan_to_num(cv2.matchTemplate(crop, tpl.image, cv2.TM_CCOEFF_NORMED), nan=0.0)
+    image = scaled.fitted(crop, tpl.image)
+    height, width = image.shape[:2]
+    dx, dy = scaled.offset(image, tpl.image)
+    result = np.nan_to_num(cv2.matchTemplate(crop, image, cv2.TM_CCOEFF_NORMED), nan=0.0)
     points: list[Point] = []
     peaks = zip(*np.nonzero(result >= MIN_SCORE), strict=True)
     for y, x in sorted(peaks, key=lambda p: -result[p]):
-        at = Point(region.x + int(x), region.y + int(y))
+        at = Point(region.x + int(x) + dx, region.y + int(y) + dy)
         if any(abs(at.x - p.x) < PEAK_DISTANCE for p in points):
             continue
-        if _diff(frame, tpl, at) <= MAX_DIFF:
+        if scaled.difference(crop[y : y + height, x : x + width], image) <= MAX_DIFF:
             points.append(at)
     return sorted(points, key=lambda p: p.x)
 

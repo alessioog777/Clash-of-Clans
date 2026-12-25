@@ -11,6 +11,7 @@ from enum import StrEnum
 import cv2
 import numpy as np
 
+from cocbot import scaled
 from cocbot.counters import _candidates, _digit_sized, _digits_of, read_number
 from cocbot.geometry import Frame, Point, Region
 from cocbot.night_layout import FRAME, X_DIALOG
@@ -34,7 +35,7 @@ from cocbot.upgrade_menu_layout import (
 from cocbot.upgrade_menu_rows import RowBox, _dark_share, row_boxes
 from cocbot.upgrade_menu_vision import _at, _blue_share, _clock, _green_pixels
 from cocbot.upgrade_vision import template as menu_template
-from cocbot.vision import match_in_region
+from cocbot.vision import difference, match_in_region
 
 TITLE = Region(893, 7, 218, 40)
 CLOSE_X = Region(1150, 3, 50, 48)
@@ -49,6 +50,8 @@ HALL_ANCHOR = 907
 # The dark rows between the box of a section header and the row below it: 1 (all pictures).
 HEADER_GAP = 3
 MAX_PRICE = 20_000_000
+# White or red pixels of a price: 265 and more ("1 000"), of a locked row none.
+PRICE_MIN_PIXELS = 130
 
 BUTTON = Region(498, 578, 216, 78)
 BUTTON_POINT = Point(604, 610)
@@ -111,10 +114,7 @@ def night_panel(frame: Frame) -> str | None:
         return "lab"
     title = menu_template("menu/title_en.png")
     match = match_in_region(frame, title, TITLE)
-    height, width = title.image.shape[:2]
-    at = match.location
-    patch = frame[at.y : at.y + height, at.x : at.x + width]
-    lit = float(cv2.absdiff(patch, title.image).mean()) <= TITLE_DIFF
+    lit = difference(frame, title, match) <= TITLE_DIFF
     return "builders" if match.score >= TITLE_SCORE and lit else None
 
 
@@ -135,6 +135,17 @@ def _odd_row(frame: Frame, box: RowBox, reason: str) -> NightRow:
     body = _at(box.bottom + 1 - ROW_HEIGHT[0], BLUE_BODY)
     new = body.y >= box.top and _blue_share(frame, body) >= BLUE_MIN_SHARE
     return NightRow(box.top, None, new=new, reason=reason)
+
+
+def _price_stands(strip: Frame) -> bool:
+    """Whether ``strip`` of a scaled picture shows a price, read or not. A row without one is
+    taken for locked, and what a locked row would cost is spent on others."""
+    if not scaled.active():
+        return False
+    pixels = strip.astype(np.int16)
+    white = pixels.min(axis=2) >= 200
+    red = (pixels[:, :, 2] >= 140) & (pixels[:, :, 2] - pixels[:, :, 1] >= 60)
+    return int((white | red).sum()) >= PRICE_MIN_PIXELS
 
 
 def read_row(frame: Frame, box: RowBox) -> NightRow | None:
@@ -176,7 +187,7 @@ def read_row(frame: Frame, box: RowBox) -> NightRow | None:
         affordable=affordable if price is not None else None,
         resource=resource if price is not None else None,
         # Neither a price nor a time: the padlock of a troop the laboratory cannot do yet.
-        locked=price is None and not timed,
+        locked=price is None and not timed and not _price_stands(strip),
         tap=Point(925, (box.top + box.bottom) // 2),
         reason=name.reason,
     )
@@ -266,7 +277,7 @@ def read_night_dialog(frame: Frame) -> tuple[NightDialog | None, str]:
     name = dialog_name(frame)
     if name is None:
         return None, "the name was not read"
-    end = match.location.x + title.image.shape[1]
+    end = match.location.x + scaled.right(match.image, title.image)
     level = title_level(frame, min(end - 5, FRAME.width - 66), match.location.y - 2)
     if level is None:
         return None, "the level was not read"

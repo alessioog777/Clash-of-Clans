@@ -35,7 +35,7 @@ from cocbot.upgrade_menu_wall import (
     banner_level,
 )
 from cocbot.upgrade_vision import GEM_LIMIT, gem_anywhere, green_share, template
-from cocbot.vision import TEMPLATES_DIR, match_in_region
+from cocbot.vision import TEMPLATES_DIR, difference, match_in_region
 
 SELECT_ROW = "menu/wall_select_row_en.png"
 ROTATE_ROW = "menu/wall_rotate_row_en.png"
@@ -117,10 +117,7 @@ def _found(frame: Frame, name: str, area: Region, score: float, diff: float) -> 
     match = match_in_region(frame, tpl, area)
     if match.score < score:
         return None
-    height, width = tpl.image.shape[:2]
-    at = match.location
-    patch = frame[at.y : at.y + height, at.x : at.x + width]
-    return at if float(cv2.absdiff(patch, tpl.image).mean()) <= diff else None
+    return match.location if difference(frame, tpl, match) <= diff else None
 
 
 def select_row_point(frame: Frame) -> Point | None:

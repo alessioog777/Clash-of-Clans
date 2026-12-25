@@ -35,8 +35,6 @@ from cocbot.images import read_image
 from cocbot.research_names import RESEARCH_NAMES
 from cocbot.upgrade_dialog import BLUE_SLOT, TIME_SOME, DialogSpec, check_dialog
 from cocbot.upgrade_dialog_title import (
-    BAND_ABOVE,
-    BAND_BELOW,
     DIGIT_MARGIN,
     INK,
     LEFT_SLACK,
@@ -46,6 +44,7 @@ from cocbot.upgrade_dialog_title import (
     SHIFT,
     _question,
     _read_level,
+    band_rows,
     best_fit,
     mask,
     name_score,
@@ -59,7 +58,7 @@ from cocbot.upgrade_dialog_title import (
 from cocbot.upgrade_layout import TITLE_BAND
 from cocbot.upgrade_menu_vision import MenuRow
 from cocbot.upgrade_vision import TEXT_MAX_DIFF, TEXT_MIN_SCORE, DialogVerdict, template
-from cocbot.vision import TEMPLATES_DIR, match_in_region
+from cocbot.vision import TEMPLATES_DIR, difference, match_in_region
 
 # A research costs elixir or dark elixir, has a research time, may show the blue magic
 # item (a hammer or book) in its slot only, names the row's unit at the row's badge and
@@ -128,9 +127,7 @@ def read_upgrading(frame: Frame) -> tuple[int | None, np.ndarray] | None:
     if not LEVEL_W[0] <= lx1 - lx0 <= LEVEL_W[1]:
         return None
     scale = title_scale(lx1 - lx0)
-    rows = np.nonzero(gold[:, lx0:lx1].any(axis=1))[0]
-    top = max(int(round(rows[0] - BAND_ABOVE * scale)), 0)
-    bottom = min(int(round(rows[-1] + 1 + BAND_BELOW * scale)), band.shape[0])
+    top, bottom = band_rows(gold[:, lx0:lx1], scale)
     level_tpl = mask("title_level_en")
     word = normalize(gold[top:bottom, max(lx0 - 2, 0) : lx1 + 2].astype(np.float32), scale)
     if level_tpl is None or best_fit(word, level_tpl)[0] < MIN_SHAPE_SCORE:
@@ -192,9 +189,6 @@ def x_shown(frame: Frame) -> bool:
     match = match_in_region(frame, tpl, X_AREA)
     if match.score < TEXT_MIN_SCORE:
         return False
-    height, width = tpl.image.shape[:2]
-    loc = match.location
-    patch = frame[loc.y : loc.y + height, loc.x : loc.x + width]
-    if float(cv2.absdiff(patch, tpl.image).mean()) > TEXT_MAX_DIFF:
+    if difference(frame, tpl, match) > TEXT_MAX_DIFF:
         return False
     return read_title(frame).name_band.shape[1] > 1 or read_upgrading(frame) is not None

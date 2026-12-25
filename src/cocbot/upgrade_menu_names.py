@@ -58,6 +58,7 @@ from cocbot.counters import (
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame
 from cocbot.images import read_image
+from cocbot.scaled_lines import read_line
 from cocbot.upgrade_menu_layout import (
     ANCHOR_TOLERANCE,
     BUSY_NAME_BAND,
@@ -313,6 +314,12 @@ def _time_start(frame: Frame, top: int) -> int:
     return min(NAME_X[0] + start, NAME_X[1])
 
 
+def _name_end(frame: Frame, top: int) -> int:
+    """Where (x) the part of an idle row's line ends that may hold its name: in front of the
+    time, or with room for a time of one part when none is proven."""
+    return min(_time_start(frame, top) - 2, NAME_X[1] - TIME_PART_WIDTH[1])
+
+
 def _ranked(scores: Mapping[str, tuple[float, int, int]]) -> list[str]:
     """The names, the best first. "Bomb" fits a row "Bomb Tower" as well as its own: of two
     names that fit, one the start of the other, the longer is meant and the shorter out."""
@@ -328,6 +335,17 @@ def match_name(frame: Frame, top: int, anchor: int, *, busy: bool = False) -> Na
     """The whitelisted name of the row whose box starts at ``top``; ``anchor`` is where
     its first letter must be (x in the frame); ``busy``: a row of an upgrade in progress
     (its smaller font, no count read: text after the name leaves it unknown)."""
+    return read_line(
+        frame,
+        top,
+        anchor,
+        BUSY_NAME_X[1] if busy else _name_end(frame, top),
+        lambda rows, y: _match_name(rows, y, anchor, busy),
+        lambda match: (match.score, match.name_id and (match.name_id, match.count)),
+    )
+
+
+def _match_name(frame: Frame, top: int, anchor: int, busy: bool) -> NameMatch:
     band = _band(frame, top, busy)
     x0 = BUSY_NAME_X[0] if busy else NAME_X[0]
     # Columns are judged on the name line itself, matching may shift into the margins.

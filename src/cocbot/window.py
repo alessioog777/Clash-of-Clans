@@ -2,7 +2,7 @@
 
 Google Play Games renders the game only at a fixed aspect ratio and in fixed steps of the
 maximized window size. Every frame and every coordinate refers to one reference size: the
-window is given it where that is a step, else the next one, and is scaled (``window_fit``).
+window is given it where that is a step, else a larger one, and is scaled (``window_fit``).
 
 No window handle is stored anywhere: after the game is closed the same handle lives on as
 a hidden window with another title, so every operation looks the window up again.
@@ -12,6 +12,7 @@ import logging
 import time
 from collections.abc import Callable
 
+from cocbot import scaled
 from cocbot.brightness import AutoGain
 from cocbot.config import WindowConfig
 from cocbot.device import require_swipe, require_wheel
@@ -186,7 +187,7 @@ class GameWindow:
         return client == size
 
     def _find_fit(self, hwnd: int) -> Fit:
-        """Give the window the reference size, or the next one Google Play Games offers."""
+        """Give the window the reference size, or the best one Google Play Games offers."""
         client, surface = self._api.client_size(hwnd), self._surface(hwnd)
         if usable(client, surface, self.size):
             # The best size, or one an earlier command chose, or the user has pulled the
@@ -302,6 +303,7 @@ class WindowDevice:
             actual = "x".join(str(n) for n in frame.shape[1::-1]) if frame.ndim >= 2 else "?"
             raise WindowResizing(f"frame size {actual} instead of {client}")
         frame = self._window.fit.frame(frame)
+        scaled.set_active(not self._window.fit.exact)
         if int(frame.max()) == 0:
             raise ScreenshotError("blank frame (all pixels are black)")
         return frame

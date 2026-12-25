@@ -21,6 +21,7 @@ from itertools import pairwise
 import cv2
 import numpy as np
 
+from cocbot import scaled
 from cocbot.counters import _GAP_INSIDE, _candidates, _digits_of
 from cocbot.geometry import Frame, Point, Region
 from cocbot.upgrade_bar import BEIGE, hammer_peaks
@@ -120,15 +121,17 @@ def _correlate(mask: np.ndarray, wanted: np.ndarray) -> np.ndarray:
 
 def find_labels(frame: Frame, name: str) -> list[Point]:
     """Top-left corners of the white label ``name`` in the bar row, best first."""
-    wanted = _mask(name)
+    row, usual = _white(BAR_ROW.crop(frame)), _mask(name)
+    wanted = scaled.fitted(row, usual)
     height, width = wanted.shape
-    result = _correlate(_white(BAR_ROW.crop(frame)), wanted)
+    dx, dy = scaled.offset(wanted, usual)
+    result = _correlate(row, wanted)
     found: list[Point] = []
     while True:
         _, score, _, (x, y) = cv2.minMaxLoc(result)
         if score < LABEL_MIN_SCORE:
             return found
-        found.append(Point(BAR_ROW.x + int(x), BAR_ROW.y + int(y)))
+        found.append(Point(BAR_ROW.x + int(x) + dx, BAR_ROW.y + int(y) + dy))
         result[max(y - height, 0) : y + height, max(x - width, 0) : x + width] = -1.0
 
 
@@ -259,12 +262,14 @@ def read_title(frame: Frame) -> str:
     for name in TITLES:
         wanted = _mask(f"title_{name}")
         if (
-            abs(shown.shape[1] - wanted.shape[1]) > TITLE_WIDTH_PX
+            abs(shown.shape[1] - wanted.shape[1]) > TITLE_WIDTH_PX + scaled.slack(wanted.shape[1])
             or abs(shown.shape[0] - wanted.shape[0]) > TITLE_WIDTH_PX
         ):
             continue
-        pad = TITLE_WIDTH_PX + 1
-        if float(_correlate(np.pad(shown, pad), wanted).max()) >= TITLE_MIN_SCORE:
+        pad, letters = TITLE_WIDTH_PX + 1, shown
+        if scaled.active():
+            letters = cv2.resize(shown, wanted.shape[::-1], interpolation=cv2.INTER_LINEAR)
+        if float(_correlate(np.pad(letters, pad), wanted).max()) >= TITLE_MIN_SCORE:
             return name
     return ""
 

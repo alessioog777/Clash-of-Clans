@@ -7,7 +7,6 @@ under it, and the green of a button that is not lit does not pass. Unsure is alw
 from dataclasses import dataclass
 from functools import cache
 
-import cv2
 import numpy as np
 
 from cocbot.counters import load_digit_templates, read_number
@@ -46,7 +45,7 @@ from cocbot.night_layout import (
     X_TROOP,
 )
 from cocbot.state import Resources, Screen
-from cocbot.vision import TEMPLATES_DIR, Template, load_template, match_in_region
+from cocbot.vision import TEMPLATES_DIR, Template, difference, load_template, match_in_region
 
 MIN_SCORE = 0.9
 MAX_DIFF = 18.0
@@ -115,8 +114,7 @@ def found(
         return None
     height, width = tpl.image.shape[:2]
     at = match.location
-    patch = frame[at.y : at.y + height, at.x : at.x + width]
-    if float(cv2.absdiff(patch, tpl.image).mean()) > max_diff:
+    if difference(frame, tpl, match) > max_diff:
         return None
     return Point(at.x + width // 2, at.y + height // 2)
 

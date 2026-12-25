@@ -14,6 +14,7 @@ from functools import cache
 import cv2
 import numpy as np
 
+from cocbot import scaled
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Point, Region
 from cocbot.rewards_layout import (
@@ -44,7 +45,7 @@ from cocbot.rewards_layout import (
     TEMPLATE_DIR,
 )
 from cocbot.upgrade_view import ViewFit
-from cocbot.vision import TEMPLATES_DIR, Template, load_template, match_in_region
+from cocbot.vision import TEMPLATES_DIR, Template, difference, load_template, match_in_region
 
 MIN_SCORE = 0.85
 # Mean difference to the template: 0.88 of its brightness is about 25, 0.6 is over 60.
@@ -105,8 +106,7 @@ def _found(frame: Frame, name: str, region: Region, min_score: float = MIN_SCORE
         return None
     height, width = tpl.image.shape[:2]
     at = match.location
-    patch = frame[at.y : at.y + height, at.x : at.x + width]
-    if float(cv2.absdiff(patch, tpl.image).mean()) > MAX_DIFF:
+    if difference(frame, tpl, match) > MAX_DIFF:
         return None
     return Point(at.x + width // 2, at.y + height // 2)
 
@@ -123,7 +123,9 @@ def _words(
     mask = letters(region.crop(frame)).astype(np.float32)
     if not mask.any():
         return []
+    usual, wanted = wanted, scaled.fitted(mask, wanted)
     height, width = wanted.shape
+    dx, dy = scaled.offset(wanted, usual)
     result = cv2.matchTemplate(mask, wanted, cv2.TM_CCOEFF_NORMED)
     result = np.nan_to_num(result, nan=0.0, posinf=0.0, neginf=0.0)
     found: list[Point] = []
@@ -131,7 +133,7 @@ def _words(
         _, score, _, (x, y) = cv2.minMaxLoc(result)
         if score < min_score:
             return sorted(found, key=lambda point: point.x)
-        found.append(Point(region.x + x, region.y + y))
+        found.append(Point(region.x + x + dx, region.y + y + dy))
         result[max(y - height, 0) : y + height, max(x - width, 0) : x + width] = -1.0
 
 
@@ -246,7 +248,7 @@ def chest_shown(frame: Frame) -> int:
         if score < HAMMER_SCORE:
             return count
         patch = frame[HAMMERS.y + y :, HAMMERS.x + x :][:height, :width]
-        if float(cv2.absdiff(patch, tpl).mean()) <= MAX_DIFF:
+        if scaled.difference(patch, tpl) <= MAX_DIFF:
             count += 1
         result[max(y - 20, 0) : y + 20, max(x - 20, 0) : x + 20] = -1.0
 
@@ -278,9 +280,10 @@ def tab_badge(frame: Frame) -> np.ndarray | None:
 def achievement_claims(frame: Frame) -> list[Point]:
     """The middle of every whole "Claim Reward" button, top to bottom."""
     _require(frame)
-    tpl = template("claim_reward").image
+    area = PROFILE_CLAIMS.crop(frame)
+    tpl = scaled.fitted(area, template("claim_reward").image)
     height, width = tpl.shape[:2]
-    result = cv2.matchTemplate(PROFILE_CLAIMS.crop(frame), tpl, cv2.TM_CCOEFF_NORMED)
+    result = cv2.matchTemplate(area, tpl, cv2.TM_CCOEFF_NORMED)
     result = np.nan_to_num(result, nan=0.0, posinf=0.0, neginf=0.0)
     found = []
     while True:
@@ -289,7 +292,7 @@ def achievement_claims(frame: Frame) -> list[Point]:
             return sorted(found, key=lambda point: point.y)
         left, top = PROFILE_CLAIMS.x + x, PROFILE_CLAIMS.y + y
         patch = frame[top : top + height, left : left + width]
-        if float(cv2.absdiff(patch, tpl).mean()) <= MAX_DIFF:
+        if scaled.difference(patch, tpl) <= MAX_DIFF:
             found.append(Point(left + width // 2, top + height // 2))
         result[max(y - height, 0) : y + height, :] = -1.0
 

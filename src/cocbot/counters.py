@@ -15,6 +15,7 @@ import cv2
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
+from cocbot import scaled
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Region, Size
 
@@ -55,6 +56,8 @@ _KERNEL = np.ones((3, 3), np.uint8)
 # under 3 of its 4 or 5 columns, every other digit under more).
 _SHADOW_DEPTH = 3
 _SHADOW_MAX = 30
+# In a scaled picture the outermost of the three columns of a "1" is mixed with its neighbour.
+_SCALED_SHADOW_MAX = 75
 _SHADOW_MIN_COLUMNS = 3
 
 
@@ -156,7 +159,8 @@ def _glyphs(strip: Frame, connectivity: int = 8) -> list[_Glyph]:
         columns = labels[:, x : x + w] == label
         lowest_row = columns.shape[0] - 1 - np.argmax(columns[::-1], axis=0)
         darkest = highest[lowest_row[None, :] + below, x + np.arange(w)[None, :]].min(axis=0)
-        shadow = int((darkest <= _SHADOW_MAX).sum())
+        black = _SCALED_SHADOW_MAX if scaled.active() else _SHADOW_MAX
+        shadow = int((darkest <= black).sum())
         gx, gy = x - _PAD, y - _PAD
         edge = gx == 0 or gy == 0 or gx + w == strip.shape[1] or gy + h == strip.shape[0]
         glyphs.append(_Glyph(gx, gy, w, h, area, patch, shadow, edge))
@@ -263,6 +267,7 @@ def _digits_of(
     return text
 
 
+@scaled.agreed
 def read_number(
     strip: Frame,
     digits: Mapping[str, np.ndarray],
@@ -286,6 +291,7 @@ def read_number(
     return int(text)
 
 
+@scaled.agreed
 def read_count(
     strip: Frame,
     digits: Mapping[str, np.ndarray],
@@ -335,6 +341,7 @@ def read_count(
     return int(text)
 
 
+@scaled.agreed
 def read_left_number(
     strip: Frame,
     digits: Mapping[str, np.ndarray],

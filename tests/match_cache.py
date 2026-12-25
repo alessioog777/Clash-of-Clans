@@ -5,7 +5,8 @@ frames hundreds of times; template matching was most of the suite's run time. Bo
 memoised functions are pure, so a result is looked up by exactly what it depends on:
 
 - ``cocbot.vision.match_in_region``: the pixels inside the region, the region, the frame
-  shape and the template pixels. A frame that differs in one pixel of the region is a
+  shape, the template pixels and whether scaled pictures are read (``cocbot.scaled``). A
+  frame that differs in one pixel of the region is a
   different key and is matched for real.
 - ``cocbot.collect._peaks``: the pixels of the search area, the bubble template and its
   mask, and the score threshold. A fresh list is returned on every call.
@@ -20,6 +21,7 @@ from collections.abc import Callable, Hashable
 
 import numpy as np
 
+from cocbot import scaled
 from cocbot.geometry import Frame, Region
 from cocbot.vision import MatchResult, Template
 
@@ -65,6 +67,7 @@ class MatchCache(_Memo):
         if _is_pixels(frame) and _is_pixels(template.image) and isinstance(region, Region):
             crop = frame[region.y : region.y + region.h, region.x : region.x + region.w]
             key = (
+                scaled.active(),
                 frame.shape,
                 (region.x, region.y, region.w, region.h),
                 _digest(crop),

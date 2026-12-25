@@ -19,7 +19,6 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
-import cv2
 import numpy as np
 
 from cocbot.army_layout import CLOSE_PICK, HERO_COLUMN_AREA, HERO_COLUMNS, contains, hero_column_tap
@@ -27,7 +26,7 @@ from cocbot.army_tap import ArmyTapper
 from cocbot.config import ScoutConfig
 from cocbot.geometry import Frame, Point, Region
 from cocbot.supervisor import format_event
-from cocbot.vision import Template, load_template, match_in_region
+from cocbot.vision import Template, difference, load_template, match_in_region
 
 log = logging.getLogger("cocbot.army")
 
@@ -98,10 +97,8 @@ def _find(
     match = match_in_region(frame, template, region)
     if match.score < score:
         return None
-    height, width = template.image.shape[:2]
     at = match.location
-    patch = frame[at.y : at.y + height, at.x : at.x + width]
-    if float(cv2.absdiff(patch, template.image).mean()) > diff:
+    if difference(frame, template, match) > diff:
         return None
     return at
 

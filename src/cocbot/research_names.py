@@ -26,6 +26,7 @@ import numpy as np
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame
 from cocbot.research_layout import NAME_X
+from cocbot.scaled_lines import read_line
 from cocbot.upgrade_menu_layout import ANCHOR_TOLERANCE, NAME_ANCHOR, NAME_BAND, NAME_END_GAP
 from cocbot.upgrade_menu_names import (
     END_INK,
@@ -99,6 +100,17 @@ def _scores(band: np.ndarray, first: int) -> dict[str, tuple[float, int]]:
 
 def match_research_name(frame: Frame, top: int) -> ResearchName:
     """The whitelisted unit of the row whose box starts at ``top`` (see the module)."""
+    return read_line(
+        frame,
+        top,
+        NAME_ANCHOR,
+        NAME_X[1],
+        _match_research_name,
+        lambda match: (match.score, match.name_id),
+    )
+
+
+def _match_research_name(frame: Frame, top: int) -> ResearchName:
     y0, y1 = top + NAME_BAND[0] - SHIFT, top + NAME_BAND[1] + SHIFT
     if y0 < 0 or y1 > frame.shape[0]:
         raise VisionError(f"the name line of a row at y {top} is outside the frame")

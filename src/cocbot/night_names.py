@@ -7,7 +7,7 @@ whole: it starts at the names' column, ends where its mask ends, and nothing fol
 matched: such a row is unknown and left alone (``UNSEEN``).
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cache
 
 import cv2
@@ -15,6 +15,7 @@ import numpy as np
 
 from cocbot.geometry import Frame, Region
 from cocbot.night_config import LAB_NAMES, UPGRADE_NAMES
+from cocbot.scaled_lines import read_line
 from cocbot.upgrade_menu_layout import NAME_ANCHOR, NAME_BAND, NAME_END_GAP, NAME_X
 from cocbot.upgrade_menu_names import (
     END_INK,
@@ -57,6 +58,7 @@ class NightName:
     name: str | None
     count: int | None = None
     reason: str = ""
+    score: float = field(default=0.0, compare=False)
 
 
 def _time_start(columns: np.ndarray) -> int:
@@ -76,6 +78,17 @@ def mask(name: str) -> np.ndarray | None:
 
 def row_name(frame: Frame, top: int, anchor: int = NAME_ANCHOR) -> NightName:
     """The name of the row whose box starts at ``top``; its first letter is at ``anchor``."""
+    return read_line(
+        frame,
+        top,
+        anchor,
+        NAME_X[1] - TIME_X,
+        lambda rows, y: _row_name(rows, y, anchor),
+        lambda name: (name.score, name.name and (name.name, name.count)),
+    )
+
+
+def _row_name(frame: Frame, top: int, anchor: int) -> NightName:
     y0, y1 = top + NAME_BAND[0] - SHIFT, top + NAME_BAND[1] + SHIFT
     left = anchor - ANCHOR_PX
     if y0 < 0 or y1 > frame.shape[0]:
@@ -95,7 +108,7 @@ def row_name(frame: Frame, top: int, anchor: int = NAME_ANCHOR) -> NightName:
             hits.append((hit[0], hit[1] + letters.shape[1], name))
     hits.sort(reverse=True)
     if not hits or hits[0][0] < MIN_SCORE:
-        return NightName(None, reason="no name fits")
+        return NightName(None, reason="no name fits", score=hits[0][0] if hits else 0.0)
     score, end, name = hits[0]
     if len(hits) > 1 and score - hits[1][0] < MIN_MARGIN:
         return NightName(None, reason=f"{name} or {hits[1][2]}")
@@ -107,11 +120,11 @@ def row_name(frame: Frame, top: int, anchor: int = NAME_ANCHOR) -> NightName:
         return NightName(None, reason=f"{name} does not end there")
     limit = left + _time_start(columns)
     if not columns[end + NAME_END_GAP : limit - left].any():
-        return NightName(name, 1)
+        return NightName(name, 1, score=score)
     found, count = read_count(frame, top, left + end, limit)
     if not found:
         return NightName(None, reason=f"text after {name}")
-    return NightName(name, count)
+    return NightName(name, count, score=score)
 
 
 @cache

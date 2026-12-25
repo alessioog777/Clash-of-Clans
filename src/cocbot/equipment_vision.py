@@ -13,6 +13,7 @@ from functools import cache
 import cv2
 import numpy as np
 
+from cocbot import scaled
 from cocbot.counters import (
     CounterSpec,
     _candidates,
@@ -51,9 +52,10 @@ from cocbot.equipment_layout import (
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Point, Region
 from cocbot.glyphs import _digits
-from cocbot.upgrade_menu_layout import ACTIVE_TAB_MIN_RATIO, TAB_BACKGROUNDS
+from cocbot.upgrade_menu_layout import ACTIVE_TAB_MIN_RATIO
 from cocbot.upgrade_menu_screens import menu_x
-from cocbot.vision import TEMPLATES_DIR, Template, load_template, match_in_region
+from cocbot.upgrade_menu_vision import tab_lights
+from cocbot.vision import TEMPLATES_DIR, Template, difference, load_template, match_in_region
 
 # Template checks: correlation at least MIN_SCORE, mean absolute difference at most MAX_DIFF.
 MIN_SCORE = 0.85
@@ -118,25 +120,20 @@ def _require(frame: Frame) -> Frame:
     return frame
 
 
-def _diff(frame: Frame, image: np.ndarray, at: Point) -> float:
-    h, w = image.shape[:2]
-    return float(cv2.absdiff(frame[at.y : at.y + h, at.x : at.x + w], image).mean())
-
-
 def found(
     frame: Frame, name: str, area: Region, min_score: float = MIN_SCORE, max_diff: float = MAX_DIFF
 ) -> Point | None:
     """Top-left of template ``name`` in ``area`` when it is clearly there."""
     tpl = template(name)
     match = match_in_region(frame, tpl, area)
-    if match.score < min_score or _diff(frame, tpl.image, match.location) > max_diff:
+    if match.score < min_score or difference(frame, tpl, match) > max_diff:
         return None
     return match.location
 
 
 # -- the anvil tab ----------------------------------------------------------------------
 def anvil_tab_lit(frame: Frame) -> bool:
-    means = [float(region.crop(frame).mean()) for region in TAB_BACKGROUNDS]
+    means = tab_lights(frame)
     lit = means[ANVIL_TAB_INDEX]
     others = [m for i, m in enumerate(means) if i != ANVIL_TAB_INDEX]
     return all(lit >= other * ACTIVE_TAB_MIN_RATIO for other in others)
@@ -330,7 +327,7 @@ def _icons(line: Frame) -> list[tuple[int, int, str]]:
             result = np.nan_to_num(cv2.matchTemplate(line, image, cv2.TM_CCOEFF_NORMED))
             for y, x in zip(*np.nonzero(result >= ICON_SCORE), strict=True):
                 patch = line[y : y + h, x : x + w]
-                if float(cv2.absdiff(patch, image).mean()) <= ICON_DIFF:
+                if scaled.difference(patch, image) <= ICON_DIFF:
                     hits.append((float(result[y, x]), int(x), int(x) + w, ore))
     chosen: list[tuple[int, int, str]] = []
     for _, left, right, ore in sorted(hits, reverse=True):

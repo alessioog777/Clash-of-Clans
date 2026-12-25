@@ -23,6 +23,7 @@ from functools import cache
 import cv2
 import numpy as np
 
+from cocbot import scaled
 from cocbot.counters import load_digit_templates, read_number
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Region, Size
@@ -56,6 +57,7 @@ from cocbot.upgrade_menu_layout import (
     ROW_HEIGHT,
     SALE_AREA,
     SALE_MIN_PIXELS,
+    SCALED_TAB_DOWN,
     SEPARATOR_MAX,
     SHEEN_SHARE,
     SHEEN_X,
@@ -80,7 +82,7 @@ from cocbot.upgrade_menu_rows import OTHER as OTHER
 from cocbot.upgrade_menu_rows import SUGGESTED as SUGGESTED
 from cocbot.upgrade_menu_rows import RowBox, row_boxes
 from cocbot.upgrade_vision import template
-from cocbot.vision import TEMPLATES_DIR, match_in_region
+from cocbot.vision import TEMPLATES_DIR, difference, match_in_region
 
 FRAME = Size(1200, 750)
 # Resources a hero row may show: dark elixir, the Grand Warden elixir.
@@ -150,10 +152,7 @@ def _found(
     match = match_in_region(frame, tpl, region)
     if match.score < min_score:
         return False
-    height, width = tpl.image.shape[:2]
-    loc = match.location
-    patch = frame[loc.y : loc.y + height, loc.x : loc.x + width]
-    return float(cv2.absdiff(patch, tpl.image).mean()) <= max_diff
+    return difference(frame, tpl, match) <= max_diff
 
 
 def menu_anchors(frame: Frame) -> dict[str, bool]:
@@ -163,19 +162,23 @@ def menu_anchors(frame: Frame) -> dict[str, bool]:
     for name, region in MENU_ANCHORS:
         tpl = template(name)
         match = match_in_region(frame, tpl, region)
-        height, width = tpl.image.shape[:2]
-        loc = match.location
-        patch = frame[loc.y : loc.y + height, loc.x : loc.x + width]
-        diff = float(cv2.absdiff(patch, tpl.image).mean())
+        diff = difference(frame, tpl, match, lit=True)
         found[name] = match.score >= ANCHOR_MIN_SCORE and diff <= ANCHOR_MAX_DIFF
     return found
+
+
+def tab_lights(frame: Frame) -> list[float]:
+    """How bright the background of each bottom tab is (``TAB_BACKGROUNDS``)."""
+    down = SCALED_TAB_DOWN if scaled.active() else 0
+    strips = (Region(r.x, r.y + down, r.w, r.h) for r in TAB_BACKGROUNDS)
+    return [float(strip.crop(frame).mean()) for strip in strips]
 
 
 def builders_tab_active(frame: Frame) -> bool:
     """The builders tab is the lit one: its background is brighter than both other tabs'
     by the factor ACTIVE_TAB_MIN_RATIO (another tab may show the same title, X and
     filter)."""
-    builders, *others = (float(r.crop(frame).mean()) for r in TAB_BACKGROUNDS)
+    builders, *others = tab_lights(frame)
     return all(builders >= other * ACTIVE_TAB_MIN_RATIO for other in others)
 
 
@@ -256,13 +259,18 @@ def _red_to_white(strip: Frame) -> Frame:
     return np.dstack([soft, soft, soft])
 
 
+@cache
+def _free_word() -> np.ndarray:
+    return template("menu/free_en.png").image.min(axis=2)
+
+
 def _free(frame: Frame, region: Region) -> bool:
     """ "FREE" in ``region``, matched on the darkest channel (``FREE_MIN_SCORE``)."""
     crop = region.crop(frame).min(axis=2)
-    tpl = template("menu/free_en.png").image.min(axis=2)
+    tpl = _free_word()
     if int(crop.max()) == int(crop.min()):
         return False
-    result = cv2.matchTemplate(crop, tpl, cv2.TM_CCOEFF_NORMED)
+    result = cv2.matchTemplate(crop, scaled.fitted(crop, tpl), cv2.TM_CCOEFF_NORMED)
     best = float(np.nan_to_num(result, nan=0.0, posinf=0.0, neginf=0.0).max())
     return best >= FREE_MIN_SCORE
 

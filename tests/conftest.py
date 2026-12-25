@@ -10,7 +10,7 @@ import pytest
 from fakes import FakeClock, FakeRunner, textured_patch
 from match_cache import MatchCache, PeaksCache
 
-from cocbot import collect, vision
+from cocbot import collect, scaled, vision
 from cocbot.config import Config, parse_config
 from cocbot.geometry import Region
 from cocbot.state import Screen
@@ -71,6 +71,13 @@ def no_real_window_api(monkeypatch, tmp_path_factory):
     monkeypatch.setattr("cocbot.doctor.Win32Api", refuse)
     for module in ("window_game", "screen_guard", "cli"):
         monkeypatch.setattr(f"cocbot.{module}.Win32Screens", refuse)
+
+
+@pytest.fixture(autouse=True)
+def exact_pictures():
+    """No test leaves behind that its pictures were scaled (``WindowDevice`` says so)."""
+    yield
+    scaled.set_active(False)
 
 
 @pytest.fixture

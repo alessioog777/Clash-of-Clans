@@ -14,6 +14,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
+from cocbot import scaled
 from cocbot.geometry import Frame
 from cocbot.upgrade_menu_layout import (
     BORDER_BLACK,
@@ -40,6 +41,14 @@ from cocbot.upgrade_menu_layout import (
 )
 from cocbot.upgrade_vision import template
 
+# In a scaled picture no pixel of a border is on a limit of its own: the empty part of the
+# bar of an upgrade in progress (72 to 76 on 25.12.) must stay lighter than a border.
+SCALED_SEPARATOR_MAX = 68
+# A border that lies between two rows of pixels is mixed with what is beside it and as light as
+# that bar, but a narrow dark line: this much darker than a row at most VALLEY_ROWS above it and
+# one below it. The bar is even over many rows.
+VALLEY_MAX, VALLEY_DEPTH, VALLEY_ROWS = 90, 12, 2
+
 
 @dataclass(frozen=True)
 class RowBox:
@@ -65,14 +74,13 @@ def _headers(frame: Frame) -> list[tuple[int, str]]:
     tops = []
     for section, name in _HEADER_TEMPLATES.items():
         tpl = template(name)
-        result = cv2.matchTemplate(HEADER_AREA.crop(frame), tpl.image, cv2.TM_CCOEFF_NORMED)
+        area = HEADER_AREA.crop(frame)
+        image = scaled.fitted(area, tpl.image)
+        height, width = image.shape[:2]
+        result = cv2.matchTemplate(area, image, cv2.TM_CCOEFF_NORMED)
         for y, x in zip(*np.nonzero(result >= TEXT_MIN_SCORE), strict=True):
-            loc_y = HEADER_AREA.y + int(y)
-            patch = frame[loc_y : loc_y + tpl.image.shape[0], HEADER_AREA.x + int(x) :][
-                :, : tpl.image.shape[1]
-            ]
-            if float(cv2.absdiff(patch, tpl.image).mean()) <= TEXT_MAX_DIFF:
-                tops.append((loc_y, section))
+            if scaled.difference(area[y : y + height, x : x + width], image) <= TEXT_MAX_DIFF:
+                tops.append((HEADER_AREA.y + int(y) + scaled.offset(image, tpl.image)[1], section))
     merged: list[tuple[int, str]] = []
     for y, section in sorted(tops):
         if not merged or y - merged[-1][0] > 4:
@@ -90,7 +98,15 @@ def _white_rows(frame: Frame, top: int, bottom: int) -> list[int]:
 
 def _dark_share(frame: Frame, xs: tuple[int, int]) -> np.ndarray:
     """Per frame row: the share of ``xs`` that is dark (border colour)."""
-    return (frame[:, xs[0] : xs[1]].max(axis=2) < SEPARATOR_MAX).mean(axis=1)
+    light = frame[:, xs[0] : xs[1]].max(axis=2)
+    if not scaled.active():
+        return (light < SEPARATOR_MAX).mean(axis=1)
+    padded = np.pad(light.astype(np.int16), ((VALLEY_ROWS, VALLEY_ROWS), (0, 0)), "edge")
+    rows, steps = len(light), range(1, VALLEY_ROWS + 1)
+    above = np.max([padded[VALLEY_ROWS - n : VALLEY_ROWS - n + rows] for n in steps], axis=0)
+    below = np.max([padded[VALLEY_ROWS + n : VALLEY_ROWS + n + rows] for n in steps], axis=0)
+    line = (light < VALLEY_MAX) & (np.minimum(above, below) >= light + VALLEY_DEPTH)
+    return ((light < SCALED_SEPARATOR_MAX) | line).mean(axis=1)
 
 
 def _split_sheen(spans: list[tuple[int, int]], sheen: np.ndarray) -> list[tuple[int, int]]:
@@ -176,6 +192,10 @@ def row_boxes(frame: Frame) -> list[RowBox]:
     both edges. A span between two dark borders that holds a header (or is the inside of
     one) is no row; a selected row has a white border instead of the dark one."""
     dark = _dark_share(frame, SEPARATOR_X) >= SEPARATOR_SHARE
+    if scaled.active():
+        # Mixed with the dark frame above the list, not a border: with it a cut row was no
+        # longer one at the edge, and so a whole one.
+        dark[LIST_TOP] = False
     spans: list[tuple[int, int]] = []
     start = LIST_TOP
     for y in range(LIST_TOP, LIST_BOTTOM):

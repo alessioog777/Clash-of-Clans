@@ -15,6 +15,7 @@ from functools import cache
 import cv2
 import numpy as np
 
+from cocbot import scaled
 from cocbot.counters import (
     DIGITS,
     _prepare,
@@ -160,6 +161,15 @@ def badge_digit(patch: np.ndarray) -> str | None:
 
 def read_badge(frame: Frame, top: int) -> int | None:
     """The level on the badge of the row whose box starts at ``top``; None when unsure."""
+    x, dy, w, h = BADGE_AREA
+    if top + dy < 0 or top + dy + h > frame.shape[0]:
+        return None
+    # Its rows alone, of which a scaled picture is read in several copies.
+    return _badge(np.ascontiguousarray(frame[top + dy : top + dy + h, : x + w + 4]), -dy)
+
+
+@scaled.steady
+def _badge(frame: Frame, top: int) -> int | None:
     patches = badge_patches(frame, top)
     if patches is None:
         return None

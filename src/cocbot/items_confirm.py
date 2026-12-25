@@ -31,7 +31,7 @@ from cocbot.items_layout import (
     TIMER_BELOW,
 )
 from cocbot.items_vision import MIN_SCORE, _require, found, score_at
-from cocbot.vision import TEMPLATES_DIR, Template, load_template, match_in_region
+from cocbot.vision import TEMPLATES_DIR, Template, difference, load_template, match_in_region
 
 # The blue body: hue 95..115 (OpenCV, 0..180), saturated and bright; the captured button
 # is 96 % blue and 0 % green. The count ("1") and the edge take the rest.
@@ -94,10 +94,7 @@ def gem_on_button(frame: Frame) -> float:
     for name in GEMS:
         tpl = _gem(name)
         match = match_in_region(frame, tpl, CONFIRM_BUTTON)
-        h, w = tpl.image.shape[:2]
-        at = match.location
-        patch = frame[at.y : at.y + h, at.x : at.x + w]
-        if float(cv2.absdiff(patch, tpl.image).mean()) <= GEM_MAX_DIFF:
+        if difference(frame, tpl, match) <= GEM_MAX_DIFF:
             best = max(best, match.score)
     return best
 

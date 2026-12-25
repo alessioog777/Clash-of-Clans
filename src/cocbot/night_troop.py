@@ -13,6 +13,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
+from cocbot import scaled
 from cocbot.counters import _candidates, _digits_of, _to_white, read_number
 from cocbot.geometry import Frame, Point, Region
 from cocbot.night_rows import NightDialog, NightRow, Paid, title_level
@@ -135,7 +136,7 @@ def read_troop_offer(frame: Frame) -> tuple[TroopOffer | None, str]:
     match = match_in_region(frame, title, TITLE)
     if close is None or match.score < TITLE_SCORE:
         return None, "the window is not shown"
-    end = match.location.x + title.image.shape[1]
+    end = match.location.x + scaled.right(match.image, title.image)
     level = title_level(frame, end - 2, match.location.y - 3, LEVEL_SCALES)
     if level is None:
         return None, "the level was not read"

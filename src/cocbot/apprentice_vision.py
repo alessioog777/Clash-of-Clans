@@ -23,11 +23,12 @@ from functools import cache
 import cv2
 import numpy as np
 
+from cocbot import scaled
 from cocbot.counters import _candidates
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Point, Region, Size
 from cocbot.items_vision import glyph_minutes
-from cocbot.vision import TEMPLATES_DIR, Template, load_template, match_in_region
+from cocbot.vision import TEMPLATES_DIR, Template, difference, load_template, match_in_region
 
 FRAME = Size(1200, 750)
 TEMPLATE_DIR = TEMPLATES_DIR / "apprentice"
@@ -88,17 +89,12 @@ def _require(frame: Frame) -> None:
         raise VisionError(f"the apprentice readers need a uint8 BGR frame of {FRAME}")
 
 
-def _diff(frame: Frame, tpl: Template, at: Point) -> float:
-    h, w = tpl.image.shape[:2]
-    return float(cv2.absdiff(frame[at.y : at.y + h, at.x : at.x + w], tpl.image).mean())
-
-
 def score(frame: Frame, name: str) -> float:
     """Correlation of template ``name`` in its area (0 when the difference is too big)."""
     _require(frame)
     tpl = template(name)
     match = match_in_region(frame, tpl, AREAS[name])
-    return match.score if _diff(frame, tpl, match.location) <= MAX_DIFF else 0.0
+    return match.score if difference(frame, tpl, match) <= MAX_DIFF else 0.0
 
 
 def found(frame: Frame, name: str) -> Point | None:
@@ -106,7 +102,7 @@ def found(frame: Frame, name: str) -> Point | None:
     _require(frame)
     tpl = template(name)
     match = match_in_region(frame, tpl, AREAS[name])
-    if match.score < MIN_SCORE or _diff(frame, tpl, match.location) > MAX_DIFF:
+    if match.score < MIN_SCORE or difference(frame, tpl, match) > MAX_DIFF:
         return None
     h, w = tpl.image.shape[:2]
     return Point(match.location.x + w // 2, match.location.y + h // 2)
@@ -148,17 +144,17 @@ def _lit(frame: Frame, center: Point) -> bool:
 
 def _peaks(frame: Frame) -> list[Point]:
     """Centres of every clear "Assign" in ASSIGN_AREA, top to bottom."""
-    tpl = template("assign")
-    h, w = tpl.image.shape[:2]
     crop = np.ascontiguousarray(ASSIGN_AREA.crop(frame))
-    result = np.nan_to_num(cv2.matchTemplate(crop, tpl.image, cv2.TM_CCOEFF_NORMED), nan=0.0)
+    image = scaled.fitted(crop, template("assign").image)
+    h, w = image.shape[:2]
+    result = np.nan_to_num(cv2.matchTemplate(crop, image, cv2.TM_CCOEFF_NORMED), nan=0.0)
     tops: list[Point] = []
     peaks = zip(*np.nonzero(result >= MIN_SCORE), strict=True)
     for y, x in sorted(peaks, key=lambda p: -result[p]):
         at = Point(ASSIGN_AREA.x + int(x), ASSIGN_AREA.y + int(y))
         if any(abs(at.y - top.y) < ROW_DISTANCE for top in tops):
             continue
-        if _diff(frame, tpl, at) <= MAX_DIFF:
+        if scaled.difference(frame[at.y : at.y + h, at.x : at.x + w], image) <= MAX_DIFF:
             tops.append(at)
     return sorted((Point(top.x + w // 2, top.y + h // 2) for top in tops), key=lambda p: p.y)
 
@@ -167,8 +163,8 @@ def read_timer(frame: Frame, y: int) -> int | None:
     """Minutes left on the timer of the row whose button centre is at ``y``."""
     _require(frame)
     strip = frame[y + TIMER_DY[0] : y + TIMER_DY[1], TIMER_X[0] : TIMER_X[1]]
-    scaled = cv2.resize(strip, None, fx=TIMER_SCALE, fy=TIMER_SCALE, interpolation=cv2.INTER_AREA)
-    glyphs = [g for g in _candidates(np.ascontiguousarray(scaled)) if g.h >= GLYPH_MIN_H]
+    small = cv2.resize(strip, None, fx=TIMER_SCALE, fy=TIMER_SCALE, interpolation=cv2.INTER_AREA)
+    glyphs = [g for g in _candidates(np.ascontiguousarray(small)) if g.h >= GLYPH_MIN_H]
     if not glyphs or any(glyph.edge for glyph in glyphs):
         return None
     return glyph_minutes(glyphs)
