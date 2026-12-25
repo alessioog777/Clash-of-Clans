@@ -43,7 +43,7 @@ from cocbot.attack_layout import AttackLayout
 from cocbot.attack_plan import Action, Step, choose_plan
 from cocbot.attack_row import RowOut
 from cocbot.attack_siege import SiegeOut
-from cocbot.attack_spells import NO_TROOPS, SpellsOnTroops
+from cocbot.attack_spells import NEVER_LEFT, NO_TROOPS, SpellsOnTroops
 from cocbot.attack_tap import AttackTapper, Outcome, Sight
 from cocbot.attack_zap import Zap
 from cocbot.attack_zoom import PlanStopped, ZoomOut
@@ -258,7 +258,7 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
         self._zoom_out()
         self._late_blimp()
         units = units_of(self._tapper.reference)
-        if not plan.edge_chosen:
+        if plan.aim_spells and not plan.edge_chosen:  # fixed spell points belong to one side
             self._edges = side_by_hall(self._edges, self._sight().frame)
         self._aim_spells = plan.aim_spells
         self._move_edge_points(lambda: self._sight().frame)
@@ -403,7 +403,7 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
         spells = [
             (slot.unit, slot.count or 1)
             for slot in cards
-            if slot.kind is SlotKind.SPELL and slot.unit is not None
+            if slot.kind is SlotKind.SPELL and slot.unit not in (None, *NEVER_LEFT)
         ]
         if not spells:
             log.info(format_event("attack_step_skipped", unit="spells_left", why="no_spell"))

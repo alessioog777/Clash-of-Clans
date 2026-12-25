@@ -400,6 +400,7 @@ aim_spells = true
   unit = "baby_dragon"
   action = "deploy"
   points = [2, 5]
+  each = 2
   at_s = 11
 
   [[plan.step]]
@@ -412,6 +413,7 @@ aim_spells = true
   unit = "balloon"
   action = "deploy"
   points = [6, 7]
+  each = 4
   at_s = 15
 
   [[plan.step]]

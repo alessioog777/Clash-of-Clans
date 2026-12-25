@@ -27,6 +27,8 @@ log = logging.getLogger("cocbot.attack")
 
 # The spells that work on the own troops or on what those fight.
 FOR_TROOPS = ("rage_spell", "freeze_spell")
+# ``spells_left`` does not cast it: on a fixed point it only shields what stands there.
+NEVER_LEFT = ("invisibility_spell",)
 # So long another spell of the same kind keeps away from the place of one that still works.
 WORKS_S = 12.0
 # Between the two looks that show what moves.

@@ -16,6 +16,7 @@ from test_attack_siege import attack, live_bar
 
 from cocbot.attack_cards import army_spells
 from cocbot.attack_plan import Action, Step
+from cocbot.attack_spells import NEVER_LEFT
 from cocbot.attack_zap import Zap
 from cocbot.errors import VisionError
 from cocbot.geometry import Point
@@ -268,3 +269,12 @@ def test_the_other_plans_do_not_look_for_troops(config, clock, monkeypatch):
     sim = SiegeSim(clock)
     attack(config, sim, clock)
     assert len(rages(sim)) == 2
+
+
+def test_an_invisibility_spell_stays_in_the_bar(config, clock, monkeypatch):
+    """On a fixed point it would only shield the enemy buildings there (review 25.12.)."""
+    monkeypatch.setattr("cocbot.attack_battle.NEVER_LEFT", (CLAN_RAGE,))
+    sim = SiegeSim(clock)
+    attack(config, sim, clock)
+    assert [unit for unit, _ in rages(sim)] == [RAGE]
+    assert NEVER_LEFT == ("invisibility_spell",)
