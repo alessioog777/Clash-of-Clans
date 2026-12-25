@@ -63,9 +63,8 @@ class Fit:
         if self.exact:
             return picture
         game = picture[: self.surface.height, : self.surface.width]
-        shrinks = self.surface.width >= self.size.width
-        way = cv2.INTER_AREA if shrinks else cv2.INTER_CUBIC
-        return cv2.resize(game, (self.size.width, self.size.height), interpolation=way)
+        # The sharpest way: with INTER_AREA the gold of 25.12. was not read at 4 of 5 sizes.
+        return cv2.resize(game, (self.size.width, self.size.height), interpolation=cv2.INTER_CUBIC)
 
     def point(self, point: Point) -> Point:
         """Where ``point`` of the reference size lies in the client area."""

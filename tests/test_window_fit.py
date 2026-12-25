@@ -120,3 +120,13 @@ def test_shapes():
     assert shape_name(Size(1000, 100)) == "1000x100"
     assert not same_shape(Size(0, 0), SIZE)
     assert next(iter(clients_to_try(SIZE))).width > 1200
+
+
+def test_a_window_the_user_makes_larger_while_the_bot_runs_is_kept(window_config, clock):
+    api = FakeWindowApi([FakeWindow()])
+    window = GameWindow(api, window_config.window, sleep=clock.sleep)
+    window.prepare()
+    api.windows[0].client, api.windows[0].surface = Size(1700, 1100), Size(1629, 1018)
+    window.prepare()
+    assert api.count("resize_client") == 0
+    assert (window.fit.client, window.fit.surface) == (Size(1700, 1100), Size(1629, 1018))

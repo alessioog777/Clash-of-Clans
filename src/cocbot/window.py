@@ -28,6 +28,7 @@ from cocbot.events import format_event
 from cocbot.geometry import Frame, Point, Size, require_point
 from cocbot.win32 import WHEEL_DELTA, WindowApi
 from cocbot.window_fit import Fit, clients_to_try, same_shape, shape_name
+from cocbot.window_place import Parking
 
 log = logging.getLogger(__name__)
 
@@ -59,9 +60,12 @@ class GameWindow:
         cfg: WindowConfig,
         *,
         sleep: Callable[[float], None] = time.sleep,
+        parking: Parking | None = None,
     ) -> None:
         self._api = api
         self._cfg = cfg
+        # None: a minimized window comes back where it was, in sight.
+        self._parking = parking
         self._sleep = sleep
         self.size = Size(cfg.width, cfg.height)
         # How often a minimized window was brought back; the supervisor reads it to not
@@ -118,6 +122,11 @@ class GameWindow:
         """
         api = self._api
         was_minimized = api.is_minimized(hwnd)
+        if self._parking is not None:
+            if not was_minimized:
+                self._parking.look(hwnd)
+            elif self._parking.park(hwnd):
+                self._sleep(self._cfg.settle_s)
         for _ in range(RESTORE_ATTEMPTS):
             if self._is_normal(hwnd):
                 break
@@ -166,9 +175,10 @@ class GameWindow:
     def _find_fit(self, hwnd: int) -> Fit:
         """Give the window the reference size, or the next one Google Play Games offers."""
         client, surface = self._api.client_size(hwnd), self._surface(hwnd)
-        if surface.width >= self.size.width and same_shape(surface, self.size):
-            if client in clients_to_try(self.size):
-                return Fit(self.size, client, surface)  # an earlier command chose it
+        large = client.width >= surface.width >= self.size.width
+        if large and same_shape(surface, self.size):
+            # An earlier command chose it, or the user has made the window larger.
+            return Fit(self.size, client, surface)
         if not self._resize(hwnd, self.size):
             actual = self._api.client_size(hwnd)
             raise WrongResolutionError(self.size, actual, "client area of the game window")
@@ -191,6 +201,11 @@ class GameWindow:
                 log.info(format_event("window_scaled", client=client, surface=surface))
                 return Fit(self.size, client, surface)
         raise WrongResolutionError(self.size, surface, "game surface: no size of it fits")
+
+    def leave(self) -> None:
+        """The bot ends: a window it has parked is minimized again."""
+        if self._parking is not None:
+            self._parking.leave(self.find())
 
     def close(self, hwnd: int) -> None:
         self._api.close(hwnd)

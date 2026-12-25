@@ -5,6 +5,7 @@ game's own Start-menu shortcut uses. It is stopped by asking its window to close
 Google Play Games service itself is never stopped.
 """
 
+import atexit
 import logging
 import re
 import time
@@ -16,7 +17,9 @@ from cocbot.errors import GameError, GameLaunchTimeout, WindowMinimized
 from cocbot.proc import Runner, run_command
 from cocbot.session_lock import LockState
 from cocbot.win32 import Win32Api, WindowApi
+from cocbot.win32_place import Win32Place
 from cocbot.window import CLASS_PREFIX, GameWindow, WindowDevice
+from cocbot.window_place import Parking
 
 log = logging.getLogger(__name__)
 
@@ -218,7 +221,11 @@ def build_window_session(
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
 ) -> WindowSession:
-    window = GameWindow(api if api is not None else Win32Api(), config.window, sleep=sleep)
+    if api is None:
+        window = GameWindow(Win32Api(), config.window, sleep=sleep, parking=Parking(Win32Place()))
+        atexit.register(window.leave)
+    else:
+        window = GameWindow(api, config.window, sleep=sleep)
     game = WindowGame(
         window,
         config.game,

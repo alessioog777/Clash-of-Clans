@@ -33,7 +33,7 @@ from cocbot.village import load_village_layout
 from cocbot.vision import TEMPLATES_DIR, load_screens, read_frame_size, read_layout_toml
 from cocbot.win32 import Win32Api, WindowApi
 from cocbot.window import CLASS_PREFIX, GameWindow
-from cocbot.window_fit import Fit, clients_to_try, same_shape
+from cocbot.window_fit import Fit, same_shape
 
 Status = Literal["ok", "warn", "fail", "skip"]
 START_HINT = "cocbot start"
@@ -237,7 +237,7 @@ def _check_window_size(api: WindowApi, hwnd: int, expected: Size) -> CheckResult
             return CheckResult(name, "fail", detail, SURFACE_HINT)
         detail = f"game surface is {surface} inside a {client} client area"
         return CheckResult(name, "fail", detail, SURFACE_HINT)
-    if client in clients_to_try(expected) and surface is not None:
+    if surface and surface.width > expected.width and not api.is_maximized(hwnd):
         return CheckResult(name, "ok", f"{surface}, scaled to {expected}")
     if client != expected or surface not in (None, expected):
         detail = f"client area is {client}; the bot resizes it to {expected} when it runs"
