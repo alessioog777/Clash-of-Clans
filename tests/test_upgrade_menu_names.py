@@ -14,6 +14,7 @@ from cocbot.upgrade_menu_layout import (
     NEW_NAME_ANCHOR,
 )
 from cocbot.upgrade_menu_names import NAMES, match_name, name_mask, name_masks
+from cocbot.upgrade_menu_vision import read_page
 
 TOP = 200
 # The names with a mask in the font of an idle row: every name (the Archer Queen's idle
@@ -54,8 +55,9 @@ def test_every_name_has_an_idle_mask_and_the_busy_ones_are_known():
         "squad_barracks",
         "grand_warden",
     }
-    assert [len(name_masks(name_id)) for name_id in MASKED].count(1) == len(MASKED) - 1
-    assert len(name_masks("crafting_station")) == 2
+    assert [len(name_masks(name_id)) for name_id in MASKED].count(1) == len(MASKED) - 5
+    for name_id in ("crafting_station", "spiky_tower", "spell_factory", "longshot"):
+        assert len(name_masks(name_id)) == 2
     assert name_masks("archer_queen", busy=True)[0] is name_mask("archer_queen", busy=True)
 
 
@@ -149,6 +151,7 @@ def test_the_sparkle_of_a_glowing_new_icon_is_no_letter(speck, monkeypatch):
     reads = [names.match_name(frame, top, NEW_NAME_ANCHOR).name_id for top in tops]
     assert reads == ["squad_barracks", "crafting_station"]
     monkeypatch.setattr(names, "SPECK_MAX", 0)
+    monkeypatch.setattr(names, "PICTURE_MAX", 0)
     reads = [names.match_name(frame, top, NEW_NAME_ANCHOR).name_id for top in tops]
     assert reads == [None, None]
 
@@ -199,3 +202,44 @@ def test_every_busy_name_reads_as_itself_and_no_prefix_does(name_id):
     for width in _cuts(mask):
         cut = _busy_line(mask[:, :width])
         assert match_name(cut, TOP, BUSY_NAME_ANCHOR, busy=True).name_id is None, width
+
+
+def _read(name: str) -> list[tuple[str | None, int | None]]:
+    """(name, count) of the whole rows of a page."""
+    page = read_page(rig.panel(name))
+    return [(row.name_id, row.count) for row in page.rows if not row.partial]
+
+
+def test_the_list_of_a_town_hall_19_account_is_read_whole():
+    """25.12.: names of the high town halls, times in two parts ("12d 12h"), "x 3" in
+    front of them, and the Smasher, whose picture reaches into the name line."""
+    assert _read("menu_th19_p1") == [
+        ("spiky_tower", 2),
+        ("wall", 9),
+        ("wall", 16),
+        ("hero_hall", 1),
+        ("pet_house", 1),
+        ("grand_warden", 1),
+        ("spell_factory", 1),
+        ("army_camp", 4),
+    ]
+    assert _read("menu_th19_p2") == [
+        ("smasher", 1),
+        ("wall", 150),
+        ("laboratory", 1),
+        ("blacksmith", 1),
+        ("clan_castle", 1),
+        ("air_defense", 1),
+        ("spring_trap", 9),
+        ("air_bomb", 1),
+    ]
+    assert _read("menu_th19_p3") == [
+        ("multi_archer_tower", 3),
+        ("firespitter", 2),
+        ("ricochet_cannon", 3),
+        ("builder_hut", 3),
+        ("scattershot", 2),
+        ("x_bow", 4),
+        ("air_defense", 4),
+        ("spell_tower", 2),
+    ]

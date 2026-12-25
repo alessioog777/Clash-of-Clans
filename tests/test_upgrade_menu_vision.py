@@ -216,6 +216,8 @@ def test_an_unknown_name_stays_unknown_and_is_never_guessed(monkeypatch):
     assert row.name_id == "cannon"
     names = dict(menu_names.NAMES)
     del names["cannon"]
+    for other in ("logger", "monolith", "longshot"):  # of TH 19; as short as the cannon's
+        names.pop(other)
     monkeypatch.setattr(menu_names, "NAMES", names)
     row = read_row(frame, box)
     assert (row.kind, row.name_id) == (RowKind.UNKNOWN, None)
