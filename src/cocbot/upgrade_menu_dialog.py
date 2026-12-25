@@ -52,7 +52,7 @@ class DialogStep:
         if decision.item and snap.rows[decision.index].kind != "wall":
             self._chooser.row_bought(decision.item)
 
-    def _refuse(
+    def _refuse_dialog(
         self, frame: Frame, kind: str, row: MenuRow, reason: str
     ) -> tuple[UpgradeStatus, str]:
         if self._capture is not None:
@@ -84,7 +84,7 @@ class DialogStep:
         frame = self._wait(Screen.UPGRADE_DIALOG, "the dialog did not open", refused_window)
         if window := refused_window(frame):
             # Closed by its own X on the way home (``MenuHome.leave``), nothing else of it.
-            return self._refuse(frame, kind, row, f"window {window}")
+            return self._refuse_dialog(frame, kind, row, f"window {window}")
         prices = set()
         for index in range(spec.looks):
             if index:
@@ -92,7 +92,7 @@ class DialogStep:
                 frame = self.tapper.shot()
             result = verdict(frame)
             if not result.ok:
-                return self._refuse(frame, kind, row, result.reason)
+                return self._refuse_dialog(frame, kind, row, result.reason)
             prices.add(result.price)
         if len(prices) != 1:
             return UpgradeStatus.ABORTED, "the dialog price changed between the looks"
