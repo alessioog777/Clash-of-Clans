@@ -7,6 +7,7 @@ settings, and the panel can tell whether it is still open.
 import logging
 import os
 import sys
+import time
 import webbrowser
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -39,6 +40,8 @@ _FLAGS = (
 )
 # The browser keeps this file open, and Windows deletes it with the browser's last process.
 _IN_USE = "lockfile"
+# Edge may start itself once more: its first process has ended, and the file is still to come.
+HAND_OVER_S = 20.0
 
 
 def find_programs(env: Mapping[str, str] = os.environ) -> list[Path]:
@@ -71,6 +74,7 @@ class Browser:
         programs: Callable[[], list[Path]] = find_programs,
         spawn: Callable[[list[str], Path, Path], Child] = start_detached,
         default: Callable[[str], bool] = webbrowser.open,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._profiles = folder
         self._programs = list(programs())
@@ -78,6 +82,9 @@ class Browser:
         self._default = default
         self._profile: Path | None = None
         self._child: Child | None = None
+        self._clock = clock
+        # When the started process was last seen; None once the file was there.
+        self._starting_at: float | None = None
 
     def _profile_of(self, program: Path) -> Path:
         """Edge and Chrome do not share one."""
@@ -104,6 +111,7 @@ class Browser:
                 self._programs.pop(0)
                 continue
             self._profile = profile
+            self._starting_at = self._clock()
             return True
         self._profile = None
         try:
@@ -122,9 +130,15 @@ class Browser:
     def running(self) -> bool | None:
         """Whether the browser with our profile runs; None: the default one, not known.
 
-        The process that was started may hand the page over to one that runs and end. On a
+        The process that was started may hand the page over to another one and end. On a
         busy PC it takes a while to get as far as the file."""
         if self._profile is None or sys.platform != "win32":
             return None
-        starting = self._child is not None and self._child.poll() is None
-        return starting or (self._profile / _IN_USE).exists()
+        if (self._profile / _IN_USE).exists():
+            self._starting_at = None
+            return True
+        if self._child is not None and self._child.poll() is None:
+            if self._starting_at is not None:
+                self._starting_at = self._clock()
+            return True
+        return self._starting_at is not None and self._clock() - self._starting_at < HAND_OVER_S

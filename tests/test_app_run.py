@@ -13,7 +13,7 @@ import pytest
 from test_panel_clan import Rig
 
 from cocbot import app_run, cli
-from cocbot.app_browser import Browser, arguments, find_programs
+from cocbot.app_browser import HAND_OVER_S, Browser, arguments, find_programs
 from cocbot.app_history import AppStatus
 from cocbot.app_presence import BROWSER_GONE_S, BYE_BUSY_S, BYE_S, SILENT_S, Presence
 from cocbot.app_run import Address, ask_for_window, read_address, run_window
@@ -126,7 +126,7 @@ def test_the_next_browser_when_one_does_not_start(tmp_path):
         tmp_path, programs=lambda: [Path("edge.exe"), Path("chrome.exe")], spawn=spawn,
         default=lambda url: asked.append(url) or True,
     )  # fmt: skip
-    assert browser.open("u") and started == ["chrome.exe"] and browser.running() is False
+    assert browser.open("u") and started == ["chrome.exe"]
     (tmp_path / "chrome" / "lockfile").touch()
     assert browser.running() is True
     assert browser.skip() and browser.open("u") and asked == ["u"]
@@ -135,11 +135,25 @@ def test_the_next_browser_when_one_does_not_start(tmp_path):
 
 def test_a_browser_that_is_only_slow_counts_as_running(tmp_path):
     """On a busy PC (25.12.) Edge was given up while it was still starting."""
-    child = SimpleNamespace(poll=lambda: None)
-    browser = Browser(tmp_path, programs=lambda: [Path("edge.exe")], spawn=lambda *_a: child)
+    child, now = SimpleNamespace(poll=lambda: None), [0.0]
+    browser = Browser(
+        tmp_path, programs=lambda: [Path("edge.exe")], spawn=lambda *_a: child,
+        clock=lambda: now[0],
+    )  # fmt: skip
     assert browser.open("u") and browser.running() is True
-    child.poll = lambda: 0
-    assert browser.running() is False
+    now[0] = 57
+    assert browser.running() is True
+    child.poll = lambda: 0  # it starts itself once more; the file is still to come
+    now[0] += HAND_OVER_S - 1
+    assert browser.running() is True
+    now[0] += 1
+    assert browser.running() is False  # it only ended
+    lock = tmp_path / "edge" / "lockfile"
+    assert browser.open("u") and browser.running() is True
+    lock.touch()
+    assert browser.running() is True
+    lock.unlink()
+    assert browser.running() is False  # it was there and was closed: no more waiting
 
 
 # -- the whole panel --------------------------------------------------------------------------

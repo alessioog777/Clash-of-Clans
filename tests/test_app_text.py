@@ -79,8 +79,10 @@ def test_no_german_in_what_the_window_says(path):
         known = ("unerwartet beendet", "aufgegeben", "beendet, weil", "Clankrieg: kein",
                  "mit einem Fehler", "Start fehlgeschlagen")  # fmt: skip
         texts = [text for text in texts if not text.startswith(known)]
-    if path.name == "app_state.py":
-        texts = [text for text in texts if text != " von "]  # how ``Status.builders`` is written
+    if path.name in ("app_state.py", "app_history.py"):
+        texts = [
+            text for text in texts if text not in (" von ", "{} von {}")
+        ]  # how ``Status.builders`` is written
     assert [text for text in texts if german(text)] == []
 
 
