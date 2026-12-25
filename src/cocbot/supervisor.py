@@ -19,6 +19,7 @@ from cocbot.errors import (
     SessionLocked,
     WatchdogGaveUp,
     WindowMinimized,
+    WindowResizing,
     WrongResolutionError,
 )
 from cocbot.events import error_text as _error_text
@@ -205,7 +206,7 @@ class Supervisor:
             return None
         try:
             return self._device.screenshot()
-        except (ScreenshotError, WrongResolutionError) as exc:
+        except (ScreenshotError, WindowResizing, WrongResolutionError) as exc:
             # Blank, corrupt or rotated frame: the device answers but shows nothing usable.
             log.debug(format_event("no_frame", error=_error_text(exc)))
             symptoms.add(Symptom.NO_FRAME)

@@ -101,7 +101,7 @@ icon_slack = 2
   name = "grand_warden"
   kind = "hero"
   template = "troop_bar/grand_warden.png"
-  offset = [8, 23]
+  offset = [32, 23]
 
   [[troop_bar.unit]]
   name = "overgrowth_spell"
@@ -137,7 +137,7 @@ icon_slack = 2
   name = "minion_prince"
   kind = "hero"
   template = "troop_bar/minion_prince.png"
-  offset = [8, 23]
+  offset = [33, 23]
 
   [[troop_bar.unit]]
   name = "lightning_spell"
@@ -168,3 +168,33 @@ icon_slack = 2
   kind = "siege"
   template = "troop_bar/clan_banner.png"
   offset = [48, 23]
+
+  [[troop_bar.unit]]
+  name = "electro_dragon"
+  kind = "troop"
+  template = "troop_bar/electro_dragon.png"
+  offset = [8, 23]
+
+  [[troop_bar.unit]]
+  name = "dragon_duke"
+  kind = "hero"
+  template = "troop_bar/dragon_duke.png"
+  offset = [32, 23]
+
+  [[troop_bar.unit]]
+  name = "royal_champion"
+  kind = "hero"
+  template = "troop_bar/royal_champion.png"
+  offset = [32, 23]
+
+  [[troop_bar.unit]]
+  name = "freeze_spell"
+  kind = "spell"
+  template = "troop_bar/freeze_spell.png"
+  offset = [8, 23]
+
+  [[troop_bar.unit]]
+  name = "invisibility_spell"
+  kind = "spell"
+  template = "troop_bar/invisibility_spell.png"
+  offset = [8, 23]

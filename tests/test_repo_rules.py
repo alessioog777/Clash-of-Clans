@@ -80,8 +80,8 @@ def test_subprocess_is_imported_only_by_proc():
 
 
 def test_ctypes_is_imported_only_by_the_two_windows_modules():
-    """``win32`` for the game window, ``panel_input`` for the console of the panel."""
-    allowed = {"win32.py", "panel_input.py"}
+    """``win32`` and ``win32_place`` for the game window, ``panel_input`` for the panel."""
+    allowed = {"win32.py", "win32_place.py", "panel_input.py"}
     offenders = [
         path.name
         for path in sorted((REPO_ROOT / "src" / "cocbot").rglob("*.py"))

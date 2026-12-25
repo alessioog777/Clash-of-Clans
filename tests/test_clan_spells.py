@@ -16,6 +16,8 @@ from test_attack_siege import attack, live_bar
 
 from cocbot.attack_cards import army_spells
 from cocbot.attack_plan import Action, Step
+from cocbot.attack_spells import NEVER_LEFT
+from cocbot.attack_zap import Zap
 from cocbot.errors import VisionError
 from cocbot.geometry import Point
 from cocbot.troop_bar import (
@@ -203,3 +205,80 @@ def test_the_aim_gets_the_spells_of_the_army_only(config, clock):
     attack(config, sim, clock, aim=lambda _frame, spells: asked.append(spells) or [])
     assert asked == [{"lightning_spell": 6, RAGE: 1, "earthquake_spell": 3}]
     assert len(rages(sim)) == 2
+
+
+def aiming():
+    """The shipped files with a dragon plan that aims Rage and Freeze at the troops."""
+    layout = shipped_attack_layout()
+    dragons = replace(layout.plan.others[0], aim_spells=True)
+    return replace(layout, plan=replace(layout.plan, others=(dragons,)))
+
+
+def test_while_no_troop_is_to_be_seen_the_spells_stay_in_the_bar(config, clock):
+    sim = SiegeSim(clock)
+    attack(config, sim, clock, aiming())
+    assert sim.bad == [] and rages(sim) == []
+
+
+def test_a_spell_goes_to_where_the_troops_are(config, clock, monkeypatch):
+    seen = [(Point(500, 300), 2000), (Point(700, 250), 2000)]
+    monkeypatch.setattr("cocbot.attack_spells.spell_point", lambda *_: seen[len(rages(sim)) % 2])
+    sim = SiegeSim(clock)
+    attack(config, sim, clock, aiming())
+    assert [point for _, point in rages(sim)] == [point for point, _ in seen]
+
+
+def test_troops_behind_the_buttons_get_the_spell_as_close_as_the_map_goes(
+    config, clock, monkeypatch
+):
+    monkeypatch.setattr("cocbot.attack_spells.spell_point", lambda *_: (Point(560, 582), 2000))
+    sim = SiegeSim(clock)
+    attack(config, sim, clock, aiming())
+    assert sim.bad == [] and rages(sim)
+    assert all(540 <= point.x <= 600 and 500 < point.y < 560 for _, point in rages(sim))
+
+
+def test_lightning_and_earthquake_keep_the_points_of_the_plan(config, clock, monkeypatch):
+    """They work by falling on one place: aimed they went to nine places (review 25.12.)."""
+    monkeypatch.setattr("cocbot.attack_spells.spell_point", lambda *_: (Point(500, 300), 2000))
+    aimed, planned = SiegeSim(clock), SiegeSim(clock)
+    attack(config, planned, clock)
+    attack(config, aimed, clock, aiming())
+
+    def others(sim):
+        return [(u, p) for u, p in sim.deployed if u in ("lightning_spell", "earthquake_spell")]
+
+    assert others(aimed) == others(planned) and len(others(aimed)) == 9
+    assert {point for _, point in rages(aimed)} == {Point(500, 300)}
+
+
+def test_the_spells_before_the_first_troop_fall_on_their_targets(config, clock):
+    """No troop is out yet: aimed at the troops none of them was cast (review 25.12.)."""
+    target = Point(560, 260)
+    sim = SiegeSim(clock)
+    zaps = [Zap("lightning_spell", target, 3), Zap("earthquake_spell", target, 1)]
+    attack(config, sim, clock, aiming(), aim=lambda _frame, _spells: zaps)
+    hits = [unit for unit, point in sim.deployed if point == target]
+    assert hits == ["lightning_spell"] * 3 + ["earthquake_spell"]
+
+
+def test_the_other_plans_do_not_look_for_troops(config, clock, monkeypatch):
+    monkeypatch.setattr("cocbot.attack_spells.spell_point", lambda *_: pytest.fail("looked"))
+    plan = shipped_attack_layout().plan
+    assert [p.name for p in (plan, *plan.others) if p.aim_spells] == ["electro"]
+    sim = SiegeSim(clock)
+    attack(config, sim, clock)
+    assert len(rages(sim)) == 2
+
+
+def test_an_invisibility_spell_stays_in_the_bar(config, clock, monkeypatch):
+    """On a fixed point it would only shield the enemy buildings there (review 25.12.)."""
+    assert NEVER_LEFT == ("invisibility_spell",)
+    layout = shipped_attack_layout()
+    dragons = layout.plan.others[0]
+    steps = tuple(s for s in dragons.steps if s.unit not in (RAGE, CLAN_RAGE))
+    plan = replace(layout.plan, others=(replace(dragons, steps=steps),))
+    monkeypatch.setattr("cocbot.attack_battle.NEVER_LEFT", (CLAN_RAGE,))
+    sim = SiegeSim(clock)
+    attack(config, sim, clock, replace(layout, plan=plan))
+    assert [unit for unit, _ in rages(sim)] == [RAGE]

@@ -6,9 +6,10 @@ point and how long anything may take all have caps in this module.
 
 The file holds one plan of its own (the default, top-level ``[[step]]``) and may hold
 further plans (``[[plan]]`` with ``name``, ``when``, an optional ``unless`` and
-``[[plan.step]]``) for other armies. They share the edges and the timing of the file. A
-battle plays the first further plan whose ``when`` units are all in the troop bar and
-whose ``unless`` units are all absent, else the default (``choose_plan``).
+``aim_spells``, and ``[[plan.step]]``) for other armies. They share the edges and the
+timing of the file. A battle plays the first further plan whose ``when`` units are all in
+the troop bar and whose ``unless`` units are all absent, else the default
+(``choose_plan``).
 """
 
 from collections.abc import Collection, Mapping
@@ -90,6 +91,11 @@ class AttackPlan:
     # Units of which any one in the troop bar rules this plan out (a stray card, such as
     # one donated into the clan castle, must not switch a whole army to this plan).
     unless: tuple[str, ...] = ()
+    # Whether Rage and Freeze go to where the own troops are (``attack_spells``) and not to
+    # the points of the plan: only for an army whose units ``attack_troops`` can see.
+    aim_spells: bool = False
+    # Whether the first edge was asked for (``edge_first``): it then stays the first.
+    edge_chosen: bool = False
     # The further plans of the file (same edges and timing), tried in order before this
     # one; empty for a further plan itself.
     others: tuple["AttackPlan", ...] = ()
@@ -160,7 +166,7 @@ def _parse_steps(value: object, where: str) -> tuple[Step, ...]:
 
 def _parse_other(value: object, edges: tuple[str, ...], timing: Timing, where: str) -> AttackPlan:
     table = _table(value, where)
-    _keys(table, {"name", "when", "step"} | ({"unless"} & set(table)), where)
+    _keys(table, {"name", "when", "step"} | ({"unless", "aim_spells"} & set(table)), where)
     name = _unit_name(table["name"], f"{where} name")
     where = f"{where} {name!r}"
     when = table["when"]
@@ -173,8 +179,11 @@ def _parse_other(value: object, edges: tuple[str, ...], timing: Timing, where: s
     excluded = tuple(_unit_name(unit, f"{where} unless") for unit in unless)
     if set(excluded) & set(units):
         raise VisionError(f"{where} unless: a unit cannot be in both when and unless")
+    aim = table.get("aim_spells", False)
+    if type(aim) is not bool:
+        raise VisionError(f"{where} aim_spells: must be true or false")
     steps = _parse_steps(table["step"], f"{where}: step")
-    return AttackPlan(edges, timing, steps, name, units, excluded)
+    return AttackPlan(edges, timing, steps, name, units, excluded, aim_spells=aim)
 
 
 def load_attack_plan(path: Path) -> AttackPlan:
@@ -225,5 +234,5 @@ def edge_first(plan: AttackPlan, edge: str) -> AttackPlan:
             f"edge must be one of the plan's edges ({', '.join(plan.edges)}), got {edge!r}"
         )
     edges = (edge, *(other for other in plan.edges if other != edge))
-    others = tuple(replace(other, edges=edges) for other in plan.others)
-    return replace(plan, edges=edges, others=others)
+    others = tuple(replace(other, edges=edges, edge_chosen=True) for other in plan.others)
+    return replace(plan, edges=edges, others=others, edge_chosen=True)

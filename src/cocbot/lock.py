@@ -14,6 +14,7 @@ from types import TracebackType
 from cocbot.errors import InputBusyError, InputError
 
 LOCK_FILE_NAME = "input.lock"
+_mine: set[Path] = set()  # the directories whose lock this process holds
 
 
 def _try_lock(fd: int) -> bool:
@@ -50,6 +51,11 @@ def is_held(directory: Path) -> bool:
         return False
 
 
+def held_by_another(directory: Path) -> bool:
+    """Whether another process holds the lock: this one does not play itself."""
+    return directory not in _mine and is_held(directory)
+
+
 class InputLock:
     """Context manager: holds ``directory/input.lock`` or raises ``InputBusyError``."""
 
@@ -71,6 +77,7 @@ class InputLock:
                 f"{self.path}): stop it before {self._what}"
             )
         self._fd = fd
+        _mine.add(self.path.parent)
         return self
 
     def __exit__(
@@ -83,3 +90,4 @@ class InputLock:
         if self._fd is not None:
             os.close(self._fd)
             self._fd = None
+            _mine.discard(self.path.parent)

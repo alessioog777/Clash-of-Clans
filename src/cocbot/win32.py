@@ -49,6 +49,18 @@ _DESKTOP_NAME_CHARS = 256
 _WTS_CURRENT_SESSION = 0xFFFFFFFF
 _WTS_SESSION_INFO_EX = 25
 
+_ABOVE_NORMAL_PRIORITY_CLASS = 0x8000
+
+
+def go_first() -> None:
+    """Other programs must not slow a battle down: with a busy PC the army took 43 and 51 s
+    to go down instead of 25, and both battles were lost (25.12.)."""
+    if sys.platform == "win32":
+        kernel = ctypes.windll.kernel32
+        kernel.GetCurrentProcess.restype = ctypes.c_void_p
+        process = ctypes.c_void_p(kernel.GetCurrentProcess())
+        kernel.SetPriorityClass(process, _ABOVE_NORMAL_PRIORITY_CLASS)
+
 
 class WindowApi(Protocol):
     """What the window backend needs from the operating system. Tests use a fake."""
