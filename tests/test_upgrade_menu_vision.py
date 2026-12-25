@@ -222,12 +222,12 @@ def test_an_unknown_name_stays_unknown_and_is_never_guessed(monkeypatch):
     row = read_row(frame, box)
     assert (row.kind, row.name_id) == (RowKind.UNKNOWN, None)
     assert row.price == 500000  # the rest of the row is still read
-    # Without the score and margin rules the closest other name ("Wall", 0.54) is
+    # Without the score and margin rules the closest other name ("X-Bow") is
     # still refused: its mask does not end where the letters do.
     monkeypatch.setattr(menu_names, "MIN_SCORE", 0.0)
     monkeypatch.setattr(menu_names, "MIN_MARGIN", 0.0)
     row = read_row(frame, box)
-    assert (row.name_id, row.reason) == (None, "wall does not end there")
+    assert (row.name_id, row.reason) == (None, "x_bow does not end there")
 
 
 def test_a_header_box_is_reported_not_read():

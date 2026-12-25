@@ -68,6 +68,23 @@ def test_every_name_reads_as_itself(name_id):
     assert found.score == pytest.approx(1.0)
 
 
+# A name that is the start of another one: such a row "Bomb Tower" fits both, and "Bomb" cut
+# off it is that name. The longer one that fits wins.
+STARTS = {"bomb_tower": "bomb"}
+
+
+def _reads(mask: np.ndarray) -> set[str]:
+    """What the cuts of ``mask`` between two letters are read as."""
+    found = {match_name(_line(mask[:, :w]), TOP, NAME_ANCHOR).name_id for w in _cuts(mask)}
+    return found - {None}
+
+
+def test_the_only_names_that_start_another_one_are_known():
+    texts = {name_id: entry[0] for name_id, entry in names.NAMES.items()}
+    pairs = {b: a for a in texts for b in texts if texts[b].startswith(texts[a] + " ")}
+    assert pairs == STARTS
+
+
 def test_no_mask_scores_near_another_name():
     # The confusion matrix: each name drawn, every other mask scored on it. The closest
     # pair (0.65) stays far below MIN_SCORE.
@@ -77,7 +94,8 @@ def test_no_mask_scores_near_another_name():
         first = int(np.argmax(band[names.SHIFT : -names.SHIFT].any(axis=0)))
         scores = names.mask_scores(band, first)
         assert max(scores, key=lambda other: scores[other][0]) == name_id
-        worst = max([worst, *(scores[other][0] for other in MASKED if other != name_id)])
+        others = set(MASKED) - {name_id, STARTS.get(name_id)}
+        worst = max([worst, *(scores[other][0] for other in others)])
     assert worst < names.MIN_SCORE
     assert worst > 0.6  # the margin to it is known, not luck (0.65 measured)
 
@@ -86,9 +104,7 @@ def test_no_mask_scores_near_another_name():
 def test_a_name_cut_between_any_two_letters_is_no_name(name_id):
     # "Archer" alone must not read as the tower, "Giant" not as "Giant Bomb": a prefix of
     # a whitelisted name is never accepted.
-    mask = name_mask(name_id)
-    for width in _cuts(mask):
-        assert match_name(_line(mask[:, :width]), TOP, NAME_ANCHOR).name_id is None, width
+    assert _reads(name_mask(name_id)) == ({STARTS[name_id]} if name_id in STARTS else set())
 
 
 def test_the_end_rule_refuses_a_prefix_that_the_score_would_take():
@@ -171,14 +187,13 @@ def test_every_cut_reads_as_its_name_and_no_other_comes_near(name_id, number):
     band = names._band(_line(mask), TOP)
     first = int(np.argmax(band[names.SHIFT : -names.SHIFT].any(axis=0)))
     scores = names.mask_scores(band, first)
-    assert max(scores[other][0] for other in NAMES if other != name_id) < names.MIN_SCORE
+    others = set(NAMES) - {name_id, STARTS.get(name_id)}
+    assert max(scores[other][0] for other in others) < names.MIN_SCORE
 
 
 @pytest.mark.parametrize(("name_id", "number"), [(n, k) for n, k, _ in CUTS])
 def test_no_cut_between_two_letters_is_a_name(name_id, number):
-    mask = name_masks(name_id)[number - 1]
-    for width in _cuts(mask):
-        assert match_name(_line(mask[:, :width]), TOP, NAME_ANCHOR).name_id is None, width
+    assert _reads(name_masks(name_id)[number - 1]) <= {STARTS.get(name_id)}
 
 
 def _busy_line(mask: np.ndarray) -> np.ndarray:
