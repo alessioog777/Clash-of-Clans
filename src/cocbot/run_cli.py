@@ -16,11 +16,11 @@ from cocbot.config import Config
 from cocbot.control import RunControl, make_control
 from cocbot.equipment_cli import add_to_run
 from cocbot.errors import InputError
-from cocbot.farm import make_farm
+from cocbot.farm import Farm, make_farm
 from cocbot.game import AdbGame
 from cocbot.handlers import DryRunSession, build_registry
 from cocbot.items_cli import items_for_run, items_village_wrap
-from cocbot.night_run import night_for_run, night_village_wrap
+from cocbot.night_run import check_play, night_for_run, night_village_wrap
 from cocbot.obstacles_cli import obstacles_village_wrap
 from cocbot.research_cli import research_village_wrap
 from cocbot.rewards_cli import rewards_village_wrap
@@ -50,6 +50,7 @@ def cmd_run(
 ) -> int:
     if args.max_ticks is not None and args.max_ticks < 1:
         raise InputError(f"--max-ticks must be at least 1, got {args.max_ticks}")
+    check_play(args)
     if not args.dry_run:
         go_first()
     classifier = build_classifier(config)
@@ -109,7 +110,11 @@ def _run_registry(
     """The routines of this run, as its switches and the configuration say."""
     # Magic items (--items, [items] enabled): potions before an attack, treats, inside the farm.
     items = items_for_run(args, config, classifier, sleep, clock)
-    hook = {} if items is None else {"before_attack": items.before_attack}
+    hook: dict = {} if items is None else {"before_attack": items.before_attack}
+    # The farm itself, for ``--once`` and ``--night-farm``: it is built with the registry.
+    farms: list[Farm] = []
+    if args.once or args.night_farm:
+        hook |= {"once": args.once, "made": farms.append}
     farm = make_farm(config, classifier, sleep=sleep, clock=clock, **hook) if args.attack else None
     farm = items_village_wrap(items, farm)
     upgrade = make_upgrader(config, classifier, sleep=sleep, clock=clock) if args.upgrade else None
@@ -131,8 +136,14 @@ def _run_registry(
     farm = obstacles_village_wrap(args, config, classifier, wrapped, sleep, clock)
     farm = rewards_village_wrap(config, classifier, farm, sleep, clock)
     # --night: a trip to the night village when nothing else sent an input in this tick.
-    night = night_for_run(args, config, classifier, control.asked_to_halt, sleep, clock)
+    night = night_for_run(
+        args, config, classifier, control.asked_to_halt, sleep, clock,
+        home=lambda: farms[0] if farms else None,
+    )  # fmt: skip
     farm = night_village_wrap(night, farm, extra)
+    if args.once:
+        at = (lambda: farms[0]) if night is None else (lambda: night[0].pace)
+        control.ended = lambda: at().ended
     return build_registry(config, classifier, sleep=sleep, farm=farm, **extra)
 
 

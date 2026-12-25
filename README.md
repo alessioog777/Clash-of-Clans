@@ -407,6 +407,11 @@ nothing on attack, battle or result screens and restarts the game when one of th
 ends farming for that run. Log events: `farm_wait why=...` (when the reason changes),
 `farm_attack`, `farm_attack_end`, `farm_home`, `farm_stopped`.
 
+`cocbot run --attack --once` makes exactly one attack and ends (`farm_once_end`). The user asked
+for it, so full storages and the limits of `[farm]` do not hold it back. A search that found no
+battle, or was given up before anything was deployed, is repeated after 20 s (120 s when the
+connection was lost), three in all; an attack that was cut off is not made again.
+
 Not verified live: everything of this stage is tested offline only (models of the game).
 
 ## Stage 5: `cocbot upgrade` (walls with gold or elixir)
@@ -660,6 +665,17 @@ Gratis-Boost des Uhrturms nutzen, kämpfen, noch einmal sammeln und ausbauen.
 - `cocbot run --night` fährt alle `interval_s` Sekunden, aber nur wenn im Heimatdorf gerade
   nichts zu tun ist. Dazu muss `enabled = true` sein. Solange `dry_run = true` ist, wird das
   Schiff nur gesucht und nichts angetippt. Im Terminal (`cocbot panel`) ist es Taste `4`.
+- `--night-farm` dazu fährt eine Fahrt nach der anderen statt alle `interval_s` Sekunden, bis
+  `max_battles_per_day` erreicht ist (`until_star_bonus` gilt dann nicht). Bringt eine Fahrt
+  keinen Kampf oder nur verlorene, wartet die nächste wieder `interval_s`; hat eine Pause oder
+  ein zurückgenommener Stopp den Kampf verhindert, zählt die Fahrt nicht. Mit `attack = false`
+  oder `max_battles_per_trip = 0` kämpft der Bot nicht und fährt wie ohne `--night-farm`. Mit `--attack`
+  zusammen geht ein fälliger Angriff daheim vor, und das Schiff fährt, wenn bis zum nächsten
+  Zeit für mindestens einen Kampf ist (etwa 5,5 Minuten). Ohne solche Pausen folgt auf drei
+  Angriffe daheim eine Fahrt. Sind die Lager daheim drei Minuten lang nicht lesbar, fährt das
+  Schiff ebenfalls. Nie während eines Angriffs (`night_pace.py`).
+- `cocbot run --night --once` macht genau einen Kampf und endet. Er ist ausdrücklich verlangt, also auch
+  mit `attack = false`; nur `max_battles_per_day` gilt weiter.
 - Steht das Spiel zwischendurch in der Nachtwelt, holt der Bot es heim. Ein laufender Kampf
   wird dabei abgewartet. Nach drei Fehlversuchen startet der Watchdog das Spiel neu.
 
@@ -789,7 +805,7 @@ cocbot screenshot [--label L] [--out DIR]  # save one frame as PNG (default: cap
 cocbot tap X Y                             # tap a pixel of the frame (1200x750 / 1280x720)
 cocbot swipe X1 Y1 X2 Y2 [--duration-ms N]
 cocbot screen [--image PATH]               # classify the live screen or a saved PNG
-cocbot run [--max-ticks N] [--dry-run] [--attack] [--upgrade] [--items] [--army] [--research] [--night]  # until Ctrl+C
+cocbot run [--max-ticks N] [--dry-run] [--attack] [--upgrade] [--items] [--army] [--research] [--night [--night-farm]] [--once]  # until Ctrl+C
 cocbot panel [--dry-run] [--terminal]      # control window for the bot (or double-click scripts\panel.cmd)
 cocbot resources [--image PATH]            # read the four resource counters once
 cocbot bubbles [--image PATH] [--annotate] # list the collect bubbles; never taps
@@ -857,17 +873,23 @@ process of its own or joins a run that already goes on, and never sends input to
 | Card or key | What it does |
 |-----|--------------|
 | `1` Betreuen (Village Care) | `cocbot run --upgrade --items --research`: everything but attacks |
-| `2` Farmen (Farming) | the same with `--attack`, and `--army` when `config/army.toml` has `enabled = true` |
+| `2` Farmen (Home Farm) | the same with `--attack`, and `--army` when `config/army.toml` has `enabled = true`: attacks by `[farm]` until gold, elixir and dark elixir are all full, then one per `full_interval_s`. Its limits hold too: by default an attack every 15 minutes and 20 per run (`max_attacks`), so it can end before the storages are full; the window then says that all attacks of this run are done |
 | `3` Clankrieg (Clan War) | stops the bot cleanly, reads all enemies and lets the user choose one; no attack yet |
 | `W` | after `3`: start the same kind of run again that was stopped for it (never by itself) |
-| `4` Nachtwelt (Builder Base) | the same as `1` with `--night`; only when `[night]` has `enabled = true` |
+| `4` Nachtwelt (Night Farm) | the same as `1` with `--night --night-farm`; like every card of the night village only when `[night]` has `enabled = true` |
+| `5` Farmen + Nachtwelt (Home + Night Farm) | `2` and `4` in one run, which takes the boat in the breaks |
+| `6` Einzelangriff (Single Attack) | `cocbot run --attack --once`: one attack at home, then the bot stops |
+| `7` Nachtangriff (Night Attack) | `cocbot run --night --once`: one battle in the night village, then the bot stops |
+| `8` Gewertet (Ranked) | nothing yet: the card says "coming later" and cannot be chosen |
 | `P` | pause / go on |
 | `S` | stop cleanly |
 | `Q` | leave the terminal; it asks whether the bot goes on |
 
 What a routine may do stays with the config: `[obstacles]`, `[equipment]`, `[apprentice]`,
 `[items]`, `[research]` and `[upgrade.menu]` run in both modes when they are enabled there.
-Changing the mode stops the run cleanly first. `--dry-run` starts dry runs, `--plain` is
+Changing the mode stops the run cleanly first. Clan war and farming never go on together:
+opening the enemy page stops the bot first, and while a job of the clan war has the game no
+other mode can be started. An update waits for a single attack and never repeats it. `--dry-run` starts dry runs, `--plain` is
 `--terminal` without colours and prints the screen again only now and then.
 
 The panel writes a request (`pause`, `resume`, `stop`) for exactly this run into

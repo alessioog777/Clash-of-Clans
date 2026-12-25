@@ -26,9 +26,12 @@ log = logging.getLogger("cocbot.panel")
 
 MODE_NAMES = {
     Mode.CARE: "Village Care",
-    Mode.FARM: "Farming",
+    Mode.FARM: "Home Farm",
     Mode.WAR: "Clan War",
-    Mode.NIGHT: "Builder Base",
+    Mode.NIGHT: "Night Farm",
+    Mode.BOTH: "Home + Night Farm",
+    Mode.SINGLE: "Single Attack",
+    Mode.NIGHT_SINGLE: "Night Attack",
 }
 _BY_TITLE = {mode.title: name for mode, name in MODE_NAMES.items()}
 
@@ -47,6 +50,10 @@ _SENTENCES = {
     "Das Spiel ist von einem anderen Befehl belegt.": _FOREIGN,
     "Nachtwelt ist in der config ausgeschaltet ([night] enabled = false).": "The Builder Base "
     "is switched off in the settings.",
+    "Gewertete Kämpfe kann der Bot noch nicht, das kommt später.": "The bot cannot play ranked "
+    "battles yet. That comes later.",
+    "Der Clankrieg ist noch offen: bitte zuerst dort aufhören.": "Clan War is still on. Please "
+    "leave it first.",
     "Gut, ich warte weiter.": "OK, still waiting.",
     "Der Bot läuft gleich weiter.": "The bot carries on in a moment.",
     "Der Bot startet noch: bitte gleich noch einmal.": "The bot is still starting. Try again in "
@@ -104,6 +111,14 @@ _SENTENCES = {
     "beendet: Das Fenster des Spiels hat keine Größe, die der Bot lesen kann. Bitte das Spiel "
     "schließen und neu starten": "The game window has no size the bot can read. Close the game "
     "and open it again.",
+    "Farmen + Nachtwelt": "Home + Night Farm",
+    "fertig: Der eine Angriff ist gemacht": "The one attack is done.",
+    "beendet: Es kam kein Angriff zustande, es wurde nicht gekämpft": "No attack came about. "
+    "Nothing was fought.",
+    "beendet: Der Angriff wurde unterbrochen. Bitte kurz ins Spiel schauen": "The attack was "
+    "interrupted. Please take a look at the game.",
+    "beendet: Für heute sind in der Nachtwelt alle erlaubten Angriffe gemacht": "All attacks "
+    "allowed for today at the Builder Base are done.",
     WRONG_SHAPE: "The game picture has the wrong shape. The bot can put that right.",
     NO_MODE: "This screen has no 16:10 size, so the bot cannot use it.",
     NOT_FIXED: "The game could not be set to 16:10. Please start the bot again.",
@@ -154,8 +169,8 @@ _PATTERNS: tuple[tuple[re.Pattern[str], Callable[[re.Match[str]], str]], ...] = 
 
 
 def mode_title(german: str) -> str:
-    """ "Farmen + Nachtwelt" -> "Farming + Builder Base"."""
-    return " + ".join(_BY_TITLE.get(part, "the bot") for part in german.split(" + "))
+    """ "Farmen + Nachtwelt" -> "Home + Night Farm"."""
+    return _BY_TITLE.get(german, "the bot")
 
 
 def english(text: str) -> str:
