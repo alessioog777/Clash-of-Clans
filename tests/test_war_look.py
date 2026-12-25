@@ -1,7 +1,7 @@
 import cv2
 import numpy as np
 import pytest
-from frames import put, template, village_frame
+from frames import data, put, template, village_frame
 from war_game import (
     ENDED,
     details_frame,
@@ -241,3 +241,10 @@ def test_the_war_button():
 def test_another_frame_size_is_refused():
     with pytest.raises(VisionError, match="1200x750"):
         war_look(np.zeros((720, 1280, 3), np.uint8))
+
+
+def test_the_war_button_over_the_sea():
+    frame = village_frame()
+    assert reader.war_button(frame) is None
+    put(frame, data("war/button_sea.png"), Point(31, 439))
+    assert reader.war_button(frame) == Point(58, 461)

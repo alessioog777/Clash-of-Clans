@@ -1,3 +1,4 @@
+import cv2
 import numpy as np
 import pytest
 from frames import lost_frame
@@ -19,6 +20,21 @@ def test_every_level_and_every_lock_of_three_members(member):
     assert read == truth(member)
     assert profile.unknown == []
     assert profile.hall == profile.at_least == labels(member)["town_hall"]
+
+
+@pytest.mark.parametrize("member", MEMBERS)
+@pytest.mark.parametrize("part", [0.25, 0.5, 0.75])
+def test_a_page_that_rests_between_two_pixels(member, part):
+    """Live on 26.12.2026 a swipe ended so: no header was found and the way out was lost."""
+    frame = profile_frame(member).copy()
+    page = frame[at.VIEW_TOP : at.VIEW_BOTTOM]
+    move = np.array([[1, 0, 0], [0, 1, part]], np.float32)
+    page[:] = cv2.warpAffine(page, move, page.shape[1::-1], borderMode=cv2.BORDER_REPLICATE)
+    assert pu.scrolled(frame) in (0, 1)
+    seen = [u for u in pu.read_profile([frame]).units.values() if u.unlocked is not None]
+    read = [unit for unit in seen if unit.level is not None]
+    assert all(unit.level == truth(member)[unit.name] for unit in read)
+    assert len(read) >= sum(unit.unlocked for unit in seen) - 2 > 20
 
 
 def test_a_unit_that_was_not_seen_is_unknown_not_locked():

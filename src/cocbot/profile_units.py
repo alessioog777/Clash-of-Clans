@@ -28,7 +28,11 @@ from cocbot.vision import TEMPLATES_DIR, load_template
 
 Floats = npt.NDArray[np.float32]
 FOLDER = TEMPLATES_DIR / at.TEMPLATE_DIR
-MIN_HEADER = 0.95
+# A page swiped to rest between two pixels shows its header blurred: 0.918 live on 26.12.2026.
+# Without a profile 0.57 at most.
+MIN_HEADER = 0.8
+# Moved by 0.2 pixels the badges are still read as they are, by 0.35 not.
+CLEAR_HEADER = 0.98
 # The part of an icon that is compared: above the badge, without its rim. In grey, so that one
 # picture serves both states.
 FACE = (slice(4, 27), slice(4, 46))
@@ -45,6 +49,7 @@ BIG = 4
 INKS = (165, 190, 215)
 DIGIT_TOP, DIGIT_BOTTOM, DIGIT_HEIGHT, DIGIT_WIDTH = (18, 30), (50, 62), (26, 40), (5, 34)
 FIRST_X, MAX_GAP = 42, 11
+SHARP = 1.0, 2.0
 # The left rim of the badge can look like a 1 and begins at 4, but so does the 1 of "108". Behind
 # the rim the next digit follows after 9 and more, behind that 1 after 4.
 RIM_X, RIM_GAP = 8, 6
@@ -210,8 +215,27 @@ def _digit(patch: np.ndarray) -> int | None:
     return best if sure else None
 
 
-def read_level(icon: Frame) -> int | None:
-    """The number on the badge; None unless every digit of it is certain."""
+def sharpened(icon: Frame, much: float) -> Frame:
+    """The icon with the blur of a page between two pixels taken back, up and down only."""
+    soft = cv2.GaussianBlur(icon, (1, 3), 0.8).astype(np.float32)
+    return np.clip(icon * (1 + much) - much * soft, 0, 255).astype(np.uint8)
+
+
+def read_level(icon: Frame, blurred: bool = False) -> int | None:
+    """The number on the badge; None unless every digit of it is certain.
+
+    On a ``blurred`` page read sharpened, in two strengths that must not contradict each other.
+    Three members moved by 0.35 to 0.65 pixels, 849 badges: none wrong and 2 unread; as they are
+    66 wrong and 87 unread."""
+    if not blurred:
+        return _level(icon)
+    weak, strong = (_level(sharpened(icon, much)) for much in SHARP)
+    if weak is not None and strong is not None and weak != strong:
+        return None
+    return strong if weak is None else weak
+
+
+def _level(icon: Frame) -> int | None:
     for ink in INKS:
         digits = [_digit(patch) for patch in digit_patches(icon, ink)]
         if 1 <= len(digits) <= 3 and None not in digits and digits[0] != 0:
@@ -226,7 +250,7 @@ def _golden(icon: Frame) -> bool:
     return float(orange.mean()) > 0.22
 
 
-def read_unit(name: str, icon: Frame) -> Unit:
+def read_unit(name: str, icon: Frame, blurred: bool = False) -> Unit:
     if not _is(name, icon):
         return Unit(name)
     colour = icon.max(axis=2).astype(int) - icon.min(axis=2)
@@ -235,12 +259,17 @@ def read_unit(name: str, icon: Frame) -> Unit:
         return Unit(name, False)
     if much < COLOURED:
         return Unit(name)
-    return Unit(name, True, read_level(icon), _golden(icon))
+    return Unit(name, True, read_level(icon, blurred), _golden(icon))
 
 
 # --- the frames ---------------------------------------------------------------------------------
 def scrolled(frame: Frame) -> int | None:
     """What is added to a place on the page to get it on ``frame``; None: no profile."""
+    return _header(frame)[1]
+
+
+def _header(frame: Frame) -> tuple[float, int | None]:
+    """The score of the best header of the page, and what ``scrolled`` says."""
     if frame.shape != (at.FRAME.height, at.FRAME.width, 3) or frame.dtype != np.uint8:
         raise VisionError(f"the profile reader needs a uint8 BGR frame of {at.FRAME}")
     best = MIN_HEADER, None
@@ -251,7 +280,7 @@ def scrolled(frame: Frame) -> int | None:
         _, score, _, (_, y) = cv2.minMaxLoc(cv2.matchTemplate(strip, header, cv2.TM_CCOEFF_NORMED))
         if score >= best[0]:
             best = float(score), at.VIEW_TOP + y - place.y
-    return best[1]
+    return best
 
 
 @cache
@@ -343,7 +372,7 @@ def read_profile(frames: Sequence[Frame]) -> Profile | None:
     halls: set[int] = set()
     known = False
     for frame in frames:
-        shift = scrolled(frame)
+        score, shift = _header(frame)
         if shift is None:
             continue
         known = True
@@ -351,7 +380,7 @@ def read_profile(frames: Sequence[Frame]) -> Profile | None:
         if hall is not None:
             halls.add(hall)
         for name, icon in icons(frame, shift):
-            units[name] = _merged(units.get(name), read_unit(name, icon))
+            units[name] = _merged(units.get(name), read_unit(name, icon, score < CLEAR_HEADER))
     if not known:
         return None
     least = proven_hall(units)
