@@ -25,9 +25,12 @@ nothing would search on and on). An attack that was given up
 before anything was deployed and that found its way home (``aborted``, not committed, home:
 the zoom-out could not be proven, say) waits ``FREE_ABORT_WAITS_S`` (10 min after the
 first, 30 min after the second) before the next one; ``MAX_FREE_ABORTS`` of them in a row
-stop farming. A ``done`` or ``skipped`` attack starts that count again. Any other outcome
-than ``done``, ``skipped`` or ``no_target`` stops farming for the rest of the run. After an
-attack a fresh frame must show the village; otherwise farming stops too and the
+stop farming. When the game ignored every tap on the attack button, the window is woken
+first (``WindowGame.wake_up``, which limits itself): that attack never began and does not
+count, and the next one waits only ``WAKE_WAIT_S``. A ``done`` or ``skipped`` attack starts
+the count of the given-up ones again. Any other outcome than ``done``,
+``skipped`` or ``no_target`` stops farming for the rest of the run. After an attack a fresh
+frame must show the village; otherwise farming stops too and the
 supervisor deals with the screen on its next tick as with any other. An attack that a
 locked Windows session interrupts (``SessionLocked``) counts as started but does not stop
 farming: the supervisor waits for the unlock and looks at the screen afresh.
@@ -50,6 +53,7 @@ from cocbot.config import Config
 from cocbot.device import Device
 from cocbot.errors import BotError, SessionLocked
 from cocbot.farm_config import STORAGE_NAMES, FarmConfig
+from cocbot.scout_tap import no_effect
 from cocbot.state import Resources, Screen
 from cocbot.supervisor import Handler, TickContext, format_event
 from cocbot.vision import ScreenClassifier
@@ -68,6 +72,9 @@ CONNECTION_WAIT_S = 120.0
 # given up for free (nothing deployed, home again); the third such attack stops farming.
 FREE_ABORT_WAITS_S = (600.0, 1800.0)
 MAX_FREE_ABORTS = len(FREE_ABORT_WAITS_S) + 1
+# From the start of an attack whose taps were ignored to the next one, after the window was
+# woken: the two taps took 14 s on 25.12., waking takes about 4 s.
+WAKE_WAIT_S = 30.0
 
 # Makes one attack on a device: ``cocbot run`` builds an ``attack.Attack`` for it.
 AttackStarter = Callable[[Device], AttackResult]
@@ -226,6 +233,12 @@ class Farm:
                 reason=result.reason or "-",
             )
         )
+        if _ignored(result) and self._wake(ctx):
+            self.started.pop()
+            self.results.pop()
+            self.resume_at = ctx.now + WAKE_WAIT_S
+            log.warning(format_event("farm_window_woken", wait_s=WAKE_WAIT_S))
+            return  # the next tick looks at the screen
         if result.status is AttackStatus.NO_TARGET:
             self.no_targets += 1
             if self.no_targets >= MAX_NO_TARGETS:
@@ -262,6 +275,12 @@ class Farm:
             self._stop(f"attack status {result.status.value}: {result.reason or '-'}")
             return
         self._verify_home(ctx)
+
+    @staticmethod
+    def _wake(ctx: TickContext) -> bool:
+        """Only the game of the window backend can be woken."""
+        wake_up = getattr(ctx.game, "wake_up", None)
+        return wake_up is not None and wake_up()
 
     @staticmethod
     def _forget_storages(ctx: TickContext) -> None:
@@ -306,6 +325,11 @@ def _no_battle(result: AttackResult) -> bool:
         and not result.committed
         and not result.report.deployed
     )
+
+
+def _ignored(result: AttackResult) -> bool:
+    """Whether the village stayed on screen although the attack button was tapped."""
+    return _free_abort(result) and result.reason == no_effect("attack")
 
 
 def _free_abort(result: AttackResult) -> bool:

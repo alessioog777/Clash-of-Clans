@@ -66,6 +66,13 @@ class Parking:
         log.info(format_event("window_parked"))
         return True
 
+    def again(self, hwnd: int) -> None:
+        """A parked window that was minimized and opened may be on the desktop: back out."""
+        desktop, now = self._api.desktop(), self._api.rect(hwnd)
+        if hwnd == self._hwnd and _overlap(now, desktop):
+            corner = Point(desktop.x - now.w - GAP, max(now.y, desktop.y))
+            self._api.move(hwnd, corner, behind=True)
+
     def look(self, hwnd: int) -> None:
         """Before every use of the window: does the user want to see it again? Also finds
         a window that a bot which was killed has left out there."""

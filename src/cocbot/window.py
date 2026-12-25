@@ -150,6 +150,13 @@ class GameWindow:
                 self._sleep(RESTORED_SETTLE_S)
         return self._is_normal(hwnd)
 
+    def after_wake(self, hwnd: int) -> bool:
+        """The window was minimized and opened by ``Waker``: put it where it was before.
+        Returns whether it is in its normal state."""
+        if self._parking is not None:
+            self._parking.again(hwnd)
+        return self.restore(hwnd)
+
     def prepare(self) -> int:
         """Return the handle of the game window after putting it into the reference geometry."""
         api = self._api

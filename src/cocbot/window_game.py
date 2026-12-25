@@ -43,6 +43,8 @@ STOP_POLL_S = 0.5
 APPEAR_POLL_S = 0.25
 # A picture of the wrong shape right after a start: the game may still be setting it up.
 SHAPE_WAIT_S = 10.0
+# Waking takes the focus for a moment: at most once in this time, or once per start.
+WAKE_GAP_S = 600.0
 _PACKAGE_RE = re.compile(r"[A-Za-z0-9_.]+")
 
 
@@ -61,6 +63,7 @@ class WindowGame:
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
         shape: tuple[ScreenFormat, Waker] | None = None,
+        waker: Waker | None = None,
     ) -> None:
         if not isinstance(game_cfg.package, str) or not _PACKAGE_RE.fullmatch(game_cfg.package):
             raise ValueError(f"invalid package name: {game_cfg.package!r}")
@@ -78,6 +81,9 @@ class WindowGame:
         self._clock = clock
         # None: the user has not allowed to change the screen.
         self._shape = shape
+        self._waker = shape[1] if waker is None and shape is not None else waker
+        # When ``wake_up`` last did something since the game was started.
+        self._woken_at: float | None = None
         # The game was closed here and not started again yet.
         self._closed = False
         self.package = game_cfg.package
@@ -144,6 +150,28 @@ class WindowGame:
         self._run_launcher()
         self._wait_usable(self._clock() + self._cfg.launch_timeout_s)
         self._closed = False
+
+    def wake_up(self) -> bool:
+        """The game shows pictures but ignores taps, as it sometimes does after a plain start
+        (25.12.: a new start, then no tap arrived until the window was woken by hand). Not
+        done after every start: most need none, and it takes the focus from the user for
+        about a second. Returns whether the window was woken, so that a new try is worth it."""
+        waker, now = self._waker, self._clock()
+        if waker is None or self._window.api.lock_state().locked:
+            return False
+        if self._woken_at is not None and now - self._woken_at < WAKE_GAP_S:
+            log.info(format_event("window_not_woken", why="it was woken a short time ago"))
+            return False
+        try:
+            hwnd = self._window.find()
+            if hwnd is None:
+                return False
+            self._woken_at = now
+            waker.wake(hwnd, waker.former(), after_s=0.0)
+            return self._window.after_wake(hwnd)
+        except BotError as exc:
+            log.warning(format_event("window_wake_failed", error=error_text(exc)))
+            return False
 
     def _plan(self, hwnd: int | None) -> Plan:
         """What has to be right before the game is closed. Changes nothing."""
@@ -226,6 +254,7 @@ class WindowGame:
             log.info(format_event("window_not_woken", why="the screen was not changed"))
 
     def _run_launcher(self) -> None:
+        self._woken_at = None
         argv = [str(self._launcher_path), LAUNCH_URI.format(package=self.package)]
         result = self._runner(argv, self._command_timeout_s)
         if result.returncode != 0:
@@ -407,13 +436,14 @@ def build_window_session(
     else:
         window = GameWindow(api, config.window, sleep=sleep)
     shape = None
-    if fix_screen:
+    waker = Waker(Win32Place(), sleep) if api is None or fix_screen else None
+    if waker is not None and fix_screen:
         start_s = config.game.stop_timeout_s + config.game.launch_timeout_s
         start_s += config.timeouts.command_s
         screens = ScreenFormat(
             Win32Screens(), window.size, user_folder(), config.root, start_s, sleep=sleep
         )
-        shape = screens, Waker(Win32Place(), sleep)
+        shape = screens, waker
     game = WindowGame(
         window,
         config.game,
@@ -424,6 +454,7 @@ def build_window_session(
         sleep=sleep,
         clock=clock,
         shape=shape,
+        waker=waker,
     )
     return WindowSession(
         window,

@@ -131,6 +131,21 @@ def test_a_window_that_is_opened_as_the_bot_ends_stays_open():
     assert not api.minimized and api.at == HOME
 
 
+def test_a_parked_window_that_was_woken_goes_back_out():
+    api = FakePlace()
+    parking = Parking(api)
+    parking.park(GAME)
+    away = api.at
+    api.at = Region(0, away.y, away.w, away.h)  # Windows opens it on the desktop
+    parking.again(GAME)
+    assert api.at == away and api.behind
+    api.active = GAME
+    parking.look(GAME)
+    assert api.at == HOME  # the place of the user is still known
+    parking.again(GAME)
+    assert api.at == HOME
+
+
 def test_a_minimized_window_does_not_open_beside_the_desktop():
     api = FakePlace()
     parking = Parking(api)
