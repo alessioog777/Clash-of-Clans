@@ -37,6 +37,7 @@ from cocbot.panel_view import AnsiPainter, Line, PlainPainter, render
 from cocbot.panel_war import Act
 from cocbot.proc import Runner
 from cocbot.updates import EXIT_UPDATE, Updater, make_updater, take_resume
+from cocbot.window_game import minimize_lost_window
 
 log = logging.getLogger("cocbot.panel")
 
@@ -388,6 +389,7 @@ def cmd_panel(args: argparse.Namespace, config: Config, runner: Runner) -> int:
     runs = Runs(
         directory, config.root, runner, config_path=args.config, dry_run=args.dry_run,
         army=_army_enabled(config),
+        tidy=lambda: minimize_lost_window(config) if config.bot.backend == "window" else None,
     )  # fmt: skip
     midnight = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
     state = read_state(directory)

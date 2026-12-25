@@ -120,6 +120,9 @@ _ERRORS = {
     "WatchdogGaveUp": "aufgegeben: das Spiel kam nicht wieder in Gang, bitte nachsehen",
     "SessionLocked": "beendet, weil Windows gesperrt war",
     "WindowMinimized": "beendet, weil das Spielfenster minimiert war",
+    "WrongResolutionError": "beendet: Das Bild des Spiels hat ein Format, das der Bot noch nicht "
+    "kennt. Er braucht einen Bildschirm im Format 16:10, zum Beispiel 1920x1200 oder 1680x1050. "
+    "Danach das Spiel neu starten",
 }
 
 
@@ -168,6 +171,7 @@ class Runs:
         spawn: Callable[[list[str], Path, Path], Child] = start_detached,
         held: Callable[[Path], bool] = is_held,
         end: Callable[[int, int], None] = os.kill,
+        tidy: Callable[[], None] = lambda: None,
         alive: Callable[[int], bool] = is_alive,
         clock: Callable[[], float] = time.time,
     ) -> None:
@@ -180,6 +184,7 @@ class Runs:
         self._spawn = spawn
         self._held = held
         self._end = end
+        self._tidy = tidy  # after a hard stop: what the run could not put back itself
         self._alive = alive
         self._clock = clock
         self._child: Child | None = None
@@ -314,6 +319,10 @@ class Runs:
             log.warning(format_event("panel_hard_stop_failed", pid=pid, error=error_text(exc)))
             return False
         log.warning(format_event("panel_hard_stop", pid=pid))
+        try:
+            self._tidy()
+        except BotError as exc:
+            log.warning(format_event("panel_tidy_failed", error=error_text(exc)))
         return True
 
     def _is_run(self, pid: int) -> bool:

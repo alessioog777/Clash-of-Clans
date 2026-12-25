@@ -29,6 +29,7 @@ from cocbot.unknown_dump import unknown_dump_for
 from cocbot.upgrade_menu_close import StrayCloser
 from cocbot.upgrade_run import make_upgrader
 from cocbot.vision import TEMPLATES_DIR, ScreenClassifier, load_screens
+from cocbot.win32 import go_first
 
 log = logging.getLogger("cocbot.cli")
 
@@ -49,6 +50,8 @@ def cmd_run(
 ) -> int:
     if args.max_ticks is not None and args.max_ticks < 1:
         raise InputError(f"--max-ticks must be at least 1, got {args.max_ticks}")
+    if not args.dry_run:
+        go_first()
     classifier = build_classifier(config)
     control = make_control(config.logging.dir, args)
     if not config.bot.detect_account or args.dry_run:
