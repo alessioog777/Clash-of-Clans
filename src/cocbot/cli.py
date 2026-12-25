@@ -58,6 +58,7 @@ from cocbot.upgrade_cli import cmd_upgrade
 from cocbot.village import VillageLayout, format_resources, load_village_layout, read_resources
 from cocbot.vision import TEMPLATES_DIR
 from cocbot.war_cli import add_war_parser, cmd_war
+from cocbot.war_plan_cli import add_war_plan_parser, cmd_war_plan
 from cocbot.win32 import WindowApi
 from cocbot.win32_place import Win32Screens
 from cocbot.window_game import build_window_session
@@ -154,6 +155,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_rewards_parsers(commands)
     add_night_parsers(commands)
     add_war_parser(commands)
+    add_war_plan_parser(commands)
     return parser
 
 
@@ -360,6 +362,7 @@ def _dispatch(
         "rewards": cmd_rewards,
         "night": cmd_night,
         "war": cmd_war,
+        "war-plan": cmd_war_plan,
     }
     if command in routines:
         classifier = _build_classifier(config)

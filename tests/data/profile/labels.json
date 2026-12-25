@@ -1,0 +1,23 @@
+[
+  {"member": "m01", "town_hall": 19,
+   "troops": [14, 15, 14, 10, 14, 13, 15, 12, 13, 13, 13, 11, 10, 8, 6, 5, 5, 3, 1, 15, 14, 13, 14, 9, 7, 10, 9, 3, 4, 5, 4, 2, 3, 1, 1, 1, 3, null, null, null, null, null, null, null],
+   "spells": [14, 13, 7, 5, 8, 8, 4, 6, 5, 5, 1, 12, 8, 7, 8, 8, 5, 6, 3],
+   "sieges": [6, 6, 6, 6, 6, 5, 6, 4, 4],
+   "heroes": [110, 108, 97, 85, 56, 25],
+   "pets": [15, 15, 15, 15, 15, 15, 15, 10, 10, 15, 10, 10],
+   "guardians": [5, 8, 5]},
+  {"member": "m08", "town_hall": 18,
+   "troops": [10, 10, 10, 8, 9, 12, 10, 9, 12, 10, 6, 10, 9, 7, 5, 3, 3, 3, 1, 3, 10, 7, 7, 4, 2, 6, 4, 1, 1, 1, null, null, 1, 1, 1, 1, 1, 1, null, null, null, null, null, null],
+   "spells": [11, 8, 6, 4, 7, 3, 4, 1, 4, 3, null, 1, 5, 3, 1, 1, 1, 1, 1],
+   "sieges": [5, 5, 5, 3, 3, 1, 1, 1, 2],
+   "heroes": [86, 91, 47, 64, 50, 20],
+   "pets": [3, 15, 15, 12, 1, 1, 2, 10, 10, 3, 3, null],
+   "guardians": [1, 1, 1]},
+  {"member": "m15", "town_hall": 13,
+   "troops": [9, 9, 8, 7, 7, 7, 9, 6, 7, 9, 7, 5, 4, 2, 1, null, null, null, null, 9, 7, 7, 10, 5, 2, 2, 2, 3, 1, null, null, null, 1, 1, 1, 1, null, null, null, null, null, null, null, null],
+   "spells": [9, 7, 5, 3, 6, 6, 3, null, null, null, null, 3, 4, 3, 4, 3, 1, null, null],
+   "sieges": [1, 1, 4, null, null, null, null, null, null],
+   "heroes": [51, 51, 24, 30, 13, null],
+   "pets": [null, null, null, null, null, null, null, null, null, null, null, null],
+   "guardians": [null, null, null]}
+]
