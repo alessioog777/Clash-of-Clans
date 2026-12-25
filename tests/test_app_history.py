@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from cocbot import __version__
+from cocbot.account import Account, load_account
 from cocbot.app_about import About
 from cocbot.app_history import KEEP_DAYS, MAX_NOTES, AppStatus
 from cocbot.app_stats import stats
@@ -201,3 +202,9 @@ def test_about_says_what_is_known(tmp_path, config):
     assert about()["state"] == "refused" and "1.2.4" in about()["text"]
     updater.found = "1.2.5"
     assert about()["state"] == "found" and "1.2.5" in about()["text"]
+
+
+def test_a_broken_account_file_is_an_unknown_account(tmp_path):
+    for text in ("", "null", "[" * 100_000, '{"town_hall": -1}', '{"town_hall": "19"}'):
+        (tmp_path / "account.json").write_text(text, encoding="utf-8")
+        assert load_account(tmp_path) == Account()
