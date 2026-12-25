@@ -94,6 +94,9 @@ class MenuResult:
     # (live 22.12.): backed off like one at home, no stop for the run, the village is not
     # checked after it (the supervisor deals with it).
     overlay: bool = False
+    # The run refused dialogs and bought no building or hero since: a call that finds
+    # nothing to buy then does not start the count of the aborts again.
+    dialogs_failing: bool = False
 
     @property
     def wall_inputs(self) -> int:

@@ -25,7 +25,7 @@ import numpy as np
 from cocbot import scaled
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Point, Region, Size
-from cocbot.glyphs import read_green_number
+from cocbot.glyphs import read_green_number, read_white_number
 from cocbot.upgrade_bar import BEIGE, hammer_peaks
 from cocbot.upgrade_layout import (
     BANNER_BAND,
@@ -33,6 +33,7 @@ from cocbot.upgrade_layout import (
     CONFIRM_AREA,
     DIALOG_FORBIDDEN,
     DIALOG_GEM_AREA,
+    FULL_PRICE_STRIP,
     HALL_HINT_BOX,
     PRICE_STRIP,
     SUPPORTED_RESOURCES,
@@ -464,7 +465,7 @@ def dialog_verdict(
         return DialogVerdict(False, "gem")
     if not single_confirm(frame):
         return DialogVerdict(False, "blue_confirm")
-    price = read_green_number(frame, PRICE_STRIP)
+    price = read_green_number(frame, PRICE_STRIP) or read_white_number(frame, FULL_PRICE_STRIP)
     if price is None or price <= 0:
         return DialogVerdict(False, "price_unreadable")
     if price > cost_cap:

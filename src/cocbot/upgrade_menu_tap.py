@@ -48,6 +48,7 @@ from cocbot.geometry import Frame, Point, Region
 from cocbot.handlers import TapLimiter
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
+from cocbot.upgrade_dialog_refused import refused_x
 from cocbot.upgrade_layout import CONFIRM_POINT, DIALOG_FORBIDDEN, DIALOG_X_POINT, FORBIDDEN, FRAME
 from cocbot.upgrade_menu_kinds import (
     KINDS,
@@ -81,13 +82,14 @@ from cocbot.upgrade_menu_points import (
     OPEN_POINT,
     PANEL_FORBIDDEN,
     PLACE_SAME_PX,
+    REFUSED_FORBIDDEN,
     RING_USE_FORBIDDEN,
     ROW_DIALOG_FORBIDDEN,
     SWIPE_MS,
     TH_BLOCKED_FORBIDDEN,
     TH_BLOCKED_X_POINT,
 )
-from cocbot.upgrade_menu_screens import builder_face, find_placement, menu_x, not_now, th_blocked_x
+from cocbot.upgrade_menu_screens import builder_face, menu_x, not_now, placement_x, th_blocked_x
 from cocbot.upgrade_menu_swipe import SWIPES, free_path, span_problem, swipe_problem, untouchable
 from cocbot.upgrade_menu_vision import MenuPage, MenuRow, is_builder_menu, read_page
 from cocbot.upgrade_tap import KEY_INTERVAL_S, OVERLAYS, TOO_SOON, Outcome, TapRecord
@@ -113,6 +115,8 @@ def _inside(point: Point, region: Region) -> bool:
 def _forbidden_areas(rule: KindRule, kind: str) -> dict[str, Region]:
     if kind == "ring_use":
         return dict(RING_USE_FORBIDDEN)
+    if kind == "refused_x":
+        return dict(REFUSED_FORBIDDEN)
     if kind in ROW_DIALOG_FORBIDDEN:
         return dict(ROW_DIALOG_FORBIDDEN[kind])
     if rule.screen is Screen.BUILDER_MENU:
@@ -433,6 +437,10 @@ class MenuTapper:
             "dialog_x", Screen.UPGRADE_DIALOG, lambda _: DIALOG_X_POINT, DIALOG_X_POINT
         )
 
+    def close_refused(self) -> Outcome:
+        """Tap the red X of a "Supercharge" or "(Locked)" window, never its buttons."""
+        return self._located("refused_x", Screen.UNKNOWN, refused_x, DIALOG_X_POINT)
+
     def wall_bar(self, locate: Callable[[Frame], Point | None], target: str) -> Outcome:
         """Tap the beige "Upgrade" of the wall selected from the menu where ``locate``
         finds it (None: the bar fails a check) on frames A and B at the same place."""
@@ -482,13 +490,8 @@ class MenuTapper:
 
     def cancel_placement(self) -> Outcome:
         """Tap the red X of a building being placed (nothing is paid)."""
-        return self._located("place_cancel", Screen.PLACEMENT, _placement_cancel, None)
+        return self._located("place_cancel", Screen.PLACEMENT, placement_x, None)
 
 
 def _moved(point: Point, before: Point) -> bool:
     return abs(point.x - before.x) > PLACE_SAME_PX or abs(point.y - before.y) > PLACE_SAME_PX
-
-
-def _placement_cancel(frame: Frame) -> Point | None:
-    placement = find_placement(frame)
-    return None if placement is None else placement.cancel

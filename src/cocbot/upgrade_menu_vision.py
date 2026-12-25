@@ -231,13 +231,32 @@ def resource_at(frame: Frame, probe: Region) -> Resource:
     return hits[0] if len(hits) == 1 else Resource.UNKNOWN
 
 
+# A red price (``_red_to_white``): red over green from the body to the letter's core.
+RED_LEAD, RED_MIN = (60, 115), 140
+
+
 @cache
 def _digits() -> dict[str, np.ndarray]:
     return load_digit_templates(TEMPLATES_DIR / "digits")
 
 
 def _price(frame: Frame, region: Region) -> int | None:
-    return read_number(np.ascontiguousarray(region.crop(frame)), _digits())
+    """The price in ``region``: white, or red while the storage does not hold it."""
+    strip = np.ascontiguousarray(region.crop(frame))
+    price = read_number(strip, _digits())
+    return price if price is not None else read_number(_red_to_white(strip), _digits())
+
+
+def _red_to_white(strip: Frame) -> Frame:
+    """The red letters of ``strip`` in white on black, everything else black: their red leads
+    the green by 125 (25.12.), that of the row's brown body by about 35. A row whose price is
+    too high is idle all the same; unread, a hero counted as busy and held back the others,
+    and the list was not read again when the storage had filled."""
+    pixels = strip.astype(np.float32)
+    lead = pixels[:, :, 2] - pixels[:, :, 1]
+    soft = np.clip((lead - RED_LEAD[0]) / (RED_LEAD[1] - RED_LEAD[0]), 0, 1)
+    soft = np.where(pixels[:, :, 2] >= RED_MIN, soft * 255, 0).astype(np.uint8)
+    return np.dstack([soft, soft, soft])
 
 
 @cache

@@ -232,7 +232,11 @@ class MenuScheduler:
             self.verified.append(ctx.now)
         self._retry_at, self._reopen = None, {}
         if result.status in GOES_ON:
-            self.free_aborts, self.resume_at = 0, None
+            self.resume_at = None
+            # Nothing left to buy because the rows were given up is no sign that dialogs
+            # work: the aborts before it still count, and the next one may stop the menu.
+            if result.status is UpgradeStatus.DONE or not result.dialogs_failing:
+                self.free_aborts = 0
         if result.status is UpgradeStatus.DRY_RUN:
             self.stopped = "dry run"
             log.info(format_event("menu_dry_run_done") + " - no more menu calls in this run")
