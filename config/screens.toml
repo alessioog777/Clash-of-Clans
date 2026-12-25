@@ -323,6 +323,18 @@ anchor = [
   { name = "not_now", template = "dialog/not_now_en.png", region = [411, 485, 130, 38], threshold = 0.9, max_diff = 12 },
 ]
 
+# "Welcome Back Chief! While you were away..." (live 25.12.): the village was attacked while
+# the game was closed. Its one button "Okay" leads to the village. Without this screen the
+# bot stood there for five minutes and then restarted the game.
+[[screen]]
+id = "welcome_back"
+priority = 20
+tap_anchor = "okay"
+anchor = [
+  { name = "title", template = "dialog/welcome_title_en.png", region = [386, 76, 430, 44], threshold = 0.9, max_diff = 12 },
+  { name = "okay", template = "dialog/welcome_okay_en.png", region = [580, 597, 70, 39], threshold = 0.9, max_diff = 12 },
+]
+
 # "Star Bonus received!": a window over the village after the battle that won the
 # fifth star of the day (captures/en/star, captures/unknown 20261219-021651). Its title,
 # the label of its one button and the flat green of that button right of the label: the

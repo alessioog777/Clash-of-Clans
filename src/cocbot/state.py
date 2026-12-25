@@ -31,6 +31,8 @@ class Screen(StrEnum):
     BATTLE_RESULT = "battle_result"
     # The game asks to turn on notifications, over the dimmed village.
     NOTIFICATION_POPUP = "notification_popup"
+    # "Welcome Back Chief!": who attacked while the game was closed; one button, "Okay".
+    WELCOME_BACK = "welcome_back"
     # "Star bonus earned": a window over the dimmed village with one green button that
     # claims it (free; it leads to the chest).
     STAR_BONUS = "star_bonus"

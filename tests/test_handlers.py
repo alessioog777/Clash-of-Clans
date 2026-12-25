@@ -205,6 +205,13 @@ def test_the_question_for_notifications_is_declined(rig, supervisor_logs):
     assert "screen=notification_popup x=47" in tap.getMessage() and len(taps(r.device)) == 1
 
 
+def test_the_news_of_an_attack_are_closed_with_okay(rig, supervisor_logs):
+    r = rig([frames.welcome_frame()])
+    r.ticks(1)
+    (tap,) = events(supervisor_logs, "dialog_tap")
+    assert "screen=welcome_back x=61" in tap.getMessage() and len(taps(r.device)) == 1
+
+
 def test_a_lost_connection_is_tried_again(rig, supervisor_logs):
     r = rig([frames.lost_frame()])
     r.ticks(1)
