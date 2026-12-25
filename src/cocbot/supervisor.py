@@ -28,6 +28,7 @@ from cocbot.game import GameApp
 from cocbot.geometry import Frame
 from cocbot.screen_groups import TRANSIENT_SCREENS as _TRANSIENT_SCREENS
 from cocbot.screen_groups import UNATTENDED_SCREENS as _UNATTENDED_SCREENS
+from cocbot.screen_wait import ScreenWait, require_way_back, start_unlocked
 from cocbot.session_lock import LockState
 from cocbot.state import GameState, Screen
 from cocbot.unknown_dump import UnknownDump
@@ -152,6 +153,7 @@ class Supervisor:
         self._attempted_game_restarts = 0
         self._attempted_emulator_restarts = 0
         self.minimized = MinimizedPause()
+        self.screen_wait = ScreenWait()
 
     def startup(self) -> None:
         """Start the emulator, connect and bring the game to the foreground.
@@ -159,7 +161,7 @@ class Supervisor:
         Errors propagate unchanged: nothing is escalated during start-up.
         """
         package = self._config.game.package
-        self._session.start()
+        start_unlocked(self._session.start, self._lock_state, self._sleep, self._config)
         self._connect()
         assert self._game is not None
         log.info(
@@ -282,6 +284,8 @@ class Supervisor:
         if decision.action is not Action.NONE:
             self._recover(decision)
         elif frame is not None and classification is not None:
+            if not symptoms:
+                self.screen_wait.calm(now)
             if self.dialog_restart.due(self.state, now):
                 self._restart_for_dialog(now)
             elif self._control is None or not self._control.holds(classification.screen):
@@ -337,6 +341,7 @@ class Supervisor:
         """Nothing seen before a pause counts: frame, screen and its age, symptoms."""
         self._last_digest = self._last_screen = self.state.screen_since = None
         self.watchdog.settle(now)
+        self.screen_wait.afresh(now)
 
     def _enter_lock(self, now: float, detail: str) -> None:
         if self.locked_since is None:
@@ -353,6 +358,7 @@ class Supervisor:
         self._game.restart()
 
     def _restart_emulator(self) -> None:
+        require_way_back(self._session)  # before the device is dropped: the game may stay open
         self._drop_device()
         self._session.stop()
         self._session.start()
@@ -372,7 +378,10 @@ class Supervisor:
         except BotError as exc:
             if is_fatal(exc):
                 raise
-            log.warning(format_event("game_restart_failed", error=_error_text(exc)))
+            if self.screen_wait.enter(self._clock(), exc):
+                self.dialog_restart.take_back()
+            else:
+                log.warning(format_event("game_restart_failed", error=_error_text(exc)))
         else:
             self.state.total_game_restarts += 1
             self.state.last_recovery_at = self._clock()
@@ -382,6 +391,9 @@ class Supervisor:
     def _recover(self, decision: Decision) -> None:
         """Carry out ``decision``; a failed step escalates at once to the next one."""
         limits = self._config.watchdog
+        if self.screen_wait.holds(self._clock()):
+            self.watchdog.take_back(self._clock())
+            return
         while True:
             assert decision.symptom is not None
             symptom = decision.symptom
@@ -431,6 +443,9 @@ class Supervisor:
                     return
                 if is_fatal(exc):
                     raise
+                if self.screen_wait.enter(self._clock(), exc):
+                    self.watchdog.take_back(self._clock())
+                    return
                 log.warning(
                     format_event(
                         "recovery_failed", action=decision.action.value, error=_error_text(exc)
@@ -446,6 +461,7 @@ class Supervisor:
                 decision = self.watchdog.escalate(symptom, self._clock(), decision.duration_s)
                 continue
             finished = self._clock()
+            self.screen_wait.leave()
             if decision.action is Action.RESTART_GAME:
                 self.state.total_game_restarts += 1
             else:

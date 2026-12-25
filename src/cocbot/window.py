@@ -24,6 +24,7 @@ from cocbot.errors import (
     WindowNotFound,
     WindowResizing,
     WrongResolutionError,
+    WrongShapeError,
 )
 from cocbot.events import error_text, format_event
 from cocbot.geometry import Frame, Point, Size, require_point
@@ -201,15 +202,16 @@ class GameWindow:
             return Fit(self.size, client, surface)  # a small screen has no larger step
         reached = self._resize(hwnd, self.size)
         surface = self._surface(hwnd)
+        picture = self._api.surface_size(hwnd)
+        if picture is not None and picture.width > 0 and not same_shape(picture, self.size):
+            raise WrongShapeError(
+                self.size,
+                picture,
+                f"game surface inside the window; the game was started on a {shape_name(picture)} "
+                f"screen, the bot needs {shape_name(self.size)}: cocbot start --fix-screen",
+            )
         if reached and surface == self.size:
             return Fit(self.size, self.size, surface)
-        if reached and not same_shape(surface, self.size):
-            raise WrongResolutionError(
-                self.size,
-                surface,
-                f"game surface inside the window; the game was started on a {shape_name(surface)} "
-                f"screen, the bot needs {shape_name(self.size)}",
-            )
         for client in clients_to_try(self.size):
             if not self._resize(hwnd, client):
                 continue  # larger than the screen allows

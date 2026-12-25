@@ -24,7 +24,10 @@ VERSION = 1
 # The switches of ``cocbot run`` that make up the kind of a run.
 # How the reason of an ended war job begins; its ``WarStatus`` follows.
 WAR_REASON = "war:"
-RUN_SWITCHES = ("--attack", "--upgrade", "--items", "--army", "--research", "--night")
+FIX_SCREEN = "--fix-screen"
+RUN_SWITCHES = (
+    "--attack", "--upgrade", "--items", "--army", "--research", "--night", FIX_SCREEN,
+)  # fmt: skip
 _MAX_BYTES = 8192
 _ID_RE = re.compile(r"[0-9a-f]{32}")
 # Windows refuses to replace a file in the moment another process reads it.

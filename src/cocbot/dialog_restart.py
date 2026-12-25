@@ -51,6 +51,10 @@ class DialogRestart:
             and now - first >= self._cfg.dialog_restart_s
         )
 
+    def take_back(self) -> None:
+        """The last restart was not carried out."""
+        self._restarts.pop()
+
     def begin(self, state: GameState, now: float, *, dry_run: bool = False) -> bool:
         """Log the restart that is due; return whether it is to be carried out.
 

@@ -98,6 +98,11 @@ class WrongResolutionError(EmulatorError):
         super().__init__(message)
 
 
+class WrongShapeError(WrongResolutionError):
+    """The game was started on a screen of another shape: it has to be started anew
+    (``window_format``)."""
+
+
 class AdbError(BotError):
     """A problem reported by adb."""
 
@@ -152,6 +157,29 @@ class WindowMinimized(WindowError):
     """
 
     transient = True
+
+
+class ScreenBusyError(WindowError):
+    """The size of the screen belongs to another program at this moment, so it must not be
+    changed: the start of the game has to wait."""
+
+    transient = True
+
+
+class ScreenFixError(WindowError):
+    """The game could not be brought into the shape the bot reads. Another try does not help."""
+
+
+class ScreenChangesError(ScreenFixError):
+    """The screen was changed so often lately that something else must be wrong."""
+
+
+class NoScreenModeError(ScreenFixError):
+    """No screen the game may use has a mode of that shape."""
+
+
+class ScreenNotRestoredError(ScreenFixError):
+    """The screen still has the size it was given for the start of the game."""
 
 
 class ScreenshotError(BotError):
