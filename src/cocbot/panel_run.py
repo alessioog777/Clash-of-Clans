@@ -18,6 +18,7 @@ from pathlib import Path
 
 from cocbot import control_files as files
 from cocbot.control_files import (
+    FIX_SCREEN,
     RUN_SWITCHES,
     WAR_REASON,
     ControlAction,
@@ -39,6 +40,36 @@ HARD_STOP_S = 900.0
 # The lock without a run's state for so long: it is another command, or an older bot.
 FOREIGN_AFTER_S = 5.0
 _QUERY_S = 20.0
+
+
+# How runs end that the window has a banner for (``app_text``).
+WRONG_SHAPE = (
+    "beendet: Das Bild des Spiels hat nicht das Format 16:10, das der Bot braucht. [F] richtet "
+    "das: Das Spiel startet neu und der Bildschirm flackert etwa 20 Sekunden lang, auch wenn der "
+    "Bot das Spiel später neu starten muss"
+)
+NO_MODE = (
+    "beendet: Dieser Bildschirm kennt keine Größe im Format 16:10, wie 1920x1200 oder 1680x1050. "
+    "Der Bot braucht einen anderen Bildschirm, im Querformat"
+)
+NOT_FIXED = (
+    "beendet: Das Bild des Spiels liess sich nicht auf das Format 16:10 bringen. Bitte den Bot "
+    "noch einmal starten"
+)
+TOO_OFTEN = (
+    "beendet: Das Spiel musste zu oft neu gestartet werden, dabei hat jedes Mal der Bildschirm "
+    "geflackert. Bitte ins Spiel schauen und den Bot dann neu starten"
+)
+SCREEN_BUSY = (
+    "beendet: Der Bildschirm liess sich nicht umstellen, meist wegen eines Programms im Vollbild. "
+    "Bitte dieses Programm schließen, oder die Größe in den Anzeigeeinstellungen von Windows noch "
+    "einmal wählen. Dann den Bot neu starten"
+)
+NOT_BACK = (
+    "beendet: Die Größe des Bildschirms liess sich nicht zurückstellen. Bitte in den "
+    "Anzeigeeinstellungen von Windows selbst wählen"
+)
+SHAPE_READY = "fertig: Das Spiel hat jetzt das richtige Format"
 
 
 class Mode(Enum):
@@ -114,15 +145,25 @@ class RunView:
     def overdue(self) -> bool:
         return self.waiting is ControlAction.STOP and self.waiting_s >= HARD_STOP_S
 
+    @property
+    def wrong_shape(self) -> bool:
+        """``Runs.fix_screen`` is what helps now."""
+        return self.status is RunStatus.STOPPED and self.ended == WRONG_SHAPE
+
 
 # Errors a user meets now and then, by the name of their class.
 _ERRORS = {
     "WatchdogGaveUp": "aufgegeben: das Spiel kam nicht wieder in Gang, bitte nachsehen",
     "SessionLocked": "beendet, weil Windows gesperrt war",
     "WindowMinimized": "beendet, weil das Spielfenster minimiert war",
-    "WrongResolutionError": "beendet: Das Bild des Spiels hat ein Format, das der Bot noch nicht "
-    "kennt. Er braucht einen Bildschirm im Format 16:10, zum Beispiel 1920x1200 oder 1680x1050. "
-    "Danach das Spiel neu starten",
+    "WrongResolutionError": "beendet: Das Fenster des Spiels hat keine Größe, die der Bot lesen "
+    "kann. Bitte das Spiel schließen und neu starten",
+    "WrongShapeError": WRONG_SHAPE,
+    "NoScreenModeError": NO_MODE,
+    "ScreenFixError": NOT_FIXED,
+    "ScreenChangesError": TOO_OFTEN,
+    "ScreenBusyError": SCREEN_BUSY,
+    "ScreenNotRestoredError": NOT_BACK,
 }
 
 
@@ -188,7 +229,10 @@ class Runs:
         self._alive = alive
         self._clock = clock
         self._child: Child | None = None
+        # None: it is no run, it only brings the game into the right shape.
         self._child_mode: Mode | None = None
+        # The user has allowed to change the screen for a start of the game (``fix_screen``).
+        self._fix = False
         self._child_since = 0.0
         self._foreign_since: float | None = None
 
@@ -214,6 +258,8 @@ class Runs:
         self._foreign_since = None
         if self._child is not None and exit_code and not ours:
             return RunView(RunStatus.STOPPED, ended=f"Start fehlgeschlagen: {self._last_output()}")
+        if self._child is not None and self._child_mode is None and not ours:
+            return RunView(RunStatus.STOPPED, ended=SHAPE_READY)
         return RunView(RunStatus.STOPPED, ended=_ended(state))
 
     def _goes_on(self, state: RunState) -> bool:
@@ -281,7 +327,24 @@ class Runs:
         dry = ("--dry-run",) if earlier.dry_run or self._dry_run else ()
         self._launch(mode, ("run", *earlier.flags, *dry))
 
-    def _launch(self, mode: Mode, command: tuple[str, ...]) -> None:
+    def fix_screen(self) -> None:
+        """The last run ended because of the shape of the game picture: start the same kind
+        of run again, and it may change the screen for a moment. After a job of the clan war
+        only the game is started anew. Raises like ``start``."""
+        self._fix = True
+        state = files.read_state(self._directory)
+        flags = None if state is None or state.args is None else tuple(state.args.split())
+        if state is None or state.war or flags is None or not set(flags) <= set(RUN_SWITCHES):
+            self._launch(None, ("start", FIX_SCREEN))
+        else:
+            self.start_again(Earlier(flags, state.dry_run, ""))
+
+    def _launch(self, mode: Mode | None, command: tuple[str, ...]) -> None:
+        if command[0] == "run":
+            # Asked once: a game that has to be started anew later gets the same shape.
+            self._fix = self._fix or FIX_SCREEN in command
+            if self._fix and FIX_SCREEN not in command:
+                command += (FIX_SCREEN,)
         # Quiet: its log lines are in the bot's log, which is rotated; its output is not.
         argv = [sys.executable, "-m", "cocbot", "--quiet"]
         if self._config_path is not None:
@@ -291,7 +354,12 @@ class Runs:
         self._child = self._spawn(argv, self._root, self._directory / OUTPUT_FILE)
         self._child_mode = mode
         log.info(
-            format_event("panel_start", mode=mode.name.lower(), pid=self._child.pid, args=argv[3:])
+            format_event(
+                "panel_start",
+                mode="none" if mode is None else mode.name.lower(),
+                pid=self._child.pid,
+                args=argv[3:],
+            )
         )
 
     def request(self, action: ControlAction) -> bool:

@@ -11,7 +11,16 @@ import re
 from collections.abc import Callable
 
 from cocbot.events import format_event
-from cocbot.panel_run import Mode
+from cocbot.panel_run import (
+    NO_MODE,
+    NOT_BACK,
+    NOT_FIXED,
+    SCREEN_BUSY,
+    SHAPE_READY,
+    TOO_OFTEN,
+    WRONG_SHAPE,
+    Mode,
+)
 
 log = logging.getLogger("cocbot.panel")
 
@@ -92,10 +101,20 @@ _SENTENCES = {
     "sauber gestoppt": "Stopped cleanly.",
     "mit Strg+C gestoppt": "Stopped by hand.",
     "fertig (Anzahl Runden erreicht)": "Finished.",
-    "beendet: Das Bild des Spiels hat ein Format, das der Bot noch nicht kennt. Er braucht "
-    "einen Bildschirm im Format 16:10, zum Beispiel 1920x1200 oder 1680x1050. Danach das "
-    "Spiel neu starten": "The bot cannot read the game on this screen yet. Set the screen to a "
-    "16:10 size, for example 1920x1200 or 1680x1050, then start the game again.",
+    "beendet: Das Fenster des Spiels hat keine Größe, die der Bot lesen kann. Bitte das Spiel "
+    "schließen und neu starten": "The game window has no size the bot can read. Close the game "
+    "and open it again.",
+    WRONG_SHAPE: "The game picture has the wrong shape. The bot can put that right.",
+    NO_MODE: "This screen has no 16:10 size, so the bot cannot use it.",
+    NOT_FIXED: "The game could not be set to 16:10. Please start the bot again.",
+    TOO_OFTEN: "The bot stopped because the game needed too many restarts.",
+    SCREEN_BUSY: "The bot could not change your screen. Close any full-screen program, then start "
+    "the bot again.",
+    NOT_BACK: "The screen could not be set back. Please choose its size in the display settings "
+    "of Windows.",
+    SHAPE_READY: "The game is ready now.",
+    "Das Spiel startet neu, der Bildschirm flackert etwa 20 Sekunden lang.": "The game restarts. "
+    "The screen flickers for about 20 seconds.",
     "unerwartet beendet: abgestürzt oder von außen geschlossen": "The bot ended unexpectedly.",
     "aufgegeben: das Spiel kam nicht wieder in Gang, bitte nachsehen": "The bot gave up because "
     "the game did not come back.",

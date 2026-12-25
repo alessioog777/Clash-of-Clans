@@ -202,7 +202,7 @@ class RunControl:
 
 def make_control(directory: Path, args: argparse.Namespace) -> RunControl:
     """The control of a ``cocbot run`` with these arguments."""
-    given = [flag for flag in RUN_SWITCHES if getattr(args, flag[2:], False)]
+    given = [flag for flag in RUN_SWITCHES if getattr(args, flag[2:].replace("-", "_"), False)]
     return RunControl(
         directory,
         attack=bool(args.attack),

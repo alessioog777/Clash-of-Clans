@@ -10,6 +10,7 @@ from cocbot.errors import (
     InputError,
     InstanceNotFound,
     ProtectedInstanceError,
+    ScreenFixError,
     ToolNotFoundError,
     VisionError,
     WatchdogGaveUp,
@@ -28,6 +29,7 @@ _FATAL = (
     VisionError,
     InputError,
     WatchdogGaveUp,
+    ScreenFixError,
 )
 
 

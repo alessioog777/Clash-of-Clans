@@ -257,6 +257,7 @@ function drawBanner(prefix) {
   const { problem } = state;
   show(`${prefix}banner`, Boolean(problem));
   show(`${prefix}hard-stop`, state.controls.hard_stop);
+  button(`${prefix}fix`, problem?.fix, Boolean(problem?.fix));
   if (!problem) return;
   $(`${prefix}banner`).classList.toggle("error", problem.level === "error");
   text(`${prefix}banner-title`, problem.title);
@@ -370,6 +371,8 @@ click("stop", askStop);
 click("go-on", () => send({ do: "go_on" }));
 click("hard-stop", askHardStop);
 click("war-hard-stop", askHardStop);
+click("fix", () => send({ do: "fix_screen" }));
+click("war-fix", () => send({ do: "fix_screen" }));
 click("war-back", () => send({ do: "war_back" }));
 click("war-reload", () => send({ do: "war_reload" }));
 click("war-go-on", () => send({ do: "go_on" }));

@@ -24,6 +24,7 @@ _NIGHT_HOME = "kommt aus der Nachtwelt zurück"
 # Something the user has to change; the window makes a warning of them.
 LOCKED = "wartet: Windows ist gesperrt"
 MINIMIZED = "wartet: das Spielfenster ist minimiert"
+SCREEN_BUSY = "wartet: der Bildschirm lässt sich gerade nicht umstellen"
 
 # What the bot is doing from this event on.
 _ACTIVITIES = {
@@ -72,6 +73,7 @@ _ACTIVITIES = {
     "escalation": "startet das Spiel neu",
     "game_restart": "startet das Spiel neu",
     "recovered": _NEXT,
+    "restart_postponed": SCREEN_BUSY,
 }
 _SCREENS = {
     "village": _NEXT,

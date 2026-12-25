@@ -66,6 +66,14 @@ def _hard_stop(panel: Panel, _order: Mapping[str, object]) -> None:
         panel.press(ESC)
 
 
+def _fix_screen(panel: Panel, _order: Mapping[str, object]) -> None:
+    if not panel.view.wrong_shape:
+        return  # a second click
+    if panel.desk is not None and panel.desk.page is not None:
+        panel.war(PageOrder(Act.BACK))  # nothing can be read before the game is right
+    panel.press("f")
+
+
 def _war_back(panel: Panel, _order: Mapping[str, object]) -> None:
     panel.war(PageOrder(Act.BACK))
 
@@ -102,12 +110,13 @@ _ORDERS: Mapping[str, Callable[[Panel, Mapping[str, object]], None]] = {
     "stop": _stop,
     "go_on": _go_on,
     "hard_stop": _hard_stop,
+    "fix_screen": _fix_screen,
     "war_back": _war_back,
     "war_reload": _war_reload,
     "war_pick": _war_pick,
 }
 # While the enemy page is open the others are not on the screen, as in the terminal.
-_ON_WAR_PAGE = {"go_on", "hard_stop", "war_back", "war_reload", "war_pick"}
+_ON_WAR_PAGE = {"go_on", "hard_stop", "fix_screen", "war_back", "war_reload", "war_pick"}
 
 
 def carry_out(panel: Panel, order: Mapping[str, object]) -> None:

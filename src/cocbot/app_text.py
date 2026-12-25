@@ -7,8 +7,17 @@ do. What is not known gets a general one, never the raw text.
 from dataclasses import dataclass
 from datetime import datetime
 
-from cocbot.app_events import LOCKED, MINIMIZED
-from cocbot.panel_run import RunStatus, RunView
+from cocbot.app_events import LOCKED, MINIMIZED, SCREEN_BUSY
+from cocbot.panel_run import (
+    NO_MODE,
+    NOT_BACK,
+    NOT_FIXED,
+    TOO_OFTEN,
+    WRONG_SHAPE,
+    RunStatus,
+    RunView,
+)
+from cocbot.panel_run import SCREEN_BUSY as ENDED_BUSY
 
 ERROR, WARN = "error", "warn"
 
@@ -18,6 +27,8 @@ class Problem:
     level: str
     title: str
     text: str
+    # The label of the button that puts it right; "": there is none.
+    fix: str = ""
 
 
 _NOT_OPEN = Problem(
@@ -30,6 +41,9 @@ _LOCKED = Problem(
     "Windows is locked",
     "The bot cannot tap while the PC is locked. Unlock it and the bot carries on.",
 )
+_ENDED_LOCKED = Problem(
+    WARN, "Windows was locked", "The bot cannot tap then, so it ended. Just start it again."
+)
 _MINIMIZED = Problem(
     WARN,
     "Waiting for the game",
@@ -39,6 +53,54 @@ _SIZE = Problem(
     ERROR,
     "The bot could not set up the game window",
     "Close the game, open it again, then start the bot once more.",
+)
+_SHAPE = Problem(
+    ERROR,
+    "The game picture has the wrong shape",
+    "The bot reads the game only in the 16:10 shape. Click Fix it: the game restarts and your "
+    "screen flickers for about 20 seconds. The game also comes to the front for a moment. This "
+    "can happen again when the bot has to restart the game later. If you were in Clan War, open "
+    "it again afterwards.",
+    fix="Fix it",
+)
+_NO_MODE = Problem(
+    ERROR,
+    "The bot cannot use this screen",
+    "The game needs a screen that can show a 16:10 size, for example 1920x1200 or 1680x1050, in "
+    "landscape. This one cannot. Please connect another screen and make it the main one.",
+)
+_NOT_FIXED = Problem(
+    ERROR,
+    "The bot could not set the game to 16:10",
+    "Setting it up did not work this time. Start the bot again to give it another try. If that "
+    "does not help, choose a 16:10 size yourself in the display settings of Windows, then close "
+    "the game and open it again.",
+)
+_TOO_OFTEN = Problem(
+    ERROR,
+    "The game needed too many restarts",
+    "Your screen flickered every time, so the bot stopped. Look at the game: close what is open "
+    "there, then start the bot again.",
+)
+_FULL_SCREEN = Problem(
+    WARN,
+    "The bot cannot change your screen right now",
+    "It has to do that for a moment to restart the game. Usually a full-screen program is in the "
+    "way: please close it. If there is none, choose the size of your screen once more in the "
+    "display settings of Windows. The bot tries again by itself.",
+)
+_ENDED_BUSY = Problem(
+    WARN,
+    "The bot could not change your screen",
+    "It has to do that for a moment to start the game. Usually a full-screen program is in the "
+    "way: please close it. If there is none, choose the size of your screen once more in the "
+    "display settings of Windows. Then start the bot again.",
+)
+_NOT_BACK = Problem(
+    ERROR,
+    "The bot could not set your screen back",
+    "If your screen still has the wrong size, please choose the size yourself in the display "
+    "settings of Windows, or restart the PC.",
 )
 _BUSY = Problem(
     ERROR,
@@ -110,16 +172,19 @@ _BY_CLASS = {
 }
 # By words of the error line of a run that did not get far.
 _BY_WORDS = (
-    ("session is locked", _LOCKED),
+    ("could not be set back", _NOT_BACK),
+    ("full-screen program", _ENDED_BUSY),
+    ("another start of the game", _BUSY),
+    ("still needs new starts", _TOO_OFTEN),
+    ("no 16:10 mode", _NO_MODE),
+    ("not brought into the 16:10 shape", _NOT_FIXED),
+    ("session is locked", _ENDED_LOCKED),
     ("minimized", _MINIMIZED),
     ("no game window", _NOT_OPEN),
     ("another cocbot command", _BUSY),
     ("wrong resolution", _SIZE),
     ("stays maximized", _SIZE),
     ("config", _CONFIG),
-)
-_ENDED_LOCKED = Problem(
-    WARN, "Windows was locked", "The bot cannot tap then, so it ended. Just start it again."
 )
 _ENDED_UNSEEN = Problem(
     WARN,
@@ -133,7 +198,15 @@ _BY_END = (
     ("beendet, weil Windows gesperrt", _ENDED_LOCKED),
     ("beendet, weil das Spielfenster minimiert", _ENDED_UNSEEN),
     ("Clankrieg: kein Heimweg", _STUCK),
+    (WRONG_SHAPE, _SHAPE),
+    (NO_MODE, _NO_MODE),
+    (NOT_FIXED, _NOT_FIXED),
+    (NOT_BACK, _NOT_BACK),
+    (TOO_OFTEN, _TOO_OFTEN),
+    (ENDED_BUSY, _ENDED_BUSY),
 )
+# What it waits for while it runs.
+_WAITING = {LOCKED: _LOCKED, MINIMIZED: _MINIMIZED, SCREEN_BUSY: _FULL_SCREEN}
 _ERROR_END = "mit einem Fehler beendet: "
 _START_END = "Start fehlgeschlagen: "
 
@@ -160,7 +233,7 @@ def problem(view: RunView, activity: str | None) -> Problem | None:
     if view.status is RunStatus.STOPPED:
         return _of_ended(view.ended)
     if view.status is RunStatus.RUNNING:
-        return {LOCKED: _LOCKED, MINIMIZED: _MINIMIZED}.get(activity or "")
+        return _WAITING.get(activity or "")
     return None
 
 
