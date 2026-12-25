@@ -727,13 +727,18 @@ bereit aus, und zwischen zwei Bildern kann sie ausgelöst worden sein.
 `cocbot war --look` opens the war from the village, reads the own and the enemy map (the
 phase, whether we are only a "War Spectator", the first five enemy bases with their stars)
 and returns to the village. `--dry-run` only looks and logs the first tap, `--read IMAGE...`
-reads saved frames. `cocbot run` does not use it. **There is no war attack**: the screens of
-the battle day were never seen. Such a day is reported as `phase=unknown`, and its frame is
-kept in `captures/unknown` so that the attack can be built from it.
+reads saved frames. `cocbot run` does not use it. **There is no war attack**: the battle day was
+seen as "War Spectator" only. A map without these words is kept in `captures/unknown`.
+
+Every visit writes what it saw to `logs/war_status.json`: no war, preparation or battle day,
+the time left, and whether we only watch. "In the war" is never claimed: no picture shows what
+the map says then, so the panel says "Not certain". Whoever only watches cannot choose a
+target, and Clan War then opens beside the bot without stopping it. The file does not know the
+account: after a change of the account in the same folder read again with `R`.
 
 The bot never chooses a target. Key `3` of the control terminal shows all enemies, the user
-clicks one (or types its number and Enter) and confirms with `J`. Two short jobs do the rest,
-and both end in the village:
+clicks one (or types its number and Enter) and confirms with `Y`. Short jobs do the rest, and
+all of them end in the village:
 
 - `cocbot war --list` reads "War Details" > "Enemy Team" > "Defenses" down to its end: number,
   stars (`?` when they are not certain) and name. It writes `logs/war_list.json` and the
@@ -744,13 +749,17 @@ and both end in the village:
   panel of a base on the enemy map, goes with its arrows to the chosen number and **stops**.
   Another war, another name, a number that does not follow or an unknown screen end the job.
   The panel draws names in another way than the list: when the two are not alike enough, the
-  terminal says "Name nicht bestätigt" (`name_unsure`) instead of found.
+  page says "name not confirmed" (`name_unsure`) instead of found.
   The frame of the open panel is kept in `captures/unknown`.
+- `cocbot war --friend N --target M` (`F` on the page, "Plan for a friend" in the window) looks
+  at the profile of our member no. N and at the enemy base no. M, both named by the user, and
+  says which army fits and how to attack. It needs the war planner (`cocbot war-plan`), attacks
+  nothing and is open to spectators too. The page shows the plan from `logs/war_plan.json`.
 
-The list is marked "Vorschau": neither the battle day nor being in the line-up can be proven
-yet. A stop from the terminal is obeyed between two taps, then the job goes home. No kind of
-tap can reach "Start War!", "Attack!", "Scout", "Replay", "War Results", "War Log", the chat
-or the buttons of a clan (`war_tap`).
+The list is marked "PREVIEW": being in the line-up cannot be proven yet. A stop from the
+terminal is obeyed between two taps, then the job goes home. No kind of tap can reach "Start
+War!", "Attack!", "Replay", "War Results", "War Log", the chat or the buttons of a clan, and
+only the job for a friend knows "Scout" (`war_tap`).
 
 `cocbot war --base IMAGE...` judges enemy bases on saved scout pictures (zoomed out as far as
 it goes) and sends nothing: the town hall, how many air defenses, infernos, air sweepers and

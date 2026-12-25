@@ -379,6 +379,19 @@ click("war-fix", () => send({ do: "fix_screen" }));
 click("war-back", () => send({ do: "war_back" }));
 click("war-reload", () => send({ do: "war_reload" }));
 click("war-go-on", () => send({ do: "go_on" }));
+$("friend").addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!state?.war) return;
+  const [number, enemy] = ["friend-number", "friend-enemy"].map((id) => Number($(id).value));
+  ask(`Make a plan for our no. ${number} against enemy no. ${enemy}?`,
+    "The bot has to stop for it. It looks at both in the game and goes back to the village. "
+    + "Nothing is attacked.", "Make the plan", "Cancel", { do: "war_friend", number, enemy });
+});
+click("friend-last", () => {
+  if ($("friend-number").reportValidity()) {
+    send({ do: "war_friend", number: Number($("friend-number").value) });
+  }
+});
 click("tool-help", () => $("help").showModal());
 click("help-close", () => $("help").close());
 click("expand", () => setCompact(false));

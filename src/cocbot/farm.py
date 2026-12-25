@@ -261,11 +261,16 @@ class Farm:
             self._one(ctx)
             return
         before = len(self.results)
+        woken = False
         try:
             self._one(ctx)
+            # Its taps were ignored and the window was woken: that attack never began.
+            woken = len(self.results) == before
         finally:
             result = self.results[-1] if len(self.results) > before else None
-            if result is None:
+            if woken:
+                pass  # the next one is the one attack
+            elif result is None:
                 self.ended = "interrupted"
             elif result.committed or result.report.deployed or result.status is AttackStatus.DONE:
                 self.ended = "done"

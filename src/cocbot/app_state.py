@@ -19,7 +19,9 @@ from cocbot.panel_keys import RANKED_KEY, Ask, Do, press
 from cocbot.panel_run import Mode, RunStatus, RunView
 from cocbot.panel_status import Status, Totals
 from cocbot.panel_war import OLD_S
+from cocbot.panel_war_text import PLANNING, WHY_NOT, refusal
 from cocbot.war_files import ListPhase, TargetCode, TargetResult, WarList
+from cocbot.war_status import status_text
 
 # Values older than this are shown with their time.
 _FRESH = timedelta(minutes=5)
@@ -195,10 +197,16 @@ def _cards(panel: Panel) -> list[dict[str, object]]:
                 "locked": locked,
                 "own": own and bool(locked),
                 # A bot that runs has to stop for it: the page asks first.
-                "ask": view.status is not RunStatus.STOPPED and order.do in (Do.SWITCH, Do.WAR),
+                "ask": view.status is not RunStatus.STOPPED
+                and (order.do is Do.SWITCH or (order.do is Do.WAR and not _beside(panel))),
             }
         )
     return [*cards, dict(RANKED)]
+
+
+def _beside(panel: Panel) -> bool:
+    """Clan War opens without stopping the bot: we are not in the war that goes on."""
+    return panel.desk is not None and panel.desk.stays_beside
 
 
 def _controls(panel: Panel) -> dict[str, object]:
@@ -237,8 +245,13 @@ def _war(panel: Panel, now: datetime, trouble: Problem | None) -> dict[str, obje
     # The banner says it better.
     failed = trouble is not None and bool(ended) and ended in desk.page.message
     state: dict[str, object] = {
-        "busy": (english(desk.page.busy) or "One moment ...") if busy else "",
-        "message": "" if failed else english(desk.page.message),
+        "busy": (_page_text(desk.page.busy) or "One moment ...") if busy else "",
+        "message": "" if failed else _page_text(desk.page.message),
+        "status": status_text(desk.page.status, now.timestamp()),
+        # Why no enemy can be chosen, "" when one can be.
+        "no_target": WHY_NOT.get(desk.page.no_target, ""),
+        "beside": desk.page.beside,
+        "plan": list(desk.page.plan),
         "looking_for": desk.looking_for,
         "go_on": "" if desk.earlier is None else mode_title(desk.earlier.title),
         "list_id": "",
@@ -246,9 +259,16 @@ def _war(panel: Panel, now: datetime, trouble: Problem | None) -> dict[str, obje
     }
     if war is None:
         return state
-    if war.result is not None and not state["message"] and not (busy or failed):
+    if war.result is not None and not (state["message"] or busy or failed or desk.page.beside):
         state["message"] = _result(war.result)
     return state | _enemies(war, now)
+
+
+def _page_text(text: str) -> str:
+    """The page of the clan war has some words in English already."""
+    return {PLANNING: PLANNING, **{refusal(w): t for w, t in WHY_NOT.items()}}.get(text) or english(
+        text
+    )
 
 
 def _enemies(war: WarList, now: datetime) -> dict[str, object]:

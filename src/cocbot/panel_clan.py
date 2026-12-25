@@ -43,9 +43,8 @@ START_WAIT_S, START_LOOK_S = 15.0, 0.25
 # The status of the war and the list of one visit are written so close together: the names of
 # up to 50 enemies are read in between.
 SAME_VISIT_S = 600.0
-# The window cannot say "You are not in this war" yet: a page that opens beside the bot would be
-# empty there. True once ``app_state`` and ``war.js`` show the status.
-WINDOW_SHOWS_STATUS = False
+# The page of the window shows the status (``app_state``, ``war.js``), like the terminal.
+WINDOW_SHOWS_STATUS = True
 # The planner says that it has ended and keeps the game while it still thinks: that is no other
 # bot. Not measured; longer than this counts as one.
 THINK_S = 60.0

@@ -13,6 +13,7 @@ from cocbot.panel import Panel
 from cocbot.panel_clan import Stage
 from cocbot.panel_keys import ESC, Ask, Do, press
 from cocbot.panel_war import Act, PageOrder
+from cocbot.war_files import MAX_BASES
 
 
 class BadOrder(ValueError):
@@ -98,6 +99,16 @@ def _war_pick(panel: Panel, order: Mapping[str, object]) -> None:
     panel.war(PageOrder(Act.PICK, number))
 
 
+def _war_friend(panel: Panel, order: Mapping[str, object]) -> None:
+    """A plan for a member of ours against an enemy; without one the last plan is shown."""
+    number, enemy = order.get("number"), order.get("enemy")
+    for each in (number, 1 if enemy is None else enemy):
+        if type(each) is not int or not 1 <= each <= MAX_BASES:
+            raise BadOrder("number")
+    if _ready(panel):
+        panel.war(PageOrder(Act.FRIEND, number, enemy))  # type: ignore[arg-type]
+
+
 def _ready(panel: Panel) -> bool:
     desk = panel.desk
     return desk is not None and desk.page is not None and desk.stage is Stage.READY
@@ -114,9 +125,12 @@ _ORDERS: Mapping[str, Callable[[Panel, Mapping[str, object]], None]] = {
     "war_back": _war_back,
     "war_reload": _war_reload,
     "war_pick": _war_pick,
+    "war_friend": _war_friend,
 }
 # While the enemy page is open the others are not on the screen, as in the terminal.
-_ON_WAR_PAGE = {"go_on", "hard_stop", "fix_screen", "war_back", "war_reload", "war_pick"}
+_ON_WAR_PAGE = {
+    "go_on", "hard_stop", "fix_screen", "war_back", "war_reload", "war_pick", "war_friend",
+}  # fmt: skip
 
 
 def carry_out(panel: Panel, order: Mapping[str, object]) -> None:

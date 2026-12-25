@@ -204,6 +204,7 @@
         <button type="button" class="big primary" id="war-go-on" hidden><svg><use href="#i-play"/></svg><span>Let the bot carry on</span></button>
       </div>
     </header>
+    <p class="safety" id="war-status"></p>
     <p class="safety" id="war-safety"></p>
     <section class="banner" id="war-banner" role="alert" hidden>
       <svg><use href="#i-warn"/></svg>
@@ -214,6 +215,14 @@
     <p class="note" id="war-note" role="status" hidden></p>
     <div class="working" id="war-busy" role="status" hidden><span class="bar"></span><p id="war-busy-text"></p></div>
   </div>
+  <form class="friend" id="friend">
+    <strong>Plan for a friend</strong>
+    <label>Our no. <input id="friend-number" type="number" min="1" max="50" required></label>
+    <label>against enemy no. <input id="friend-enemy" type="number" min="1" max="50" required></label>
+    <button class="big" id="friend-go"><span>Make the plan</span></button>
+    <button type="button" class="big" id="friend-last"><span>Show the last one</span></button>
+  </form>
+  <p class="note plan" id="friend-plan" role="status" hidden></p>
   <div class="bases" id="bases"></div>
 </main>
 

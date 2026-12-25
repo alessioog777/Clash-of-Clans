@@ -87,14 +87,19 @@ def _live(
             halt=control.asked_to_halt,
         )  # fmt: skip
         result = hand.run()
-        control.finish(f"{WAR_REASON}{result.status.value}", clock())
+        plan = None
+        try:
+            if hand.base is not None and hand.profile and result.status is not WarStatus.DRY:
+                make = plan_for_friend if args.friend else plan_for_own
+                plan = make(hand.profile, hand.base, hall=args.hall, camp=args.camp)
+                picks = {"member": args.member, "enemy": args.enemy, "made_at": time.time()}
+                write_json(directory / PLAN_FILE, picks | plan.as_dict())
+        finally:
+            # Only now: a page that sees the job finished finds its plan.
+            control.finish(f"{WAR_REASON}{result.status.value}", clock())
     print(f"war-plan: {result.status.value} inputs={len(result.taps)} ({result.reason or '-'})")
-    if hand.base is None or not hand.profile or result.status is WarStatus.DRY:
+    if plan is None:
         return 1
-    make = plan_for_friend if args.friend else plan_for_own
-    plan = make(hand.profile, hand.base, hall=args.hall, camp=args.camp)
-    picks = {"member": args.member, "enemy": args.enemy, "made_at": time.time()}
-    write_json(directory / PLAN_FILE, picks | plan.as_dict())
     said = _say(plan)
     return 1 if result.status in STOPS else said
 
