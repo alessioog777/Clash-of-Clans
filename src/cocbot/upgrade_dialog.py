@@ -20,8 +20,8 @@ the order of ``SPEC_REASONS``, and returns the first that fails. Pure, no input.
   so every TH dialog fails on the title until it is.
 
 Sale gating: a row with the sale tag must show the green price, a row without it must
-not; an undiscounted (white) dialog price was never captured and is not read
-(``price_unreadable``).
+not. Without a sale the price is white (25.12.) and read as exactly; a red one (the storage
+does not hold it) is not read (``price_unreadable``).
 """
 
 from dataclasses import dataclass
@@ -29,12 +29,13 @@ from dataclasses import dataclass
 import cv2
 
 from cocbot.geometry import Frame, Region
-from cocbot.glyphs import read_green_number
+from cocbot.glyphs import read_green_number, read_white_number
 from cocbot.upgrade_dialog_title import name_score, read_title
 from cocbot.upgrade_layout import (
     CONFIRM_AREA,
     DIALOG_FORBIDDEN,
     DIALOG_GEM_AREA,
+    FULL_PRICE_STRIP,
     HALL_HINT_BOX,
     PRICE_STRIP,
     TIME_BOX,
@@ -69,7 +70,16 @@ CONFIRM_ICONS = {
     "dark_elixir": "upgrade/confirm_dark.png",
 }
 # Reader ids (``upgrade_menu_names``) of the heroes, and the resource each one costs.
-HERO_IDS = frozenset({"archer_queen", "barbarian_king", "minion_prince", "grand_warden"})
+HERO_IDS = frozenset(
+    {
+        "archer_queen",
+        "barbarian_king",
+        "minion_prince",
+        "grand_warden",
+        "royal_champion",
+        "dragon_duke",
+    }
+)
 HERO_RESOURCE = {"grand_warden": "elixir"}
 WALL_ID, TOWN_HALL_ID = "wall", "town_hall"
 
@@ -243,6 +253,8 @@ def check_dialog(
     price = read_green_number(frame, PRICE_STRIP)
     if spec.exact_price and (price is not None) != sale:
         return DialogVerdict(False, "sale", price)
+    if price is None:
+        price = read_white_number(frame, FULL_PRICE_STRIP)
     if price is None or price <= 0:
         return DialogVerdict(False, "price_unreadable")
     if spec.exact_price and price != list_price:

@@ -177,7 +177,8 @@ def test_the_shipped_table_loads_with_new_and_heroes_first():
     shipped = table()
     assert shipped.groups[:2] == ("new", "heroes")
     assert shipped.rank("new", "squad_barracks") == (0, 0)
-    assert shipped.rank("building", "squad_barracks") is None
+    # Its next levels stand with the other buildings of the troops, behind the heroes.
+    assert shipped.rank("building", "squad_barracks") > shipped.rank("hero", "dragon_duke")
     assert shipped.rank("hero", "archer_queen") == (1, 0)
     assert shipped.rank("building", "wall") is None
 

@@ -43,7 +43,6 @@ from cocbot.upgrade_dialog_title import (
     LEVEL_W,
     MIN_SHAPE_SCORE,
     NAME_GAP_REF,
-    REF_LEVEL_W,
     SHIFT,
     _question,
     _read_level,
@@ -53,6 +52,7 @@ from cocbot.upgrade_dialog_title import (
     normalize,
     read_title,
     soft_white,
+    title_scale,
     words,
     yellow,
 )
@@ -127,7 +127,7 @@ def read_upgrading(frame: Frame) -> tuple[int | None, np.ndarray] | None:
     (lx0, lx1), (dx0, dx1) = found
     if not LEVEL_W[0] <= lx1 - lx0 <= LEVEL_W[1]:
         return None
-    scale = (lx1 - lx0) / REF_LEVEL_W
+    scale = title_scale(lx1 - lx0)
     rows = np.nonzero(gold[:, lx0:lx1].any(axis=1))[0]
     top = max(int(round(rows[0] - BAND_ABOVE * scale)), 0)
     bottom = min(int(round(rows[-1] + 1 + BAND_BELOW * scale)), band.shape[0])

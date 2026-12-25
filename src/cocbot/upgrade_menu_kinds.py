@@ -66,6 +66,8 @@ KINDS: Mapping[str, KindRule] = {
     "menu_x": KindRule(Screen.BUILDER_MENU, (_around(MENU_X_POINT),)),
     "confirm": KindRule(Screen.UPGRADE_DIALOG, (CONFIRM_AREA,)),
     "dialog_x": KindRule(Screen.UPGRADE_DIALOG, (_around(DIALOG_X_POINT),)),
+    # A "Supercharge" or "(Locked)" window: no screen of its own (``upgrade_dialog_refused``).
+    "refused_x": KindRule(Screen.UNKNOWN, (_around(DIALOG_X_POINT),)),
     "th_x": KindRule(Screen.TH_BLOCKED, (_around(TH_BLOCKED_X_POINT),)),
     "notice_no": KindRule(Screen.NOTIFICATION_POPUP, (_around(NOTICE_NO_POINT),)),
     "place_confirm": KindRule(Screen.PLACEMENT, (PLACE_AREA,)),
@@ -93,6 +95,7 @@ MENU_BUDGETS: Mapping[str, int] = {
     "menu_x": 1,
     "confirm": 1,
     "dialog_x": 1,
+    "refused_x": 1,
     "th_x": 1,
     # A swallowed tap, or the question once more in a long call.
     "notice_no": 3,

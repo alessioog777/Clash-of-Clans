@@ -1,5 +1,6 @@
 """Which row of the builder menu to upgrade: a simple, swappable priority. Pure but for
-the FREE items refused in this run (``refuse_free``).
+the FREE items (``refuse_free``) and the rows (``DialogMisses``: MAX_DIALOG_MISSES
+refused dialogs) refused in this run.
 
 ``UpgradeChooser.choose(snapshot) -> MenuDecision`` is the whole interface; the flow
 knows nothing else, so the richer engine of ``cocplan`` can take this one's place.
@@ -52,9 +53,10 @@ from typing import Protocol, runtime_checkable
 
 from cocbot.errors import UpgradeConfigError
 from cocbot.upgrade_config import wall_cost_cap
+from cocbot.upgrade_dialog_refused import DialogMisses
 from cocbot.upgrade_menu_caps import FREE, PAID, CapTable, price_problem
 from cocbot.upgrade_menu_config import MenuConfig
-from cocbot.upgrade_menu_snapshot import MenuRow, MenuSnapshot
+from cocbot.upgrade_menu_snapshot import MenuRow, MenuSnapshot, maybe_busy_hero
 from cocbot.upgrade_priority_th import town_hall_problem
 
 NEW, HEROES = "new", "heroes"
@@ -105,6 +107,10 @@ class UpgradeChooser(Protocol):
 
     def refuse_free(self, item: str) -> None: ...
 
+    def refuse_row(self, item: str, level: int | None) -> None: ...
+
+    def row_bought(self, item: str) -> None: ...
+
 
 def is_free_row(kind: str, resource: str | None, item: str | None) -> bool:
     """A FREE "New" row of ``FREE_ITEMS``: the only kind placed without a price."""
@@ -119,13 +125,6 @@ class WallPicker(Protocol):
     def wall_rows(
         self, snapshot: MenuSnapshot, *, pay: str | None, min_fill: float
     ) -> list[tuple[int, int]]: ...
-
-
-def _maybe_busy_hero(row: MenuRow) -> bool:
-    """A hero row not proven idle, or a busy row that may be a hero's (name unread)."""
-    if row.kind == "hero":
-        return row.busy is not False
-    return row.kind == "unknown" and row.busy is True
 
 
 def _fail(path: Path, message: str) -> UpgradeConfigError:
@@ -178,7 +177,7 @@ def load_priority(path: Path, caps: CapTable) -> PriorityTable:
     return parse_priority(data, caps, path)
 
 
-class PriorityChooser:
+class PriorityChooser(DialogMisses):
     def __init__(
         self,
         table: PriorityTable,
@@ -189,6 +188,7 @@ class PriorityChooser:
         wall_min_fill: float = 0.0,
         dialog_known: Callable[[str], bool] = lambda item: True,
     ) -> None:
+        super().__init__()
         self._table = table
         self._cfg = cfg
         self._caps = caps
@@ -224,7 +224,7 @@ class PriorityChooser:
                 )
         idle = snapshot.free_builders is not None and snapshot.free_builders >= 1
         kept = self._kept(snapshot)
-        hero_busy = sum(1 for row in snapshot.rows if _maybe_busy_hero(row))
+        hero_busy = sum(1 for row in snapshot.rows if maybe_busy_hero(row))
         ranked: list[tuple[tuple[float, ...], int, str, str | None]] = []
         rejected: list[tuple[int, str]] = []
         for index, row in enumerate(snapshot.rows):
@@ -387,6 +387,8 @@ class PriorityChooser:
             fill = held / capacity if capacity else 0.0
         if row.kind in ("building", "hero") and not self._dialog_known(item):
             return *none, "no_dialog_title"
+        if self.given_up(item, row.target_level):
+            return *none, "dialog_refused"
         return (rank[0], rank[1], -fill, row.price or 0, index), item, ""
 
     def _wall_problem(self, row: MenuRow, snapshot: MenuSnapshot) -> str:

@@ -1,8 +1,8 @@
 """Back to the plain village after the builder menu: nothing selected, no blind tap.
 
 ``MenuHome.leave`` closes what the menu left open, each window by its own X through
-``MenuTapper`` (a dialog, the menu, the town hall popup, a placement), and waits on any
-other screen without input.
+``MenuTapper`` (a dialog, a "Supercharge" or "(Locked)" window, the menu, the town hall
+popup, a placement), and waits on any other screen without input.
 
 An entry tap of the menu moves the camera in and selects the building (s5x_17..19); after
 the menu's X the village stays zoomed in with it selected, where the grass point of the
@@ -38,6 +38,7 @@ from cocbot.errors import UpgradeError
 from cocbot.geometry import Frame, Size
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
+from cocbot.upgrade_dialog_refused import refused_window
 from cocbot.upgrade_layout import ZOOM_OUT_NOTCHES
 from cocbot.upgrade_menu_listing import MenuListing
 from cocbot.upgrade_menu_tap import MenuTapper
@@ -117,7 +118,8 @@ class MenuHome:
         }
         deadline = self._clock() + wait_s
         while True:
-            screen = menu.screen(menu.shot())
+            frame = menu.shot()
+            screen = menu.screen(frame)
             if screen is Screen.VILLAGE:
                 why = self.ensure()
                 if why and self.answered(menu):
@@ -125,6 +127,8 @@ class MenuHome:
                     continue
                 return why
             kind, close = closers.get(screen, ("", None))
+            if screen is Screen.UNKNOWN and refused_window(frame):
+                kind, close = "refused_x", menu.close_refused
             if close is not None and menu.remaining(kind) > 0:
                 try:
                     sent = close().sent

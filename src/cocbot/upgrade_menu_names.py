@@ -37,6 +37,7 @@ never the closest name:
 """
 
 import os
+from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cache
 
@@ -85,6 +86,45 @@ NAMES: dict[str, tuple[str, RowKind]] = {
     "air_bomb": ("Air Bomb", RowKind.BUILDING),
     "bomb": ("Bomb", RowKind.BUILDING),
     "wall": ("Wall", RowKind.WALL),
+    # From the list of a town hall 19 account (25.12.).
+    "royal_champion": ("Royal Champion", RowKind.HERO),
+    "dragon_duke": ("Dragon Duke", RowKind.HERO),
+    "wizard_tower": ("Wizard Tower", RowKind.BUILDING),
+    "monolith": ("Monolith", RowKind.BUILDING),
+    "revenge_tower": ("Revenge Tower", RowKind.BUILDING),
+    "spiky_tower": ("Spiky Tower", RowKind.BUILDING),
+    "hero_hall": ("Hero Hall", RowKind.BUILDING),
+    "pet_house": ("Pet House", RowKind.BUILDING),
+    "spell_factory": ("Spell Factory", RowKind.BUILDING),
+    "army_camp": ("Army Camp", RowKind.BUILDING),
+    "dark_elixir_drill": ("Dark Elixir Drill", RowKind.BUILDING),
+    "dark_elixir_storage": ("Dark Elixir Storage", RowKind.BUILDING),
+    "gold_mine": ("Gold Mine", RowKind.BUILDING),
+    "gold_storage": ("Gold Storage", RowKind.BUILDING),
+    "longshot": ("Longshot", RowKind.BUILDING),
+    "logger": ("Logger", RowKind.BUILDING),
+    "smasher": ("Smasher", RowKind.BUILDING),
+    "laboratory": ("Laboratory", RowKind.BUILDING),
+    "blacksmith": ("Blacksmith", RowKind.BUILDING),
+    "clan_castle": ("Clan Castle", RowKind.BUILDING),
+    "air_defense": ("Air Defense", RowKind.BUILDING),
+    "elixir_collector": ("Elixir Collector", RowKind.BUILDING),
+    "elixir_storage": ("Elixir Storage", RowKind.BUILDING),
+    "super_wizard_tower": ("Super Wizard Tower", RowKind.BUILDING),
+    "multi_gear_tower": ("Multi-Gear Tower", RowKind.BUILDING),
+    "multi_archer_tower": ("Multi-Archer Tower", RowKind.BUILDING),
+    "firespitter": ("Firespitter", RowKind.BUILDING),
+    "ricochet_cannon": ("Ricochet Cannon", RowKind.BUILDING),
+    "builder_hut": ("Builder's Hut", RowKind.BUILDING),
+    "scattershot": ("Scattershot", RowKind.BUILDING),
+    "x_bow": ("X-Bow", RowKind.BUILDING),
+    "spell_tower": ("Spell Tower", RowKind.BUILDING),
+    "bomb_tower": ("Bomb Tower", RowKind.BUILDING),
+    "hidden_tesla": ("Hidden Tesla", RowKind.BUILDING),
+    "mortar": ("Mortar", RowKind.BUILDING),
+    "giga_bomb": ("Giga Bomb", RowKind.BUILDING),
+    "inferno_tower": ("Inferno Tower", RowKind.BUILDING),
+    "firecracker_tower": ("Firecracker Tower", RowKind.BUILDING),
 }
 KIND_OF = {name_id: kind for name_id, (_, kind) in NAMES.items()}
 
@@ -94,6 +134,10 @@ MIN_SCORE = 0.85
 # White specks this small are no letter (see _without_specks).
 SPECK_MAX = 3
 MIN_MARGIN = 0.05
+# The picture of a row may reach into the name line (the Smasher's, 25.12.: three bits of 5
+# to 13 px at x 866..873): parts this small that end before the first letter are no text.
+# The dot of an "i" is as small, but never the first part of a name.
+PICTURE_MAX, PICTURE_WIDTH = 14, 5
 # The mask is compared at the anchor shifted by up to this many pixels.
 SHIFT = 2
 # Letters in the last END_INK columns of the name prove it ends there; the list scrolls
@@ -105,9 +149,11 @@ SIGN_GAP = (4, 10)
 MAX_COUNT_DIGITS = 3
 # The upgrade time ("3D", "8H", "20H"): on all 631 lit menus captured it ended at x 1164,
 # started at 1138 ("20H") to 1148 and had 77 empty columns or more in front of it. Its
-# letters lie at most TIME_LETTER_GAP apart.
+# letters lie at most TIME_LETTER_GAP apart. Long upgrades show two parts ("12d 12h",
+# town hall 19, 25.12.): letters 1..2 columns apart, the parts 6, the first 17 wide or more.
 TIME_END, TIME_SLACK = 1164, 2
-TIME_MAX_WIDTH, TIME_LETTER_GAP, TIME_MIN_GAP = 30, 12, 30
+TIME_LETTER_GAP, TIME_MIN_GAP = 12, 30
+TIME_PART_WIDTH, TIME_INNER_GAP, TIME_PART_GAP = (14, 30), 3, (5, 7)
 GLYPH_MIN_SCORE = 0.80
 GLYPH_MIN_MARGIN = 0.05
 
@@ -185,6 +231,16 @@ def _without_specks(band: np.ndarray) -> np.ndarray:
     return np.where(np.isin(labels, specks), 0.0, band).astype(band.dtype)
 
 
+def _without_picture(band: np.ndarray, anchor: int) -> np.ndarray:
+    """``band`` without the small parts of the row's picture left of the column ``anchor``."""
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(band.astype(np.uint8), 8)
+    for i in range(1, count):
+        left, _, width, _, area = stats[i]
+        if left + width <= anchor and width <= PICTURE_WIDTH and area <= PICTURE_MAX:
+            band = np.where(labels == i, 0.0, band).astype(band.dtype)
+    return band
+
+
 def _band(frame: Frame, top: int, busy: bool = False) -> np.ndarray:
     """The letter mask of the name line with SHIFT extra rows above and below."""
     (dy0, dy1), (x0, x1) = (BUSY_NAME_BAND, BUSY_NAME_X) if busy else (NAME_BAND, NAME_X)
@@ -226,6 +282,20 @@ def _mask_score(band: np.ndarray, anchor_col: int, mask: np.ndarray) -> tuple[fl
     return float(best), left + int(location[0])
 
 
+def _is_time(ink: np.ndarray) -> bool:
+    """The letter columns ``ink`` stand as a time does: one part ("20H") or two ("12d 12h").
+    "x 7" or letters in front of a time are more parts, other gaps or a wider part."""
+    gaps = np.diff(ink) - 1
+    cuts = np.nonzero(gaps > TIME_INNER_GAP)[0]
+    if len(cuts) > 1 or any(not TIME_PART_GAP[0] <= gaps[i] <= TIME_PART_GAP[1] for i in cuts):
+        return False
+    parts = np.split(ink, cuts + 1)
+    widths = [int(part[-1] - part[0]) + 1 for part in parts]
+    return max(widths) <= TIME_PART_WIDTH[1] and (
+        len(widths) == 1 or widths[0] >= TIME_PART_WIDTH[0]
+    )
+
+
 def _time_start(frame: Frame, top: int) -> int:
     """Where (x) the upgrade time of an idle row starts when it reaches into the name band;
     the end of the band when no text there is proven to be the time."""
@@ -238,9 +308,20 @@ def _time_start(frame: Frame, top: int) -> int:
     if len(gaps) == 0:
         return NAME_X[1]
     start, before = int(ink[gaps[-1] + 1]), int(ink[gaps[-1]])
-    if int(ink[-1]) + 1 - start > TIME_MAX_WIDTH or start - before - 1 < TIME_MIN_GAP:
+    if not _is_time(ink[gaps[-1] + 1 :]) or start - before - 1 < TIME_MIN_GAP:
         return NAME_X[1]
     return min(NAME_X[0] + start, NAME_X[1])
+
+
+def _ranked(scores: Mapping[str, tuple[float, int, int]]) -> list[str]:
+    """The names, the best first. "Bomb" fits a row "Bomb Tower" as well as its own: of two
+    names that fit, one the start of the other, the longer is meant and the shorter out."""
+    fits = [name_id for name_id in scores if scores[name_id][0] >= MIN_SCORE]
+    starts = {
+        short for short in fits for long in fits if NAMES[long][0].startswith(NAMES[short][0] + " ")
+    }
+    rest = [name_id for name_id in scores if name_id not in starts]
+    return sorted(rest, key=lambda name_id: scores[name_id][0], reverse=True)
 
 
 def match_name(frame: Frame, top: int, anchor: int, *, busy: bool = False) -> NameMatch:
@@ -250,6 +331,7 @@ def match_name(frame: Frame, top: int, anchor: int, *, busy: bool = False) -> Na
     band = _band(frame, top, busy)
     x0 = BUSY_NAME_X[0] if busy else NAME_X[0]
     # Columns are judged on the name line itself, matching may shift into the margins.
+    band = _without_picture(band, anchor - x0)
     columns = _without_specks(band)[SHIFT : band.shape[0] - SHIFT].any(axis=0)
     if not columns.any():
         return NameMatch(None, 0.0, reason="no name")
@@ -257,7 +339,7 @@ def match_name(frame: Frame, top: int, anchor: int, *, busy: bool = False) -> Na
     if abs(x0 + first - anchor) > ANCHOR_TOLERANCE:
         return NameMatch(None, 0.0, reason=f"text starts at x {x0 + first}")
     scores = mask_scores(band, first, busy)
-    ranked = sorted(scores, key=lambda name_id: scores[name_id][0], reverse=True)
+    ranked = _ranked(scores)
     best, second = ranked[0], ranked[1]
     score = scores[best][0]
     if score < MIN_SCORE:

@@ -149,6 +149,12 @@ def menu_x(frame: Frame) -> Point | None:
     return None if found is None else found.centre
 
 
+def placement_x(frame: Frame) -> Point | None:
+    """The red X of a building being placed."""
+    placement = find_placement(frame)
+    return None if placement is None else placement.cancel
+
+
 def th_blocked_x(frame: Frame) -> Point | None:
     """The centre of the X of "Upgrade Locked", or None when the title or the
     X is not found lit."""

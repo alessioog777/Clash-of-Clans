@@ -25,9 +25,19 @@ groups = [
 # Paid "New" rows of the list (only with new_buildings = true). FREE "New" rows (the
 # Crafting Station) need no group: with new_free = true they come before everything.
 new = ["squad_barracks"]
-heroes = ["archer_queen", "barbarian_king", "minion_prince", "grand_warden"]
+# The two of the high town halls (13 and 15) stand behind the four of every account.
+heroes = [
+  "archer_queen",
+  "barbarian_king",
+  "minion_prince",
+  "grand_warden",
+  "royal_champion",
+  "dragon_duke",
+]
 lab = ["laboratory"]
-army = ["clan_castle", "army_camp"]
+# The blacksmith and the pet house (from town hall 8 and 14) make every attack stronger as the
+# camps do, but only after ore or a pet's own upgrade: behind them.
+army = ["clan_castle", "army_camp", "blacksmith", "pet_house"]
 troop_buildings = [
   "barracks",
   "dark_barracks",
@@ -35,18 +45,49 @@ troop_buildings = [
   "dark_spell_factory",
   "workshop",
   "hero_hall",
+  # Above level 1 (its paid "New" row stands in "new").
+  "squad_barracks",
 ]
 storage = ["gold_storage", "elixir_storage", "dark_elixir_storage"]
+# A building without a cut title (menu/title_<id>.png: the Monolith, the Inferno Tower) is
+# skipped as "no_dialog_title". A row that opens a "Supercharge ..." (a building at its last
+# level, town hall 18 and 19) or "... (Locked)" window is not bought: the window is closed by
+# its X, the call ends, and after two of them the row is given up for the run.
 splash_air = [
   "inferno_tower",
   "eagle_artillery",
+  "scattershot",
+  "monolith",
+  "firespitter",
+  # Only "Rage Spell Tower" is a known title: with another spell the row is given up after
+  # two tries.
+  "spell_tower",
+  "super_wizard_tower",
   "x_bow",
   "wizard_tower",
   "air_defense",
   "bomb_tower",
 ]
-defense = ["cannon", "archer_tower", "mortar", "air_sweeper", "hidden_tesla"]
+# The merged towers first: one of them stands for two of the single ones.
+defense = [
+  "ricochet_cannon",
+  "multi_archer_tower",
+  "multi_gear_tower",
+  "revenge_tower",
+  "spiky_tower",
+  "firecracker_tower",
+  "cannon",
+  "archer_tower",
+  "mortar",
+  "air_sweeper",
+  "hidden_tesla",
+  # A hut shoots only from level 2 on and weakly.
+  "builder_hut",
+]
+# The guardians (Longshot, Logger, Smasher) are in no group: the game data has no prices for
+# them, so their rows are never bought.
 traps = [
+  "giga_bomb",
   "seeking_air_mine",
   "skeleton_trap",
   "spring_trap",
