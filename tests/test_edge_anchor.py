@@ -19,12 +19,12 @@ from test_dragon_balloons import SelectedBalloonSim
 from cocbot import attack_cli, enemy_edge, farm
 from cocbot.attack import Attack, AttackStatus
 from cocbot.attack_battle import Battle
-from cocbot.attack_edge import MAX_LOST, STEP_OUT
+from cocbot.attack_edge import MAX_LOST, STEP_OUT, EdgeOut
 from cocbot.battle_layout import check_map_point, contains
 from cocbot.config import _Section
 from cocbot.enemy_edge import depth, edge_finder, find_anchors
 from cocbot.enemy_map import EnemyMap
-from cocbot.errors import ConfigError
+from cocbot.errors import ConfigError, InputError
 from cocbot.gaps_config import EdgePointsConfig, parse_edge_points
 from cocbot.geometry import Point
 
@@ -417,3 +417,44 @@ def test_every_step_out_stays_on_the_map_and_clear_of_the_displays():
             new = Point(point.x + dx, point.y + dy)
             check_map_point(new, BATTLE.size, BATTLE.map, BATTLE.hud)
             assert 0.8 < depth(ef.PLAIN, edge, new) - depth(ef.PLAIN, edge, point) < 1.0
+
+
+class _Moves(EdgeOut):
+    """Only what ``_move_out`` needs."""
+
+    def __init__(self) -> None:
+        self._battle_layout = BATTLE
+        self._tapper = SimpleNamespace(moved={})
+        self._init_step_out("use")
+
+
+def test_a_refused_point_goes_two_steps_out():
+    moves = _Moves()
+    names = [
+        (edge, n) for edge, side in BATTLE.deploy.items() for n in range(1, len(side.points) + 1)
+    ]
+    moves._move_out(names)
+    assert set(moves._tapper.moved) == set(names)
+    for (edge, number), new in moves._tapper.moved.items():
+        old, (dx, dy) = BATTLE.deploy[edge].points[number - 1], STEP_OUT[edge]
+        assert new == Point(old.x + 2 * dx, old.y + 2 * dy)
+
+
+def test_where_the_map_ends_it_goes_one_step(monkeypatch):
+    old, (dx, dy) = BATTLE.deploy["nw"].points[3], STEP_OUT["nw"]
+    near, far = Point(old.x + dx, old.y + dy), Point(old.x + 2 * dx, old.y + 2 * dy)
+
+    def check(point, *_):
+        if point == far or point in gone:
+            raise InputError("outside the map")
+
+    gone = []
+    monkeypatch.setattr("cocbot.attack_edge.check_map_point", check)
+    moves = _Moves()
+    moves._move_out([("nw", 4)])
+    assert moves._tapper.moved == {("nw", 4): near}
+    # No room at all: the point stays where it is.
+    gone.append(near)
+    moves = _Moves()
+    moves._move_out([("nw", 4)])
+    assert moves._tapper.moved == {}

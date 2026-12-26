@@ -23,7 +23,10 @@ Moves = dict[Name, Point]
 # What to use instead of the fixed points on this frame.
 EdgeFinder = Callable[[Frame], Moves]
 # About 0.9 tiles straight out, in pixels: the refused points lay up to 1.3 tiles inside the
-# red line, and the game takes a tap less than 0.87 tiles inside it.
+# red line, and the game takes a tap less than 0.87 tiles inside it. On eight bases of the
+# large account (25. and 26.12.) one step often ended just inside the line, two on it or
+# outside: a point goes ``STEPS_OUT`` steps, or fewer where the map ends.
+STEPS_OUT = (2, 1)
 STEP_OUT = {"sw": (-9, 7), "se": (9, 7), "nw": (-9, -7), "ne": (9, -7)}
 # After so many refusals on a side since a moved point took a troop (2 to 3 s each; a row
 # counted in one look is one), the points refused alone are used only when no other is left.
@@ -124,12 +127,14 @@ class EdgeOut:
             if name in self._took or name in self._stepped or name in self._tapper.moved:
                 continue
             old, (dx, dy) = battle.deploy[name[0]].points[name[1] - 1], STEP_OUT[name[0]]
-            new = Point(old.x + dx, old.y + dy)
-            try:
-                check_map_point(new, battle.size, battle.map, battle.hud)
-            except InputError:
-                continue
-            moves[name] = new
+            for steps in STEPS_OUT:
+                new = Point(old.x + steps * dx, old.y + steps * dy)
+                try:
+                    check_map_point(new, battle.size, battle.map, battle.hud)
+                except InputError:
+                    continue
+                moves[name] = new
+                break
         if not moves:
             return
         self._stepped.update(moves)
