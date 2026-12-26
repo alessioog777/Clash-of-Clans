@@ -119,7 +119,11 @@ def test_a_further_plan_must_fit_the_other_files():
 
 def test_the_shipped_file_has_a_pekka_plan_and_a_dragon_plan():
     plan = load_attack_plan(PLAN_TOML)
-    assert plan.name == "pekka" and [o.name for o in plan.others] == ["dragons", "electro"]
+    assert plan.name == "pekka" and [o.name for o in plan.others] == [
+        "dragons",
+        "electro",
+        "riders",
+    ]
     assert choose_plan(plan, DRAGON_UNITS).name == "dragons"
     assert choose_plan(plan, PEKKA_UNITS) is plan
     # Nothing the plans know (or nothing at all): the plan of the top, as before.
@@ -128,7 +132,7 @@ def test_the_shipped_file_has_a_pekka_plan_and_a_dragon_plan():
     # One stray Dragon (a clan castle card) in a P.E.K.K.A army: still the P.E.K.K.A plan.
     assert choose_plan(plan, [*PEKKA_UNITS, "dragon"]) is plan
     assert choose_plan(plan, ["pekka", "dragon"]) is plan
-    assert plan.others[0].unless == ("pekka",)
+    assert plan.others[0].unless == ("pekka", "dragon_rider")
 
 
 def test_the_electro_plan_leaves_no_common_card_at_home():
@@ -144,6 +148,29 @@ def test_the_electro_plan_leaves_no_common_card_at_home():
     assert deployed >= heroes | {"wall_wrecker", "battle_blimp", "clan_banner", "balloon"}
     assert {s.unit for s in electro.steps if s.action is Action.ABILITY} == heroes
     assert electro.steps[-1].action is Action.SPELLS_LEFT
+
+
+def test_the_plan_of_the_dragon_riders_uses_the_whole_army():
+    """7 Dragons, 8 Riders, 5 Totem, 2 Rage, 2 Freeze and the four heroes (26.12.)."""
+    plan = load_attack_plan(PLAN_TOML)
+    riders = plan.others[2]
+    army = {"dragon": 7, "dragon_rider": 8, "totem_spell": 5, "rage_spell": 2, "freeze_spell": 2}
+    heroes = {"minion_prince", "dragon_duke", "grand_warden", "royal_champion"}
+    assert choose_plan(plan, [*army, *heroes]) is riders
+    assert choose_plan(plan, [*army, *heroes, "electro_dragon"]) is riders
+    assert riders.aim_spells
+    placed = {
+        unit: sum(len(s.points) * s.each for s in riders.steps if s.unit == unit) for unit in army
+    }
+    assert placed == army
+    deployed = {s.unit for s in riders.steps if s.action is Action.DEPLOY}
+    assert deployed >= heroes | {"wall_wrecker", "battle_blimp", "clan_banner"}
+    assert {s.unit for s in riders.steps if s.action is Action.ABILITY} >= heroes
+    assert riders.steps[-1].action is Action.SPELLS_LEFT
+    # The Duke is stronger alone: nobody else on his point or the one beside it.
+    duke = next(s for s in riders.steps if s.unit == "dragon_duke")
+    beside = [s for s in riders.steps if s.action is Action.DEPLOY and {2, 3} & set(s.points)]
+    assert duke.points == (2,) and beside == [duke]
 
 
 def test_aim_spells_is_true_or_false(tmp_path):

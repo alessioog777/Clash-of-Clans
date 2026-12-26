@@ -169,7 +169,7 @@ name = "dragons"
 when = ["dragon"]
 # A P.E.K.K.A army with one Dragon (say, donated into the clan castle) keeps the P.E.K.K.A
 # plan: this plan has no step for P.E.K.K.A, Archers or the Queen.
-unless = ["pekka"]
+unless = ["pekka", "dragon_rider"]
 
   # Four of the eleven Dragons make the funnel, two on either side.
   [[plan.step]]
@@ -487,3 +487,197 @@ aim_spells = true
   action = "spells_left"
   points = [1, 2]
   at_s = 54
+
+# The large account (town hall 19), from 26.12.: 7 Dragons, 8 Dragon Riders, 5 Totem, 2 Rage,
+# 2 Freeze. With one kind of spell in the clan castle these are 11 cards, as many as the troop
+# bar shows. Human players win three stars with such armies clearly more often than with Electro
+# Dragons (trophycoach.com, 26.12.).
+[[plan]]
+name = "riders"
+when = ["dragon_rider"]
+unless = ["pekka"]
+aim_spells = true
+
+  # The Dragon Duke fights best with no other flying troop near him: a flank of his own.
+  [[plan.step]]
+  unit = "dragon_duke"
+  action = "deploy"
+  points = [2]
+
+  # The other flank.
+  [[plan.step]]
+  unit = "dragon"
+  action = "deploy"
+  points = [4, 5]
+
+  [[plan.step]]
+  unit = "minion_prince"
+  action = "deploy"
+  points = [5]
+  at_s = 2
+
+  # Dragons take the outer buildings, the faster Riders go for the defenses behind them.
+  [[plan.step]]
+  unit = "dragon"
+  action = "deploy"
+  points = [6, 1, 7, 6, 7]
+  at_s = 7
+
+  [[plan.step]]
+  unit = "dragon_rider"
+  action = "deploy"
+  points = [6, 1, 7, 1]
+  each = 2
+  at_s = 12
+
+  [[plan.step]]
+  unit = "grand_warden"
+  action = "deploy"
+  points = [1]
+  at_s = 13
+
+  [[plan.step]]
+  unit = "battle_blimp"
+  action = "deploy"
+  points = [1]
+  at_s = 14
+
+  [[plan.step]]
+  unit = "wall_wrecker"
+  action = "deploy"
+  points = [1]
+  at_s = 14
+
+  [[plan.step]]
+  unit = "clan_banner"
+  action = "deploy"
+  points = [1]
+  at_s = 14
+
+  [[plan.step]]
+  unit = "barbarian_king"
+  action = "deploy"
+  points = [6]
+  at_s = 14
+
+  [[plan.step]]
+  unit = "archer_queen"
+  action = "deploy"
+  points = [7]
+  at_s = 14
+
+  [[plan.step]]
+  unit = "royal_champion"
+  action = "deploy"
+  points = [1]
+  at_s = 15
+
+  [[plan.step]]
+  unit = "baby_dragon"
+  action = "deploy"
+  points = [6, 7]
+  each = 2
+  at_s = 15
+
+  [[plan.step]]
+  unit = "balloon"
+  action = "deploy"
+  points = [6, 7]
+  each = 4
+  at_s = 16
+
+  # Totems draw the fire of the defenses: one after the other, ahead of the army.
+  [[plan.step]]
+  unit = "totem_spell"
+  action = "spell"
+  points = [3]
+  at_s = 17
+
+  [[plan.step]]
+  unit = "rage_spell"
+  action = "spell"
+  points = [4]
+  at_s = 21
+
+  [[plan.step]]
+  unit = "totem_spell"
+  action = "spell"
+  points = [4]
+  at_s = 25
+
+  [[plan.step]]
+  unit = "dragon_duke"
+  action = "ability"
+  at_s = 27
+
+  [[plan.step]]
+  unit = "minion_prince"
+  action = "ability"
+  at_s = 30
+
+  [[plan.step]]
+  unit = "freeze_spell"
+  action = "spell"
+  points = [2]
+  at_s = 31
+
+  [[plan.step]]
+  unit = "barbarian_king"
+  action = "ability"
+  at_s = 32
+
+  [[plan.step]]
+  unit = "totem_spell"
+  action = "spell"
+  points = [5]
+  at_s = 33
+
+  [[plan.step]]
+  unit = "royal_champion"
+  action = "ability"
+  at_s = 34
+
+  [[plan.step]]
+  unit = "archer_queen"
+  action = "ability"
+  at_s = 35
+
+  [[plan.step]]
+  unit = "rage_spell"
+  action = "spell"
+  points = [2]
+  at_s = 37
+
+  [[plan.step]]
+  unit = "grand_warden"
+  action = "ability"
+  at_s = 39
+
+  [[plan.step]]
+  unit = "totem_spell"
+  action = "spell"
+  points = [2]
+  at_s = 42
+
+  [[plan.step]]
+  unit = "freeze_spell"
+  action = "spell"
+  points = [1]
+  at_s = 46
+
+  [[plan.step]]
+  unit = "rage_spell_clan"
+  action = "spell"
+  points = [1]
+  at_s = 48
+
+  [[plan.step]]
+  unit = "totem_spell"
+  action = "spell"
+  points = [1]
+  at_s = 52
+
+  [[plan.step]]
+  action = "spells_left"
+  points = [1, 2]
+  at_s = 56

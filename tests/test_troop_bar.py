@@ -367,6 +367,7 @@ def test_the_shipped_pictures_avoid_everything_that_moves(layout):
     dragons += [("lightning_spell", P), ("earthquake_spell", P), ("battle_blimp", S)]
     dragons += [("clan_banner", S), ("electro_dragon", T), ("dragon_duke", H)]
     dragons += [("royal_champion", H), ("freeze_spell", P), ("invisibility_spell", P)]
+    dragons += [("dragon_rider", T), ("totem_spell", P)]
     assert [(icon.unit, icon.kind) for icon in layout.icons] == [
         (unit, kind) for kind, unit, _, _ in EXPECTED
     ] + dragons
@@ -379,6 +380,23 @@ def test_the_shipped_pictures_avoid_everything_that_moves(layout):
     # The "!" of a siege card bobs over the middle of its picture.
     sieges = [icon for icon in layout.icons if icon.kind is S]
     assert len(sieges) == 3 and all(icon.offset.x >= 48 for icon in sieges)
+
+
+def test_the_bar_of_the_dragon_riders(layout):
+    """Live 26.12.: every card has its name."""
+    frame = np.zeros((750, 1200, 3), np.uint8)
+    frame[600:] = frames.data("troop_bar/live/riders_bar.png")
+    bar = read_troop_bar(frame, layout)
+    heroes = ["minion_prince", "dragon_duke", "grand_warden", "royal_champion"]
+    assert bar.clean and [(slot.unit, slot.count) for slot in bar.slots] == [
+        ("dragon", 7),
+        ("dragon_rider", 8),
+        ("battle_blimp", None),
+        *[(hero, None) for hero in heroes],
+        ("totem_spell", 5),
+        ("rage_spell", 2),
+        ("freeze_spell", 2),
+    ]
 
 
 # --- two reads, printing ----------------------------------------------------------------
