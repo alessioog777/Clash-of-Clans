@@ -12,10 +12,11 @@ when one is due:
   it is ready without a tap); the interval gives it time, and a battle whose troop bar
   shows fewer than ``min_troops`` troop units is ended for free before anything is
   deployed (status ``skipped``);
-- not every storage with a configured capacity is full, or ``full_interval_s`` is set and
-  has passed since the start of the last attack that found a battle; a configured storage whose
-  counter was not read yet means: wait. Every attack forgets the storage values, so the
-  next one waits until the village has confirmed new ones (two equal reads).
+- not every storage is full (``storage_fill.storages_full``: by its capacity where that is
+  known, else by its bar), or ``full_interval_s`` is set and has passed since the start of the
+  last attack that found a battle; a storage with a capacity whose counter was not read yet
+  means: wait. Every attack forgets the storage values, so the next one waits until the
+  village has confirmed new ones (two equal reads).
 
 The attack keeps its own tapper, budgets and screen checks; this module never taps. A
 search that accepted no village (``no_target``) waits for the next interval like any
@@ -60,7 +61,8 @@ from cocbot.device import Device
 from cocbot.errors import BotError, SessionLocked
 from cocbot.farm_config import STORAGE_NAMES, FarmConfig
 from cocbot.scout_tap import no_effect
-from cocbot.state import Resources, Screen
+from cocbot.state import BarLooks, Resources, Screen
+from cocbot.storage_fill import storages_full
 from cocbot.supervisor import Handler, TickContext, format_event
 from cocbot.vision import ScreenClassifier
 
@@ -72,6 +74,10 @@ _GOES_ON = (AttackStatus.DONE, AttackStatus.SKIPPED)
 # From this many searches in a row without an accepted village on, farming waits this long.
 MAX_NO_TARGETS = 3
 NO_TARGET_WAIT_S = 3600.0
+# The same for battles left at once because hardly any troops were there: each costs the
+# search, and an army that is not ready three times needs more than ``min_interval_s``.
+MAX_SKIPPED = 3
+SKIPPED_WAIT_S = 900.0
 # How long no attack starts after one that ended on the "Connection lost" window.
 CONNECTION_WAIT_S = 120.0
 # Waits before the next attack after the first and the second attack in a row that was
@@ -112,18 +118,6 @@ class Outlook:
 BeforeAttack = Callable[[TickContext, Outlook], bool]
 
 
-def storages_full(resources: Resources, cfg: FarmConfig) -> bool | None:
-    """Whether every storage with a configured capacity is full; None when one of them
-    was not read yet. False when no capacity is configured."""
-    configured = [name for name in STORAGE_NAMES if cfg.capacity(name) > 0]
-    if not configured:
-        return False
-    values = {name: getattr(resources, name) for name in configured}
-    if any(value is None for value in values.values()):
-        return None
-    return all(values[name] >= cfg.full_fraction * cfg.capacity(name) for name in configured)
-
-
 class Farm:
     """Village handler with attacks. One instance lives for the whole run."""
 
@@ -157,14 +151,19 @@ class Farm:
         self._waiting: str | None = None
         # Searches in a row that accepted no village.
         self.no_targets = 0
+        # Battles in a row that were left for want of troops.
+        self.skipped = 0
         # Attacks in a row given up for free, and until when the next one waits for that.
         self.free_aborts = 0
         self.resume_at: float | None = None
         # Since when only a counter that was not read holds the next attack back.
         self._unread_at: float | None = None
+        # The bars of the storages as the village showed them last.
+        self._bars: BarLooks = {}
 
     def handle(self, ctx: TickContext) -> None:
         self._village(ctx)
+        self._bars = ctx.state.bars
         if self.stopped is not None or self.ended:
             return
         why = self._not_now(ctx)
@@ -175,7 +174,7 @@ class Farm:
             return
         self._waiting = None
         if self._before_attack is not None:
-            full = storages_full(ctx.state.resources, self._cfg) is True
+            full = storages_full(ctx.state.resources, self._cfg, self._bars) is True
             if not self._before_attack(ctx, self.outlook(full)):
                 log.info(format_event("farm_wait", why="before_attack"))
                 return
@@ -197,7 +196,7 @@ class Farm:
             waits.append(self.resume_at - now)
         if self._unread_at is not None and now - self._unread_at >= UNREAD_S:
             return math.inf
-        if storages_full(resources, cfg):
+        if storages_full(resources, cfg, self._bars):
             if cfg.full_interval_s <= 0:
                 return math.inf
             if self.fought_at is not None:
@@ -238,7 +237,7 @@ class Farm:
             return "interval"
         if self.resume_at is not None and ctx.now < self.resume_at:
             return "backoff"
-        full = storages_full(ctx.state.resources, cfg)
+        full = storages_full(ctx.state.resources, cfg, self._bars)
         if full is None:
             self._unread_at = ctx.now if self._unread_at is None else self._unread_at
             return "resources_unknown"
@@ -326,6 +325,10 @@ class Farm:
         elif result.status in _GOES_ON:
             self.no_targets = 0
             self.free_aborts = 0
+            self.skipped = self.skipped + 1 if result.status is AttackStatus.SKIPPED else 0
+            if self.skipped >= MAX_SKIPPED:
+                self.resume_at = ctx.now + SKIPPED_WAIT_S
+                log.warning(format_event("farm_skipped_wait", wait_s=SKIPPED_WAIT_S))
         elif _connection_lost(result):
             # The supervisor answers the window on the next ticks; farming goes on in the
             # village behind it. No cap: without a connection there is no village tick.
@@ -364,6 +367,7 @@ class Farm:
         are stale. Until the village has confirmed new ones, the storage check waits."""
         ctx.state.resources = replace(ctx.state.resources, **dict.fromkeys(STORAGE_NAMES, None))
         ctx.state.resources_at = ctx.now
+        ctx.state.bars = {}
 
     def _verify_home(self, ctx: TickContext) -> None:
         """A fresh frame must show the village before anything else happens."""

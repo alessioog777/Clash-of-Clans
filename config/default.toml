@@ -189,25 +189,29 @@ reward_file = "config/reward.toml"
 [farm]
 # When `cocbot run --attack` starts an attack (the one of `cocbot attack`) from the home
 # village. Without --attack this section is not used.
-# Minimum time from the start of one attack to the start of the next, in seconds. Whether
-# the army is ready is not read in the village: this interval gives it time to be trained.
-min_interval_s = 900
+# Minimum time from the start of one attack to the start of the next, in seconds. An attack
+# takes two minutes, so with these values one follows the other until the storages are full
+# (they ran for days on a town hall 19). Whether the army is ready is not read in the
+# village: after three battles in a row without one the next waits 15 minutes.
+min_interval_s = 20
 # At most this many attacks per run.
-max_attacks = 20
+max_attacks = 1000
 # At most this many attacks per sliding hour.
-max_attacks_per_hour = 4
+max_attacks_per_hour = 40
 # A battle whose troop bar shows fewer troop units than this (spells, heroes and siege
 # machines not counted) is ended before anything is deployed, which is free; the attack
-# counts as skipped and the next one waits min_interval_s again. 0 = never skip.
+# counts as skipped and the next one waits min_interval_s again (from three in a row on 15
+# minutes). 0 = never skip.
 min_troops = 10
 # A storage counts as full from this fraction of its capacity on. No attack is started
-# while every storage with a capacity below is full (see full_interval_s).
+# while gold, elixir and dark elixir are all full (see full_interval_s).
 full_fraction = 0.95
 # While all of them are full: at least this long between two attacks, in seconds. Such an
 # attack brings no loot, but ore, the star bonus and event points. 0 = no attack then.
 full_interval_s = 0
-# Capacities of the storages; 0 = not known: that storage never counts as full. With all
-# three at 0 the storages are not checked. Gold storage capacity:
+# Capacities of the storages. Farming needs none: with 0 (not known) the coloured bar behind
+# the counter tells how full the storage is; a number here wins over the bar. The upgrades
+# and the loot cart need the number: [bot] detect_account looks it up. Gold storage capacity:
 gold_capacity = 0
 # Elixir storage capacity (0 = not known).
 elixir_capacity = 0

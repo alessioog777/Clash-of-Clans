@@ -1,5 +1,6 @@
 """What the bot currently knows about the game."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 
@@ -98,6 +99,10 @@ class Resources:
     gems: int | None = None
 
 
+# For each storage how full its bar was on the last looks (``storage_fill``).
+BarLooks = Mapping[str, tuple[float | None, ...]]
+
+
 @dataclass
 class GameState:
     screen: Screen = Screen.UNKNOWN
@@ -118,6 +123,8 @@ class GameState:
     resources: Resources = field(default_factory=Resources)
     # Time at which ``resources`` last changed; None = never read.
     resources_at: float | None = None
+    # The last two looks at the bars of the storages; empty = none since the last attack.
+    bars: BarLooks = field(default_factory=dict)
     last_collect_at: float | None = None
     total_collect_taps: int = 0
     # Taps a dialog handler sent to the current screen, and when the first was sent; both

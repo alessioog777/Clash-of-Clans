@@ -161,12 +161,9 @@ DEFAULT_SEARCH = Search(300_000, 5)
 
 def apply_account(config: Config, account: Account) -> Config:
     farm = config.farm
-    known = {
-        f"{name}_capacity": getattr(account, name)
-        for name in STORAGES
-        if farm.capacity(name) == 0 and getattr(account, name) > 0
-    }
-    config = replace(config, farm=replace(farm, **known))
+    found = tuple(n for n in STORAGES if farm.capacity(n) == 0 and getattr(account, n) > 0)
+    known = {f"{name}_capacity": getattr(account, name) for name in found}
+    config = replace(config, farm=replace(farm, **known, looked_up=found))
     level = account.town_hall or (13 if account.gold > MOST_GOLD_12 else 0)
     # Town hall 1 has no walls, and so no entry in the tables of the upgrades.
     if account.town_hall > 1 and config.upgrade.town_hall_level == 0:

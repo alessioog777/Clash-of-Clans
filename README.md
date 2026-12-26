@@ -382,19 +382,27 @@ taps on "next") when all of this holds (`[farm]` in `config/default.toml`):
   this tick;
 - at most `farm.max_attacks` attacks per run and `farm.max_attacks_per_hour` per sliding
   hour, and `farm.min_interval_s` since the start of the last attack;
-- not every storage with a configured capacity (`farm.gold_capacity`,
-  `elixir_capacity`, `dark_elixir_capacity`; 0 = not known) holds at least
-  `farm.full_fraction` of it. While one of those counters has not been read the farm
-  waits; every attack forgets the storage counters, so the next one waits until the
-  village has confirmed new values (two equal reads). With all three capacities at 0 (the default) the storages are not checked: the
-  HUD shows no capacity the bot can read.
+- gold, elixir and dark elixir are not all full, that is at least `farm.full_fraction`
+  (0.95). Nothing has to be set for that (`storage_fill.py`): the coloured bar behind each
+  counter tells how full the storage is, on two looks in a row; a bar that cannot be
+  measured counts as not full, and a village without dark elixir (the gems are in its row)
+  has two storages. Where a capacity is known the number counts instead of the bar: one set
+  as `farm.gold_capacity`, `elixir_capacity` or `dark_elixir_capacity`, or the one that
+  `[bot] detect_account` looked up (that one only while the bar does not show room: the
+  storage may have been upgraded since). While such a counter has not been read the farm
+  waits; every attack forgets the storages, so the next one waits until the village has
+  confirmed new values (two equal reads). While all are full: one attack per
+  `farm.full_interval_s`, or none with 0 (the default; the `.exe` has 3600).
+
+By default (`min_interval_s` 20, `max_attacks_per_hour` 40, `max_attacks` 1000) one attack
+follows the other until the storages are full.
 
 Whether the army is ready is not read in the village: nothing there shows it without a
 tap, and the army window (on the way of every search) was only ever recorded with a full
-army. Instead `farm.min_interval_s` gives the army time, and a battle whose troop bar
-shows fewer than `farm.min_troops` troop units (spells, heroes and siege machines not
-counted) is ended before anything is deployed, which is free (the search fee is spent);
-that attack counts as `skipped` and farming goes on after the next interval.
+army. Instead a battle whose troop bar shows fewer than `farm.min_troops` troop units
+(spells, heroes and siege machines not counted) is ended before anything is deployed, which
+is free (the search fee is spent); that attack counts as `skipped` and farming goes on after the next interval, from three in a
+row on after 15 minutes (`farm_skipped_wait`).
 
 A search that accepts no village (`no_target`) also waits for the next interval; from
 three in a row on farming waits an hour after each (`farm_no_target_wait`). Any other outcome (`aborted`, `dry_run`, an error,
@@ -882,7 +890,7 @@ process of its own or joins a run that already goes on, and never sends input to
 | Card or key | What it does |
 |-----|--------------|
 | `1` Betreuen (Village Care) | `cocbot run --upgrade --items --research`: everything but attacks |
-| `2` Farmen (Home Farm) | the same with `--attack`, and `--army` when `config/army.toml` has `enabled = true`: attacks by `[farm]` until gold, elixir and dark elixir are all full, then one per `full_interval_s`. Its limits hold too: by default an attack every 15 minutes and 20 per run (`max_attacks`), so it can end before the storages are full; the window then says that all attacks of this run are done |
+| `2` Farmen (Home Farm) | the same with `--attack`, and `--army` when `config/army.toml` has `enabled = true`: attacks by `[farm]`, one after the other until gold, elixir and dark elixir are all full, then one per `full_interval_s`. The bot sees by itself when they are full. The limits of `[farm]` hold too (by default 40 an hour and 1000 per run) |
 | `3` Clankrieg (Clan War) | stops the bot cleanly, reads all enemies and lets the user choose one; no attack yet |
 | `W` | after `3`: start the same kind of run again that was stopped for it (never by itself) |
 | `4` Nachtwelt (Night Farm) | the same as `1` with `--night --night-farm`; like every card of the night village only when `[night]` has `enabled = true` |

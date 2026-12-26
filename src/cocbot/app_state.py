@@ -30,7 +30,10 @@ _WORTH_SAYING_S = 5.0
 # The cards from left to right, with what the mode does.
 MODES: Mapping[str, tuple[Mode, str]] = {
     "care": (Mode.CARE, "Collects, upgrades, researches and tidies up. No attacks."),
-    "farm": (Mode.FARM, "Village Care, plus attacks until storages are full or a limit is hit."),
+    "farm": (
+        Mode.FARM,
+        "Village Care, plus one attack after another until your storages are full.",
+    ),
     "night": (Mode.NIGHT, "Village Care, plus Builder Base battles up to the daily limit."),
     "both": (Mode.BOTH, "Attacks at home, and boat trips in the breaks between."),
     "single": (Mode.SINGLE, "One attack from your home village, then the bot stops."),

@@ -204,7 +204,7 @@ class _Section:
         self._name = name
         self._table = table
         self._root = root
-        allowed = [f.name for f in fields(cls)]
+        allowed = [f.name for f in fields(cls) if f.metadata.get("key", True)]
         for key in table:
             if key not in allowed:
                 raise ConfigError(f"{name}.{key}: unknown key")
