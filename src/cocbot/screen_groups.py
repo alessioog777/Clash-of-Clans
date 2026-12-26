@@ -26,6 +26,7 @@ UNATTENDED_SCREENS = (
     *NIGHT_SCREENS,
     Screen.ATTACK_MENU,
     Screen.ARMY_WINDOW,
+    Screen.ARMY_EDITOR,
     Screen.ATTACK_SEARCH,
     Screen.SCOUT,
     Screen.BATTLE,

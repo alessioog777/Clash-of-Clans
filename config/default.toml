@@ -340,6 +340,17 @@ backoff_s = 7200
 # How long a screen is waited for after a tap, in seconds.
 wait_s = 6.0
 
+[castle]
+# Ask the clan for troops during `cocbot run`: "Edit Army", the castle button, "Send". What is
+# asked for is the wish list set in the game. Only while the button shows its "+": as long as an
+# earlier request waits it costs gems and is left alone. The text field is emptied before, so
+# nothing is written to the clan. Off by default, because the whole clan sees the request.
+enabled = false
+# From one request to the next look.
+interval_s = 1200
+# After a look that found no free request.
+retry_s = 600
+
 [zap]
 # Lightning and Earthquake Spells on the enemy's air defenses before the first troop
 # (`cocbot run --attack`). "off": the spells go where the attack plan puts them. "shadow":

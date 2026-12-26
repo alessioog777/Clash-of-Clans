@@ -6,6 +6,7 @@ that is on two cards, so neither was cast.
 """
 
 from dataclasses import replace
+from types import SimpleNamespace
 
 import frames
 import pytest
@@ -16,7 +17,7 @@ from test_attack_siege import attack, live_bar
 
 from cocbot.attack_cards import army_spells
 from cocbot.attack_plan import Action, Step
-from cocbot.attack_spells import NEVER_LEFT
+from cocbot.attack_spells import FOR_TROOPS, NEVER_LEFT, SpellsOnTroops
 from cocbot.attack_zap import Zap
 from cocbot.errors import VisionError
 from cocbot.geometry import Point
@@ -282,3 +283,35 @@ def test_an_invisibility_spell_stays_in_the_bar(config, clock, monkeypatch):
     sim = SiegeSim(clock)
     attack(config, sim, clock, replace(layout, plan=plan))
     assert [unit for unit, _ in rages(sim)] == [RAGE]
+
+
+def test_with_aimed_spells_it_goes_to_the_own_troops_at_the_end(config, clock, monkeypatch):
+    """All 63 battles of 26.12. ended with both Invisibility spells in the bar."""
+    monkeypatch.setattr("cocbot.attack_spells.spell_point", lambda *_: (Point(500, 300), 2000))
+    monkeypatch.setattr("cocbot.attack_battle.NEVER_LEFT", (CLAN_RAGE,))
+    layout = aiming()
+    plans = [
+        replace(p, steps=tuple(s for s in p.steps if s.unit != CLAN_RAGE))
+        for p in layout.plan.others
+    ]
+    sim = SiegeSim(clock)
+    attack(config, sim, clock, replace(layout, plan=replace(layout.plan, others=tuple(plans))))
+    assert {unit for unit, _ in rages(sim)} == {RAGE, CLAN_RAGE}
+    assert "invisibility_spell" in FOR_TROOPS
+
+
+@pytest.mark.parametrize(("kind", "leads"), [("rage_spell", True), ("invisibility_spell", False)])
+def test_only_invisibility_gets_no_lead(monkeypatch, kind, leads):
+    asked = []
+
+    def look(frame, before, village, taken, ahead):
+        asked.append(ahead)
+        return Point(500, 300), 2000
+
+    monkeypatch.setattr("cocbot.attack_spells.spell_point", look)
+    spells = SpellsOnTroops()
+    spells._layout, spells._edges = shipped_attack_layout(), ["sw"]
+    spells._sleep, spells._clock = lambda _: None, lambda: 0.0
+    spells._sight = lambda: SimpleNamespace(frame=None)
+    assert spells._army_place(kind) == (Point(500, 300), 2000)
+    assert (asked[0] is not None) is leads

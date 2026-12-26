@@ -1,4 +1,4 @@
-"""A Rage or a Freeze goes to where the own troops are, not to a fixed point
+"""A Rage, a Freeze or an Invisibility goes to where the own troops are, not to a fixed point
 (``SpellsOnTroops``, mixed into ``Battle``); ``attack_troops`` finds them.
 
 Only in a plan with ``aim_spells``, and never the spells of ``[zap]``, whose points are
@@ -26,9 +26,11 @@ from cocbot.supervisor import format_event
 log = logging.getLogger("cocbot.attack")
 
 # The spells that work on the own troops or on what those fight.
-FOR_TROOPS = ("rage_spell", "freeze_spell")
-# ``spells_left`` does not cast it: on a fixed point it only shields what stands there.
+FOR_TROOPS = ("rage_spell", "freeze_spell", "invisibility_spell")
+# Without ``aim_spells`` it stays in the bar: on a fixed point it only shields what stands there.
 NEVER_LEFT = ("invisibility_spell",)
+# It hides at once and only for some seconds: no lead along the way of the army.
+NO_LEAD = ("invisibility_spell",)
 # So long another spell of the same kind keeps away from the place of one that still works.
 WORKS_S = 12.0
 # Between the two looks that show what moves.
@@ -98,7 +100,7 @@ class SpellsOnTroops:
         middle = Point((left.x + right.x) // 2, left.y)
         half = (right.x - left.x) // 2
         village = (middle, half, half * 3 // 4)
-        ahead = AHEAD.get(self._edges[0]) if self._edges else None
+        ahead = AHEAD.get(self._edges[0]) if self._edges and kind not in NO_LEAD else None
         try:
             found = spell_point(frame, before, village, taken, ahead)
         except (cv2.error, ValueError) as exc:
