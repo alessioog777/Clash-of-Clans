@@ -239,6 +239,7 @@ def test_no_way_home_is_stuck_and_an_unproven_purchase_stays_the_status(monkeypa
 
 def test_without_a_boat_nothing_is_tapped(monkeypatch):
     game = NightGame(boat=False)
+    game.swipe = lambda *args: None  # the map is dragged up a little
     flow = make_flow(monkeypatch, game)
     assert flow.run(ALL, 0).status is NightStatus.BOAT_NOT_FOUND
     assert game.taps == [] and not flow.away
