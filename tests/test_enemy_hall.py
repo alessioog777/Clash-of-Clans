@@ -44,6 +44,9 @@ def test_hall_found(name):
         ("th19_cyan.png", (560, 140), (605, 185)),
         ("th19_pink.png", (510, 336), (552, 378)),
         ("th19_gold.png", (542, 290), (587, 336)),
+        # Not found in 62 of 602 battles until 26.12.: mostly these two.
+        ("dark_blue.png", (555, 304), (600, 352)),
+        ("th18_guarded.png", (482, 322), (523, 346)),
         # Only the top shows above the troop bar.
         ("cut_th11.png", (598, 584), (648, 615)),
         ("cut_th12.png", (530, 584), (582, 625)),
