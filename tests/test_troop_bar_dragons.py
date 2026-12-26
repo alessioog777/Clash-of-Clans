@@ -100,3 +100,14 @@ def test_a_grey_card_of_the_dragon_army_keeps_its_name(layout, unit, x):
     frame[frames.CARD_TOP : frames.CARD_TOP + 103, x : x + 77] = grey
     found = unit_of(frame, Point(x, frames.CARD_TOP), layout, grey=True)
     assert found is not None and found[0].unit == unit
+
+
+def test_a_selected_card_whose_white_side_falls_between_two_columns(layout):
+    """Live 26.12.: the selected Dragon was not seen, and all 7 stayed at home."""
+    frame = np.zeros((750, 1200, 3), np.uint8)
+    frame[600:] = frames.data("troop_bar/live/riders_dragon_selected.png")
+    bar = read_troop_bar(frame, layout)
+    assert bar.clean and len(bar.slots) == 10
+    first, second = bar.slots[:2]
+    assert (first.unit, first.count, first.state) == ("dragon", 7, CardState.SELECTED)
+    assert (second.unit, second.count, second.state) == ("dragon_rider", 8, CardState.READY)

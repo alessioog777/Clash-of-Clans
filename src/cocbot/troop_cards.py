@@ -251,17 +251,20 @@ def _selected_box(
         return None
     x0 = max(0, start - _SELECTED_SEARCH)
     x1 = min(frame.shape[1], start + length + _SELECTED_SEARCH)
-    white = frame[top : band.y + band.h, x0:x1].min(axis=2) >= _white()
-    sides = np.flatnonzero(white.sum(axis=0) >= _SELECTED_SIDE)
-    if len(sides) < 2:
-        return None
-    left, right = x0 + int(sides[0]), x0 + int(sides[-1])
-    if left >= start or right < start + length - 1:
-        return None
+    darkest = frame[top : band.y + band.h, x0:x1].min(axis=2)
     span = _SCALED_SPAN if scaled.active() else _SELECTED_SPAN
-    if not span[0] <= right - left <= span[1]:
-        return None
-    return left, right
+    # A side that falls between two columns shares its white with both, and neither is
+    # really white: the left side of the first card with two kinds of troops in the bar.
+    for limit in (_white(), _NEARLY_WHITE):
+        sides = np.flatnonzero((darkest >= limit).sum(axis=0) >= _SELECTED_SIDE)
+        if len(sides) < 2:
+            continue
+        left, right = x0 + int(sides[0]), x0 + int(sides[-1])
+        if left >= start or right < start + length - 1:
+            continue
+        if span[0] <= right - left <= span[1]:
+            return left, right
+    return None
 
 
 def _read_selected(frame: Frame, layout: TroopBarLayout, left: int, right: int) -> FoundCard | None:
