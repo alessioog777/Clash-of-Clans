@@ -262,11 +262,11 @@ def read_battle_result(frame: Frame, templates: ResultTemplates) -> BattleResult
         raise VisionError("frame must be a uint8 BGR image of shape (height, width, 3)")
     if frame.shape[:2] != (FRAME_SIZE.height, FRAME_SIZE.width):
         return BattleResult()
-    for rows, scale in ((_ROWS, _LOOT_SCALE), (_RANKED_ROWS, _RANKED_SCALE)):
-        if _is_color(frame, *rows["gold"][1:], _ICON_TOLERANCE):
-            break
-    else:
+    looks = ((_ROWS, _LOOT_SCALE), (_RANKED_ROWS, _RANKED_SCALE))
+    lit = [look for look in looks if _is_color(frame, *look[0]["gold"][1:], _ICON_TOLERANCE)]
+    if not lit:
         return BattleResult()
+    rows, scale = lit[0]
     loot: dict[str, int | None] = {}
     for name, (region, probe, color) in rows.items():
         loot[name] = None
