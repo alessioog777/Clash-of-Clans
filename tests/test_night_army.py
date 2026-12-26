@@ -41,10 +41,26 @@ def test_the_place_of_the_sixth_camp():
     assert next_edit(army) == Edit(G)
 
 
-def test_the_troops_below():
-    for name, at in ((W, Point(554, 580)), (G, Point(378, 490))):
-        point = pool_card(fight("army_ships.png"), name)
-        assert abs(point.x - at.x) <= 12 and abs(point.y - at.y) <= 25
+def test_six_camps_are_seen_without_a_setting():
+    """The large account of 26.12.: the sixth troop shows its camp."""
+    army = read_army(fight("army_six_open.png"), 5)
+    assert army == ArmySeen(True, (W, W, W, W, None, O), W)
+    army = read_army(fight("army_six.png"), 5)
+    assert army == ArmySeen(True, (W, W, W, W, G, O), W)
+    assert next_edit(army) == Edit(at=SIXTH)
+    # The sixth card is taken out: only the red mark still tells of its camp.
+    frame = fight("army_six.png").copy()
+    frame[238:350, 713:793] = fight("army_witches.png")[238:350, 713:793]
+    assert len(read_army(frame, 5).start) == 5
+    frame[200:225, 145:170] = fight("army_six_open.png")[200:225, 145:170]
+    assert read_army(frame, 5).start == (W, W, W, W, G, None)
+
+
+@pytest.mark.parametrize("picture", ["army_ships.png", "army_six.png", "army_six_open.png"])
+def test_the_troops_below_are_tapped_clear_of_their_info_button(picture):
+    for name, at in ((W, Point(554, 590)), (G, Point(378, 500))):
+        point = pool_card(fight(picture), name)
+        assert abs(point.x - at.x) <= 12 and abs(point.y - at.y) <= 15
 
 
 @pytest.mark.parametrize(

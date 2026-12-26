@@ -1,6 +1,6 @@
 """The army of the night battles: the battle machine, four night witches and a boxer giant,
 with a night witch as the reinforcement of the second stage (23.12.2026: 200 % twice).
-A sixth army camp (``night.army_camps``) holds a second giant.
+A sixth army camp (``night.army_camps``, or seen in the window) holds a second giant.
 
 Read in the window "Choose Army", which shows the reinforcement too. A card that does not
 fit is taken out by its red minus and the wanted troop is put in from the row below; every
@@ -41,6 +41,11 @@ CARD_SCORE = 0.85
 POOL_SCORE = 0.7
 EMPTY_STD = 25.0
 HERO_PORTRAIT = Region(158, 238, 64, 74)
+# From the face of a troop in the row below to where it is tapped: the "i" at the upper right
+# of the card answers down to the face (live 26.12.: it opened the troop's window).
+POOL_TAP_DOWN = 28
+# The mark before "Starting:", a white "!" on red while a camp there is empty.
+START_MARK = Region(149, 204, 17, 17)
 
 
 def wanted(camps: int) -> dict[str, int]:
@@ -75,18 +80,25 @@ def _troop(frame: Frame, at: Point) -> str | None:
     return best if scores[best] >= CARD_SCORE else OTHER
 
 
+def _camp_empty(frame: Frame) -> bool:
+    blue, green, red = START_MARK.crop(frame).reshape(-1, 3).mean(axis=0)
+    return bool(red >= green + 60 and red >= blue + 60)
+
+
 def read_army(frame: Frame, camps: int) -> ArmySeen | None:
-    """The cards of "Choose Army", of the starting ones the first ``camps``; None when that
-    window is not open."""
+    """The cards of "Choose Army", of the starting ones the first ``camps``, or all six when
+    the sixth camp shows; None when that window is not open."""
     if army_window(require(frame)) is None:
         return None
     hero = _score(HERO_PORTRAIT.crop(frame), template("troop_hero").image) >= CARD_SCORE
-    start = tuple(_troop(frame, at) for at in ARMY_CARDS[:camps])
+    start = tuple(_troop(frame, at) for at in ARMY_CARDS)
+    if start[-1] is EMPTY and not (EMPTY not in start[:-1] and _camp_empty(frame)):
+        start = start[:camps]
     return ArmySeen(hero, start, _troop(frame, ARMY_RESERVE))
 
 
 def pool_card(frame: Frame, name: str) -> Point | None:
-    """The troop ``name`` in the row below, grey or not."""
+    """Where to tap the troop ``name`` in the row below, grey or not."""
     if army_window(require(frame)) is None:
         return None
     area = cv2.cvtColor(ARMY_POOL.crop(frame), cv2.COLOR_BGR2GRAY)
@@ -96,7 +108,7 @@ def pool_card(frame: Frame, name: str) -> Point | None:
     if score < POOL_SCORE:
         return None
     height, width = image.shape[:2]
-    return Point(ARMY_POOL.x + x + width // 2, ARMY_POOL.y + y + height // 2)
+    return Point(ARMY_POOL.x + x + width // 2, ARMY_POOL.y + y + height // 2 + POOL_TAP_DOWN)
 
 
 def edit_button(frame: Frame) -> Point | None:
@@ -166,7 +178,7 @@ class NightArmy:
         hand = self.hand
         army = self._read()
         # Every card, the reinforcement too, out and in again.
-        for _ in range(2 * (hand.config.army_camps + 1)):
+        for _ in range(2 * (len(ARMY_CARDS) + 1)):
             if army is None:
                 return "the army could not be read"
             if army.fits:
