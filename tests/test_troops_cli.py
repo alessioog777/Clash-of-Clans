@@ -75,7 +75,7 @@ def test_the_shipped_layout():
     assert sorted(layout.digits) == list("0123456789")
     # The P.E.K.K.A army (8), the six new cards of the dragon army, the Battle Blimp and the
     # banner of the clan castle.
-    assert len(layout.icons) == 21
+    assert len(layout.icons) == 23
     # A hero's picture is only the part of the card without equipment and level.
     assert all(icon.offset == Point(8, 23) for icon in layout.icons if icon.kind == "troop")
 
