@@ -10,13 +10,21 @@ The wings of the Electro Dragons show without a bar, in the colours of ``_troops
 take these colours too: the ability of the Minion Prince freezes a group of them ice-blue,
 that of the Grand Warden lays gold over all in its circle. But a building keeps its shape in
 a new colour, and a troop does not: only what looks different in shape counts (``_reshaped``).
+
+The big star the game shows when one is won ("Awesome!") is white like a protected troop, and moves:
+it and the word under it are left out (``_star``).
 """
+
+import logging
 
 import cv2
 import numpy as np
 from numpy.typing import NDArray
 
 from cocbot.geometry import Frame, Point
+from cocbot.supervisor import format_event
+
+log = logging.getLogger("cocbot.attack")
 
 # From the bar to the ground under the troop (dragons and heroes; measured on two battles).
 BAR_TO_GROUND = 58
@@ -42,6 +50,18 @@ LEAD = 30
 # Never on the bar of cards, the counters or the loot.
 _TOP, _BOTTOM = 40, 560
 _LEFT, _RIGHT = 90, 1110
+# The star appears here, so wide with its dark edge. Then it flies to the lower right, for every
+# pixel so many further down and so many smaller (measured on battles of 26.12.2026).
+STAR, STAR_WIDE = Point(597, 372), 172
+STAR_DOWN, STAR_SHRINK = 0.49, 0.363
+# How far beside that way its middle may lie, and how far off its width may be.
+STAR_OFF, STAR_OTHER = 18, 0.3
+# Only what stays of a white patch without a rim this wide counts, and how much wider the star is.
+STAR_CORE, STAR_RIM = 11, 19
+# The part of the picture it flies through while it is large enough to matter.
+STAR_AREA = (slice(280, 590), slice(500, 970))
+# The star and its word around the middle, in widths of the star: to each side, up and down.
+STAR_SIDE, STAR_UP, STAR_LOW = 0.7, 0.55, 0.8
 
 
 def _shift(mask: NDArray[np.bool_], rows: int) -> NDArray[np.bool_]:
@@ -103,6 +123,28 @@ def _reshaped(frame: Frame, before: Frame) -> NDArray[np.bool_]:
     return cv2.resize(other, full, interpolation=cv2.INTER_NEAREST) > 0
 
 
+def _star(frame: Frame) -> tuple[slice, slice] | None:
+    """The rows and columns the star of the game and its word cover; None without one."""
+    _, sat, val = cv2.split(cv2.cvtColor(frame[STAR_AREA], cv2.COLOR_BGR2HSV))
+    white = ((sat <= 45) & (val >= 170)).astype(np.uint8)
+    core = cv2.erode(white, np.ones((STAR_CORE, STAR_CORE), np.uint8))
+    count, _, stats, middles = cv2.connectedComponentsWithStats(core)
+    # The largest first: a spark on the way is not the star.
+    for patch in sorted(range(1, count), key=lambda i: -stats[i, cv2.CC_STAT_AREA]):
+        w, h = stats[patch, cv2.CC_STAT_WIDTH], stats[patch, cv2.CC_STAT_HEIGHT]
+        x = middles[patch, 0] + STAR_AREA[1].start
+        y = middles[patch, 1] + STAR_AREA[0].start
+        wide = STAR_WIDE - (x - STAR.x) * STAR_SHRINK
+        beside = y - STAR.y - (x - STAR.x) * STAR_DOWN
+        if abs(beside) > STAR_OFF or abs(w + STAR_RIM - wide) > STAR_OTHER * wide or 2 * h < w:
+            continue
+        log.info(format_event("attack_spell_aim", status="star", x=round(x), y=round(y)))
+        side = STAR_SIDE * wide
+        rows = slice(round(y - STAR_UP * wide), round(y + STAR_LOW * wide))
+        return rows, slice(round(x - side), round(x + side))
+    return None
+
+
 def _troops(frame: Frame, before: Frame) -> NDArray[np.float32]:
     """How much of the own army shows at every pixel, moved down to the ground under it."""
     # Only the map: the rest would be thrown away at the end.
@@ -119,9 +161,17 @@ def _troops(frame: Frame, before: Frame) -> NDArray[np.float32]:
     # Single pixels are sparks, not troops.
     seen = np.zeros(frame.shape[:2], np.uint8)
     seen[area] = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    star = _star(frame)
+    for covered in (star, _star(before)):
+        if covered is not None:
+            seen[covered] = 0
     ground = np.zeros(seen.shape, np.float32)
     ground[BODY_TO_GROUND:] = seen[:-BODY_TO_GROUND]
     for bar in own_bars(frame):
+        # A star that is gone by now covers no bar any more.
+        if star is not None and star[0].start <= bar.y < star[0].stop:
+            if star[1].start <= bar.x < star[1].stop:
+                continue
         spot = (bar.x, min(bar.y + BAR_TO_GROUND, frame.shape[0] - 1))
         cv2.circle(ground, spot, 9, 1.5, -1)
     return ground
