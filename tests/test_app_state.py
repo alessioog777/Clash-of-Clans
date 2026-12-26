@@ -303,8 +303,13 @@ def test_a_war_we_only_watch_opens_beside_the_bot_and_says_why(rig):
     assert war["no_target"] == "You cannot choose a target."
     assert "Battle day" in war["status"] and "not in this war" in war["status"]
     assert read_request(rig.directory) is None and "keeps running" in state["footer"]
-    order(rig, do="war_reload")
+    assert war["ask_reload"]
+    # A page that showed no bot yet has not asked.
+    assert "Something changed" in order(rig, do="war_reload")["war"]["message"]
+    assert read_request(rig.directory) is None
+    state = order(rig, do="war_reload", asked=True)
     assert read_request(rig.directory).action is ControlAction.STOP
+    assert not state["war"]["ask_reload"]
 
 
 def test_who_only_watches_can_ask_for_a_friend_but_not_choose(rig, monkeypatch):
@@ -317,13 +322,23 @@ def test_who_only_watches_can_ask_for_a_friend_but_not_choose(rig, monkeypatch):
     assert state["message"] == "You cannot choose a target." and not state["beside"]
     assert read_pick(rig.directory) is None and len(rig.started) == 1
     assert order(rig, do="war_friend", number=7)["war"]["plan"] == ["Plan 7"]
-    state = order(rig, do="war_friend", number=7, enemy=9)["war"]
+    assert order(rig, do="war_plan_close")["war"]["plan"] == []
+    state = order(rig, do="war_friend", number=7, enemy=9, hall=15)["war"]
     assert "Nothing is attacked" in state["busy"] and state["plan"] == []
-    assert rig.started[1:] == [["war", "--friend", "7", "--target", "9"]]
+    assert rig.started[1:] == [["war", "--friend", "7", "--target", "9", "--hall", "15"]]
 
 
 @pytest.mark.parametrize(
-    "bad", [{}, {"number": 0}, {"number": "7"}, {"number": 7, "enemy": 51}, {"number": True}]
+    "bad",
+    [
+        {},
+        {"number": 0},
+        {"number": "7"},
+        {"number": 7, "enemy": 51},
+        {"number": True},
+        {"number": 7, "enemy": 9, "hall": 20},
+        {"number": 7, "enemy": 9, "hall": "15"},
+    ],
 )
 def test_a_plan_needs_numbers_of_the_map(rig, bad):
     order(rig, do="mode", mode="war")

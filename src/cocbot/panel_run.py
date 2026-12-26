@@ -162,6 +162,9 @@ class RunView:
     waiting_s: float = 0.0
     # Why the last run ended, for the user ("" when nothing is known).
     ended: str = ""
+    # Its trips to the night village are those of before ``--night-farm``: ``mode`` says where
+    # it plays, but it is not what the card of that mode starts today.
+    old_night: bool = False
 
     @property
     def controllable(self) -> bool:
@@ -242,6 +245,10 @@ def _kind(state: RunState) -> set[str]:
     if state.night:
         kind.add("--night")
     return kind
+
+
+def _old_night(flags: Collection[str]) -> bool:
+    return "--night" in flags and not {"--night-farm", "--once"} & set(flags)
 
 
 class Runs:
@@ -326,7 +333,9 @@ class Runs:
             if not (heard and state.request_done):
                 waiting, waited = request.action, max(0.0, now - request.at)
         mode = Mode.WAR if state.war else Mode.of(_kind(state))
-        return RunView(status, mode, state.dry_run, state.since, state.pid, waiting, heard, waited)
+        old = not state.war and _old_night(_kind(state) | set((state.args or "").split()))
+        return RunView(status, mode, state.dry_run, state.since, state.pid, waiting, heard, waited,
+                       old_night=old)  # fmt: skip
 
     def _last_output(self) -> str:
         """The error line of a run that did not get far."""
@@ -365,19 +374,23 @@ class Runs:
         return Earlier(flags, state.dry_run, Mode.of(_kind(state)).title)
 
     def start_again(self, earlier: Earlier) -> None:
-        """Start the run of before. Raises like ``start``."""
+        """Start the run of before; one from before ``--night-farm`` gets that switch, as its
+        mode has it today. Raises like ``start``."""
         mode = Mode.of(earlier.flags)
+        farm = ("--night-farm",) if _old_night(earlier.flags) else ()
         dry = ("--dry-run",) if earlier.dry_run or self._dry_run else ()
-        self._launch(mode, ("run", *earlier.flags, *dry))
+        self._launch(mode, ("run", *earlier.flags, *farm, *dry))
 
     def fix_screen(self) -> None:
         """The last run ended because of the shape of the game picture: start the same kind
         of run again, and it may change the screen for a moment. After a job of the clan war
-        only the game is started anew. Raises like ``start``."""
+        only the game is started anew, and after a single attack too: it may have been fought,
+        and the user can start another one himself. Raises like ``start``."""
         self._fix = True
         state = files.read_state(self._directory)
         flags = None if state is None or state.args is None else tuple(state.args.split())
-        if state is None or state.war or flags is None or not set(flags) <= set(RUN_SWITCHES):
+        known = flags is not None and set(flags) <= set(RUN_SWITCHES) - {"--once"}
+        if state is None or state.war or flags is None or not known:
             self._launch(None, ("start", FIX_SCREEN))
         else:
             self.start_again(Earlier(flags, state.dry_run, ""))
@@ -445,4 +458,5 @@ class Runs:
             return False
         words = result.stdout.decode("utf-8", "replace").replace('"', " ").split()
         job = "war" in words and ("--list" in words or "--target" in words)
+        job = job or ("war-plan" in words and "--member" in words and "--enemy" in words)
         return ("run" in words or job) and any("cocbot" in word for word in words)

@@ -19,8 +19,9 @@ from cocbot.panel_keys import RANKED_KEY, Ask, Do, press
 from cocbot.panel_run import Mode, RunStatus, RunView
 from cocbot.panel_status import Status, Totals
 from cocbot.panel_war import OLD_S
-from cocbot.panel_war_text import PLANNING, WHY_NOT, refusal
+from cocbot.panel_war_text import PLANNING, WHY_NOT, lost_single, refusal, too_early
 from cocbot.war_files import ListPhase, TargetCode, TargetResult, WarList
+from cocbot.war_friend import newest_hall
 from cocbot.war_status import status_text
 
 # Values older than this are shown with their time.
@@ -173,8 +174,9 @@ def _activity(status: AppStatus, now: datetime) -> list[dict[str, str]]:
     ]
 
 
-def _cards(panel: Panel) -> list[dict[str, object]]:
+def _cards(panel: Panel, now: datetime) -> list[dict[str, object]]:
     view, night = panel.view, panel.night()
+    watched = None if panel.desk is None else panel.desk.watched
     cards: list[dict[str, object]] = []
     for name, (mode, text) in MODES.items():
         order = press(mode.key, Ask.NONE, view, night=night)
@@ -186,6 +188,8 @@ def _cards(panel: Panel) -> list[dict[str, object]]:
             locked = "Clan War is not part of a trial run."
         elif order.do is Do.NOTHING and not active:
             locked = english(order.message)
+        if mode is Mode.WAR and watched is not None:
+            text = status_text(watched, now.timestamp())  # there is no target to pick
         cards.append(
             {
                 "mode": name,
@@ -198,15 +202,26 @@ def _cards(panel: Panel) -> list[dict[str, object]]:
                 "own": own and bool(locked),
                 # A bot that runs has to stop for it: the page asks first.
                 "ask": view.status is not RunStatus.STOPPED
-                and (order.do is Do.SWITCH or (order.do is Do.WAR and not _beside(panel))),
+                and (order.do is Do.SWITCH or (order.do is Do.WAR and watched is None)),
             }
         )
     return [*cards, dict(RANKED)]
 
 
-def _beside(panel: Panel) -> bool:
-    """Clan War opens without stopping the bot: we are not in the war that goes on."""
-    return panel.desk is not None and panel.desk.stays_beside
+def _drops(panel: Panel) -> str:
+    """What a stop for Clan War takes away for good: nothing starts it again afterwards."""
+    view = panel.view
+    if panel.next_mode is not None:
+        return f"{MODE_NAMES[panel.next_mode]} does not start then."
+    if (single := lost_single(view)) is not None:
+        return f"If the {MODE_NAMES[single]} has not started yet, it does not happen."
+    return ""
+
+
+def stops_for_reading(panel: Panel) -> bool:
+    """The page stands beside a bot that goes on, which has to stop for "Read again"."""
+    page = None if panel.desk is None else panel.desk.page
+    return page is not None and page.beside and panel.view.status is not RunStatus.STOPPED
 
 
 def _controls(panel: Panel) -> dict[str, object]:
@@ -244,13 +259,20 @@ def _war(panel: Panel, now: datetime, trouble: Problem | None) -> dict[str, obje
     ended = panel.view.ended
     # The banner says it better.
     failed = trouble is not None and bool(ended) and ended in desk.page.message
+    said = "" if failed else _page_text(desk.page.message)
+    if desk.page.beside and not busy:
+        # The main page has a line of its own for it.
+        said = f"{said} {_pending(panel)}".strip()
     state: dict[str, object] = {
         "busy": (_page_text(desk.page.busy) or "One moment ...") if busy else "",
-        "message": "" if failed else _page_text(desk.page.message),
+        "message": said,
         "status": status_text(desk.page.status, now.timestamp()),
         # Why no enemy can be chosen, "" when one can be.
         "no_target": WHY_NOT.get(desk.page.no_target, ""),
         "beside": desk.page.beside,
+        "ask_reload": stops_for_reading(panel),
+        "too_early": too_early(desk.page.status),
+        "newest_hall": newest_hall(),
         "plan": list(desk.page.plan),
         "looking_for": desk.looking_for,
         "go_on": "" if desk.earlier is None else mode_title(desk.earlier.title),
@@ -301,6 +323,8 @@ def _footer(panel: Panel) -> str:
         return "If you close this window, the bot stays paused."
     if view.status is RunStatus.STOPPED and panel.earlier is not None:
         return "The bot stays stopped, also when you close this window."
+    if view.status is RunStatus.STOPPED and panel.update_note:
+        return "If you close this window, the bot carries on when you open Cocbot again."
     if view.status is RunStatus.STOPPED:
         return "No bot is running. You can simply close this window."
     if view.status is RunStatus.FOREIGN:
@@ -345,7 +369,8 @@ def snapshot(panel: Panel, now: datetime) -> dict[str, object]:
         "pending": pending,
         "problem": _shown(trouble),
         "message": _message(panel, pending),
-        "cards": _cards(panel),
+        "cards": _cards(panel, now),
+        "drops": _drops(panel),
         "controls": _controls(panel),
         "storages": _storages(panel),
         "gems": "" if gems is None else f"{gems:,}",

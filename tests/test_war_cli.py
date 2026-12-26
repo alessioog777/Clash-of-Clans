@@ -95,7 +95,7 @@ def test_a_plan_for_a_friend_is_made_by_the_planner(monkeypatch):
     def options(commands):
         plan = commands.add_parser("war-plan")
         plan.add_argument("--friend", action="store_true")
-        for name in ("--member", "--enemy", "--later"):
+        for name in ("--member", "--enemy", "--later", "--hall"):
             plan.add_argument(name, type=int)
 
     planner = SimpleNamespace(
@@ -107,7 +107,11 @@ def test_a_plan_for_a_friend_is_made_by_the_planner(monkeypatch):
     assert call(monkeypatch, WarGame(), "--friend", "3", "--target", "9")[0] == 0
     ((args, rest),) = asked
     assert (args.member, args.enemy, args.friend, args.later) == (3, 9, True, None)
-    assert len(rest) == 6
+    assert len(rest) == 6 and args.hall is None
+    call(monkeypatch, WarGame(), "--friend", "3", "--target", "9", "--hall", "15")
+    assert asked[1][0].hall == 15
+    with pytest.raises(InputError, match="needs --friend"):
+        call(monkeypatch, WarGame(), "--look", "--hall", "15")
     monkeypatch.setattr(war_friend, "can_plan", lambda: False)
     with pytest.raises(InputError, match="not part of this version"):
         call(monkeypatch, WarGame(), "--friend", "3", "--target", "9")

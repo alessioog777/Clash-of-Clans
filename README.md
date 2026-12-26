@@ -733,7 +733,8 @@ seen as "War Spectator" only. A map without these words is kept in `captures/unk
 Every visit writes what it saw to `logs/war_status.json`: no war, preparation or battle day,
 the time left, and whether we only watch. "In the war" is never claimed: no picture shows what
 the map says then, so the panel says "Not certain". Whoever only watches cannot choose a
-target, and Clan War then opens beside the bot without stopping it. The file does not know the
+target, and Clan War then opens beside the bot without stopping it; reading again asks first,
+because the bot has to stop for that. The file does not know the
 account: after a change of the account in the same folder read again with `R`.
 
 The bot never chooses a target. Key `3` of the control terminal shows all enemies, the user
@@ -755,6 +756,8 @@ all of them end in the village:
   at the profile of our member no. N and at the enemy base no. M, both named by the user, and
   says which army fits and how to attack. It needs the war planner (`cocbot war-plan`), attacks
   nothing and is open to spectators too. The page shows the plan from `logs/war_plan.json`.
+  `--hall H` (a field of the window) states the town hall of that member. On the Preparation Day
+  the panel of one of our own bases was never seen, so the job may end there without a plan.
 
 The list is marked "PREVIEW": being in the line-up cannot be proven yet. A stop from the
 terminal is obeyed between two taps, then the job goes home. No kind of tap can reach "Start

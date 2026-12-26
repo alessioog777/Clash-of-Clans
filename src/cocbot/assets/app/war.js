@@ -36,7 +36,8 @@ export function drawWar(war, doing, pick) {
   text("war-busy-text", busy);
   $("friend-go").disabled = $("friend-last").disabled = Boolean(war.busy);
   $("friend-enemy").max = war.complete ? war.bases.length : 50;
-  text("friend-plan", war.plan.join("\n"));
+  $("friend-hall").max = war.newest_hall;
+  text("friend-plan-text", war.plan.join("\n"));
   show("friend-plan", war.plan.length > 0);
   $("war-reload").disabled = Boolean(war.busy);
   show("war-go-on", Boolean(war.go_on) && !war.busy);

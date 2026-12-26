@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 import pytest
 from frames import shipped_classifier
 from plan_frames import button, profile_frame, scout_frame
-from war_game import HOME, WarGame, inside
+from war_game import HOME, WarGame, inside, map_frame
 
 from cocbot import cli, war_plan_cli
 from cocbot import war_scout_look as wl
@@ -23,14 +23,17 @@ ADD_FRIEND = Region(140, 425, 200, 52)
 ATTACK = Region(516, 648, 170, 58)
 SCOUT = {True: Region(540, 686, 122, 32), False: Region(610, 660, 124, 32)}
 OWN = {1: Region(340, 265, 90, 90), 2: Region(555, 290, 90, 90), 3: Region(775, 300, 90, 90)}
+ALONE = Region(543, 611, 122, 33)  # on the Preparation Day
+DAY_ATTACK = Region(606, 578, 132, 58)
 ENEMY = {1: Region(395, 250, 90, 65), 2: Region(700, 288, 90, 65), 3: Region(820, 445, 95, 65)}
 SCROLL = (406, 0, -405)
 
 
 @dataclass
 class PlanGame(WarGame):
-    """Faults: no_panel, no_scout, dead_arrow, turned (the arrows count the other way), jump,
-    no_number, no_profile, stuck_profile."""
+    """Faults: late_day (the panel is that of the Battle Day after all), no_panel, no_scout,
+    dead_arrow, turned (the arrows count the other way), jump, no_number, no_profile,
+    stuck_profile."""
 
     number: int = 0  # of the shown scout view
     ours: bool = True
@@ -50,6 +53,8 @@ class PlanGame(WarGame):
             frame = super().screenshot()
             if self.panel:
                 middle = Point(600, 701) if self.ours else Point(670, 675)
+                if self._alone:
+                    middle = Point(603, 626)
                 button(frame, "scout", middle)
             return frame
         self.looks += 1
@@ -57,10 +62,16 @@ class PlanGame(WarGame):
             return profile_frame(self.member, SCROLL[self.page])
         return scout_frame(None if self.fault == "no_number" else self.number)
 
+    @property
+    def _alone(self):
+        return self.header == "preparation" and self.fault != "late_day"
+
     def _leads_to(self, point):
+        if self.panel:
+            assert not inside(point, DAY_ATTACK), f"tapped Attack! at {point}"
         if self.place in ("own", "enemy"):
             self.ours = self.place == "own"
-            if self.panel and inside(point, SCOUT[self.ours]):
+            if self.panel and inside(point, ALONE if self._alone else SCOUT[self.ours]):
                 self.panel = False
                 return "" if self.fault == "no_scout" else "scout"
             for number, body in (OWN if self.ours else ENEMY).items():
@@ -132,6 +143,24 @@ def test_only_one_side_when_the_other_is_left_out():
     assert result.status is WarStatus.DONE
     assert hand.profile == [] and hand.base is not None
     assert not set(result.taps) & {"profile_icon", "own_scout"}
+    assert result.taps.count("early_scout") == 1
+
+
+def test_the_lone_scout_counts_only_on_the_preparation_day():
+    for header, seen in (("preparation", True), ("battle", False), ("ended", False)):
+        frame = map_frame(True, header)
+        button(frame, "scout", Point(603, 626))
+        point = wl.scout_alone(frame)
+        assert (point is not None) is seen, header
+        assert wl.scout_button(frame, False) is None
+        if point is not None:
+            check_plan_point("early_scout", point)
+
+
+def test_the_buttons_of_the_battle_day_are_used_whatever_the_header_said():
+    hand, result, _ = visit(PlanGame(header="preparation", fault="late_day"))
+    assert result.status is WarStatus.DONE and hand.base is not None
+    assert "enemy_scout" in result.taps and "early_scout" not in result.taps
 
 
 @pytest.mark.parametrize(
@@ -176,7 +205,8 @@ def test_a_dry_run_sends_nothing():
 
 def test_no_kind_reaches_a_forbidden_button():
     assert not set(PLAN_KINDS) & set(KINDS)
-    areas = (ATTACK, ADD_FRIEND, Region(17, 334, 86, 84), Region(610, 578, 122, 52))
+    areas = (ATTACK, ADD_FRIEND, DAY_ATTACK, Region(684, 572, 132, 56),
+             Region(17, 334, 86, 84))  # fmt: skip
     never = [Point(x, y) for r in areas
              for x in range(r.x, r.x + r.w, 6) for y in range(r.y, r.y + r.h, 6)]  # fmt: skip
     for kind in PLAN_KINDS:

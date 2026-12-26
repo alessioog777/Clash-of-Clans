@@ -3,9 +3,10 @@ the results are short: they have to fit into the narrowest terminal."""
 
 import unicodedata
 
-from cocbot.app_english import english
+from cocbot.app_english import MODE_NAMES, english
+from cocbot.panel_run import Mode, RunStatus, RunView
 from cocbot.panel_view import Line, Style
-from cocbot.war_files import ListPhase, TargetCode, TargetResult, WarList
+from cocbot.war_files import MAX_STARS, ListPhase, TargetCode, TargetResult, WarBase, WarList
 from cocbot.war_status import NOT_IN_WAR, Part, WarNow, WarState, part_text, phase_text, span
 
 NOT_BUILT = "It does not attack yet."
@@ -19,6 +20,8 @@ WHY_NOT = {
 }
 # Shown while the page only repeats what was seen before: the file does not know the account.
 OTHER_ACCOUNT = "Another account now? [R] reads it again."
+# The bot stops for a new version while the page is open beside it.
+UPDATE = ("New version: the bot finishes up,", "then everything carries on by itself.")
 # A plan for a friend is being made (``war_friend``).
 PLANNING = "Looking at our member and at the enemy base. Nothing is attacked ..."
 PART_UNKNOWN = "Not certain if you are in this war: the map did not say it."
@@ -113,8 +116,63 @@ def known_lines(war: WarList | None, status: WarNow | None, at: float) -> list[L
     return [Line(phase), Line(part, Style.WARN)]
 
 
-def friend_lines(member: int | None, typed: str) -> list[Line]:
-    """The two questions of "Plan for a friend"."""
+def lost_single(view: RunView) -> Mode | None:
+    """A run of one attack: when it stops before that attack, nothing starts it again."""
+    single = view.mode in (Mode.SINGLE, Mode.NIGHT_SINGLE)
+    return view.mode if single and view.status is not RunStatus.STOPPED else None
+
+
+def dropped(view: RunView, next_mode: Mode | None) -> str:
+    """What a stop for the page takes away for good, in the narrowest line; "" when nothing."""
+    if next_mode is not None:
+        return f"Dropped: {MODE_NAMES[next_mode]}."
+    single = lost_single(view)
+    return "" if single is None else f"Dropped if not begun: {MODE_NAMES[single]}."
+
+
+def too_early(status: WarNow | None) -> bool:
+    """Preparation Day: no picture has shown the panel of one of our own bases then."""
+    return status is not None and status.state is WarState.PREPARATION
+
+
+def stars_text(base: WarBase) -> str:
+    return f"{'?' if base.stars is None else base.stars}/{MAX_STARS}"
+
+
+def question(base: WarBase | None, drops: str = "") -> tuple[list[Line], str, str]:
+    """The question about ``base``, or whether the bot may stop so that the enemies are read
+    again (None), which loses ``drops``. With its two answers."""
+    if base is None:
+        return (
+            [
+                Line("Read again? The bot stops for it.", Style.WARN),
+                Line("It finishes what it is doing first."),
+                Line(drops, Style.WARN),
+            ],
+            "[Y] yes, read",
+            "[N] no",
+        )
+    name = f' "{clip(base.name, 16)}"' if base.name else ""
+    return (
+        [
+            Line(f"Look at no. {base.number}{name} ({stars_text(base)})?", Style.WARN),
+            Line("It only opens this base and stops."),
+            Line("Nothing is attacked.", Style.WARN),
+        ],
+        "[Y] yes, look",
+        "[N] no, another",
+    )
+
+
+def busy_lines(busy: str, drops: str) -> list[Line]:
+    return [Line(shown(busy), Style.WARN), Line(drops, Style.WARN), Line(""), Line("[Esc] back")]
+
+
+def friend_lines(
+    member: int | None, typed: str, status: WarNow | None, drops: str = ""
+) -> list[Line]:
+    """The two questions of "Plan for a friend". After the second one the bot stops, which
+    loses ``drops``."""
     if member is None:
         return [
             Line("Plan for a friend: which army, how to attack."),
@@ -122,12 +180,21 @@ def friend_lines(member: int | None, typed: str) -> list[Line]:
             Line(f"Number + Enter: {typed}_"),
             Line("[Esc] cancel", Style.DIM),
         ]
-    return [
-        Line("The bot stops for it and only looks.", Style.WARN),
+    asked = [
         Line(f"No. {member} against which ENEMY number?"),
         Line(f"Number + Enter: {typed}_"),
-        Line("Enter alone: the last plan  [Esc] back", Style.DIM),
     ]
+    if drops:
+        asked = [
+            Line(drops, Style.WARN),
+            Line(f"No. {member} against ENEMY number + Enter: {typed}_"),
+        ]
+    return [
+        Line("Bot stops; may fail before battle day." if too_early(status)
+             else "The bot stops for it and only looks.", Style.WARN),
+        *asked,
+        Line("Enter alone: the last plan  [Esc] back", Style.DIM),
+    ]  # fmt: skip
 
 
 def result_text(result: TargetResult) -> tuple[str, str]:
@@ -136,3 +203,14 @@ def result_text(result: TargetResult) -> tuple[str, str]:
     if result.number is None:  # a pick that was refused before it was read
         return what[0].upper() + what[1:], then
     return f"No. {result.number} {what}", then
+
+
+def news(message: str, update: bool, beside: bool, result: TargetResult | None) -> tuple[str, str]:
+    """The two lines above the keys: the answer to the last order comes first."""
+    if message:
+        return shown(message), UPDATE[0].rstrip(",") if update else ""
+    if update:
+        return UPDATE
+    if beside:
+        return OTHER_ACCOUNT, ""
+    return ("", "") if result is None else result_text(result)

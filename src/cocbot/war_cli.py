@@ -71,6 +71,9 @@ def add_war_parser(commands: argparse._SubParsersAction) -> None:
         help="with --target M: look at our member no. N and at the enemy base no. M (instead of "
         "an ID) and say which army fits and how to attack; attacks nothing",
     )
+    war.add_argument(
+        "--hall", type=int, metavar="N", help="with --friend: the town hall of that member"
+    )
     how.add_argument(
         "--read",
         nargs="+",
@@ -255,6 +258,8 @@ def cmd_war(
 ) -> int:
     if args.friend is not None:
         return run_plan(args, config, classifier, connect, locked, sleep, clock)
+    if args.hall is not None:
+        raise InputError("--hall needs --friend: whose town hall is it?")
     if args.read:
         print("\n".join(read_files(args.read, config)))
         return 0

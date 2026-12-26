@@ -11,6 +11,8 @@ the chat or a request. "Scout" is pressed once per opened panel and beside the p
 view behind it has "Attack!" (``war_scout_look``).
 
 **Built from pictures and tested with a drawn game only**: no live run has gone this way yet.
+On the Preparation Day the panel of an enemy base was seen, that of one of ours was not: when it
+has no "Scout" where the enemy's has it, the visit ends without a plan.
 """
 
 import logging
@@ -27,7 +29,7 @@ from cocbot.night_hand import Finder, Saver
 from cocbot.profile_units import read_profile, scrolled
 from cocbot.vision import ScreenClassifier
 from cocbot.war_hand import LEAVE_S, OPEN_S, WarEnd, WarHand, WarStatus, make_war_hand
-from cocbot.war_layout import BASE_TAPS
+from cocbot.war_layout import BASE_TAPS, PANEL_FORBIDDEN
 from cocbot.war_look import WarScreen, details_x, to_enemy, to_own, view_map, war_look, war_screen
 from cocbot.war_scout_look import (
     ATTACK,
@@ -35,6 +37,7 @@ from cocbot.war_scout_look import (
     arrow,
     profile_icon,
     profile_x,
+    scout_alone,
     scout_button,
     scout_view,
     war_map,
@@ -69,12 +72,23 @@ PLAN_KINDS: Mapping[str, PlanKind] = {
     **{f"own_base_{n}": PlanKind(_around(point, 6), 1) for n, point in OWN_TAPS.items()},
     "own_scout": PlanKind(Region(580, 709, 42, 8), 1),
     "enemy_scout": PlanKind(Region(702, 666, 20, 20), 1),
+    # On the Preparation Day, once on each map.
+    "early_scout": PlanKind(Region(552, 612, 20, 16), 2),
     "scout_left": PlanKind(Region(424, 664, 24, 28), 60),
     "scout_right": PlanKind(Region(746, 664, 24, 28), 60),
     "profile_icon": PlanKind(Region(108, 30, 306, 20), 2),
     "profile_x": PlanKind(Region(1044, 71, 30, 30), 4),
     "war_map": PlanKind(Region(50, 656, 48, 52), 4),
 }
+
+
+# "Attack!" of the scout view and of both panels, and a button of the profile.
+NEVER = (
+    ATTACK,
+    PANEL_FORBIDDEN["Attack!"],
+    PANEL_FORBIDDEN["Attack! (Battle Day)"],
+    profile_layout.ADD_FRIEND,
+)
 
 
 def _inside(point: Point, region: Region) -> bool:
@@ -84,7 +98,7 @@ def _inside(point: Point, region: Region) -> bool:
 def check_plan_point(kind: str, point: Point) -> None:
     """``WarError`` unless a tap of ``kind`` may go to ``point``."""
     rule = PLAN_KINDS[kind]
-    if _inside(point, ATTACK) or _inside(point, profile_layout.ADD_FRIEND):
+    if any(_inside(point, area) for area in NEVER):
         raise WarError(f"{kind}: point ({point.x}, {point.y}) lies in a forbidden area")
     if not _inside(point, rule.band):
         raise WarError(f"{kind}: point ({point.x}, {point.y}) is outside its band")
@@ -114,13 +128,23 @@ class PlanTapper(WarTapper):
         self._after(SWIPE)
 
 
+def _scouts(own: bool) -> dict[str, Finder]:
+    """The kinds of "Scout" a panel of this map may have."""
+    return {
+        "own_scout" if own else "enemy_scout": lambda frame: scout_button(frame, own),
+        "early_scout": scout_alone,
+    }
+
+
 def _base(kind: str, number: int) -> Finder:
     """Where a base of the shown map is tapped, while no panel is open."""
     own = kind == "own_base"
     screen = WarScreen.MAP_OWN if own else WarScreen.MAP_ENEMY
 
     def find(frame: Frame) -> Point | None:
-        if war_screen(frame) is not screen or scout_button(frame, own) is not None:
+        if war_screen(frame) is not screen:
+            return None
+        if any(scout(frame) is not None for scout in _scouts(own).values()):
             return None
         return (OWN_TAPS if own else BASE_TAPS)[number]
 
@@ -187,18 +211,21 @@ class PlanHand(WarHand):
 
     def _scout(self, own: bool, number: int) -> Frame:
         """Open a base of the shown map with "Scout" and go to ``number``."""
-        prefix = "own_base" if own else "base"
+        prefix, scouts = "own_base" if own else "base", _scouts(own)
         for near in sorted(OWN_TAPS if own else BASE_TAPS, key=lambda n: abs(n - number)):
             self.check_halt()
             if not self.press(f"{prefix}_{near}", _base(prefix, near)):
                 continue
-            _, open_ = self.wait(lambda shot: scout_button(shot, own) is not None, OPEN_S)
+            frame, open_ = self.wait(
+                lambda shot: any(find(shot) is not None for find in scouts.values()), OPEN_S
+            )
             if open_:
                 break
         else:
             raise self.lost(self.device.screenshot(), "the panel of a base did not open")
         self.check_halt()
-        if not self.press("own_scout" if own else "enemy_scout", lambda f: scout_button(f, own)):
+        kind = next(name for name, find in scouts.items() if find(frame) is not None)
+        if not self.press(kind, scouts[kind]):
             raise self.lost(self.device.screenshot(), "the button Scout is not certain")
         return self._reach(number)
 
@@ -329,7 +356,7 @@ class PlanHand(WarHand):
     def _loading(self) -> bool:
         """After "Scout" the view may still come. True once it is there."""
         sent = self.tapper.sent
-        if not sent or sent[-1] not in ("own_scout", "enemy_scout"):
+        if not sent or sent[-1] not in ("own_scout", "enemy_scout", "early_scout"):
             return False
         frame, shown = self.wait(
             lambda shot: war_map(shot) is not None or war_look(shot) is not None, SCOUT_S

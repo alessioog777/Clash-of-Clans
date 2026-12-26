@@ -219,10 +219,16 @@
     <strong>Plan for a friend</strong>
     <label>Our no. <input id="friend-number" type="number" min="1" max="50" required></label>
     <label>against enemy no. <input id="friend-enemy" type="number" min="1" max="50" required></label>
-    <button class="big" id="friend-go"><span>Make the plan</span></button>
-    <button type="button" class="big" id="friend-last"><span>Show the last one</span></button>
+    <label>his Town Hall, if you know it <input id="friend-hall" type="number" min="1" max="19"></label>
+    <div class="friend-go">
+      <button class="big" id="friend-go"><span>Make the plan</span></button>
+      <button type="button" class="big" id="friend-last"><span>Show the last one</span></button>
+    </div>
   </form>
-  <p class="note plan" id="friend-plan" role="status" hidden></p>
+  <section class="note plan" id="friend-plan" hidden>
+    <p id="friend-plan-text" role="status"></p>
+    <button type="button" class="big" id="friend-close"><span>Close the plan</span></button>
+  </section>
   <div class="bases" id="bases"></div>
 </main>
 

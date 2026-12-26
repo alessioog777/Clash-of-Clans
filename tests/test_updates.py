@@ -218,6 +218,15 @@ def test_the_panel_ends_for_a_new_version_and_the_next_one_goes_on(tmp_path):
     assert len(world.started) == 1 and "--attack" in world.started[0]
 
 
+def test_a_run_of_before_night_farm_gets_what_its_mode_has_today(tmp_path):
+    world = World(tmp_path)
+    note = {"at": time.time(), "flags": ["--upgrade", "--night"], "dry_run": False}
+    (tmp_path / RESUME_FILE).write_text(json.dumps(note), encoding="utf-8")
+    panel = Panel(world.runs, LogTail(tmp_path / "cocbot.log"), PlainPainter(io.StringIO()))
+    resume(panel, world.runs, tmp_path)
+    assert world.started[0][4:] == ["run", "--upgrade", "--night", "--night-farm"]
+
+
 def test_the_note_is_there_before_the_bot_has_stopped(updater, tmp_path):
     ready(updater)
     updater.tick(RUNNING, busy=False)

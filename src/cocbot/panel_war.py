@@ -17,16 +17,17 @@ from cocbot.panel_view import WIDTH, Line, Style
 from cocbot.panel_war_text import (
     CHOOSE,
     NOT_BUILT,
-    OTHER_ACCOUNT,
     PREVIEW,
     WHY_NOT,
+    busy_lines,
     clip,
     friend_lines,
     known_lines,
+    news,
     no_target,
+    question,
     refusal,
-    result_text,
-    shown,
+    stars_text,
 )
 from cocbot.war_files import MAX_BASES, MAX_STARS, WarBase, WarList
 from cocbot.war_status import WarNow, span
@@ -49,6 +50,8 @@ _BOTTOM = 6
 MIN_HEIGHT = _TOP + _BOTTOM + 1
 _BACKSPACE = ("\x08", "\x7f")
 _ENTER = ("\r", "\n")
+# In the place of a number: the question whether the bot may stop so that the enemies are read.
+_READ_AGAIN = 0
 
 
 class Act(Enum):
@@ -71,6 +74,8 @@ class PageOrder:
     act: Act = Act.NOTHING
     number: int | None = None
     enemy: int | None = None
+    # The town hall of that member, when the user has stated it.
+    hall: int | None = None
 
 
 class Answer(Enum):
@@ -102,10 +107,6 @@ _NOTHING = Painted((), {})
 _YES = (Answer.YES.value, "j")
 
 
-def _stars(base: WarBase) -> str:
-    return f"{'?' if base.stars is None else base.stars}/{MAX_STARS}"
-
-
 class WarPage:
     """The state of the open page. ``at`` is always the panel's monotonic clock, ``size`` the
     columns and rows it paints with. ``clicks``: the console reports clicks and the lines
@@ -121,6 +122,12 @@ class WarPage:
         self.status: WarNow | None = None
         # The page only repeats what was seen before, and the bot goes on.
         self.beside = False
+        # A bot goes on now: beside it, reading again is asked for first.
+        self.bot_runs = False
+        # The bot stops for a new version and goes on after it (``updates``).
+        self.update = False
+        # What a stop for this page takes away for good, "" when nothing.
+        self.drops = ""
         self._busy = "Reading all enemies ..."
         self._message = ""
         self._typed = ""
@@ -237,10 +244,10 @@ class WarPage:
         number = self._asked
         if key in _YES and self._asked_at is not None:
             self._forget()
-            return PageOrder(Act.PICK, number)
+            return PageOrder(Act.PICK, number) if number else PageOrder(Act.RELOAD)
         if key in (Answer.NO.value, ESC, CTRL_C):
             self._forget()
-            self._message = "OK, nothing was chosen."
+            self._message = "OK, nothing was chosen." if number else "OK, the bot goes on."
         return PageOrder()
 
     def _key(self, key: str) -> PageOrder:
@@ -267,7 +274,9 @@ class WarPage:
             self._typed = self._typed[:-1]
         elif key == "r" and not self._friend:
             self._forget()
-            return PageOrder(Act.RELOAD)
+            if not (self.beside and self.bot_runs):
+                return PageOrder(Act.RELOAD)
+            self._asked, self._message = _READ_AGAIN, ""
         elif key == "w" and self.can_go_on and not self._friend:
             self._forget()
             return PageOrder(Act.GO_ON)
@@ -421,7 +430,7 @@ class WarPage:
         chosen = base.number == self._asked
         mark = ">" if chosen else " "
         done = "  (3 stars already)" if base.stars == MAX_STARS else ""
-        front = f" {mark} {base.number:>2}.   {_stars(base)}   "
+        front = f" {mark} {base.number:>2}.   {stars_text(base)}   "
         name = clip(base.name or "(name not readable)", width - len(front) - len(done))
         # The name last: how wide its characters are is up to the terminal.
         style = Style.TITLE if chosen else Style.DIM if done else Style.PLAIN
@@ -444,12 +453,13 @@ class WarPage:
         if self._plan:
             return [Line(""), Line(""), Line(""), Line("[Esc] close the plan", Style.DIM)]
         if self._busy:
-            return [Line(shown(self._busy), Style.WARN), Line(""), Line(""), Line("[Esc] back")]
+            return busy_lines(self._busy, self.drops)
         if self._asked is not None:
             return self._question(self._asked, hits, row)
-        first, second = self._news()
+        result = None if self.war_list is None else self.war_list.result
+        first, second = news(self._message, self.update, self.beside, result)
         if self._friend:
-            return friend_lines(self._member, self._typed)
+            return friend_lines(self._member, self._typed, self.status, self.drops)
         how = "Click an enemy, or type a number" if self._clicks else "Type a number"
         turn = "wheel, arrows or [+] [-]" if self._clicks else "[+] [-]"
         if self.no_target or self.war_list is None:
@@ -466,29 +476,14 @@ class WarPage:
             Line(keys, Style.DIM),
         ]
 
-    def _news(self) -> tuple[str, str]:
-        if self._message:
-            return shown(self._message), ""
-        result = None if self.war_list is None else self.war_list.result
-        if result is None or self.beside:
-            return (OTHER_ACCOUNT if self.beside else ""), ""
-        return result_text(result)
-
     def _question(self, number: int, hits: dict[int, tuple[Spot, ...]], row: int) -> list[Line]:
-        assert self.war_list is not None
-        base = self.war_list.base(number)
-        assert base is not None
-        name = f' "{clip(base.name, 16)}"' if base.name else ""
-        yes, no = "[Y] yes, look", "[N] no, another"
+        base = None if self.war_list is None else self.war_list.base(number)
+        assert base is not None or number == _READ_AGAIN
+        lines, yes, no = question(base, self.drops)
         if self._clicks:
             start = len(yes) + 4
             hits[row + 3] = (
                 Spot(0, len(yes), Answer.YES),
                 Spot(start, start + len(no), Answer.NO),
             )
-        return [
-            Line(f"Look at no. {number}{name} ({_stars(base)})?", Style.WARN),
-            Line("It only opens this base and stops."),
-            Line("Nothing is attacked.", Style.WARN),
-            Line(f"{yes}    {no}", Style.TITLE),
-        ]
+        return [*lines, Line(f"{yes}    {no}", Style.TITLE)]
