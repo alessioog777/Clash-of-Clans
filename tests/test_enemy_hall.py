@@ -6,6 +6,7 @@ import cv2
 import numpy as np
 import pytest
 from attack_rig import shipped_attack_layout
+from conftest import logged
 from siege_rig import SiegeSim
 from test_attack_siege import attack
 
@@ -105,7 +106,7 @@ def test_the_log_names_the_level_and_the_leads(caplog, monkeypatch):
     monkeypatch.setattr(logging.getLogger("cocbot"), "propagate", True)
     caplog.set_level(logging.INFO, logger="cocbot")
     side_by_hall(EDGES, Hall(Point(660, 200), 0.91234, "th19_cyan"))
-    assert caplog.messages == [
+    assert logged(caplog) == [
         "event=attack_side edge=nw x=660 y=200 score=0.9 level=19 picture=th19_cyan "
         "lead=1.23 ne_over_nw=0.28"
     ]

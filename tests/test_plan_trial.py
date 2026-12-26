@@ -8,6 +8,7 @@ from dataclasses import replace
 import frames
 import pytest
 from attack_rig import KINDS, AttackSim, Card, quick_classifier, shipped_attack_layout
+from conftest import logged
 from test_attack_plan import rebuilt
 
 from cocbot.attack import Attack, AttackStatus
@@ -218,7 +219,7 @@ def test_a_file_that_cannot_be_written_does_not_stop_the_turns(tmp_path):
 def messages(caplog, monkeypatch):
     monkeypatch.setattr(logging.getLogger("cocbot"), "propagate", True)
     caplog.set_level(logging.INFO, logger="cocbot")
-    return lambda name: [m for m in caplog.messages if m.startswith(f"event={name} ")]
+    return lambda name: [m for m in logged(caplog) if m.startswith(f"event={name} ")]
 
 
 def on_dragons(steps=False):

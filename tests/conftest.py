@@ -148,6 +148,12 @@ def home_wait(monkeypatch) -> float:
     return 120.0
 
 
+def logged(caplog):
+    """The messages of ``caplog``, each record once: with logging configured by an earlier test
+    one record can reach its handler twice."""
+    return [record.getMessage() for record in {id(one): one for one in caplog.records}.values()]
+
+
 @pytest.fixture
 def supervisor_logs(caplog, monkeypatch):
     """caplog that sees the supervisor's log lines, whatever configured logging before."""
