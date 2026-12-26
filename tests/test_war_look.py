@@ -1,7 +1,7 @@
 import cv2
 import numpy as np
 import pytest
-from frames import put, template, village_frame
+from frames import data, put, template, village_frame
 from war_game import (
     ENDED,
     details_frame,
@@ -66,6 +66,37 @@ def test_the_preparation_day_of_a_war_we_only_watch():
     assert look.bases == tuple(EnemyBase(n, None) for n in range(1, 6))
 
 
+@pytest.mark.parametrize("enemy", [False, True])
+def test_the_battle_day_of_a_war_we_only_watch(enemy):
+    look = war_look(map_frame(enemy, "battle"))
+    assert (look.phase, look.spectator) == (WarPhase.BATTLE, True)
+    assert look.left_s == 60 * (23 * 60 + (56 if enemy else 48))
+    # Our clan has no star yet: so no base has lost one, though none is drawn.
+    assert look.bases == (tuple(EnemyBase(n, 0) for n in range(1, 6)) if enemy else ())
+
+
+def test_without_the_words_nobody_is_said_to_be_in_the_war():
+    look = war_look(map_frame(True, "battle_no_spectator"))
+    assert (look.phase, look.spectator) == (WarPhase.BATTLE, None)
+
+
+def test_bases_without_stars_say_nothing_once_our_clan_has_some():
+    frame = map_frame(True, "battle", {2: 2})
+    put(frame, war("stars_total_29"), Point(480, 70))
+    assert [base.stars for base in war_look(frame).bases] == [None, 2, None, None, None]
+    # "10" ends with the same 0 as "0" does.
+    frame = map_frame(True, "battle")
+    frame[76:92, 505:509] = 255
+    assert [base.stars for base in war_look(frame).bases] == [None] * 5
+
+
+@pytest.mark.parametrize("header", ["battle", "battle_no_spectator"])
+def test_a_battle_day_that_is_not_lit_is_unknown(header):
+    frame = map_frame(True, header)
+    frame[90:136, 500:704] //= 3
+    assert war_look(frame).phase is WarPhase.UNKNOWN
+
+
 def test_words_that_are_not_read_never_say_that_we_take_part():
     assert war_look(map_frame(False, "no_spectator")).spectator is None
     covered, faded = map_frame(True, "preparation"), map_frame(True, "preparation")
@@ -79,13 +110,12 @@ def test_words_that_are_not_read_never_say_that_we_take_part():
 
 def test_a_header_nobody_has_seen_is_unknown():
     for enemy in (False, True):
-        look = war_look(map_frame(enemy, "battle"))
+        look = war_look(map_frame(enemy, "strange"))
         assert (look.phase, look.spectator) == (WarPhase.UNKNOWN, None)
-    assert "battle" not in {phase.value for phase in WarPhase}
 
 
 def red_words(text):
-    frame = map_frame(True, "battle")
+    frame = map_frame(True, "strange")
     for color, thick in (((0, 0, 0), 6), ((80, 100, 235), 2)):
         cv2.putText(frame, text, (520, 124), cv2.FONT_HERSHEY_DUPLEX, 0.8, color, thick)
     return frame
@@ -112,7 +142,7 @@ def test_words_that_only_begin_alike_are_unknown(header):
 
 
 def test_two_headers_at_once_are_unknown():
-    frame = map_frame(True, "battle")
+    frame = map_frame(True, "strange")
     put(frame, template("war/war_ended.png"), Point(545, 96))
     put(frame, template("war/preparation.png"), Point(518, 110))
     for name, region in (("war_ended", WAR_ENDED), ("preparation", PREPARATION)):
@@ -211,3 +241,10 @@ def test_the_war_button():
 def test_another_frame_size_is_refused():
     with pytest.raises(VisionError, match="1200x750"):
         war_look(np.zeros((720, 1280, 3), np.uint8))
+
+
+def test_the_war_button_over_the_sea():
+    frame = village_frame()
+    assert reader.war_button(frame) is None
+    put(frame, data("war/button_sea.png"), Point(31, 439))
+    assert reader.war_button(frame) == Point(58, 461)

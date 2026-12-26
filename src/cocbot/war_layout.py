@@ -1,6 +1,7 @@
 """Where things are on the screens of the clan war (1200x750), measured on the pictures of
-24.12.2026: the end of one war and the Preparation Day of another. Buttons and header stand
-still; the bases are where the enemy map shows them when it opens (the same in both wars).
+24. and 25.12.2026: the end of one war, the Preparation Day and the Battle Day of another (the
+Battle Day only as "War Spectator"). Buttons and header stand still; the bases are where the
+enemy map shows them when it opens (the same in both wars).
 """
 
 from cocbot.geometry import Point, Region, Size
@@ -28,7 +29,13 @@ DETAILS_TABS = {
 }
 WAR_ENDED = Region(539, 96, 126, 27)
 PREPARATION = Region(511, 98, 182, 36)
+# Smaller than "Preparation Day", at the same place.
+BATTLE = Region(551, 92, 102, 36)
 SPECTATOR = Region(522, 141, 158, 34)
+# "23H 56M", in red like the phase below it, in the middle of the header.
+TIME_LEFT = Region(541, 74, 122, 26)
+# The end of our bar of stars: "0" alone in the grey bar. More than that was seen as "29" only.
+OUR_STARS = Region(492, 71, 42, 26)
 
 # --- the bases of the enemy map --------------------------------------------------------------
 # The middle of each label "N. name", by number.
@@ -80,6 +87,8 @@ PANEL_TITLE = Region(385, 4, 430, 29)
 PANEL_LEFT = Region(300, 584, 56, 76)
 PANEL_RIGHT = Region(844, 584, 56, 76)
 PANEL_ATTACK = Region(682, 570, 136, 60)
+# On the Battle Day there is no "Replay": the button stands in the middle, "Scout" below it.
+PANEL_ATTACK_DAY = Region(605, 578, 136, 60)
 
 # --- the header of both maps: our clan left, theirs right -----------------------------------
 CLAN_NAMES = (Region(345, 33, 203, 29), Region(652, 33, 203, 29))
@@ -110,4 +119,11 @@ PANEL_FORBIDDEN = {
     "Scout": Region(684, 655, 132, 42),
     "Scout alone": Region(538, 606, 132, 42),
     "panel above": Region(490, 526, 206, 42),
+    # On the Battle Day. The left part of this "Scout" is where "View Map" stands in the result
+    # window; no kind of tap but that one gets there, and only while that window is read.
+    "Attack! (Battle Day)": Region(606, 578, 132, 58),
+    "Scout (Battle Day)": Region(656, 655, 82, 42),
+    "panel above (Battle Day)": Region(490, 466, 206, 42),
+    # The panel of one of our own bases.
+    "Scout (own base)": Region(535, 683, 132, 40),
 }

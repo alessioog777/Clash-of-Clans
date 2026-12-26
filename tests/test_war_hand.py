@@ -65,7 +65,7 @@ def test_the_way_through_a_preparation_day():
 
 
 def test_an_unknown_header_is_kept_as_a_picture():
-    game = WarGame(header="battle")
+    game = WarGame(header="strange")
     result, saved = visit(game)
     assert result.status is WarStatus.DONE and game.place == "village"
     assert result.enemy.phase is WarPhase.UNKNOWN and saved == ["war_phase", "war_phase"]

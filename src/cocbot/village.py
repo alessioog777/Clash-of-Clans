@@ -29,6 +29,7 @@ from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Region, Size
 from cocbot.hud_zoom import HudZoom
 from cocbot.state import Resources, Screen
+from cocbot.storage_fill import look_again
 from cocbot.supervisor import TickContext, format_event
 from cocbot.vision import (
     ScreenClassifier,
@@ -318,6 +319,9 @@ class VillageRoutine:
             if value is not None and self._last_read.get(name) == value
         }
         self._last_read = current
+        if current.get("gold") is not None or current.get("elixir") is not None:
+            # A counter was read, so nothing covers the bars behind them.
+            ctx.state.bars = look_again(frame, ctx.state.bars)
         resources = replace(ctx.state.resources, **confirmed)
         if resources != ctx.state.resources:
             ctx.state.resources = resources

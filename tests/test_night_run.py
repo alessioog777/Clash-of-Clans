@@ -19,7 +19,7 @@ from cocbot.night_flow import NightFlow
 from cocbot.night_result import STOPS, NightResult
 from cocbot.night_result import NightStatus as S
 from cocbot.night_run import MAX_RETURNS, NightReturn, NightRoutine
-from cocbot.night_state import NightLog
+from cocbot.night_state import UNREADABLE, NightLog
 from cocbot.night_tap import DryStop
 from cocbot.screen_groups import NIGHT_SCREENS
 from cocbot.state import GameState, Screen
@@ -204,6 +204,24 @@ def test_nothing_changes_without_the_flag(config, monkeypatch):
 def test_the_flag_needs_the_table_switched_on(config, monkeypatch):
     with pytest.raises(ConfigError, match="enabled is false"):
         build(config, arguments("--night"), monkeypatch, replace(CFG, enabled=False))
+
+
+@pytest.mark.parametrize(
+    ("argv", "limit", "seen"),
+    [
+        (["--night"], 9, 9),
+        (["--night", "--night-farm"], 9, night_run.ASKED_BATTLES),
+        (["--night", "--once"], 9, night_run.ASKED_BATTLES),
+        (["--night", "--night-farm"], 0, 0),
+    ],
+)
+def test_the_limit_of_the_day_is_only_for_trips_nobody_asked_for(
+    config, monkeypatch, argv, limit, seen
+):
+    given = []
+    monkeypatch.setattr(night_run, "make_flow_factory", lambda _, cfg, *a, **k: given.append(cfg))
+    build(config, arguments(*argv), monkeypatch, replace(CFG, max_battles_per_day=limit))
+    assert given[0].max_battles_per_day == seen < UNREADABLE
 
 
 def test_the_flag_adds_the_trips_and_the_way_home(config, monkeypatch):

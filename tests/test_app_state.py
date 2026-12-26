@@ -15,6 +15,10 @@ from cocbot.panel_keys import Ask
 from cocbot.panel_run import FOREIGN_AFTER_S, HARD_STOP_S, Mode
 from cocbot.updates import Updater
 from cocbot.war_files import read_pick
+from cocbot.war_look import WarLook, WarPhase, WarScreen
+from cocbot.war_status import save_now
+
+WATCHING = WarLook(WarScreen.MAP_OWN, WarPhase.BATTLE, True, (), 50_000)
 
 
 def made(folder, **more) -> Rig:
@@ -51,9 +55,12 @@ def test_a_stopped_bot(rig):
     assert (state["status"], state["title"]) == ("stopped", "What should the bot do?")
     assert "Pick a card" in state["sub"]
     assert [each["title"] for each in state["cards"]] == [
-        "Village Care", "Farming", "Clan War", "Builder Base",
+        "Village Care", "Home Farm", "Night Farm", "Home + Night Farm", "Single Attack",
+        "Night Attack", "Clan War", "Ranked (coming later)",
     ]  # fmt: skip
-    assert not any(each["active"] or each["ask"] or each["locked"] for each in state["cards"])
+    *modes, ranked = state["cards"]
+    assert not any(each["active"] or each["ask"] or each["locked"] for each in modes)
+    assert ranked["locked"] and not ranked["active"]
     assert state["controls"]["toggle"] is None and state["controls"]["stop"] is False
     assert state["problem"] is None and state["war"] is None
     assert state["storages"] == [] and state["builders"] is None and state["gems"] == ""
@@ -122,7 +129,7 @@ def test_a_clean_stop_is_no_problem_but_a_crash_and_a_foreign_bot_are(rig):
     rig.panel.refresh()
     state = shown(rig)
     assert state["status"] == "foreign" and state["problem"]["level"] == "warn"
-    assert all(each["locked"] and not each["own"] for each in state["cards"])
+    assert all(each["locked"] and not each["own"] for each in state["cards"][:-1])
 
 
 # -- the orders ----------------------------------------------------------------------------
@@ -258,7 +265,7 @@ def test_the_user_picks_an_enemy_and_the_bot_never_does(rig):
     rig.looked()
     state = shown(rig)["war"]
     assert "No. 4 is found" in state["message"] and state["looking_for"] is None
-    assert state["go_on"] == "Farming"
+    assert state["go_on"] == "Home Farm"
     order(rig, do="go_on")
     assert rig.started[2:] == [["run", *FARM.split()]] and shown(rig)["war"] is None
 
@@ -283,6 +290,61 @@ def test_the_other_buttons_rest_while_the_enemies_are_open(rig):
     assert order(rig, do="war_back")["war"] is None
     order(rig, do="war_back")  # a second click
     assert len(rig.started) == 2
+
+
+def test_a_war_we_only_watch_opens_beside_the_bot_and_says_why(rig):
+    rig.bot()
+    assert card(shown(rig), "war")["ask"]
+    save_now(rig.directory, WATCHING, None, rig.world.now)
+    assert not card(shown(rig), "war")["ask"]  # nothing stops, so there is nothing to ask
+    state = order(rig, do="mode", mode="war")
+    war = state["war"]
+    assert war["busy"] == "" and war["beside"] and war["bases"] == []
+    assert war["no_target"] == "You cannot choose a target."
+    assert "Battle day" in war["status"] and "not in this war" in war["status"]
+    assert read_request(rig.directory) is None and "keeps running" in state["footer"]
+    assert war["ask_reload"]
+    # A page that showed no bot yet has not asked.
+    assert "Something changed" in order(rig, do="war_reload")["war"]["message"]
+    assert read_request(rig.directory) is None
+    state = order(rig, do="war_reload", asked=True)
+    assert read_request(rig.directory).action is ControlAction.STOP
+    assert not state["war"]["ask_reload"]
+
+
+def test_who_only_watches_can_ask_for_a_friend_but_not_choose(rig, monkeypatch):
+    monkeypatch.setattr("cocbot.panel_clan.can_plan", lambda: True)
+    monkeypatch.setattr("cocbot.panel_clan.friend_plan", lambda _dir, n, _now: (f"Plan {n}",))
+    order(rig, do="mode", mode="war")
+    save_now(rig.directory, WATCHING, None, rig.world.now)
+    war = rig.listed()
+    state = order(rig, do="war_pick", number=4, list_id=war.list_id)["war"]
+    assert state["message"] == "You cannot choose a target." and not state["beside"]
+    assert read_pick(rig.directory) is None and len(rig.started) == 1
+    assert order(rig, do="war_friend", number=7)["war"]["plan"] == ["Plan 7"]
+    assert order(rig, do="war_plan_close")["war"]["plan"] == []
+    state = order(rig, do="war_friend", number=7, enemy=9, hall=15)["war"]
+    assert "Nothing is attacked" in state["busy"] and state["plan"] == []
+    assert rig.started[1:] == [["war", "--friend", "7", "--target", "9", "--hall", "15"]]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {},
+        {"number": 0},
+        {"number": "7"},
+        {"number": 7, "enemy": 51},
+        {"number": True},
+        {"number": 7, "enemy": 9, "hall": 20},
+        {"number": 7, "enemy": 9, "hall": "15"},
+    ],
+)
+def test_a_plan_needs_numbers_of_the_map(rig, bad):
+    order(rig, do="mode", mode="war")
+    rig.listed()
+    with pytest.raises(BadOrder):
+        carry_out(rig.panel, {"do": "war_friend", **bad})
 
 
 def test_a_war_job_that_fails_shows_no_raw_error(rig):

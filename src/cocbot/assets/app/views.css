@@ -1,12 +1,12 @@
 /* -- overview: the modes ------------------------------------------------------------------------ */
-.cards { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.cards { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 .card {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  min-height: 166px;
-  padding: 16px 17px;
+  min-height: 134px;
+  padding: 13px 15px;
   text-align: left;
   border-radius: var(--radius);
   background: linear-gradient(#2a221b, var(--panel));
@@ -14,11 +14,11 @@
   transition: background-color var(--calm), box-shadow var(--calm), transform var(--calm);
 }
 .card:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px #6b5a48, 0 10px 26px rgb(0 0 0 / .3); }
-.mark { display: grid; place-items: center; width: 50px; height: 50px; margin-bottom: 11px; border-radius: 15px; background: var(--gold-soft); color: var(--gold); --cut: #3a2e1b; }
-.mark svg { width: 36px; height: 36px; }
-.card strong { font-size: 19px; font-weight: 660; letter-spacing: -.005em; }
+.mark { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 8px; border-radius: 12px; background: var(--gold-soft); color: var(--gold); --cut: #3a2e1b; }
+.mark svg { width: 30px; height: 30px; }
+.card strong { font-size: 18px; font-weight: 660; letter-spacing: -.005em; }
 .what { margin-top: 2px; color: var(--soft); font-size: 14px; line-height: 1.38; }
-.tag { position: absolute; top: 16px; right: 15px; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 660; }
+.tag { position: absolute; top: 14px; right: 13px; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 660; }
 .tag:not(:empty) { padding: 4px 11px; border-radius: 99px; background: var(--ink); color: var(--gold); }
 .tag svg { width: 12px; height: 12px; }
 .card.free .tag { background: #3b3025; color: var(--text); transition: background-color var(--calm), color var(--calm); }
@@ -150,6 +150,11 @@ td:nth-child(3) { color: var(--soft); }
 .safety { font-size: 16px; }
 .note { padding: 12px 18px; border-radius: 14px; background: var(--raised); font-size: 16px; }
 .working { display: grid; gap: 12px; padding: 16px 20px; border-radius: var(--radius); background: var(--panel); font-size: 17px; }
+.friend { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 14px 0; font-size: 16px; }
+.friend-go { display: flex; gap: 12px; }
+.friend input { width: 68px; min-height: 42px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--edge); background: var(--raised); color: inherit; font: inherit; }
+.plan { margin-bottom: 14px; }
+.plan p { margin-bottom: 12px; white-space: pre-wrap; }
 .bases { columns: 2; column-gap: 14px; }
 .base { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 58px; margin-bottom: 9px; padding: 0 18px 0 9px; break-inside: avoid; text-align: left; border-radius: 15px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--edge); transition: background-color var(--calm), box-shadow var(--calm); }
 .base:hover:enabled { background: #2c241d; box-shadow: inset 0 0 0 1px var(--gold); }
@@ -162,7 +167,7 @@ td:nth-child(3) { color: var(--soft); }
 
 /* -- less room --------------------------------------------------------------------------------------------- */
 .trouble .hero { min-height: 78px; }
-.trouble .card { min-height: 140px; }
+.trouble .card { min-height: 128px; }
 .trouble .facts { min-height: 214px; }
 @media (max-width: 1000px), (max-height: 690px) {
   .rail { width: 76px; padding: 12px 6px 8px; gap: 3px; }
@@ -215,11 +220,12 @@ td:nth-child(3) { color: var(--soft); }
   #home, .view[data-view="overview"], .view[data-view="stats"] { flex: none; }
   footer { margin-top: auto; }
 }
-@media (max-width: 640px) { .bases { columns: 1; } .war-head { flex-wrap: wrap; } }
+@media (max-width: 640px) { .bases { columns: 1; } .war-head { flex-wrap: wrap; } .war-head > div:nth-child(2) { flex-basis: 200px; } }
 @media (min-width: 1500px) and (min-height: 860px) { body { zoom: 1.22; } }
 
 /* -- compact -------------------------------------------------------------------------------------------------- */
 .compact .stage { padding: 14px 14px 8px; }
+.compact .war-top { top: -14px; margin: -14px -14px 0; padding: 14px 14px 10px; }
 .compact #home { gap: 12px; }
 .compact .hero { flex-wrap: wrap; gap: 10px; min-height: 0; }
 .compact .hero-text { flex: 1 1 250px; }

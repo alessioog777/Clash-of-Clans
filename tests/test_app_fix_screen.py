@@ -65,6 +65,13 @@ def test_without_a_click_no_run_may_change_the_screen(rig):
     assert FIX_SCREEN not in rig.started[0]
 
 
+@pytest.mark.parametrize("args", ["--attack --once", "--night --once"])
+def test_a_single_attack_is_never_made_twice(rig, args):
+    ends(rig, WRONG, args=args, attack="--attack" in args, night="--night" in args)
+    order(rig, do="fix_screen")
+    assert rig.started == [["start", FIX_SCREEN]]
+
+
 def test_a_trial_run_stays_one(rig):
     ends(rig, WRONG, dry_run=True)
     order(rig, do="fix_screen")

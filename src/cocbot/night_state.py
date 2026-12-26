@@ -48,6 +48,8 @@ class NightLog:
         self._wall = wall
         self._data = self._load()
         self._record_failed = False
+        # Battles written down by this process; unlike ``battles_today`` midnight changes nothing.
+        self.battles_here = 0
 
     def _load(self) -> _Data:
         if self._path is None or not self._path.exists():
@@ -102,6 +104,7 @@ class NightLog:
 
     def battle(self) -> None:
         self._changed(day=_day(self._wall()), battles=self.battles_today() + 1)
+        self.battles_here += 1
 
     def bought(self, what: str) -> None:
         purchases = [*self._data.purchases, [self._wall(), what]]

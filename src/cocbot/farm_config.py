@@ -4,7 +4,7 @@ Kept out of ``config.py`` (which is near its size limit); ``config.parse_config`
 ``parse_farm`` with its validating section reader.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol
 
 # The storages the farm looks at, in the order of the HUD.
@@ -25,13 +25,16 @@ class FarmConfig:
     min_troops: int
     # A storage counts as full from this fraction of its capacity on.
     full_fraction: float
-    # Capacities of the storages; 0 = not known, that storage never counts as full.
+    # Capacities of the storages; 0 = not known, its bar tells then (``storage_fill``).
     gold_capacity: int
     elixir_capacity: int
     dark_elixir_capacity: int
-    # While every storage with a capacity is full: seconds between two attacks (they still
+    # While every storage is full: seconds between two attacks (they still
     # bring ore, the star bonus and event points). 0 = no attack while all are full.
     full_interval_s: float = 0.0
+    # The storages whose capacity the bot read in the game (``account``), not the user's: no
+    # key of the file.
+    looked_up: tuple[str, ...] = field(default=(), metadata={"key": False})
 
     def capacity(self, name: str) -> int:
         if name not in STORAGE_NAMES:

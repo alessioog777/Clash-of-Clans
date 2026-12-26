@@ -31,13 +31,14 @@ from cocbot.farm_config import STORAGE_NAMES
 from cocbot.log_setup import LOG_FILE_NAME
 from cocbot.night_config import night_config
 from cocbot.panel_clan import ClanDesk
-from cocbot.panel_input import Event, open_input
+from cocbot.panel_input import Event, WindowsKeys, open_input
 from cocbot.panel_keys import CTRL_C, Ask, Do, Order, press
 from cocbot.panel_log import LogTail
 from cocbot.panel_run import Earlier, Mode, Runs, RunStatus, RunView
 from cocbot.panel_status import Status
 from cocbot.panel_view import AnsiPainter, Line, PlainPainter, render
 from cocbot.panel_war import Act, PageOrder
+from cocbot.panel_war_text import dropped
 from cocbot.proc import Runner
 from cocbot.updates import EXIT_UPDATE, Updater, make_updater, take_resume
 from cocbot.window_game import minimize_lost_window
@@ -45,7 +46,6 @@ from cocbot.window_game import minimize_lost_window
 log = logging.getLogger("cocbot.panel")
 
 REFRESH_S = 1.0
-KEY_POLL_S = 0.05
 MESSAGE_S = 8.0
 # Windows 10 1607: the first console that understands ANSI codes.
 _ANSI_BUILD = 14393
@@ -148,9 +148,7 @@ class Panel:
 
     def _busy(self) -> bool:
         """The user is in the middle of something an update would take away."""
-        desk = self.desk is not None and (
-            self.desk.page is not None or self.desk.earlier is not None
-        )
+        desk = self.desk is not None and (self.desk.in_use or self.desk.earlier is not None)
         return desk or self.leaving or self.ask is not Ask.NONE or self.next_mode is not None
 
     def paint(self, *, urgent: bool = False) -> None:
@@ -159,6 +157,9 @@ class Panel:
             self._painter.open()  # the console moved the old lines about: start afresh
         self._drawn_size = size
         if self.desk is not None and self.desk.page is not None:
+            self.desk.page.update = bool(self.update_note)
+            if self.desk.beside:
+                self.desk.page.drops = dropped(self.view, self.next_mode)
             lines = self.desk.lines(self._clock(), self._now(), (columns, rows))
             self._painter.paint(lines, urgent=urgent)
             return
@@ -209,12 +210,26 @@ class Panel:
             self._after_war(*self.desk.carry_out(order, self.view))
 
     def _after_war(self, act: Act, message: str) -> None:
+        desk = self.desk
+        # Not beside the bot any more: also when the job itself could not be started.
+        stops = desk is not None and (desk.at_work or (desk.page is not None and not desk.beside))
+        if act is Act.GO_ON or stops:
+            self._took_over()
         if act is Act.GO_ON:
             self.say("Der Bot läuft gleich weiter.")
             self._go_on()
         elif self.desk is not None and self.desk.page is None:
             self.say(message)
         self.refresh(urgent=True)
+
+    def _took_over(self) -> None:
+        """The war page stops or starts a run: what was to follow, also an update, is dropped.
+        The run that was stopped for the update can be taken up again from the page."""
+        self.next_mode, self.leaving = None, False
+        if self._updater is not None:
+            if self.desk is not None and self.desk.earlier is None:
+                self.desk.earlier = self._updater.earlier
+            self._updater.user_acted()
 
     def leave(self) -> None:
         """The window was closed: the bot goes on, also when an update had asked it to stop."""
@@ -238,7 +253,7 @@ class Panel:
         self._message = _Message(text, self._clock() + MESSAGE_S)
 
     def _carry_out(self, order: Order) -> None:
-        if self._updater is not None and order.do is not Do.NOTHING:
+        if self._updater is not None and order.do not in (Do.NOTHING, Do.WAR):
             self._updater.user_acted(leaving=order.do is Do.LEAVE)
         if order.do is Do.START and order.mode is not None:
             self._start(order.mode)
@@ -288,14 +303,17 @@ class Panel:
         if self.desk is None:
             self.say("Im Probelauf gibt es den Clankrieg nicht.")
             return
-        self.next_mode, self.leaving = None, False
-        self.say(self.desk.open(self.view))
+        drops = dropped(self.view, self.next_mode)
+        said = self.desk.open(self.view)
+        if self.desk.page is not None and self.desk.at_work:
+            self.desk.page.drops = drops
+        if not self.desk.beside:  # else the bot, its stop and what follows it stay as they are
+            self._took_over()
+            self.say(said)
 
     def _go_on(self) -> None:
-        """The run that was stopped for the clan war once more. It stays on offer until a bot
-        really goes on (``ClanDesk.tick``)."""
-        earlier = self.earlier
-        if earlier is not None:
+        """The run of before the clan war; on offer until a bot goes on (``ClanDesk.tick``)."""
+        if (earlier := self.earlier) is not None:
             self._launch(lambda: self._runs.start_again(earlier))
 
     def _start(self, mode: Mode) -> None:
@@ -307,37 +325,6 @@ class Panel:
         except (BotError, OSError) as exc:
             log.error(format_event("panel_start_failed", error=error_text(exc)))
             self.say("Der Bot konnte nicht gestartet werden (siehe logs/panel.log).")
-
-
-class WindowsKeys:
-    """Key presses of a Windows console, without waiting for Enter."""
-
-    def __init__(
-        self,
-        sleep: Callable[[float], None] = time.sleep,
-        clock: Callable[[], float] = time.monotonic,
-    ) -> None:
-        import msvcrt
-
-        self._console = msvcrt
-        self._sleep = sleep
-        self._clock = clock
-
-    def wait(self, seconds: float) -> str | None:
-        """The next key within ``seconds``; None when none was pressed. Ctrl+C is a key."""
-        until = self._clock() + seconds
-        try:
-            while not self._console.kbhit():
-                if self._clock() >= until:
-                    return None
-                self._sleep(KEY_POLL_S)
-            key = self._console.getwch()
-            if key in ("\x00", "\xe0"):  # arrow and function keys come in two parts
-                self._console.getwch()
-                return None
-            return key
-        except KeyboardInterrupt:
-            return CTRL_C
 
 
 def run_panel(panel: Panel, painter: Painter, wait: Callable[[float], Event | None]) -> None:

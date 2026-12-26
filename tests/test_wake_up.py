@@ -8,13 +8,13 @@ import pytest
 import test_farm_attack
 from attack_rig import AttackSim
 from fakes import FakeRunner, FakeWindow, FakeWindowApi
-from test_farm import Attacks, Harness, farm_cfg, messages
+from test_farm import SETTLE_S, Attacks, Harness, farm_cfg, messages
 from test_window_format import HWND, USER, FakeWake
 
 from cocbot import window_game
 from cocbot.attack import AttackResult, AttackStatus
 from cocbot.errors import WindowError
-from cocbot.farm import WAKE_WAIT_S
+from cocbot.farm import WAKE_WAIT_S, Farm
 from cocbot.game import AdbGame
 from cocbot.geometry import Size
 from cocbot.scout_tap import no_effect
@@ -138,9 +138,11 @@ class Game:
         return self.answers.pop(0)
 
 
-def harness(monkeypatch, game, *results) -> Harness:
+def harness(monkeypatch, game, *results, once=False) -> Harness:
     """The harness of the farm, with a game in its context."""
     h = Harness(farm_cfg(max_attacks_per_hour=1), Attacks(*results))
+    if once:
+        h.farm = Farm(farm_cfg(), SETTLE_S, h.village, h.attacks, h.classifier, once=True)
     handle = h.farm.handle
 
     def with_game(ctx: TickContext) -> None:
@@ -162,6 +164,15 @@ def test_a_woken_window_brings_the_next_attack_soon(monkeypatch, logs):
     h.tick(100.0 + WAKE_WAIT_S)  # neither the interval nor the limit per hour is in the way
     assert h.attacked == 2 and h.farm.results == [done]
     assert len(messages(logs, "farm_window_woken")) == 1 and not messages(logs, "farm_backoff")
+
+
+def test_a_woken_window_is_not_the_end_of_a_single_attack(monkeypatch):
+    done = AttackResult(AttackStatus.DONE, home=True, committed=True)
+    h = harness(monkeypatch, Game(True), IGNORED, done, once=True)
+    h.tick(100.0)
+    assert h.attacked == 1 and h.farm.ended == ""
+    h.tick(100.0 + WAKE_WAIT_S)
+    assert h.attacked == 2 and h.farm.ended == "done"
 
 
 def test_when_waking_does_not_help_the_long_wait_follows(monkeypatch):

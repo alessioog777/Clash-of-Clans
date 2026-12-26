@@ -57,6 +57,10 @@ _FOREIGN = (
     "Ein anderer cocbot-Befehl oder ein Bot ohne Steuerung benutzt das Spiel. "
     "Bitte zuerst dort mit Strg+C stoppen."
 )
+# There is no routine and no picture of the ranked battles yet: the key only says so.
+RANKED_KEY = "8"
+_RANKED = "Gewertete Kämpfe kann der Bot noch nicht, das kommt später."
+_IN_WAR = "Der Clankrieg ist noch offen: bitte zuerst dort aufhören."
 _NIGHT_OFF = "Nachtwelt ist in der config ausgeschaltet ([night] enabled = false)."
 
 
@@ -90,11 +94,13 @@ def press(key: str, ask: Ask, view: RunView, *, night: bool = True, earlier: boo
         )
     for mode in Mode:
         if key == mode.key:
-            if mode is Mode.NIGHT and not night:
+            if mode.night and not night:
                 return Order(message=_NIGHT_OFF)
             if mode is Mode.WAR:
                 return _war(view)
             return _mode(mode, view)
+    if key == RANKED_KEY:
+        return Order(message=_RANKED)
     if key == "p":
         return _pause(view)
     if key == "s":
@@ -136,7 +142,9 @@ def _mode(mode: Mode, view: RunView) -> Order:
         return Order(message=_FOREIGN)
     if not view.controllable:
         return Order(message="Der Bot startet gerade: bitte kurz warten.")
-    if view.mode is not mode or view.waiting is ControlAction.STOP:
+    if view.mode is Mode.WAR and view.waiting is not ControlAction.STOP:
+        return Order(message=_IN_WAR)  # never beside it; one that is ending is waited for
+    if view.mode is not mode or view.old_night or view.waiting is ControlAction.STOP:
         return Order(
             Do.SWITCH, mode, message=f"Der Bot macht noch fertig, dann startet {mode.title}."
         )

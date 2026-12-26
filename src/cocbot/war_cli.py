@@ -7,9 +7,12 @@ of sending it. ``--read IMAGE ...`` reads saved frames (no device, no lock), ``-
 
 The panel starts the two jobs behind its enemy page: ``--list`` (``war_list``) and ``--target
 ID`` (``war_target``). While one goes on the panel can stop it like a run (``control``).
+``--friend N --target M`` is the third one: the plan for a member of ours (``war_friend``).
 
-The attack is missing because the screens of the battle day were never seen: neither the
-header of the maps nor the attack button of an enemy base. They have to be captured first.
+Every visit that read a map leaves what it saw for the panel (``war_status``).
+
+The attack is missing because the Battle Day was seen as "War Spectator" only: neither what the
+map says to somebody in the war nor a lit attack button. They have to be captured first.
 """
 
 import argparse
@@ -29,10 +32,12 @@ from cocbot.vision import ScreenClassifier
 from cocbot.war_base import AIR_DEFENSE, CLAN_CASTLE, INFERNO, SWEEPER, WarBase, load_war_reader
 from cocbot.war_estimate import estimate
 from cocbot.war_files import TargetCode, is_pick_id, read_list, take_pick
+from cocbot.war_friend import run_plan
 from cocbot.war_hand import STOPS, WarHand, WarResult, WarStatus, make_war_hand
 from cocbot.war_list import ListHand, save_team, saved_clans, saved_name
 from cocbot.war_look import WarLook, WarScreen, war_button, war_look
 from cocbot.war_names import NameText, names_as_text
+from cocbot.war_status import save_now
 from cocbot.war_target import TargetHand, report
 
 
@@ -59,6 +64,16 @@ def add_war_parser(commands: argparse._SubParsersAction) -> None:
         metavar="ID",
         help="open the panel of the base picked in cocbot panel (ID of the pick) and stop there",
     )
+    war.add_argument(
+        "--friend",
+        type=int,
+        metavar="N",
+        help="with --target M: look at our member no. N and at the enemy base no. M (instead of "
+        "an ID) and say which army fits and how to attack; attacks nothing",
+    )
+    war.add_argument(
+        "--hall", type=int, metavar="N", help="with --friend: the town hall of that member"
+    )
     how.add_argument(
         "--read",
         nargs="+",
@@ -82,7 +97,8 @@ def describe(look: WarLook | None) -> list[str]:
     if look.phase is None:
         return lines
     part = "spectator" if look.spectator else "not said"
-    lines.append(f"  phase={look.phase.value} part={part}")
+    left = "" if look.left_s is None else f" left={look.left_s // 60}min"
+    lines.append(f"  phase={look.phase.value} part={part}{left}")
     if look.screen is WarScreen.MAP_ENEMY:
         seen = " ".join(f"{b.number}:{'?' if b.stars is None else b.stars}" for b in look.bases)
         lines.append(f"  enemy bases (number:stars): {seen or '-'}")
@@ -144,6 +160,14 @@ def read_files(
     return lines
 
 
+def _run(hand: WarHand, directory: Path) -> WarResult:
+    """The visit; whatever ends it, what its maps said is kept."""
+    try:
+        return hand.run()
+    finally:
+        save_now(directory, hand.result.own, hand.result.enemy, time.time())
+
+
 def _end(result: WarResult, control: RunControl, now: float) -> None:
     control.finish(f"{WAR_REASON}{result.status.value}", now)
     print("\n".join(summary(result)))
@@ -151,7 +175,7 @@ def _end(result: WarResult, control: RunControl, now: float) -> None:
 
 def _list(make: Callable[..., ListHand], directory: Path, control: RunControl) -> int:
     hand = make(kind=ListHand)
-    result = hand.run()
+    result = _run(hand, directory)
     if hand.team is None or hand.clans is None or result.own is None:
         _end(result, control, hand.clock())
         return 1
@@ -188,7 +212,7 @@ def _target(
             name=saved_name(directory, war_list, pick.number),
             enemies=len(war_list.bases),
         )
-        result = hand.run()
+        result = _run(hand, directory)
         code = hand.outcome
     finally:
         # Also after an error of the device: the panel must not wait for an answer.
@@ -232,6 +256,10 @@ def cmd_war(
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
 ) -> int:
+    if args.friend is not None:
+        return run_plan(args, config, classifier, connect, locked, sleep, clock)
+    if args.hall is not None:
+        raise InputError("--hall needs --friend: whose town hall is it?")
     if args.read:
         print("\n".join(read_files(args.read, config)))
         return 0
@@ -258,6 +286,6 @@ def cmd_war(
             sleep=sleep,
             clock=clock,
         )
-        result = hand.run()
+        result = _run(hand, config.logging.dir)
     print("\n".join(summary(result)))
     return 1 if result.status in STOPS else 0

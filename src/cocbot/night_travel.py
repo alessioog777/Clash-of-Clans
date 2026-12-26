@@ -49,6 +49,9 @@ BADGE_SCORE = 0.72
 BADGE_OFF = (10, -47)
 BADGE_PX = 8
 
+# So far, and at most so often, the map is dragged up to free the boat of the bar below.
+SHORE_PAN, SHORE_PANS = -60, 2
+
 SAIL_S = 30.0
 SECOND_TAP_S = 8.0
 REST_S = 1.2
@@ -171,6 +174,17 @@ class NightTravel:
         boat = home_boat(frame)
         return None if boat is None or self._home_problem(frame) else boat
 
+    def _find_home_boat(self) -> bool:
+        """The boat in the view after zooming out, or after the map was dragged up a little:
+        in the village of a town hall 19 the bar of events lay over its hull (26.12.2026)."""
+        for _ in range(SHORE_PANS):
+            if self.look_home() is not None:
+                return True
+            if self._home_problem(self.hand.frame()):
+                return False  # a window came up: nothing is dragged over it
+            self.hand.tapper.pan(0, SHORE_PAN)
+        return self.look_home() is not None
+
     def go(self) -> None:
         """Sail to the night village. ``NightEnd`` when that did not work out."""
         hand = self.hand
@@ -184,7 +198,7 @@ class NightTravel:
             raise NightEnd(NightStatus.UNREADABLE, f"the plain home village is not shown: {why}")
         if self.look_home() is None:
             why = self._zoom_out()
-            if why or self.look_home() is None:
+            if why or not self._find_home_boat():
                 raise NightEnd(NightStatus.BOAT_NOT_FOUND, why or "no boat at the shore")
         for timeout in (SECOND_TAP_S, SAIL_S):
             # Not seen any more: the first tap worked and the picture is changing.

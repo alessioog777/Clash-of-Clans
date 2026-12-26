@@ -50,12 +50,43 @@ def test_go_does_nothing_when_the_trip_starts_in_the_night_village():
 
 def test_no_boat_is_tapped_when_none_is_seen():
     game = NightGame(boat=False)
+    game.swipe = lambda *args: None  # the map is dragged up a little
     zooms = []
     travel = make_travel(make_hand(game), zoom=lambda: zooms.append(1) or "")
     with pytest.raises(NightEnd) as end:
         travel.go()
     assert end.value.status is NightStatus.BOAT_NOT_FOUND
     assert (zooms, game.taps) == ([1], [])
+
+
+def test_a_boat_behind_the_bar_is_freed_by_dragging_the_map():
+    """The village of a town hall 19 stood so after zooming out (26.12.2026)."""
+
+    class LowBoat(NightGame):
+        def screenshot(self):
+            self.boat = self.place != "home" or bool(self.drags)
+            return super().screenshot()
+
+        drags = 0
+
+        def swipe(self, start, end, duration_ms=300):
+            assert self.place == "home" and start.x == end.x and start.y - end.y == 60
+            self.drags += 1
+
+    game = LowBoat()
+    hand = make_hand(game)
+    make_travel(hand).go()
+    assert game.place == "night" and game.drags == 1 and kinds(hand) == ["pan", "boat_home"]
+
+
+def test_nothing_is_dragged_over_a_window_that_came_up_meanwhile():
+    game, why = NightGame(boat=False), []
+    travel = NightTravel(
+        make_hand(game), lambda frame: why[0] if why else "", lambda: why.append("a popup") or ""
+    )
+    with pytest.raises(NightEnd) as end:
+        travel.go()
+    assert end.value.status is NightStatus.BOAT_NOT_FOUND and game.actions == []
 
 
 def test_a_village_that_is_not_plain_is_left_alone(game):

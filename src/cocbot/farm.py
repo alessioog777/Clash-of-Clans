@@ -12,10 +12,11 @@ when one is due:
   it is ready without a tap); the interval gives it time, and a battle whose troop bar
   shows fewer than ``min_troops`` troop units is ended for free before anything is
   deployed (status ``skipped``);
-- not every storage with a configured capacity is full, or ``full_interval_s`` is set and
-  has passed since the start of the last attack that found a battle; a configured storage whose
-  counter was not read yet means: wait. Every attack forgets the storage values, so the
-  next one waits until the village has confirmed new ones (two equal reads).
+- not every storage is full (``storage_fill.storages_full``: by its capacity where that is
+  known, else by its bar), or ``full_interval_s`` is set and has passed since the start of the
+  last attack that found a battle; a storage with a capacity whose counter was not read yet
+  means: wait. Every attack forgets the storage values, so the next one waits until the
+  village has confirmed new ones (two equal reads).
 
 The attack keeps its own tapper, budgets and screen checks; this module never taps. A
 search that accepted no village (``no_target``) waits for the next interval like any
@@ -40,6 +41,12 @@ runs right before an attack that is due, with an ``Outlook``: how many attacks t
 may still make, how many of them can start within the next hour at most, and whether the
 last attack of this run was ``done`` (the army was there and an attack really happened);
 when it returns False (the village is not shown after it) the attack waits.
+
+``once`` (``cocbot run --attack --once``) makes exactly one attack: ``ended`` then says how it
+went and nothing starts any more. The user asked for this one, so full storages and the limits
+of ``[farm]`` do not hold it back. A search that found no battle, or was given up for free, is
+not the attack: it is repeated after ``ONCE_WAIT_S``, ``ONCE_TRIES`` in all. An attack
+that was cut off may have fought, so it is the one.
 """
 
 import logging
@@ -54,7 +61,8 @@ from cocbot.device import Device
 from cocbot.errors import BotError, SessionLocked
 from cocbot.farm_config import STORAGE_NAMES, FarmConfig
 from cocbot.scout_tap import no_effect
-from cocbot.state import Resources, Screen
+from cocbot.state import BarLooks, Resources, Screen
+from cocbot.storage_fill import storages_full
 from cocbot.supervisor import Handler, TickContext, format_event
 from cocbot.vision import ScreenClassifier
 
@@ -66,6 +74,10 @@ _GOES_ON = (AttackStatus.DONE, AttackStatus.SKIPPED)
 # From this many searches in a row without an accepted village on, farming waits this long.
 MAX_NO_TARGETS = 3
 NO_TARGET_WAIT_S = 3600.0
+# The same for battles left at once because hardly any troops were there: each costs the
+# search, and an army that is not ready three times needs more than ``min_interval_s``.
+MAX_SKIPPED = 3
+SKIPPED_WAIT_S = 900.0
 # How long no attack starts after one that ended on the "Connection lost" window.
 CONNECTION_WAIT_S = 120.0
 # Waits before the next attack after the first and the second attack in a row that was
@@ -75,6 +87,13 @@ MAX_FREE_ABORTS = len(FREE_ABORT_WAITS_S) + 1
 # From the start of an attack whose taps were ignored to the next one, after the window was
 # woken: the two taps took 14 s on 25.12., waking takes about 4 s.
 WAKE_WAIT_S = 30.0
+# With ``once``: so many searches until one finds a battle, and the time between two.
+ONCE_TRIES = 3
+ONCE_WAIT_S = 20.0
+# After so long with a storage counter that cannot be read, ``free_s`` counts on no attack.
+# A counter that can be read is confirmed within seconds; from 18.12. to 23.12. there were
+# phases of 5 to 10 minutes without one.
+UNREAD_S = 180.0
 
 # Makes one attack on a device: ``cocbot run`` builds an ``attack.Attack`` for it.
 AttackStarter = Callable[[Device], AttackResult]
@@ -99,18 +118,6 @@ class Outlook:
 BeforeAttack = Callable[[TickContext, Outlook], bool]
 
 
-def storages_full(resources: Resources, cfg: FarmConfig) -> bool | None:
-    """Whether every storage with a configured capacity is full; None when one of them
-    was not read yet. False when no capacity is configured."""
-    configured = [name for name in STORAGE_NAMES if cfg.capacity(name) > 0]
-    if not configured:
-        return False
-    values = {name: getattr(resources, name) for name in configured}
-    if any(value is None for value in values.values()):
-        return None
-    return all(values[name] >= cfg.full_fraction * cfg.capacity(name) for name in configured)
-
-
 class Farm:
     """Village handler with attacks. One instance lives for the whole run."""
 
@@ -122,8 +129,13 @@ class Farm:
         start_attack: AttackStarter,
         classifier: ScreenClassifier,
         before_attack: BeforeAttack | None = None,
+        *,
+        once: bool = False,
     ) -> None:
         self._cfg = cfg
+        self._once = once
+        # How the one attack of ``once`` ended (``control_files.ONCE_ENDS``); "" before that.
+        self.ended = ""
         self._before_attack = before_attack
         self._settle_s = settle_s
         self._village = village
@@ -139,13 +151,20 @@ class Farm:
         self._waiting: str | None = None
         # Searches in a row that accepted no village.
         self.no_targets = 0
+        # Battles in a row that were left for want of troops.
+        self.skipped = 0
         # Attacks in a row given up for free, and until when the next one waits for that.
         self.free_aborts = 0
         self.resume_at: float | None = None
+        # Since when only a counter that was not read holds the next attack back.
+        self._unread_at: float | None = None
+        # The bars of the storages as the village showed them last.
+        self._bars: BarLooks = {}
 
     def handle(self, ctx: TickContext) -> None:
         self._village(ctx)
-        if self.stopped is not None:
+        self._bars = ctx.state.bars
+        if self.stopped is not None or self.ended:
             return
         why = self._not_now(ctx)
         if why is not None:
@@ -155,11 +174,34 @@ class Farm:
             return
         self._waiting = None
         if self._before_attack is not None:
-            full = storages_full(ctx.state.resources, self._cfg) is True
+            full = storages_full(ctx.state.resources, self._cfg, self._bars) is True
             if not self._before_attack(ctx, self.outlook(full)):
                 log.info(format_event("farm_wait", why="before_attack"))
                 return
         self._attack(ctx)
+
+    def free_s(self, now: float, resources: Resources) -> float:
+        """For so long no attack can be due, by the clocks and the storages (for the trips to
+        the night village); ``inf``: none is, before something else changes."""
+        cfg = self._cfg
+        if self.stopped is not None or self.ended or len(self.started) >= cfg.max_attacks:
+            return math.inf
+        waits = [0.0]
+        if self.started:
+            waits.append(self.started[-1] + cfg.min_interval_s - now)
+        hour = [at for at in self.started if now - at < HOUR_S]
+        if len(hour) >= cfg.max_attacks_per_hour:
+            waits.append(hour[-cfg.max_attacks_per_hour] + HOUR_S - now)
+        if self.resume_at is not None:
+            waits.append(self.resume_at - now)
+        if self._unread_at is not None and now - self._unread_at >= UNREAD_S:
+            return math.inf
+        if storages_full(resources, cfg, self._bars):
+            if cfg.full_interval_s <= 0:
+                return math.inf
+            if self.fought_at is not None:
+                waits.append(self.fought_at + cfg.full_interval_s - now)
+        return max(waits)
 
     def outlook(self, full: bool = False) -> Outlook:
         cfg = self._cfg
@@ -184,6 +226,8 @@ class Farm:
             return "settling"
         if ctx.state.last_collect_at == ctx.now:
             return "collected"
+        if self._once:
+            return self._once_waits(ctx.now)
         cfg = self._cfg
         if len(self.started) >= cfg.max_attacks:
             return "run_limit"
@@ -193,9 +237,11 @@ class Farm:
             return "interval"
         if self.resume_at is not None and ctx.now < self.resume_at:
             return "backoff"
-        full = storages_full(ctx.state.resources, cfg)
+        full = storages_full(ctx.state.resources, cfg, self._bars)
         if full is None:
+            self._unread_at = ctx.now if self._unread_at is None else self._unread_at
             return "resources_unknown"
+        self._unread_at = None
         if full:
             wait = cfg.full_interval_s
             # A search without a battle (none accepted, or given up for free) does not count
@@ -204,7 +250,35 @@ class Farm:
                 return "storages_full"
         return None
 
+    def _once_waits(self, now: float) -> str | None:
+        if self.started and now - self.started[-1] < ONCE_WAIT_S:
+            return "interval"
+        return "backoff" if self.resume_at is not None and now < self.resume_at else None
+
     def _attack(self, ctx: TickContext) -> None:
+        if not self._once:
+            self._one(ctx)
+            return
+        before = len(self.results)
+        woken = False
+        try:
+            self._one(ctx)
+            # Its taps were ignored and the window was woken: that attack never began.
+            woken = len(self.results) == before
+        finally:
+            result = self.results[-1] if len(self.results) > before else None
+            if woken:
+                pass  # the next one is the one attack
+            elif result is None:
+                self.ended = "interrupted"
+            elif result.committed or result.report.deployed or result.status is AttackStatus.DONE:
+                self.ended = "done"
+            elif self.stopped is not None or len(self.started) >= ONCE_TRIES:
+                self.ended = "no_battle"
+            if self.ended:
+                log.info(format_event("farm_once_end", end=self.ended))
+
+    def _one(self, ctx: TickContext) -> None:
         self.started.append(ctx.now)
         fought_before, self.fought_at = self.fought_at, ctx.now
         log.info(format_event("farm_attack", number=len(self.started)))
@@ -251,6 +325,10 @@ class Farm:
         elif result.status in _GOES_ON:
             self.no_targets = 0
             self.free_aborts = 0
+            self.skipped = self.skipped + 1 if result.status is AttackStatus.SKIPPED else 0
+            if self.skipped >= MAX_SKIPPED:
+                self.resume_at = ctx.now + SKIPPED_WAIT_S
+                log.warning(format_event("farm_skipped_wait", wait_s=SKIPPED_WAIT_S))
         elif _connection_lost(result):
             # The supervisor answers the window on the next ticks; farming goes on in the
             # village behind it. No cap: without a connection there is no village tick.
@@ -265,7 +343,8 @@ class Farm:
                     f"deployed (last: {result.reason or '-'})"
                 )
                 return
-            wait = FREE_ABORT_WAITS_S[self.free_aborts - 1]
+            # The user waits for the one attack of ``once``: its few tries come soon.
+            wait = ONCE_WAIT_S if self._once else FREE_ABORT_WAITS_S[self.free_aborts - 1]
             self.resume_at = ctx.now + wait
             log.warning(
                 format_event("farm_backoff", aborts=self.free_aborts, wait_s=wait)
@@ -288,6 +367,7 @@ class Farm:
         are stale. Until the village has confirmed new ones, the storage check waits."""
         ctx.state.resources = replace(ctx.state.resources, **dict.fromkeys(STORAGE_NAMES, None))
         ctx.state.resources_at = ctx.now
+        ctx.state.bars = {}
 
     def _verify_home(self, ctx: TickContext) -> None:
         """A fresh frame must show the village before anything else happens."""
@@ -351,9 +431,11 @@ def make_farm(
     clock: Callable[[], float] = time.monotonic,
     templates_dir=None,
     before_attack: BeforeAttack | None = None,
+    once: bool = False,
+    made: Callable[[Farm], None] = lambda _farm: None,
 ) -> Callable[[Handler], Handler]:
     """For ``build_registry``: wraps the village handler into a ``Farm``. Every layout file
-    of an attack is loaded and checked here, before the run starts."""
+    of an attack is loaded and checked here, before the run starts. ``made`` gets the farm."""
     from cocbot.attack_layout import load_attack_layout
     from cocbot.enemy_aim import aim_for
     from cocbot.enemy_edge import edge_finder
@@ -395,8 +477,10 @@ def make_farm(
 
     def wrap(village: Handler) -> Handler:
         farm = Farm(
-            config.farm, config.village.settle_s, village, start_attack, classifier, before_attack
-        )
+            config.farm, config.village.settle_s, village, start_attack, classifier, before_attack,
+            once=once,
+        )  # fmt: skip
+        made(farm)
         return farm.handle
 
     return wrap

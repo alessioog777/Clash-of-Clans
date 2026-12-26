@@ -21,12 +21,17 @@ from types import NoneType
 CONTROL_FILE = "control.json"
 STATE_FILE = "run_state.json"
 VERSION = 1
-# The switches of ``cocbot run`` that make up the kind of a run.
 # How the reason of an ended war job begins; its ``WarStatus`` follows.
 WAR_REASON = "war:"
+# The same for ``cocbot run --once``; one of these follows. "limit": all battles of the day in
+# the night village are fought. "interrupted": it may have fought, and is not made again.
+ONCE_REASON = "once:"
+ONCE_ENDS = ("done", "no_battle", "interrupted", "limit")
 FIX_SCREEN = "--fix-screen"
+# The switches of ``cocbot run`` that make up the kind of a run.
 RUN_SWITCHES = (
-    "--attack", "--upgrade", "--items", "--army", "--research", "--night", FIX_SCREEN,
+    "--attack", "--upgrade", "--items", "--army", "--research", "--night", "--night-farm",
+    "--once", FIX_SCREEN,
 )  # fmt: skip
 _MAX_BYTES = 8192
 _ID_RE = re.compile(r"[0-9a-f]{32}")

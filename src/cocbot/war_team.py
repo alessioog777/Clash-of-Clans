@@ -24,6 +24,7 @@ from cocbot.war_layout import (
     ENEMY_TAB_ON,
     LAST_ROW_TOP,
     PANEL_ATTACK,
+    PANEL_ATTACK_DAY,
     PANEL_EDGE,
     PANEL_LEFT,
     PANEL_RIGHT,
@@ -294,7 +295,7 @@ def merge_pages(pages: Sequence[TeamPage]) -> TeamList:
 
 # --- the panel of a base ------------------------------------------------------------------------
 class AttackButton(StrEnum):
-    # Grey, as after the war: it does nothing.
+    # Grey, as after the war or for a "War Spectator" on the Battle Day: it does nothing.
     INACTIVE = "inactive"
     # Anything else, also no button at all. The active button was never seen.
     UNKNOWN = "unknown"
@@ -338,7 +339,10 @@ def war_panel(frame: Frame) -> WarPanel | None:
     if left is None and right is None:
         return None
     title = _at(PANEL_TITLE, top).crop(frame).copy()
-    grey = _found(frame, "attack_inactive", PANEL_ATTACK) is not None
+    grey = (
+        _found(frame, "attack_inactive", PANEL_ATTACK) is not None
+        or _found(frame, "attack_grey_day", PANEL_ATTACK_DAY) is not None
+    )
     attack = AttackButton.INACTIVE if grey else AttackButton.UNKNOWN
     return WarPanel(_ordinal(red_ink(title), TITLE_SCALE, alone=False), title, attack, left, right)
 

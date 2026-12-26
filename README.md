@@ -382,19 +382,27 @@ taps on "next") when all of this holds (`[farm]` in `config/default.toml`):
   this tick;
 - at most `farm.max_attacks` attacks per run and `farm.max_attacks_per_hour` per sliding
   hour, and `farm.min_interval_s` since the start of the last attack;
-- not every storage with a configured capacity (`farm.gold_capacity`,
-  `elixir_capacity`, `dark_elixir_capacity`; 0 = not known) holds at least
-  `farm.full_fraction` of it. While one of those counters has not been read the farm
-  waits; every attack forgets the storage counters, so the next one waits until the
-  village has confirmed new values (two equal reads). With all three capacities at 0 (the default) the storages are not checked: the
-  HUD shows no capacity the bot can read.
+- gold, elixir and dark elixir are not all full, that is at least `farm.full_fraction`
+  (0.95). Nothing has to be set for that (`storage_fill.py`): the coloured bar behind each
+  counter tells how full the storage is, on two looks in a row; a bar that cannot be
+  measured counts as not full, and a village without dark elixir (the gems are in its row)
+  has two storages. Where a capacity is known the number counts instead of the bar: one set
+  as `farm.gold_capacity`, `elixir_capacity` or `dark_elixir_capacity`, or the one that
+  `[bot] detect_account` looked up (that one only while the bar does not show room: the
+  storage may have been upgraded since). While such a counter has not been read the farm
+  waits; every attack forgets the storages, so the next one waits until the village has
+  confirmed new values (two equal reads). While all are full: one attack per
+  `farm.full_interval_s`, or none with 0 (the default; the `.exe` has 3600).
+
+By default (`min_interval_s` 20, `max_attacks_per_hour` 40, `max_attacks` 1000) one attack
+follows the other until the storages are full.
 
 Whether the army is ready is not read in the village: nothing there shows it without a
 tap, and the army window (on the way of every search) was only ever recorded with a full
-army. Instead `farm.min_interval_s` gives the army time, and a battle whose troop bar
-shows fewer than `farm.min_troops` troop units (spells, heroes and siege machines not
-counted) is ended before anything is deployed, which is free (the search fee is spent);
-that attack counts as `skipped` and farming goes on after the next interval.
+army. Instead a battle whose troop bar shows fewer than `farm.min_troops` troop units
+(spells, heroes and siege machines not counted) is ended before anything is deployed, which
+is free (the search fee is spent); that attack counts as `skipped` and farming goes on after
+the next interval, from three in a row on after 15 minutes (`farm_skipped_wait`).
 
 A search that accepts no village (`no_target`) also waits for the next interval; from
 three in a row on farming waits an hour after each (`farm_no_target_wait`). Any other outcome (`aborted`, `dry_run`, an error,
@@ -406,6 +414,11 @@ nothing on attack, battle or result screens and restarts the game when one of th
 `cocbot run --attack --dry-run` lets the first attack log its first tap and stop, which
 ends farming for that run. Log events: `farm_wait why=...` (when the reason changes),
 `farm_attack`, `farm_attack_end`, `farm_home`, `farm_stopped`.
+
+`cocbot run --attack --once` makes exactly one attack and ends (`farm_once_end`). The user asked
+for it, so full storages and the limits of `[farm]` do not hold it back. A search that found no
+battle, or was given up before anything was deployed, is repeated after 20 s (120 s when the
+connection was lost), three in all; an attack that was cut off is not made again.
 
 Not verified live: everything of this stage is tested offline only (models of the game).
 
@@ -660,12 +673,23 @@ Gratis-Boost des Uhrturms nutzen, kämpfen, noch einmal sammeln und ausbauen.
 - `cocbot run --night` fährt alle `interval_s` Sekunden, aber nur wenn im Heimatdorf gerade
   nichts zu tun ist. Dazu muss `enabled = true` sein. Solange `dry_run = true` ist, wird das
   Schiff nur gesucht und nichts angetippt. Im Terminal (`cocbot panel`) ist es Taste `4`.
+- `--night-farm` dazu fährt eine Fahrt nach der anderen statt alle `interval_s`
+  Sekunden, ohne Ende (`until_star_bonus` und `max_battles_per_day` gelten dann nicht). Bringt eine Fahrt
+  keinen Kampf oder nur verlorene, wartet die nächste wieder `interval_s`; hat eine Pause oder
+  ein zurückgenommener Stopp den Kampf verhindert, zählt die Fahrt nicht. Mit `attack = false`
+  oder `max_battles_per_trip = 0` kämpft der Bot nicht und fährt wie ohne `--night-farm`. Mit `--attack`
+  zusammen geht ein fälliger Angriff daheim vor, und das Schiff fährt, wenn bis zum nächsten
+  Zeit für mindestens einen Kampf ist (etwa 5,5 Minuten). Ohne solche Pausen folgt auf drei
+  Angriffe daheim eine Fahrt. Sind die Lager daheim drei Minuten lang nicht lesbar, fährt das
+  Schiff ebenfalls. Nie während eines Angriffs (`night_pace.py`).
+- `cocbot run --night --once` macht genau einen Kampf und endet. Er ist ausdrücklich
+  verlangt, also auch mit `attack = false` und über `max_battles_per_day` hinaus.
 - Steht das Spiel zwischendurch in der Nachtwelt, holt der Bot es heim. Ein laufender Kampf
   wird dabei abgewartet. Nach drei Fehlversuchen startet der Watchdog das Spiel neu.
 
 **Kampf.** Gekämpft wird nur mit Battle Machine, vier Night Witches und einem Boxer Giant,
 Verstärkung Night Witch; die Armee wird vor dem ersten Kampf geprüft und richtig gestellt.
-Steht das sechste Armeelager fertig, kommt mit `army_camps = 6` ein zweiter Boxer Giant dazu.
+Steht das sechste Armeelager, kommt ein zweiter Boxer Giant dazu; der Bot erkennt es selbst.
 In der ersten Runde setzt der Bot außerhalb der roten Linie, in der zweiten außerhalb der
 Gebäude, die er sieht, und mit Abstand zum Rand der Karte. Bleibt eine Karte in der Hand,
 versucht er es in der ersten Runde weiter außen, in der zweiten an einer anderen Stelle.
@@ -681,7 +705,7 @@ er dort noch nicht.
 | `enabled`, `dry_run` | an oder aus; Probelauf (ab Werk aus und Probelauf) |
 | `interval_s`, `backoff_s` | Abstand der Fahrten; Abstand nach einer missglückten Fahrt |
 | `collect`, `elixir_cart`, `clock_tower`, `upgrade`, `lab`, `walls`, `attack` | die einzelnen Aufgaben |
-| `army_camps` | Armeelager dort, 5 oder 6; 6 erst, wenn das sechste fertig ist |
+| `army_camps` | Armeelager dort, 5 oder 6; ein sechstes erkennt der Bot auch mit 5 |
 | `max_battles_per_trip`, `max_battles_per_day` | Kämpfe je Fahrt und je Tag |
 | `until_star_bonus` | nach dem verdienten Sternebonus nicht mehr kämpfen |
 | `speed_up` | den Knopf `1x` benutzen |
@@ -711,13 +735,19 @@ bereit aus, und zwischen zwei Bildern kann sie ausgelöst worden sein.
 `cocbot war --look` opens the war from the village, reads the own and the enemy map (the
 phase, whether we are only a "War Spectator", the first five enemy bases with their stars)
 and returns to the village. `--dry-run` only looks and logs the first tap, `--read IMAGE...`
-reads saved frames. `cocbot run` does not use it. **There is no war attack**: the screens of
-the battle day were never seen. Such a day is reported as `phase=unknown`, and its frame is
-kept in `captures/unknown` so that the attack can be built from it.
+reads saved frames. `cocbot run` does not use it. **There is no war attack**: the battle day was
+seen as "War Spectator" only. A map without these words is kept in `captures/unknown`.
+
+Every visit writes what it saw to `logs/war_status.json`: no war, preparation or battle day,
+the time left, and whether we only watch. "In the war" is never claimed: no picture shows what
+the map says then, so the panel says "Not certain". Whoever only watches cannot choose a
+target, and Clan War then opens beside the bot without stopping it; reading again asks first,
+because the bot has to stop for that. The file does not know the
+account: after a change of the account in the same folder read again with `R`.
 
 The bot never chooses a target. Key `3` of the control terminal shows all enemies, the user
-clicks one (or types its number and Enter) and confirms with `J`. Two short jobs do the rest,
-and both end in the village:
+clicks one (or types its number and Enter) and confirms with `Y`. Short jobs do the rest, and
+all of them end in the village:
 
 - `cocbot war --list` reads "War Details" > "Enemy Team" > "Defenses" down to its end: number,
   stars (`?` when they are not certain) and name. It writes `logs/war_list.json` and the
@@ -728,13 +758,19 @@ and both end in the village:
   panel of a base on the enemy map, goes with its arrows to the chosen number and **stops**.
   Another war, another name, a number that does not follow or an unknown screen end the job.
   The panel draws names in another way than the list: when the two are not alike enough, the
-  terminal says "Name nicht bestätigt" (`name_unsure`) instead of found.
+  page says "name not confirmed" (`name_unsure`) instead of found.
   The frame of the open panel is kept in `captures/unknown`.
+- `cocbot war --friend N --target M` (`F` on the page, "Plan for a friend" in the window) looks
+  at the profile of our member no. N and at the enemy base no. M, both named by the user, and
+  says which army fits and how to attack. It needs the war planner (`cocbot war-plan`), attacks
+  nothing and is open to spectators too. The page shows the plan from `logs/war_plan.json`.
+  `--hall H` (a field of the window) states the town hall of that member. On the Preparation Day
+  the panel of one of our own bases was never seen, so the job may end there without a plan.
 
-The list is marked "Vorschau": neither the battle day nor being in the line-up can be proven
-yet. A stop from the terminal is obeyed between two taps, then the job goes home. No kind of
-tap can reach "Start War!", "Attack!", "Scout", "Replay", "War Results", "War Log", the chat
-or the buttons of a clan (`war_tap`).
+The list is marked "PREVIEW": being in the line-up cannot be proven yet. A stop from the
+terminal is obeyed between two taps, then the job goes home. No kind of tap can reach "Start
+War!", "Attack!", "Replay", "War Results", "War Log", the chat or the buttons of a clan, and
+only the job for a friend knows "Scout" (`war_tap`).
 
 `cocbot war --base IMAGE...` judges enemy bases on saved scout pictures (zoomed out as far as
 it goes) and sends nothing: the town hall, how many air defenses, infernos, air sweepers and
@@ -789,7 +825,7 @@ cocbot screenshot [--label L] [--out DIR]  # save one frame as PNG (default: cap
 cocbot tap X Y                             # tap a pixel of the frame (1200x750 / 1280x720)
 cocbot swipe X1 Y1 X2 Y2 [--duration-ms N]
 cocbot screen [--image PATH]               # classify the live screen or a saved PNG
-cocbot run [--max-ticks N] [--dry-run] [--attack] [--upgrade] [--items] [--army] [--research] [--night]  # until Ctrl+C
+cocbot run [--max-ticks N] [--dry-run] [--attack] [--upgrade] [--items] [--army] [--research] [--night [--night-farm]] [--once]  # until Ctrl+C
 cocbot panel [--dry-run] [--terminal]      # control window for the bot (or double-click scripts\panel.cmd)
 cocbot resources [--image PATH]            # read the four resource counters once
 cocbot bubbles [--image PATH] [--annotate] # list the collect bubbles; never taps
@@ -857,17 +893,23 @@ process of its own or joins a run that already goes on, and never sends input to
 | Card or key | What it does |
 |-----|--------------|
 | `1` Betreuen (Village Care) | `cocbot run --upgrade --items --research`: everything but attacks |
-| `2` Farmen (Farming) | the same with `--attack`, and `--army` when `config/army.toml` has `enabled = true` |
+| `2` Farmen (Home Farm) | the same with `--attack`, and `--army` when `config/army.toml` has `enabled = true`: attacks by `[farm]`, one after the other until gold, elixir and dark elixir are all full, then one per `full_interval_s`. The bot sees by itself when they are full. The limits of `[farm]` hold too (by default 40 an hour and 1000 per run) |
 | `3` Clankrieg (Clan War) | stops the bot cleanly, reads all enemies and lets the user choose one; no attack yet |
 | `W` | after `3`: start the same kind of run again that was stopped for it (never by itself) |
-| `4` Nachtwelt (Builder Base) | the same as `1` with `--night`; only when `[night]` has `enabled = true` |
+| `4` Nachtwelt (Night Farm) | the same as `1` with `--night --night-farm`; like every card of the night village only when `[night]` has `enabled = true` |
+| `5` Farmen + Nachtwelt (Home + Night Farm) | `2` and `4` in one run, which takes the boat in the breaks |
+| `6` Einzelangriff (Single Attack) | `cocbot run --attack --once`: one attack at home, then the bot stops |
+| `7` Nachtangriff (Night Attack) | `cocbot run --night --once`: one battle in the night village, then the bot stops |
+| `8` Gewertet (Ranked) | nothing yet: the card says "coming later" and cannot be chosen |
 | `P` | pause / go on |
 | `S` | stop cleanly |
 | `Q` | leave the terminal; it asks whether the bot goes on |
 
 What a routine may do stays with the config: `[obstacles]`, `[equipment]`, `[apprentice]`,
 `[items]`, `[research]` and `[upgrade.menu]` run in both modes when they are enabled there.
-Changing the mode stops the run cleanly first. `--dry-run` starts dry runs, `--plain` is
+Changing the mode stops the run cleanly first. Clan war and farming never go on together:
+opening the enemy page stops the bot first, and while a job of the clan war has the game no
+other mode can be started. An update waits for a single attack and never repeats it. `--dry-run` starts dry runs, `--plain` is
 `--terminal` without colours and prints the screen again only now and then.
 
 The panel writes a request (`pause`, `resume`, `stop`) for exactly this run into

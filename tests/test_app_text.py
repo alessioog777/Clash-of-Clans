@@ -135,9 +135,7 @@ def test_what_is_not_known_is_never_shown_as_it_is():
     assert english("Etwas ganz Neues.") == "" and english("") == ""
     shown = english("Kein Ergebnis. Start fehlgeschlagen: no window titled x\ny")
     assert shown.endswith("try again.") and "titled" not in shown
-    assert english("Farmen + Nachtwelt läuft schon.") == (
-        "Farming + Builder Base is already running."
-    )
+    assert english("Farmen + Nachtwelt läuft schon.") == ("Home + Night Farm is already running.")
 
 
 def test_every_mode_has_its_name():

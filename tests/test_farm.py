@@ -197,7 +197,9 @@ def test_the_farm_wraps_the_village_handler(window_config, clock):
 def test_the_farm_section_is_validated(default_data, tmp_path):
     from cocbot.config import parse_config
 
-    assert parse_config(default_data, tmp_path).farm == farm_cfg()
+    assert parse_config(default_data, tmp_path).farm == farm_cfg(
+        min_interval_s=20.0, max_attacks=1000, max_attacks_per_hour=40
+    )
     default_data["farm"]["full_fraction"] = 0
     with pytest.raises(ConfigError, match="farm.full_fraction"):
         parse_config(default_data, tmp_path)
@@ -310,13 +312,14 @@ def test_no_attack_on_the_first_unconfirmed_read_after_an_attack(window_config, 
     let a second attack start."""
     import cocbot.village as village
 
-    reads = iter([dict(gold=1000, elixir=1000)] * 2)
-    monkeypatch.setattr(
-        village, "read_resources", lambda frame, counters: next(reads, dict(gold=2000, elixir=2000))
-    )
+    poor, rich = (dict(gold=n, elixir=n, dark_elixir=n) for n in (1000, 2000))
+    reads = iter([poor] * 2)
+    monkeypatch.setattr(village, "read_resources", lambda frame, counters: next(reads, rich))
     quiet = replace(window_config.village, collect_enabled=False)
     routine = village.VillageRoutine(quiet, frames.shipped_layout(), ScreenSequence())
-    cfg = farm_cfg(min_interval_s=0, gold_capacity=2000, elixir_capacity=2000)
+    cfg = farm_cfg(
+        min_interval_s=0, gold_capacity=2000, elixir_capacity=2000, dark_elixir_capacity=2000
+    )
     h = Harness(cfg)
     h.farm = Farm(cfg, SETTLE_S, routine.run, h.attacks, h.classifier)
     h.tick(100.0)  # read once: nothing confirmed, the farm waits

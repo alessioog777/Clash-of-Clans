@@ -96,7 +96,7 @@ class Updater:
             self._found = version
 
     def tick(self, view: RunView, *, busy: bool) -> bool:
-        """``busy``: the user is in the middle of something (a question, the enemy page)."""
+        """``busy``: the user is in the middle of something (a question, a war job)."""
         if not self._found:
             return False
         if view.status is RunStatus.STOPPED:
@@ -122,15 +122,32 @@ class Updater:
 
     def user_acted(self, *, leaving: bool = False) -> None:
         """The user started, stopped or changed the run: nothing is started again. When the
-        user closes the terminal the stop ordered here is taken back, so the bot goes on."""
-        if leaving and self._ordered and self._runs.look().waiting is ControlAction.STOP:
-            try:
-                self._runs.request(ControlAction.RESUME)
-            except OSError as exc:
-                log.warning(format_event("update_resume_failed", error=error_text(exc)))
-        if self._ordered:
-            self._path.unlink(missing_ok=True)
+        user closes the terminal the stop ordered here is taken back, so the bot goes on; a
+        bot that has already stopped for it goes on when Cocbot is opened the next time."""
+        earlier, ordered = self._earlier, self._ordered
         self._earlier, self._ordered = None, False
+        if not ordered:
+            return
+        if leaving and earlier is not None and self._stays_off():
+            self._note(earlier)
+        else:
+            self._path.unlink(missing_ok=True)
+
+    def _stays_off(self) -> bool:
+        """The stop ordered here has happened, or cannot be taken back any more."""
+        view = self._runs.look()
+        if view.waiting is not ControlAction.STOP:
+            return view.status is RunStatus.STOPPED
+        try:
+            return not self._runs.request(ControlAction.RESUME)
+        except OSError as exc:
+            log.warning(format_event("update_resume_failed", error=error_text(exc)))
+            return True
+
+    @property
+    def earlier(self) -> Earlier | None:
+        """The run that was stopped here and is to go on afterwards."""
+        return self._earlier
 
     @property
     def found(self) -> str:

@@ -3,7 +3,7 @@
 The way: own map, "War Details", "Enemy Team", "Defenses", down the list, back home. The list
 goes to ``<logs>/war_list.json``; the pictures of the names, which ``war_target`` compares
 later, to ``<logs>/war/<list_id>``. Names never go into a log line. ``armed`` is always False:
-no picture proves the battle day or that we are in the line-up, so the list is a preview.
+no picture proves that we are in the line-up, so the list is a preview.
 """
 
 import logging
@@ -169,8 +169,7 @@ class ListHand(TeamHand):
 
     def visit(self) -> None:
         frame, look = self.own_map()
-        if look.phase is WarPhase.UNKNOWN:
-            self.save(frame, "war_phase")
+        self.keep_unknown(frame, look)
         self.clans = self.clan_pair()
         self.open_team()
         team = merge_pages(self.pages())

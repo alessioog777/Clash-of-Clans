@@ -38,7 +38,8 @@ def bar(name: str, map_name: str = "second_a.jpg"):
 )
 def test_the_cards_of_the_recorded_battles(name, states):
     cards = read_cards(bar(name))
-    assert list(cards.values()) == states
+    # The eighth card is only there with six army camps.
+    assert list(cards.values()) == [*states, E]
     assert all_placed(cards) == (R not in states)
 
 
@@ -61,5 +62,12 @@ def test_one_card_in_the_hand_is_enough(slot):
 
 
 def test_card_points():
-    assert [p.x for p in CARD_POINTS] == [158, 257, 345, 433, 521, 609, 697, 785]
+    assert [p.x for p in CARD_POINTS] == [158, 257, 345, 433, 521, 609, 697, 785, 866]
     assert HERO == 0
+
+
+def test_the_eighth_squad_of_the_second_stage_is_in_the_hand():
+    """Six army camps and two reinforcements; the fifth squad fell in the first stage."""
+    cards = read_cards(fight("second_eight.png"))
+    assert in_hand(cards) == [1, 2, 3, 4, 6, 7, 8] and cards[5] is CardState.DEAD
+    assert not all_placed(cards)

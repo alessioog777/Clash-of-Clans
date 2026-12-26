@@ -161,9 +161,15 @@ function askStop() {
 
 const SWITCH = {
   care: ["Switch to Village Care?", "Then it looks after your village and stops attacking."],
-  farm: ["Switch to Farming?", "Then it starts raiding by itself."],
-  night: ["Switch to the Builder Base?", "Then it looks after your village and battles there."],
+  farm: ["Switch to Home Farm?", "Then it attacks from your home village, one after another."],
+  night: ["Switch to Night Farm?", "Then it battles at the Builder Base, one after another."],
+  both: ["Switch to Home + Night Farm?", "Then it farms at home and takes the boat in the breaks."],
+  single: ["Switch to Single Attack?", "Then it makes one attack at home and stops."],
+  night_single: ["Switch to Night Attack?", "Then it makes one battle at the Builder Base and stops."],
 };
+
+const READS = "The bot finishes up and stops. Then it reads all enemies, which takes about a "
+  + "minute.";
 
 function say(words) {
   clearTimeout(hintTimer);
@@ -185,8 +191,7 @@ function choose(mode) {
     send(order);
   } else if (mode === "war") {
     ask("Switch to Clan War?",
-      "The bot finishes up and stops. Then it reads all enemies, which takes about a minute.",
-      "Switch", "Cancel", order);
+      `${READS} ${state.drops}`.trim(), "Switch", "Cancel", order);
   } else {
     const [question, then] = SWITCH[mode];
     ask(question, `The bot finishes what it is doing first. ${then}`, "Switch", "Cancel", order);
@@ -374,8 +379,34 @@ click("war-hard-stop", askHardStop);
 click("fix", () => send({ do: "fix_screen" }));
 click("war-fix", () => send({ do: "fix_screen" }));
 click("war-back", () => send({ do: "war_back" }));
-click("war-reload", () => send({ do: "war_reload" }));
+click("war-reload", () => {
+  if (!state.war?.ask_reload) {
+    send({ do: "war_reload" });
+    return;
+  }
+  ask("Stop the bot and read again?", `${READS} ${state.drops}`.trim(), "Read again", "Cancel",
+    { do: "war_reload", asked: true });
+});
+click("friend-close", () => send({ do: "war_plan_close" }));
+$("friend-number").addEventListener("input", () => { $("friend-hall").value = ""; });
 click("war-go-on", () => send({ do: "go_on" }));
+$("friend").addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!state?.war) return;
+  const [number, enemy] = ["friend-number", "friend-enemy"].map((id) => Number($(id).value));
+  const hall = Number($("friend-hall").value) || null;
+  const early = state.war.too_early
+    ? "It is Preparation Day: the bot may not get to the profile before Battle Day." : "";
+  ask(`Make a plan for our no. ${number} against enemy no. ${enemy}?`,
+    ["The bot has to stop for it. It looks at both in the game and goes back to the village.",
+      "Nothing is attacked.", early, state.drops].filter(Boolean).join(" "),
+    "Make the plan", "Cancel", { do: "war_friend", number, enemy, hall });
+});
+click("friend-last", () => {
+  if ($("friend-number").reportValidity()) {
+    send({ do: "war_friend", number: Number($("friend-number").value) });
+  }
+});
 click("tool-help", () => $("help").showModal());
 click("help-close", () => $("help").close());
 click("expand", () => setCompact(false));
@@ -412,7 +443,7 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     $("help").showModal();
   } else if (state.war) {
-    if (event.key === "Escape") send({ do: "war_back" });
+    if (event.key === "Escape") send({ do: state.war.plan.length ? "war_plan_close" : "war_back" });
   } else {
     const card = state.cards.find((each) => each.key === event.key);
     if (card) choose(card.mode);

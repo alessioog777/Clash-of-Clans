@@ -1,0 +1,422 @@
+# The armies, spells and castle requests the war planner advises (`cocbot war-plan`). It only
+# writes advice: nothing in this file is ever trained, requested or tapped.
+#
+# Researched on 25.12.2026. Facts only, the lists were put together here so that they fill the
+# camps; none was tried by this bot. Sources (date of the page):
+#   trophycoach.com/clash-of-clans/guides/best-armies-by-town-hall   29.11.2026: armies per town
+#       hall, camp space (300/320/340/352), kinds of castle troops per town hall
+#   trophycoach.com/clash-of-clans/guides/war-attack-strategies-2026 30.11.2026: Hydra 11 Dragons,
+#       10 Balloons, 2 Dragon Riders, 1 Lava Hound; Warden walk with Throwers
+#   cocbasedrop.com/blog/best-thNN-attack-strategy-2026-war-cwl: th13 27.10.2026 (Royal Champion
+#       charge, then Dragons), th14 27.4., th15 2.4., th17 31.5., th18 14.5., th19 24.11.2026
+#   blueprintcoc.com/blogs/town-hall-18/best-th18-attack-strategies  23.11.2026: names only
+#   bloxodes.com/wiki/clash-of-clans/spells (read 25.12.2026): space of every spell
+#   coc.guide/army/alliance-castle (read 25.12.2026): castle space per level, up to level 13
+# The sources disagree about the one best army per town hall and give no castle list with counts.
+# The requests below are therefore our own, from the kinds of troops the first source names.
+
+# Troop space of four camps at their highest level, by town hall. A player whose camps are lower
+# has less: the text says which space was used, and --camp states the real one.
+[camp_space]
+11 = 260
+12 = 280
+13 = 300
+14 = 300
+15 = 320
+16 = 320
+17 = 340
+18 = 352
+19 = 352
+
+# Clan castle at its highest level, by town hall: troops from src/cocdata, spells from coc.guide.
+# For 18 and 19 no page says the spell space; at least the 3 of town hall 17.
+[castle_troops]
+11 = 35
+12 = 40
+13 = 45
+14 = 45
+15 = 50
+16 = 50
+17 = 55
+18 = 55
+19 = 60
+
+[castle_spells]
+11 = 2
+12 = 2
+13 = 2
+14 = 3
+15 = 3
+16 = 3
+17 = 3
+18 = 3
+19 = 3
+
+# How many heroes come along, by town hall: hero_slots in
+# src/cocdata/data/buildings/hero_hall.json.
+[hero_places]
+11 = 3
+12 = 3
+13 = 4
+14 = 4
+15 = 4
+16 = 4
+17 = 4
+18 = 4
+19 = 4
+
+[limits]
+# Spell space of an army with both factories, for every town hall of this file.
+spell_space = 11
+# How much of the newest level of a unit a well kept village has, by town hall: 1 at the newest
+# one and so much less for each below (a Dragon: level 14 at 19, 13 at 18, ...). An estimate.
+newest = 19
+level_step = 0.07
+
+# Space of one unit.
+[space]
+archer = 1
+balloon = 5
+baby_dragon = 10
+bowler = 6
+dragon = 20
+dragon_rider = 25
+electro_dragon = 30
+golem = 30
+healer = 14
+hog_rider = 5
+ice_golem = 15
+lava_hound = 30
+minion = 2
+root_rider = 20
+thrower = 16
+valkyrie = 8
+wall_breaker = 2
+wizard = 4
+yeti = 18
+rage_spell = 2
+healing_spell = 2
+jump_spell = 2
+freeze_spell = 1
+invisibility_spell = 1
+earthquake_spell = 1
+haste_spell = 1
+poison_spell = 1
+lightning_spell = 1
+
+# The highest level of the game. Seen as a golden badge on 25.12.2026, or (Dragon) named by a
+# source; marked with >= where only a lower limit is known: one more than the highest level seen.
+[newest_level]
+lightning_spell = 14
+electro_dragon = 10
+root_rider = 5
+healer = 12
+valkyrie = 13
+ice_golem = 9
+baby_dragon = 13
+minion = 15
+archer = 15
+wizard = 15
+dragon = 14
+balloon = 14       # >=
+dragon_rider = 7   # >=
+lava_hound = 8     # >=
+thrower = 4        # >=
+yeti = 9           # >=
+bowler = 11        # >=
+golem = 15         # >=
+wall_breaker = 15  # >=
+rage_spell = 7
+freeze_spell = 8
+invisibility_spell = 4
+earthquake_spell = 8
+healing_spell = 13
+poison_spell = 13
+
+# One army. `prefer` is small on purpose: an army that needs a hero to work alone first (the
+# Royal Champion charge) must be better levelled than one that is dropped in a line.
+# `fixed` comes first, then as much of `main` as fits into `share` of what is left,
+# then `filler` in turn up to its limit, until the camps are full.
+#   halls   the attacker's town halls it is advised for; `prefer` is a plus in the choice
+#   needs   what must be unlocked beside the units themselves
+#   heroes  in this order, as many as there are places
+#   siege   the first one the attacker has
+#   request "air" or "ground": the list under [castle]
+#   bot     the plan of config/attack_plan.toml the bot has for it, with the most units that plan
+#           puts down; an army with more is only advice for a human
+#   steps   {side} is the edge to attack from. A step is one sentence or a list of them; one that
+#           begins with "name:" is only said when that hero or troop comes along ("siege": a siege
+#           machine, "others": the heroes no other sentence names), with "!name:" only when not.
+#           A file that names a unit the player may not have is refused (war_steps.py).
+
+[[army]]
+# The army the bot farms with at town hall 12 (plan "dragons" of attack_plan.toml).
+name = "Dragons with Lightning"
+halls = [11, 14]
+prefer = 0.0
+main = "dragon"
+share = 0.86
+max_main = 11
+fixed = { baby_dragon = 2 }
+filler = { balloon = 12, minion = 5, archer = 4 }
+spells = { lightning_spell = 6, rage_spell = 1, earthquake_spell = 3 }
+needs = []
+heroes = ["grand_warden", "minion_prince", "archer_queen", "barbarian_king", "royal_champion"]
+siege = ["battle_blimp", "stone_slammer", "wall_wrecker"]
+request = "air"
+bot = "dragons"
+bot_most = { dragon = 11, baby_dragon = 2, balloon = 8 }
+steps = [
+  "Before any troop: use the Earthquakes and Lightnings together on one Air Defense (or on two that stand next to each other) until it is gone.",
+  "Put one Baby Dragon at each end of the {side} edge to clear the outer buildings.",
+  [
+    "Drop the Dragons in one broad line along that edge.",
+    "grand_warden: Drop the Grand Warden (set to air) close behind the middle.",
+    "others: Send {others} behind the line.",
+  ],
+  [
+    "archer_queen+barbarian_king: Put the Barbarian King at one end and the Archer Queen at the other, so that the Dragons do not turn away.",
+    "archer_queen+!barbarian_king: Put the Archer Queen at one end, so that the Dragons do not turn away there.",
+    "barbarian_king+!archer_queen: Put the Barbarian King at one end, so that the Dragons do not turn away there.",
+  ],
+  [
+    "siege: Send the siege machine with the castle troops through the middle towards the Town Hall.",
+    "!siege: Drop the castle troops behind the middle of the line.",
+    "The Rage goes where the Dragons meet the first defenses.",
+  ],
+  [
+    "balloon: Balloons follow once the outer defenses are busy.",
+    "grand_warden: Use the Grand Warden's ability at the Town Hall.",
+  ],
+]
+
+[[army]]
+name = "Electro Dragons"
+halls = [13, 19]
+prefer = 0.0
+main = "electro_dragon"
+share = 1.0
+max_main = 11
+fixed = { baby_dragon = 0 }
+filler = { balloon = 8, baby_dragon = 4, minion = 2, archer = 4 }
+reserve = 40
+spells = { rage_spell = 5, freeze_spell = 1 }
+needs = []
+heroes = ["grand_warden", "minion_prince", "dragon_duke", "royal_champion", "archer_queen", "barbarian_king"]
+siege = ["battle_blimp", "stone_slammer", "wall_wrecker"]
+request = "air"
+bot = "electro"
+bot_most = { electro_dragon = 11, baby_dragon = 4, balloon = 8 }
+steps = [
+  "Attack from the {side} edge. Put one Electro Dragon near each end of that edge first, so that the others do not turn away along the outside.",
+  [
+    "Three to five seconds later drop the other Electro Dragons in one broad line along the edge.",
+    "grand_warden: Drop the Grand Warden (set to air) close behind the middle.",
+  ],
+  [
+    "others: Send {others} behind the line.",
+    "siege: Send the siege machine with the castle troops through the middle towards the Town Hall.",
+    "!siege: Drop the castle troops behind the middle of the line.",
+  ],
+  "Drop the Rages one after the other just in front of the Electro Dragons, never two on the same spot.",
+  [
+    "balloon: Drop the Balloons once the outer defenses are busy or gone.",
+    "The Freeze goes on the Inferno Tower that hits the most dragons.",
+  ],
+  "grand_warden: Use the Grand Warden's ability at the Town Hall.",
+]
+
+[[army]]
+name = "Royal Champion charge with Dragons"
+halls = [13, 19]
+prefer = 0.03
+main = "dragon"
+share = 0.86
+fixed = { baby_dragon = 2 }
+filler = { balloon = 12, minion = 5, archer = 4 }
+spells = { invisibility_spell = 5, rage_spell = 2, freeze_spell = 2 }
+needs = ["royal_champion"]
+heroes = ["royal_champion", "grand_warden", "minion_prince", "archer_queen", "dragon_duke", "barbarian_king"]
+siege = ["battle_blimp", "stone_slammer", "wall_wrecker"]
+request = "air"
+steps = [
+  "Start with the Royal Champion alone on the {side} edge, next to the Air Defense that is easiest to reach. Cover her with one Invisibility at a time.",
+  "archer_queen: Send the Archer Queen to the other end of that edge, for an Air Sweeper or a second Air Defense.",
+  "Put one Baby Dragon at each end of the edge to clear the outer buildings.",
+  [
+    "When that side is open, drop the Dragons in a line along it.",
+    "grand_warden: Drop the Grand Warden (set to air) close behind the middle.",
+    "others: Send {others} behind them.",
+  ],
+  [
+    "siege: Send the siege machine with the castle troops through the middle.",
+    "!siege: Drop the castle troops behind the middle of the line.",
+    "One Rage goes on the Dragons at the first defenses and one near the Town Hall.",
+  ],
+  [
+    "balloon: Balloons follow behind the Dragons.",
+    "Keep the Freezes for Inferno Towers.",
+    "grand_warden: Use the Grand Warden's ability at the Town Hall.",
+  ],
+]
+
+[[army]]
+name = "Hydra (Dragons, Dragon Riders, Lava Hound)"
+halls = [17, 19]
+prefer = 0.03
+main = "dragon"
+share = 0.82
+fixed = { dragon_rider = 2, lava_hound = 1 }
+filler = { balloon = 12, minion = 5, archer = 4 }
+spells = { rage_spell = 3, freeze_spell = 4, poison_spell = 1 }
+needs = []
+heroes = ["grand_warden", "minion_prince", "dragon_duke", "royal_champion", "archer_queen", "barbarian_king"]
+siege = ["battle_blimp", "stone_slammer", "wall_wrecker"]
+request = "air"
+steps = [
+  [
+    "others: Clear the outer buildings at the ends of the {side} edge first, with {others}.",
+    "!others: Attack from the {side} edge.",
+  ],
+  [
+    "Drop the Lava Hound in the middle of the edge, then the Dragons and Dragon Riders in a line behind it.",
+    "grand_warden: Drop the Grand Warden (set to air) close behind the middle.",
+  ],
+  "Put the Poison on the enemy's castle troops as soon as they come out.",
+  [
+    "siege: Send the siege machine with the castle troops towards the Town Hall.",
+    "!siege: Drop the castle troops behind the middle of the line.",
+    "Drop a Rage where the Dragons meet the first Air Defenses.",
+  ],
+  "balloon: Balloons go in behind the Dragons, towards the defenses that are still up.",
+  [
+    "Freeze the Inferno Towers.",
+    "grand_warden: Use the Grand Warden's ability at the Town Hall.",
+  ],
+]
+
+[[army]]
+name = "Root Rider smash"
+halls = [15, 19]
+prefer = 0.05
+main = "root_rider"
+share = 0.72
+fixed = { healer = 4 }
+filler = { valkyrie = 12, bowler = 4, wizard = 2, minion = 2, archer = 4 }
+spells = { rage_spell = 3, earthquake_spell = 4, freeze_spell = 1 }
+needs = []
+heroes = ["royal_champion", "grand_warden", "barbarian_king", "archer_queen", "minion_prince", "dragon_duke"]
+siege = ["log_launcher", "siege_barracks", "wall_wrecker"]
+request = "ground"
+steps = [
+  [
+    "archer_queen+barbarian_king: Clear both ends of the {side} edge, the Barbarian King on one and the Archer Queen on the other.",
+    "archer_queen+!barbarian_king: Clear both ends of the {side} edge, one Root Rider on one and the Archer Queen on the other.",
+    "barbarian_king+!archer_queen: Clear both ends of the {side} edge, one Root Rider on one and the Barbarian King on the other.",
+    "!archer_queen+!barbarian_king: Clear both ends of the {side} edge with one Root Rider each.",
+  ],
+  "Put the four Earthquakes on one spot of the inner walls between the edge and the Town Hall.",
+  "Drop the Root Riders in a line in the middle of the edge, the Healers right behind them.",
+  [
+    "valkyrie: Follow with the Valkyries through the same opening.",
+    "grand_warden: Send the Grand Warden (set to ground) in behind them.",
+    "others: Send {others} the same way.",
+    "siege: Send the siege machine with the castle troops through that opening too.",
+    "!siege: Drop the castle troops there too.",
+  ],
+  "First Rage at the first ring of defenses, second at the Town Hall, third for the back of the base. Freeze the Inferno Tower that stops them.",
+  "royal_champion: Send the Royal Champion from another side once the defenses there are busy.",
+]
+
+[[army]]
+name = "Thrower smash"
+halls = [16, 19]
+prefer = 0.05
+main = "thrower"
+share = 0.9
+fixed = { healer = 5, ice_golem = 2 }
+filler = { bowler = 4, wizard = 3, minion = 3, archer = 4 }
+spells = { rage_spell = 3, healing_spell = 1, freeze_spell = 3 }
+needs = ["grand_warden"]
+heroes = ["grand_warden", "barbarian_king", "archer_queen", "royal_champion", "minion_prince", "dragon_duke"]
+siege = ["log_launcher", "siege_barracks", "wall_wrecker"]
+request = "ground"
+steps = [
+  "Walk the Grand Warden (set to ground) with the Healers along one end of the {side} edge, with an Ice Golem in front.",
+  [
+    "barbarian_king: Clear the other end with the Barbarian King, so that the Throwers go inwards.",
+    "archer_queen+!barbarian_king: Clear the other end with the Archer Queen, so that the Throwers go inwards.",
+    "!archer_queen+!barbarian_king: Clear the other end with one Thrower, so that the others go inwards.",
+  ],
+  [
+    "siege: Send the siege machine with the castle troops through the middle of the edge towards the Town Hall and the second Ice Golem behind it.",
+    "!siege: Send the second Ice Golem into the middle of the edge and drop the castle troops behind it.",
+  ],
+  [
+    "Drop the Throwers close together behind them.",
+    "others: Send {others} after them.",
+  ],
+  "Rage and Healing go where the Throwers stand and fight, Freezes on the Inferno Towers.",
+  "royal_champion: Send the Royal Champion last, at the side whose defenses are gone.",
+]
+
+[[army]]
+name = "Yeti smash"
+halls = [12, 15]
+prefer = 0.0
+main = "yeti"
+share = 0.75
+fixed = { ice_golem = 2, healer = 3 }
+filler = { bowler = 10, wizard = 4, minion = 2, archer = 4 }
+spells = { rage_spell = 3, jump_spell = 1, freeze_spell = 3 }
+needs = []
+heroes = ["grand_warden", "barbarian_king", "archer_queen", "royal_champion", "minion_prince"]
+siege = ["log_launcher", "siege_barracks", "wall_wrecker"]
+request = "ground"
+steps = [
+  [
+    "archer_queen+barbarian_king: Clear both ends of the {side} edge, the Barbarian King on one and the Archer Queen with the Healers on the other.",
+    "archer_queen+!barbarian_king: Clear both ends of the {side} edge, one Yeti on one and the Archer Queen with the Healers on the other.",
+    "barbarian_king+!archer_queen: Clear both ends of the {side} edge, one Yeti on one and the Barbarian King with the Healers on the other.",
+    "!archer_queen+!barbarian_king: Clear both ends of the {side} edge with one Yeti each.",
+    "!archer_queen+!barbarian_king: Keep the Healers for the main group.",
+  ],
+  [
+    "Send the Ice Golems into the middle of the edge.",
+    "siege: Send the siege machine with the castle troops in behind them.",
+    "!siege: Drop the castle troops behind them.",
+  ],
+  [
+    "Drop the Yetis in the middle right behind them.",
+    "bowler: The Bowlers follow.",
+    "grand_warden: The Grand Warden (set to ground) goes after them.",
+    "others: Send {others} the same way.",
+  ],
+  "The Jump goes on the walls in front of the Town Hall, a Rage on the Yetis when they stand among defenses.",
+  [
+    "Freeze the Inferno Towers.",
+    "grand_warden: Use the Grand Warden's ability at the Town Hall.",
+  ],
+  "royal_champion: Send the Royal Champion last, at the side whose defenses are gone.",
+]
+
+# What to ask the clan for, by the space of the castle. Every list fills it exactly.
+[castle.air]
+35 = { dragon = 1, balloon = 3 }
+40 = { electro_dragon = 1, balloon = 2 }
+45 = { electro_dragon = 1, balloon = 3 }
+50 = { electro_dragon = 1, dragon = 1 }
+55 = { electro_dragon = 1, dragon = 1, balloon = 1 }
+60 = { electro_dragon = 2 }
+
+[castle.ground]
+35 = { valkyrie = 4, minion = 1, archer = 1 }
+40 = { valkyrie = 5 }
+45 = { ice_golem = 3 }
+50 = { root_rider = 1, ice_golem = 2 }
+55 = { root_rider = 2, ice_golem = 1 }
+60 = { root_rider = 3 }
+
+[castle.spells]
+2 = { rage_spell = 1 }
+3 = { rage_spell = 1, freeze_spell = 1 }
