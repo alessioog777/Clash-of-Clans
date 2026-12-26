@@ -10,6 +10,8 @@ import pytest
 from fakes import FakeDevice
 from supervisor_rig import Rig, events
 
+from cocbot.battle_layout import BUTTON_SCREENS, load_battle_layout
+from cocbot.geometry import Point
 from cocbot.handlers import CHEST_POINTS, build_registry
 from cocbot.state import Screen
 from cocbot.supervisor import handle_unknown
