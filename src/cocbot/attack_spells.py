@@ -6,12 +6,13 @@ buildings. Lightning and Earthquake keep the points of the plan in every one: th
 by falling on the same place.
 
 While no troop is to be seen the spell stays in the bar: on a fixed point it would only hit
-an empty town hall (25.12.). ``spells_left`` looks once more at the end. Only a Totem goes out
-all the same, to where the army should be by now (``_lane_place``): unhurt Dragons show no
-health bar, and it helps most before they are hit.
+an empty town hall (25.12.). Two exceptions go to where the army should be by now
+(``_lane_place``): a Totem, which helps most before the troops are hit (unhurt Dragons show no
+health bar), and whatever ``spells_left`` still finds in the bar, as nothing comes after it.
 """
 
 import logging
+import math
 from collections.abc import Callable
 
 import cv2
@@ -35,10 +36,11 @@ NEVER_LEFT = ("invisibility_spell",)
 # How far a spell leads along the way of the army, in leads of ``attack_troops``. Invisibility
 # hides at once and only for some seconds; a Totem draws the fire ahead of the army.
 LEADS = {"invisibility_spell": 0.0, "totem_spell": 2.5}
-# Without troops in sight: from so many seconds after the first one, so long, the army needs for
-# the way from its edge to the town hall, and the shares of that way that are used.
-LANE_FROM_S, LANE_S = 10.0, 50.0
-LANE_SHARE = (0.15, 0.85)
+# Without troops in sight: from so many seconds after the first one the army moves so many
+# pixels a second from its edge to the town hall and on to the middle of the map; a spell
+# falls at least so far from the edge.
+LANE_FROM_S, LANE_SPEED = 10.0, 5.0
+LANE_LEAST = 40.0
 # So long another spell of the same kind keeps away from the place of one that still works.
 WORKS_S = 12.0
 # Between the two looks that show what moves.
@@ -65,6 +67,8 @@ class SpellsOnTroops:
     _sight: Callable[[], Sight]
     _spells_out: tuple[tuple[str, Point, float], ...] = ()
     _aim_spells: bool = False
+    # The last step for spells is running: what finds no troops now would stay in the bar.
+    _last_spells: bool = False
     _started: float | None
     _paused: float
     report: Report
@@ -87,7 +91,7 @@ class SpellsOnTroops:
             place = seen or place
             if army >= ENOUGH:
                 break
-        if place is None and kind == "totem_spell":
+        if place is None and (kind == "totem_spell" or self._last_spells):
             place = self._lane_place()
         if place is None:
             return Outcome(False, self._sight(), NO_TROOPS)
@@ -103,18 +107,26 @@ class SpellsOnTroops:
         return outcome
 
     def _lane_place(self) -> Point | None:
-        """On the way from the edge to the town hall, by the time since the first troop."""
+        """On the way over the town hall to the middle, by the time since the first troop."""
         if self._started is None or not self._edges:
             return None
         battle, hall = self._layout.battle, self.report.hall
         start = battle.deploy[self._edges[0]].points[0]
         left, right = battle.inner_left, battle.inner_right
-        goal = Point((left.x + right.x) // 2, left.y) if hall is None else hall.at
-        gone = (self._clock() - self._started - self._paused - LANE_FROM_S) / LANE_S
-        share = min(max(gone, LANE_SHARE[0]), LANE_SHARE[1])
-        place = Point(
-            round(start.x + (goal.x - start.x) * share), round(start.y + (goal.y - start.y) * share)
-        )
+        middle = Point((left.x + right.x) // 2, left.y)
+        seconds = self._clock() - self._started - self._paused - LANE_FROM_S
+        to_go = max(seconds * LANE_SPEED, LANE_LEAST)
+        place = start
+        for goal in (middle,) if hall is None else (hall.at, middle):
+            length = math.hypot(goal.x - place.x, goal.y - place.y)
+            share = min(to_go / length, 1.0) if length else 1.0
+            place = Point(
+                round(place.x + (goal.x - place.x) * share),
+                round(place.y + (goal.y - place.y) * share),
+            )
+            to_go -= length * share
+            if to_go < 1:
+                break
         try:
             check_map_point(place, self._layout.size, battle.map, battle.hud)
         except InputError as exc:

@@ -215,9 +215,20 @@ def aiming():
     return replace(layout, plan=replace(layout.plan, others=(dragons,)))
 
 
-def test_while_no_troop_is_to_be_seen_the_spells_stay_in_the_bar(config, clock):
+def test_while_no_troop_is_to_be_seen_the_spells_wait_for_the_last_step(config, clock):
+    """In the last step they go to where the army should be: none stays in the bar."""
     sim = SiegeSim(clock)
-    attack(config, sim, clock, aiming())
+    layout = aiming()
+    attack(config, sim, clock, layout)
+    assert sim.bad == [] and rages(sim)
+    assert not {point for _, point in rages(sim)} & set(layout.battle.spells)
+    # Without that last step they stay in the bar.
+    early = replace(
+        layout.plan.others[0],
+        steps=tuple(s for s in layout.plan.others[0].steps if s.action is not Action.SPELLS_LEFT),
+    )
+    sim = SiegeSim(clock)
+    attack(config, sim, clock, replace(layout, plan=replace(layout.plan, others=(early,))))
     assert sim.bad == [] and rages(sim) == []
 
 
@@ -323,10 +334,10 @@ def test_how_far_a_spell_leads(monkeypatch, kind, ahead):
 @pytest.mark.parametrize(
     ("seconds", "hall", "at"),
     [
-        (12.0, Point(600, 200), Point(320, 424)),
-        (35.0, Point(600, 200), Point(436, 332)),
-        (170.0, Point(600, 200), Point(551, 240)),
-        (35.0, None, None),
+        (12.0, Point(600, 200), Point(302, 439)),
+        (35.0, Point(600, 200), Point(368, 386)),
+        (170.0, Point(600, 200), None),
+        (170.0, None, None),
     ],
 )
 def test_a_totem_goes_ahead_without_troops_in_sight(monkeypatch, seconds, hall, at):
@@ -348,6 +359,10 @@ def test_a_totem_goes_ahead_without_troops_in_sight(monkeypatch, seconds, hall, 
     assert spells._spell_on_troops("totem_spell").sent
     if at is None:
         left, right = layout.battle.inner_left, layout.battle.inner_right
-        at = Point(round(271 + ((left.x + right.x) // 2 - 271) / 2), round((464 + left.y) / 2))
+        # Long after the town hall: the army is in the middle.
+        at = Point((left.x + right.x) // 2, left.y)
     assert sent == [at]
     assert spells._spell_on_troops("rage_spell").why == "no_troops"
+    # Nothing comes after the last step: then a Rage goes the same way.
+    spells._last_spells = True
+    assert spells._spell_on_troops("rage_spell").sent and sent == [at, at]

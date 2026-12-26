@@ -355,6 +355,7 @@ class Battle(StepsOut, RestOut, ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroo
         ]
         if not spells:
             log.info(format_event("attack_step_skipped", unit="spells_left", why="no_spell"))
+        self._last_spells = True
         for unit, count in spells:
             for turn in range(count):
                 if not self._put_one(unit, step.points[turn % len(step.points)], True):
