@@ -673,8 +673,8 @@ Gratis-Boost des Uhrturms nutzen, kämpfen, noch einmal sammeln und ausbauen.
 - `cocbot run --night` fährt alle `interval_s` Sekunden, aber nur wenn im Heimatdorf gerade
   nichts zu tun ist. Dazu muss `enabled = true` sein. Solange `dry_run = true` ist, wird das
   Schiff nur gesucht und nichts angetippt. Im Terminal (`cocbot panel`) ist es Taste `4`.
-- `--night-farm` dazu fährt eine Fahrt nach der anderen statt alle `interval_s` Sekunden, bis
-  `max_battles_per_day` erreicht ist (`until_star_bonus` gilt dann nicht). Bringt eine Fahrt
+- `--night-farm` dazu fährt eine Fahrt nach der anderen statt alle `interval_s`
+  Sekunden, ohne Ende (`until_star_bonus` und `max_battles_per_day` gelten dann nicht). Bringt eine Fahrt
   keinen Kampf oder nur verlorene, wartet die nächste wieder `interval_s`; hat eine Pause oder
   ein zurückgenommener Stopp den Kampf verhindert, zählt die Fahrt nicht. Mit `attack = false`
   oder `max_battles_per_trip = 0` kämpft der Bot nicht und fährt wie ohne `--night-farm`. Mit `--attack`
@@ -682,8 +682,8 @@ Gratis-Boost des Uhrturms nutzen, kämpfen, noch einmal sammeln und ausbauen.
   Zeit für mindestens einen Kampf ist (etwa 5,5 Minuten). Ohne solche Pausen folgt auf drei
   Angriffe daheim eine Fahrt. Sind die Lager daheim drei Minuten lang nicht lesbar, fährt das
   Schiff ebenfalls. Nie während eines Angriffs (`night_pace.py`).
-- `cocbot run --night --once` macht genau einen Kampf und endet. Er ist ausdrücklich verlangt, also auch
-  mit `attack = false`; nur `max_battles_per_day` gilt weiter.
+- `cocbot run --night --once` macht genau einen Kampf und endet. Er ist ausdrücklich
+  verlangt, also auch mit `attack = false` und über `max_battles_per_day` hinaus.
 - Steht das Spiel zwischendurch in der Nachtwelt, holt der Bot es heim. Ein laufender Kampf
   wird dabei abgewartet. Nach drei Fehlversuchen startet der Watchdog das Spiel neu.
 

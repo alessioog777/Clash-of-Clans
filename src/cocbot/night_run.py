@@ -41,6 +41,9 @@ log = logging.getLogger("cocbot.night")
 VillageWrap = Callable[[Handler], Handler]
 # Ways home in a row that did not end there; then the watchdog restarts the game.
 MAX_RETURNS = 3
+# The limit of the day for ``--night-farm`` and ``--once``: never met, but below the number that
+# stands for a night.json that cannot be read (``night_state.UNREADABLE``).
+ASKED_BATTLES = 10_000
 
 
 class Flow(Protocol):
@@ -197,7 +200,7 @@ def add_run_flag(run: argparse.ArgumentParser) -> None:
     run.add_argument(
         "--night-farm",
         action="store_true",
-        help="with --night: one trip with battles after the other, up to max_battles_per_day; "
+        help="with --night: one trip with battles after the other; "
         "with --attack in the breaks between the attacks at home",
     )
     run.add_argument(
@@ -235,12 +238,16 @@ def night_for_run(
     memory = night_log(config.logging.dir)
     pace: NightFarm | NightOnce | None = None
     halt = Halt(stop_wanted)
-    # Battles were asked for: the star bonus is not where they end, but the day's limit is.
+    # Battles were asked for: neither the star bonus nor the day's limit is where they end. A
+    # limit of 0 still forbids them, and so does a night.json that cannot be read.
+    asked = replace(
+        cfg, until_star_bonus=False, max_battles_per_day=cfg.max_battles_per_day and ASKED_BATTLES
+    )
     if args.once:
-        cfg = replace(cfg, until_star_bonus=False)
+        cfg = asked
         pace = NightOnce(cfg, memory, halt)
     elif args.night_farm and cfg.attack and cfg.max_battles_per_trip > 0:
-        cfg = replace(cfg, until_star_bonus=False)
+        cfg = asked
         pace = NightFarm(cfg, home, halt)
     elif args.night_farm:
         # The settings forbid battles: then the trips come every ``interval_s``, as without it.
