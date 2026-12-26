@@ -168,3 +168,11 @@ def test_the_result_of_a_ranked_battle_has_a_row_for_the_trophies(templates):
     frames.put(frame, frames.data("ranked/result.png"), Point(440, 280))
     read = read_battle_result(frame, templates)
     assert (read.gold, read.elixir, read.dark_elixir) == (886_838, 886_838, 9_019)
+
+
+def test_a_defeat_without_a_row_for_dark_elixir_is_read(templates):
+    # Live 26.12.2026: two rows, further down than the first two of three.
+    frame = battle_frames.dimmed(frames.texture(311))
+    frames.put(frame, frames.data("battle/result_two_rows.png"), Point(540, 345))
+    result = read_battle_result(frame, templates)
+    assert (result.gold, result.elixir, result.dark_elixir) == (0, 160, 0)
