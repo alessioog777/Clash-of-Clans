@@ -3,8 +3,10 @@
 An army that starts on the far side often dies before it gets there (24.12.: 91 percent and
 one star). The town hall is found by its picture, at any place and on any scenery. The
 templates come from villages of town hall 10 to 13 and 17 to 19; the last one also in the
-colours it can have, and its roof alone finds one behind heroes. A hall behind the troop bar
-shows only its top, so the top of every picture is looked for there with a stricter limit.
+colours it can have, and its roof alone finds one behind heroes. ``th18_guarded`` is what a
+guard on the roof leaves of number 18, ``dark_blue`` a hall whose level is not known.
+A hall behind the troop bar shows only its top, so the top of every picture is looked for there
+with a stricter limit.
 
 On 185 pictures of battles (25.12.) an uncovered hall scored 0.53 or more and everything else
 0.49 or less; the tops 0.71 or more against 0.53.
@@ -41,6 +43,8 @@ TOP_ROWS = 34
 CUT_ROWS = 80
 # From the upper edge of a picture to the middle of the town hall.
 MIDDLE_ROWS = 33
+# The same for a picture that starts further down.
+MIDDLE_OF = {"th18_guarded": 15}
 # The first search runs at half the size and one scale; its best places are looked at closely.
 COARSE = 0.5
 COARSE_SCALE = 0.98
@@ -135,7 +139,8 @@ def _search(frame: Frame, top: int, pictures: tuple[_Picture, ...], limit: float
             scores[max(0, y - NEAR) : y + NEAR + 1, max(0, x - NEAR) : x + NEAR + 1] = -1
             point, score = _look_closely(area, picture, int(x / COARSE), int(y / COARSE))
             if score >= limit and (best is None or score > best.score):
-                middle = Point(LEFT + point.x, top + point.y + MIDDLE_ROWS)
+                rows = MIDDLE_OF.get(picture.name, MIDDLE_ROWS)
+                middle = Point(LEFT + point.x, top + point.y + rows)
                 best = Hall(middle, score, picture.name)
     return best
 
