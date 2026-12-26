@@ -4,11 +4,12 @@ The names of the lists are compared as masks of white letters, one pixel wide in
 the 2 to 3 % by which the game draws them larger than at the reference size is too much.
 ``read_line`` hands the reader copies of the row with the line in other sizes, its first
 letter where it was. Every rule of the reader applies to every copy; two copies that name
-something different name nothing.
+something different name nothing. All that takes a while, and a list is looked at several
+times before anything in it is tapped: the answer for the very same pixels is remembered.
 """
 
-from collections import Counter
-from collections.abc import Callable
+from collections import Counter, OrderedDict
+from collections.abc import Callable, Hashable
 
 import cv2
 import numpy as np
@@ -29,6 +30,10 @@ SHIFTS = (0.0, 0.4, -0.4)
 HOPELESS = 0.72
 # So many copies must say the same.
 AGREE = 2
+# So many rows are remembered, each by its pixels from so far left of its first letter on.
+KEPT, KEPT_LEFT = 64, 60
+
+_answers: OrderedDict[Hashable, object] = OrderedDict()
 
 
 def _copy(rows: np.ndarray, anchor: int, right: int, factor: float, dy: float) -> np.ndarray:
@@ -52,13 +57,35 @@ def read_line[T](
     right: int,
     read: Callable[[Frame, int], T],
     known: Callable[[T], tuple[float, object | None]],
+    key: Hashable = None,
 ) -> T:
     """``read(frame, top)`` of the row whose box starts at ``top``, in a scaled picture of
     copies of it: the line starts at ``anchor``, from ``right`` on it is not changed.
-    ``known`` says of an answer (its score, what it names or None)."""
+    ``known`` says of an answer (its score, what it names or None). ``key`` stands for all
+    that ``read`` depends on besides the row; with it the answer is remembered."""
     if not scaled.active() or top < ABOVE or top + BELOW > frame.shape[0]:
         return read(frame, top)
     rows = frame[top - ABOVE : top + BELOW]
+    if key is None:
+        return _read(frame, top, rows, anchor, right, read, known)
+    asked = (key, anchor, right, rows[:, max(anchor - KEPT_LEFT, 0) :].tobytes())
+    if asked not in _answers:
+        _answers[asked] = _read(frame, top, rows, anchor, right, read, known)
+        if len(_answers) > KEPT:
+            _answers.popitem(last=False)
+    _answers.move_to_end(asked)
+    return _answers[asked]  # type: ignore[return-value]
+
+
+def _read[T](
+    frame: Frame,
+    top: int,
+    rows: np.ndarray,
+    anchor: int,
+    right: int,
+    read: Callable[[Frame, int], T],
+    known: Callable[[T], tuple[float, object | None]],
+) -> T:
     answers: list[tuple[float, object | None, T]] = []
 
     def look(factor: float, dy: float) -> float:
