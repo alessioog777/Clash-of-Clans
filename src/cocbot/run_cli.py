@@ -13,6 +13,7 @@ from functools import partial
 from cocbot.account_run import detect_account
 from cocbot.apprentice_run import chain, make_apprentice_routine
 from cocbot.army_run import make_army_routine
+from cocbot.castle_request import make_castle_routine
 from cocbot.config import Config
 from cocbot.control import RunControl, make_control
 from cocbot.control_files import RANKED_REASON
@@ -138,6 +139,7 @@ def _run_registry(
     apprentice = make_apprentice_routine(config, classifier, sleep=sleep, clock=clock)
     if apprentice is not None:  # [apprentice] enabled: after the army, before the attack
         extra["army"] = chain(extra.get("army"), apprentice.wrap)  # type: ignore[arg-type]
+    _add_castle(config, classifier, extra, sleep, clock)
     if (upgrade is not None and upgrade.menu is not None) or wrapped is not farm:
         # The builder menu or research is on: a menu, placement or popup left open is closed.
         extra["closers"] = StrayCloser(classifier, clock).handlers()
@@ -156,6 +158,13 @@ def _run_registry(
     return build_registry(config, classifier, sleep=sleep, farm=farm, **extra)
 
 
+def _add_castle(config: Config, classifier: ScreenClassifier, extra: dict, sleep, clock) -> None:
+    """[castle] enabled: the clan is asked for troops, before the next attack."""
+    castle = make_castle_routine(config, classifier, sleep=sleep, clock=clock)
+    if castle is not None:
+        extra["army"] = chain(extra.get("army"), castle.wrap)
+
+
 def _ranked_registry(
     args: argparse.Namespace,
     config: Config,
@@ -171,6 +180,7 @@ def _ranked_registry(
     if args.army:
         army = make_army_routine(config, classifier, sleep=sleep, clock=clock)
         extra["army"] = army.wrap
+    _add_castle(config, classifier, extra, sleep, clock)
     ranked = make_ranked(
         config, classifier, run_id=control.state.run_id, halt=control.asked_to_halt,
         save=dump_saver(config.capture.dir), once=args.once, sleep=sleep, clock=clock,

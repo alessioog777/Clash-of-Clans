@@ -1,4 +1,4 @@
-"""A Rage or a Freeze goes to where the own troops are, not to a fixed point
+"""A Rage, a Freeze or an Invisibility goes to where the own troops are, not to a fixed point
 (``SpellsOnTroops``, mixed into ``Battle``); ``attack_troops`` finds them.
 
 Only in a plan with ``aim_spells``, and never the spells of ``[zap]``, whose points are
@@ -26,8 +26,8 @@ from cocbot.supervisor import format_event
 log = logging.getLogger("cocbot.attack")
 
 # The spells that work on the own troops or on what those fight.
-FOR_TROOPS = ("rage_spell", "freeze_spell")
-# ``spells_left`` does not cast it: on a fixed point it only shields what stands there.
+FOR_TROOPS = ("rage_spell", "freeze_spell", "invisibility_spell")
+# Without ``aim_spells`` it stays in the bar: on a fixed point it only shields what stands there.
 NEVER_LEFT = ("invisibility_spell",)
 # So long another spell of the same kind keeps away from the place of one that still works.
 WORKS_S = 12.0
