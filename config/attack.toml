@@ -198,3 +198,15 @@ icon_slack = 2
   kind = "spell"
   template = "troop_bar/invisibility_spell.png"
   offset = [8, 23]
+
+  [[troop_bar.unit]]
+  name = "dragon_rider"
+  kind = "troop"
+  template = "troop_bar/dragon_rider.png"
+  offset = [8, 23]
+
+  [[troop_bar.unit]]
+  name = "totem_spell"
+  kind = "spell"
+  template = "troop_bar/totem_spell.png"
+  offset = [8, 23]

@@ -6,7 +6,9 @@ buildings. Lightning and Earthquake keep the points of the plan in every one: th
 by falling on the same place.
 
 While no troop is to be seen the spell stays in the bar: on a fixed point it would only hit
-an empty town hall (25.12.). ``spells_left`` looks once more at the end.
+an empty town hall (25.12.). ``spells_left`` looks once more at the end. Only a Totem goes out
+all the same, to where the army should be by now (``_lane_place``): unhurt Dragons show no
+health bar, and it helps most before they are hit.
 """
 
 import logging
@@ -16,6 +18,7 @@ import cv2
 
 from cocbot.attack_layout import AttackLayout
 from cocbot.attack_look import Sight
+from cocbot.attack_report import Report
 from cocbot.attack_tap import AttackTapper, Outcome
 from cocbot.attack_troops import spell_point
 from cocbot.battle_layout import check_map_point
@@ -26,11 +29,16 @@ from cocbot.supervisor import format_event
 log = logging.getLogger("cocbot.attack")
 
 # The spells that work on the own troops or on what those fight.
-FOR_TROOPS = ("rage_spell", "freeze_spell", "invisibility_spell")
+FOR_TROOPS = ("rage_spell", "freeze_spell", "invisibility_spell", "totem_spell")
 # Without ``aim_spells`` it stays in the bar: on a fixed point it only shields what stands there.
 NEVER_LEFT = ("invisibility_spell",)
-# It hides at once and only for some seconds: no lead along the way of the army.
-NO_LEAD = ("invisibility_spell",)
+# How far a spell leads along the way of the army, in leads of ``attack_troops``. Invisibility
+# hides at once and only for some seconds; a Totem draws the fire ahead of the army.
+LEADS = {"invisibility_spell": 0.0, "totem_spell": 2.5}
+# Without troops in sight: from so many seconds after the first one, so long, the army needs for
+# the way from its edge to the town hall, and the shares of that way that are used.
+LANE_FROM_S, LANE_S = 10.0, 50.0
+LANE_SHARE = (0.15, 0.85)
 # So long another spell of the same kind keeps away from the place of one that still works.
 WORKS_S = 12.0
 # Between the two looks that show what moves.
@@ -57,6 +65,9 @@ class SpellsOnTroops:
     _sight: Callable[[], Sight]
     _spells_out: tuple[tuple[str, Point, float], ...] = ()
     _aim_spells: bool = False
+    _started: float | None
+    _paused: float
+    report: Report
 
     def _drop_spell(self, unit: str, number: int) -> Outcome:
         """``number``: the point of the plan, or behind those one of ``AttackTapper.aimed``."""
@@ -76,6 +87,8 @@ class SpellsOnTroops:
             place = seen or place
             if army >= ENOUGH:
                 break
+        if place is None and kind == "totem_spell":
+            place = self._lane_place()
         if place is None:
             return Outcome(False, self._sight(), NO_TROOPS)
         tapper = self._tapper
@@ -89,6 +102,27 @@ class SpellsOnTroops:
             self._spells_out = (*self._spells_out, (kind, place, self._clock()))
         return outcome
 
+    def _lane_place(self) -> Point | None:
+        """On the way from the edge to the town hall, by the time since the first troop."""
+        if self._started is None or not self._edges:
+            return None
+        battle, hall = self._layout.battle, self.report.hall
+        start = battle.deploy[self._edges[0]].points[0]
+        left, right = battle.inner_left, battle.inner_right
+        goal = Point((left.x + right.x) // 2, left.y) if hall is None else hall.at
+        gone = (self._clock() - self._started - self._paused - LANE_FROM_S) / LANE_S
+        share = min(max(gone, LANE_SHARE[0]), LANE_SHARE[1])
+        place = Point(
+            round(start.x + (goal.x - start.x) * share), round(start.y + (goal.y - start.y) * share)
+        )
+        try:
+            check_map_point(place, self._layout.size, battle.map, battle.hud)
+        except InputError as exc:
+            log.info(format_event("attack_spell_aim", status="off_map", why=str(exc)))
+            return None
+        log.info(format_event("attack_spell_aim", status="lane", x=place.x, y=place.y))
+        return place
+
     def _army_place(self, kind: str) -> tuple[Point | None, int]:
         battle, size = self._layout.battle, self._layout.size
         before = self._sight().frame
@@ -100,7 +134,9 @@ class SpellsOnTroops:
         middle = Point((left.x + right.x) // 2, left.y)
         half = (right.x - left.x) // 2
         village = (middle, half, half * 3 // 4)
-        ahead = AHEAD.get(self._edges[0]) if self._edges and kind not in NO_LEAD else None
+        lead = LEADS.get(kind, 1.0)
+        way = AHEAD.get(self._edges[0]) if self._edges and lead else None
+        ahead = None if way is None else (way[0] * lead, way[1] * lead)
         try:
             found = spell_point(frame, before, village, taken, ahead)
         except (cv2.error, ValueError) as exc:

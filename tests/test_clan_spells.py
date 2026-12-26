@@ -266,7 +266,7 @@ def test_the_spells_before_the_first_troop_fall_on_their_targets(config, clock):
 def test_the_other_plans_do_not_look_for_troops(config, clock, monkeypatch):
     monkeypatch.setattr("cocbot.attack_spells.spell_point", lambda *_: pytest.fail("looked"))
     plan = shipped_attack_layout().plan
-    assert [p.name for p in (plan, *plan.others) if p.aim_spells] == ["electro"]
+    assert [p.name for p in (plan, *plan.others) if p.aim_spells] == ["electro", "riders"]
     sim = SiegeSim(clock)
     attack(config, sim, clock)
     assert len(rages(sim)) == 2
@@ -300,12 +300,15 @@ def test_with_aimed_spells_it_goes_to_the_own_troops_at_the_end(config, clock, m
     assert "invisibility_spell" in FOR_TROOPS
 
 
-@pytest.mark.parametrize(("kind", "leads"), [("rage_spell", True), ("invisibility_spell", False)])
-def test_only_invisibility_gets_no_lead(monkeypatch, kind, leads):
+@pytest.mark.parametrize(
+    ("kind", "ahead"),
+    [("rage_spell", (0.8, -0.6)), ("invisibility_spell", None), ("totem_spell", (2.0, -1.5))],
+)
+def test_how_far_a_spell_leads(monkeypatch, kind, ahead):
     asked = []
 
-    def look(frame, before, village, taken, ahead):
-        asked.append(ahead)
+    def look(frame, before, village, taken, way):
+        asked.append(way)
         return Point(500, 300), 2000
 
     monkeypatch.setattr("cocbot.attack_spells.spell_point", look)
@@ -314,4 +317,37 @@ def test_only_invisibility_gets_no_lead(monkeypatch, kind, leads):
     spells._sleep, spells._clock = lambda _: None, lambda: 0.0
     spells._sight = lambda: SimpleNamespace(frame=None)
     assert spells._army_place(kind) == (Point(500, 300), 2000)
-    assert (asked[0] is not None) is leads
+    assert asked == [ahead]
+
+
+@pytest.mark.parametrize(
+    ("seconds", "hall", "at"),
+    [
+        (12.0, Point(600, 200), Point(320, 424)),
+        (35.0, Point(600, 200), Point(436, 332)),
+        (170.0, Point(600, 200), Point(551, 240)),
+        (35.0, None, None),
+    ],
+)
+def test_a_totem_goes_ahead_without_troops_in_sight(monkeypatch, seconds, hall, at):
+    """Unhurt Dragons show no health bar; the other spells wait for the troops."""
+    monkeypatch.setattr("cocbot.attack_spells.spell_point", lambda *_: None)
+    spells = SpellsOnTroops()
+    layout = spells._layout = shipped_attack_layout()
+    spells._edges, spells._started, spells._paused = ["sw"], 100.0, 20.0
+    spells._sleep, spells._clock = lambda _: None, lambda: 120.0 + seconds
+    spells._sight = lambda: SimpleNamespace(frame=None)
+    spells.report = SimpleNamespace(hall=None if hall is None else SimpleNamespace(at=hall))
+    sent = []
+
+    def spell(unit, number):
+        sent.append(spells._tapper.aimed[-1])
+        return SimpleNamespace(sent=True)
+
+    spells._tapper = SimpleNamespace(aimed=(), spell=spell)
+    assert spells._spell_on_troops("totem_spell").sent
+    if at is None:
+        left, right = layout.battle.inner_left, layout.battle.inner_right
+        at = Point(round(271 + ((left.x + right.x) // 2 - 271) / 2), round((464 + left.y) / 2))
+    assert sent == [at]
+    assert spells._spell_on_troops("rage_spell").why == "no_troops"
