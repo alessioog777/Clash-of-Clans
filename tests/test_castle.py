@@ -7,7 +7,13 @@ from fakes import FakeClock
 
 from cocbot import castle_request
 from cocbot.castle_config import CastleConfig
-from cocbot.castle_look import request_free, request_window, text_empty
+from cocbot.castle_look import (
+    field_taken,
+    request_free,
+    request_window,
+    text_empty,
+    window_top,
+)
 from cocbot.castle_request import PAUSE_S, CastleRequest, CastleResult, CastleRoutine, CastleStatus
 from cocbot.errors import ScreenshotError, SessionLocked, WindowMinimized
 from cocbot.geometry import Point, Region
@@ -43,6 +49,14 @@ def test_the_window_and_its_text(name, empty):
     assert not request_window(frames.texture(3)) and not text_empty(frames.texture(3))
 
 
+def test_an_empty_field_alone_does_not_prove_the_tap():
+    before = window_top(shown("window_text", WINDOW_AT))
+    risen = shown("window_caret", WINDOW_AT)
+    assert field_taken(risen, before)
+    assert not field_taken(risen, window_top(risen))
+    assert not field_taken(shown("window_text", WINDOW_AT), before + 20)
+
+
 class Sim:
     """village - menu - editor - window; a tap elsewhere than on a button is ``bad``."""
 
@@ -57,6 +71,7 @@ class Sim:
         self.later: tuple[str, int, str] | None = None
         self.send_hangs = self.lags = False
         self.free_from = 0.0
+        self.thin = self.focus = False
 
     def screenshot(self):
         self.clock.sleep(0.1)
@@ -94,7 +109,7 @@ class Sim:
         if to is None or (to == "ask" and not self.free) or (to == "send" and self.text):
             self.bad.append((self.state, point))
         elif to == "text":
-            self.text = self.keeps_text
+            self.text, self.focus = self.keeps_text, True
         elif to == "send":
             self.sent += 1
             self.free, self.state = self.send_hangs, "editor"
@@ -120,7 +135,10 @@ def make(monkeypatch):
     looks = {
         "request_free": lambda f: f == "editor" and (sim.free or clock() < sim.free_from),
         "request_window": lambda f: f == "window",
-        "text_empty": lambda f: f == "window" and not sim.text,
+        # A thin letter is taken for the caret.
+        "text_empty": lambda f: f == "window" and (sim.thin or not sim.text),
+        "field_taken": lambda f, before: f == "window" and sim.focus and not sim.text,
+        "window_top": lambda f: 96 if f == "window" else None,
     }
     for name, look in looks.items():
         monkeypatch.setattr(castle_request, name, look)
@@ -180,8 +198,8 @@ def test_the_field_is_always_emptied_first(make, text):
 
 def test_a_price_between_the_look_and_the_tap(make):
     sim, run = make
-    # The look, the first picture of the tap, and then the price in the second one.
-    sim.later = ("editor", 2, "price")
+    # Two looks, the first picture of the tap, and then the price in the second one.
+    sim.later = ("editor", 3, "price")
     result = run()
     assert result.status is CastleStatus.FAILED and result.home
     assert sim.bad == [] and "window" not in sim.taps
@@ -199,8 +217,9 @@ def test_a_swallowed_tap_on_the_castle_button_is_not_repeated(make):
 def test_a_text_that_comes_back_is_not_sent(make):
     sim, run = make
     sim.keeps_text = False
-    # Window shown, two pictures for the tap into the field, one that sees it empty.
-    sim.later = ("window", 5, "text")
+    # Two looks, two pictures for the tap into the field, one that sees it empty, and the
+    # first one of the tap on "Send".
+    sim.later = ("window", 6, "text")
     result = run()
     assert result.status is CastleStatus.FAILED and result.home
     assert sim.sent == 0 and sim.bad == []
@@ -229,6 +248,45 @@ def test_a_locked_or_minimized_window_ends_the_call(make, error, state):
     assert sim.sent == 0
     # The editor left open that way: the main loop restarts a game that stays there.
     assert Screen.ARMY_EDITOR in UNATTENDED_SCREENS
+
+
+def test_a_thin_letter_is_not_sent_when_the_field_ignores_the_tap(make):
+    sim, run = make
+    sim.thin, sim.ignore = True, ["window"] * 2
+    result = run()
+    assert result.status is CastleStatus.FAILED and result.home and sim.sent == 0
+
+
+def test_send_is_tapped_once(make):
+    sim, run = make
+    # The tap into the field arrives, the one on "Send" does not.
+    real, sends = sim.tap, []
+
+    def tap(point):
+        if sim.state == "window" and sim.focus and not sends:
+            sends.append(point)
+            sim.ignore = ["window"]
+        real(point)
+
+    sim.tap = tap
+    result = run()
+    assert result.status is CastleStatus.UNCLEAR and result.home and len(sends) == 1
+    assert sim.sent == 0 and [b for b in sim.bad if b[0] == "window"] == []
+
+
+def test_a_lock_on_the_way_home_and_the_next_try(make):
+    sim, run = make
+    sim.free, sim.breaks = False, ("editor", SessionLocked("locked"))
+    with pytest.raises(SessionLocked):
+        run()
+
+    def locked(device):
+        raise SessionLocked("locked")
+
+    routine = CastleRoutine(CastleConfig(True, 1200, 600), 2.0, locked)
+    with pytest.raises(SessionLocked):
+        routine.handle(tick(10.0))
+    assert not routine.due(tick(609.0)) and routine.due(tick(610.0))
 
 
 def tick(at: float, screen: Screen = VILLAGE) -> TickContext:

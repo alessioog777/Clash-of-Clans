@@ -27,6 +27,8 @@ FIELD = Region(352, 234, 494, 90)
 CARET_RIGHT = 364
 INK = 170
 MAX_INK = 3
+# So much higher at least stands the window once a tap into the field took effect.
+RISE = 6
 
 
 @cache
@@ -50,18 +52,25 @@ def request_free(frame: Frame) -> bool:
     return _find(frame, "request_plus", BUBBLE) is not None
 
 
-def _window_top(frame: Frame) -> int | None:
+def window_top(frame: Frame) -> int | None:
+    """The upper edge of the title of the open window."""
     top = _find(frame, "request_title", TITLE)
     return top if top is not None and _find(frame, "request_send", SEND) is not None else None
 
 
 def request_window(frame: Frame) -> bool:
-    return _window_top(frame) is not None
+    return window_top(frame) is not None
+
+
+def field_taken(frame: Frame, before: int) -> bool:
+    """The tap into the field worked: the window rose from ``before``, and no text is left."""
+    top = window_top(frame)
+    return top is not None and top <= before - RISE and text_empty(frame)
 
 
 def text_empty(frame: Frame) -> bool:
     """No text in the field of the open window (the caret at its beginning does not count)."""
-    top = _window_top(frame)
+    top = window_top(frame)
     if top is None:
         return False
     dark = Region(FIELD.x, top + FIELD.y, FIELD.w, FIELD.h).crop(frame).max(axis=2) < INK

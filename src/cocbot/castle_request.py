@@ -17,7 +17,13 @@ from enum import StrEnum
 
 from cocbot.army_layout import BUTTONS, FORBIDDEN
 from cocbot.castle_config import CastleConfig
-from cocbot.castle_look import request_free, request_window, text_empty
+from cocbot.castle_look import (
+    field_taken,
+    request_free,
+    request_window,
+    text_empty,
+    window_top,
+)
 from cocbot.config import Config
 from cocbot.device import Device, sends_input
 from cocbot.errors import BotError, SessionLocked, VisionError, WindowMinimized
@@ -68,7 +74,7 @@ def castle_buttons(scout: ScoutLayout) -> Mapping[str, RankedButton]:
             Screen.UNKNOWN, Point(600, 380), Region(352, 330, 494, 90), 2, request_window
         ),
         SEND: RankedButton(
-            Screen.UNKNOWN, Point(733, 500), Region(634, 462, 200, 74), 2, text_empty
+            Screen.UNKNOWN, Point(733, 500), Region(634, 462, 200, 74), 1, text_empty
         ),
         CANCEL: RankedButton(
             Screen.UNKNOWN, Point(467, 500), Region(368, 462, 200, 74), 3, request_window
@@ -134,8 +140,12 @@ class CastleRequest:
         if not self._wait(request_free, 2 * POLL_S):
             raise _Stop(CastleStatus.NOT_FREE, "no free request")
         self._press(ASK, request_window)
-        # Always: a text may show late, and a single thin letter looks like the caret.
-        self._press(FIELD, text_empty)
+        # Always: a text may show late, and a single thin letter looks like the caret. So an
+        # empty field is no proof that the tap arrived; the window that rises is.
+        before = window_top(self._device.screenshot())
+        if before is None:
+            raise _Stop(CastleStatus.FAILED, "the window closed by itself")
+        self._press(FIELD, lambda f: field_taken(f, before))
         self._press(SEND, lambda f: self._is(f, Screen.ARMY_EDITOR))
         # Sent: the button shows how long the next request has to wait.
         if not self._wait(self._waits, WAIT_S):
