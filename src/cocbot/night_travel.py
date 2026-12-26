@@ -180,6 +180,8 @@ class NightTravel:
         for _ in range(SHORE_PANS):
             if self.look_home() is not None:
                 return True
+            if self._home_problem(self.hand.frame()):
+                return False  # a window came up: nothing is dragged over it
             self.hand.tapper.pan(0, SHORE_PAN)
         return self.look_home() is not None
 

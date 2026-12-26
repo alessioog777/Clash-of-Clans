@@ -97,6 +97,11 @@ def test_a_free_card_without_a_troop_for_it_ends_the_editing(monkeypatch):
     assert game.place == "village" and len(game.taps) == 2
 
 
+def test_even_an_army_that_is_wrong_everywhere_is_put_right():
+    game = ArmyGame(cards=[O, O, O, O, O, O, G])
+    assert NightArmy(six(game)).ensure() == ""
+
+
 def six(game):
     return make_hand(game, NightConfig(enabled=True, dry_run=False, army_camps=6))
 

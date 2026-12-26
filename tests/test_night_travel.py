@@ -79,6 +79,16 @@ def test_a_boat_behind_the_bar_is_freed_by_dragging_the_map():
     assert game.place == "night" and game.drags == 1 and kinds(hand) == ["pan", "boat_home"]
 
 
+def test_nothing_is_dragged_over_a_window_that_came_up_meanwhile():
+    game, why = NightGame(boat=False), []
+    travel = NightTravel(
+        make_hand(game), lambda frame: why[0] if why else "", lambda: why.append("a popup") or ""
+    )
+    with pytest.raises(NightEnd) as end:
+        travel.go()
+    assert end.value.status is NightStatus.BOAT_NOT_FOUND and game.actions == []
+
+
 def test_a_village_that_is_not_plain_is_left_alone(game):
     travel = make_travel(make_hand(game), problem="a building is selected")
     with pytest.raises(NightEnd) as end:

@@ -177,8 +177,8 @@ class NightArmy:
     def _edit(self) -> str:
         hand = self.hand
         army = self._read()
-        # Every card, the reinforcement too, out and in again.
-        for _ in range(2 * (len(ARMY_CARDS) + 1)):
+        # Every card, the reinforcement too, out and in again, and the look after the last tap.
+        for _ in range(2 * (len(ARMY_CARDS) + 1) + 1):
             if army is None:
                 return "the army could not be read"
             if army.fits:
