@@ -179,6 +179,10 @@ layout_file = "config/attack.toml"
 battle_file = "config/battle.toml"
 # File with the plan of an attack: which unit goes where and when, and the time-outs.
 plan_file = "config/attack_plan.toml"
+# A changed plan on trial (relative to the project root): every second battle of its army
+# plays it, and the log names the plan of every battle (attack_plan_chosen), so that the two
+# can be compared. "" = no trial. There is one: "config/attack_trial.toml".
+trial_file = ""
 # `cocbot attack` attacks the first village whose gold plus elixir is at least this much;
 # a value that could not be read counts as 0. Every other village is skipped.
 min_loot = 300000

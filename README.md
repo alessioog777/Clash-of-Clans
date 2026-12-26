@@ -310,6 +310,10 @@ starts the same routine between its village chores.
   configuration.
 - `--edge sw|se|nw|ne` only changes which edge of the plan is tried first; the other edges
   follow in the order of the plan and are still used when the game refuses the first.
+- A changed plan can be on trial: with `[attack] trial_file = "config/attack_trial.toml"` in
+  `config/local.toml` every second battle of that army plays it, also after a restart
+  (`logs/plan_trial.json`). The log names the plan of every battle
+  (`attack_plan_chosen name=...`). Off by default.
 - The plan (`config/attack_plan.toml`) says which unit goes to which numbered point of an
   edge, how many per point and when; the points and buttons are named in
   `config/battle.toml`. Units the troop bar does not show are left out.

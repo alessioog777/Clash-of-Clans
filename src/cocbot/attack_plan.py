@@ -13,12 +13,13 @@ the troop bar and whose ``unless`` units are all absent, else the default
 """
 
 from collections.abc import Collection, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from pathlib import Path
 
 from cocbot.battle_layout import EDGES, MAX_POINTS
 from cocbot.errors import InputError, VisionError
+from cocbot.geometry import Point
 from cocbot.village import _integer, _keys, _table, _tables
 from cocbot.vision import read_layout_toml
 
@@ -99,6 +100,11 @@ class AttackPlan:
     # The further plans of the file (same edges and timing), tried in order before this
     # one; empty for a further plan itself.
     others: tuple["AttackPlan", ...] = ()
+    # Changed plans on trial (``plan_trial``), and the plan such a one is a change of.
+    trials: tuple["AttackPlan", ...] = ()
+    trial_of: str = ""
+    # Its own deploy points, by edge and number, instead of those of the battle layout.
+    deploy: Mapping[tuple[str, int], Point] = field(default_factory=dict)
 
 
 def _parse_timing(value: object, where: str) -> Timing:
@@ -113,7 +119,7 @@ def _parse_timing(value: object, where: str) -> Timing:
     return Timing(**values)
 
 
-def _parse_step(table: Mapping[str, object], where: str) -> Step:
+def parse_step(table: Mapping[str, object], where: str) -> Step:
     for key in table:
         if key not in {"unit", "action", "points", "each", "at_s"}:
             raise VisionError(f"{where}: unknown key {key!r}")
@@ -144,7 +150,7 @@ def _parse_step(table: Mapping[str, object], where: str) -> Step:
     return Step(unit, action, tuple(points), each, float(at_s))
 
 
-def _unit_name(value: object, where: str) -> str:
+def unit_name(value: object, where: str) -> str:
     if type(value) is not str or not value or not set(value) <= _UNIT_CHARS:
         raise VisionError(f"{where}: must be a unit name (a-z, 0-9, _)")
     return value
@@ -152,9 +158,13 @@ def _unit_name(value: object, where: str) -> str:
 
 def _parse_steps(value: object, where: str) -> tuple[Step, ...]:
     steps = tuple(
-        _parse_step(entry, f"{where} {number}")
+        parse_step(entry, f"{where} {number}")
         for number, entry in enumerate(_tables(value, where), start=1)
     )
+    return check_steps(steps, where)
+
+
+def check_steps(steps: tuple[Step, ...], where: str) -> tuple[Step, ...]:
     if not 1 <= len(steps) <= MAX_STEPS:
         raise VisionError(f"{where}: needs 1 to {MAX_STEPS} steps")
     if any(later.at_s < earlier.at_s for earlier, later in zip(steps, steps[1:], strict=False)):
@@ -167,16 +177,16 @@ def _parse_steps(value: object, where: str) -> tuple[Step, ...]:
 def _parse_other(value: object, edges: tuple[str, ...], timing: Timing, where: str) -> AttackPlan:
     table = _table(value, where)
     _keys(table, {"name", "when", "step"} | ({"unless", "aim_spells"} & set(table)), where)
-    name = _unit_name(table["name"], f"{where} name")
+    name = unit_name(table["name"], f"{where} name")
     where = f"{where} {name!r}"
     when = table["when"]
     if type(when) is not list or not when or len(set(map(str, when))) != len(when):
         raise VisionError(f"{where} when: needs one or more unit names, each once")
-    units = tuple(_unit_name(unit, f"{where} when") for unit in when)
+    units = tuple(unit_name(unit, f"{where} when") for unit in when)
     unless = table.get("unless", [])
     if type(unless) is not list or len(set(map(str, unless))) != len(unless):
         raise VisionError(f"{where} unless: needs a list of unit names, each once")
-    excluded = tuple(_unit_name(unit, f"{where} unless") for unit in unless)
+    excluded = tuple(unit_name(unit, f"{where} unless") for unit in unless)
     if set(excluded) & set(units):
         raise VisionError(f"{where} unless: a unit cannot be in both when and unless")
     aim = table.get("aim_spells", False)
@@ -200,7 +210,7 @@ def load_attack_plan(path: Path) -> AttackPlan:
         or len(set(edges)) != len(edges)
     ):
         raise VisionError(f"{path}: edges: needs one or more of {', '.join(EDGES)}, each once")
-    name = _unit_name(data.get("name", DEFAULT_NAME), f"{path}: name")
+    name = unit_name(data.get("name", DEFAULT_NAME), f"{path}: name")
     timing = _parse_timing(data["timing"], f"{path}: [timing]")
     steps = _parse_steps(data["step"], f"{path}: step")
     entries = _tables(data["plan"], f"{path}: plan") if "plan" in data else []
@@ -228,11 +238,12 @@ def choose_plan(plan: AttackPlan, units: Collection[str]) -> AttackPlan:
 
 def edge_first(plan: AttackPlan, edge: str) -> AttackPlan:
     """The plan with ``edge`` tried first; the other edges of the plan keep their order.
-    Only an edge the plan already names can be put first."""
+    Only an edge the plan already names can be put first. No trial then: it may have sides
+    of its own."""
     if edge not in plan.edges:
         raise InputError(
             f"edge must be one of the plan's edges ({', '.join(plan.edges)}), got {edge!r}"
         )
     edges = (edge, *(other for other in plan.edges if other != edge))
     others = tuple(replace(other, edges=edges, edge_chosen=True) for other in plan.others)
-    return replace(plan, edges=edges, others=others, edge_chosen=True)
+    return replace(plan, edges=edges, others=others, trials=(), edge_chosen=True)
