@@ -10,7 +10,7 @@ from cocbot.config import Config
 from cocbot.device import Device, require_swipe, require_wheel, sends_input
 from cocbot.dialog_restart import DIALOG_SCREENS
 from cocbot.farm_config import STORAGE_NAMES
-from cocbot.geometry import Frame, Point, require_point
+from cocbot.geometry import Frame, Point, Size, require_point
 from cocbot.state import Screen
 from cocbot.supervisor import (
     Handler,
@@ -26,6 +26,11 @@ log = logging.getLogger("cocbot.supervisor")
 
 # An unknown system dialog is reported at most this often, in seconds.
 SYSTEM_DIALOG_LOG_INTERVAL_S = 60.0
+# A chest that waits at the start of the game (live 26.12., event "Treasure Hunt"): the
+# point of each screen, free to tap, and the seconds between two taps.
+CHEST_POINTS = {Screen.BONUS_CHEST: Point(590, 400), Screen.CHEST_REWARD: Point(600, 628)}
+CHEST_FRAME = Size(1200, 750)
+CHEST_INTERVAL_S = 3.0
 
 
 class UpgradeHook(Protocol):
@@ -160,6 +165,20 @@ def make_dialog_tap_handler(screen: Screen, limiter: TapLimiter) -> Handler:
     return handle_dialog
 
 
+def make_chest_handler(limiter: TapLimiter) -> Handler:
+    """Handler that opens a chest nobody waits for and closes what it held."""
+
+    def handle_chest(ctx: TickContext) -> None:
+        point = CHEST_POINTS.get(ctx.classification.screen)
+        if point is None or ctx.device.size != CHEST_FRAME or not limiter.allow("chest", ctx.now):
+            return
+        ctx.device.tap(point)
+        if sends_input(ctx.device):
+            log.info(format_event("chest_tap", screen=ctx.classification.screen.value))
+
+    return handle_chest
+
+
 def handle_village_without_layout(ctx: TickContext) -> None:
     """Village handler for a frame size without a village layout: wait."""
     log.debug(format_event("village_idle", age_s=ctx.state.screen_age(ctx.now)))
@@ -204,6 +223,9 @@ def build_registry(
     limiter = TapLimiter(config.supervisor.tap_cooldown_s)
     for screen in DIALOG_SCREENS:
         registry.register(screen, make_dialog_tap_handler(screen, limiter))
+    chest = make_chest_handler(TapLimiter(CHEST_INTERVAL_S))
+    for screen in CHEST_POINTS:
+        registry.register(screen, chest)
     layout = load_village_layout(config.village.layout_file, templates_dir, config.size)
     village: Handler = handle_village_without_layout
     if layout is not None:
