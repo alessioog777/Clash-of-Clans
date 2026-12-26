@@ -56,11 +56,10 @@ def test_a_stopped_bot(rig):
     assert "Pick a card" in state["sub"]
     assert [each["title"] for each in state["cards"]] == [
         "Village Care", "Home Farm", "Night Farm", "Home + Night Farm", "Single Attack",
-        "Night Attack", "Clan War", "Ranked (coming later)",
+        "Night Attack", "Clan War", "Ranked",
     ]  # fmt: skip
-    *modes, ranked = state["cards"]
-    assert not any(each["active"] or each["ask"] or each["locked"] for each in modes)
-    assert ranked["locked"] and not ranked["active"]
+    assert not any(each["active"] or each["ask"] or each["locked"] for each in state["cards"])
+    assert [each["mode"] for each in state["cards"] if each["question"]] == ["ranked"]
     assert state["controls"]["toggle"] is None and state["controls"]["stop"] is False
     assert state["problem"] is None and state["war"] is None
     assert state["storages"] == [] and state["builders"] is None and state["gems"] == ""
@@ -129,7 +128,7 @@ def test_a_clean_stop_is_no_problem_but_a_crash_and_a_foreign_bot_are(rig):
     rig.panel.refresh()
     state = shown(rig)
     assert state["status"] == "foreign" and state["problem"]["level"] == "warn"
-    assert all(each["locked"] and not each["own"] for each in state["cards"][:-1])
+    assert all(each["locked"] and not each["own"] for each in state["cards"])
 
 
 # -- the orders ----------------------------------------------------------------------------

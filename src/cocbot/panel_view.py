@@ -10,9 +10,11 @@ from typing import TextIO
 
 from cocbot.control_files import ControlAction
 from cocbot.panel_keys import Ask
+from cocbot.panel_ranked import CUT_OFF_OVER, OLD_S, counted, is_past, last_at
 from cocbot.panel_run import Mode, RunStatus, RunView
 from cocbot.panel_status import Status, Totals
 from cocbot.panel_text import number
+from cocbot.ranked_status import RankedStatus
 
 WIDTH = 78
 MIN_WIDTH = 40
@@ -62,7 +64,9 @@ def _clock(at: datetime, now: datetime) -> str:
 def _state(view: RunView, now: datetime) -> Line:
     since = "" if view.since is None else f" seit {duration(now.timestamp() - view.since)}"
     if view.status is RunStatus.STOPPED:
-        ended = f" ({view.ended})" if view.ended else ""
+        past = is_past(view.ended, view.ranked, now.timestamp())
+        words = CUT_OFF_OVER if past else view.ended
+        ended = f" ({words})" if words else ""
         return Line(f"gestoppt{ended}", Style.WARN)
     if view.status is RunStatus.FOREIGN:
         return Line("läuft, aber ohne Steuerung (anderer Befehl oder älterer Bot)", Style.WARN)
@@ -128,6 +132,18 @@ def _doing(view: RunView, status: Status, now: datetime) -> str:
     return f"{status.activity} (seit {ago})"
 
 
+def _ranked(ranked: RankedStatus, now: datetime) -> str:
+    count = len(ranked.attacks)
+    text = f"{count} {'Angriff' if count == 1 else 'Angriffe'}"
+    text += f", {ranked.stars} {'Stern' if ranked.stars == 1 else 'Sterne'}" if count else ""
+    if (used := counted(ranked)) is not None:
+        text += f" (im Turnier {used[0]} von {used[1]} gemacht)"
+    at = last_at(ranked)
+    if now.timestamp() - at >= OLD_S:
+        text += f", zuletzt {_clock(datetime.fromtimestamp(at), now)}"
+    return text
+
+
 def _menu(view: RunView, earlier: str) -> list[Line]:
     paused = view.status is RunStatus.PAUSED or view.waiting is ControlAction.PAUSE
     go_on = Line(f"  [W] Bot weiterlaufen lassen ({earlier}), wie vor dem Clankrieg", Style.GOOD)
@@ -139,13 +155,13 @@ def _menu(view: RunView, earlier: str) -> list[Line]:
         Line("  [4] Nachtwelt    betreuen, dazu dort Angriffe bis zum Limit des Tages"),
         Line("  [5] Beides       Farmen + Nachtwelt, das Schiff fährt in den Pausen"),
         Line("  [6] / [7]        ein einziger Angriff daheim / in der Nachtwelt, dann Stopp"),
-        Line("  [8] Gewertet     kommt später", Style.DIM),
+        Line("  [8] Gewertet     echte Liga-Angriffe, alle übrigen oder einer: fragt erst"),
         Line(f"  [P] {'Weiter' if paused else 'Pause '}       [S] sauber stoppen"
              "       [Q] Terminal verlassen"),
     ]  # fmt: skip
 
 
-def _question(ask: Ask) -> str | None:
+def _question(ask: Ask, trial: bool) -> str | None:
     if ask is Ask.LEAVE:
         return "Soll der Bot weiterlaufen?  [J] ja  [N] nein, sauber stoppen  [Esc] zurück"
     if ask is Ask.LEAVE_WAR:
@@ -157,6 +173,18 @@ def _question(ask: Ask) -> str | None:
         return (
             "Der Bot reagiert nicht. Jetzt hart beenden? Ein laufender Kampf oder ein offenes "
             "Fenster im Spiel bleibt dann so stehen.  [J] ja, beenden  [N] nein, weiter warten"
+        )
+    if ask is Ask.RANKED and trial:
+        return (
+            "Probelauf: Es wird nichts angetippt, kein gewerteter Angriff beginnt. Was jetzt "
+            "läuft, stoppt dafür und startet danach nicht wieder.  "
+            "[A] alle übrigen  [E] nur einen  [Esc] zurück"
+        )
+    if ask is Ask.RANKED:
+        return (
+            "Echte gewertete Angriffe: Jeder zählt für die Liga und lässt sich nicht zurücknehmen. "
+            "Was jetzt läuft, stoppt dafür und startet danach nicht wieder.  "
+            "[A] alle übrigen  [E] nur einen  [Esc] zurück"
         )
     return None
 
@@ -179,9 +207,11 @@ def render(
     capacity: Mapping[str, int] | None = None,
     width: int = WIDTH,
     height: int = 40,
+    trial: bool = False,
 ) -> list[Line]:
     """The whole screen; no line is longer than ``width`` and there are at most ``height``.
-    ``earlier``: the title of the run that was stopped for the clan war."""
+    ``earlier``: the title of the run that was stopped for the clan war.
+    ``trial``: a run started now only logs its taps."""
     width = max(MIN_WIDTH, min(width, WIDTH))
     mode = "-" if view.mode is None else view.mode.title
     if view.mode is Mode.CARE:
@@ -200,6 +230,8 @@ def render(
     request = _request(view)
     if request is not None:
         top.append(Line(f"Auftrag      {request.text}", request.style))
+    if view.ranked is not None:
+        top.append(Line(f"Gewertet     {_ranked(view.ranked, now)}"))
     top.append(Line(f"Lager        {_storages(status, capacity or {}, now)}"))
     if status.builders is not None and status.builders_at is not None:
         at = _clock(status.builders_at, now)
@@ -213,7 +245,7 @@ def render(
     top += [Line(_table_row("Heute", status.totals(midnight), width)), Line("")]
 
     bottom = [Line("-" * width, Style.DIM), *_menu(view, earlier)]
-    question = _question(ask)
+    question = _question(ask, trial)
     if question is not None:
         bottom += [Line(""), Line(question, Style.WARN)]
     elif message:
@@ -251,6 +283,20 @@ def _fit(lines: Sequence[Line], width: int, indent: int = 0) -> list[Line]:
                               drop_whitespace=True, replace_whitespace=False)  # fmt: skip
         fitted += [Line(part, line.style) for part in parts]
     return fitted
+
+
+def farewell(view: RunView, *, stopped: bool) -> str:
+    """The last line. ``stopped``: a bot was stopped for the clan war and not started again."""
+    if view.mode is Mode.WAR:
+        text = "Terminal verlassen, der Clankrieg-Auftrag geht noch ins Dorf zurück."
+        return text + (" Der Bot steht danach still." if stopped else "")
+    if view.status is RunStatus.STOPPED and stopped:
+        return "Terminal verlassen. Der Bot steht still, er wurde für den Clankrieg gestoppt."
+    if view.status in (RunStatus.STOPPED, RunStatus.FOREIGN):
+        return "Terminal verlassen."
+    if view.waiting is ControlAction.STOP:
+        return "Terminal verlassen, der Bot macht noch fertig und stoppt dann."
+    return "Terminal verlassen, der Bot läuft weiter. Mit 'cocbot panel' geht es zurück."
 
 
 class AnsiPainter:

@@ -5,11 +5,12 @@ from test_panel_clan import Rig
 from test_panel_input import reader, wheel
 
 from cocbot.control_files import ControlAction, Phase, new_id, read_request
-from cocbot.panel import _farewell, run_panel
+from cocbot.panel import run_panel
 from cocbot.panel_clan import START_WAIT_S, Stage
 from cocbot.panel_input import MouseRecord
 from cocbot.panel_keys import ESC, Ask, Do, press
 from cocbot.panel_run import FOREIGN_AFTER_S, Mode, RunStatus, RunView
+from cocbot.panel_view import farewell
 from cocbot.war_files import (
     ListPhase,
     TargetCode,
@@ -143,7 +144,7 @@ def test_leaving_during_a_war_job_does_not_promise_a_bot(rig):
     assert rig.panel.ask is Ask.LEAVE_WAR
     rig.key("j")
     assert rig.panel.done and read_request(rig.directory) == stop
-    assert "Der Bot steht danach still." in _farewell(rig.panel.view, stopped=True)
+    assert "Der Bot steht danach still." in farewell(rig.panel.view, stopped=True)
 
 
 def test_a_war_job_is_never_told_to_go_on():
@@ -153,10 +154,10 @@ def test_a_war_job_is_never_told_to_go_on():
 
 def test_the_last_line_says_what_goes_on():
     stopped = RunView(RunStatus.STOPPED)
-    assert "steht still" in _farewell(stopped, stopped=True)
-    assert _farewell(stopped, stopped=False) == "Terminal verlassen."
-    assert "steht" not in _farewell(GOING_HOME, stopped=False)
-    assert "läuft weiter" in _farewell(RunView(RunStatus.RUNNING, Mode.FARM, pid=7), stopped=False)
+    assert "steht still" in farewell(stopped, stopped=True)
+    assert farewell(stopped, stopped=False) == "Terminal verlassen."
+    assert "steht" not in farewell(GOING_HOME, stopped=False)
+    assert "läuft weiter" in farewell(RunView(RunStatus.RUNNING, Mode.FARM, pid=7), stopped=False)
 
 
 # -- a click that was made before the rows moved -------------------------------------------------

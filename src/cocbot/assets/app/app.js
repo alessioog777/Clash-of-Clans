@@ -128,29 +128,36 @@ function finish(title, content) {
 
 // -- questions -----------------------------------------------------------------------------
 let onYes = null;
+let onOther = null;
 
-function ask(title, content, yes, no, order) {
+// `other`: a second way to say yes, as [label, order].
+function ask(title, content, yes, no, order, other) {
   text("ask-title", title);
   text("ask-text", content);
   text("ask-yes", yes);
   text("ask-no", no);
+  text("ask-other", other?.[0] ?? "");
+  show("ask-other", Boolean(other));
   onYes = order;
+  onOther = other?.[1];
   $("dialog").showModal();
   $("ask-no").focus();
 }
 
 $("ask-no").addEventListener("click", () => $("dialog").close());
-$("ask-yes").addEventListener("click", () => {
-  const order = onYes;
+function answer(order) {
   $("dialog").close();
   if (order) send(order);
-});
-$("dialog").addEventListener("close", () => { onYes = null; });
+}
+$("ask-yes").addEventListener("click", () => answer(onYes));
+$("ask-other").addEventListener("click", () => answer(onOther));
+$("dialog").addEventListener("close", () => { onYes = onOther = null; });
 
 function askHardStop() {
   ask("End the bot right now?",
-    "It has not responded for a long time. A battle or an open window in the game stays as it "
-    + "is.", "End it now", "Keep waiting", { do: "hard_stop" });
+    "It has not responded for a long time. A battle or an open window in the game stays as it is."
+    + (state.mode === "ranked" ? " A ranked battle counts, also when nobody plays it." : ""),
+    "End it now", "Keep waiting", { do: "hard_stop" });
 }
 
 function askStop() {
@@ -187,6 +194,9 @@ function choose(mode) {
   const order = { do: "mode", mode };
   if (card.active && !card.ask) {
     if (state.controls.toggle === "resume") send({ do: "resume" });
+  } else if (card.question) {
+    ask(card.question.title, card.question.text, "All that are left", "Cancel",
+      { ...order, count: "all" }, ["Only one", { ...order, count: "one" }]);
   } else if (!card.ask) {
     send(order);
   } else if (mode === "war") {
@@ -194,7 +204,9 @@ function choose(mode) {
       `${READS} ${state.drops}`.trim(), "Switch", "Cancel", order);
   } else {
     const [question, then] = SWITCH[mode];
-    ask(question, `The bot finishes what it is doing first. ${then}`, "Switch", "Cancel", order);
+    const drops = card.next ? "" : state.drops;
+    ask(question, `The bot finishes what it is doing first. ${then} ${drops}`.trim(),
+      "Switch", "Cancel", order);
   }
 }
 

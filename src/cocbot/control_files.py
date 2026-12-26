@@ -27,11 +27,22 @@ WAR_REASON = "war:"
 # the night village are fought. "interrupted": it may have fought, and is not made again.
 ONCE_REASON = "once:"
 ONCE_ENDS = ("done", "no_battle", "interrupted", "limit")
+# The same for ``cocbot run --ranked``: the attacks asked for are made ("done"), or why not.
+# "none_left", "not_signed_up", "not_open" (the card says nothing known: the tournament may be
+# over), "not_ranked" (another army window), "army_not_full" and "no_battle": no attack was
+# begun since the last one listed in ``ranked.json``. "interrupted": cut off during a battle.
+# "unsure": a battle did not go as it should, or the game does not count it. "count_unread": the
+# battles went as they should, only the card was not read after the last one.
+RANKED_REASON = "ranked:"
+RANKED_ENDS = (
+    "done", "none_left", "not_signed_up", "not_open", "not_ranked", "army_not_full", "no_battle",
+    "interrupted", "unsure", "count_unread",
+)  # fmt: skip
 FIX_SCREEN = "--fix-screen"
 # The switches of ``cocbot run`` that make up the kind of a run.
 RUN_SWITCHES = (
     "--attack", "--upgrade", "--items", "--army", "--research", "--night", "--night-farm",
-    "--once", FIX_SCREEN,
+    "--once", "--ranked", FIX_SCREEN,
 )  # fmt: skip
 _MAX_BYTES = 8192
 _ID_RE = re.compile(r"[0-9a-f]{32}")

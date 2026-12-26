@@ -39,6 +39,8 @@ from cocbot.obstacles_cli import cmd_obstacles
 from cocbot.panel import add_parser as add_panel_parser
 from cocbot.panel import cmd_panel
 from cocbot.proc import Runner, run_command
+from cocbot.ranked_cli import add_ranked_parser, cmd_ranked
+from cocbot.ranked_cli import add_run_flag as add_ranked_flag
 from cocbot.research_cli import add_parsers as add_research_parsers
 from cocbot.research_cli import add_run_flag as add_research_flag
 from cocbot.research_cli import cmd_research
@@ -128,6 +130,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--army", action="store_true", help="also select the army (config/army.toml)")
     add_research_flag(run)
     add_night_flag(run)
+    add_ranked_flag(run)
 
     resources = commands.add_parser("resources", help="read the resource counters of the village")
     resources.add_argument("--image", type=Path, metavar="PATH", help="read a PNG file instead")
@@ -154,6 +157,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_obstacles_parsers(commands)
     add_rewards_parsers(commands)
     add_night_parsers(commands)
+    add_ranked_parser(commands)
     add_war_parser(commands)
     add_war_plan_parser(commands)
     return parser
@@ -361,6 +365,7 @@ def _dispatch(
         "obstacles": cmd_obstacles,
         "rewards": cmd_rewards,
         "night": cmd_night,
+        "ranked": cmd_ranked,
         "war": cmd_war,
         "war-plan": cmd_war_plan,
     }

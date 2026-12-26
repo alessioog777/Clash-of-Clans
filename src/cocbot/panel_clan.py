@@ -5,7 +5,8 @@ Key 3 stops a bot that runs (cleanly), runs ``cocbot war --list`` and shows the 
 it, and that war still goes on, the page only says so: the bot goes on, and ``[R]`` reads
 again, once the user has said that the bot may stop for it. The user's choice is written as a
 pick, ``cocbot war --target`` looks for that base and stops there. The bot of
-before is never started again by itself: ``[W]`` does.
+before is never started again by itself: ``[W]`` does. After a ranked battle that was cut off no
+job begins by itself either.
 Leaving the page takes back a stop that has not happened yet, and ends a job that goes on (it
 goes home first), also when that job has only just begun: leaving the panel waits for it up to
 ``START_WAIT_S``. A run that is not our job is never asked for anything after the page's own
@@ -247,6 +248,12 @@ class ClanDesk:
             if view.status is not RunStatus.STOPPED:
                 self._say_stopping(view)
                 return False
+            if view.cut_off:
+                # Nothing over a ranked battle that may go on: the user looks at the game first,
+                # and a job would replace the state that says so.
+                self._plan = None
+                self._ready(None, view.ended)
+                return True
             self._go()
             return True
         # A run of somebody else: our job has ended, or it never got the game.

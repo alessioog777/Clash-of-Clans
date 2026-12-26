@@ -45,6 +45,9 @@ _ACTIVITIES = {
     "obstacles_call": "Clearing trees, stones and bushes",
     "obstacles_end": _NEXT,
     "farm_attack": "Starting an attack",
+    "ranked_start": "Getting a ranked attack ready",
+    "ranked_attack_end": _NEXT,
+    "ranked_end": _NEXT,
     "scout_start": "Searching for an opponent",
     "attack_commit": "Attacking",
     "attack_result": "Battle done, heading home",
@@ -206,6 +209,14 @@ def _control(event: LogEvent) -> Note | None:
     return None if text is None else Note(text)
 
 
+def _ranked_end(event: LogEvent) -> Note:
+    count = event.number("attacks") or 0
+    made = f"{count} {'attack' if count == 1 else 'attacks'} made"
+    if count:
+        made += f", {_stars(event.number('stars') or 0)}"
+    return Note(f"Ranked is over: {made}", "attack" if count else "info", "battle")
+
+
 _GAVE_UP = "The bot gave up: please look at the game"
 _HUNG = "The game was stuck and is restarted"
 _NEWS: dict[str, Callable[[LogEvent], Note | None]] = {
@@ -223,6 +234,8 @@ _NEWS: dict[str, Callable[[LogEvent], Note | None]] = {
     "night_upgrade": _night_upgrade,
     "night_trip": lambda e: _NIGHT_ENDS.get(e.fields.get("status", "")),
     "night_return_failed": lambda e: _trouble("Builder Base: the way home was not found"),
+    "ranked_try_failed": lambda e: _trouble("A try to play a ranked attack failed"),
+    "ranked_end": _ranked_end,
     "farm_backoff": lambda e: _trouble("Attack cancelled, the bot tries again later"),
     "session_locked": lambda e: _trouble("Windows is locked: the bot waits"),
     "window_minimized": lambda e: _trouble("The bot cannot see the game and waits"),

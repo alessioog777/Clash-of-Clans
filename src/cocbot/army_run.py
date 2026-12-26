@@ -171,6 +171,15 @@ class ArmyRoutine:
 
         return handle
 
+    @property
+    def failed(self) -> str:
+        """Why the last call did not do what it was made for; "" when it did, or none was made."""
+        if len(self.results) < len(self.started):
+            return "it was cut off"
+        if self.results and self.results[-1].status is ArmyStatus.ABORTED:
+            return self.results[-1].reason or "it was given up"
+        return ""
+
     def not_now(self, ctx: TickContext) -> str | None:
         """Why no call starts in this tick; None when one is due."""
         if self.stopped is not None:

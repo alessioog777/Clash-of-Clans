@@ -11,7 +11,8 @@ from cocbot.app_english import LATE, NEW_LIST, REACTS
 from cocbot.app_state import MODES, stops_for_reading
 from cocbot.panel import Panel
 from cocbot.panel_clan import Stage
-from cocbot.panel_keys import ESC, Ask, Do, press
+from cocbot.panel_keys import ESC, RANKED_ANSWERS, Ask, Do, press
+from cocbot.panel_run import Mode
 from cocbot.panel_war import Act, PageOrder
 from cocbot.war_files import MAX_BASES
 from cocbot.war_friend import newest_hall
@@ -25,7 +26,23 @@ def _mode(panel: Panel, order: Mapping[str, object]) -> None:
     name = order.get("mode")
     if not isinstance(name, str) or name not in MODES:
         raise BadOrder("mode")
+    if name == "ranked":
+        _ranked(panel, order.get("count"))
+        return
     panel.press(MODES[name][0].key)
+
+
+_RANKED = {"all": Mode.RANKED, "one": Mode.RANKED_ONE}
+
+
+def _ranked(panel: Panel, count: object) -> None:
+    """The page has asked already, and the answer says how many: without one nothing starts."""
+    if not isinstance(count, str) or count not in _RANKED:
+        raise BadOrder("count")
+    mode = _RANKED[count]
+    panel.press(mode.key)
+    if panel.ask is Ask.RANKED:
+        panel.press(next(key for key, each in RANKED_ANSWERS.items() if each is mode))
 
 
 def _toggle(wanted: Do) -> Callable[[Panel, Mapping[str, object]], None]:

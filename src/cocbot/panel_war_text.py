@@ -117,8 +117,9 @@ def known_lines(war: WarList | None, status: WarNow | None, at: float) -> list[L
 
 
 def lost_single(view: RunView) -> Mode | None:
-    """A run of one attack: when it stops before that attack, nothing starts it again."""
-    single = view.mode in (Mode.SINGLE, Mode.NIGHT_SINGLE)
+    """A run of one attack or of ranked ones: once it stops, nothing makes those that have not
+    begun."""
+    single = view.mode in (Mode.SINGLE, Mode.NIGHT_SINGLE, Mode.RANKED, Mode.RANKED_ONE)
     return view.mode if single and view.status is not RunStatus.STOPPED else None
 
 

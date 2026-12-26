@@ -29,7 +29,9 @@ from cocbot.control_files import (
 from cocbot.errors import BotError
 from cocbot.events import error_text, format_event
 from cocbot.lock import is_held
+from cocbot.panel_ranked import CLEAN, CUT_OFF, ended, is_ranked, status_of
 from cocbot.proc import Child, Runner, is_alive, start_detached
+from cocbot.ranked_status import RankedStatus
 
 log = logging.getLogger("cocbot.panel")
 
@@ -85,6 +87,9 @@ class Mode(Enum):
     # Exactly one attack, then the run ends by itself.
     SINGLE = ("6", "Einzelangriff", True)
     NIGHT_SINGLE = ("7", "Nachtangriff", False)
+    # Every ranked attack that is left, or exactly one. One key, which asks first.
+    RANKED = ("8", "Gewertet (alle)", True)
+    RANKED_ONE = ("8", "Gewertet (nur einer)", True)
     # No ``cocbot run``: the enemy page with its short jobs (``Runs.start_war``).
     WAR = ("3", "Clankrieg", False)
 
@@ -98,10 +103,16 @@ class Mode(Enum):
         """Only when the config allows the night village."""
         return self in (Mode.NIGHT, Mode.BOTH, Mode.NIGHT_SINGLE)
 
+    @property
+    def ranked(self) -> bool:
+        return self in (Mode.RANKED, Mode.RANKED_ONE)
+
     @classmethod
     def of(cls, flags: Collection[str]) -> "Mode":
         """The mode of a ``cocbot run`` with these arguments, also of one not started here."""
         attack, night = "--attack" in flags, "--night" in flags
+        if "--ranked" in flags:
+            return cls.RANKED_ONE if "--once" in flags else cls.RANKED
         if "--once" in flags:
             return cls.SINGLE if attack else cls.NIGHT_SINGLE
         if night:
@@ -116,6 +127,8 @@ class Mode(Enum):
         if self is Mode.WAR:
             raise ValueError("the clan war is no kind of cocbot run")
         fighters = ("--army",) if army else ()
+        if self.ranked:
+            return ("--ranked", *(("--once",) if self is Mode.RANKED_ONE else ()), *fighters)
         # A single attack comes first: no upgrades, no research, no potions.
         if self is Mode.SINGLE:
             return ("--attack", "--once", *fighters)
@@ -165,6 +178,8 @@ class RunView:
     # Its trips to the night village are those of before ``--night-farm``: ``mode`` says where
     # it plays, but it is not what the card of that mode starts today.
     old_night: bool = False
+    # Of a run of ranked battles, also after its end.
+    ranked: RankedStatus | None = None
 
     @property
     def controllable(self) -> bool:
@@ -178,6 +193,16 @@ class RunView:
     def wrong_shape(self) -> bool:
         """``Runs.fix_screen`` is what helps now."""
         return self.status is RunStatus.STOPPED and self.ended == WRONG_SHAPE
+
+    @property
+    def cut_off(self) -> bool:
+        """A ranked battle may still go on."""
+        return self.ended in CUT_OFF
+
+    def lets_start(self, mode: Mode) -> bool:
+        """Whether ``mode`` may follow by itself on the run that has ended. Nothing does on a
+        ranked battle that may still go on, and ranked battles only on an orderly end."""
+        return not self.cut_off and (not mode.ranked or self.ended in _ORDERLY)
 
 
 # Errors a user meets now and then, by the name of their class.
@@ -214,10 +239,22 @@ _ONCE_ENDS = {
     "limit": "beendet: Für heute sind in der Nachtwelt alle erlaubten Angriffe gemacht",
 }
 
+_KNOWN_ENDS = {
+    "control": "sauber gestoppt",
+    "interrupt": "mit Strg+C gestoppt",
+    "max_ticks": "fertig (Anzahl Runden erreicht)",
+}
+_ORDERLY = (
+    _KNOWN_ENDS["control"], _KNOWN_ENDS["max_ticks"], _WAR_ENDS["done"], _WAR_ENDS["stopped"],
+    _ONCE_ENDS["done"], _ONCE_ENDS["no_battle"], _ONCE_ENDS["limit"], *CLEAN,
+)  # fmt: skip
 
-def _ended(state: RunState | None) -> str:
+
+def _ended(state: RunState | None, ranked: RankedStatus | None = None) -> str:
     if state is None:
         return ""
+    if words := ended(state, ranked):
+        return words
     if state.phase is not Phase.STOPPED:
         return "unerwartet beendet: abgestürzt oder von außen geschlossen"
     if state.war and state.reason.startswith(WAR_REASON):
@@ -226,20 +263,15 @@ def _ended(state: RunState | None) -> str:
     if state.reason.startswith(ONCE_REASON):
         end = state.reason.removeprefix(ONCE_REASON)
         return _ONCE_ENDS.get(end, _ONCE_ENDS["interrupted"])
-    known = {
-        "control": "sauber gestoppt",
-        "interrupt": "mit Strg+C gestoppt",
-        "max_ticks": "fertig (Anzahl Runden erreicht)",
-    }
-    if state.reason in known:
-        return known[state.reason]
+    if state.reason in _KNOWN_ENDS:
+        return _KNOWN_ENDS[state.reason]
     error = state.reason.partition(":")[0]
     return _ERRORS.get(error, f"mit einem Fehler beendet: {state.reason}")
 
 
 def _kind(state: RunState) -> set[str]:
     """The switches that make up the mode; an older bot does not write its ``args``."""
-    kind = {"--once"} & set((state.args or "").split())
+    kind = {"--once", "--ranked"} & set((state.args or "").split())
     if state.attack:
         kind.add("--attack")
     if state.night:
@@ -274,7 +306,7 @@ class Runs:
         self._root = root
         self._run_command = run_command
         self._config_path = config_path
-        self._dry_run = dry_run
+        self.dry_run = dry_run
         self._army = army
         self._spawn = spawn
         self._held = held
@@ -299,7 +331,7 @@ class Runs:
         ours = state is not None and state.since >= self._child_since
         # Before the state: a run that was killed left its last one behind.
         if self._child is not None and exit_code is None and not ours:
-            return RunView(RunStatus.STARTING, self._child_mode, self._dry_run, self._child_since)
+            return RunView(RunStatus.STARTING, self._child_mode, self.dry_run, self._child_since)
         if held and state is not None and self._goes_on(state):
             self._foreign_since = None
             return self._own(state, now)
@@ -314,7 +346,8 @@ class Runs:
             return RunView(RunStatus.STOPPED, ended=f"Start fehlgeschlagen: {self._last_output()}")
         if self._child is not None and self._child_mode is None and not ours:
             return RunView(RunStatus.STOPPED, ended=SHAPE_READY)
-        return RunView(RunStatus.STOPPED, ended=_ended(state))
+        ranked = None if state is None else status_of(self._directory, state)
+        return RunView(RunStatus.STOPPED, ended=_ended(state, ranked), ranked=ranked)
 
     def _goes_on(self, state: RunState) -> bool:
         """False for the state of a run that has ended, also of one that could not say so:
@@ -335,7 +368,7 @@ class Runs:
         mode = Mode.WAR if state.war else Mode.of(_kind(state))
         old = not state.war and _old_night(_kind(state) | set((state.args or "").split()))
         return RunView(status, mode, state.dry_run, state.since, state.pid, waiting, heard, waited,
-                       old_night=old)  # fmt: skip
+                       old_night=old, ranked=status_of(self._directory, state))  # fmt: skip
 
     def _last_output(self) -> str:
         """The error line of a run that did not get far."""
@@ -350,7 +383,7 @@ class Runs:
 
     def start(self, mode: Mode) -> None:
         """Start ``cocbot run`` in ``mode``. Raises ``BotError`` or ``OSError``."""
-        dry = ("--dry-run",) if self._dry_run else ()
+        dry = ("--dry-run",) if self.dry_run else ()
         self._launch(mode, ("run", *mode.flags(army=self._army), *dry))
 
     def start_war(self, *job: str) -> float:
@@ -360,11 +393,12 @@ class Runs:
 
     def earlier(self) -> Earlier | None:
         """What kind of run goes on now; None when it is none, or a job of the clan war. Also
-        None for a single attack: started again it would attack a second time."""
+        None for a single attack and for ranked battles: started again they would attack by
+        themselves."""
         state = files.read_state(self._directory)
         if state is None or state.war or not self._goes_on(state):
             return None
-        if "--once" in _kind(state):
+        if is_ranked(state) or "--once" in (state.args or "").split():
             return None
         flags = None if state.args is None else tuple(state.args.split())
         if flags is None or not set(flags) <= set(RUN_SWITCHES):
@@ -378,18 +412,18 @@ class Runs:
         mode has it today. Raises like ``start``."""
         mode = Mode.of(earlier.flags)
         farm = ("--night-farm",) if _old_night(earlier.flags) else ()
-        dry = ("--dry-run",) if earlier.dry_run or self._dry_run else ()
+        dry = ("--dry-run",) if earlier.dry_run or self.dry_run else ()
         self._launch(mode, ("run", *earlier.flags, *farm, *dry))
 
     def fix_screen(self) -> None:
         """The last run ended because of the shape of the game picture: start the same kind
         of run again, and it may change the screen for a moment. After a job of the clan war
-        only the game is started anew, and after a single attack too: it may have been fought,
-        and the user can start another one himself. Raises like ``start``."""
+        only the game is started anew, and after a single attack or ranked battles too: one may
+        have been fought, and the user can start another himself. Raises like ``start``."""
         self._fix = True
         state = files.read_state(self._directory)
         flags = None if state is None or state.args is None else tuple(state.args.split())
-        known = flags is not None and set(flags) <= set(RUN_SWITCHES) - {"--once"}
+        known = flags is not None and set(flags) <= set(RUN_SWITCHES) - {"--once", "--ranked"}
         if state is None or state.war or flags is None or not known:
             self._launch(None, ("start", FIX_SCREEN))
         else:

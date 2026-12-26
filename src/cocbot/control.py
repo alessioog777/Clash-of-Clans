@@ -92,6 +92,8 @@ class RunControl:
         self._reason = ""
         # ``cocbot run --once``: how the one attack ended, "" while it is still to come.
         self.ended: Callable[[], str] = lambda: ""
+        # What the reason of such an end begins with (``--ranked`` has its own).
+        self.end_reason = ONCE_REASON
         self._pending: ControlRequest | None = None
         self._pending_since = 0.0
         self._stop = False
@@ -146,7 +148,7 @@ class RunControl:
     def _is_over(self) -> bool:
         end = self.ended()
         if end:
-            self._reason, self._stop = f"{ONCE_REASON}{end}", True
+            self._reason, self._stop = f"{self.end_reason}{end}", True
         return bool(end)
 
     def asked_to_halt(self) -> bool:

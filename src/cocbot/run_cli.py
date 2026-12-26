@@ -6,6 +6,7 @@ account (``account_run``), then the routines with what was read. A dry run does 
 
 import argparse
 import logging
+import time
 from collections.abc import Callable
 from functools import partial
 
@@ -14,14 +15,17 @@ from cocbot.apprentice_run import chain, make_apprentice_routine
 from cocbot.army_run import make_army_routine
 from cocbot.config import Config
 from cocbot.control import RunControl, make_control
+from cocbot.control_files import RANKED_REASON
 from cocbot.equipment_cli import add_to_run
 from cocbot.errors import InputError
 from cocbot.farm import Farm, make_farm
 from cocbot.game import AdbGame
 from cocbot.handlers import DryRunSession, build_registry
-from cocbot.items_cli import items_for_run, items_village_wrap
+from cocbot.items_cli import dump_saver, items_for_run, items_village_wrap
 from cocbot.night_run import check_play, night_for_run, night_village_wrap
 from cocbot.obstacles_cli import obstacles_village_wrap
+from cocbot.ranked_run import RankedRoutine, make_ranked
+from cocbot.ranked_status import StatusFile
 from cocbot.research_cli import research_village_wrap
 from cocbot.rewards_cli import rewards_village_wrap
 from cocbot.supervisor import HandlerRegistry, Supervisor
@@ -55,6 +59,9 @@ def cmd_run(
         go_first()
     classifier = build_classifier(config)
     control = make_control(config.logging.dir, args)
+    if args.ranked:
+        # Before the state of the run: when it is cut off now, no battle was begun.
+        StatusFile(config.logging.dir, control.state.run_id, time.time).save()
     if not config.bot.detect_account or args.dry_run:
         registry = _run_registry(args, config, classifier, control, sleep, clock)
         make = _supervisors(args, _session(args, session_factory), classifier, sleep, clock)
@@ -108,6 +115,8 @@ def _run_registry(
     clock: Callable[[], float],
 ) -> HandlerRegistry:
     """The routines of this run, as its switches and the configuration say."""
+    if args.ranked:
+        return _ranked_registry(args, config, classifier, control, sleep, clock)
     # Magic items (--items, [items] enabled): potions before an attack, treats, inside the farm.
     items = items_for_run(args, config, classifier, sleep, clock)
     hook: dict = {} if items is None else {"before_attack": items.before_attack}
@@ -145,6 +154,31 @@ def _run_registry(
         at = (lambda: farms[0]) if night is None else (lambda: night[0].pace)
         control.ended = lambda: at().ended
     return build_registry(config, classifier, sleep=sleep, farm=farm, **extra)
+
+
+def _ranked_registry(
+    args: argparse.Namespace,
+    config: Config,
+    classifier: ScreenClassifier,
+    control: RunControl,
+    sleep: Callable[[float], None],
+    clock: Callable[[], float],
+) -> HandlerRegistry:
+    """Ranked battles go alone: nothing the configuration switches on for other runs is here."""
+    routines: list[RankedRoutine] = []
+    extra: dict[str, object] = {}
+    army = None
+    if args.army:
+        army = make_army_routine(config, classifier, sleep=sleep, clock=clock)
+        extra["army"] = army.wrap
+    ranked = make_ranked(
+        config, classifier, run_id=control.state.run_id, halt=control.asked_to_halt,
+        save=dump_saver(config.capture.dir), once=args.once, sleep=sleep, clock=clock,
+        made=routines.append, not_ready=lambda: "" if army is None else army.failed,
+    )  # fmt: skip
+    control.end_reason = RANKED_REASON
+    control.ended = lambda: routines[0].ended if routines else ""
+    return build_registry(config, classifier, sleep=sleep, farm=ranked, **extra)
 
 
 def _supervisors(

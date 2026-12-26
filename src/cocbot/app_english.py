@@ -11,6 +11,7 @@ import re
 from collections.abc import Callable
 
 from cocbot.events import format_event
+from cocbot.panel_ranked import CRASHED, CUT_OFF_OVER, DRY_RUN, ENDED
 from cocbot.panel_run import (
     NO_MODE,
     NOT_BACK,
@@ -32,6 +33,8 @@ MODE_NAMES = {
     Mode.BOTH: "Home + Night Farm",
     Mode.SINGLE: "Single Attack",
     Mode.NIGHT_SINGLE: "Night Attack",
+    Mode.RANKED: "Ranked",
+    Mode.RANKED_ONE: "Ranked (one attack)",
 }
 _BY_TITLE = {mode.title: name for mode, name in MODE_NAMES.items()}
 
@@ -50,8 +53,6 @@ _SENTENCES = {
     "Das Spiel ist von einem anderen Befehl belegt.": _FOREIGN,
     "Nachtwelt ist in der config ausgeschaltet ([night] enabled = false).": "The Builder Base "
     "is switched off in the settings.",
-    "Gewertete Kämpfe kann der Bot noch nicht, das kommt später.": "The bot cannot play ranked "
-    "battles yet. That comes later.",
     "Der Clankrieg ist noch offen: bitte zuerst dort aufhören.": "Clan War is still on. Please "
     "leave it first.",
     "Gut, ich warte weiter.": "OK, still waiting.",
@@ -112,6 +113,7 @@ _SENTENCES = {
     "schließen und neu starten": "The game window has no size the bot can read. Close the game "
     "and open it again.",
     "Farmen + Nachtwelt": "Home + Night Farm",
+    "Gewertet (nur einer)": "Ranked (one attack)",
     "fertig: Der eine Angriff ist gemacht": "The one attack is done.",
     "beendet: Es kam kein Angriff zustande, es wurde nicht gekämpft": "No attack came about. "
     "Nothing was fought.",
@@ -135,6 +137,19 @@ _SENTENCES = {
     "the game did not come back.",
     "beendet, weil Windows gesperrt war": "Ended because Windows was locked.",
     "beendet, weil das Spielfenster minimiert war": "Ended because the bot could not see the game.",
+    ENDED["done"]: "The ranked attacks are done.",
+    ENDED["none_left"]: "There are no ranked attacks left.",
+    ENDED["not_signed_up"]: "You are not signed up for ranked battles.",
+    ENDED["not_open"]: "The bot could not read the ranked battles.",
+    ENDED["not_ranked"]: "The army window for ranked battles did not open.",
+    ENDED["army_not_full"]: "The army is not full. No ranked attack was started.",
+    ENDED["no_battle"]: "No ranked attack came about.",
+    ENDED["interrupted"]: "A ranked battle was interrupted. Please look at the game.",
+    ENDED["unsure"]: "A ranked battle did not go as expected. Please look at the game.",
+    ENDED["count_unread"]: "The ranked attacks are over, but the count was not read.",
+    CUT_OFF_OVER: "A ranked battle was interrupted. Check in the game how it went.",
+    CRASHED: "A ranked battle may still be going on. Look at the game now.",
+    DRY_RUN: "A trial run starts no ranked battle.",
     "Clankrieg: fertig": "Clan War finished.",
     "Clankrieg: im Dorf ist kein Knopf dafür": "There is no war button in the village right now.",
     "Clankrieg: Bild nicht sicher erkannt": "The bot could not read the war map.",
@@ -156,6 +171,8 @@ _PATTERNS: tuple[tuple[re.Pattern[str], Callable[[re.Match[str]], str]], ...] = 
     (re.compile(r"(.+) wird gestartet\."), lambda m: f"Starting {_title(m)}."),
     (re.compile(r"Der Bot macht noch fertig, dann startet (.+)\."),
      lambda m: f"The bot finishes up, then {_title(m)} starts."),
+    (re.compile(r"(.+) startet nicht: Der Bot hat nicht sauber gestoppt\. .+"),
+     lambda m: f"{_title(m)} was not started: the bot did not stop cleanly. Look at the game."),
     (re.compile(r"(.+) läuft schon\."), lambda m: f"{_title(m)} is already running."),
     (re.compile(r"Der Bot macht noch fertig \(seit .+\), dann wird gelesen\."),
      lambda _m: "The bot finishes up, then it reads the enemies ..."),

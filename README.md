@@ -730,6 +730,53 @@ Spiel sie sicher nicht selbst ausgelöst: dann `hero_hold_s` wieder auf `0` stel
 (`ready_s` unter 3 oder `gap_s` über 1,5) beweist nichts: die Karte sieht etwa 1 s zu früh
 bereit aus, und zwischen zwei Bildern kann sie ausgelöst worden sein.
 
+## Gewertete Kämpfe: `cocbot run --ranked`
+
+Spielt die Angriffe, die im laufenden Turnier noch übrig sind, einen nach dem anderen, und
+endet dann. Mit `--once` ist es genau einer. Der Bot tut das nie von selbst: nur mit diesem
+Schalter, und nie zusammen mit `--attack`, `--night`, `--upgrade`, `--items` oder `--research`.
+Erlaubt ist nur `--army` (Armee vorher einstellen). Auch was sonst die Konfiguration
+einschaltet (Hindernisse, Ausrüstung, Belohnungen, Lehrling), ruht in diesem Lauf.
+
+- **Die Karte.** Vor jedem Angriff liest der Bot im Angriffsmenü die Karte "Ranked Battle",
+  zweimal gleich: "Find a Match" mit den gemachten Angriffen ("3/12") oder "Sign Up!". Er
+  meldet sich **nie** selbst an. Steht dort etwas anderes, speichert er ein Bild und endet.
+- **Das Armeefenster.** Es muss den Titel "Ranked Battle" tragen, und Helden, Truppen und
+  Zauber müssen vollzählig sein. Beides zeigen zwei Bilder, bevor "Attack!" getippt wird. Den
+  Knopf mit den Medaillen daneben tippt er nie an.
+- **Der Kampf.** Er läuft nach demselben Plan wie auf der Farm, mit der ganzen Armee, aber ohne
+  Blick auf Beute oder Tempo. Der Gegner lässt sich nicht überspringen. Der Bot beendet einen
+  gewerteten Kampf nie selbst, auch nicht, solange noch nichts gesetzt ist, sondern wartet, bis er
+  vorbei ist. Lange Wolken, ein unbekannter Bildschirm oder ein Bild, das ausfällt, brechen ihn nicht
+  ab: Sobald der Kampf wieder zu sehen ist, geht der Plan dort weiter, wo er stand. Was schon
+  draussen ist, liest der Bot aus der Truppenleiste.
+- **Kein zweiter Angriff aus Versehen.** Was vor "Attack!" schiefgeht, kostet nichts und wird
+  höchstens dreimal versucht. Danach nicht mehr: Bricht ein Kampf ab oder zählt das Spiel einen
+  Angriff weniger oder mehr, als der Bot gemacht hat, endet der Lauf. Er endet auch vor "Attack!",
+  wenn `--army` die Armee nicht einstellen konnte. Pause und Stopp gelten zwischen zwei Kämpfen
+  und noch bis kurz vor "Attack!".
+
+Im Fenster ist das die Karte "Ranked" (Taste `8`). Sie startet nie auf einen Klick, sondern fragt
+zuerst: alle übrigen Angriffe oder nur einer. Die Frage sagt, dass es echte Angriffe für die Liga
+sind und was dafür aufhört: eine Farm fängt danach nicht von selbst wieder an. Am Ende stehen dort die
+Angriffe und Sterne dieses Laufs und, wenn er bis zum Schluss kam, wie viele Angriffe des Turniers
+gemacht sind, nach zehn Minuten auch, wann der letzte Angriff war. Nicht angemeldet, Armee nicht voll
+oder ein abgebrochener Kampf: Das sagt ein Hinweis. Dass ein Kampf vielleicht noch läuft, steht dort
+höchstens 40 Minuten nach "Attack!", danach nur noch, wann er war. Startet ein bestellter Modus nicht,
+bleibt das bis zum nächsten Auftrag stehen, und ein Update wartet so lange. Im Probelauf
+(`cocbot panel --dry-run`) sagt die Frage, dass kein Angriff beginnt.
+
+Wie es ausging, steht als `ranked:<Ende>` in `logs/run_state.json` und mit Sternen und
+Prozenten jedes Angriffs in `logs/ranked.json`: `done` (alles Verlangte gemacht), `none_left`,
+`not_signed_up`, `not_open` (Karte unbekannt, zum Beispiel Turnier vorbei), `not_ranked` (falsches
+Armeefenster), `army_not_full`, `no_battle`, `interrupted` (mitten im Kampf abgebrochen),
+`unsure` (Kampf lief nicht wie geplant, oder das Spiel zählt anders) und `count_unread` (Kämpfe
+vorbei, nur die Karte war danach nicht zu lesen). `cocbot ranked --look` liest nur die Karte.
+
+Noch nie live gesehen: der Bildschirm des Gegners und das Ergebnis eines gewerteten Kampfs, die
+Karte mit allen Angriffen gemacht und die nach dem Turnier. Der Bot erkennt den Gegner am roten
+Knopf eines Kampfs; von jedem dieser Bildschirme legt er ein Bild in `captures/unknown`.
+
 ## Clan war (`cocbot war`, no attack yet)
 
 `cocbot war --look` opens the war from the village, reads the own and the enemy map (the
@@ -826,6 +873,8 @@ cocbot tap X Y                             # tap a pixel of the frame (1200x750 
 cocbot swipe X1 Y1 X2 Y2 [--duration-ms N]
 cocbot screen [--image PATH]               # classify the live screen or a saved PNG
 cocbot run [--max-ticks N] [--dry-run] [--attack] [--upgrade] [--items] [--army] [--research] [--night [--night-farm]] [--once]  # until Ctrl+C
+cocbot run --ranked [--once] [--army] [--dry-run]     # the ranked attacks that are left, then it ends
+cocbot ranked (--look | --read IMAGE...)   # read the ranked card; never signs up or attacks
 cocbot panel [--dry-run] [--terminal]      # control window for the bot (or double-click scripts\panel.cmd)
 cocbot resources [--image PATH]            # read the four resource counters once
 cocbot bubbles [--image PATH] [--annotate] # list the collect bubbles; never taps
@@ -900,7 +949,7 @@ process of its own or joins a run that already goes on, and never sends input to
 | `5` Farmen + Nachtwelt (Home + Night Farm) | `2` and `4` in one run, which takes the boat in the breaks |
 | `6` Einzelangriff (Single Attack) | `cocbot run --attack --once`: one attack at home, then the bot stops |
 | `7` Nachtangriff (Night Attack) | `cocbot run --night --once`: one battle in the night village, then the bot stops |
-| `8` Gewertet (Ranked) | nothing yet: the card says "coming later" and cannot be chosen |
+| `8` Gewertet (Ranked) | asks first, because every attack counts for the league: `cocbot run --ranked` (all attacks that are left) or `cocbot run --ranked --once` (exactly one), with `--army` as in `2`. Then the bot stops and the panel says how it went |
 | `P` | pause / go on |
 | `S` | stop cleanly |
 | `Q` | leave the terminal; it asks whether the bot goes on |
@@ -909,7 +958,9 @@ What a routine may do stays with the config: `[obstacles]`, `[equipment]`, `[app
 `[items]`, `[research]` and `[upgrade.menu]` run in both modes when they are enabled there.
 Changing the mode stops the run cleanly first. Clan war and farming never go on together:
 opening the enemy page stops the bot first, and while a job of the clan war has the game no
-other mode can be started. An update waits for a single attack and never repeats it. `--dry-run` starts dry runs, `--plain` is
+other mode can be started. The same holds for ranked battles, which also start after another
+mode only when that one has stopped cleanly. After a ranked battle that was cut off nothing
+starts by itself, not even the reading of the enemies for the clan war. An update waits for a single attack and for ranked battles and never repeats them. `--dry-run` starts dry runs, `--plain` is
 `--terminal` without colours and prints the screen again only now and then.
 
 The panel writes a request (`pause`, `resume`, `stop`) for exactly this run into
