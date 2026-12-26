@@ -477,8 +477,8 @@ lab = true
 walls = true
 # Fight battles.
 attack = true
-# The army camps there, 5 or 6: 4 night witches and 1 or 2 boxer giants. 6 only once the sixth
-# camp is finished: without it the army is never the wanted one and there are no battles.
+# The army camps there, 5 or 6: 4 night witches and 1 or 2 boxer giants. With 5 a sixth camp
+# is seen in the army window. With 6 and no sixth camp there are no battles.
 army_camps = 5
 # Battles per trip, 0 to 6.
 max_battles_per_trip = 3

@@ -401,8 +401,8 @@ Whether the army is ready is not read in the village: nothing there shows it wit
 tap, and the army window (on the way of every search) was only ever recorded with a full
 army. Instead a battle whose troop bar shows fewer than `farm.min_troops` troop units
 (spells, heroes and siege machines not counted) is ended before anything is deployed, which
-is free (the search fee is spent); that attack counts as `skipped` and farming goes on after the next interval, from three in a
-row on after 15 minutes (`farm_skipped_wait`).
+is free (the search fee is spent); that attack counts as `skipped` and farming goes on after
+the next interval, from three in a row on after 15 minutes (`farm_skipped_wait`).
 
 A search that accepts no village (`no_target`) also waits for the next interval; from
 three in a row on farming waits an hour after each (`farm_no_target_wait`). Any other outcome (`aborted`, `dry_run`, an error,
@@ -689,7 +689,7 @@ Gratis-Boost des Uhrturms nutzen, kämpfen, noch einmal sammeln und ausbauen.
 
 **Kampf.** Gekämpft wird nur mit Battle Machine, vier Night Witches und einem Boxer Giant,
 Verstärkung Night Witch; die Armee wird vor dem ersten Kampf geprüft und richtig gestellt.
-Steht das sechste Armeelager fertig, kommt mit `army_camps = 6` ein zweiter Boxer Giant dazu.
+Steht das sechste Armeelager, kommt ein zweiter Boxer Giant dazu; der Bot erkennt es selbst.
 In der ersten Runde setzt der Bot außerhalb der roten Linie, in der zweiten außerhalb der
 Gebäude, die er sieht, und mit Abstand zum Rand der Karte. Bleibt eine Karte in der Hand,
 versucht er es in der ersten Runde weiter außen, in der zweiten an einer anderen Stelle.
@@ -705,7 +705,7 @@ er dort noch nicht.
 | `enabled`, `dry_run` | an oder aus; Probelauf (ab Werk aus und Probelauf) |
 | `interval_s`, `backoff_s` | Abstand der Fahrten; Abstand nach einer missglückten Fahrt |
 | `collect`, `elixir_cart`, `clock_tower`, `upgrade`, `lab`, `walls`, `attack` | die einzelnen Aufgaben |
-| `army_camps` | Armeelager dort, 5 oder 6; 6 erst, wenn das sechste fertig ist |
+| `army_camps` | Armeelager dort, 5 oder 6; ein sechstes erkennt der Bot auch mit 5 |
 | `max_battles_per_trip`, `max_battles_per_day` | Kämpfe je Fahrt und je Tag |
 | `until_star_bonus` | nach dem verdienten Sternebonus nicht mehr kämpfen |
 | `speed_up` | den Knopf `1x` benutzen |
