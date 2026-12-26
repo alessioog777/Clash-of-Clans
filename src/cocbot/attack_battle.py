@@ -349,7 +349,9 @@ class Battle(StepsOut, RestOut, ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroo
         spells = [
             (slot.unit, slot.count or 1)
             for slot in cards
-            if slot.kind is SlotKind.SPELL and slot.unit not in (None, *NEVER_LEFT)
+            if slot.kind is SlotKind.SPELL
+            and slot.unit is not None
+            and (self._aim_spells or slot.unit not in NEVER_LEFT)
         ]
         if not spells:
             log.info(format_event("attack_step_skipped", unit="spells_left", why="no_spell"))

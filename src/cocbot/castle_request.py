@@ -1,0 +1,249 @@
+"""Ask the clan for troops, without a word (``[castle] enabled``, in ``cocbot run``).
+
+From the home village: attack button, "Edit Army", the green castle button, "Send", home again.
+What is asked for is the wish list the player has set in the game. Every tap goes through
+``RankedTapper``: two fresh frames must show its screen and pass its proof. The castle button
+costs gems as long as an earlier request waits, so only its look "+" is tapped
+(``castle_look.request_free``), at most once per call. The text of the last request is emptied by
+a tap into the field; a window whose field still shows a text is cancelled, never sent.
+"""
+
+import logging
+import time
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from enum import StrEnum
+
+from cocbot.army_layout import BUTTONS, FORBIDDEN
+from cocbot.castle_config import CastleConfig
+from cocbot.castle_look import request_free, request_window, text_empty
+from cocbot.config import Config
+from cocbot.device import Device, sends_input
+from cocbot.errors import BotError, SessionLocked, VisionError
+from cocbot.geometry import Frame, Point, Region
+from cocbot.ranked_tap import RankedButton, RankedTapper
+from cocbot.scout_layout import ScoutLayout, load_scout_layout
+from cocbot.state import Screen
+from cocbot.supervisor import Handler, TickContext, format_event
+from cocbot.vision import TEMPLATES_DIR, ScreenClassifier
+
+log = logging.getLogger("cocbot.castle")
+
+ASK, FIELD, SEND, CANCEL = "castle_ask", "castle_text", "castle_send", "castle_cancel"
+# How long the next screen is waited for after a tap, and the whole way home.
+WAIT_S, HOME_S, POLL_S = 6.0, 30.0, 0.4
+MAX_FAILURES = 3
+
+
+class CastleStatus(StrEnum):
+    SENT = "sent"
+    # An earlier request still waits, the castle is full, or there is no clan.
+    NOT_FREE = "not_free"
+    FAILED = "failed"
+
+
+@dataclass(frozen=True)
+class CastleResult:
+    status: CastleStatus
+    reason: str = ""
+    home: bool = False
+
+
+def castle_buttons(scout: ScoutLayout) -> Mapping[str, RankedButton]:
+    attack, edit, menu, close = (
+        scout.buttons["attack"], BUTTONS["edit_army"], BUTTONS["close_menu"], BUTTONS["close_x"],
+    )  # fmt: skip
+    ask = FORBIDDEN["cc_request"]
+    return {
+        "attack": RankedButton(Screen.VILLAGE, attack.tap, attack.rect, 3),
+        "edit_army": RankedButton(Screen.ATTACK_MENU, edit.tap, edit.rect, 3),
+        ASK: RankedButton(Screen.ARMY_EDITOR, Point(1050, 565), ask, 1, request_free),
+        # No screen of the classifier: the window is its own proof.
+        FIELD: RankedButton(
+            Screen.UNKNOWN, Point(600, 380), Region(352, 330, 494, 90), 2, request_window
+        ),
+        SEND: RankedButton(
+            Screen.UNKNOWN, Point(733, 500), Region(634, 462, 200, 74), 2, text_empty
+        ),
+        CANCEL: RankedButton(
+            Screen.UNKNOWN, Point(467, 500), Region(368, 462, 200, 74), 3, request_window
+        ),
+        "close_x": RankedButton(Screen.ARMY_EDITOR, close.tap, close.rect, 4),
+        "close_menu": RankedButton(Screen.ATTACK_MENU, menu.tap, menu.rect, 4),
+    }
+
+
+class _Stop(Exception):
+    def __init__(self, status: CastleStatus, reason: str) -> None:
+        super().__init__(reason)
+        self.status = status
+        self.reason = reason
+
+
+class CastleRequest:
+    """One call asks once."""
+
+    def __init__(
+        self,
+        device: Device,
+        classifier: ScreenClassifier,
+        scout: ScoutLayout,
+        tap_min_interval_s: float,
+        *,
+        sleep: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._device = device
+        self._classifier = classifier
+        self._sleep = sleep
+        self._clock = clock
+        self._tapper = RankedTapper(
+            device, classifier, castle_buttons(scout), clock, tap_min_interval_s
+        )
+
+    @property
+    def taps(self) -> list[str]:
+        return [tap.button for tap in self._tapper.taps]
+
+    def run(self) -> CastleResult:
+        status, reason = CastleStatus.SENT, ""
+        try:
+            self._ask()
+        except _Stop as stop:
+            status, reason = stop.status, stop.reason
+        except SessionLocked:
+            raise
+        except BotError as exc:
+            status, reason = CastleStatus.FAILED, " ".join(str(exc).split())
+        home = self._leave() if sends_input(self._device) else False
+        log.info(
+            format_event("castle_request", status=status.value, home=home, reason=reason or "-")
+        )
+        return CastleResult(status, reason, home)
+
+    def _ask(self) -> None:
+        self._press("attack", lambda f: self._is(f, Screen.ATTACK_MENU))
+        self._press("edit_army", lambda f: self._is(f, Screen.ARMY_EDITOR))
+        if not self._wait(request_free, 2 * POLL_S):
+            raise _Stop(CastleStatus.NOT_FREE, "no free request")
+        self._press(ASK, request_window)
+        if not self._wait(text_empty, POLL_S):
+            self._press(FIELD, text_empty)
+        self._press(SEND, lambda f: self._is(f, Screen.ARMY_EDITOR))
+        # Sent: the button shows how long the next request has to wait.
+        if self._wait(request_free, POLL_S):
+            raise _Stop(CastleStatus.FAILED, "the game still offers a free request")
+
+    def _is(self, frame: Frame, screen: Screen) -> bool:
+        return self._classifier.shows(frame, {screen})
+
+    def _wait(self, shows: Callable[[Frame], bool], seconds: float) -> bool:
+        until = self._clock() + seconds
+        while True:
+            if shows(self._device.screenshot()):
+                return True
+            if self._clock() >= until:
+                return False
+            self._sleep(POLL_S)
+
+    def _press(self, name: str, then: Callable[[Frame], bool]) -> None:
+        """Tap ``name`` until ``then`` shows, as often as the button allows."""
+        while self._tapper.left(name) > 0:
+            tapped = False
+            until = self._clock() + WAIT_S
+            while not tapped and self._clock() < until:
+                tapped, _ = self._tapper.press(name)
+                if not tapped:
+                    self._sleep(POLL_S)
+            if not tapped:
+                raise _Stop(CastleStatus.FAILED, f"{name!r} cannot be tapped")
+            if not sends_input(self._device):
+                raise _Stop(CastleStatus.FAILED, "dry run: nothing was sent")
+            if self._wait(then, WAIT_S):
+                return
+        raise _Stop(CastleStatus.FAILED, f"the tap on {name!r} had no effect")
+
+    def _leave(self) -> bool:
+        """Close what is open: whether the village is shown."""
+        until = self._clock() + HOME_S
+        while self._clock() < until:
+            try:
+                frame = self._device.screenshot()
+                if self._is(frame, Screen.VILLAGE):
+                    return True
+                for name in (CANCEL, "close_x", "close_menu"):
+                    if self._tapper.left(name) > 0 and self._tapper.press(name)[0]:
+                        break
+            except SessionLocked:
+                raise
+            except BotError as exc:
+                log.warning(format_event("castle_leave", error=" ".join(str(exc).split())))
+            self._sleep(2 * POLL_S)
+        return False
+
+
+class CastleRoutine:
+    """One instance lives for the whole run."""
+
+    def __init__(
+        self, cfg: CastleConfig, settle_s: float, start: Callable[[Device], CastleResult]
+    ) -> None:
+        self._cfg = cfg
+        self._settle_s = settle_s
+        self._start = start
+        self.next_at: float | None = None
+        self.failures = 0
+        self.stopped = False
+
+    def wrap(self, village: Handler) -> Handler:
+        def handle(ctx: TickContext) -> None:
+            village(ctx)
+            self.handle(ctx)
+
+        return handle
+
+    def due(self, ctx: TickContext) -> bool:
+        return (
+            not self.stopped
+            and ctx.classification.screen is Screen.VILLAGE
+            and ctx.state.screen_age(ctx.now) >= self._settle_s
+            and ctx.state.last_collect_at != ctx.now
+            and (self.next_at is None or ctx.now >= self.next_at)
+        )
+
+    def handle(self, ctx: TickContext) -> None:
+        if not self.due(ctx):
+            return
+        # Before the call: an error that escapes it does not start one on every tick.
+        self.next_at = ctx.now + self._cfg.retry_s
+        result = self._start(ctx.device)
+        if result.status is CastleStatus.FAILED:
+            self.failures += 1
+            if self.failures >= MAX_FAILURES:
+                self.stopped = True
+                log.warning(format_event("castle_stopped", reason=result.reason))
+            return
+        self.failures = 0
+        if result.status is CastleStatus.SENT:
+            self.next_at = ctx.now + self._cfg.interval_s
+
+
+def make_castle_routine(
+    config: Config,
+    classifier: ScreenClassifier,
+    *,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> CastleRoutine | None:
+    """For ``cocbot run``: None while ``[castle] enabled`` is false."""
+    if not config.castle.enabled:
+        return None
+    scout = load_scout_layout(config.scout.layout_file, TEMPLATES_DIR, config.size)
+    if scout is None:
+        raise VisionError("the scout layout has no attack button for these frames")
+
+    def start(device: Device) -> CastleResult:
+        interval = config.scout.tap_min_interval_s
+        return CastleRequest(device, classifier, scout, interval, sleep=sleep, clock=clock).run()
+
+    return CastleRoutine(config.castle, config.village.settle_s, start)
