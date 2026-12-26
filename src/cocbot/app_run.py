@@ -44,7 +44,6 @@ from cocbot.errors import BotError, InputBusyError, InputError
 from cocbot.events import error_text, format_event
 from cocbot.lock import InputLock
 from cocbot.panel import REFRESH_S, Panel, build_panel, resume
-from cocbot.panel_run import HARD_STOP_S
 from cocbot.panel_view import Line
 from cocbot.proc import Runner
 from cocbot.updates import EXIT_UPDATE
@@ -292,7 +291,8 @@ class Window:
         if self._closed_at is None:
             self._closed_at = at
             log.info(format_event("window_closed"))
-        return self._panel.next_mode is not None and at - self._closed_at < HARD_STOP_S
+        waits = at - self._closed_at < self._panel.view.hard_stop_s
+        return self._panel.next_mode is not None and waits
 
 
 # -- the address of the open window --------------------------------------------------------

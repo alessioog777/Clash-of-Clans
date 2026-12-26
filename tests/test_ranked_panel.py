@@ -3,6 +3,7 @@ Nothing here starts a bot."""
 
 import json
 import time
+from dataclasses import replace
 from datetime import datetime
 
 import pytest
@@ -14,9 +15,10 @@ from cocbot import cli, night_run
 from cocbot.app_events import activity, news
 from cocbot.app_orders import BadOrder, carry_out
 from cocbot.control_files import RANKED_ENDS, ControlAction, Phase, new_id, read_request
+from cocbot.panel import resume
 from cocbot.panel_keys import CTRL_C, ESC, Ask, Do, press
-from cocbot.panel_ranked import CLEAN, CRASHED, CUT_OFF, ENDED
-from cocbot.panel_run import WRONG_SHAPE, Mode, RunStatus
+from cocbot.panel_ranked import CLEAN, CRASHED, CUT_OFF, ENDED, OVER_S
+from cocbot.panel_run import HARD_STOP_S, WRONG_SHAPE, Mode, RunStatus
 from cocbot.panel_status import Status
 from cocbot.panel_view import render
 from cocbot.ranked_status import StatusFile
@@ -48,6 +50,32 @@ def ranked_run(world, *stars, phase=Phase.RUNNING, args=ALL, reason="", crashed=
 @pytest.fixture
 def rig(tmp_path):
     return made(tmp_path)
+
+
+def test_a_stop_during_a_ranked_battle_waits_longer_for_the_alarm(rig):
+    ranked_run(rig.world, 3, None)
+    rig.look()
+    order(rig, do="stop")
+    for waited, overdue in ((HARD_STOP_S + 1, False), (OVER_S + 5, True)):
+        rig.world.now = NOW + waited
+        rig.look()
+        assert rig.panel.view.overdue is overdue
+    # The battle is over: the usual time.
+    view = replace(rig.panel.view, waiting_s=HARD_STOP_S)
+    assert not view.overdue
+    view.ranked.attacks[-1].stars = 2
+    assert view.overdue
+
+
+@pytest.mark.parametrize("crashed", [True, False])
+def test_no_farm_goes_on_after_an_update_over_a_battle_that_was_cut_off(tmp_path, crashed):
+    world = World(tmp_path)
+    end = {} if crashed else {"phase": Phase.STOPPED, "reason": "ranked:done", "end": "done"}
+    ranked_run(world, 3, None if crashed else 2, crashed=crashed, **end)
+    note = {"at": time.time(), "flags": ["--attack"], "dry_run": False}
+    (tmp_path / RESUME_FILE).write_text(json.dumps(note), encoding="utf-8")
+    resume(make_panel(world), world.runs, tmp_path)
+    assert len(world.started) == (0 if crashed else 1)
 
 
 # -- the keys --------------------------------------------------------------------------------

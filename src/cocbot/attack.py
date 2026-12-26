@@ -23,16 +23,18 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Protocol
 
-from cocbot.attack_battle import Aim, BarDump, Battle, PlanStopped, Report, TooFewTroops, ZoomDump
+from cocbot.attack_battle import Aim, BarDump, Battle, PlanStopped, TooFewTroops, ZoomDump
 from cocbot.attack_edge import EdgeFinder
 from cocbot.attack_home import WayHome
 from cocbot.attack_layout import AttackLayout
+from cocbot.attack_report import Report, format_report
 from cocbot.attack_tap import AttackTapper, BarReader, Sight, TapRecord
 from cocbot.battle_result import BattleResult
 from cocbot.battle_speed import SpeedDump, SpeedUp
 from cocbot.config import ScoutConfig
 from cocbot.device import Device, sends_input
 from cocbot.errors import BotError, SessionLocked, VisionError
+from cocbot.plan_trial import PlanTurns
 from cocbot.reward_choice import RewardChoice
 from cocbot.scout import Decision, Scout, ScoutedEnemy, ScoutResult, ScoutStatus, always_skip
 from cocbot.scout_layout import ScoutLayout
@@ -100,8 +102,9 @@ class AttackResult:
 
 
 class _FightOn:
-    """For ``WayHome.fight_on``: a counted battle is on screen, and its plan is not done. For
-    ``most_s`` from the first time on: a picture that stands still is no battle for ever."""
+    """For ``WayHome.fight_on``: a counted battle is on screen, and its plan is not done or the
+    game has added a troop since. For ``most_s`` from the first time on: a picture that stands
+    still is no battle for ever."""
 
     def __init__(self, battle: Battle, most_s: float) -> None:
         self._battle = battle
@@ -110,8 +113,9 @@ class _FightOn:
         self._looks = 0
 
     def __call__(self, sight: Sight) -> bool:
-        self._looks = self._looks + 1 if sight.clear else 0
-        if self._looks < FIGHT_ON_LOOKS or self._battle.done:
+        waits = sight.clear and (not self._battle.done or self._battle.can_lay(sight.bar))
+        self._looks = self._looks + 1 if waits else 0
+        if self._looks < FIGHT_ON_LOOKS:
             return False
         self._looks = 0
         if self._until is None:
@@ -141,6 +145,7 @@ class Attack:
         aim: Aim | None = None,
         edge_finder: EdgeFinder | None = None,
         step_out: str = "off",
+        turns: PlanTurns | None = None,
         search: Search | None = None,
         counted: bool = False,
         on_look: Callable[[Sight], None] | None = None,
@@ -155,6 +160,7 @@ class Attack:
         self._aim = aim
         self._edge_finder = edge_finder
         self._step_out = step_out
+        self._turns = turns or PlanTurns(None, on=False)
         self._layout = layout
         self._classifier = classifier
         self._device = device
@@ -229,6 +235,8 @@ class Attack:
                 return self._end(result, tapper, home)
         too_few = False
         battle = self._battle(tapper, reward)
+        # A search that waited in the clouds: that time is not given a second time.
+        home.clouds_from = getattr(self._scout, "begun_at", None)
         try:
             if scouted.status is ScoutStatus.ACCEPTED:
                 too_few = self._fight(battle, result)
@@ -249,6 +257,8 @@ class Attack:
             # a battle for that.
             self._interrupted(exc, result, tapper, home)
             raise
+        if self._counted and not result.reason and battle.left:
+            result.reason = f"still in the troop bar at the end: {battle.left}"
         if result.home and tapper.committed and not result.reason:
             result.status = AttackStatus.DONE
         elif result.home and too_few and not tapper.committed:
@@ -278,6 +288,8 @@ class Attack:
             aim=self._aim,
             edge_finder=self._edge_finder,
             step_out=self._step_out,
+            turns=self._turns,
+            counted=self._counted,
         )
 
     @staticmethod
@@ -306,6 +318,8 @@ class Attack:
         result.committed = tapper.committed
         result.battle = home.battle_result
         result.reconnected = home.reconnected
+        if result.committed:
+            log.info(format_report(result.report, result.battle))
         log.info(
             format_event(
                 "attack_end",

@@ -29,21 +29,19 @@ from cocbot.control_files import (
 from cocbot.errors import BotError
 from cocbot.events import error_text, format_event
 from cocbot.lock import is_held
-from cocbot.panel_ranked import CLEAN, CUT_OFF, ended, is_ranked, status_of
+from cocbot.panel_ranked import CLEAN, CUT_OFF, OVER_S, ended, in_battle, is_ranked, status_of
 from cocbot.proc import Child, Runner, is_alive, start_detached
 from cocbot.ranked_status import RankedStatus
 
 log = logging.getLogger("cocbot.panel")
 
-# What a run started here prints (its start-up errors, above all).
-OUTPUT_FILE = "panel_run.log"
+OUTPUT_FILE = "panel_run.log"  # What a run started here prints, start-up errors above all.
 # A stop request without an answer for so long: the user may end the process. Longer than
 # the longest round (about 8 minutes) and ``control.GRACE_S`` together.
 HARD_STOP_S = 900.0
 # The lock without a run's state for so long: it is another command, or an older bot.
 FOREIGN_AFTER_S = 5.0
 _QUERY_S = 20.0
-
 
 # How runs end that the window has a banner for (``app_text``).
 WRONG_SHAPE = (
@@ -186,8 +184,13 @@ class RunView:
         return self.pid is not None
 
     @property
+    def hard_stop_s(self) -> float:
+        # A ranked battle that has begun gets the time it may take.
+        return OVER_S if self.ranked is not None and in_battle(self.ranked) else HARD_STOP_S
+
+    @property
     def overdue(self) -> bool:
-        return self.waiting is ControlAction.STOP and self.waiting_s >= HARD_STOP_S
+        return self.waiting is ControlAction.STOP and self.waiting_s >= self.hard_stop_s
 
     @property
     def wrong_shape(self) -> bool:

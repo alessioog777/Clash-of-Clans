@@ -310,6 +310,23 @@ starts the same routine between its village chores.
   configuration.
 - `--edge sw|se|nw|ne` only changes which edge of the plan is tried first; the other edges
   follow in the order of the plan and are still used when the game refuses the first.
+- A changed plan can be on trial: with `[attack] trial_file = "config/attack_trial.toml"` in
+  `config/local.toml` every second battle of that army plays it, also after a restart
+  (`logs/plan_trial.json`). Off by default.
+- The trial that comes with the bot, `electro_middle`, first sets four Electro Dragons on the
+  flanks of an upper side as a funnel and sends the other seven through the middle 8 s later.
+  Only bases whose town hall is found above y = 380 take part; on all others the bot plays
+  `electro` and no turn is used up. The log says so for both plans
+  (`attack_plan_chosen name=... trial_eligible=true|false`). Leave `[edge_points]` off during a
+  trial: it would correct refused points of `electro` only.
+- Every battle ends with a line `battle_report`: plan, `trial_eligible`, side, place and level of
+  the town hall, cards left over, stars, percent. `python scripts/compare_plans.py
+  logs/cocbot.log*` compares the plans against town hall 19 (`--level` for another one). The log
+  keeps about 8 MB; for a long trial save the files before that or raise
+  `[logging] backup_count`.
+- The bot attacks from the upper right only when the town hall is clearly nearer from there than
+  from the upper left (`enemy_hall.NE_OVER_NW`), else from the upper left. `attack_side` logs
+  the level and the leads (`level`, `lead`, `ne_over_nw`).
 - The plan (`config/attack_plan.toml`) says which unit goes to which numbered point of an
   edge, how many per point and when; the points and buttons are named in
   `config/battle.toml`. Units the troop bar does not show are left out.
@@ -749,7 +766,11 @@ einschaltet (Hindernisse, Ausrüstung, Belohnungen, Lehrling), ruht in diesem La
   gewerteten Kampf nie selbst, auch nicht, solange noch nichts gesetzt ist, sondern wartet, bis er
   vorbei ist. Lange Wolken, ein unbekannter Bildschirm oder ein Bild, das ausfällt, brechen ihn nicht
   ab: Sobald der Kampf wieder zu sehen ist, geht der Plan dort weiter, wo er stand. Was schon
-  draussen ist, liest der Bot aus der Truppenleiste.
+  draussen ist, liest der Bot aus der Truppenleiste. Nimmt das Spiel einen Tipp nicht an oder ist die
+  Leiste kurz nicht lesbar, bleibt der Schritt offen und kommt noch einmal dran; nimmt es gar keinen
+  mehr an, zieht der Bot die Karte höchstens zweimal kurz. Fertig ist der Plan erst, wenn die
+  Leiste keine Truppe, keinen Helden und keine Belagerungsmaschine mehr zeigt, die sich noch setzen
+  lässt. Bleibt bis zum Ende etwas liegen, endet der Lauf mit `unsure` und nennt die Karten.
 - **Kein zweiter Angriff aus Versehen.** Was vor "Attack!" schiefgeht, kostet nichts und wird
   höchstens dreimal versucht. Danach nicht mehr: Bricht ein Kampf ab oder zählt das Spiel einen
   Angriff weniger oder mehr, als der Bot gemacht hat, endet der Lauf. Er endet auch vor "Attack!",
@@ -969,8 +990,8 @@ run looks between two ticks and obeys once a fresh frame shows the village, the 
 screen or a connection dialog, so never in a battle or an open menu: one round with an
 attack can take some minutes. A screen that stays anything else holds a request up for at
 most 5 minutes. A paused run captures and sends nothing, and the watchdog restarts nothing.
-Only when a stop has not been obeyed for 15 minutes does the panel offer to end the process
-(`H`, with a question). A bot started before this feature existed is shown but cannot be
+Only when a stop has not been obeyed for 15 minutes (40 during a ranked battle) does the panel
+offer to end the process (`H`, with a question). A bot started before this feature existed is shown but cannot be
 steered: stop it with Ctrl+C once. The panel logs to `logs/panel.log`; what a run it
 started prints is in `logs/panel_run.log`.
 

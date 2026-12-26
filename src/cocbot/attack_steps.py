@@ -7,6 +7,7 @@ What is still to be done is kept, not what was done: ``_steps`` holds the steps 
 --ranked``) calls it again when the plan was given up in the middle, after a picture that
 failed for example: ``_catch_up`` then asks the troop bar what went out without having been
 counted, so nothing is put down for a unit that is out already, and none is counted twice.
+A step such a battle could not carry out stays among ``_steps`` (``attack_rest``).
 """
 
 import logging
@@ -42,6 +43,10 @@ class StepsOut:
     _wait_for: Callable[[Step], None]
     _spells_left: Callable[[Step], None]
     _ability: Callable[[str], None]
+    _troops_first: Callable[[], None]
+    _more_steps: Callable[[], bool]
+    _later: Callable[[], None]
+    _zap_again: Callable[[], bool]
     _edges: list[str]
     _blocked: set[str]
     _strikes: dict[str, int]
@@ -58,30 +63,33 @@ class StepsOut:
     _zaps: list[tuple[str, int]] | None = None
     # The unit of the last deployment that was begun.
     _unit: str | None = None
+    # A battle that counts (``cocbot run --ranked``).
+    _counted = False
+    # Why the last step was given up before it was done (``attack_rest``); "": it was not.
+    _gave_up = ""
     # So many wasted taps are from before the battle went on.
     _forgiven = 0
-
-    @property
-    def done(self) -> bool:
-        """The plan was carried out to its last step, and something was put down."""
-        return self._steps == [] and bool(self.report.deployed)
 
     def _carry_out(self) -> None:
         self._drop_zaps()
         steps = self._steps
         assert steps is not None
-        units = units_of(self._tapper.reference)
-        while steps:
-            self._step(steps[0], units)
+        while steps or self._more_steps():
+            self._troops_first()
+            self._gave_up = ""
+            self._step(steps[0])
+            if self._counted and self._gave_up:
+                self._later()
+                continue
             steps.pop(0)
             self._points_left = None
 
-    def _step(self, step: Step, units: list[str]) -> None:
+    def _step(self, step: Step) -> None:
         if step.action is Action.SPELLS_LEFT:
             self._wait_for(step)
             self._spells_left(step)
             return
-        if step.unit not in units:
+        if step.unit not in units_of(self._tapper.reference):
             log.info(format_event("attack_step_skipped", unit=step.unit, why="not_in_bar"))
             return
         self._wait_for(step)
@@ -133,9 +141,10 @@ class StepsOut:
             return
         while self._zaps:
             unit, number = self._zaps[0]
+            self._gave_up = ""
             if self._put_one(unit, number, True):
                 del self._zaps[0]
-            else:
+            elif not self._zap_again():
                 self._zaps = [zap for zap in self._zaps if zap[1] != number]
         self._zaps = None
         self._started, self._paused = None, 0.0
@@ -153,13 +162,13 @@ class StepsOut:
 
     def _catch_up(self) -> None:
         """Before the battle goes on: what the last taps did, and a new start for what was
-        given up (blocked points and sides only while nothing at all is out)."""
+        given up (blocked points and sides only while no troop is out)."""
         extra = 0 if self._unit is None else self._uncounted(self._unit)
         if self._unit is not None and extra:
             self._count(self._unit, extra)
             self._took_out(self._unit, extra)
         self._forgiven = len(self.report.wasted)
-        if not self.report.deployed:
+        if self._started is None or not self.report.deployed:
             self._edges[:] = self._first_edges
             self._blocked.clear()
             self._strikes.clear()
@@ -180,6 +189,7 @@ class StepsOut:
             del self._points_left[:extra]
         if self._started is None:
             self._started = self._tapper.map_tap_at
+            self.report.side = self.report.side or (self._edges[0] if self._edges else "")
 
     def _uncounted(self, unit: str) -> int:
         """How many of ``unit`` left the bar beyond those of the report. A tap gets the time it

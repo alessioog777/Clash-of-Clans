@@ -76,6 +76,8 @@ class WayHome:
         self._patient = patient
         # Asked at every look of a battle that counts whether its plan (still) has to be played.
         self.fight_on: Callable[[Sight], bool] | None = None
+        # When the clouds before a battle that counts began, if somebody has waited in them.
+        self.clouds_from: float | None = None
         # ``go`` ended because of it.
         self.battle_waits = False
         self._reward = reward
@@ -97,7 +99,8 @@ class WayHome:
         """Returns (the home village was reached, the last screen seen if it was not)."""
         timing = self._timing
         self.battle_waits = False
-        began = start = self._clock()
+        start = self._clock()
+        began = start if self.clouds_from is None else self.clouds_from
         deadline = start + timing.home_timeout_s
         last: Screen | None = None
         village_since: float | None = None

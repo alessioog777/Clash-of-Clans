@@ -19,6 +19,7 @@ from cocbot.errors import InputError, VisionError
 from cocbot.handlers import DryRunDevice
 from cocbot.loot import format_loot
 from cocbot.opponent import choice_for
+from cocbot.plan_trial import plan_turns
 from cocbot.scout import ScoutedEnemy
 from cocbot.scout_cli import scout_layout
 from cocbot.vision import TEMPLATES_DIR, ScreenClassifier
@@ -89,6 +90,7 @@ def cmd_attack(
         aim=aim_for(config.zap, config.capture.dir),
         edge_finder=edge_finder(config.edge_points, layout.battle),
         step_out=config.edge_points.step_out,
+        turns=plan_turns(config.logging.dir),
     )
     result = attack.run(args.max_next, choice(device))
     aborted = result.status is AttackStatus.ABORTED

@@ -5,10 +5,14 @@ step_out`` a point the game refused goes one step out before its second try."""
 import logging
 from collections.abc import Callable, Collection
 
+from cocbot.attack_plan import AttackPlan
+from cocbot.attack_report import Report
 from cocbot.attack_tap import AttackTapper
 from cocbot.battle_layout import BattleLayout, check_map_point
+from cocbot.enemy_hall import look_for_hall, side_by_hall
 from cocbot.errors import InputError, SessionLocked, VisionError
 from cocbot.geometry import Frame, Point
+from cocbot.plan_trial import PlanTurns
 from cocbot.supervisor import format_event
 
 log = logging.getLogger("cocbot.attack")
@@ -39,6 +43,9 @@ class EdgeOut:
     _blocked: set[str]
     _strikes: dict[str, int]
     _battle_layout: BattleLayout
+    _edges: list[str]
+    _turns: PlanTurns
+    report: Report
 
     def _init_step_out(self, mode: str) -> None:
         self._step_out = mode
@@ -139,6 +146,25 @@ class EdgeOut:
             self._tapper.moved = {n: p for n, p in moved.items() if n not in back}
             points = ",".join(f"{edge}{number}" for edge, number in sorted(back))
             log.info(format_event("edge_step_back", points=points))
+
+    def _choose_side(self, plan: AttackPlan, look: Callable[[], Frame]) -> AttackPlan:
+        """The order of the sides, and the deploy points that are not those of the layout. A
+        plan with points of its own (``plan_trial``) goes first to the sides they are on.
+        Returns the plan to play: a trial is left out on a base that does not take part."""
+        # Fixed spell points belong to one side.
+        by_hall = plan.aim_spells and not plan.edge_chosen
+        needed = self._turns.open or (by_hall and len(self._edges) > 1)
+        hall = look_for_hall(look()) if needed else None
+        plan = self._turns.settle(plan, None if hall is None else hall.at)
+        edges = list(dict.fromkeys(edge for edge, _ in plan.deploy)) or self._edges
+        if by_hall:
+            edges = side_by_hall(edges, hall)
+        self.report.plan, self.report.eligible = plan.name, self._turns.eligible
+        self.report.hall = hall
+        self._edges = [*edges, *(edge for edge in self._edges if edge not in edges)]
+        self._move_edge_points(look)
+        self._tapper.moved = {**self._tapper.moved, **plan.deploy}
+        return plan
 
     def _move_edge_points(self, look: Callable[[], Frame]) -> None:
         self._tapper.moved = {}

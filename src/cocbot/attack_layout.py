@@ -22,6 +22,7 @@ from cocbot.battle_layout import (
     MAX_SPEED_TAPS,
     BattleLayout,
     card_tap_point,
+    check_deploy_point,
     check_map_point,
     contains,
     load_battle_layout,
@@ -31,6 +32,7 @@ from cocbot.battle_speed import SpeedLooks, load_speed_looks
 from cocbot.config import Config
 from cocbot.errors import AttackError, InputError, VisionError
 from cocbot.geometry import Frame, Point, Region, Size
+from cocbot.plan_trial import load_trial
 from cocbot.reward_cards import RewardRules, load_reward_rules
 from cocbot.scout_layout import Button as ScoutButton
 from cocbot.scout_layout import ScoutLayout, check_button, load_scout_layout
@@ -242,12 +244,17 @@ def _check_plan(plan: AttackPlan, battle: BattleLayout, bar: TroopBarLayout, whe
     # A spell of the clan castle beside one of the army (``troop_bar.name_doubles``).
     clan = {clan_name(icon.unit) for icon in bar.icons if icon.kind is SlotKind.SPELL}
     edge_points = min(len(edge.points) for edge in battle.deploy.values())
-    for one in (plan, *plan.others):
+    for one in (plan, *plan.others, *plan.trials):
         prefix = f"{where}: " if one is plan else f"{where}: plan {one.name!r}: "
         for key, named in (("when", one.when), ("unless", one.unless)):
             for unit in named:
                 if unit not in units:
                     raise VisionError(f"{prefix}{key}: unknown unit {unit!r}")
+        for (edge, _), point in one.deploy.items():
+            try:
+                check_deploy_point(point, edge, battle.size, battle.map, battle.hud)
+            except InputError as exc:
+                raise VisionError(f"{prefix}deploy: {exc}") from exc
         for number, step in enumerate(one.steps, start=1):
             known = units | clan if step.action is Action.SPELL else units
             if step.unit not in known and step.action is not Action.SPELLS_LEFT:
@@ -306,6 +313,8 @@ def load_attack_layout(config: Config, templates_dir: Path) -> AttackLayout:
     if battle is None or scout is None or bar is None:
         raise VisionError(f"the layout files of an attack do not fit {size} frames")
     plan = load_attack_plan(config.attack.plan_file)
+    if config.attack.trial_file is not None:
+        plan = load_trial(config.attack.trial_file, plan)
     result = load_result_templates(templates_dir)
     speed = load_speed_looks(templates_dir)
     reward = load_reward_rules(config.attack.reward_file, templates_dir)

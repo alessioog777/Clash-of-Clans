@@ -90,6 +90,8 @@ class RankedSearch:
         )
         # "Attack!" is about to be sent, or was: an attack may be used up.
         self.begun = False
+        # When that was: the clouds may last ``CLOUDS_S`` from then on, whoever waits in them.
+        self.begun_at: float | None = None
         self._ignored = False
         self.halted = False
         # The user can do something about it: what the card or the army says forbids the battle.
@@ -229,6 +231,8 @@ class RankedSearch:
     def _begin(self) -> None:
         if not self.begun and not self._tapped_start():
             self._began()
+        if self.begun_at is None:
+            self.begun_at = self._clock()
         self.begun = True
 
     def _tapped_start(self) -> bool:
@@ -257,6 +261,9 @@ class RankedSearch:
                 return seen
             waiting = seen.screen in (self._tapper.screen_of(name), Screen.UNKNOWN)
             if not waiting or self._clock() >= give_up:
+                # Tapped before, and the window still stands there: that tap was ignored.
+                same = seen.screen is self._tapper.screen_of(name)
+                self._ignored = name == START and self.begun and same
                 raise _Stop(f"{name!r} cannot be tapped (screen: {seen.screen.value})")
             self._sleep(self._cfg.poll_interval_s)
 
@@ -317,7 +324,9 @@ class RankedSearch:
                 if frame is not None:
                     self._save(frame, "ranked_unexpected")
                 raise _Stop(f"unexpected screen instead of the opponent: {seen.screen.value}")
-            if now - clouds >= BLIND_S or now - start >= CLOUDS_S + BLIND_S:
+            searching = seen.screen is Screen.ATTACK_SEARCH
+            most = CLOUDS_S if searching else CLOUDS_S + BLIND_S
+            if now - clouds >= BLIND_S or now - start >= most:
                 raise _Stop("no battle was recognised after the search")
             self._sleep(self._cfg.poll_interval_s)
             frame, seen = self._look_on(frame)

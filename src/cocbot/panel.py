@@ -412,9 +412,11 @@ class NightSwitch:
 
 
 def resume(panel: Panel, runs: Runs, directory: Path) -> None:
-    """After an update: the kind of run that was stopped for it goes on by itself."""
+    """After an update: the kind of run that was stopped for it goes on by itself, but never
+    over a ranked battle that may still go on."""
     earlier = take_resume(directory, time.time())
-    if earlier is None or runs.look().status is not RunStatus.STOPPED:
+    view = runs.look()
+    if earlier is None or view.status is not RunStatus.STOPPED or view.cut_off:
         return
     try:
         runs.start_again(earlier)

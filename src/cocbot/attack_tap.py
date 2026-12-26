@@ -20,6 +20,8 @@ frame, classified; for a card or a point of the map the last look counts while i
 The speed button of a running battle (``battle_speed``) is found by the tapper itself, in
 both frames, and tapped at its centre only when both show the same look at one place.
 
+The one swipe is ``attack_drag.Drags.unstick``, only in a battle that counts.
+
 After the first tap on the map the free "end battle" button is locked unless the troop
 bar is read, twice, exactly as it was before: untouched.
 """
@@ -28,6 +30,7 @@ import logging
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
+from cocbot.attack_drag import Drags
 from cocbot.attack_layout import (
     BUDGETS,
     ZOOM_NOTCHES,
@@ -40,7 +43,7 @@ from cocbot.attack_layout import (
     check_try_again,
     zoom_point,
 )
-from cocbot.attack_look import OVERLAYS, BarReader, Looks, Sight
+from cocbot.attack_look import OVERLAYS, BarReader, Sight
 from cocbot.battle_layout import (
     MAP_SCREENS,
     check_button,
@@ -108,7 +111,7 @@ def untouched(bar: TroopBar | None, reference: TroopBar | None) -> bool:
     )
 
 
-class AttackTapper(Looks):
+class AttackTapper(Drags):
     """One instance per run; ``taps`` is everything it sent, in order."""
 
     def __init__(
