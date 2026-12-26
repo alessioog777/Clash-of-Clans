@@ -56,6 +56,12 @@ _ROWS: _Rows = {
     "elixir": (Region(470, 375, 162, 40), Region(652, 388, 12, 12), (255, 44, 228)),
     "dark_elixir": (Region(470, 424, 162, 40), Region(652, 438, 12, 12), (62, 41, 58)),
 }
+# Without dark elixir (a defeat, live 26.12.) two rows are left, further down.
+_TWO_ROWS: _Rows = {
+    name: (Region(at.x, at.y + down, at.w, at.h), Region(on.x, on.y + down, on.w, on.h), color)
+    for name, down in (("gold", 24), ("elixir", 29))
+    for at, on, color in (_ROWS[name],)
+}
 # After a ranked battle (live 26.12.) a fourth row shows the trophies: the rows are closer and
 # their digits a little smaller.
 _RANKED_ROWS: _Rows = {
@@ -262,7 +268,11 @@ def read_battle_result(frame: Frame, templates: ResultTemplates) -> BattleResult
         raise VisionError("frame must be a uint8 BGR image of shape (height, width, 3)")
     if frame.shape[:2] != (FRAME_SIZE.height, FRAME_SIZE.width):
         return BattleResult()
-    looks = ((_ROWS, _LOOT_SCALE), (_RANKED_ROWS, _RANKED_SCALE))
+    looks = (
+        (_ROWS, _LOOT_SCALE),
+        (_RANKED_ROWS, _RANKED_SCALE),
+        (_TWO_ROWS, _LOOT_SCALE),
+    )
     lit = [look for look in looks if _is_color(frame, *look[0]["gold"][1:], _ICON_TOLERANCE)]
     if not lit:
         return BattleResult()
@@ -275,6 +285,8 @@ def read_battle_result(frame: Frame, templates: ResultTemplates) -> BattleResult
             loot[name] = read_number(
                 _scaled(strip, scale), templates.digits, tint=_digit_tint(strip)
             )
+    if rows is _TWO_ROWS and loot["elixir"] is not None:
+        loot["dark_elixir"] = 0  # the row is missing when there was none to get
     return BattleResult(
         stars=_read_stars(frame, templates), percent=_read_percent(frame, templates), **loot
     )
