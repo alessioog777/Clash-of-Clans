@@ -6,11 +6,11 @@ import pytest
 import test_night_run
 from frames import rig_classifier
 from supervisor_rig import Rig as SupervisorRig
-from test_app_state import card, made, order, shown
+from test_app_state import made, order
 from test_control import Screens
 from test_farm import SETTLE_S, Attacks, Harness, farm_cfg
 from test_night_run import CFG, FakeFlow
-from test_panel import FOREIGN, STARTING, STOPPED, World, going
+from test_panel import STOPPED, World, going
 
 from cocbot import cli, night_run, run_cli
 from cocbot.attack import AttackResult, AttackStatus
@@ -32,7 +32,7 @@ from cocbot.night_pace import ONCE_TRIES as NIGHT_TRIES
 from cocbot.night_result import NightResult
 from cocbot.night_result import NightStatus as S
 from cocbot.night_state import NightLog
-from cocbot.panel_keys import RANKED_KEY, Ask, Do, press
+from cocbot.panel_keys import Ask, Do, press
 from cocbot.panel_run import Mode, RunStatus
 from cocbot.state import Resources, Screen
 from cocbot.supervisor import HandlerRegistry
@@ -318,7 +318,7 @@ def test_the_run_knows_every_switch_of_the_panel(mode):
     args = arguments(*mode.flags(army=True))
     night_run.check_play(args)
     assert Mode.of(mode.flags(army=True)) is mode
-    assert args.once is (mode in (Mode.SINGLE, Mode.NIGHT_SINGLE))
+    assert args.once is (mode in (Mode.SINGLE, Mode.NIGHT_SINGLE, Mode.RANKED_ONE))
 
 
 @pytest.mark.parametrize(
@@ -393,13 +393,6 @@ def test_nothing_is_started_beside_the_clan_war(key):
     assert press(key, Ask.NONE, leaving).do is Do.SWITCH, "after it has ended"
 
 
-def test_ranked_only_says_that_it_comes_later():
-    for view in (STOPPED, STARTING, FOREIGN, going()):
-        found = press(RANKED_KEY, Ask.NONE, view)
-        assert found.do is Do.NOTHING and "später" in found.message
-    assert RANKED_KEY not in {mode.key for mode in Mode}
-
-
 @pytest.mark.parametrize("mode", [mode for mode in Mode if mode is not Mode.WAR])
 def test_a_run_is_shown_as_what_it_is(tmp_path, mode):
     world, flags = World(tmp_path), mode.flags(army=True)
@@ -407,7 +400,7 @@ def test_a_run_is_shown_as_what_it_is(tmp_path, mode):
     view = world.runs.look()
     assert (view.status, view.mode) == (RunStatus.RUNNING, mode)
     earlier = world.runs.earlier()
-    if "--once" in flags:
+    if {"--once", "--ranked"} & set(flags):
         assert earlier is None, "started again it would attack twice"
     else:
         assert (earlier.flags, earlier.title) == (flags, mode.title)
@@ -424,16 +417,11 @@ def test_the_end_of_a_single_attack_is_said(tmp_path, end, words):
     assert words in world.runs.look().ended
 
 
-def test_the_window_starts_the_new_modes_but_never_ranked(tmp_path):
+def test_the_window_starts_the_new_modes(tmp_path):
     for mode, flags in (("both", Mode.BOTH.flags(army=False)), ("single", ("--attack", "--once"))):
         rig = made(tmp_path / mode)
         order(rig, do="mode", mode=mode)
         assert rig.started[0][0] == "run" and set(flags) <= set(rig.started[0])
-    rig = made(tmp_path / "ranked")
-    assert card(shown(rig), "ranked")["locked"]
-    with pytest.raises(ValueError):
-        order(rig, do="mode", mode="ranked")
-    assert not rig.started
 
 
 def test_a_stop_reaches_a_single_attack_before_it_begins(tmp_path):

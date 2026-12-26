@@ -20,6 +20,8 @@ class Ask(Enum):
     LEAVE_WAR = "leave_war"
     # The bot does not react: end its process?
     HARD_STOP = "hard_stop"
+    # Real ranked battles: all that are left, or one?
+    RANKED = "ranked"
 
 
 class Do(Enum):
@@ -57,9 +59,8 @@ _FOREIGN = (
     "Ein anderer cocbot-Befehl oder ein Bot ohne Steuerung benutzt das Spiel. "
     "Bitte zuerst dort mit Strg+C stoppen."
 )
-# There is no routine and no picture of the ranked battles yet: the key only says so.
-RANKED_KEY = "8"
-_RANKED = "Gewertete Kämpfe kann der Bot noch nicht, das kommt später."
+# The answers to ``Ask.RANKED``.
+RANKED_ANSWERS = {"a": Mode.RANKED, "e": Mode.RANKED_ONE}
 _IN_WAR = "Der Clankrieg ist noch offen: bitte zuerst dort aufhören."
 _NIGHT_OFF = "Nachtwelt ist in der config ausgeschaltet ([night] enabled = false)."
 
@@ -80,6 +81,10 @@ def press(key: str, ask: Ask, view: RunView, *, night: bool = True, earlier: boo
         if key in ("n", ESC, CTRL_C) or not view.overdue:
             return Order(message="Gut, ich warte weiter.")
         return Order(ask=ask)
+    if ask is Ask.RANKED:
+        if key in RANKED_ANSWERS:
+            return _mode(RANKED_ANSWERS[key], view)
+        return Order() if key in ("n", ESC, CTRL_C) else Order(ask=ask)
     if key in ("q", CTRL_C):
         if view.status in (RunStatus.STOPPED, RunStatus.FOREIGN):
             return Order(Do.LEAVE)
@@ -98,9 +103,10 @@ def press(key: str, ask: Ask, view: RunView, *, night: bool = True, earlier: boo
                 return Order(message=_NIGHT_OFF)
             if mode is Mode.WAR:
                 return _war(view)
-            return _mode(mode, view)
-    if key == RANKED_KEY:
-        return Order(message=_RANKED)
+            order = _mode(mode, view)
+            if mode.ranked and order.do in (Do.START, Do.SWITCH):
+                return Order(ask=Ask.RANKED)  # they count for the league: never by one key
+            return order
     if key == "p":
         return _pause(view)
     if key == "s":
@@ -144,7 +150,9 @@ def _mode(mode: Mode, view: RunView) -> Order:
         return Order(message="Der Bot startet gerade: bitte kurz warten.")
     if view.mode is Mode.WAR and view.waiting is not ControlAction.STOP:
         return Order(message=_IN_WAR)  # never beside it; one that is ending is waited for
-    if view.mode is not mode or view.old_night or view.waiting is ControlAction.STOP:
+    # One ranked run is not changed into the other: the attacks of both would add up.
+    same = view.mode is mode or (mode.ranked and view.mode is not None and view.mode.ranked)
+    if not same or view.old_night or view.waiting is ControlAction.STOP:
         return Order(
             Do.SWITCH, mode, message=f"Der Bot macht noch fertig, dann startet {mode.title}."
         )

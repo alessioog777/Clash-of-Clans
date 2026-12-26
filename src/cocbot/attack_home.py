@@ -15,7 +15,9 @@ One loop that looks and, per screen, does the one thing that leads home:
 * the home village, lit, for ``HOME_SETTLE_S`` without another screen in between: done
   (the chest scene opens by itself a few seconds after the village first shows).
 
-Every wait is bounded; what was last seen is returned when a bound is hit.
+Every wait is bounded; what was last seen is returned when a bound is hit. In a battle that
+counts (``patient``) ``fight_on`` may end the way home: the battle is on screen, and there still
+is something to put down.
 """
 
 import logging
@@ -44,6 +46,9 @@ HOME_SETTLE_S = 6.0
 # A screen the routine only waits on is reported this often, in seconds.
 WAIT_LOG_S = 15.0
 BATTLE_SCREENS = MAP_SCREENS | {Screen.REWARD_POPUP}
+# So long the clouds before a battle that counts may last; a search is never called off.
+CLOUDS_S = 1800.0
+_MAYBE_BATTLE = frozenset({Screen.UNKNOWN, Screen.ATTACK_SEARCH, Screen.BATTLE_RESULT})
 _BUTTONS = {
     Screen.NOTIFICATION_POPUP: "notification_close",
     Screen.STAR_BONUS: "star_bonus_claim",
@@ -64,9 +69,21 @@ class WayHome:
         act: bool = True,
         speed: SpeedUp | None = None,
         reward: RewardChoice | None = None,
+        patient: bool = False,
+        on_look: Callable[[Sight], None] | None = None,
     ) -> None:
         self._tapper = tapper
+        self._patient = patient
+        # Asked at every look of a battle that counts whether its plan (still) has to be played.
+        self.fight_on: Callable[[Sight], bool] | None = None
+        # When the clouds before a battle that counts began, if somebody has waited in them.
+        self.clouds_from: float | None = None
+        # ``go`` ended because of it.
+        self.battle_waits = False
         self._reward = reward
+        # A battle that counts: also what is not known gets the time of a battle.
+        self._battles = BATTLE_SCREENS | (_MAYBE_BATTLE if patient else frozenset())
+        self._on_look = on_look
         self._speed = speed
         self._templates = templates
         self._timing = timing
@@ -81,21 +98,27 @@ class WayHome:
     def go(self) -> tuple[bool, Screen | None]:
         """Returns (the home village was reached, the last screen seen if it was not)."""
         timing = self._timing
+        self.battle_waits = False
         start = self._clock()
+        began = start if self.clouds_from is None else self.clouds_from
         deadline = start + timing.home_timeout_s
-        hard = start + timing.battle_timeout_s + 4 * timing.home_timeout_s
         last: Screen | None = None
         village_since: float | None = None
         reported = start
         while True:
             try:
                 sight = self._tapper.look()
+                if self._on_look is not None:
+                    self._on_look(sight)
                 now = sight.at
                 if sight.screen is not last:
                     # Another screen is progress: the next wait starts anew.
                     deadline = max(deadline, now + timing.home_timeout_s)
                     reported = now
                 last = sight.screen
+                if self.fight_on is not None and self.fight_on(sight):
+                    self.battle_waits = True
+                    return False, last
                 if sight.screen is Screen.VILLAGE and sight.dimmed is not True:
                     village_since = now if village_since is None else village_since
                     if now - village_since >= HOME_SETTLE_S:
@@ -113,11 +136,15 @@ class WayHome:
             except BotError as exc:
                 log.warning(format_event("attack_home_error", error=" ".join(str(exc).split())))
             now = self._clock()
-            if last in BATTLE_SCREENS:
+            searching = last is Screen.ATTACK_SEARCH and not self._tapper.committed
+            if self._patient and searching and now - began < CLOUDS_S:
+                start = now  # the battle has not begun yet
+            if last in self._battles:
                 # A battle ends by itself: it gets its full time, but not more.
                 deadline = max(
                     deadline, min(now + timing.home_timeout_s, start + timing.battle_timeout_s)
                 )
+            hard = start + timing.battle_timeout_s + 4 * timing.home_timeout_s
             if now >= min(deadline, hard):
                 return False, last
             if last is not Screen.VILLAGE and now - reported >= WAIT_LOG_S:

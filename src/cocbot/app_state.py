@@ -10,12 +10,14 @@ from datetime import datetime, timedelta
 from cocbot.app_english import MODE_NAMES, english, mode_title
 from cocbot.app_events import RESOURCES, number
 from cocbot.app_history import AppStatus
+from cocbot.app_ranked import QUESTION, TRIAL_QUESTION, TRIAL_TEXT, progress, question, result
+from cocbot.app_ranked import TEXT as RANKED_TEXT
 from cocbot.app_stats import stats
 from cocbot.app_text import Problem, clock, duration, problem
 from cocbot.control_files import ControlAction
 from cocbot.panel import Panel
 from cocbot.panel_clan import Stage
-from cocbot.panel_keys import RANKED_KEY, Ask, Do, press
+from cocbot.panel_keys import Ask, Do, Order, press
 from cocbot.panel_run import Mode, RunStatus, RunView
 from cocbot.panel_status import Status, Totals
 from cocbot.panel_war import OLD_S
@@ -40,20 +42,10 @@ MODES: Mapping[str, tuple[Mode, str]] = {
     "single": (Mode.SINGLE, "One attack from your home village, then the bot stops."),
     "night_single": (Mode.NIGHT_SINGLE, "One battle at the Builder Base, then the bot stops."),
     "war": (Mode.WAR, "Shows every enemy and you pick the target. No attack yet."),
+    # One card for both ways: its question asks which.
+    "ranked": (Mode.RANKED, RANKED_TEXT),
 }
-# No mode: there is nothing to start. The card only says that it is on the list.
-RANKED: Mapping[str, object] = {
-    "mode": "ranked",
-    "key": RANKED_KEY,
-    "title": "Ranked (coming later)",
-    "text": "",
-    "active": False,
-    "next": False,
-    "locked": "The bot cannot play ranked battles yet.",
-    "own": True,
-    "ask": False,
-}
-_NAMES = {mode: name for name, (mode, _text) in MODES.items()}
+_NAMES = {mode: name for name, (mode, _text) in MODES.items()} | {Mode.RANKED_ONE: "ranked"}
 _PHASES = {
     ListPhase.PREPARATION: "Preparation day",
     ListPhase.BATTLE: "Battle day",
@@ -84,17 +76,22 @@ _RESULTS = {
 def _headline(view: RunView, status: Status, now: datetime) -> tuple[str, str]:
     """What the bot does right now, and since when."""
     if view.status is RunStatus.STOPPED:
-        return "What should the bot do?", "Pick a card and it gets going."
+        title, sub = "What should the bot do?", ""
+        if view.ranked is not None:
+            title, sub = result(view.ranked, now)
+        return title, sub or "Pick a card and it gets going."
     if view.status is RunStatus.FOREIGN:
         return "Another bot is playing", ""
     if view.status is RunStatus.STARTING:
         return ("The bot is starting" if view.mode else "One moment"), ""
+    ranked = "" if view.ranked is None else progress(view.ranked)
     if view.status is RunStatus.PAUSED:
-        return "Taking a break", "The bot waits until you let it carry on."
+        return "Taking a break", f"The bot waits until you let it carry on. {ranked}".strip()
     old = status.last_at is None or status.last_at.timestamp() < (view.since or 0.0) - 1
     if old or status.activity is None or status.activity_since is None:
-        return "Getting ready", ""
-    return status.activity, f"For {duration((now - status.activity_since).total_seconds())}"
+        return "Getting ready", ranked
+    since = f"For {duration((now - status.activity_since).total_seconds())}"
+    return status.activity, f"{since}. {ranked}" if ranked else since
 
 
 def _for_update(panel: Panel) -> bool:
@@ -183,16 +180,18 @@ def _cards(panel: Panel, now: datetime) -> list[dict[str, object]]:
     cards: list[dict[str, object]] = []
     for name, (mode, text) in MODES.items():
         order = press(mode.key, Ask.NONE, view, night=night)
-        active = view.mode is mode and view.status is not RunStatus.STOPPED
+        active = _card(view.mode) == name and view.status is not RunStatus.STOPPED
         locked = ""
         # Why this card alone cannot be used. Otherwise all of them are locked together.
         own = (mode is Mode.WAR and panel.desk is None) or (mode.night and not night)
         if mode is Mode.WAR and panel.desk is None:
             locked = "Clan War is not part of a trial run."
-        elif order.do is Do.NOTHING and not active:
+        elif order == Order(message=order.message) and not active:
             locked = english(order.message)
         if mode is Mode.WAR and watched is not None:
             text = status_text(watched, now.timestamp())  # there is no target to pick
+        if mode.ranked and panel.dry_run:
+            text = TRIAL_TEXT
         cards.append(
             {
                 "mode": name,
@@ -200,23 +199,44 @@ def _cards(panel: Panel, now: datetime) -> list[dict[str, object]]:
                 "title": MODE_NAMES[mode],
                 "text": text,
                 "active": active,
-                "next": panel.next_mode is mode,
+                "next": _card(panel.next_mode) == name,
                 "locked": locked,
                 "own": own and bool(locked),
                 # A bot that runs has to stop for it: the page asks first.
                 "ask": view.status is not RunStatus.STOPPED
                 and (order.do is Do.SWITCH or (order.do is Do.WAR and watched is None)),
+                # What the page asks before every start, whatever goes on.
+                "question": _ranked_question(panel) if order.ask is Ask.RANKED else None,
             }
         )
-    return [*cards, dict(RANKED)]
+    return cards
+
+
+def _card(mode: Mode | None) -> str:
+    return "" if mode is None else _NAMES[mode]
+
+
+def _ranked_question(panel: Panel) -> dict[str, str]:
+    view, following, trial = panel.view, panel.next_mode, panel.dry_run
+    # A farm would go on for ever. The others end by themselves or are being left already.
+    forever = view.mode is not None and view.mode is not Mode.WAR and lost_single(view) is None
+    name = MODE_NAMES[view.mode] if forever and view.mode is not None else ""
+    ranked = view.mode if following is None else following
+    drops = "" if ranked is None or ranked.ranked else _drops(panel)
+    return {
+        "title": TRIAL_QUESTION if trial else QUESTION,
+        "text": question(view.status is not RunStatus.STOPPED, name, drops, trial=trial),
+    }
 
 
 def _drops(panel: Panel) -> str:
-    """What a stop for Clan War takes away for good: nothing starts it again afterwards."""
+    """What a stop takes away for good: nothing starts it again afterwards."""
     view = panel.view
     if panel.next_mode is not None:
         return f"{MODE_NAMES[panel.next_mode]} does not start then."
-    if (single := lost_single(view)) is not None:
+    if (single := lost_single(view)) is not None and single.ranked:
+        return "Ranked attacks that have not begun by then are not made."
+    if single is not None:
         return f"If the {MODE_NAMES[single]} has not started yet, it does not happen."
     return ""
 
@@ -350,7 +370,7 @@ def snapshot(panel: Panel, now: datetime) -> dict[str, object]:
     """Everything the page shows. Only plain JSON values."""
     view, status = panel.view, panel.status
     assert isinstance(status, AppStatus)
-    trouble = problem(view, status.activity)
+    trouble = problem(view, status.activity, now)
     title, sub = _headline(view, status, now)
     pending = _pending(panel)
     gems = status.resources.get("gems")

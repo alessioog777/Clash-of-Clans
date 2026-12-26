@@ -164,7 +164,7 @@ def test_the_window_says_what_it_waits_for():
     event = LogEvent(datetime(2026, 12, 25), "WARNING", "restart_postponed", {})
     waits = app_events.activity(event)
     view = RunView(RunStatus.RUNNING)
-    assert problem(view, waits).title == "The bot cannot change your screen right now"
+    assert problem(view, waits, event.at).title == "The bot cannot change your screen right now"
     assert app_events.news(event).kind == "warn"
     assert panel_text._ACTIVITIES["restart_postponed"] == panel_text.SCREEN_BUSY
 

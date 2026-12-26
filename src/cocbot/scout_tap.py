@@ -13,7 +13,7 @@ troops (but not spells).
 """
 
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
 from itertools import pairwise
 
@@ -52,6 +52,38 @@ class TapRecord:
     point: Point
     screen: Screen
     at: float
+
+
+def unsafe_to_drag(
+    device: Device,
+    classifier: ScreenClassifier,
+    read_bar: Callable[[Frame], TroopBar | None],
+    screens: Collection[Screen] = _COUNTDOWN,
+    cards: Collection[CardState] = (CardState.READY,),
+) -> str:
+    """Why the map must not be dragged now, "" when it may be: one of ``screens`` is shown,
+    and every card is in one of the forms ``cards``."""
+    first = device.screenshot()
+    if classifier.classify(first).screen not in screens:
+        return "not_the_countdown" if screens is _COUNTDOWN else "other_screen"
+    second = device.screenshot()
+    bar = confirm_bar(read_bar(first), read_bar(second))
+    if bar is None or not bar.slots:
+        return "bar_unclear"
+    if any(slot.state not in cards for slot in bar.slots):
+        return "card_not_ready"
+    places = [slot.rect.x for slot in bar.slots]
+    if any(right - left > _MAX_STEP for left, right in pairwise(places)):
+        return "card_missing"
+    # Reading the bar takes over 100 ms: the countdown may be over by now.
+    third = device.screenshot()
+    if not classifier.shows(third, screens):
+        return "not_the_countdown" if screens is _COUNTDOWN else "other_screen"
+    # Also proves the first and the last card, whose absence leaves no gap.
+    top = bar.slots[0].rect.y
+    if any(shows_white_line(frame, top) for frame in (first, second, third)):
+        return "white_line"
+    return ""
 
 
 class ButtonTapper:
@@ -126,7 +158,7 @@ class ButtonTapper:
         drag = UNSTICK_DRAGS.get(self._layout.size)
         if drag is None or self._read_bar is None:
             return False
-        why = self._unsafe_to_drag(self._read_bar)
+        why = unsafe_to_drag(self._device, self._classifier, self._read_bar)
         if why:
             log.info(format_event("scout_unstick_withheld", why=why))
             return False
@@ -134,27 +166,3 @@ class ButtonTapper:
         self._device.swipe(start, end, UNSTICK_MS)
         log.info(format_event("scout_unstick", x=start.x, y=start.y, to_x=end.x, to_y=end.y))
         return True
-
-    def _unsafe_to_drag(self, read_bar: Callable[[Frame], TroopBar | None]) -> str:
-        """Why the map must not be dragged now, "" when it may be."""
-        first = self._device.screenshot()
-        if self._classifier.classify(first).screen is not Screen.SCOUT:
-            return "not_the_countdown"
-        second = self._device.screenshot()
-        bar = confirm_bar(read_bar(first), read_bar(second))
-        if bar is None or not bar.slots:
-            return "bar_unclear"
-        if any(slot.state is not CardState.READY for slot in bar.slots):
-            return "card_not_ready"
-        places = [slot.rect.x for slot in bar.slots]
-        if any(right - left > _MAX_STEP for left, right in pairwise(places)):
-            return "card_missing"
-        # Reading the bar takes over 100 ms: the countdown may be over by now.
-        third = self._device.screenshot()
-        if not self._classifier.shows(third, _COUNTDOWN):
-            return "not_the_countdown"
-        # Also proves the first and the last card, whose absence leaves no gap.
-        top = bar.slots[0].rect.y
-        if any(shows_white_line(frame, top) for frame in (first, second, third)):
-            return "white_line"
-        return ""

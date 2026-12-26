@@ -186,6 +186,18 @@ def test_an_older_failure_does_not_delay_the_look_after_a_hero_upgrade(tmp_path)
     assert army.stopped is None and army.failures == 1
 
 
+def test_what_failed_is_said_until_a_call_does_its_work(tmp_path):
+    bad = ArmyResult(ArmyStatus.ABORTED, reason="popup")
+    army, _ = routine(tmp_path, [bad, ArmyResult(ArmyStatus.SELECTED, recipe=FIRE, home=True)])
+    assert army.failed == ""
+    army.handle(tick(10.0))
+    assert army.failed == "popup"
+    army.handle(tick(10.0 + 7 * 3600))
+    assert army.failed == ""
+    army.started.append(0.0)  # a call that raised has no result
+    assert army.failed == "it was cut off"
+
+
 def test_danger_stops_the_routine(tmp_path):
     bad = ArmyResult(ArmyStatus.ABORTED, reason="after Use ...", danger=True)
     army, calls = routine(tmp_path, [bad])

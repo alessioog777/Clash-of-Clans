@@ -9,6 +9,11 @@ itself, the result screen, what the game shows after it, the home village.
 Every input after the scout routine goes through one ``AttackTapper``. However a run ends
 (Ctrl+C and unexpected exceptions included) the way home is gone first. One call is at
 most one attack.
+
+``cocbot run --ranked`` gives a ``search`` of its own and ``counted``: that battle is one of a
+tournament. It is never ended or surrendered, also not while nothing is deployed, and its speed
+is left alone. While it lasts its plan goes on after whatever stopped it, and a battle the search
+did not recognise is fought as soon as it shows (``_FightOn``). The farm does none of it.
 """
 
 import logging
@@ -16,13 +21,14 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
+from typing import Protocol
 
 from cocbot.attack_battle import Aim, BarDump, Battle, PlanStopped, TooFewTroops, ZoomDump
 from cocbot.attack_edge import EdgeFinder
 from cocbot.attack_home import WayHome
 from cocbot.attack_layout import AttackLayout
 from cocbot.attack_report import Report, format_report
-from cocbot.attack_tap import AttackTapper, BarReader, TapRecord
+from cocbot.attack_tap import AttackTapper, BarReader, Sight, TapRecord
 from cocbot.battle_result import BattleResult
 from cocbot.battle_speed import SpeedDump, SpeedUp
 from cocbot.config import ScoutConfig
@@ -43,6 +49,16 @@ log = logging.getLogger("cocbot.attack")
 # "Surrender") and the result screen with the way home. Without them every frame after the
 # first deploy is unknown: the attack would stop after one unit and lose the battle.
 ATTACK_NEEDS = (Screen.BATTLE_ACTIVE, Screen.BATTLE_RESULT)
+
+
+# So many looks in a row must show a lit battle before the plan of a counted one goes on.
+FIGHT_ON_LOOKS = 2
+
+
+class Search(Protocol):
+    """What finds the enemy village: ``scout.Scout``, or ``ranked_search.RankedSearch``."""
+
+    def run(self, max_next: int | None, decide: Decision) -> ScoutResult: ...
 
 
 def require_attack_screens(classifier: ScreenClassifier) -> None:
@@ -85,6 +101,28 @@ class AttackResult:
     taps: list[TapRecord] = field(default_factory=list)
 
 
+class _FightOn:
+    """For ``WayHome.fight_on``: a counted battle is on screen, and its plan is not done or the
+    game has added a troop since. For ``most_s`` from the first time on: a picture that stands
+    still is no battle for ever."""
+
+    def __init__(self, battle: Battle, most_s: float) -> None:
+        self._battle = battle
+        self._most_s = most_s
+        self._until: float | None = None
+        self._looks = 0
+
+    def __call__(self, sight: Sight) -> bool:
+        waits = sight.clear and (not self._battle.done or self._battle.can_lay(sight.bar))
+        self._looks = self._looks + 1 if waits else 0
+        if self._looks < FIGHT_ON_LOOKS:
+            return False
+        self._looks = 0
+        if self._until is None:
+            self._until = sight.at + self._most_s
+        return sight.at < self._until
+
+
 class Attack:
     """One instance attacks on one device; ``run`` may be called again."""
 
@@ -108,6 +146,9 @@ class Attack:
         edge_finder: EdgeFinder | None = None,
         step_out: str = "off",
         turns: PlanTurns | None = None,
+        search: Search | None = None,
+        counted: bool = False,
+        on_look: Callable[[Sight], None] | None = None,
     ) -> None:
         if type(min_troops) is not int or min_troops < 0:
             raise ValueError("min_troops must be a non-negative integer")
@@ -126,7 +167,10 @@ class Attack:
         self._sleep = sleep
         self._clock = clock
         self._read_bar = read_bar or (lambda frame: read_troop_bar(frame, layout.bar))
-        self._scout = Scout(
+        self._counted = counted
+        self._on_look = on_look
+        # A ``begun`` search has started a battle, however it ended: that is waited out.
+        self._scout: Search = search or Scout(
             scout_cfg,
             scout_layout,
             classifier,
@@ -148,6 +192,7 @@ class Attack:
             self._read_bar,
             self._clock,
             timing.tap_min_interval_s,
+            counted=self._counted,
         )
         rules = self._layout.reward
         reward = None if rules is None else RewardChoice(tapper, rules)
@@ -158,12 +203,23 @@ class Attack:
             self._sleep,
             self._clock,
             act=sends_input(self._device),
-            speed=SpeedUp(tapper, self._layout.battle.speed, self._speed_dump),
+            speed=None
+            if self._counted
+            else SpeedUp(tapper, self._layout.battle.speed, self._speed_dump),
             reward=reward,
+            patient=self._counted,
+            on_look=self._on_look,
         )
         result = AttackResult(taps=tapper.taps)
         log.info(format_event("attack_start"))
-        scouted = self._scout.run(max_next, decide)
+        try:
+            scouted = self._scout.run(max_next, decide)
+        except SessionLocked:
+            raise
+        except BaseException as exc:
+            if self._begun:
+                self._interrupted(exc, result, tapper, home)
+            raise
         result.scout = scouted
         if scouted.status is not ScoutStatus.ACCEPTED:
             result.status = {
@@ -175,39 +231,22 @@ class Attack:
                 scouted.home,
                 scouted.left_on,
             )
-            return self._end(result, tapper, home)
-        battle = Battle(
-            tapper,
-            self._layout,
-            self._sleep,
-            self._clock,
-            self._min_troops,
-            self._zoom_dump,
-            self._bar_dump,
-            on_sight=None if reward is None or not sends_input(self._device) else reward.see,
-            aim=self._aim,
-            edge_finder=self._edge_finder,
-            step_out=self._step_out,
-            turns=self._turns,
-        )
+            if not self._begun:
+                return self._end(result, tapper, home)
         too_few = False
-        result.report = battle.report
+        battle = self._battle(tapper, reward)
+        # A search that waited in the clouds: that time is not given a second time.
+        home.clouds_from = getattr(self._scout, "begun_at", None)
         try:
-            try:
-                battle.fight()
-            except PlanStopped as stop:
-                result.reason = str(stop)
-                too_few = isinstance(stop, TooFewTroops)
-            except SessionLocked:
-                raise
-            except BotError as exc:
-                # A device or vision error, or an input the tapper refused for good.
-                result.reason = " ".join(str(exc).split())
-            if not result.reason and not battle.report.deployed:
-                result.reason = "nothing was deployed: no step of the plan put a unit down"
-            if result.reason:
-                log.warning(format_event("attack_plan_stopped") + f" - {result.reason}")
+            if scouted.status is ScoutStatus.ACCEPTED:
+                too_few = self._fight(battle, result)
+            if self._counted:
+                home.fight_on = _FightOn(battle, timing.battle_timeout_s)
             result.home, result.left_on = home.go()
+            while home.battle_waits:
+                tapper.begin_anew()
+                self._fight(battle, result)
+                result.home, result.left_on = home.go()
         except SessionLocked:
             # Not even the way home can be sent while the session is locked: the
             # supervisor waits for the unlock and then looks at the screen afresh.
@@ -218,6 +257,8 @@ class Attack:
             # a battle for that.
             self._interrupted(exc, result, tapper, home)
             raise
+        if self._counted and not result.reason and battle.left:
+            result.reason = f"still in the troop bar at the end: {battle.left}"
         if result.home and tapper.committed and not result.reason:
             result.status = AttackStatus.DONE
         elif result.home and too_few and not tapper.committed:
@@ -228,6 +269,49 @@ class Attack:
                 f"the home village was not reached (last screen: {screen})"
             )
         return self._end(result, tapper, home)
+
+    @property
+    def _begun(self) -> bool:
+        return getattr(self._scout, "begun", False)
+
+    def _battle(self, tapper: AttackTapper, reward: RewardChoice | None) -> Battle:
+        see = None if reward is None or not sends_input(self._device) else reward.see
+        return Battle(
+            tapper,
+            self._layout,
+            self._sleep,
+            self._clock,
+            self._min_troops,
+            self._zoom_dump,
+            self._bar_dump,
+            on_sight=see,
+            aim=self._aim,
+            edge_finder=self._edge_finder,
+            step_out=self._step_out,
+            turns=self._turns,
+            counted=self._counted,
+        )
+
+    @staticmethod
+    def _fight(battle: Battle, result: AttackResult) -> bool:
+        """The plan; ``result.reason`` says why it ended early. True: too few troops for it."""
+        result.report, result.reason = battle.report, ""
+        too_few = False
+        try:
+            battle.fight()
+        except PlanStopped as stop:
+            result.reason = str(stop)
+            too_few = isinstance(stop, TooFewTroops)
+        except SessionLocked:
+            raise
+        except BotError as exc:
+            # A device or vision error, or an input the tapper refused for good.
+            result.reason = " ".join(str(exc).split())
+        if not result.reason and not battle.report.deployed:
+            result.reason = "nothing was deployed: no step of the plan put a unit down"
+        if result.reason:
+            log.warning(format_event("attack_plan_stopped") + f" - {result.reason}")
+        return too_few
 
     @staticmethod
     def _end(result: AttackResult, tapper: AttackTapper, home: WayHome) -> AttackResult:
@@ -259,6 +343,7 @@ class Attack:
             + " - going home first; Ctrl+C again stops at once"
         )
         result.reason = f"interrupted ({type(exc).__name__})"
+        home.fight_on = None
         try:
             result.home, result.left_on = home.go()
         except Exception:

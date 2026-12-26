@@ -20,6 +20,8 @@ frame, classified; for a card or a point of the map the last look counts while i
 The speed button of a running battle (``battle_speed``) is found by the tapper itself, in
 both frames, and tapped at its centre only when both show the same look at one place.
 
+The one swipe is ``attack_drag.Drags.unstick``, only in a battle that counts.
+
 After the first tap on the map the free "end battle" button is locked unless the troop
 bar is read, twice, exactly as it was before: untouched.
 """
@@ -28,6 +30,7 @@ import logging
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
+from cocbot.attack_drag import Drags
 from cocbot.attack_layout import (
     BUDGETS,
     ZOOM_NOTCHES,
@@ -40,7 +43,7 @@ from cocbot.attack_layout import (
     check_try_again,
     zoom_point,
 )
-from cocbot.attack_look import OVERLAYS, BarReader, Looks, Sight
+from cocbot.attack_look import OVERLAYS, BarReader, Sight
 from cocbot.battle_layout import (
     MAP_SCREENS,
     check_button,
@@ -108,7 +111,7 @@ def untouched(bar: TroopBar | None, reference: TroopBar | None) -> bool:
     )
 
 
-class AttackTapper(Looks):
+class AttackTapper(Drags):
     """One instance per run; ``taps`` is everything it sent, in order."""
 
     def __init__(
@@ -119,9 +122,13 @@ class AttackTapper(Looks):
         read_bar: BarReader,
         clock: Callable[[], float],
         tap_min_interval_s: float,
+        *,
+        counted: bool = False,
     ) -> None:
         super().__init__(device, classifier, read_bar, clock)
         self._layout = layout
+        # A battle of a tournament: leaving it is never free.
+        self._counted = counted
         self._limiter = TapLimiter(tap_min_interval_s)
         self._buttons = TapLimiter(BUTTON_INTERVAL_S)
         self._used: dict[str, int] = {}
@@ -133,7 +140,7 @@ class AttackTapper(Looks):
         self.moved: Mapping[tuple[str, int], Point] = {}
         # True from the first tap on the map on: a troop may be out.
         self.committed = False
-        self._map_tap_at = 0.0
+        self.map_tap_at = 0.0
         self._speed = TapLimiter(layout.battle.speed.min_interval_s)
         # Where the speed button was last found by its picture.
         self._speed_rect: Region | None = None
@@ -157,7 +164,7 @@ class AttackTapper(Looks):
         self._used[kind] = self._used.get(kind, 0) + 1
         self.forget()
         if kind in ("deploy", "spell"):
-            self.committed, self._map_tap_at = True, now
+            self.committed, self.map_tap_at = True, now
         if kind == "zoom":
             self._device.wheel(point, int(target))
         else:
@@ -220,7 +227,9 @@ class AttackTapper(Looks):
         return self._send(kind, target, point, sight, self._buttons)
 
     def end_battle(self) -> Outcome:
-        """Tap "end battle" while that is free: nothing deployed."""
+        """Tap "end battle" while that is free: nothing deployed, and no battle that counts."""
+        if self._counted:
+            return Outcome(False, self.look(), "a battle that counts is never ended")
         button = self._layout.end_battle
         try:
             check_scout_button(button, self._layout.scout_forbidden, self._layout.size)
@@ -230,14 +239,17 @@ class AttackTapper(Looks):
         if sight.screen not in FREE_END_SCREENS or sight.dimmed is not False:
             return Outcome(False, sight, f"the screen is {sight.screen.value}")
         if self.committed and (
-            sight.at - self._map_tap_at < FREE_END_WAIT_S
-            or not untouched(sight.bar, self.reference)
+            sight.at - self.map_tap_at < FREE_END_WAIT_S or not untouched(sight.bar, self.reference)
         ):
             return Outcome(False, sight, "a troop may be deployed: ending is not free")
         same, bar = self._again(FREE_END_SCREENS, lit=True)
         if not same or (self.committed and not untouched(bar, self.reference)):
             return self._withheld("end_battle", "end_battle", sight)
         return self._send("end_battle", "end_battle", button.tap, sight, self._buttons)
+
+    def begin_anew(self) -> None:
+        """A counted battle goes on after its plan was given up: with new budgets."""
+        self._used.clear()
 
     def reward(self, pick: RewardPick) -> Outcome:
         """Tap the card of a reward popup that ``pick`` chooses, when a second frame, still

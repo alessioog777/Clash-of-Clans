@@ -31,6 +31,7 @@ from cocbot.night_result import STOPS, NightResult
 from cocbot.night_state import NightLog, night_log
 from cocbot.night_tap import DryStop, NightError
 from cocbot.obstacles_run import InputCounter
+from cocbot.ranked_cli import check_ranked
 from cocbot.screen_groups import NIGHT_SCREENS
 from cocbot.state import Screen
 from cocbot.supervisor import Handler, TickContext, format_event
@@ -206,7 +207,7 @@ def add_run_flag(run: argparse.ArgumentParser) -> None:
     run.add_argument(
         "--once",
         action="store_true",
-        help="with --attack or --night: exactly one attack there, then the run ends",
+        help="with --attack, --night or --ranked: exactly one attack there, then the run ends",
     )
 
 
@@ -214,8 +215,9 @@ def check_play(args: argparse.Namespace) -> None:
     """The switches that need another one."""
     if args.night_farm and not args.night:
         raise InputError("run --night-farm needs --night")
-    if args.once and (args.attack == args.night or args.night_farm):
-        raise InputError("run --once needs --attack or --night, only one of them")
+    check_ranked(args)
+    if args.once and not args.ranked and (args.attack == args.night or args.night_farm):
+        raise InputError("run --once needs --attack, --night or --ranked, only one of them")
 
 
 def night_for_run(

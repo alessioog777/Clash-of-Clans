@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from cocbot.app_events import LOCKED, MINIMIZED, SCREEN_BUSY
+from cocbot.panel_ranked import CRASHED, ENDED, is_past, last_at
 from cocbot.panel_run import (
     NO_MODE,
     NOT_BACK,
@@ -59,8 +60,8 @@ _SHAPE = Problem(
     "The game picture has the wrong shape",
     "The bot reads the game only in the 16:10 shape. Click Fix it: the game restarts and your "
     "screen flickers for about 20 seconds. The game also comes to the front for a moment. This "
-    "can happen again when the bot has to restart the game later. A single attack and Clan War do "
-    "not go on by themselves: start them again afterwards.",
+    "can happen again when the bot has to restart the game later. A single attack, ranked attacks "
+    "and Clan War do not go on by themselves: start them again afterwards.",
     fix="Fix it",
 )
 _NO_MODE = Problem(
@@ -152,6 +153,55 @@ _OVERDUE = Problem(
     "The bot has not responded for a long time",
     "You can keep waiting or end it now.",
 )
+# Why a ranked run ended, by ``control_files.RANKED_ENDS``. The run may have made attacks before.
+_RANKED = {
+    "not_signed_up": Problem(
+        WARN,
+        "You are not signed up for ranked battles",
+        "Sign up in the game yourself, then start Ranked again. The bot never does that for you.",
+    ),
+    "not_open": Problem(
+        WARN,
+        "The bot could not read the ranked battles",
+        "The tournament may be over, or the game shows something the bot does not know. It started "
+        "no further attack.",
+    ),
+    "not_ranked": Problem(
+        WARN,
+        "The ranked army window did not open",
+        "The bot started no further attack. Take a look at the game, then start Ranked again.",
+    ),
+    "army_not_full": Problem(
+        WARN,
+        "Your army is not ready for a ranked attack",
+        "Troops, spells and heroes all have to be ready. A hero that is being upgraded is missing, "
+        "too. The bot started no further attack.",
+    ),
+    "no_battle": Problem(
+        WARN,
+        "The ranked attack did not start",
+        "Your army could not be selected, or the battle did not open. As far as the bot could see, "
+        "no attack was used up for it. Take a look at the game, then start Ranked again.",
+    ),
+    "interrupted": Problem(
+        ERROR,
+        "A ranked battle was interrupted",
+        "Look at the game now: the battle may still be going on, and it counts. The bot does not "
+        "start another one by itself.",
+    ),
+    "unsure": Problem(
+        ERROR,
+        "A ranked battle did not go as expected",
+        "The bot stopped, so that no further attack is used up. Check in the game how it went "
+        "before you start Ranked again.",
+    ),
+    "count_unread": Problem(
+        WARN,
+        "The bot could not check the count at the end",
+        "The ranked battles are over. Only the number of used attacks could not be read "
+        "afterwards. Check in the game how many are left.",
+    ),
+}
 
 # By the class of the error a run ended with.
 _BY_CLASS = {
@@ -193,6 +243,8 @@ _ENDED_UNSEEN = Problem(
 )
 # How ``RunView.ended`` begins when the bot did not end as it should.
 _BY_END = (
+    (CRASHED, _RANKED["interrupted"]),
+    *((ENDED[end], problem) for end, problem in _RANKED.items()),
     ("unerwartet beendet", _CRASHED),
     ("aufgegeben", _GAVE_UP),
     ("beendet, weil Windows gesperrt", _ENDED_LOCKED),
@@ -224,13 +276,26 @@ def _of_ended(ended: str) -> Problem | None:
     return None
 
 
-def problem(view: RunView, activity: str | None) -> Problem | None:
+def _cut_off(at: datetime, now: datetime) -> Problem:
+    """A ranked battle was cut off, long enough ago to be over. The title stays the same: the page
+    tells the user about every new one."""
+    return Problem(
+        WARN,
+        _RANKED["interrupted"].title,
+        f"The attack began at {clock(at, now)}, so it is over by now, and it counted. Check in the "
+        "game how it went. The bot does not start another one by itself.",
+    )
+
+
+def problem(view: RunView, activity: str | None, now: datetime) -> Problem | None:
     """What the user should know or do something about; None when all is well."""
     if view.overdue:
         return _OVERDUE
     if view.status is RunStatus.FOREIGN:
         return _FOREIGN
     if view.status is RunStatus.STOPPED:
+        if view.ranked is not None and is_past(view.ended, view.ranked, now.timestamp()):
+            return _cut_off(datetime.fromtimestamp(last_at(view.ranked)), now)
         return _of_ended(view.ended)
     if view.status is RunStatus.RUNNING:
         return _WAITING.get(activity or "")

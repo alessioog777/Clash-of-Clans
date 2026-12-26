@@ -178,7 +178,8 @@ def take_resume(directory: Path, now: float) -> Earlier | None:
         data = json.loads(text)
         flags, dry_run, at = tuple(data["flags"]), data["dry_run"], data["at"]
         fresh = 0 <= now - at <= RESUME_MAX_S
-        known = all(flag in RUN_SWITCHES for flag in flags)
+        # Ranked battles are never noted: they start only when the user says so.
+        known = all(flag in RUN_SWITCHES and flag != "--ranked" for flag in flags)
     except (OSError, ValueError, KeyError, TypeError, RecursionError):
         return None
     if not (fresh and known) or type(dry_run) is not bool:

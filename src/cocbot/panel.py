@@ -11,6 +11,7 @@ input to the game and does not hold the input lock.
 
 import argparse
 import logging
+import math
 import os
 import shutil
 import sys
@@ -36,7 +37,7 @@ from cocbot.panel_keys import CTRL_C, Ask, Do, Order, press
 from cocbot.panel_log import LogTail
 from cocbot.panel_run import Earlier, Mode, Runs, RunStatus, RunView
 from cocbot.panel_status import Status
-from cocbot.panel_view import AnsiPainter, Line, PlainPainter, render
+from cocbot.panel_view import AnsiPainter, Line, PlainPainter, farewell, render
 from cocbot.panel_war import Act, PageOrder
 from cocbot.panel_war_text import dropped
 from cocbot.proc import Runner
@@ -47,6 +48,7 @@ log = logging.getLogger("cocbot.panel")
 
 REFRESH_S = 1.0
 MESSAGE_S = 8.0
+NOT_AFTER = "{} startet nicht: Der Bot hat nicht sauber gestoppt. Bitte zuerst ins Spiel schauen."
 # Windows 10 1607: the first console that understands ANSI codes.
 _ANSI_BUILD = 14393
 _REQUESTS = {
@@ -132,23 +134,34 @@ class Panel:
     def refresh(self, *, urgent: bool = False) -> None:
         self.status.feed(self._tail.read())
         self.view = self._runs.look()
+        started = False
         if self.view.status is RunStatus.STOPPED:
             if self.leaving:
                 self.done = True
             elif self.next_mode is not None:
                 mode, self.next_mode = self.next_mode, None
-                self._start(mode)
+                if self.view.lets_start(mode):
+                    self._start(mode)
+                    self.view, started = self._runs.look(), True
+                else:
+                    self.say(NOT_AFTER.format(mode.title), stays=True)
+        elif self._message_stays and self.view.status is RunStatus.RUNNING:
+            self._message = _Message()  # somebody started a bot: that is settled
         if self.desk is not None:
             urgent = self.desk.tick(self.view) or urgent
         if self.ask is Ask.HARD_STOP and not self.view.overdue:
             self.ask = Ask.NONE  # it reacted after all
-        if self._updater is not None and self._updater.tick(self.view, busy=self._busy()):
-            self.updating = self.done = True
+        # Not in the round of a start: an update would take the program away under it.
+        if self._updater is not None and not started:
+            self.updating = self._updater.tick(self.view, busy=self._busy())
+            self.done = self.done or self.updating
         self.paint(urgent=urgent)
 
     def _busy(self) -> bool:
-        """The user is in the middle of something an update would take away."""
+        """The user is in the middle of something an update would take away, or has not seen
+        yet that a mode did not start."""
         desk = self.desk is not None and (self.desk.in_use or self.desk.earlier is not None)
+        desk = desk or self._message_stays
         return desk or self.leaving or self.ask is not Ask.NONE or self.next_mode is not None
 
     def paint(self, *, urgent: bool = False) -> None:
@@ -166,9 +179,18 @@ class Panel:
         lines = render(
             self.view, self.status, self._now(), ask=self.ask, message=self.message,
             earlier="" if self.earlier is None else self.earlier.title,
-            capacity=self.capacity(), width=columns - 1, height=rows,
+            capacity=self.capacity(), width=columns - 1, height=rows, trial=self.dry_run,
         )  # fmt: skip
         self._painter.paint(lines, urgent=urgent)
+
+    @property
+    def dry_run(self) -> bool:
+        """Runs started here only log their taps."""
+        return self._runs.dry_run
+
+    @property
+    def _message_stays(self) -> bool:
+        return self._message.until == math.inf
 
     @property
     def message(self) -> str:
@@ -243,14 +265,17 @@ class Panel:
             key, self.ask, self.view, night=self._night(), earlier=self.earlier is not None
         )
         self.ask = order.ask
+        if self._message_stays and order.do is not Do.NOTHING:
+            self._message = _Message()
         if order.message:
             self.say(order.message)
         self._carry_out(order)
         if not self.done:
             self.refresh(urgent=True)
 
-    def say(self, text: str) -> None:
-        self._message = _Message(text, self._clock() + MESSAGE_S)
+    def say(self, text: str, *, stays: bool = False) -> None:
+        """``stays``: until the next order, else for ``MESSAGE_S``."""
+        self._message = _Message(text, math.inf if stays else self._clock() + MESSAGE_S)
 
     def _carry_out(self, order: Order) -> None:
         if self._updater is not None and order.do not in (Do.NOTHING, Do.WAR):
@@ -386,24 +411,12 @@ class NightSwitch:
         return allowed
 
 
-def _farewell(view: RunView, *, stopped: bool) -> str:
-    """The last line. ``stopped``: a bot was stopped for the clan war and not started again."""
-    if view.mode is Mode.WAR:
-        text = "Terminal verlassen, der Clankrieg-Auftrag geht noch ins Dorf zurück."
-        return text + (" Der Bot steht danach still." if stopped else "")
-    if view.status is RunStatus.STOPPED and stopped:
-        return "Terminal verlassen. Der Bot steht still, er wurde für den Clankrieg gestoppt."
-    if view.status in (RunStatus.STOPPED, RunStatus.FOREIGN):
-        return "Terminal verlassen."
-    if view.waiting is ControlAction.STOP:
-        return "Terminal verlassen, der Bot macht noch fertig und stoppt dann."
-    return "Terminal verlassen, der Bot läuft weiter. Mit 'cocbot panel' geht es zurück."
-
-
 def resume(panel: Panel, runs: Runs, directory: Path) -> None:
-    """After an update: the kind of run that was stopped for it goes on by itself."""
+    """After an update: the kind of run that was stopped for it goes on by itself, but never
+    over a ranked battle that may still go on."""
     earlier = take_resume(directory, time.time())
-    if earlier is None or runs.look().status is not RunStatus.STOPPED:
+    view = runs.look()
+    if earlier is None or view.status is not RunStatus.STOPPED or view.cut_off:
         return
     try:
         runs.start_again(earlier)
@@ -474,5 +487,5 @@ def cmd_panel(args: argparse.Namespace, config: Config, runner: Runner) -> int:
     if panel.updating:
         print("Eine neue Version ist da. Einen Moment ...")
         return EXIT_UPDATE
-    print(_farewell(panel.view, stopped=panel.earlier is not None))
+    print(farewell(panel.view, stopped=panel.earlier is not None))
     return 0

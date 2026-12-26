@@ -114,7 +114,8 @@ _TERMINAL_ONLY = (
 
 def test_every_sentence_of_the_panel_is_known_in_english():
     # ``panel_war`` draws the enemies for the terminal; the window has its own words for them.
-    names = ("panel.py", "panel_keys.py", "panel_clan.py", "panel_run.py", "updates.py")
+    names = ("panel.py", "panel_keys.py", "panel_clan.py", "panel_run.py", "panel_ranked.py",
+             "updates.py")  # fmt: skip
     seen, missing = 0, []
     for name in names:
         for text in strings(SOURCES / name):

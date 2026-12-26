@@ -22,7 +22,8 @@
 Every input goes through ``AttackTapper``; this module never sees a coordinate. A reward
 popup is waited out; every look goes to ``on_sight`` (``reward_choice``: it may tap a card).
 ``fight`` returns when the plan is done or the battle is over, raises ``PlanStopped`` when
-it gives up; the way home (``attack_home``) follows either way.
+it gives up; the way home (``attack_home``) follows either way. Called again in the same
+battle it goes on where it stopped (``attack_steps``): only ``cocbot run --ranked`` does.
 """
 
 import logging
@@ -31,24 +32,25 @@ from collections.abc import Callable
 
 import numpy as np
 
-from cocbot.attack_cards import army_spells, units_of
 from cocbot.attack_cards import counted as _counted
 from cocbot.attack_cards import readable as _readable
+from cocbot.attack_cards import units_of
 from cocbot.attack_cards import usable as _usable
 from cocbot.attack_cards import used as _used
 from cocbot.attack_cards import went_out as _went_out
 from cocbot.attack_edge import EdgeFinder, EdgeOut
 from cocbot.attack_layout import AttackLayout
-from cocbot.attack_plan import Action, Step
+from cocbot.attack_plan import Step
 from cocbot.attack_report import Report, cards_of
+from cocbot.attack_rest import BLOCKED, NOT_READABLE, NOT_SELECTED, RestOut
 from cocbot.attack_row import RowOut
 from cocbot.attack_siege import SiegeOut
 from cocbot.attack_spells import NEVER_LEFT, NO_TROOPS, SpellsOnTroops
+from cocbot.attack_steps import StepsOut
 from cocbot.attack_tap import AttackTapper, Outcome, Sight
 from cocbot.attack_zap import Zap
 from cocbot.attack_zoom import PlanStopped, ZoomOut
-from cocbot.battle_layout import MAP_SCREENS, check_map_point
-from cocbot.errors import InputError, VisionError
+from cocbot.battle_layout import MAP_SCREENS
 from cocbot.geometry import Frame
 from cocbot.plan_trial import PlanTurns
 from cocbot.state import Screen
@@ -88,7 +90,7 @@ class _Over(Exception):
     """The battle is over (or was never there): nothing is left to do but go home."""
 
 
-class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
+class Battle(StepsOut, RestOut, ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
     def __init__(
         self,
         tapper: AttackTapper,
@@ -103,8 +105,10 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
         edge_finder: EdgeFinder | None = None,
         step_out: str = "off",
         turns: PlanTurns | None = None,
+        counted: bool = False,
     ) -> None:
         self._tapper = tapper
+        self._counted = counted
         self._turns = turns or PlanTurns(None, on=False)
         self._aim = aim
         self._edge_finder = edge_finder
@@ -135,7 +139,11 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
 
     def fight(self) -> None:
         try:
-            self._battle()
+            if self._steps is None:
+                self._battle()
+            else:
+                self._catch_up()
+            self._carry_out()
         except _Over:
             log.info(format_event("attack_battle_over"))
 
@@ -158,6 +166,7 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
                 if popup_at is not None:
                     self._paused += sight.at - popup_at
                 self._frame = sight.frame
+                self._seen = sight.bar or self._seen
                 return sight
             if sight.screen is Screen.REWARD_POPUP and popup_at is None:
                 popup_at = sight.at
@@ -232,6 +241,8 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
     # -- the battle ------------------------------------------------------------------
 
     def _battle(self) -> None:
+        """Everything before the first step of the plan, and its spells on buildings."""
+        self._tapper.reference = None
         self._tapper.reference = self._reference()
         log.info(format_event("attack_bar", cards=len(self._tapper.reference.slots)))
         troops = sum(
@@ -246,57 +257,13 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
         self._change_siege(plan)
         self._zoom_out()
         self._late_blimp()
-        units = units_of(self._tapper.reference)
         self.report.cards = cards_of(self._tapper.reference)
         self._aim_spells = plan.aim_spells
         plan = self._choose_side(plan, lambda: self._sight().frame)
+        self._all_steps, self._first_edges = plan.steps, tuple(self._edges)
         if self._aim is not None:
             self._zap(self._aim)
-        for step in plan.steps:
-            if step.action is Action.SPELLS_LEFT:
-                self._wait_for(step)
-                self._spells_left(step)
-                continue
-            if step.unit not in units:
-                log.info(format_event("attack_step_skipped", unit=step.unit, why="not_in_bar"))
-                continue
-            self._wait_for(step)
-            if step.action is Action.ABILITY:
-                self._ability(step.unit)
-            else:
-                self._deploy(step)
-
-    def _zap(self, aim: Aim) -> None:
-        """Spells on the targets of ``aim`` before the first troop. Without a target the
-        spells stay for the steps of the plan. When one cannot be dropped, the others of its
-        target stay too: that building would not fall. The clock of the plan still starts
-        with the first troop."""
-        spells = army_spells(self._tapper.reference)
-        try:
-            zaps = aim(self._sight().frame, spells)
-        except (InputError, VisionError) as exc:
-            log.warning(format_event("attack_zap_none", why=" ".join(str(exc).split())))
-            return
-        zaps = [zap for zap in zaps if zap.unit in spells and self._on_map(zap)]
-        log.info(format_event("attack_zap", targets=len({zap.point for zap in zaps})))
-        points = list(dict.fromkeys(zap.point for zap in zaps))
-        first = len(self._layout.battle.spells) + 1
-        self._tapper.aimed = tuple(points)
-        for number, point in enumerate(points, start=first):
-            units = [zap.unit for zap in zaps if zap.point == point for _ in range(zap.count)]
-            for unit in units:
-                if not self._put_one(unit, number, True):
-                    break
-        self._started, self._paused = None, 0.0
-
-    def _on_map(self, zap: Zap) -> bool:
-        battle = self._layout.battle
-        try:
-            check_map_point(zap.point, self._layout.size, battle.map, battle.hud)
-        except InputError as exc:
-            log.info(format_event("attack_zap_left_out", why=" ".join(str(exc).split())))
-            return False
-        return True
+        self._steps = list(plan.steps)
 
     def _reference(self) -> TroopBar:
         """The untouched troop bar, as two reads in a row show it; a second card of a spell
@@ -341,7 +308,7 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
     def _wasted(self, what: str) -> None:
         self.report.wasted.append(what)
         log.warning(format_event("attack_no_effect", tap=what.replace(" ", "_")))
-        if len(self.report.wasted) >= MAX_WASTED:
+        if len(self.report.wasted) - self._forgiven >= MAX_WASTED:
             raise PlanStopped(f"{MAX_WASTED} taps showed no effect")
 
     def _target(self, number: int, spell: bool) -> tuple[str, int] | None:
@@ -374,15 +341,6 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
                 )
         raise PlanStopped("the game took no deploy point of any edge: nothing is deployed")
 
-    def _deploy(self, step: Step) -> None:
-        spell = step.action is Action.SPELL
-        numbers = [number for number in step.points for _ in range(step.each)]
-        while numbers:
-            if not self._put_one(step.unit, numbers.pop(0), spell):
-                return
-            if not spell and len(numbers) > 1:
-                numbers = numbers[self._row(step.unit, numbers) :]
-
     def _spells_left(self, step: Step) -> None:
         """Every spell card of the bar, one spell after the other on the points of the
         step in turn, until the card is used up (at most what it held at the start)."""
@@ -404,6 +362,7 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
         """Put one ``unit`` on point ``number``; False when the step cannot go on."""
         refused = 0
         tapped = False
+        self._unit = unit
         while True:
             slot = self._card(unit, _usable)
             if (slot is None or not _readable(slot)) and tapped and self._hero(unit):
@@ -411,7 +370,8 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
                 slot = self._card(unit, _usable)
             if slot is None or not _readable(slot):
                 # Only a card that shows it is used up ends a step with "nothing_left".
-                log.info(format_event("attack_step_ended", unit=unit, why="not_readable"))
+                self._gave_up = NOT_READABLE
+                log.info(format_event("attack_step_ended", unit=unit, why=NOT_READABLE))
                 self._dump_bar(unit)
                 return False
             if _used(slot):
@@ -419,13 +379,15 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
                 return False
             if slot.state is CardState.READY:
                 if not self._select(unit):
-                    log.warning(format_event("attack_step_ended", unit=unit, why="not_selected"))
+                    self._gave_up = NOT_SELECTED
+                    log.warning(format_event("attack_step_ended", unit=unit, why=NOT_SELECTED))
                     return False
                 tapped = True
                 continue
             target = self._target(number, spell)
             if target is None:
-                log.warning(format_event("attack_step_ended", unit=unit, why="points_blocked"))
+                self._gave_up = BLOCKED
+                log.warning(format_event("attack_step_ended", unit=unit, why=BLOCKED))
                 return False
             edge, point = target
             name = f"{edge}{point}"
@@ -433,6 +395,7 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
             if not outcome.sent:
                 refused += 1
                 if refused >= 3 or outcome.why == NO_TROOPS:
+                    self._gave_up = "" if outcome.why == NO_TROOPS else "refused"
                     log.warning(format_event("attack_step_ended", unit=unit, why=outcome.why))
                     return False
                 continue
@@ -456,6 +419,8 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
 
     def _count(self, unit: str, units: int) -> None:
         self.report.deployed[unit] = self.report.deployed.get(unit, 0) + units
+        if units:
+            self._went_on()
 
     def _hero(self, unit: str) -> bool:
         reference = self._tapper.reference
@@ -484,3 +449,4 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
                 self.report.abilities.append(unit)
                 return
             self._wasted(f"ability {unit}")
+        self._gave_up = NOT_SELECTED
