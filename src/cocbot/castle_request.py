@@ -4,8 +4,9 @@ From the home village: attack button, "Edit Army", the green castle button, "Sen
 What is asked for is the wish list the player has set in the game. Every tap goes through
 ``RankedTapper``: two fresh frames must show its screen and pass its proof. The castle button
 costs gems as long as an earlier request waits, so only its look "+" is tapped
-(``castle_look.request_free``), at most once per call. The text of the last request is emptied by
-a tap into the field; a window whose field still shows a text is cancelled, never sent.
+(``castle_look.request_free``), at most once per call. A tap into the field empties the text of
+the last request, so it always comes first; a window whose field still shows a text is
+cancelled, never sent.
 """
 
 import logging
@@ -19,7 +20,7 @@ from cocbot.castle_config import CastleConfig
 from cocbot.castle_look import request_free, request_window, text_empty
 from cocbot.config import Config
 from cocbot.device import Device, sends_input
-from cocbot.errors import BotError, SessionLocked, VisionError
+from cocbot.errors import BotError, SessionLocked, VisionError, WindowMinimized
 from cocbot.geometry import Frame, Point, Region
 from cocbot.ranked_tap import RankedButton, RankedTapper
 from cocbot.scout_layout import ScoutLayout, load_scout_layout
@@ -32,13 +33,17 @@ log = logging.getLogger("cocbot.castle")
 ASK, FIELD, SEND, CANCEL = "castle_ask", "castle_text", "castle_send", "castle_cancel"
 # How long the next screen is waited for after a tap, and the whole way home.
 WAIT_S, HOME_S, POLL_S = 6.0, 30.0, 0.4
+# After so many failures in a row the clan is left alone for a while.
 MAX_FAILURES = 3
+PAUSE_S = 3 * 3600
 
 
 class CastleStatus(StrEnum):
     SENT = "sent"
     # An earlier request still waits, the castle is full, or there is no clan.
     NOT_FREE = "not_free"
+    # "Send" was tapped, but the game did not show that it took the request.
+    UNCLEAR = "unclear"
     FAILED = "failed"
 
 
@@ -111,10 +116,12 @@ class CastleRequest:
             self._ask()
         except _Stop as stop:
             status, reason = stop.status, stop.reason
-        except SessionLocked:
+        except (SessionLocked, WindowMinimized):
             raise
         except BotError as exc:
             status, reason = CastleStatus.FAILED, " ".join(str(exc).split())
+        if status is CastleStatus.FAILED and SEND in self.taps:
+            status = CastleStatus.UNCLEAR
         home = self._leave() if sends_input(self._device) else False
         log.info(
             format_event("castle_request", status=status.value, home=home, reason=reason or "-")
@@ -127,12 +134,16 @@ class CastleRequest:
         if not self._wait(request_free, 2 * POLL_S):
             raise _Stop(CastleStatus.NOT_FREE, "no free request")
         self._press(ASK, request_window)
-        if not self._wait(text_empty, POLL_S):
-            self._press(FIELD, text_empty)
+        # Always: a text may show late, and a single thin letter looks like the caret.
+        self._press(FIELD, text_empty)
         self._press(SEND, lambda f: self._is(f, Screen.ARMY_EDITOR))
         # Sent: the button shows how long the next request has to wait.
-        if self._wait(request_free, POLL_S):
+        if not self._wait(self._waits, WAIT_S):
             raise _Stop(CastleStatus.FAILED, "the game still offers a free request")
+
+    def _waits(self, frame: Frame) -> bool:
+        """The editor with a castle button that offers no free request."""
+        return self._is(frame, Screen.ARMY_EDITOR) and not request_free(frame)
 
     def _is(self, frame: Frame, screen: Screen) -> bool:
         return self._classifier.shows(frame, {screen})
@@ -174,7 +185,7 @@ class CastleRequest:
                 for name in (CANCEL, "close_x", "close_menu"):
                     if self._tapper.left(name) > 0 and self._tapper.press(name)[0]:
                         break
-            except SessionLocked:
+            except (SessionLocked, WindowMinimized):
                 raise
             except BotError as exc:
                 log.warning(format_event("castle_leave", error=" ".join(str(exc).split())))
@@ -193,7 +204,6 @@ class CastleRoutine:
         self._start = start
         self.next_at: float | None = None
         self.failures = 0
-        self.stopped = False
 
     def wrap(self, village: Handler) -> Handler:
         def handle(ctx: TickContext) -> None:
@@ -204,8 +214,7 @@ class CastleRoutine:
 
     def due(self, ctx: TickContext) -> bool:
         return (
-            not self.stopped
-            and ctx.classification.screen is Screen.VILLAGE
+            ctx.classification.screen is Screen.VILLAGE
             and ctx.state.screen_age(ctx.now) >= self._settle_s
             and ctx.state.last_collect_at != ctx.now
             and (self.next_at is None or ctx.now >= self.next_at)
@@ -220,11 +229,13 @@ class CastleRoutine:
         if result.status is CastleStatus.FAILED:
             self.failures += 1
             if self.failures >= MAX_FAILURES:
-                self.stopped = True
-                log.warning(format_event("castle_stopped", reason=result.reason))
+                self.failures = 0
+                self.next_at = ctx.now + PAUSE_S
+                log.warning(format_event("castle_pause", s=PAUSE_S, reason=result.reason))
             return
         self.failures = 0
-        if result.status is CastleStatus.SENT:
+        # Unclear counts as sent: another try could only ask twice.
+        if result.status in (CastleStatus.SENT, CastleStatus.UNCLEAR):
             self.next_at = ctx.now + self._cfg.interval_s
 
 

@@ -8,10 +8,11 @@ from fakes import FakeClock
 from cocbot import castle_request
 from cocbot.castle_config import CastleConfig
 from cocbot.castle_look import request_free, request_window, text_empty
-from cocbot.castle_request import CastleRequest, CastleResult, CastleRoutine, CastleStatus
-from cocbot.errors import ScreenshotError
+from cocbot.castle_request import PAUSE_S, CastleRequest, CastleResult, CastleRoutine, CastleStatus
+from cocbot.errors import ScreenshotError, SessionLocked, WindowMinimized
 from cocbot.geometry import Point, Region
 from cocbot.scout_layout import contains
+from cocbot.screen_groups import UNATTENDED_SCREENS
 from cocbot.state import GameState, Screen
 from cocbot.supervisor import TickContext
 from cocbot.vision import Classification
@@ -51,15 +52,30 @@ class Sim:
         self.sent, self.taps, self.bad, self.ignore = 0, [], [], []
         self.keeps_text = False
         self.fails_in = ""
+        self.breaks: tuple[str, Exception] | None = None
+        # What the game does right before a picture: (state, how many pictures later, what).
+        self.later: tuple[str, int, str] | None = None
+        self.send_hangs = self.lags = False
+        self.free_from = 0.0
 
     def screenshot(self):
         self.clock.sleep(0.1)
         if self.fails_in == self.state:
             self.fails_in = ""
             raise ScreenshotError("no picture")
+        if self.later is not None and self.later[0] == self.state:
+            state, wait, what = self.later
+            self.later = (state, wait - 1, what) if wait else None
+            if not wait and what == "price":
+                self.free = False
+            elif not wait:
+                self.text = True
         return self.state
 
     def tap(self, point: Point) -> None:
+        if self.breaks is not None and self.breaks[0] == self.state:
+            error, self.breaks = self.breaks[1], None
+            raise error
         self.taps.append(self.state)
         if self.state in self.ignore:
             self.ignore.remove(self.state)
@@ -81,7 +97,8 @@ class Sim:
             self.text = self.keeps_text
         elif to == "send":
             self.sent += 1
-            self.free, self.state = False, "editor"
+            self.free, self.state = self.send_hangs, "editor"
+            self.free_from = self.clock() + (2.0 if self.lags else 0.0)
         else:
             self.state = "window" if to == "ask" else to
 
@@ -101,7 +118,7 @@ def make(monkeypatch):
     clock = FakeClock()
     sim = Sim(clock)
     looks = {
-        "request_free": lambda f: f == "editor" and sim.free,
+        "request_free": lambda f: f == "editor" and (sim.free or clock() < sim.free_from),
         "request_window": lambda f: f == "window",
         "text_empty": lambda f: f == "window" and not sim.text,
     }
@@ -153,6 +170,67 @@ def test_a_picture_that_fails_ends_the_call_at_home(make, state):
     assert sim.sent == 0
 
 
+@pytest.mark.parametrize("text", [True, False])
+def test_the_field_is_always_emptied_first(make, text):
+    sim, run = make
+    sim.text = text
+    assert run().status is CastleStatus.SENT
+    assert sim.taps.count("window") == 2 and sim.bad == []
+
+
+def test_a_price_between_the_look_and_the_tap(make):
+    sim, run = make
+    # The look, the first picture of the tap, and then the price in the second one.
+    sim.later = ("editor", 2, "price")
+    result = run()
+    assert result.status is CastleStatus.FAILED and result.home
+    assert sim.bad == [] and "window" not in sim.taps
+
+
+def test_a_swallowed_tap_on_the_castle_button_is_not_repeated(make):
+    sim, run = make
+    sim.ignore = ["editor"]
+    result = run()
+    assert result.status is CastleStatus.FAILED and result.home
+    # The one on the button and the X.
+    assert sim.taps.count("editor") == 2 and sim.sent == 0
+
+
+def test_a_text_that_comes_back_is_not_sent(make):
+    sim, run = make
+    sim.keeps_text = False
+    # Window shown, two pictures for the tap into the field, one that sees it empty.
+    sim.later = ("window", 5, "text")
+    result = run()
+    assert result.status is CastleStatus.FAILED and result.home
+    assert sim.sent == 0 and sim.bad == []
+
+
+def test_a_button_that_changes_late_is_a_request_that_went_out(make):
+    sim, run = make
+    sim.lags = True
+    assert run().status is CastleStatus.SENT and sim.sent == 1
+
+
+def test_a_request_the_game_does_not_confirm_is_unclear(make):
+    sim, run = make
+    sim.send_hangs = True
+    result = run()
+    assert result.status is CastleStatus.UNCLEAR and result.home and sim.sent == 1
+
+
+@pytest.mark.parametrize("error", [SessionLocked("locked"), WindowMinimized("minimized")])
+@pytest.mark.parametrize("state", ["editor", "window"])
+def test_a_locked_or_minimized_window_ends_the_call(make, error, state):
+    sim, run = make
+    sim.breaks = (state, error)
+    with pytest.raises(type(error)):
+        run()
+    assert sim.sent == 0
+    # The editor left open that way: the main loop restarts a game that stays there.
+    assert Screen.ARMY_EDITOR in UNATTENDED_SCREENS
+
+
 def tick(at: float, screen: Screen = VILLAGE) -> TickContext:
     seen = Classification(screen, 1.0, ())
     state = GameState()
@@ -162,6 +240,7 @@ def tick(at: float, screen: Screen = VILLAGE) -> TickContext:
 
 def test_when_the_routine_asks():
     results = [CastleStatus.SENT, CastleStatus.NOT_FREE, *[CastleStatus.FAILED] * 3]
+    results += [CastleStatus.UNCLEAR, CastleStatus.SENT]
     calls = []
 
     def start(device):
@@ -171,11 +250,10 @@ def test_when_the_routine_asks():
     routine = CastleRoutine(CastleConfig(True, 1200, 600), 2.0, start)
     for at, count in (
         (1.0, 0), (10.0, 1), (1209.0, 1), (1210.0, 2), (1809.0, 2), (1810.0, 3), (2410.0, 4),
-        (3010.0, 5), (9000.0, 5),
+        (3010.0, 5), (3010.0 + PAUSE_S - 1, 5), (3010.0 + PAUSE_S, 6), (15010.0, 7),
     ):  # fmt: skip
         routine.handle(tick(at))
         assert len(calls) == count
-    assert routine.stopped
 
 
 def test_the_shipped_config_asks_nobody(config):

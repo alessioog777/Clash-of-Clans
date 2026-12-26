@@ -29,6 +29,8 @@ log = logging.getLogger("cocbot.attack")
 FOR_TROOPS = ("rage_spell", "freeze_spell", "invisibility_spell")
 # Without ``aim_spells`` it stays in the bar: on a fixed point it only shields what stands there.
 NEVER_LEFT = ("invisibility_spell",)
+# It hides at once and only for some seconds: no lead along the way of the army.
+NO_LEAD = ("invisibility_spell",)
 # So long another spell of the same kind keeps away from the place of one that still works.
 WORKS_S = 12.0
 # Between the two looks that show what moves.
@@ -98,7 +100,7 @@ class SpellsOnTroops:
         middle = Point((left.x + right.x) // 2, left.y)
         half = (right.x - left.x) // 2
         village = (middle, half, half * 3 // 4)
-        ahead = AHEAD.get(self._edges[0]) if self._edges else None
+        ahead = AHEAD.get(self._edges[0]) if self._edges and kind not in NO_LEAD else None
         try:
             found = spell_point(frame, before, village, taken, ahead)
         except (cv2.error, ValueError) as exc:

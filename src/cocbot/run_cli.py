@@ -173,7 +173,8 @@ def _ranked_registry(
     sleep: Callable[[float], None],
     clock: Callable[[], float],
 ) -> HandlerRegistry:
-    """Ranked battles go alone: nothing the configuration switches on for other runs is here."""
+    """Ranked battles go alone: of what the configuration switches on for other runs only the
+    request for castle troops is here."""
     routines: list[RankedRoutine] = []
     extra: dict[str, object] = {}
     army = None
