@@ -47,6 +47,12 @@ DEPLOY_BAND_MIN = 0.75
 BUILDABLE_TILES = 22
 DEPLOY_TILES_MIN = 1.5
 DEPLOY_TILES_MAX = 2.5
+# A deploy point the game refused may go so many steps straight out, each about 0.9 tiles (in
+# pixels). The red line lay 1.0 to 3.1 tiles outside 50 refused points of 16 battles, and the
+# game takes a tap less than 0.87 tiles inside it. Three steps end 2.8 tiles out, clear of
+# every display.
+MAX_STEPS = 3
+STEP_OUT = {"sw": (-9, 7), "se": (9, 7), "nw": (-9, -7), "ne": (9, -7)}
 MAX_POINTS = 40
 # The speed button of a running battle ("1x"): at most this many taps per battle, at least
 # this far apart, in seconds. Code, not configuration: the file may only ask for less.
@@ -181,18 +187,23 @@ def _rules(size: Size) -> FrameRules:
 
 
 def check_map_point(
-    point: Point, size: Size, diamond: Diamond | None = None, hud: tuple[Region, ...] = ()
+    point: Point,
+    size: Size,
+    diamond: Diamond | None = None,
+    hud: tuple[Region, ...] = (),
+    *,
+    inside: bool = True,
 ) -> None:
     """Raise ``InputError`` unless ``point`` is map: inside the map the code knows (and
-    inside ``diamond``, the map of the file) and outside every HUD area of the code and
-    of ``hud``."""
+    inside ``diamond``, the map of the file; both not asked with ``inside`` false) and
+    outside every HUD area of the code and of ``hud``."""
     rules = _rules(size)
     if type(point.x) is not int or type(point.y) is not int:
         raise InputError(f"map point ({point.x!r}, {point.y!r}): coordinates must be integers")
     where = f"map point ({point.x}, {point.y})"
     if not contains(Region(0, 0, size.width, size.height), point):
         raise InputError(f"{where} is outside the {size} frame")
-    for shape in (rules.map, diamond):
+    for shape in (rules.map, diamond) if inside else ():
         if shape is not None and shape.distance(point) > 1:
             raise InputError(f"{where} is outside the map")
     for region in (*rules.hud, *hud):
@@ -200,6 +211,21 @@ def check_map_point(
             raise InputError(
                 f"{where} lies in the HUD area [{region.x}, {region.y}, {region.w}, {region.h}]"
             )
+
+
+def step_place(edge: str, home: Point, steps: int) -> Point:
+    """The place ``steps`` steps straight out from the deploy point ``home`` of ``edge``."""
+    dx, dy = STEP_OUT[edge]
+    return Point(home.x + steps * dx, home.y + steps * dy)
+
+
+def check_moved_point(point: Point, edge: str, number: int, battle: "BattleLayout") -> None:
+    """Raise ``InputError`` unless point ``number`` of ``edge`` may be tapped at ``point``
+    instead: a map point. One of its ``MAX_STEPS`` steps out may lie outside the map the code
+    knows: that is one fixed diamond, the view differs by up to two tiles per village."""
+    home = battle.deploy[edge].points[number - 1]
+    step = point in [step_place(edge, home, n) for n in range(1, MAX_STEPS + 1)]
+    check_map_point(point, battle.size, battle.map, battle.hud, inside=not step)
 
 
 def check_deploy_point(

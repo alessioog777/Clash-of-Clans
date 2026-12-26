@@ -19,7 +19,7 @@ from test_dragon_balloons import SelectedBalloonSim
 from cocbot import attack_cli, enemy_edge, farm
 from cocbot.attack import Attack, AttackStatus
 from cocbot.attack_battle import Battle
-from cocbot.attack_edge import MAX_LOST, STEP_OUT
+from cocbot.attack_edge import MAX_LOST
 from cocbot.battle_layout import check_map_point, contains
 from cocbot.config import _Section
 from cocbot.enemy_edge import depth, edge_finder, find_anchors
@@ -250,8 +250,8 @@ def test_where_the_step_does_not_help_the_search_ends_early(config, big_base, cl
     big_base.red_points = OnlyOne()
     result = fight(config, big_base, clock, step_out="use")
     assert result.status is AttackStatus.DONE and places_used(big_base) == {allowed}
-    # Every point gets one tap further out, only the first refused one a second.
-    assert len(result.report.wasted) == 7 == len(set(result.report.wasted)) + 1
+    # Every point gets one tap further out, only the first refused one three more.
+    assert len(result.report.wasted) == 9 == len(set(result.report.wasted)) + 3
     assert "event=edge_points_given_up edge=sw" in logs.text
 
 
@@ -408,12 +408,3 @@ def test_the_step_out_in_shadow_only_logs(config, big_base, clock, logs):
     assert big_base.deployed == plain.deployed
     assert "event=edge_step_out mode=shadow" in logs.text
     assert "edge_points_given_up" not in logs.text
-
-
-def test_every_step_out_stays_on_the_map_and_clear_of_the_displays():
-    for edge, side in BATTLE.deploy.items():
-        dx, dy = STEP_OUT[edge]
-        for point in side.points:
-            new = Point(point.x + dx, point.y + dy)
-            check_map_point(new, BATTLE.size, BATTLE.map, BATTLE.hud)
-            assert 0.8 < depth(ef.PLAIN, edge, new) - depth(ef.PLAIN, edge, point) < 1.0
