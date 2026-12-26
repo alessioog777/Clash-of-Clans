@@ -1,0 +1,159 @@
+{
+  "builder_hall_level": 2,
+  "source": "https://clashofclans.fandom.com/wiki/Builder_Hall",
+  "fetched_at": "2026-12-18",
+  "buildings": {
+    "air_bombs": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "archer_tower": {
+      "max_count": 1,
+      "max_level": 1
+    },
+    "army_camp": {
+      "max_count": 2,
+      "max_level": 1
+    },
+    "battle_copter_altar": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "battle_machine_altar": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "bob_control": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "builder_barracks": {
+      "max_count": 1,
+      "max_level": 2
+    },
+    "builder_hall": {
+      "max_count": 1,
+      "max_level": 2
+    },
+    "cannon": {
+      "max_count": 1,
+      "max_level": 1
+    },
+    "clock_tower": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "crusher": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "double_cannon": {
+      "max_count": 1,
+      "max_level": 1
+    },
+    "elixir_collector": {
+      "max_count": 1,
+      "max_level": 1
+    },
+    "elixir_storage": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "firecrackers": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "gem_mine": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "giant_cannon": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "gold_mine": {
+      "max_count": 1,
+      "max_level": 1
+    },
+    "gold_storage": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "guard_post": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "healing_hut": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "hidden_tesla": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "lava_launcher": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "mega_tesla": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "multi_mortar": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "ottos_outpost": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "reinforcement_camp": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "roaster": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "star_laboratory": {
+      "max_count": 1,
+      "max_level": 2
+    },
+    "wall": {
+      "max_count": 20,
+      "max_level": 1
+    },
+    "x_bow": {
+      "max_count": 0,
+      "max_level": 0
+    }
+  },
+  "traps": {
+    "mega_mine": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "mine": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "push_trap": {
+      "max_count": 1,
+      "max_level": 1
+    },
+    "spring_trap": {
+      "max_count": 0,
+      "max_level": 0
+    }
+  },
+  "heroes": {
+    "battle_copter": {
+      "max_count": 0,
+      "max_level": 0
+    },
+    "battle_machine": {
+      "max_count": 0,
+      "max_level": 0
+    }
+  }
+}

@@ -1,0 +1,138 @@
+{
+  "id": "night_witch",
+  "name": "Night Witch",
+  "name_de": "Nachthexe",
+  "name_de_verified": true,
+  "spring_weight": 14,
+  "movement_speed": 12,
+  "range_tiles": 4.0,
+  "target_type": "ground",
+  "attack_speed_seconds": 0.7,
+  "builder_barracks_required": 8,
+  "unlock_level": 9,
+  "source": "https://clashofclans.fandom.com/wiki/Night_Witch",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 9,
+      "hitpoints": 750,
+      "dps": 176.0,
+      "units_per_camp": 1,
+      "research_cost": 0,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 0,
+      "star_laboratory_required": 0
+    },
+    {
+      "level": 10,
+      "hitpoints": 750,
+      "dps": 176.0,
+      "units_per_camp": 1,
+      "research_cost": 1400000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 172800,
+      "star_laboratory_required": 6
+    },
+    {
+      "level": 11,
+      "hitpoints": 830,
+      "dps": 193.0,
+      "units_per_camp": 1,
+      "research_cost": 1600000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 172800,
+      "star_laboratory_required": 6
+    },
+    {
+      "level": 12,
+      "hitpoints": 830,
+      "dps": 193.0,
+      "units_per_camp": 1,
+      "research_cost": 1800000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 216000,
+      "star_laboratory_required": 6
+    },
+    {
+      "level": 13,
+      "hitpoints": 915,
+      "dps": 216.0,
+      "units_per_camp": 1,
+      "research_cost": 2500000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 302400,
+      "star_laboratory_required": 7
+    },
+    {
+      "level": 14,
+      "hitpoints": 915,
+      "dps": 216.0,
+      "units_per_camp": 1,
+      "research_cost": 2700000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 388800,
+      "star_laboratory_required": 7
+    },
+    {
+      "level": 15,
+      "hitpoints": 1000,
+      "dps": 234.0,
+      "units_per_camp": 1,
+      "research_cost": 3500000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 475200,
+      "star_laboratory_required": 8
+    },
+    {
+      "level": 16,
+      "hitpoints": 1000,
+      "dps": 234.0,
+      "units_per_camp": 1,
+      "research_cost": 3700000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 475200,
+      "star_laboratory_required": 8
+    },
+    {
+      "level": 17,
+      "hitpoints": 1100,
+      "dps": 257.0,
+      "units_per_camp": 1,
+      "research_cost": 4200000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 518400,
+      "star_laboratory_required": 9
+    },
+    {
+      "level": 18,
+      "hitpoints": 1100,
+      "dps": 257.0,
+      "units_per_camp": 1,
+      "research_cost": 4400000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 518400,
+      "star_laboratory_required": 9
+    },
+    {
+      "level": 19,
+      "hitpoints": 1220,
+      "dps": 278.0,
+      "units_per_camp": 1,
+      "research_cost": 5200000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 561600,
+      "star_laboratory_required": 10
+    },
+    {
+      "level": 20,
+      "hitpoints": 1220,
+      "dps": 278.0,
+      "units_per_camp": 1,
+      "research_cost": 5600000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 561600,
+      "star_laboratory_required": 10
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Nachthexe"
+}

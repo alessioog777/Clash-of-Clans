@@ -1,0 +1,106 @@
+{
+  "id": "double_cannon",
+  "name": "Double Cannon",
+  "name_de": "Doppelkanone",
+  "name_de_verified": true,
+  "category": "defense",
+  "footprint": [
+    3,
+    3
+  ],
+  "source": "https://clashofclans.fandom.com/wiki/Double_Cannon",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 20000,
+      "resource": "builder_gold",
+      "build_time_seconds": 600,
+      "hitpoints": 600,
+      "builder_hall_required": 2,
+      "dps": 91.0
+    },
+    {
+      "level": 2,
+      "cost": 50000,
+      "resource": "builder_gold",
+      "build_time_seconds": 3600,
+      "hitpoints": 690,
+      "builder_hall_required": 3,
+      "dps": 101.0
+    },
+    {
+      "level": 3,
+      "cost": 80000,
+      "resource": "builder_gold",
+      "build_time_seconds": 10800,
+      "hitpoints": 800,
+      "builder_hall_required": 3,
+      "dps": 112.0
+    },
+    {
+      "level": 4,
+      "cost": 300000,
+      "resource": "builder_gold",
+      "build_time_seconds": 43200,
+      "hitpoints": 910,
+      "builder_hall_required": 4,
+      "dps": 123.0
+    },
+    {
+      "level": 5,
+      "cost": 900000,
+      "resource": "builder_gold",
+      "build_time_seconds": 86400,
+      "hitpoints": 1050,
+      "builder_hall_required": 5,
+      "dps": 136.0
+    },
+    {
+      "level": 6,
+      "cost": 1400000,
+      "resource": "builder_gold",
+      "build_time_seconds": 172800,
+      "hitpoints": 1250,
+      "builder_hall_required": 6,
+      "dps": 148.0
+    },
+    {
+      "level": 7,
+      "cost": 2200000,
+      "resource": "builder_gold",
+      "build_time_seconds": 345600,
+      "hitpoints": 1450,
+      "builder_hall_required": 7,
+      "dps": 163.0
+    },
+    {
+      "level": 8,
+      "cost": 3200000,
+      "resource": "builder_gold",
+      "build_time_seconds": 518400,
+      "hitpoints": 1700,
+      "builder_hall_required": 8,
+      "dps": 180.0
+    },
+    {
+      "level": 9,
+      "cost": 4200000,
+      "resource": "builder_gold",
+      "build_time_seconds": 691200,
+      "hitpoints": 1950,
+      "builder_hall_required": 9,
+      "dps": 198.0
+    },
+    {
+      "level": 10,
+      "cost": 5200000,
+      "resource": "builder_gold",
+      "build_time_seconds": 864000,
+      "hitpoints": 2200,
+      "builder_hall_required": 10,
+      "dps": 220.0
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Doppelkanone"
+}

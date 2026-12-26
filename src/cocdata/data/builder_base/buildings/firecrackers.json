@@ -1,0 +1,106 @@
+{
+  "id": "firecrackers",
+  "name": "Firecrackers",
+  "name_de": "Kracher",
+  "name_de_verified": true,
+  "category": "defense",
+  "footprint": [
+    2,
+    2
+  ],
+  "source": "https://clashofclans.fandom.com/wiki/Firecrackers",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 40000,
+      "resource": "builder_gold",
+      "build_time_seconds": 900,
+      "hitpoints": 400,
+      "builder_hall_required": 3,
+      "dps": 59.0
+    },
+    {
+      "level": 2,
+      "cost": 80000,
+      "resource": "builder_gold",
+      "build_time_seconds": 7200,
+      "hitpoints": 460,
+      "builder_hall_required": 3,
+      "dps": 65.0
+    },
+    {
+      "level": 3,
+      "cost": 120000,
+      "resource": "builder_gold",
+      "build_time_seconds": 14400,
+      "hitpoints": 530,
+      "builder_hall_required": 3,
+      "dps": 71.0
+    },
+    {
+      "level": 4,
+      "cost": 300000,
+      "resource": "builder_gold",
+      "build_time_seconds": 43200,
+      "hitpoints": 610,
+      "builder_hall_required": 4,
+      "dps": 78.0
+    },
+    {
+      "level": 5,
+      "cost": 800000,
+      "resource": "builder_gold",
+      "build_time_seconds": 86400,
+      "hitpoints": 700,
+      "builder_hall_required": 5,
+      "dps": 84.0
+    },
+    {
+      "level": 6,
+      "cost": 1200000,
+      "resource": "builder_gold",
+      "build_time_seconds": 172800,
+      "hitpoints": 850,
+      "builder_hall_required": 6,
+      "dps": 93.0
+    },
+    {
+      "level": 7,
+      "cost": 2000000,
+      "resource": "builder_gold",
+      "build_time_seconds": 345600,
+      "hitpoints": 1000,
+      "builder_hall_required": 7,
+      "dps": 103.0
+    },
+    {
+      "level": 8,
+      "cost": 3000000,
+      "resource": "builder_gold",
+      "build_time_seconds": 518400,
+      "hitpoints": 1150,
+      "builder_hall_required": 8,
+      "dps": 112.0
+    },
+    {
+      "level": 9,
+      "cost": 4000000,
+      "resource": "builder_gold",
+      "build_time_seconds": 691200,
+      "hitpoints": 1300,
+      "builder_hall_required": 9,
+      "dps": 125.0
+    },
+    {
+      "level": 10,
+      "cost": 5000000,
+      "resource": "builder_gold",
+      "build_time_seconds": 777600,
+      "hitpoints": 1500,
+      "builder_hall_required": 10,
+      "dps": 137.0
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Kracher"
+}
