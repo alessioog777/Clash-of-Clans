@@ -119,6 +119,7 @@ class AttackConfig:
     layout_file: Path
     battle_file: Path
     plan_file: Path
+    trial_file: Path | None
     min_loot: int
     reward_file: Path
 
@@ -390,6 +391,7 @@ def _parse_attack(section: _Section) -> AttackConfig:
         layout_file=section.path("layout_file"),
         battle_file=section.path("battle_file"),
         plan_file=section.path("plan_file"),
+        trial_file=section.path("trial_file") if section._table["trial_file"] != "" else None,
         min_loot=section.integer("min_loot", 0, 100_000_000),
         reward_file=section.path("reward_file"),
     )

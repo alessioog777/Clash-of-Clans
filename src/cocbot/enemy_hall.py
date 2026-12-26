@@ -8,9 +8,14 @@ shows only its top, so the top of every picture is looked for there with a stric
 
 On 185 pictures of battles (25.12.) an uncovered hall scored 0.53 or more and everything else
 0.49 or less; the tops 0.71 or more against 0.53.
+
+The side at the upper right is taken only when it is clearly nearer than the one at the upper
+left (``NE_OVER_NW``): in 35 battles from there without that lead there were no three stars and
+12 with none or one, in 32 battles from the left with as small a lead 7 and 5 (24. to 26.12.).
 """
 
 import logging
+import re
 from functools import cache
 from pathlib import Path
 from typing import NamedTuple
@@ -47,11 +52,27 @@ HALF_WIDTH, HALF_HEIGHT = 435, 326
 # to the side) another one must be than the first of the plan to be taken instead.
 OUT = {"sw": (-1, 1), "se": (1, 1), "nw": (-1, -1), "ne": (1, -1)}
 MUCH_NEARER = 0.3
+# How much nearer the upper right side must be than the upper left one to be taken before it.
+NE_OVER_NW = 0.3
 # A town hall stands on the village's diamond; a little more for the uncertain middle.
 VILLAGE = 1.05
 
 
+class Hall(NamedTuple):
+    at: Point
+    score: float
+    # The file name of the picture it was found by, as "th19_cyan".
+    picture: str = ""
+
+    @property
+    def level(self) -> int | None:
+        """The town hall level that picture shows."""
+        number = re.match(r"th(\d+)", self.picture)
+        return None if number is None else int(number[1])
+
+
 class _Picture(NamedTuple):
+    name: str
     coarse: Frame
     sizes: tuple[Frame, ...]
 
@@ -60,21 +81,20 @@ def _scaled(picture: Frame, scale: float) -> Frame:
     return cv2.resize(picture, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
 
 
-def _prepared(picture: Frame) -> _Picture:
-    return _Picture(
-        _scaled(picture, COARSE * COARSE_SCALE), tuple(_scaled(picture, s) for s in SCALES)
-    )
+def _prepared(name: str, picture: Frame) -> _Picture:
+    coarse = _scaled(picture, COARSE * COARSE_SCALE)
+    return _Picture(name, coarse, tuple(_scaled(picture, s) for s in SCALES))
 
 
 @cache
 def _pictures() -> tuple[tuple[_Picture, ...], tuple[_Picture, ...]]:
     """The whole pictures and the tops of them."""
-    pictures = [read_image(path) for path in sorted(HALL_DIR.glob("*.png"))]
-    if not pictures or any(picture is None for picture in pictures):
+    pictures = {path.stem: read_image(path) for path in sorted(HALL_DIR.glob("*.png"))}
+    if not pictures or any(picture is None for picture in pictures.values()):
         raise VisionError(f"cannot read the town hall pictures in {HALL_DIR}")
     return (
-        tuple(_prepared(picture) for picture in pictures),
-        tuple(_prepared(picture[:TOP_ROWS]) for picture in pictures),
+        tuple(_prepared(name, picture) for name, picture in pictures.items()),
+        tuple(_prepared(name, picture[:TOP_ROWS]) for name, picture in pictures.items()),
     )
 
 
@@ -103,12 +123,10 @@ def _look_closely(area: Frame, picture: _Picture, x: int, y: int) -> tuple[Point
     return best
 
 
-def _search(
-    frame: Frame, top: int, pictures: tuple[_Picture, ...], limit: float
-) -> tuple[Point, float] | None:
+def _search(frame: Frame, top: int, pictures: tuple[_Picture, ...], limit: float) -> Hall | None:
     area = np.ascontiguousarray(frame[top:BOTTOM, LEFT:RIGHT])
     small = _scaled(area, COARSE)
-    best: tuple[Point, float] | None = None
+    best: Hall | None = None
     for picture in pictures:
         scores = cv2.matchTemplate(small, picture.coarse, cv2.TM_CCOEFF_NORMED)
         scores[_off_village(scores.shape, picture.coarse.shape[1], top)] = -1
@@ -116,45 +134,70 @@ def _search(
             _, _, _, (x, y) = cv2.minMaxLoc(scores)
             scores[max(0, y - NEAR) : y + NEAR + 1, max(0, x - NEAR) : x + NEAR + 1] = -1
             point, score = _look_closely(area, picture, int(x / COARSE), int(y / COARSE))
-            if score >= limit and (best is None or score > best[1]):
-                best = Point(LEFT + point.x, top + point.y + MIDDLE_ROWS), score
+            if score >= limit and (best is None or score > best.score):
+                middle = Point(LEFT + point.x, top + point.y + MIDDLE_ROWS)
+                best = Hall(middle, score, picture.name)
     return best
 
 
-def find_hall(frame: Frame) -> tuple[Point, float] | None:
-    """The middle of the town hall and its score; None when none is clear."""
+def find_hall(frame: Frame) -> Hall | None:
+    """The town hall, by the middle of it; None when none is clear."""
     whole, tops = _pictures()
     found = _search(frame, TOP, whole, MIN_SCORE)
     cut = _search(frame, BOTTOM - CUT_ROWS, tops, MIN_TOP_SCORE)
-    return max((hall for hall in (found, cut) if hall), key=lambda hall: hall[1], default=None)
+    return max((hall for hall in (found, cut) if hall), key=lambda hall: hall.score, default=None)
+
+
+def out(edge: str, hall: Point) -> float:
+    """How far from the middle ``hall`` lies towards ``edge``: 1 is on the side."""
+    dx, dy = OUT[edge]
+    return dx * (hall.x - MIDDLE.x) / HALF_WIDTH + dy * (hall.y - MIDDLE.y) / HALF_HEIGHT
 
 
 def nearest_first(edges: list[str], hall: Point) -> list[str]:
-    """``edges`` with the side nearest to ``hall`` first, if it is much nearer."""
-
-    def out(edge: str) -> float:
-        dx, dy = OUT[edge]
-        return dx * (hall.x - MIDDLE.x) / HALF_WIDTH + dy * (hall.y - MIDDLE.y) / HALF_HEIGHT
-
-    best = max(edges, key=out)
-    if out(best) < out(edges[0]) + MUCH_NEARER:
+    """``edges`` with the side nearest to ``hall`` first, if it is much nearer. The upper left
+    side goes before the upper right one unless that is clearly nearer (``NE_OVER_NW``)."""
+    best = max(edges, key=lambda edge: out(edge, hall))
+    if out(best, hall) < out(edges[0], hall) + MUCH_NEARER:
         return edges
-    return [best, *(edge for edge in edges if edge != best)]
+    first = [best]
+    if best == "ne" and "nw" in edges and out("ne", hall) - out("nw", hall) < NE_OVER_NW:
+        first = ["nw", "ne"]
+    return [*first, *(edge for edge in edges if edge not in first)]
 
 
-def side_by_hall(edges: list[str], frame: Frame) -> list[str]:
-    """The order in which the sides are tried; unchanged when no town hall is found."""
-    if len(edges) < 2:
-        return edges
+def look_for_hall(frame: Frame) -> Hall | None:
+    """``find_hall``; a failure is logged and is as good as no town hall."""
     try:
-        found = find_hall(frame)
+        return find_hall(frame)
     except (VisionError, cv2.error) as exc:
         log.warning(format_event("attack_side", status="error", error=" ".join(str(exc).split())))
+        return None
+
+
+def side_by_hall(edges: list[str], hall: Hall | None) -> list[str]:
+    """The order in which the sides are tried; unchanged when no town hall was found."""
+    if len(edges) < 2:
         return edges
-    if found is None:
+    if hall is None:
         log.info(format_event("attack_side", edge=edges[0], hall="not_found"))
         return edges
-    hall, score = found
-    order = nearest_first(edges, hall)
-    log.info(format_event("attack_side", edge=order[0], x=hall.x, y=hall.y, score=round(score, 2)))
+    at = hall.at
+    order = nearest_first(edges, at)
+    # The two leads the order hangs on: of the nearest side over the first of the plan, and of
+    # the upper right side over the upper left one.
+    lead = max(out(edge, at) for edge in edges) - out(edges[0], at)
+    log.info(
+        format_event(
+            "attack_side",
+            edge=order[0],
+            x=at.x,
+            y=at.y,
+            score=round(hall.score, 2),
+            level=hall.level or "-",
+            picture=hall.picture or "-",
+            lead=f"{lead:.2f}",
+            ne_over_nw=f"{out('ne', at) - out('nw', at):.2f}",
+        )
+    )
     return order

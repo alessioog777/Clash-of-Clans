@@ -310,6 +310,23 @@ starts the same routine between its village chores.
   configuration.
 - `--edge sw|se|nw|ne` only changes which edge of the plan is tried first; the other edges
   follow in the order of the plan and are still used when the game refuses the first.
+- A changed plan can be on trial: with `[attack] trial_file = "config/attack_trial.toml"` in
+  `config/local.toml` every second battle of that army plays it, also after a restart
+  (`logs/plan_trial.json`). Off by default.
+- The trial that comes with the bot, `electro_middle`, first sets four Electro Dragons on the
+  flanks of an upper side as a funnel and sends the other seven through the middle 8 s later.
+  Only bases whose town hall is found above y = 380 take part; on all others the bot plays
+  `electro` and no turn is used up. The log says so for both plans
+  (`attack_plan_chosen name=... trial_eligible=true|false`). Leave `[edge_points]` off during a
+  trial: it would correct refused points of `electro` only.
+- Every battle ends with a line `battle_report`: plan, `trial_eligible`, side, place and level of
+  the town hall, cards left over, stars, percent. `python scripts/compare_plans.py
+  logs/cocbot.log*` compares the plans against town hall 19 (`--level` for another one). The log
+  keeps about 8 MB; for a long trial save the files before that or raise
+  `[logging] backup_count`.
+- The bot attacks from the upper right only when the town hall is clearly nearer from there than
+  from the upper left (`enemy_hall.NE_OVER_NW`), else from the upper left. `attack_side` logs
+  the level and the leads (`level`, `lead`, `ne_over_nw`).
 - The plan (`config/attack_plan.toml`) says which unit goes to which numbered point of an
   edge, how many per point and when; the points and buttons are named in
   `config/battle.toml`. Units the troop bar does not show are left out.

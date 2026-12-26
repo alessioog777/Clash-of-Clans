@@ -17,16 +17,18 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from cocbot.attack_battle import Aim, BarDump, Battle, PlanStopped, Report, TooFewTroops, ZoomDump
+from cocbot.attack_battle import Aim, BarDump, Battle, PlanStopped, TooFewTroops, ZoomDump
 from cocbot.attack_edge import EdgeFinder
 from cocbot.attack_home import WayHome
 from cocbot.attack_layout import AttackLayout
+from cocbot.attack_report import Report, format_report
 from cocbot.attack_tap import AttackTapper, BarReader, TapRecord
 from cocbot.battle_result import BattleResult
 from cocbot.battle_speed import SpeedDump, SpeedUp
 from cocbot.config import ScoutConfig
 from cocbot.device import Device, sends_input
 from cocbot.errors import BotError, SessionLocked, VisionError
+from cocbot.plan_trial import PlanTurns
 from cocbot.reward_choice import RewardChoice
 from cocbot.scout import Decision, Scout, ScoutedEnemy, ScoutResult, ScoutStatus, always_skip
 from cocbot.scout_layout import ScoutLayout
@@ -105,6 +107,7 @@ class Attack:
         aim: Aim | None = None,
         edge_finder: EdgeFinder | None = None,
         step_out: str = "off",
+        turns: PlanTurns | None = None,
     ) -> None:
         if type(min_troops) is not int or min_troops < 0:
             raise ValueError("min_troops must be a non-negative integer")
@@ -116,6 +119,7 @@ class Attack:
         self._aim = aim
         self._edge_finder = edge_finder
         self._step_out = step_out
+        self._turns = turns or PlanTurns(None, on=False)
         self._layout = layout
         self._classifier = classifier
         self._device = device
@@ -184,6 +188,7 @@ class Attack:
             aim=self._aim,
             edge_finder=self._edge_finder,
             step_out=self._step_out,
+            turns=self._turns,
         )
         too_few = False
         result.report = battle.report
@@ -229,6 +234,8 @@ class Attack:
         result.committed = tapper.committed
         result.battle = home.battle_result
         result.reconnected = home.reconnected
+        if result.committed:
+            log.info(format_report(result.report, result.battle))
         log.info(
             format_event(
                 "attack_end",

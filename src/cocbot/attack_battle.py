@@ -10,8 +10,8 @@
    limit), at most ``MAX_ZOOM_TESTS``. Without that proof nothing is deployed, and the
    view at rest after each turn goes to the ``dump`` callback for a later look;
 3. carry out the plan (``config/attack_plan.toml``; of its plans the one that fits the
-   troop bar, ``attack_plan.choose_plan``): select a card, put its units on named
-   points at the edge of the map, drop spells on named points, use hero abilities. Every
+   troop bar, ``plan_trial.PlanTurns``): select a card, put its units on named points
+   at the edge of the map, drop spells on named points, use hero abilities. Every
    tap is checked: the count of the card must go down, the card must change. A point that
    does not take two taps in a row is blocked (the red zone of the enemy) and the next
    point, or before the first deployment the next edge, is used. A tap without effect is
@@ -28,7 +28,6 @@ it gives up; the way home (``attack_home``) follows either way.
 import logging
 import math
 from collections.abc import Callable
-from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -40,7 +39,8 @@ from cocbot.attack_cards import used as _used
 from cocbot.attack_cards import went_out as _went_out
 from cocbot.attack_edge import EdgeFinder, EdgeOut
 from cocbot.attack_layout import AttackLayout
-from cocbot.attack_plan import Action, Step, choose_plan
+from cocbot.attack_plan import Action, Step
+from cocbot.attack_report import Report, cards_of
 from cocbot.attack_row import RowOut
 from cocbot.attack_siege import SiegeOut
 from cocbot.attack_spells import NEVER_LEFT, NO_TROOPS, SpellsOnTroops
@@ -48,9 +48,9 @@ from cocbot.attack_tap import AttackTapper, Outcome, Sight
 from cocbot.attack_zap import Zap
 from cocbot.attack_zoom import PlanStopped, ZoomOut
 from cocbot.battle_layout import MAP_SCREENS, check_map_point
-from cocbot.enemy_hall import side_by_hall
 from cocbot.errors import InputError, VisionError
 from cocbot.geometry import Frame
+from cocbot.plan_trial import PlanTurns
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
 from cocbot.troop_bar import CardState, Slot, SlotKind, TroopBar, confirm_bar, name_doubles
@@ -80,17 +80,6 @@ HERO_REREAD_S = 1.0
 _BATTLE = MAP_SCREENS | {Screen.REWARD_POPUP, Screen.UNKNOWN}
 
 
-@dataclass
-class Report:
-    """What a battle did, as far as it was seen to take effect."""
-
-    # Units whose deployment was seen to take effect, and how many.
-    deployed: dict[str, int] = field(default_factory=dict)
-    abilities: list[str] = field(default_factory=list)
-    # Taps that showed no effect: "deploy pekka sw1".
-    wasted: list[str] = field(default_factory=list)
-
-
 class TooFewTroops(PlanStopped):
     """The troop bar shows fewer troop units than wanted: nothing is deployed."""
 
@@ -113,8 +102,10 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
         aim: Aim | None = None,
         edge_finder: EdgeFinder | None = None,
         step_out: str = "off",
+        turns: PlanTurns | None = None,
     ) -> None:
         self._tapper = tapper
+        self._turns = turns or PlanTurns(None, on=False)
         self._aim = aim
         self._edge_finder = edge_finder
         self._on_sight = on_sight or (lambda _sight: None)
@@ -122,8 +113,7 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
         self._bar_dump = bar_dump
         # The frame of the last lit enemy village.
         self._frame: Frame | None = None
-        # The last frame of every view at rest while zooming out, by label (emptied
-        # once the proof is done).
+        # The last frame of every view at rest while zooming out, by label.
         self.rest_frames: list[tuple[str, Frame]] = []
         self._min_troops = min_troops
         self._layout = layout
@@ -252,16 +242,14 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
                 f"too few troops: the troop bar shows {troops}, at least "
                 f"{self._min_troops} are wanted"
             )
-        plan = choose_plan(self._layout.plan, units_of(self._tapper.reference))
-        log.info(format_event("attack_plan_chosen", name=plan.name))
+        plan = self._turns.choose(self._layout.plan, units_of(self._tapper.reference))
         self._change_siege(plan)
         self._zoom_out()
         self._late_blimp()
         units = units_of(self._tapper.reference)
-        if plan.aim_spells and not plan.edge_chosen:  # fixed spell points belong to one side
-            self._edges = side_by_hall(self._edges, self._sight().frame)
+        self.report.cards = cards_of(self._tapper.reference)
         self._aim_spells = plan.aim_spells
-        self._move_edge_points(lambda: self._sight().frame)
+        plan = self._choose_side(plan, lambda: self._sight().frame)
         if self._aim is not None:
             self._zap(self._aim)
         for step in plan.steps:
@@ -454,8 +442,9 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
                 if not spell:
                     self._points_took([target])
                 if self._started is None:
-                    self._started = outcome.sight.at
+                    self._started, self.report.side = outcome.sight.at, edge
                     log.info(format_event("attack_commit", edge=edge))
+                    self._turns.played()
                 return True
             self._strikes[name] = self._strikes.get(name, 0) + 1
             if self._strikes[name] >= 2:
