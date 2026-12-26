@@ -15,6 +15,7 @@ from cocbot.geometry import Point
 from cocbot.handlers import DryRunDevice
 from cocbot.ranked_look import RankedArmy
 from cocbot.ranked_run import TRIES
+from cocbot.ranked_search import RankedSearch
 from cocbot.ranked_status import FILE, read_status
 from cocbot.ranked_tap import FORBIDDEN, ranked_buttons
 from cocbot.scout_layout import contains
@@ -360,6 +361,57 @@ def test_a_cut_while_the_question_is_open_is_no_attack(rig, monkeypatch, error):
     r.sim._enter("village")
     assert r.run() == "done" and r.sim.fights == 2
     r.clean()
+
+
+@pytest.mark.parametrize("after", [3.0, 10.0, 40.0])
+def test_clouds_that_come_late_after_the_answer_are_not_missed(rig, after):
+    r = rig(once=True)
+    r.sim.window_after = after
+    assert r.run() == "done" and r.sim.fights == 1
+    assert len(r.status.attacks) == 1 and r.status.attacks[0].finished
+    r.clean()
+
+
+def test_a_session_locked_at_the_answer_is_no_attack(rig, monkeypatch):
+    r = rig()
+    tap, at = r.sim.tap, ["confirm"]
+
+    def locked(point):
+        if at and r.sim.state == at[0]:
+            at.pop()
+            raise SessionLocked("locked")
+        tap(point)
+
+    monkeypatch.setattr(r.sim, "tap", locked)
+    with pytest.raises(SessionLocked):
+        r.tick()
+    assert r.sim.fights == 0 and r.status.attacks == [] and r.routine.ended == ""
+
+
+def test_pictures_that_fail_at_the_question_are_waited_for_only_so_long(rig, clock, monkeypatch):
+    r = rig(once=True)
+    real, seen = r.sim.screenshot, []
+
+    def screenshot():
+        if r.sim.state == "confirm":
+            seen.append(clock.now)
+            if 2 < len(seen) and clock.now - seen[0] < 900:
+                raise BotError("no picture")
+        return real()
+
+    monkeypatch.setattr(r.sim, "screenshot", screenshot)
+    searches = []
+    run = RankedSearch.run
+
+    def timed(self, *args, **kwargs):
+        try:
+            return run(self, *args, **kwargs)
+        finally:
+            searches.append(clock.now)
+
+    monkeypatch.setattr(RankedSearch, "run", timed)
+    r.run()
+    assert searches and searches[0] - seen[0] < 400
 
 
 def test_a_menu_that_does_not_open_is_tried_a_few_times_and_the_window_is_woken(rig):

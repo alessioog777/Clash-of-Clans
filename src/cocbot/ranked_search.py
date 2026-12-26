@@ -50,6 +50,9 @@ log = logging.getLogger("cocbot.ranked")
 READ_S = 5.0
 # Anything unknown after the clouds gets the time of a whole battle: it may be the opponent.
 BLIND_S = 300.0
+# The army window after "Attack!" gets this long before it is closed: a slow server may still
+# begin the battle, and nobody would play it.
+WINDOW_S = 60.0
 # An unknown screen after "Attack!" is saved once it has stayed so long.
 UNKNOWN_S = 4.0
 HOME_S = 20.0
@@ -316,7 +319,7 @@ class RankedSearch:
         start = clouds = self._clock()
         frame: Frame | None = None
         unknown: float | None = None
-        saved = False
+        saved = asked = False
         hits = odd = 0
         odd_since = start
         while True:
@@ -335,10 +338,10 @@ class RankedSearch:
                 unknown = now
             if seen.screen is Screen.ATTACK_SEARCH:
                 clouds = now
-            # The army window may show for a moment when the question closes. If it stays, the
-            # game has begun nothing: ``run`` closes it.
+            # The army window may show when the question closes. If it stays, the game has begun
+            # nothing: ``run`` closes it.
             window = seen.screen is Screen.ARMY_WINDOW
-            if odd >= 2 and (not window or now - odd_since >= READ_S):
+            if odd >= 2 and (not window or now - odd_since >= WINDOW_S):
                 self._ignored = window
                 if frame is not None:
                     self._save(frame, "ranked_unexpected")
@@ -346,11 +349,13 @@ class RankedSearch:
             searching = seen.screen is Screen.ATTACK_SEARCH
             most = CLOUDS_S if searching else CLOUDS_S + BLIND_S
             if now - clouds >= BLIND_S or now - start >= most:
-                self._ignored = self._asked(frame, seen)
+                self._ignored = asked
                 raise _Stop("no battle was recognised after the search")
             self._sleep(self._cfg.poll_interval_s)
-            frame, seen = self._look_on(frame)
-            if self._asked(frame, seen):
+            before = frame
+            frame, seen = self._look_on(before)
+            asked = frame is not before and self._asked(frame, seen)  # not an old picture
+            if asked:
                 if self._confirm():
                     # Nothing had begun before: the time counts from here.
                     start = clouds = self.begun_at = self._clock()
@@ -385,13 +390,14 @@ class RankedSearch:
         if self._tapper.left(CONFIRM) <= 0:
             self._ignored = True  # the question is still there: ``run`` cancels it
             raise _Stop(no_effect(CONFIRM))
+        left = self._tapper.left(CONFIRM)
         try:
-            return self._tapper.press(CONFIRM)[0]
+            self._tapper.press(CONFIRM)
         except SessionLocked:
             raise
         except BotError as exc:
             log.warning(format_event("ranked_tap_failed", error=" ".join(str(exc).split())))
-            return True  # it may have arrived all the same
+        return self._tapper.left(CONFIRM) < left  # sent, whether it failed or not
 
     # -- the way out, before anything has begun ------------------------------------------
     def _leave(self) -> tuple[bool, Screen | None]:

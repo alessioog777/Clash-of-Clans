@@ -49,6 +49,9 @@ class RankedSim(AttackSim):
         self.asks_after = 0.0
         self.refuses = 0
         self._asks_at: float | None = None
+        # The answer leads back to the army window for so many seconds before the clouds.
+        self.window_after = 0.0
+        self._begins_at: float | None = None
 
     def look_card(self, _frame) -> RankedCard | None:
         if self.state != "attack_menu":
@@ -79,6 +82,9 @@ class RankedSim(AttackSim):
 
     def _settle(self) -> None:
         super()._settle()
+        if self._begins_at is not None and self._clock.now >= self._begins_at:
+            self._begins_at = None
+            self._begin()
         if self._asks_at is not None and self._clock.now >= self._asks_at:
             self._asks_at = None
             self._enter("confirm")
@@ -112,6 +118,9 @@ class RankedSim(AttackSim):
                 self.bad.append(("confirm", self.state, point))
             elif "confirm" in self.ignore:
                 self.ignore.remove("confirm")
+            elif self.window_after:
+                self._begins_at = self._clock.now + self.window_after
+                self._enter("army_window")
             elif self.refuses:
                 self.refuses -= 1
                 self._enter("army_window")

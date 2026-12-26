@@ -13,7 +13,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from cocbot.device import Device, sends_input
-from cocbot.errors import BotError
+from cocbot.errors import BotError, SessionLocked
 from cocbot.geometry import Frame, Point, Region
 from cocbot.handlers import TapLimiter
 from cocbot.ranked_look import CardState, confirm_shown, ranked_army, ranked_card
@@ -145,7 +145,11 @@ class RankedTapper:
         if sends_input(self._device):
             before()
         self.taps.append(TapRecord(name, button.tap, seen.screen, now))
-        self._device.tap(button.tap)
+        try:
+            self._device.tap(button.tap)
+        except SessionLocked:
+            self.taps.pop()  # a locked session: nothing was sent
+            raise
         event = "ranked_tap" if sends_input(self._device) else "ranked_would_tap"
         log.info(format_event(event, button=name, x=button.tap.x, y=button.tap.y))
         return True, seen
