@@ -126,8 +126,10 @@ class RankedSearch:
                 # "Attack!" was ignored, as it seemed. The village after it is the proof.
                 self.begun = self._ignored and not result.home
         except SessionLocked:
+            self.begun = self.begun and not self._unanswered()
             raise
         except BaseException:
+            self.begun = self.begun and not self._unanswered()
             if not self.begun and sends_input(self._device):
                 self._leave_quietly()
             raise
@@ -268,6 +270,8 @@ class RankedSearch:
                 return None
             if seen.screen in targets:
                 return seen
+            if name == START and self.begun and self._asked(*self._look_on()):
+                return Classification(Screen.UNKNOWN, 0.0, ())  # that tap did arrive
             waiting = seen.screen in (self._tapper.screen_of(name), Screen.UNKNOWN)
             if not waiting or self._clock() >= give_up:
                 # Tapped before, and the window still stands there: that tap was ignored.
@@ -314,11 +318,13 @@ class RankedSearch:
         unknown: float | None = None
         saved = False
         hits = odd = 0
+        odd_since = start
         while True:
             now = self._clock()
             waiting = seen.screen in (Screen.UNKNOWN, Screen.ATTACK_SEARCH)
             hits = hits + 1 if seen.screen in MAP_SCREENS else 0
             odd = 0 if hits or waiting else odd + 1
+            odd_since = now if odd <= 1 else odd_since
             if hits >= 2:
                 if frame is not None:
                     self._save(frame, "ranked_scout")
@@ -329,20 +335,25 @@ class RankedSearch:
                 unknown = now
             if seen.screen is Screen.ATTACK_SEARCH:
                 clouds = now
-            if odd >= 2:
+            # The army window may show for a moment when the question closes. If it stays, the
+            # game has begun nothing: ``run`` closes it.
+            window = seen.screen is Screen.ARMY_WINDOW
+            if odd >= 2 and (not window or now - odd_since >= READ_S):
+                self._ignored = window
                 if frame is not None:
                     self._save(frame, "ranked_unexpected")
                 raise _Stop(f"unexpected screen instead of the opponent: {seen.screen.value}")
             searching = seen.screen is Screen.ATTACK_SEARCH
             most = CLOUDS_S if searching else CLOUDS_S + BLIND_S
             if now - clouds >= BLIND_S or now - start >= most:
+                self._ignored = self._asked(frame, seen)
                 raise _Stop("no battle was recognised after the search")
             self._sleep(self._cfg.poll_interval_s)
             frame, seen = self._look_on(frame)
             if self._asked(frame, seen):
-                self._confirm()
-                # Nothing has begun yet: the time counts from here.
-                start = clouds = self.begun_at = self._clock()
+                if self._confirm():
+                    # Nothing had begun before: the time counts from here.
+                    start = clouds = self.begun_at = self._clock()
                 unknown = None
                 continue
             if (
@@ -357,17 +368,30 @@ class RankedSearch:
     def _asked(self, frame: Frame | None, seen: Classification) -> bool:
         return frame is not None and seen.screen is Screen.UNKNOWN and confirm_shown(frame)
 
-    def _confirm(self) -> None:
+    def _unanswered(self) -> bool:
+        """The question stands there and was never answered: no attack is used up."""
+        if any(tap.button == CONFIRM for tap in self._tapper.taps):
+            return False
+        try:
+            return self._asked(*self._look())
+        except Exception:
+            return False
+
+    def _confirm(self) -> bool:
         """Answer the question with "Attack!"; one that stays all the same is closed."""
+        if self._halt() and not any(tap.button == CONFIRM for tap in self._tapper.taps):
+            self.halted = self._ignored = True
+            raise _Stop("asked to stop")
         if self._tapper.left(CONFIRM) <= 0:
             self._ignored = True  # the question is still there: ``run`` cancels it
             raise _Stop(no_effect(CONFIRM))
         try:
-            self._tapper.press(CONFIRM)
+            return self._tapper.press(CONFIRM)[0]
         except SessionLocked:
             raise
         except BotError as exc:
             log.warning(format_event("ranked_tap_failed", error=" ".join(str(exc).split())))
+            return True  # it may have arrived all the same
 
     # -- the way out, before anything has begun ------------------------------------------
     def _leave(self) -> tuple[bool, Screen | None]:

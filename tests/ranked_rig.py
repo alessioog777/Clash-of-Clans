@@ -45,6 +45,10 @@ class RankedSim(AttackSim):
         self.fights = 0
         # The question "Confirm Attack" behind "Attack!" (live 26.12.).
         self.asks = True
+        # It opens so many seconds after the tap; a "no" of the game closes it again.
+        self.asks_after = 0.0
+        self.refuses = 0
+        self._asks_at: float | None = None
 
     def look_card(self, _frame) -> RankedCard | None:
         if self.state != "attack_menu":
@@ -64,7 +68,9 @@ class RankedSim(AttackSim):
 
     def screenshot(self):
         self._settle()
-        return texture(11) if self.state == "confirm" else super().screenshot()
+        if self.state == "confirm" and self.interrupt_screenshot_in != "confirm":
+            return texture(11)
+        return super().screenshot()
 
     def _begin(self) -> None:
         self.fights += 1
@@ -73,6 +79,9 @@ class RankedSim(AttackSim):
 
     def _settle(self) -> None:
         super()._settle()
+        if self._asks_at is not None and self._clock.now >= self._asks_at:
+            self._asks_at = None
+            self._enter("confirm")
         if self.state == "scout":
             self.state = "battle"  # no "next" in a ranked battle
         if self.state == "battle" and self.state_age >= IDLE_S:
@@ -103,6 +112,9 @@ class RankedSim(AttackSim):
                 self.bad.append(("confirm", self.state, point))
             elif "confirm" in self.ignore:
                 self.ignore.remove("confirm")
+            elif self.refuses:
+                self.refuses -= 1
+                self._enter("army_window")
             else:
                 self._begin()
         elif contains(CLOSE_X, point):
@@ -111,6 +123,8 @@ class RankedSim(AttackSim):
             self.bad.append(("window", self.state, point))
         elif "start" in self.ignore:
             self.ignore.remove("start")
+        elif self.asks_after:
+            self._asks_at = self._asks_at or self._clock.now + self.asks_after
         elif self.asks:
             self._enter("confirm")
         else:

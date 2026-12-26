@@ -170,6 +170,8 @@ class RankedRoutine:
             result = self._fight(ctx.device, search)
         except BaseException as exc:
             self._read(search)
+            if not search.begun and len(self._file.now.attacks) > self.made:
+                self._file.not_begun()
             if search.begun:
                 self._end("interrupted", f"cut off by {type(exc).__name__}: {error_text(exc)}")
             elif not isinstance(exc, SessionLocked):
@@ -177,13 +179,13 @@ class RankedRoutine:
                 self._again(ctx, error_text(exc), "no_battle")
             raise
         self._read(search)
+        if not search.begun and len(self._file.now.attacks) > self.made:
+            self._file.not_begun()
         if search.begun:
             self._fought(result)
         elif search.halted:
             return  # the pause or the stop is carried out before the next tick
         else:
-            if len(self._file.now.attacks) > self.made:
-                self._file.not_begun()
             self._not_fought(ctx, search, result)
 
     def _fought(self, result: AttackResult) -> None:
