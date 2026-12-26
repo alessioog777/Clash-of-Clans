@@ -77,9 +77,11 @@ ARMY_RESERVE = Point(883, 287)
 # From the middle of a card to its red minus.
 ARMY_MINUS = (23, 41)
 ARMY_POOL = Region(150, 440, 910, 190)
-# The troop bar: slot 0 is the hero, 1 to 7 the squads.
-CARD_LEFT, CARD_STEP, CARD_Y = 219, 88, 690
-CARD_POINTS = (Point(158, CARD_Y), *(Point(257 + CARD_STEP * k, CARD_Y) for k in range(7)))
+# The troop bar: slot 0 is the hero, 1 to 8 the squads. The eighth comes with the second
+# stage when there are six army camps, a little closer to its neighbour (live 26.12.).
+CARD_Y = 690
+CARD_LEFTS = (*(219 + 88 * k for k in range(7)), 828)
+CARD_POINTS = (Point(158, CARD_Y), *(Point(left + 38, CARD_Y) for left in CARD_LEFTS))
 HEADER = Region(520, 5, 160, 35)
 DEFENDER = Region(45, 6, 90, 32)
 SPEED = Region(1060, 400, 140, 140)

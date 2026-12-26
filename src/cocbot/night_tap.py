@@ -123,7 +123,7 @@ KINDS: Mapping[str, NightKind] = {
     ),
     "army_pool": NightKind(ARMY_POOL, 14),
     "card": NightKind(
-        Region(130, 665, 685, 50), 900, spots=CARD_POINTS, half=CARD_HALF, after=0.12
+        Region(130, 665, 770, 50), 900, spots=CARD_POINTS, half=CARD_HALF, after=0.12
     ),
     "ground": NightKind(Region(150, 95, 860, 517), 300, BATTLE_FORBIDDEN, after=0.35),
     "speed": NightKind(SPEED, 24, after=0.3),

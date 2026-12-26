@@ -13,11 +13,11 @@ import cv2
 import numpy as np
 
 from cocbot.geometry import Frame, Point, Region
-from cocbot.night_layout import CARD_LEFT, CARD_POINTS, CARD_STEP
+from cocbot.night_layout import CARD_LEFTS, CARD_POINTS
 from cocbot.night_vision import require, template
 
 HERO = 0
-SLOTS = (1, 2, 3, 4, 5, 6, 7)
+SLOTS = (1, 2, 3, 4, 5, 6, 7, 8)
 EMPTY_MAX = 125.0
 GREY_SPREAD = 14.0
 # Darkest 5 % of the hero's upper left: 145 under the veil, 26 at most without it.
@@ -43,7 +43,7 @@ Cards = Mapping[int, CardState]
 
 
 def _left(slot: int) -> int:
-    return CARD_LEFT + CARD_STEP * (slot - 1)
+    return CARD_LEFTS[slot - 1]
 
 
 def card_point(slot: int) -> Point:
@@ -89,7 +89,7 @@ def _hero(frame: Frame) -> CardState:
 
 
 def read_cards(frame: Frame) -> dict[int, CardState]:
-    """The state of the hero (0) and of the cards 1 to 7."""
+    """The state of the hero (0) and of the cards 1 to 8."""
     require(frame)
     return {HERO: _hero(frame), **{slot: _squad(frame, slot) for slot in SLOTS}}
 
