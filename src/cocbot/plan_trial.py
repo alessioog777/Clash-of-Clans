@@ -7,10 +7,16 @@ the trial has deploy points of its own: seven on each side it names, numbered li
 ``config/battle.toml``. It then attacks from one of these sides (of those of a plan with
 ``aim_spells`` the one nearest to the town hall), and from the others only when they are refused.
 
+Only a base whose town hall is found above ``HALL_ABOVE`` takes part: the trial comes from an
+upper side, and from there the way to a hall further down is long. On all other bases the plan
+itself is played, no matter whose turn it is, and no turn is used up. Both plans are judged by the
+same rule and the log says so for both (``trial_eligible``), so only like is compared with like.
+
 Which of the two was played last stands in ``<logging dir>/plan_trial.json``. It is written
 when a battle starts to deploy, and read before the next one: the turns go on after a restart,
 and a battle given up before its first troop takes no turn. The log names the plan of every
-battle (``attack_plan_chosen name=...``).
+battle (``attack_plan_chosen name=...``) and sums each one up (``battle_report``), which
+``scripts/compare_plans.py`` evaluates.
 """
 
 import json
@@ -32,6 +38,8 @@ log = logging.getLogger("cocbot.attack")
 FILE_NAME = "plan_trial.json"
 # So many deploy points has a side of config/battle.toml.
 POINTS = 7
+# The row (of 750) above which a town hall must stand for its base to take part in the trial.
+HALL_ABOVE = 380
 
 
 def _merged(plan: AttackPlan, steps: tuple[Step, ...]) -> tuple[Step, ...]:
@@ -92,13 +100,24 @@ def load_trial(path: Path, plan: AttackPlan) -> AttackPlan:
 
 
 class PlanTurns:
-    """Whose turn it is. ``path`` None keeps it in memory only."""
+    """Whose turn it is. ``path`` None keeps it in memory only; with ``on`` False no trial is
+    played or logged: for battles that are not part of the comparison."""
 
-    def __init__(self, path: Path | None) -> None:
+    def __init__(self, path: Path | None, *, on: bool = True) -> None:
         self._path = path
+        self._on = on
         self._last: dict[str, str] = {}
         # The plan on trial and the one of the two this battle plays.
         self._now: tuple[str, str] | None = None
+        # The plan it is a trial of, until ``settle`` has decided about this base.
+        self._base: AttackPlan | None = None
+        # Whether the base takes part; None without a trial for the army.
+        self.eligible: bool | None = None
+
+    @property
+    def open(self) -> bool:
+        """Whether the plan still depends on where the town hall is (``settle``)."""
+        return self._base is not None
 
     def _read(self) -> dict[str, str]:
         if self._path is None or not self._path.exists():
@@ -113,17 +132,34 @@ class PlanTurns:
 
     def choose(self, plan: AttackPlan, units: Collection[str]) -> AttackPlan:
         """The plan for a troop bar with ``units`` (``choose_plan``), or its trial when the
-        last battle played that plan itself."""
+        last battle played that plan itself. With a trial ``settle`` has the last word."""
         chosen = choose_plan(plan, units)
-        trial = next((one for one in plan.trials if one.trial_of == chosen.name), None)
-        self._now = None
+        trials = plan.trials if self._on else ()
+        trial = next((one for one in trials if one.trial_of == chosen.name), None)
+        self._now = self._base = self.eligible = None
         if trial is None:
+            log.info(format_event("attack_plan_chosen", name=chosen.name))
             return chosen
+        self._base = chosen
         self._last = self._read()
         if self._last.get(chosen.name) == chosen.name:
             chosen = trial
         self._now = (trial.trial_of, chosen.name)
         return chosen
+
+    def settle(self, plan: AttackPlan, hall: Point | None) -> AttackPlan:
+        """``plan`` as ``choose`` gave it, or the plan the trial is a change of when this base
+        does not take part: then no turn is used up either."""
+        base = self._base
+        if base is None:
+            return plan
+        self._base = None
+        self.eligible = hall is not None and hall.y < HALL_ABOVE
+        if not self.eligible:
+            plan, self._now = base, None
+        eligible = str(self.eligible).lower()
+        log.info(format_event("attack_plan_chosen", name=plan.name, trial_eligible=eligible))
+        return plan
 
     def played(self) -> None:
         """The battle of the plan ``choose`` gave has begun. Never raises: a turn that cannot

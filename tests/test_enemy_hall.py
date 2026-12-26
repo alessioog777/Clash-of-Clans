@@ -1,3 +1,4 @@
+import logging
 from dataclasses import replace
 from pathlib import Path
 
@@ -8,7 +9,7 @@ from attack_rig import shipped_attack_layout
 from siege_rig import SiegeSim
 from test_attack_siege import attack
 
-from cocbot.enemy_hall import HALL_DIR, find_hall, nearest_first, side_by_hall
+from cocbot.enemy_hall import HALL_DIR, Hall, find_hall, look_for_hall, nearest_first, side_by_hall
 from cocbot.geometry import Point
 
 EDGES = ["sw", "se", "nw", "ne"]
@@ -25,8 +26,10 @@ def village(name, x, y, folder=HALL_DIR):
 
 @pytest.mark.parametrize("name", ["th17.png", "th19.png", "th19_roof.png"])
 def test_hall_found(name):
-    hall, score = find_hall(village(name, 700, 150))
-    assert score > 0.9
+    found = find_hall(village(name, 700, 150))
+    hall, score, picture = found
+    assert score > 0.9 and f"{picture}.png" == name
+    assert found.level == int(name[2:4])
     assert abs(hall.x - 732) < 8 and abs(hall.y - 185) < 25
 
 
@@ -48,7 +51,7 @@ def test_hall_found(name):
 )
 def test_hall_of_a_real_village_found(name, corner, middle):
     """Cut from battles whose pictures are not among the templates."""
-    hall, score = find_hall(village(name, *corner, folder=CROPS))
+    hall, score, _ = find_hall(village(name, *corner, folder=CROPS))
     assert score > 0.54
     assert abs(hall.x - middle[0]) < 15 and abs(hall.y - middle[1]) < 20
 
@@ -73,7 +76,11 @@ def test_no_hall_outside_the_village():
         (Point(640, 340), "sw"),
         (Point(750, 200), "ne"),
         (Point(450, 200), "nw"),
-        (Point(607, 100), "ne"),
+        # The upper right side only when it is clearly nearer than the upper left one.
+        (Point(607, 100), "nw"),
+        (Point(610, 200), "nw"),
+        (Point(660, 200), "nw"),
+        (Point(670, 200), "ne"),
         (Point(800, 450), "se"),
         (Point(400, 450), "sw"),
     ],
@@ -84,10 +91,30 @@ def test_nearest_first(hall, edge):
     assert sorted(order) == sorted(EDGES)
 
 
+def test_the_upper_right_side_stays_second_and_a_plan_without_the_left_keeps_it():
+    assert nearest_first(EDGES, Point(660, 200)) == ["nw", "ne", "sw", "se"]
+    assert nearest_first(["sw", "ne"], Point(660, 200)) == ["ne", "sw"]
+    # The first side of a plan stays the first when none is much nearer.
+    assert nearest_first(["ne", "nw"], Point(610, 200)) == ["ne", "nw"]
+    # The order of the trial plan.
+    assert nearest_first(["nw", "ne"], Point(660, 200)) == ["nw", "ne"]
+    assert nearest_first(["nw", "ne"], Point(670, 200)) == ["ne", "nw"]
+
+
+def test_the_log_names_the_level_and_the_leads(caplog, monkeypatch):
+    monkeypatch.setattr(logging.getLogger("cocbot"), "propagate", True)
+    caplog.set_level(logging.INFO, logger="cocbot")
+    side_by_hall(EDGES, Hall(Point(660, 200), 0.91234, "th19_cyan"))
+    assert caplog.messages == [
+        "event=attack_side edge=nw x=660 y=200 score=0.9 level=19 picture=th19_cyan "
+        "lead=1.23 ne_over_nw=0.28"
+    ]
+
+
 def test_no_hall_or_one_side_keeps_the_order():
     empty = np.full((750, 1200, 3), 90, np.uint8)
-    assert side_by_hall(EDGES, empty) == EDGES
-    assert side_by_hall(["se"], village("th19.png", 700, 150)) == ["se"]
+    assert side_by_hall(EDGES, look_for_hall(empty)) == EDGES
+    assert side_by_hall(["se"], Hall(Point(450, 200), 0.9)) == ["se"]
 
 
 @pytest.mark.parametrize(
@@ -97,7 +124,7 @@ def test_only_a_plan_that_aims_its_spells_turns_to_the_hall(
     config, clock, monkeypatch, aim, chosen, first
 ):
     """Its fixed spell points belong to one side, and a side the user named stays."""
-    monkeypatch.setattr("cocbot.enemy_hall.find_hall", lambda _frame: (Point(750, 200), 0.9))
+    monkeypatch.setattr("cocbot.enemy_hall.find_hall", lambda _frame: Hall(Point(750, 200), 0.9))
     layout = shipped_attack_layout()
     dragons = replace(layout.plan.others[0], aim_spells=aim, edge_chosen=chosen)
     layout = replace(layout, plan=replace(layout.plan, others=(dragons,)))

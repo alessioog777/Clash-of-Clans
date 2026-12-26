@@ -7,7 +7,7 @@ import pytest
 from test_farm import Attacks, Harness, aborted, farm_cfg, messages
 
 from cocbot.attack import AttackResult, AttackStatus
-from cocbot.attack_battle import Report
+from cocbot.attack_report import Report
 from cocbot.farm import FREE_ABORT_WAITS_S, MAX_FREE_ABORTS
 from cocbot.state import Screen
 

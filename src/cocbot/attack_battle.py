@@ -28,7 +28,6 @@ it gives up; the way home (``attack_home``) follows either way.
 import logging
 import math
 from collections.abc import Callable
-from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -41,6 +40,7 @@ from cocbot.attack_cards import went_out as _went_out
 from cocbot.attack_edge import EdgeFinder, EdgeOut
 from cocbot.attack_layout import AttackLayout
 from cocbot.attack_plan import Action, Step
+from cocbot.attack_report import Report, cards_of
 from cocbot.attack_row import RowOut
 from cocbot.attack_siege import SiegeOut
 from cocbot.attack_spells import NEVER_LEFT, NO_TROOPS, SpellsOnTroops
@@ -80,17 +80,6 @@ HERO_REREAD_S = 1.0
 _BATTLE = MAP_SCREENS | {Screen.REWARD_POPUP, Screen.UNKNOWN}
 
 
-@dataclass
-class Report:
-    """What a battle did, as far as it was seen to take effect."""
-
-    # Units whose deployment was seen to take effect, and how many.
-    deployed: dict[str, int] = field(default_factory=dict)
-    abilities: list[str] = field(default_factory=list)
-    # Taps that showed no effect: "deploy pekka sw1".
-    wasted: list[str] = field(default_factory=list)
-
-
 class TooFewTroops(PlanStopped):
     """The troop bar shows fewer troop units than wanted: nothing is deployed."""
 
@@ -116,7 +105,7 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
         turns: PlanTurns | None = None,
     ) -> None:
         self._tapper = tapper
-        self._turns = turns or PlanTurns(None)
+        self._turns = turns or PlanTurns(None, on=False)
         self._aim = aim
         self._edge_finder = edge_finder
         self._on_sight = on_sight or (lambda _sight: None)
@@ -254,13 +243,13 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
                 f"{self._min_troops} are wanted"
             )
         plan = self._turns.choose(self._layout.plan, units_of(self._tapper.reference))
-        log.info(format_event("attack_plan_chosen", name=plan.name))
         self._change_siege(plan)
         self._zoom_out()
         self._late_blimp()
         units = units_of(self._tapper.reference)
+        self.report.cards = cards_of(self._tapper.reference)
         self._aim_spells = plan.aim_spells
-        self._choose_side(plan, lambda: self._sight().frame)
+        plan = self._choose_side(plan, lambda: self._sight().frame)
         if self._aim is not None:
             self._zap(self._aim)
         for step in plan.steps:
@@ -453,7 +442,7 @@ class Battle(ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
                 if not spell:
                     self._points_took([target])
                 if self._started is None:
-                    self._started = outcome.sight.at
+                    self._started, self.report.side = outcome.sight.at, edge
                     log.info(format_event("attack_commit", edge=edge))
                     self._turns.played()
                 return True

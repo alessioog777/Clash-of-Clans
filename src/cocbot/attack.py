@@ -17,10 +17,11 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from cocbot.attack_battle import Aim, BarDump, Battle, PlanStopped, Report, TooFewTroops, ZoomDump
+from cocbot.attack_battle import Aim, BarDump, Battle, PlanStopped, TooFewTroops, ZoomDump
 from cocbot.attack_edge import EdgeFinder
 from cocbot.attack_home import WayHome
 from cocbot.attack_layout import AttackLayout
+from cocbot.attack_report import Report, format_report
 from cocbot.attack_tap import AttackTapper, BarReader, TapRecord
 from cocbot.battle_result import BattleResult
 from cocbot.battle_speed import SpeedDump, SpeedUp
@@ -118,7 +119,7 @@ class Attack:
         self._aim = aim
         self._edge_finder = edge_finder
         self._step_out = step_out
-        self._turns = turns or PlanTurns(None)
+        self._turns = turns or PlanTurns(None, on=False)
         self._layout = layout
         self._classifier = classifier
         self._device = device
@@ -233,6 +234,8 @@ class Attack:
         result.committed = tapper.committed
         result.battle = home.battle_result
         result.reconnected = home.reconnected
+        if result.committed:
+            log.info(format_report(result.report, result.battle))
         log.info(
             format_event(
                 "attack_end",
