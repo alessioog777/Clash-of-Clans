@@ -160,3 +160,11 @@ def test_an_english_digit_in_the_place_of_the_sign_is_not_read(templates):
     frame[108:134, 616:637] = frame[175:176, 600:601]
     frame[108:134, 617:636] = zero
     assert read_battle_result(frame, templates).percent is None
+
+
+def test_the_result_of_a_ranked_battle_has_a_row_for_the_trophies(templates):
+    # Live 26.12.: the rows are closer together, their digits a little smaller.
+    frame = frames.texture(4)
+    frames.put(frame, frames.data("ranked/result.png"), Point(440, 280))
+    read = read_battle_result(frame, templates)
+    assert (read.gold, read.elixir, read.dark_elixir) == (886_838, 886_838, 9_019)

@@ -50,15 +50,22 @@ RESULT_READ_S = 6.0
 LOOT_NAMES = ("gold", "elixir", "dark_elixir")
 # Per loot row: the strip its right-aligned number ends in, a probe on its icon and the
 # colour of that icon ([b, g, r]).
-_ROWS: dict[str, tuple[Region, Region, tuple[int, int, int]]] = {
+_Rows = dict[str, tuple[Region, Region, tuple[int, int, int]]]
+_ROWS: _Rows = {
     "gold": (Region(470, 326, 162, 40), Region(652, 338, 14, 14), (19, 214, 255)),
     "elixir": (Region(470, 375, 162, 40), Region(652, 388, 12, 12), (255, 44, 228)),
     "dark_elixir": (Region(470, 424, 162, 40), Region(652, 438, 12, 12), (62, 41, 58)),
 }
+# After a ranked battle (live 26.12.) a fourth row shows the trophies: the rows are closer and
+# their digits a little smaller.
+_RANKED_ROWS: _Rows = {
+    name: (Region(at.x, at.y - up, at.w, at.h), Region(on.x, on.y - up, on.w, on.h), color)
+    for (name, (at, on, color)), up in zip(_ROWS.items(), (24, 27, 31), strict=True)
+}
 # A frame that still fades in was 17 and more away from the icon colours; a finished one 1.
 _ICON_TOLERANCE = 8
 # The digits are 21 pixels high, those of the counter templates 13.
-_LOOT_SCALE = 0.62
+_LOOT_SCALE, _RANKED_SCALE = 0.62, 0.65
 # The digits during a loot event ([b, g, r]): pixels this bright are digit cores, and a row
 # with more than half of them yellow (blue at most _YELLOW_BLUE) is read with the event's
 # tint.
@@ -255,16 +262,18 @@ def read_battle_result(frame: Frame, templates: ResultTemplates) -> BattleResult
         raise VisionError("frame must be a uint8 BGR image of shape (height, width, 3)")
     if frame.shape[:2] != (FRAME_SIZE.height, FRAME_SIZE.width):
         return BattleResult()
-    gold_probe, gold_color = _ROWS["gold"][1], _ROWS["gold"][2]
-    if not _is_color(frame, gold_probe, gold_color, _ICON_TOLERANCE):
+    looks = ((_ROWS, _LOOT_SCALE), (_RANKED_ROWS, _RANKED_SCALE))
+    lit = [look for look in looks if _is_color(frame, *look[0]["gold"][1:], _ICON_TOLERANCE)]
+    if not lit:
         return BattleResult()
+    rows, scale = lit[0]
     loot: dict[str, int | None] = {}
-    for name, (region, probe, color) in _ROWS.items():
+    for name, (region, probe, color) in rows.items():
         loot[name] = None
         if _is_color(frame, probe, color, _ICON_TOLERANCE):
             strip = region.crop(frame)
             loot[name] = read_number(
-                _scaled(strip, _LOOT_SCALE), templates.digits, tint=_digit_tint(strip)
+                _scaled(strip, scale), templates.digits, tint=_digit_tint(strip)
             )
     return BattleResult(
         stars=_read_stars(frame, templates), percent=_read_percent(frame, templates), **loot

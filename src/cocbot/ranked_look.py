@@ -30,6 +30,9 @@ MIN_SCORE, MAX_DIFF = 0.9, 18.0
 CARD_TITLE = Region(364, 440, 238, 44)
 CARD_WORDS = Region(368, 492, 232, 66)
 ARMY_TITLE = Region(74, 168, 184, 30)
+# "Confirm Attack" and the green "Attack!" of the question behind the army window (live 26.12.).
+CONFIRM_TITLE = Region(456, 199, 290, 50)
+CONFIRM_ATTACK = Region(642, 452, 128, 48)
 # "0/12" in pale yellow, right of a little sword; both move to the left as the number grows,
 # so the region holds the sword, too: its blade has more blue than any digit.
 # "4/4", "340/340" and "11/11" in white.
@@ -138,6 +141,16 @@ def ranked_window(frame: Frame) -> bool:
     """Whether the army window on ``frame`` is titled "Ranked Battle". The one of the farm has
     no title: its "Attack!" stands at the same place and starts another battle."""
     return _fits(frame) and _shows(frame, "army_title", ARMY_TITLE)
+
+
+def confirm_shown(frame: Frame) -> bool:
+    """The question "Confirm Attack": "Proceeding will use one of your remaining attacks."
+    While it stands there nothing has begun."""
+    return (
+        _fits(frame)
+        and _shows(frame, "confirm_title", CONFIRM_TITLE)
+        and _shows(frame, "confirm_attack", CONFIRM_ATTACK)
+    )
 
 
 def ranked_army(frame: Frame) -> RankedArmy | None:

@@ -1,9 +1,10 @@
 """The only path from the way into a ranked battle to ``device.tap``.
 
-Five buttons, by name. Each is sent only when two fresh frames in a row, the second one taken
+Seven buttons, by name. Each is sent only when two fresh frames in a row, the second one taken
 right before the tap, show its screen and pass its own proof: "Find a Match" of the ranked card
 needs that card with attacks left (never "Sign Up!", which stands at the same place), "Attack!"
-needs the army window titled "Ranked Battle" with a full army. There is no button on an enemy
+needs the army window titled "Ranked Battle" with a full army; the question "Confirm Attack"
+behind it, which is no screen of the classifier, is its own proof. There is no button on an enemy
 village here: neither "next" nor the red one that ends or surrenders a battle.
 """
 
@@ -12,10 +13,10 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from cocbot.device import Device, sends_input
-from cocbot.errors import BotError
+from cocbot.errors import BotError, SessionLocked
 from cocbot.geometry import Frame, Point, Region
 from cocbot.handlers import TapLimiter
-from cocbot.ranked_look import CardState, ranked_army, ranked_card
+from cocbot.ranked_look import CardState, confirm_shown, ranked_army, ranked_card
 from cocbot.scout_layout import ScoutLayout, contains
 from cocbot.scout_tap import TapRecord
 from cocbot.state import Screen
@@ -27,6 +28,8 @@ log = logging.getLogger("cocbot.ranked")
 Proof = Callable[[Frame], bool]
 # The tap that starts a battle that counts.
 START = "ranked_start"
+# The green "Attack!" of the question behind it, which really starts it, and its "Cancel".
+CONFIRM, CANCEL = "ranked_confirm", "ranked_cancel"
 # Never tapped: what stands beside the buttons of this module.
 FORBIDDEN: Mapping[str, Region] = {
     "Find a Match of the farm": Region(45, 487, 253, 79),
@@ -61,6 +64,10 @@ def army_is_full(frame: Frame) -> bool:
     return army is not None and army.full
 
 
+def asks_to_confirm(frame: Frame) -> bool:
+    return confirm_shown(frame)
+
+
 def ranked_buttons(scout: ScoutLayout) -> Mapping[str, RankedButton]:
     """The attack button and "Attack!" stand where the farm taps them, too."""
     attack, start = scout.buttons["attack"], scout.buttons["start_search"]
@@ -71,6 +78,12 @@ def ranked_buttons(scout: ScoutLayout) -> Mapping[str, RankedButton]:
             menu, Point(484, 527), Region(360, 486, 248, 82), 3, card_is_open
         ),
         START: RankedButton(window, start.tap, start.rect, 2, army_is_full),
+        CONFIRM: RankedButton(
+            Screen.UNKNOWN, Point(707, 477), Region(618, 440, 180, 74), 4, asks_to_confirm
+        ),
+        CANCEL: RankedButton(
+            Screen.UNKNOWN, Point(490, 477), Region(400, 440, 180, 74), 4, asks_to_confirm
+        ),
         # The red X of the window, and the village beside the menu.
         "close_window": RankedButton(window, Point(1106, 126), Region(1088, 108, 36, 36), 4),
         "close_menu": RankedButton(menu, Point(1000, 520), Region(940, 470, 120, 100), 4),
@@ -119,7 +132,11 @@ class RankedTapper:
         if self.left(name) <= 0:
             raise RankedError(f"the button {name!r} was tapped {button.most} times already")
         frame = self._device.screenshot()
-        if not self._classifier.shows(frame, {button.screen}) or not button.proof(frame):
+        # No anchor belongs to "unknown": there the proof alone decides.
+        known = button.screen is not Screen.UNKNOWN
+        if (known and not self._classifier.shows(frame, {button.screen})) or not button.proof(
+            frame
+        ):
             log.info(format_event("ranked_tap_withheld", button=name))
             return False, seen
         now = self._clock()
@@ -128,7 +145,11 @@ class RankedTapper:
         if sends_input(self._device):
             before()
         self.taps.append(TapRecord(name, button.tap, seen.screen, now))
-        self._device.tap(button.tap)
+        try:
+            self._device.tap(button.tap)
+        except SessionLocked:
+            self.taps.pop()  # a locked session: nothing was sent
+            raise
         event = "ranked_tap" if sends_input(self._device) else "ranked_would_tap"
         log.info(format_event(event, button=name, x=button.tap.x, y=button.tap.y))
         return True, seen
