@@ -107,6 +107,7 @@ def match_research_name(frame: Frame, top: int) -> ResearchName:
         NAME_X[1],
         _match_research_name,
         lambda match: (match.score, match.name_id),
+        key=("research", TEMPLATES_DIR),
     )
 
 

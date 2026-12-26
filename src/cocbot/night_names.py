@@ -85,6 +85,7 @@ def row_name(frame: Frame, top: int, anchor: int = NAME_ANCHOR) -> NightName:
         NAME_X[1] - TIME_X,
         lambda rows, y: _row_name(rows, y, anchor),
         lambda name: (name.score, name.name and (name.name, name.count)),
+        key=("night", TEMPLATES_DIR),
     )
 
 

@@ -266,6 +266,12 @@ def load_village_layout(path: Path, templates_dir: Path, size: Size) -> VillageL
     )
 
 
+# After collecting the counters run up for a moment: so many further looks, so far apart, until
+# two of them show the same. The next job may cover the counters for minutes.
+RECOUNT_LOOKS = 4
+RECOUNT_PAUSE_S = 0.5
+
+
 class VillageRoutine:
     """Handler of the village screen. One instance lives for the whole run."""
 
@@ -379,9 +385,23 @@ class VillageRoutine:
                 if self._still_there(frame, bubble):
                     self._backoff_until[bubble.kind] = ctx.now + self._cfg.no_effect_backoff_s
                     log.warning(format_event("collect_no_effect", kind=bubble.kind))
+            if tapped:
+                self._recount(ctx, frame)
         finally:
             if tapped:
                 log.info(format_event("collect_pass", taps=len(tapped)))
+
+    def _recount(self, ctx: TickContext, frame: Frame) -> None:
+        """Read the stock again after a pass; ``frame`` is the last one of the pass."""
+        for look in range(RECOUNT_LOOKS + 1):
+            if look:
+                self._sleep(RECOUNT_PAUSE_S)
+                frame = ctx.device.screenshot()
+            if self._classifier.classify(frame).screen is not Screen.VILLAGE:
+                return
+            before = self._last_read
+            if self._update_resources(ctx, frame) == before and look:
+                return
 
     def _backed_off(self, now: float) -> list[str]:
         return [kind for kind, until in self._backoff_until.items() if now < until]

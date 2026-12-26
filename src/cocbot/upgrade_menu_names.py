@@ -37,7 +37,7 @@ never the closest name:
 """
 
 import os
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from functools import cache
 
@@ -58,7 +58,7 @@ from cocbot.counters import (
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame
 from cocbot.images import read_image
-from cocbot.scaled_lines import read_line
+from cocbot.scaled_lines import COARSE, read_line
 from cocbot.upgrade_menu_layout import (
     ANCHOR_TOLERANCE,
     BUSY_NAME_BAND,
@@ -155,6 +155,9 @@ MAX_COUNT_DIGITS = 3
 TIME_END, TIME_SLACK = 1164, 2
 TIME_LETTER_GAP, TIME_MIN_GAP = 12, 30
 TIME_PART_WIDTH, TIME_INNER_GAP, TIME_PART_GAP = (14, 30), 3, (5, 7)
+# In a scaled picture a row is compared in many sizes: after the first ones only with the
+# names that fitted best so far (measured 26.12.: all of them took 8 s for one page).
+LEADERS = 8
 GLYPH_MIN_SCORE = 0.80
 GLYPH_MIN_MARGIN = 0.05
 
@@ -251,14 +254,32 @@ def _band(frame: Frame, top: int, busy: bool = False) -> np.ndarray:
     return letter_mask(frame[y0:y1, x0:x1])
 
 
+class _Leaders:
+    """The names one row is still compared with: all, after ``COARSE`` the ``LEADERS`` best."""
+
+    def __init__(self) -> None:
+        self._looks = 0
+        self._best: dict[str, float] = {}
+
+    def names(self) -> Collection[str]:
+        if self._looks < len(COARSE):
+            return NAMES
+        return sorted(self._best, key=self._best.__getitem__, reverse=True)[:LEADERS] or NAMES
+
+    def note(self, scores: Mapping[str, tuple[float, int, int]]) -> None:
+        self._looks += 1
+        for name_id, (score, _, _) in scores.items():
+            self._best[name_id] = max(score, self._best.get(name_id, 0.0))
+
+
 def mask_scores(
-    band: np.ndarray, anchor_col: int, busy: bool = False
+    band: np.ndarray, anchor_col: int, busy: bool = False, among: Collection[str] = NAMES
 ) -> dict[str, tuple[float, int, int]]:
-    """For every name: its best correlation with ``band`` at ``anchor_col`` (+-SHIFT) over
-    its cuts (``name_masks``), the column (in ``band``) where it matched best and the
-    width of the cut that did; 0.0 without a mask."""
+    """For every name of ``among``: its best correlation with ``band`` at ``anchor_col``
+    (+-SHIFT) over its cuts (``name_masks``), the column (in ``band``) where it matched best
+    and the width of the cut that did; 0.0 without a mask."""
     scores: dict[str, tuple[float, int, int]] = {}
-    for name_id in NAMES:
+    for name_id in among:
         scores[name_id] = (0.0, anchor_col, 0)
         for mask in name_masks(name_id, busy):
             found = _mask_score(band, anchor_col, mask)
@@ -335,17 +356,19 @@ def match_name(frame: Frame, top: int, anchor: int, *, busy: bool = False) -> Na
     """The whitelisted name of the row whose box starts at ``top``; ``anchor`` is where
     its first letter must be (x in the frame); ``busy``: a row of an upgrade in progress
     (its smaller font, no count read: text after the name leaves it unknown)."""
+    leaders = _Leaders()
     return read_line(
         frame,
         top,
         anchor,
         BUSY_NAME_X[1] if busy else _name_end(frame, top),
-        lambda rows, y: _match_name(rows, y, anchor, busy),
+        lambda rows, y: _match_name(rows, y, anchor, busy, leaders),
         lambda match: (match.score, match.name_id and (match.name_id, match.count)),
+        key=("menu", busy, TEMPLATES_DIR),
     )
 
 
-def _match_name(frame: Frame, top: int, anchor: int, busy: bool) -> NameMatch:
+def _match_name(frame: Frame, top: int, anchor: int, busy: bool, leaders: _Leaders) -> NameMatch:
     band = _band(frame, top, busy)
     x0 = BUSY_NAME_X[0] if busy else NAME_X[0]
     # Columns are judged on the name line itself, matching may shift into the margins.
@@ -356,7 +379,8 @@ def _match_name(frame: Frame, top: int, anchor: int, busy: bool) -> NameMatch:
     first = int(np.argmax(columns))
     if abs(x0 + first - anchor) > ANCHOR_TOLERANCE:
         return NameMatch(None, 0.0, reason=f"text starts at x {x0 + first}")
-    scores = mask_scores(band, first, busy)
+    scores = mask_scores(band, first, busy, leaders.names())
+    leaders.note(scores)
     ranked = _ranked(scores)
     best, second = ranked[0], ranked[1]
     score = scores[best][0]
