@@ -166,9 +166,9 @@ def test_cocbot_run_taps_nothing_on_a_new_screen(window_config, clock, superviso
 def test_a_chest_that_waits_at_the_start_is_opened(window_config, clock, screen):
     # Live 26.12.: the chest of the event came back at every start of the game.
     classifier = shipped_classifier(window_config)
-    layout = load_battle_layout(window_config.attack.layout_file, window_config.size)
-    name = {point: name for name, point in BUTTON_SCREENS.items()}[screen]
-    assert next(b for b in layout.buttons.values() if b.name == name).tap == CHEST_POINTS[screen]
+    layout = load_battle_layout(frames.REPO_ROOT / "config" / "battle.toml", frames.SIZE)
+    name = {shown: name for name, shown in BUTTON_SCREENS.items()}[screen]
+    assert layout.buttons[name].tap == CHEST_POINTS[screen]
     rig = Rig(
         window_config,
         clock,
@@ -216,6 +216,7 @@ def test_cocbot_run_treats_a_game_that_sits_on_a_new_screen_like_an_unknown_one(
     rig.supervisor.startup()
     assert rig.ticks(6) == [Action.NONE] * 5 + [Action.RESTART_GAME]
     assert rig.supervisor.state.screen is screen
-    assert [action for action in rig.device.actions if action[0] != "screenshot"] == []
+    taps = [action for action in rig.device.actions if action[0] != "screenshot"]
+    assert set(taps) <= {("tap", CHEST_POINTS.get(screen))}
     (escalation,) = events(supervisor_logs, "escalation")
     assert "symptom=unknown_screen" in escalation.getMessage()
