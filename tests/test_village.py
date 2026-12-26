@@ -119,13 +119,35 @@ def test_a_pass_taps_one_bubble_per_kind_best_first(bench, supervisor_logs):
     assert b.taps == [frames.bubble_tap_point(GOLD_AT), frames.bubble_tap_point(ELIXIR_AT)]
     assert b.state.total_collect_taps == 2
     assert b.state.last_collect_at == 10.0
-    assert b.clock.sleeps == [1.5, 1.5]
+    assert b.clock.sleeps == [1.5, 1.5, 0.5]  # and one more look at the counters
     first, second = events(supervisor_logs, "collect_tap")
     assert first.getMessage() == "event=collect_tap kind=gold x=469 y=277 score=1.000"
     assert second.getMessage().startswith("event=collect_tap kind=elixir x=539 y=417 score=0.9")
     (done,) = events(supervisor_logs, "collect_pass")
     assert done.getMessage() == "event=collect_pass taps=2"
     assert events(supervisor_logs, "collect_no_effect") == []
+
+
+def test_the_stock_is_read_again_after_collecting(bench, supervisor_logs):
+    """The next job may cover the counters, and the window showed the old gold (26.12.)."""
+    running = frames.village_frame(1, counters={"gold": "gold_1275991_1"})
+    done = frames.village_frame(1, counters={"gold": "gold_2924895_1"})
+    b = bench(
+        after_tap=[running, done, frames.village_frame(1, counters={"gold": "gold_2924895_2"})]
+    )
+    b.run(frames.village_frame(1), 2.0)  # not settled: it is only read
+    b.run(frames.village_frame(1, bubbles=[GOLD]), 10.0)
+    assert b.state.resources.gold == 2924895
+    assert b.clock.sleeps == [1.5, 0.5, 0.5]
+    assert "gold=2924895" in events(supervisor_logs, "resources")[-1].getMessage()
+
+
+def test_a_stock_that_keeps_running_ends_the_looks(bench):
+    values = ["gold_1275991_1", "gold_2924895_1"] * 4
+    b = bench(after_tap=[frames.village_frame(1, counters={"gold": name}) for name in values])
+    b.run(frames.village_frame(1, bubbles=[GOLD]), 10.0)
+    assert b.clock.sleeps == [1.5, 0.5, 0.5, 0.5, 0.5]
+    assert b.state.resources.gold is None
 
 
 def test_a_kind_is_tapped_once_even_if_its_other_bubble_stays(bench):
