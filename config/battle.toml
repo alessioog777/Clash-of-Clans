@@ -132,8 +132,9 @@ name = "chest"
 tap = [590, 400]
 rect = [470, 220, 250, 270]
 
-# What the chest held: the green button that continues.
+# What the chest held: the green button that continues. At the chest of an event it is
+# smaller (x 524-696, y 604-662): the point lies on both.
 [[button]]
 name = "chest_continue"
-tap = [588, 615]
+tap = [600, 628]
 rect = [490, 585, 197, 63]

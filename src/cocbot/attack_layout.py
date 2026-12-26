@@ -112,7 +112,7 @@ BUDGETS: Mapping[str, int] = {
     "popup_close": 3,
     "rate_never": 3,
     "try_again": 5,
-    "chest": 8,
+    "chest": 12,
     "chest_continue": 3,
     "speed": MAX_SPEED_TAPS,
     # A card of the reward popup: the one during a battle and the one after it.

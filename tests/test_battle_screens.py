@@ -10,7 +10,9 @@ import pytest
 from fakes import FakeDevice
 from supervisor_rig import Rig, events
 
-from cocbot.handlers import build_registry
+from cocbot.battle_layout import BUTTON_SCREENS, load_battle_layout
+from cocbot.geometry import Point
+from cocbot.handlers import CHEST_POINTS, build_registry
 from cocbot.state import Screen
 from cocbot.supervisor import handle_unknown
 from cocbot.watchdog import Action
@@ -101,6 +103,20 @@ def test_the_notification_window_is_not_the_news_popup(classifier):
     assert 465 <= seen.tap.x <= 487 and 495 <= seen.tap.y <= 513
 
 
+def test_the_chest_of_the_treasure_hunt_stands_for_the_sword(classifier):
+    """Live 26.12.: during the event the attack button shows a chest on a map."""
+    village = frames.village_frame()
+    frames.put(village, frames.template("village/attack_chest.png"), frames.SWORD_AT)
+    assert classifier.classify(village).screen is Screen.VILLAGE
+    popup = frames.popup_frame()
+    frames.put(popup, frames.template("popup/attack_chest_dim.png"), frames.SWORD_AT)
+    seen = classifier.classify(popup)
+    assert seen.screen is Screen.POPUP and seen.tap == frames.popup_tap_point()
+    dimmed = frames.village_frame(dim=0.5)
+    frames.put(dimmed, frames.template("popup/attack_chest_dim.png"), frames.SWORD_AT)
+    assert classifier.classify(dimmed).screen is Screen.UNKNOWN
+
+
 @pytest.mark.parametrize("screen", WAITS)
 def test_no_new_screen_has_a_tap(classifier, screen):
     # Except the star bonus, whose tap anchor names its button ("Claim"); the run
@@ -113,16 +129,20 @@ def test_no_new_screen_has_a_tap(classifier, screen):
 
 @pytest.mark.parametrize("screen", WAITS)
 def test_the_run_registry_only_waits_on_a_new_screen(window_config, clock, screen):
+    if screen in CHEST_POINTS:
+        pytest.skip("a chest is opened, see below")
     registry = build_registry(window_config, shipped_classifier(window_config), sleep=clock.sleep)
     assert registry.get(screen) is handle_unknown
 
 
 def test_the_registry_of_the_emulator_backend_only_waits_too(config, clock):
     registry = build_registry(config, shipped_classifier(config), sleep=clock.sleep)
-    assert all(registry.get(screen) is handle_unknown for screen in WAITS)
+    assert all(
+        registry.get(screen) is handle_unknown for screen in WAITS if screen not in CHEST_POINTS
+    )
 
 
-@pytest.mark.parametrize("screen", WAITS)
+@pytest.mark.parametrize("screen", [screen for screen in WAITS if screen not in CHEST_POINTS])
 def test_cocbot_run_taps_nothing_on_a_new_screen(window_config, clock, supervisor_logs, screen):
     classifier = shipped_classifier(window_config)
     rig = Rig(
@@ -140,6 +160,39 @@ def test_cocbot_run_taps_nothing_on_a_new_screen(window_config, clock, superviso
     assert [action for action in device.actions if action[0] != "screenshot"] == []
     assert events(supervisor_logs, "dialog_tap") == []
     assert events(supervisor_logs, "collect_tap") == []
+
+
+@pytest.mark.parametrize("screen", CHEST_POINTS)
+def test_a_chest_that_waits_at_the_start_is_opened(window_config, clock, screen):
+    # Live 26.12.: the chest of the event came back at every start of the game.
+    classifier = shipped_classifier(window_config)
+    layout = load_battle_layout(frames.REPO_ROOT / "config" / "battle.toml", frames.SIZE)
+    name = {shown: name for name, shown in BUTTON_SCREENS.items()}[screen]
+    assert layout.buttons[name].tap == CHEST_POINTS[screen]
+    rig = Rig(
+        window_config,
+        clock,
+        frames=[BUILDERS[screen](seed) for seed in range(4)],
+        classifier=classifier,
+        registry=build_registry(window_config, classifier, sleep=clock.sleep),
+        size=frames.SIZE,
+    )
+    rig.supervisor.startup()
+    rig.ticks(12)
+    taps = [action for action in rig.device.actions if action[0] != "screenshot"]
+    assert taps and set(taps) == {("tap", CHEST_POINTS[screen])}
+
+
+def test_the_chest_of_the_treasure_hunt_is_recognised(classifier):
+    """The same scenes in a brighter room, with a smaller "Continue"."""
+    for name, at, screen in (
+        ("claim_reward_en", Point(541, 630), Screen.BATTLE_RESULT),
+        ("chest_tap_event_en", Point(560, 192), Screen.BONUS_CHEST),
+        ("chest_continue_event_en", Point(550, 617), Screen.CHEST_REWARD),
+    ):
+        frame = frames.texture(3)
+        frames.put(frame, frames.template(f"battle/{name}.png"), at)
+        assert classifier.classify(frame).screen is screen
 
 
 @pytest.mark.parametrize("screen", WAITS)
@@ -163,6 +216,7 @@ def test_cocbot_run_treats_a_game_that_sits_on_a_new_screen_like_an_unknown_one(
     rig.supervisor.startup()
     assert rig.ticks(6) == [Action.NONE] * 5 + [Action.RESTART_GAME]
     assert rig.supervisor.state.screen is screen
-    assert [action for action in rig.device.actions if action[0] != "screenshot"] == []
+    taps = [action for action in rig.device.actions if action[0] != "screenshot"]
+    assert set(taps) <= {("tap", CHEST_POINTS.get(screen))}
     (escalation,) = events(supervisor_logs, "escalation")
     assert "symptom=unknown_screen" in escalation.getMessage()

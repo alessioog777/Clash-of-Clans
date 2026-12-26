@@ -32,8 +32,9 @@ id = "village"
   [[screen.anchor]]
   # While a star bonus waits a flame circles the sword (measured: score 0.84 to 0.92,
   # difference up to 16), hence the wider limits; a dimmed button differs by 60 and more.
+  # During the event "Treasure Hunt" a chest on a map stands there and the word is "Battle".
   name = "attack_sword"
-  template = "village/attack_sword.png"
+  template = ["village/attack_sword.png", "village/attack_chest.png"]
   region = [24, 628, 100, 90]
   threshold = 0.8
   max_diff = 22
@@ -77,7 +78,7 @@ tap_anchor = "close_x"
 
   [[screen.anchor]]
   name = "attack_sword_dimmed"
-  template = "popup/attack_sword_dim.png"
+  template = ["popup/attack_sword_dim.png", "popup/attack_chest_dim.png"]
   region = [24, 628, 100, 90]
   threshold = 0.8
   max_diff = 11
@@ -179,7 +180,7 @@ priority = 2
 
   [[screen.anchor]]
   name = "attack_sword"
-  template = "village/attack_sword.png"
+  template = ["village/attack_sword.png", "village/attack_chest.png"]
   region = [24, 628, 100, 90]
   threshold = 0.8
   max_diff = 22
@@ -511,24 +512,27 @@ priority = 2
 # matched, not the "Victory" banner, so that a lost battle (not captured yet, assumed to
 # show the same button) is recognised as well. While the screen fades in the label differs
 # by 77 and is not accepted.
+# When the battle found a chest of the event "Treasure Hunt" the same button says "Claim
+# Reward" and leads to the chest ("bonus_chest").
 [[screen]]
 id = "battle_result"
 
   [[screen.anchor]]
   name = "return_home"
-  template = "battle/return_home_en.png"
+  template = ["battle/return_home_en.png", "battle/claim_reward_en.png"]
   region = [515, 605, 175, 70]
   threshold = 0.9
   max_diff = 12
 
-# Star bonus chest on its table: the word "Tap!" above it. The word pulses, so a poll can
+# A chest on its table (star bonus, or in a brighter room the event "Treasure Hunt"; the
+# latter also waits at a start of the game): the word "Tap!" above it. The word pulses, so a poll can
 # miss it (f07_home_3, 6 s into the scene: difference 22, not accepted) and stay unknown.
 [[screen]]
 id = "bonus_chest"
 
   [[screen.anchor]]
   name = "tap_hint"
-  template = "battle/chest_tap_en.png"
+  template = ["battle/chest_tap_en.png", "battle/chest_tap_event_en.png"]
   region = [490, 130, 180, 90]
   threshold = 0.9
   max_diff = 12
@@ -540,7 +544,7 @@ id = "chest_reward"
 
   [[screen.anchor]]
   name = "continue"
-  template = "battle/chest_continue_en.png"
+  template = ["battle/chest_continue_en.png", "battle/chest_continue_event_en.png"]
   region = [495, 580, 185, 66]
   threshold = 0.9
   max_diff = 12
