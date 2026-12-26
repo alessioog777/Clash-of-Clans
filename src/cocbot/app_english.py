@@ -159,6 +159,8 @@ _PATTERNS: tuple[tuple[re.Pattern[str], Callable[[re.Match[str]], str]], ...] = 
     (re.compile(r"(.+) läuft schon\."), lambda m: f"{_title(m)} is already running."),
     (re.compile(r"Der Bot macht noch fertig \(seit .+\), dann wird gelesen\."),
      lambda _m: "The bot finishes up, then it reads the enemies ..."),
+    (re.compile(r"Der Bot macht noch fertig \(seit .+\), dann der Plan\."),
+     lambda _m: "The bot finishes up, then it makes the plan ..."),
     (re.compile(r"Nr\. (\d+) wird im Spiel gesucht, es wird nicht angegriffen \.\.\."),
      lambda m: f"Looking for no. {m[1]} in the game. Nothing is attacked ..."),
     (re.compile(r"Kein Ergebnis\. (.+)", re.DOTALL), lambda m: f"No result. {english(m[1])}"),

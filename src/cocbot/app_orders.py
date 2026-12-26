@@ -8,12 +8,13 @@ it was made in: what does not fit any more is refused with a message, never gues
 from collections.abc import Callable, Mapping
 
 from cocbot.app_english import LATE, NEW_LIST, REACTS
-from cocbot.app_state import MODES
+from cocbot.app_state import MODES, stops_for_reading
 from cocbot.panel import Panel
 from cocbot.panel_clan import Stage
 from cocbot.panel_keys import ESC, Ask, Do, press
 from cocbot.panel_war import Act, PageOrder
 from cocbot.war_files import MAX_BASES
+from cocbot.war_friend import newest_hall
 
 
 class BadOrder(ValueError):
@@ -79,9 +80,20 @@ def _war_back(panel: Panel, _order: Mapping[str, object]) -> None:
     panel.war(PageOrder(Act.BACK))
 
 
-def _war_reload(panel: Panel, _order: Mapping[str, object]) -> None:
-    if _ready(panel):
-        panel.war(PageOrder(Act.RELOAD))
+def _war_reload(panel: Panel, order: Mapping[str, object]) -> None:
+    if not _ready(panel):
+        return
+    assert panel.desk is not None and panel.desk.page is not None
+    if stops_for_reading(panel) and order.get("asked") is not True:
+        # The page showed no bot yet, so it did not ask whether it may stop.
+        panel.desk.page.show(panel.desk.page.war_list, LATE)
+        return
+    panel.war(PageOrder(Act.RELOAD))
+
+
+def _war_plan_close(panel: Panel, _order: Mapping[str, object]) -> None:
+    if panel.desk is not None and panel.desk.page is not None:
+        panel.desk.page.close_plan()
 
 
 def _war_pick(panel: Panel, order: Mapping[str, object]) -> None:
@@ -101,12 +113,14 @@ def _war_pick(panel: Panel, order: Mapping[str, object]) -> None:
 
 def _war_friend(panel: Panel, order: Mapping[str, object]) -> None:
     """A plan for a member of ours against an enemy; without one the last plan is shown."""
-    number, enemy = order.get("number"), order.get("enemy")
+    number, enemy, hall = (order.get(key) for key in ("number", "enemy", "hall"))
     for each in (number, 1 if enemy is None else enemy):
         if type(each) is not int or not 1 <= each <= MAX_BASES:
             raise BadOrder("number")
+    if hall is not None and (type(hall) is not int or not 1 <= hall <= newest_hall()):
+        raise BadOrder("hall")
     if _ready(panel):
-        panel.war(PageOrder(Act.FRIEND, number, enemy))  # type: ignore[arg-type]
+        panel.war(PageOrder(Act.FRIEND, number, enemy, hall))  # type: ignore[arg-type]
 
 
 def _ready(panel: Panel) -> bool:
@@ -126,10 +140,12 @@ _ORDERS: Mapping[str, Callable[[Panel, Mapping[str, object]], None]] = {
     "war_reload": _war_reload,
     "war_pick": _war_pick,
     "war_friend": _war_friend,
+    "war_plan_close": _war_plan_close,
 }
 # While the enemy page is open the others are not on the screen, as in the terminal.
 _ON_WAR_PAGE = {
     "go_on", "hard_stop", "fix_screen", "war_back", "war_reload", "war_pick", "war_friend",
+    "war_plan_close",
 }  # fmt: skip
 
 

@@ -19,6 +19,7 @@ from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Point, Region
 from cocbot.images import read_image
 from cocbot.vision import TEMPLATES_DIR, difference, load_template, match_in_region
+from cocbot.war_look import WarPhase, war_look
 
 FOLDER = TEMPLATES_DIR / "war_scout"
 MIN_SCORE, MAX_DIFF = 0.9, 25.0
@@ -31,11 +32,17 @@ PROFILE_ICON = Region(100, 24, 320, 42)
 MIN_ICON = 0.85
 # "Scout" in the open panel of a base, on our map and on the enemy's.
 SCOUT_OWN, SCOUT_ENEMY = Region(535, 680, 132, 44), Region(604, 654, 134, 44)
+# On the Preparation Day "Scout" is the only button of a panel, higher up (24.12.2026, an enemy
+# base; one of ours was not seen then).
+SCOUT_ALONE = Region(538, 606, 132, 42)
 # "Attack!" of the scout view, with a margin.
 ATTACK = Region(508, 640, 184, 70)
 # From the middle of "Scout" to where it is tapped: the lower edge of ours, the right end of the
 # enemy's. Both lie outside ``ATTACK``.
 OWN_AT, ENEMY_AT = Point(0, 11), Point(42, 0)
+# Its upper left part: above ``ATTACK``, and left of "Attack!" in a panel of the Battle Day,
+# which begins at x 606 and may follow while the tap is on its way.
+ALONE_AT = Point(-42, -6)
 
 NUMBER = Region(552, 620, 92, 28)
 BIG = 2
@@ -95,6 +102,18 @@ def scout_button(frame: Frame, own: bool) -> Point | None:
         return None
     off = OWN_AT if own else ENEMY_AT
     return Point(middle.x + off.x, middle.y + off.y)
+
+
+def scout_alone(frame: Frame) -> Point | None:
+    """The same on the Preparation Day, only while the header says so: "Attack!" has no place
+    on any panel then."""
+    middle = _found(frame, "scout", SCOUT_ALONE)
+    if middle is None:
+        return None
+    look = war_look(frame)
+    if look is None or look.phase is not WarPhase.PREPARATION:
+        return None
+    return Point(middle.x + ALONE_AT.x, middle.y + ALONE_AT.y)
 
 
 def profile_x(frame: Frame) -> Point | None:

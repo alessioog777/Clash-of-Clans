@@ -29,6 +29,8 @@ ESC = "\x1b"
 SLICE_S = 0.05
 # An Esc with nothing behind it for so long is the key, not the start of a sequence.
 ESC_S = 0.05
+# ``WindowsKeys`` asks for a key so often.
+KEY_POLL_S = 0.05
 _BATCH = 128
 _MAX_SEQUENCE = 32
 # A key that is held down longer than the panel looks away does not flood it.
@@ -438,3 +440,34 @@ class WindowsConsole:
         screen = _Screen()
         self._check(self._kernel.GetConsoleScreenBufferInfo(self._out, ctypes.byref(screen)))
         return screen.window.Left, screen.window.Top
+
+
+class WindowsKeys:
+    """Key presses of a Windows console, without waiting for Enter."""
+
+    def __init__(
+        self,
+        sleep: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        import msvcrt
+
+        self._console = msvcrt
+        self._sleep = sleep
+        self._clock = clock
+
+    def wait(self, seconds: float) -> str | None:
+        """The next key within ``seconds``; None when none was pressed. Ctrl+C is a key."""
+        until = self._clock() + seconds
+        try:
+            while not self._console.kbhit():
+                if self._clock() >= until:
+                    return None
+                self._sleep(KEY_POLL_S)
+            key = self._console.getwch()
+            if key in ("\x00", "\xe0"):  # arrow and function keys come in two parts
+                self._console.getwch()
+                return None
+            return key
+        except KeyboardInterrupt:
+            return CTRL_C

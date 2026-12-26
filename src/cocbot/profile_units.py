@@ -28,7 +28,11 @@ from cocbot.vision import TEMPLATES_DIR, load_template
 
 Floats = npt.NDArray[np.float32]
 FOLDER = TEMPLATES_DIR / at.TEMPLATE_DIR
-MIN_HEADER = 0.95
+# A page swiped to rest between two pixels shows its header blurred: 0.918 live on 26.12.2026.
+# Without a profile 0.57 at most.
+MIN_HEADER = 0.8
+# Moved by 0.2 pixels the badges are still read as they are, by 0.35 not.
+CLEAR_HEADER = 0.98
 # The part of an icon that is compared: above the badge, without its rim. In grey, so that one
 # picture serves both states.
 FACE = (slice(4, 27), slice(4, 46))
@@ -45,6 +49,7 @@ BIG = 4
 INKS = (165, 190, 215)
 DIGIT_TOP, DIGIT_BOTTOM, DIGIT_HEIGHT, DIGIT_WIDTH = (18, 30), (50, 62), (26, 40), (5, 34)
 FIRST_X, MAX_GAP = 42, 11
+SHARP = 1.0, 2.0
 # The left rim of the badge can look like a 1 and begins at 4, but so does the 1 of "108". Behind
 # the rim the next digit follows after 9 and more, behind that 1 after 4.
 RIM_X, RIM_GAP = 8, 6
@@ -53,6 +58,9 @@ MIDDLE = (28, 44)
 DIGIT_SIZE = (16, 24)
 MIN_DIGIT, MIN_DIGIT_LEAD = 0.80, 0.04
 MIN_HALL, HALL_SIZE = 0.75, (65, 51)
+# A swipe ends a little elsewhere each time (-11 live on 26.12.2026: 0.95 for the right hall,
+# 0.15 at most for the others). From -25 to 30 the right one had 0.95 and more, others 0.31.
+HALL_SHIFTS = -25, 30
 # What unlocks at which town hall, beside the heroes. Guardians: release notes of town hall 18
 # (Supercell, November 2025). Spells: bloxodes.com/wiki/clash-of-clans/spells, 25.12.2026.
 UNLOCKS = {"longshot": 18, "smasher": 18, "heroic_spell": 17, "totem_spell": 16,
@@ -147,7 +155,7 @@ def _digits() -> tuple[npt.NDArray[np.int64], Floats]:
 def _halls() -> tuple[tuple[int, ...], tuple[Frame, ...]]:
     levels, pictures = [], []
     for path in sorted(FOLDER.glob("hall_*.png")):
-        levels.append(int(path.stem.removeprefix("hall_")))
+        levels.append(int(path.stem.split("_")[1]))
         pictures.append(load_template(path).image)
     return tuple(levels), tuple(pictures)
 
@@ -210,8 +218,27 @@ def _digit(patch: np.ndarray) -> int | None:
     return best if sure else None
 
 
-def read_level(icon: Frame) -> int | None:
-    """The number on the badge; None unless every digit of it is certain."""
+def sharpened(icon: Frame, much: float) -> Frame:
+    """The icon with the blur of a page between two pixels taken back, up and down only."""
+    soft = cv2.GaussianBlur(icon, (1, 3), 0.8).astype(np.float32)
+    return np.clip(icon * (1 + much) - much * soft, 0, 255).astype(np.uint8)
+
+
+def read_level(icon: Frame, blurred: bool = False) -> int | None:
+    """The number on the badge; None unless every digit of it is certain.
+
+    On a ``blurred`` page read sharpened, in two strengths that must not contradict each other.
+    Three members moved by 0.35 to 0.65 pixels, 849 badges: none wrong and 2 unread; as they are
+    66 wrong and 87 unread."""
+    if not blurred:
+        return _level(icon)
+    weak, strong = (_level(sharpened(icon, much)) for much in SHARP)
+    if weak is not None and strong is not None and weak != strong:
+        return None
+    return strong if weak is None else weak
+
+
+def _level(icon: Frame) -> int | None:
     for ink in INKS:
         digits = [_digit(patch) for patch in digit_patches(icon, ink)]
         if 1 <= len(digits) <= 3 and None not in digits and digits[0] != 0:
@@ -226,7 +253,7 @@ def _golden(icon: Frame) -> bool:
     return float(orange.mean()) > 0.22
 
 
-def read_unit(name: str, icon: Frame) -> Unit:
+def read_unit(name: str, icon: Frame, blurred: bool = False) -> Unit:
     if not _is(name, icon):
         return Unit(name)
     colour = icon.max(axis=2).astype(int) - icon.min(axis=2)
@@ -235,12 +262,17 @@ def read_unit(name: str, icon: Frame) -> Unit:
         return Unit(name, False)
     if much < COLOURED:
         return Unit(name)
-    return Unit(name, True, read_level(icon), _golden(icon))
+    return Unit(name, True, read_level(icon, blurred), _golden(icon))
 
 
 # --- the frames ---------------------------------------------------------------------------------
 def scrolled(frame: Frame) -> int | None:
     """What is added to a place on the page to get it on ``frame``; None: no profile."""
+    return _header(frame)[1]
+
+
+def _header(frame: Frame) -> tuple[float, int | None]:
+    """The score of the best header of the page, and what ``scrolled`` says."""
     if frame.shape != (at.FRAME.height, at.FRAME.width, 3) or frame.dtype != np.uint8:
         raise VisionError(f"the profile reader needs a uint8 BGR frame of {at.FRAME}")
     best = MIN_HEADER, None
@@ -251,7 +283,7 @@ def scrolled(frame: Frame) -> int | None:
         _, score, _, (_, y) = cv2.minMaxLoc(cv2.matchTemplate(strip, header, cv2.TM_CCOEFF_NORMED))
         if score >= best[0]:
             best = float(score), at.VIEW_TOP + y - place.y
-    return best[1]
+    return best
 
 
 @cache
@@ -286,13 +318,15 @@ def _merged(a: Unit | None, b: Unit) -> Unit:
 
 
 def hall_picture(frame: Frame, shift: int) -> npt.NDArray[np.uint8] | None:
+    """The town hall; its hidden top is left out. None: too much of it is hidden, or the button
+    of the first view may lie over it."""
     region = at.HALL
-    top = region.y + shift
-    if top != region.y:  # cut off, or drawn over by the button of the first view
+    if not HALL_SHIFTS[0] <= shift <= HALL_SHIFTS[1]:
         return None
-    return cv2.resize(
-        np.ascontiguousarray(region.crop(frame)), HALL_SIZE, interpolation=cv2.INTER_AREA
-    )
+    top = region.y + shift
+    seen = frame[max(top, at.VIEW_TOP) : top + region.h, region.x : region.x + region.w]
+    size = HALL_SIZE[0], round(seen.shape[0] * HALL_SIZE[1] / region.h)
+    return cv2.resize(np.ascontiguousarray(seen), size, interpolation=cv2.INTER_AREA)
 
 
 def _hall(frame: Frame, shift: int) -> int | None:
@@ -300,7 +334,10 @@ def _hall(frame: Frame, shift: int) -> int | None:
     levels, pictures = _halls()
     if seen is None or not levels:
         return None
-    scores = [float(unit_vector(seen) @ unit_vector(picture)) for picture in pictures]
+    scores = []
+    for picture in pictures:  # some were taken with their top hidden
+        rows = min(len(seen), len(picture))
+        scores.append(float(unit_vector(seen[-rows:]) @ unit_vector(picture[-rows:])))
     best = int(np.argmax(scores))
     return levels[best] if scores[best] >= MIN_HALL else None
 
@@ -343,7 +380,7 @@ def read_profile(frames: Sequence[Frame]) -> Profile | None:
     halls: set[int] = set()
     known = False
     for frame in frames:
-        shift = scrolled(frame)
+        score, shift = _header(frame)
         if shift is None:
             continue
         known = True
@@ -351,7 +388,7 @@ def read_profile(frames: Sequence[Frame]) -> Profile | None:
         if hall is not None:
             halls.add(hall)
         for name, icon in icons(frame, shift):
-            units[name] = _merged(units.get(name), read_unit(name, icon))
+            units[name] = _merged(units.get(name), read_unit(name, icon, score < CLEAR_HEADER))
     if not known:
         return None
     least = proven_hall(units)

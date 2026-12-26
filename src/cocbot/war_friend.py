@@ -16,6 +16,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from cocbot.errors import InputError
+from cocbot.war_advice import shipped_rules
 from cocbot.war_files import MAX_BASES
 from cocbot.war_status import span
 
@@ -29,6 +30,11 @@ MAX_LINES = 200
 def can_plan() -> bool:
     """Whether this version has the planner."""
     return importlib.util.find_spec(MODULE) is not None
+
+
+def newest_hall() -> int:
+    """The highest town hall the planner takes with ``--hall``."""
+    return max(shipped_rules().camp)
 
 
 def _number(value: object) -> bool:
@@ -83,5 +89,7 @@ def run_plan(args: argparse.Namespace, *rest: object) -> int:
     parser = argparse.ArgumentParser()
     planner.add_war_plan_parser(parser.add_subparsers())
     words = ["war-plan", "--friend", "--member", str(args.friend), "--enemy", str(int(enemy))]
+    if args.hall is not None:
+        words += ["--hall", str(args.hall)]
     run: Callable[..., int] = planner.cmd_war_plan
     return run(parser.parse_args(words), *rest)

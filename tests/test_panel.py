@@ -300,6 +300,8 @@ def test_a_start_that_fails_shows_its_error(world, tmp_path):
         (b'"C:\\x\\python.exe" -m cocbot --quiet war --list', 77, True),
         (b'"C:\\x\\python.exe" -m cocbot --quiet war --target 0a', 77, True),
         (b'"C:\\x\\python.exe" -m cocbot war --look', 77, False),
+        (b'"C:\\x\\python.exe" -m cocbot war-plan --member 3 --enemy 9 --friend', 77, True),
+        (b'"C:\\x\\python.exe" -m cocbot war-plan --profile a.png', 77, False),
         (b"", 77, False),
         (b"python -m cocbot run", 78, False),
     ],

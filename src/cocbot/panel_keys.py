@@ -144,7 +144,7 @@ def _mode(mode: Mode, view: RunView) -> Order:
         return Order(message="Der Bot startet gerade: bitte kurz warten.")
     if view.mode is Mode.WAR and view.waiting is not ControlAction.STOP:
         return Order(message=_IN_WAR)  # never beside it; one that is ending is waited for
-    if view.mode is not mode or view.waiting is ControlAction.STOP:
+    if view.mode is not mode or view.old_night or view.waiting is ControlAction.STOP:
         return Order(
             Do.SWITCH, mode, message=f"Der Bot macht noch fertig, dann startet {mode.title}."
         )

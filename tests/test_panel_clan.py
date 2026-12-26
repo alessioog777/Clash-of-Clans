@@ -405,6 +405,8 @@ def test_exactly_the_same_switches_are_started_again(rig, argv):
     earlier = rig.world.runs.earlier()
     rig.world.runs.start_again(earlier)
     expected = [word for word in argv if word not in ("--max-ticks", "9")]
+    # A run from before "--night-farm" gets what its mode has today.
+    expected += ["--night-farm"] if "--night" in argv else []
     assert sorted(rig.started[0]) == sorted(["run", *expected])
 
 

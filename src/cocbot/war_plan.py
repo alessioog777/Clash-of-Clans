@@ -247,12 +247,12 @@ def _notes(
         names = ", ".join(map(unit_name, unknown[:SHOWN_UNKNOWN]))
         notes.append(f"Not read in the profile, so not used: {names}{more}.")
     if hall is None:
-        notes.append("The Town Hall was not read. State it with --hall.")
+        notes.append("The Town Hall was not read. State it in the window, or with --hall.")
     elif not attacker.exact:
         notes.append(
             f"The Town Hall was not recognised; the units only prove {hall} or higher. All of "
-            "this is made for the lowest. State the real one with --hall for the right army, "
-            "castle and chance."
+            "this is made for the lowest. State the real one in the window, or with --hall, for "
+            "the right army, castle and chance."
         )
     if offer is None:
         notes.append(

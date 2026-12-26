@@ -59,8 +59,8 @@ _SHAPE = Problem(
     "The game picture has the wrong shape",
     "The bot reads the game only in the 16:10 shape. Click Fix it: the game restarts and your "
     "screen flickers for about 20 seconds. The game also comes to the front for a moment. This "
-    "can happen again when the bot has to restart the game later. If you were in Clan War, open "
-    "it again afterwards.",
+    "can happen again when the bot has to restart the game later. A single attack and Clan War do "
+    "not go on by themselves: start them again afterwards.",
     fix="Fix it",
 )
 _NO_MODE = Problem(

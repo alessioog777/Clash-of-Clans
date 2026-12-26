@@ -224,7 +224,9 @@ def test_a_war_we_only_watch_does_not_stop_the_bot(rig, monkeypatch):
     rig.key(ESC, ESC)
     assert rig.desk.page is None and read_request(rig.directory) is None
     # Reading again needs the game: then the bot is stopped as always.
-    rig.key("3", "r")
+    assert "bot stops for it" in rig.key("3", "r") and read_request(rig.directory) is None
+    assert "the bot goes on" in rig.key("n") and read_request(rig.directory) is None
+    rig.key("r", "y")
     assert read_request(rig.directory).action is ControlAction.STOP
     assert rig.desk.stage is Stage.STOPPING and rig.started == []
     assert OTHER_ACCOUNT not in rig.screen.text
@@ -313,7 +315,8 @@ def made(rig, **more) -> None:
 def test_a_plan_stops_the_bot_reads_both_and_is_shown(rig, planner):
     rig.bot()
     save_now(rig.directory, WATCHING, None, rig.world.now)
-    rig.key("3", "f", "3", "\r", "9", "\r")
+    text = rig.key("3", "f", "3", "\r", "9", "\r")
+    assert "it makes the plan" in text and "enemies ..." not in text
     assert read_request(rig.directory).action is ControlAction.STOP and rig.started == []
     text = rig.bot_ends()
     assert rig.started == [["war", "--friend", "3", "--target", "9"]]
@@ -378,6 +381,42 @@ def test_a_game_that_stays_taken_ends_the_wait(rig, planner):
     rig.world.now += THINK_S
     assert "Another copy of the bot is using the game." in rig.look()
     assert rig.desk.stage is Stage.READY
+
+
+@pytest.mark.parametrize("more", [{}, {"enemy": 8}])
+def test_after_a_plan_no_base_is_said_to_be_open(rig, planner, more):
+    rig.key("3")
+    rig.listed()
+    rig.key("4", "\r", "y")
+    assert "No. 4 is found" in rig.looked()
+    rig.key("f", "3", "\r", "9", "\r")
+    rig.job_runs()
+    made(rig, **more)
+    rig.job_ends()
+    text = rig.key(ESC) if not more else rig.key("5")
+    assert rig.desk.page is not None and "Gegner4" in text and "is found" not in text
+
+
+def test_the_day_before_the_battle_the_plan_may_fail(tmp_path):
+    screen = Screen(enemies(), size=(MIN_WIDTH + 1, MIN_HEIGHT))
+    screen.page.status = WarNow(AT, WarState.PREPARATION, Part.WATCHING, 9000)
+    screen.send("f", "3", "\r")
+    assert "Bot stops; may fail before battle day." in screen.texts
+
+
+def test_reading_again_asks_only_beside_a_bot(rig):
+    save_now(rig.directory, WATCHING, None, rig.world.now)
+    rig.key("3")
+    rig.key("r")
+    assert rig.started == [["war", "--list"]]
+
+
+def test_a_click_answers_whether_the_bot_may_stop(rig):
+    rig.bot()
+    save_now(rig.directory, WATCHING, None, rig.world.now)
+    rig.key("3", "r")
+    rig.key(Click(2, rig.screen.row("[Y] yes")))
+    assert read_request(rig.directory).action is ControlAction.STOP
 
 
 def test_leaving_while_the_plan_is_made_ends_the_job(rig, planner):

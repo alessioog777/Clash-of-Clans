@@ -3,8 +3,9 @@
 Key 3 stops a bot that runs (cleanly), runs ``cocbot war --list`` and shows the page
 (``panel_war``). When the last look at the war has already said that this account is not in
 it, and that war still goes on, the page only says so: the bot goes on, and ``[R]`` reads
-again. The user's choice is written as a pick, ``cocbot war --target`` looks for
-that base and stops there. The bot of before is never started again by itself: ``[W]`` does.
+again, once the user has said that the bot may stop for it. The user's choice is written as a
+pick, ``cocbot war --target`` looks for that base and stops there. The bot of
+before is never started again by itself: ``[W]`` does.
 Leaving the page takes back a stop that has not happened yet, and ends a job that goes on (it
 goes home first), also when that job has only just begun: leaving the panel waits for it up to
 ``START_WAIT_S``. A run that is not our job is never asked for anything after the page's own
@@ -17,6 +18,7 @@ without an enemy it only shows the last plan, and then nothing has to stop.
 import logging
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
@@ -89,8 +91,10 @@ class ClanDesk:
         self._since = 0.0
         self._pick_id = ""
         self._number: int | None = None
-        # The member and the enemy of the plan that is made next, or right now.
+        # The member and the enemy of the plan that is made next, or right now, and the town
+        # hall of the member when the user has stated it.
         self._plan: tuple[int, int] | None = None
+        self._hall: int | None = None
         self._foreign_at: float | None = None
         # The page was opened beside a bot that goes on: [R] has to stop it first.
         self._beside = False
@@ -107,15 +111,30 @@ class ClanDesk:
         """The number of the base the bot looks for right now."""
         return self._number if self.stage is Stage.TARGET else None
 
+    @property
+    def beside(self) -> bool:
+        """The page was opened without touching the run, and has not asked for the game since."""
+        return self._beside
+
+    @property
+    def at_work(self) -> bool:
+        """The page waits for the bot to stop, or its own job goes on."""
+        return self.stage is not Stage.READY
+
+    @property
+    def in_use(self) -> bool:
+        """The page is open for more than a look beside the bot: a job, or a question."""
+        page = self.page
+        return page is not None and (not self._beside or self.at_work or page.asking is not None)
+
     # -- opening and leaving --------------------------------------------------------------
     def open(self, view: RunView) -> str:
         """Open the page. Returns what to tell the user when that did not work."""
         self._plan = None
-        seen = read_now(self._directory)
-        if self.stays_beside:
+        seen = self.watched
+        if seen is not None:
             clicks = self._mouse(True)
             if clicks or WINDOW_SHOWS_STATUS:
-                assert seen is not None
                 self._beside, self.page = True, WarPage(clicks=clicks)
                 self._ready(self._list_of(seen))
                 return ""
@@ -129,11 +148,11 @@ class ClanDesk:
         return ""
 
     @property
-    def stays_beside(self) -> bool:
-        """The last look has said that this account is not in the war that goes on: there is
-        nothing to stop the bot for."""
+    def watched(self) -> WarNow | None:
+        """The last look, when it said that this account is not in the war that goes on: there
+        is nothing to stop the bot for, and the page opens beside it."""
         seen = read_now(self._directory)
-        return seen is not None and seen.watching(self._wall())
+        return seen if seen is not None and seen.watching(self._wall()) else None
 
     def _list_of(self, seen: WarNow) -> WarList | None:
         """The enemies read in the same visit as ``seen``."""
@@ -261,6 +280,8 @@ class ClanDesk:
     def _say_stopping(self, view: RunView) -> None:
         assert self.page is not None
         text = f"Der Bot macht noch fertig (seit {duration(view.waiting_s)}), dann wird gelesen."
+        if self._plan is not None:
+            text = f"Der Bot macht noch fertig (seit {duration(view.waiting_s)}), dann der Plan."
         if view.overdue:
             text = NO_REACTION
         self.page.wait(text)
@@ -274,7 +295,7 @@ class ClanDesk:
             log.error(format_event("panel_start_failed", error=error_text(exc)))
             self._ready(self.page.war_list, _NO_START)
             return
-        self.stage = stage
+        self.stage, self.page.drops = stage, ""
         self.page.wait(text)
 
     def _go(self) -> None:
@@ -283,12 +304,17 @@ class ClanDesk:
         if self._plan is None:
             self._begin(Stage.LIST, _READS, "--list")
             return
+        assert self.page is not None
+        if self.page.war_list is not None:
+            # The job leaves the base that was found before, so nothing may say it is open.
+            self.page.war_list = replace(self.page.war_list, result=None)
         member, enemy = map(str, self._plan)
-        self._begin(Stage.PLAN, PLANNING, "--friend", member, "--target", enemy)
+        hall = () if self._hall is None else ("--hall", str(self._hall))
+        self._begin(Stage.PLAN, PLANNING, "--friend", member, "--target", enemy, *hall)
 
     def _ready(self, war_list: WarList | None, message: str = "") -> None:
         assert self.page is not None
-        self.stage = Stage.READY
+        self.stage, self.page.drops = Stage.READY, ""
         self._know()
         self.page.show(war_list, message)
 
@@ -348,6 +374,7 @@ class ClanDesk:
         """Hand ``event`` to the page and carry its order out. Returns the act and what to tell
         the user in the menu."""
         assert self.page is not None
+        self.page.bot_runs = view.status is not RunStatus.STOPPED
         return self.carry_out(self.page.handle(event, at, size), view)
 
     def carry_out(self, order: PageOrder, view: RunView) -> tuple[Act, str]:
@@ -370,7 +397,7 @@ class ClanDesk:
         if order.act in jobs:
             self._plan = None
             if order.number is not None and order.enemy is not None:
-                self._plan = (order.number, order.enemy)
+                self._plan, self._hall = (order.number, order.enemy), order.hall
         if order.act in jobs and self._beside:
             self._beside = False
             trouble = self._stop_first(view)

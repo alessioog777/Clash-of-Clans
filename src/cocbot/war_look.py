@@ -45,6 +45,9 @@ from cocbot.war_names import white_ink
 
 MIN_SCORE = 0.9
 MAX_DIFF = 18.0
+# The war button is half transparent: over the sea of a village zoomed out it scored 0.921 and
+# differed by 19.0 (26.12.2026). 33 other villages: 0.99 and more; anything else: below 0.5.
+BUTTON_SCORE, BUTTON_DIFF = 0.85, 30.0
 # Words of the header stand on half-transparent plates or on the map itself: lighter on the
 # own map than on the enemy's (measured 0.93 and a difference of 31 at worst).
 WORDS_SCORE = 0.87
@@ -139,7 +142,7 @@ def _found(
 # --- the buttons ---------------------------------------------------------------------------
 def war_button(frame: Frame) -> Point | None:
     """The crossed swords in the home village. That it IS the village is the caller's check."""
-    return _found(_require(frame), "button_swords", WAR_BUTTON)
+    return _found(_require(frame), "button_swords", WAR_BUTTON, BUTTON_SCORE, BUTTON_DIFF)
 
 
 def return_home(frame: Frame) -> Point | None:
