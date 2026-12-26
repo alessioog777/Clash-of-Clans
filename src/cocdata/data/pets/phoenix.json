@@ -1,0 +1,107 @@
+{
+  "id": "phoenix",
+  "name": "Phoenix",
+  "name_de": "Phönix",
+  "name_de_verified": true,
+  "movement_speed": 16,
+  "target_type": "ground",
+  "range_tiles": 2.5,
+  "attack_speed_seconds": 1.0,
+  "pet_house_required": 8,
+  "unlock_town_hall": 15,
+  "source": "https://clashofclans.fandom.com/wiki/Phoenix",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "hitpoints": 3120,
+      "dps": 178.0,
+      "upgrade_cost": 0,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 0,
+      "pet_house_required": 8
+    },
+    {
+      "level": 2,
+      "hitpoints": 3240,
+      "dps": 186.0,
+      "upgrade_cost": 80000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 129600,
+      "pet_house_required": 8
+    },
+    {
+      "level": 3,
+      "hitpoints": 3360,
+      "dps": 194.0,
+      "upgrade_cost": 95000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 172800,
+      "pet_house_required": 8
+    },
+    {
+      "level": 4,
+      "hitpoints": 3480,
+      "dps": 202.0,
+      "upgrade_cost": 110000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 259200,
+      "pet_house_required": 8
+    },
+    {
+      "level": 5,
+      "hitpoints": 3600,
+      "dps": 210.0,
+      "upgrade_cost": 125000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 345600,
+      "pet_house_required": 8
+    },
+    {
+      "level": 6,
+      "hitpoints": 3720,
+      "dps": 218.0,
+      "upgrade_cost": 140000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 388800,
+      "pet_house_required": 8
+    },
+    {
+      "level": 7,
+      "hitpoints": 3840,
+      "dps": 226.0,
+      "upgrade_cost": 155000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 432000,
+      "pet_house_required": 8
+    },
+    {
+      "level": 8,
+      "hitpoints": 3960,
+      "dps": 234.0,
+      "upgrade_cost": 170000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 475200,
+      "pet_house_required": 8
+    },
+    {
+      "level": 9,
+      "hitpoints": 4080,
+      "dps": 242.0,
+      "upgrade_cost": 180000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 518400,
+      "pet_house_required": 8
+    },
+    {
+      "level": 10,
+      "hitpoints": 4200,
+      "dps": 250.0,
+      "upgrade_cost": 190000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 561600,
+      "pet_house_required": 8
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Phönix"
+}

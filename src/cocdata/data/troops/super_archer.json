@@ -1,0 +1,99 @@
+{
+  "id": "super_archer",
+  "name": "Super Archer",
+  "name_de": "Super-Bogenschütze",
+  "name_de_verified": true,
+  "troop_kind": "super",
+  "is_super": true,
+  "housing_space": 12,
+  "movement_speed": 24,
+  "favorite_target": "any",
+  "damage_multiplier_vs_favorite": 1.0,
+  "range_tiles": 6.0,
+  "target_type": "ground_and_air",
+  "splash_damage": false,
+  "attack_speed_seconds": 1.5,
+  "barracks_required": 0,
+  "unlock_town_hall": 11,
+  "source": "https://clashofclans.fandom.com/wiki/Super_Archer",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 8,
+      "hitpoints": 450,
+      "dps": 120.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 9,
+      "hitpoints": 510,
+      "dps": 132.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 10,
+      "hitpoints": 565,
+      "dps": 144.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 11,
+      "hitpoints": 605,
+      "dps": 156.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 12,
+      "hitpoints": 645,
+      "dps": 162.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 13,
+      "hitpoints": 685,
+      "dps": 166.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 14,
+      "hitpoints": 725,
+      "dps": 170.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 15,
+      "hitpoints": 765,
+      "dps": 174.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Super-Bogenschütze",
+  "base_troop": "archer",
+  "min_base_level": 8,
+  "boost_cost": 25000,
+  "boost_resource": "dark_elixir"
+}

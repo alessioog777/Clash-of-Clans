@@ -1,0 +1,79 @@
+{
+  "id": "bat_spell",
+  "name": "Bat Spell",
+  "name_de": "Fledermaus-Zauber",
+  "name_de_verified": true,
+  "spell_kind": "dark_elixir",
+  "housing_space": 1,
+  "radius_tiles": 3.5,
+  "spell_factory_required": 5,
+  "unlock_town_hall": 10,
+  "source": "https://clashofclans.fandom.com/wiki/Bat_Spell",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 2,
+      "research_cost": 13000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 64800,
+      "laboratory_required": 8
+    },
+    {
+      "level": 3,
+      "research_cost": 25500,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 129600,
+      "laboratory_required": 8
+    },
+    {
+      "level": 4,
+      "research_cost": 35000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 194400,
+      "laboratory_required": 9
+    },
+    {
+      "level": 5,
+      "research_cost": 47500,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 345600,
+      "laboratory_required": 10
+    },
+    {
+      "level": 6,
+      "research_cost": 140000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 604800,
+      "laboratory_required": 13
+    },
+    {
+      "level": 7,
+      "research_cost": 190000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 626400,
+      "laboratory_required": 15
+    },
+    {
+      "level": 8,
+      "research_cost": 245000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 799200,
+      "laboratory_required": 16
+    },
+    {
+      "level": 9,
+      "research_cost": 415000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 1123200,
+      "laboratory_required": 17
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Fledermaus-Zauber"
+}

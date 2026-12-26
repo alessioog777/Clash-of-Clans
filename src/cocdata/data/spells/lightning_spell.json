@@ -1,0 +1,128 @@
+{
+  "id": "lightning_spell",
+  "name": "Lightning Spell",
+  "name_de": "Blitzzauber",
+  "name_de_verified": true,
+  "spell_kind": "elixir",
+  "housing_space": 1,
+  "radius_tiles": 2.0,
+  "spell_factory_required": 1,
+  "unlock_town_hall": 5,
+  "source": "https://clashofclans.fandom.com/wiki/Lightning_Spell/Home_Village",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "research_cost": 0,
+      "research_resource": "elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0,
+      "damage": 150.0
+    },
+    {
+      "level": 2,
+      "research_cost": 50000,
+      "research_resource": "elixir",
+      "research_time_seconds": 7200,
+      "laboratory_required": 1,
+      "damage": 180.0
+    },
+    {
+      "level": 3,
+      "research_cost": 100000,
+      "research_resource": "elixir",
+      "research_time_seconds": 14400,
+      "laboratory_required": 2,
+      "damage": 210.0
+    },
+    {
+      "level": 4,
+      "research_cost": 200000,
+      "research_resource": "elixir",
+      "research_time_seconds": 21600,
+      "laboratory_required": 3,
+      "damage": 240.0
+    },
+    {
+      "level": 5,
+      "research_cost": 600000,
+      "research_resource": "elixir",
+      "research_time_seconds": 86400,
+      "laboratory_required": 6,
+      "damage": 270.0
+    },
+    {
+      "level": 6,
+      "research_cost": 1500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 129600,
+      "laboratory_required": 7,
+      "damage": 320.0
+    },
+    {
+      "level": 7,
+      "research_cost": 2500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 259200,
+      "laboratory_required": 8,
+      "damage": 400.0
+    },
+    {
+      "level": 8,
+      "research_cost": 4200000,
+      "research_resource": "elixir",
+      "research_time_seconds": 302400,
+      "laboratory_required": 9,
+      "damage": 480.0
+    },
+    {
+      "level": 9,
+      "research_cost": 6300000,
+      "research_resource": "elixir",
+      "research_time_seconds": 432000,
+      "laboratory_required": 10,
+      "damage": 560.0
+    },
+    {
+      "level": 10,
+      "research_cost": 9000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 475200,
+      "laboratory_required": 13,
+      "damage": 600.0
+    },
+    {
+      "level": 11,
+      "research_cost": 13500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 604800,
+      "laboratory_required": 14,
+      "damage": 640.0
+    },
+    {
+      "level": 12,
+      "research_cost": 17000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 799200,
+      "laboratory_required": 15,
+      "damage": 680.0
+    },
+    {
+      "level": 13,
+      "research_cost": 20000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 950400,
+      "laboratory_required": 16,
+      "damage": 720.0
+    },
+    {
+      "level": 14,
+      "research_cost": 31000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 1296000,
+      "laboratory_required": 17,
+      "damage": 760.0
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Blitzzauber"
+}

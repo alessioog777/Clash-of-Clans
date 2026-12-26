@@ -1,0 +1,72 @@
+{
+  "id": "skeleton_spell",
+  "name": "Skeleton Spell",
+  "name_de": "Skelettzauber",
+  "name_de_verified": true,
+  "spell_kind": "dark_elixir",
+  "housing_space": 1,
+  "radius_tiles": 3.5,
+  "spell_factory_required": 4,
+  "unlock_town_hall": 9,
+  "source": "https://clashofclans.fandom.com/wiki/Skeleton_Spell",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 2,
+      "research_cost": 11000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 43200,
+      "laboratory_required": 8
+    },
+    {
+      "level": 3,
+      "research_cost": 17000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 86400,
+      "laboratory_required": 8
+    },
+    {
+      "level": 4,
+      "research_cost": 25000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 172800,
+      "laboratory_required": 9
+    },
+    {
+      "level": 5,
+      "research_cost": 40000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 216000,
+      "laboratory_required": 10
+    },
+    {
+      "level": 6,
+      "research_cost": 50000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 259200,
+      "laboratory_required": 10
+    },
+    {
+      "level": 7,
+      "research_cost": 75000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 345600,
+      "laboratory_required": 11
+    },
+    {
+      "level": 8,
+      "research_cost": 120000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 453600,
+      "laboratory_required": 13
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Skelettzauber"
+}

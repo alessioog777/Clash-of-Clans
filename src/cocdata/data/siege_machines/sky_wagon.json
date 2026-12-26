@@ -1,0 +1,52 @@
+{
+  "id": "sky_wagon",
+  "name": "Sky Wagon",
+  "name_de": "Himmelswagen",
+  "name_de_verified": false,
+  "housing_space": 1,
+  "movement_speed": 16,
+  "favorite_target": "any",
+  "target_type": "ground",
+  "workshop_required": 9,
+  "unlock_town_hall": 17,
+  "source": "https://clashofclans.fandom.com/wiki/Sky_Wagon",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "hitpoints": 3600,
+      "dps": 1.0,
+      "research_cost": 0,
+      "research_resource": "elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 2,
+      "hitpoints": 3800,
+      "dps": 2.0,
+      "research_cost": 22000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 864000,
+      "laboratory_required": 15
+    },
+    {
+      "level": 3,
+      "hitpoints": 4000,
+      "dps": 3.0,
+      "research_cost": 25000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 1123200,
+      "laboratory_required": 16
+    },
+    {
+      "level": 4,
+      "hitpoints": 4200,
+      "dps": 4.0,
+      "research_cost": 28000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 1166400,
+      "laboratory_required": 16
+    }
+  ]
+}

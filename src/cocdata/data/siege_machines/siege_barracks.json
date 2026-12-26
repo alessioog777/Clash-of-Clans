@@ -1,0 +1,71 @@
+{
+  "id": "siege_barracks",
+  "name": "Siege Barracks",
+  "name_de": "Belagerungskaserne",
+  "name_de_verified": true,
+  "housing_space": 1,
+  "movement_speed": 0,
+  "favorite_target": "any",
+  "target_type": "ground",
+  "workshop_required": 4,
+  "unlock_town_hall": 13,
+  "source": "https://clashofclans.fandom.com/wiki/Siege_Barracks",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "hitpoints": 3300,
+      "dps": 0.0,
+      "research_cost": 0,
+      "research_resource": "elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 2,
+      "hitpoints": 3700,
+      "dps": 0.0,
+      "research_cost": 3500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 259200,
+      "laboratory_required": 10
+    },
+    {
+      "level": 3,
+      "hitpoints": 4100,
+      "dps": 0.0,
+      "research_cost": 5000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 345600,
+      "laboratory_required": 10
+    },
+    {
+      "level": 4,
+      "hitpoints": 4500,
+      "dps": 0.0,
+      "research_cost": 8000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 604800,
+      "laboratory_required": 11
+    },
+    {
+      "level": 5,
+      "hitpoints": 4800,
+      "dps": 0.0,
+      "research_cost": 14500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 734400,
+      "laboratory_required": 14
+    },
+    {
+      "level": 6,
+      "hitpoints": 5100,
+      "dps": 0.0,
+      "research_cost": 20500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 993600,
+      "laboratory_required": 16
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Belagerungskaserne"
+}

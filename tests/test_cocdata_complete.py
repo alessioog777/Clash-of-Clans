@@ -33,7 +33,12 @@ def test_complete_catalog_loads_and_covers_all_entity_types() -> None:
     assert len(gd.buildings) == 47
     assert len(gd.traps) == 8
     assert len(gd.heroes) == 6
-    assert len(gd.troops) == 7
+    assert len(gd.troops) >= 49
+    assert len(gd.siege_machines) >= 9
+    assert len(gd.spells) >= 19
+    assert len(gd.pets) >= 12
+    assert len(gd.hero_equipment) >= 44
+    assert gd.army_meta is not None
     assert len(gd.town_hall_limits) >= 19
 
     # Backward-compatible individual loaders agree with aggregate loader.

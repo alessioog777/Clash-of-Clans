@@ -1,6 +1,10 @@
 {
   "id": "wall_breaker",
   "name": "Wall Breaker",
+  "name_de": "Mauerbrecher",
+  "name_de_verified": true,
+  "troop_kind": "elixir",
+  "is_super": false,
   "housing_space": 2,
   "movement_speed": 24,
   "favorite_target": "walls",
@@ -10,8 +14,9 @@
   "splash_damage": true,
   "attack_speed_seconds": 1.0,
   "barracks_required": 5,
+  "unlock_town_hall": 3,
   "source": "https://clashofclans.fandom.com/wiki/Wall_Breaker",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-18",
   "levels": [
     {
       "level": 1,
@@ -57,6 +62,97 @@
       "research_resource": "elixir",
       "research_time_seconds": 57600,
       "laboratory_required": 6
+    },
+    {
+      "level": 6,
+      "hitpoints": 72,
+      "dps": 55.0,
+      "research_cost": 2400000,
+      "research_resource": "elixir",
+      "research_time_seconds": 86400,
+      "laboratory_required": 8
+    },
+    {
+      "level": 7,
+      "hitpoints": 82,
+      "dps": 66.0,
+      "research_cost": 2800000,
+      "research_resource": "elixir",
+      "research_time_seconds": 129600,
+      "laboratory_required": 9
+    },
+    {
+      "level": 8,
+      "hitpoints": 92,
+      "dps": 75.0,
+      "research_cost": 3200000,
+      "research_resource": "elixir",
+      "research_time_seconds": 172800,
+      "laboratory_required": 10
+    },
+    {
+      "level": 9,
+      "hitpoints": 112,
+      "dps": 86.0,
+      "research_cost": 4300000,
+      "research_resource": "elixir",
+      "research_time_seconds": 216000,
+      "laboratory_required": 11
+    },
+    {
+      "level": 10,
+      "hitpoints": 130,
+      "dps": 94.0,
+      "research_cost": 5000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 345600,
+      "laboratory_required": 12
+    },
+    {
+      "level": 11,
+      "hitpoints": 140,
+      "dps": 102.0,
+      "research_cost": 8000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 388800,
+      "laboratory_required": 13
+    },
+    {
+      "level": 12,
+      "hitpoints": 150,
+      "dps": 110.0,
+      "research_cost": 9000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 432000,
+      "laboratory_required": 14
+    },
+    {
+      "level": 13,
+      "hitpoints": 160,
+      "dps": 118.0,
+      "research_cost": 10000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 561600,
+      "laboratory_required": 15
+    },
+    {
+      "level": 14,
+      "hitpoints": 170,
+      "dps": 126.0,
+      "research_cost": 19000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 777600,
+      "laboratory_required": 16
+    },
+    {
+      "level": 15,
+      "hitpoints": 180,
+      "dps": 134.0,
+      "research_cost": 29000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 1080000,
+      "laboratory_required": 17
     }
-  ]
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Mauerbrecher"
 }

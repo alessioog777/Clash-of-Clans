@@ -1,0 +1,48 @@
+{
+  "id": "invisibility_spell",
+  "name": "Invisibility Spell",
+  "name_de": "Unsichtbarkeitszauber",
+  "name_de_verified": true,
+  "spell_kind": "elixir",
+  "housing_space": 1,
+  "radius_tiles": 4.0,
+  "spell_factory_required": 6,
+  "unlock_town_hall": 11,
+  "source": "https://clashofclans.fandom.com/wiki/Invisibility_Spell",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "research_cost": 0,
+      "research_resource": "elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0,
+      "duration_seconds": 3.5
+    },
+    {
+      "level": 2,
+      "research_cost": 5000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 259200,
+      "laboratory_required": 9,
+      "duration_seconds": 3.75
+    },
+    {
+      "level": 3,
+      "research_cost": 6000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 345600,
+      "laboratory_required": 10,
+      "duration_seconds": 4.0
+    },
+    {
+      "level": 4,
+      "research_cost": 7000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 432000,
+      "laboratory_required": 11,
+      "duration_seconds": 4.25
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Unsichtbarkeitszauber"
+}

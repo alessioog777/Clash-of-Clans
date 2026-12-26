@@ -1,0 +1,56 @@
+{
+  "id": "totem_spell",
+  "name": "Totem Spell",
+  "name_de": "Totemzauber",
+  "name_de_verified": true,
+  "spell_kind": "elixir",
+  "housing_space": 1,
+  "radius_tiles": 5.0,
+  "spell_factory_required": 9,
+  "unlock_town_hall": 16,
+  "source": "https://clashofclans.fandom.com/wiki/Totem_Spell",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "research_cost": 0,
+      "research_resource": "elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0,
+      "hitpoints": 10000
+    },
+    {
+      "level": 2,
+      "research_cost": 18500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 820800,
+      "laboratory_required": 14,
+      "hitpoints": 11000
+    },
+    {
+      "level": 3,
+      "research_cost": 19000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 1036800,
+      "laboratory_required": 15,
+      "hitpoints": 12000
+    },
+    {
+      "level": 4,
+      "research_cost": 22000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 1058400,
+      "laboratory_required": 16,
+      "hitpoints": 13000
+    },
+    {
+      "level": 5,
+      "research_cost": 31000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 1296000,
+      "laboratory_required": 17,
+      "hitpoints": 14000
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Totemzauber"
+}

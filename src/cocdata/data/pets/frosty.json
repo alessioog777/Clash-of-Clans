@@ -1,0 +1,152 @@
+{
+  "id": "frosty",
+  "name": "Frosty",
+  "name_de": "Frosty",
+  "name_de_verified": true,
+  "movement_speed": 24,
+  "target_type": "ground",
+  "range_tiles": 3.5,
+  "attack_speed_seconds": 1.2,
+  "pet_house_required": 5,
+  "unlock_town_hall": 15,
+  "source": "https://clashofclans.fandom.com/wiki/Frosty",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "hitpoints": 2350,
+      "dps": 94.0,
+      "upgrade_cost": 0,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 0,
+      "pet_house_required": 5
+    },
+    {
+      "level": 2,
+      "hitpoints": 2450,
+      "dps": 98.0,
+      "upgrade_cost": 70000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 129600,
+      "pet_house_required": 5
+    },
+    {
+      "level": 3,
+      "hitpoints": 2550,
+      "dps": 102.0,
+      "upgrade_cost": 85000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 172800,
+      "pet_house_required": 5
+    },
+    {
+      "level": 4,
+      "hitpoints": 2650,
+      "dps": 106.0,
+      "upgrade_cost": 100000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 259200,
+      "pet_house_required": 5
+    },
+    {
+      "level": 5,
+      "hitpoints": 2800,
+      "dps": 110.0,
+      "upgrade_cost": 115000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 345600,
+      "pet_house_required": 5
+    },
+    {
+      "level": 6,
+      "hitpoints": 2900,
+      "dps": 114.0,
+      "upgrade_cost": 130000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 388800,
+      "pet_house_required": 5
+    },
+    {
+      "level": 7,
+      "hitpoints": 3000,
+      "dps": 118.0,
+      "upgrade_cost": 145000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 432000,
+      "pet_house_required": 5
+    },
+    {
+      "level": 8,
+      "hitpoints": 3100,
+      "dps": 122.0,
+      "upgrade_cost": 160000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 475200,
+      "pet_house_required": 5
+    },
+    {
+      "level": 9,
+      "hitpoints": 3200,
+      "dps": 126.0,
+      "upgrade_cost": 170000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 518400,
+      "pet_house_required": 5
+    },
+    {
+      "level": 10,
+      "hitpoints": 3300,
+      "dps": 130.0,
+      "upgrade_cost": 180000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 561600,
+      "pet_house_required": 5
+    },
+    {
+      "level": 11,
+      "hitpoints": 3400,
+      "dps": 134.0,
+      "upgrade_cost": 200000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 604800,
+      "pet_house_required": 11
+    },
+    {
+      "level": 12,
+      "hitpoints": 3500,
+      "dps": 138.0,
+      "upgrade_cost": 230000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 648000,
+      "pet_house_required": 11
+    },
+    {
+      "level": 13,
+      "hitpoints": 3600,
+      "dps": 142.0,
+      "upgrade_cost": 260000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 648000,
+      "pet_house_required": 11
+    },
+    {
+      "level": 14,
+      "hitpoints": 3700,
+      "dps": 146.0,
+      "upgrade_cost": 290000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 648000,
+      "pet_house_required": 11
+    },
+    {
+      "level": 15,
+      "hitpoints": 3800,
+      "dps": 150.0,
+      "upgrade_cost": 320000,
+      "upgrade_resource": "dark_elixir",
+      "upgrade_time_seconds": 648000,
+      "pet_house_required": 11
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Frosty"
+}
