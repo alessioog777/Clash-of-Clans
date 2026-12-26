@@ -7,7 +7,7 @@ is not "Attack!" of the ranked window is collected in ``bad``.
 
 from attack_rig import AttackSim, quick_classifier, shipped_attack_layout
 from fakes import FakeClock
-from frames import shipped_scout_layout, village_frame
+from frames import shipped_scout_layout, texture, village_frame
 
 from cocbot import ranked_search, ranked_tap
 from cocbot.attack import Attack
@@ -24,6 +24,7 @@ from cocbot.vision import Classification
 CARD = Region(358, 486, 252, 82)
 START = Region(915, 594, 204, 43)
 CLOSE_X = Region(1088, 108, 36, 36)
+CONFIRM, CANCEL = Region(613, 436, 190, 84), Region(394, 436, 192, 88)
 VILLAGE_SIDE = Region(640, 100, 540, 640)
 FULL = RankedArmy((4, 4), (340, 340), (11, 11))
 # A battle in which nobody does anything is over after this time.
@@ -42,6 +43,8 @@ class RankedSim(AttackSim):
         # The game does not count the attacks.
         self.forgets = False
         self.fights = 0
+        # The question "Confirm Attack" behind "Attack!" (live 26.12.).
+        self.asks = True
 
     def look_card(self, _frame) -> RankedCard | None:
         if self.state != "attack_menu":
@@ -56,6 +59,18 @@ class RankedSim(AttackSim):
     def look_army(self, _frame) -> RankedArmy | None:
         return self.army if self.state == "army_window" and not self.plain_window else None
 
+    def look_confirm(self, _frame) -> bool:
+        return self.state == "confirm"
+
+    def screenshot(self):
+        self._settle()
+        return texture(11) if self.state == "confirm" else super().screenshot()
+
+    def _begin(self) -> None:
+        self.fights += 1
+        self.used += not self.forgets
+        self._enter("searching")
+
     def _settle(self) -> None:
         super()._settle()
         if self.state == "scout":
@@ -65,7 +80,7 @@ class RankedSim(AttackSim):
 
     def tap(self, point: Point) -> None:
         self._settle()
-        if self.state not in ("attack_menu", "army_window"):
+        if self.state not in ("attack_menu", "army_window", "confirm"):
             super().tap(point)
             return
         self.taps.append((self.state, point))
@@ -81,22 +96,32 @@ class RankedSim(AttackSim):
                 self._enter("village")
             else:
                 self.bad.append(("menu", self.state, point))
+        elif self.state == "confirm":
+            if contains(CANCEL, point):
+                self._enter("army_window")
+            elif not contains(CONFIRM, point):
+                self.bad.append(("confirm", self.state, point))
+            elif "confirm" in self.ignore:
+                self.ignore.remove("confirm")
+            else:
+                self._begin()
         elif contains(CLOSE_X, point):
             self._enter("attack_menu")
         elif not contains(START, point) or self.plain_window or not self.army.full:
             self.bad.append(("window", self.state, point))
         elif "start" in self.ignore:
             self.ignore.remove("start")
+        elif self.asks:
+            self._enter("confirm")
         else:
-            self.fights += 1
-            self.used += not self.forgets
-            self._enter("searching")
+            self._begin()
 
 
 def wire(monkeypatch, sim: RankedSim) -> None:
     for module in (ranked_search, ranked_tap):
         monkeypatch.setattr(module, "ranked_card", sim.look_card)
         monkeypatch.setattr(module, "ranked_army", sim.look_army)
+        monkeypatch.setattr(module, "confirm_shown", sim.look_confirm)
 
 
 class RankedRig:

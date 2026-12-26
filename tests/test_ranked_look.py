@@ -12,6 +12,7 @@ from cocbot.ranked_look import (
     CardState,
     RankedArmy,
     RankedCard,
+    confirm_shown,
     ranked_army,
     ranked_card,
     ranked_window,
@@ -51,6 +52,18 @@ def count(first: str, moved: int = 0):
     new = np.hstack(parts)
     frame[rows, 420 - moved : 420 - moved + new.shape[1]] = new
     return frame
+
+
+def test_the_question_before_the_battle():
+    frame = window()
+    assert not confirm_shown(frame)
+    put(frame, data("ranked/confirm.png"), Point(330, 196))
+    assert confirm_shown(frame)
+    grey = frame.copy()
+    grey[436:520, 613:803] = grey[436:520, 613:803].mean(axis=2, keepdims=True).astype(np.uint8)
+    assert not confirm_shown(grey)
+    dim = (frame * 0.5).astype(np.uint8)
+    assert not confirm_shown(dim)
 
 
 def test_the_card_with_attacks_left():

@@ -2,16 +2,18 @@
 
 From the home village: attack button, the card "Ranked Battle" (read twice), its "Find a
 Match", the army window (titled "Ranked Battle", its army read twice and full), "Attack!", the
-clouds, the enemy village. ``RankedSearch.run`` takes the place of ``scout.Scout.run`` in
-``attack.Attack``; it accepts the village it gets, because an opponent cannot be skipped.
+question "Confirm Attack" with an "Attack!" of its own, the clouds, the enemy village.
+``RankedSearch.run`` takes the place of ``scout.Scout.run`` in ``attack.Attack``; it accepts the
+village it gets, because an opponent cannot be skipped.
 
 Until "Attack!" is sent (``begun``) nothing counts: whatever is not as expected closes the
 window and the menu and goes home. From then on an attack of the tournament may be used up, so
-nothing here taps any more. The ranked enemy village was never seen. It is taken for one when
-the red button of a battle is where it always is, on two looks in a row. Whatever else shows is
-saved and waited out, for longer than the clouds and a battle can last. When this module gives
-up all the same, the caller goes on watching (``attack_home.WayHome``, which also answers a lost
-connection) and still plays the battle if it shows then.
+nothing here taps any more, except to answer that question. The ranked enemy village was never
+seen. It is taken for one when the red button of a battle is where it always is, on two looks in a
+row. Whatever else shows is saved and waited out, for longer than the clouds and a battle can
+last. When this module gives up all the same, the caller goes on watching
+(``attack_home.WayHome``, which also answers a lost connection) and still plays the battle if it
+shows then.
 """
 
 import logging
@@ -26,8 +28,15 @@ from cocbot.errors import BotError, SessionLocked
 from cocbot.geometry import Frame
 from cocbot.loot import Loot
 from cocbot.night_hand import Saver
-from cocbot.ranked_look import CardState, RankedArmy, RankedCard, ranked_army, ranked_card
-from cocbot.ranked_tap import START, RankedTapper, ranked_buttons
+from cocbot.ranked_look import (
+    CardState,
+    RankedArmy,
+    RankedCard,
+    confirm_shown,
+    ranked_army,
+    ranked_card,
+)
+from cocbot.ranked_tap import CANCEL, CONFIRM, START, RankedTapper, ranked_buttons
 from cocbot.scout import Decision, ScoutedEnemy, ScoutResult, ScoutStatus, always_skip
 from cocbot.scout_layout import ScoutLayout
 from cocbot.scout_tap import no_effect
@@ -282,7 +291,7 @@ class RankedSearch:
                 self._sleep(self._cfg.poll_interval_s)
                 frame, now = self._look_on()
                 last = now.screen
-                if last in targets:
+                if last in targets or (name == START and self._asked(frame, now)):
                     return now
                 if last not in passing and name == START and self.begun:
                     return now  # whatever it is, a battle may follow: ``_await_enemy``
@@ -330,6 +339,12 @@ class RankedSearch:
                 raise _Stop("no battle was recognised after the search")
             self._sleep(self._cfg.poll_interval_s)
             frame, seen = self._look_on(frame)
+            if self._asked(frame, seen):
+                self._confirm()
+                # Nothing has begun yet: the time counts from here.
+                start = clouds = self.begun_at = self._clock()
+                unknown = None
+                continue
             if (
                 frame is not None
                 and not saved
@@ -339,6 +354,21 @@ class RankedSearch:
                 saved = True
                 self._save(frame, "ranked_scout")
 
+    def _asked(self, frame: Frame | None, seen: Classification) -> bool:
+        return frame is not None and seen.screen is Screen.UNKNOWN and confirm_shown(frame)
+
+    def _confirm(self) -> None:
+        """Answer the question with "Attack!"; one that stays all the same is closed."""
+        if self._tapper.left(CONFIRM) <= 0:
+            self._ignored = True  # the question is still there: ``run`` cancels it
+            raise _Stop(no_effect(CONFIRM))
+        try:
+            self._tapper.press(CONFIRM)
+        except SessionLocked:
+            raise
+        except BotError as exc:
+            log.warning(format_event("ranked_tap_failed", error=" ".join(str(exc).split())))
+
     # -- the way out, before anything has begun ------------------------------------------
     def _leave(self) -> tuple[bool, Screen | None]:
         """Close the window and the menu: (the village is shown, else the last screen)."""
@@ -346,10 +376,12 @@ class RankedSearch:
         last: Screen | None = None
         while True:
             try:
-                _, seen = self._look()
+                frame, seen = self._look()
                 last = seen.screen
                 if last is Screen.VILLAGE:
                     return True, None
+                if self._asked(frame, seen) and self._tapper.left(CANCEL) > 0:
+                    self._tapper.press(CANCEL)
                 name = {
                     Screen.ARMY_WINDOW: "close_window",
                     Screen.ATTACK_MENU: "close_menu",

@@ -249,7 +249,7 @@ def test_an_enemy_screen_nobody_knows_is_saved_and_waited_out(rig):
     assert "ranked_scout" in r.saved
     # Attack, the card, "Attack!", and the way home from the result: nothing on the unknown.
     assert [state for state, _ in r.sim.taps[before:]] == [
-        "village", "attack_menu", "army_window", "result",
+        "village", "attack_menu", "army_window", "confirm", "result",
     ]  # fmt: skip
     r.clean()
 
@@ -281,6 +281,26 @@ def test_an_attack_button_that_is_ignored_costs_nothing(rig):
     r.clean()
 
 
+def test_the_question_before_the_battle_is_answered(rig):
+    # Live 26.12.: "Confirm Attack" stood there for ten minutes, unanswered.
+    r = rig(once=True)
+    r.sim.ignore = ["confirm"] * 2
+    assert r.run() == "done" and r.sim.fights == 1 and len(r.status.attacks) == 1
+    r.clean()
+    r = rig(once=True)
+    r.sim.asks = False  # a game that does not ask
+    assert r.run() == "done" and r.sim.fights == 1
+    r.clean()
+
+
+def test_a_question_that_ignores_its_answer_is_cancelled(rig):
+    r = rig(once=True)
+    r.sim.ignore = ["confirm"] * 50
+    assert r.run() == "no_battle"
+    assert r.sim.fights == 0 and r.sim.state == "village" and r.status.attacks == []
+    r.clean()
+
+
 def test_a_menu_that_does_not_open_is_tried_a_few_times_and_the_window_is_woken(rig):
     class Game:
         woken = 0
@@ -305,7 +325,8 @@ def test_a_dry_run_sends_nothing(rig):
 def test_no_button_stands_on_something_that_costs():
     buttons = ranked_buttons(shipped_scout_layout())
     assert set(buttons) == {
-        "attack", "ranked_match", "ranked_start", "close_window", "close_menu",
+        "attack", "ranked_match", "ranked_start", "ranked_confirm", "ranked_cancel",
+        "close_window", "close_menu",
     }  # fmt: skip
     for button in buttons.values():
         assert not any(contains(region, button.tap) for region in FORBIDDEN.values())
