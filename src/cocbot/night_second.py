@@ -9,6 +9,9 @@ not one further out. The lower right side is looked at in the same way, mirrored
 used when the game refuses all places of the left one, or first when the left one has
 hardly any room (battles 1002 to 1004).
 
+When all of that finds nothing, ``_between`` takes clear floor anywhere, also between the parts of
+the base: walls far away from the buildings, with stones all around, left no other (battle 1282).
+
 Pure: no input.
 """
 
@@ -18,6 +21,7 @@ from collections.abc import Collection, Iterable, Sequence
 import cv2
 import numpy as np
 
+from cocbot import scaled
 from cocbot.geometry import Frame, Point
 from cocbot.night_ground import (
     ALONG,
@@ -49,6 +53,22 @@ REFUSED_PX = 40
 AROUND_PX = 160
 # With fewer places than this on the left the right side goes first when it has more.
 FEW = 3
+# --- the last resort -----------------------------------------------------------------------
+# Walls in the dark have fewer edges than ``night_ground.DENSITY`` asks for.
+THIN = 0.05
+# The red line of the first stage lies this far or less from what is built in nine of ten
+# places, and there is none around stones and plants: those have up to 1130 pixels, a single
+# piece of wall 1250.
+BETWEEN_PX, BETWEEN_GRID_PX = 36, 12
+SMALL_AREA, SMALL_PX = 1200, 8
+# At 16:9 the map is shown up to this much larger (``scaled.wide``).
+WIDE = 1.11
+# The blue bar over a troop that defends the base (BGR), its size, and how far away to stay.
+GUARD_LOW, GUARD_HIGH = (150, 55, 0), (255, 130, 60)
+GUARD_BAR = ((18, 45), (2, 9))
+GUARD_PX = 90
+# From here on down lies the troop bar.
+ROOM_TO = 612
 # The floor is about as wide on both sides of the middle of the picture; it differs from map
 # to map, so some places at the right may lie beside it (battle 954).
 WIDTH = 2 * MIDDLE.x
@@ -140,7 +160,7 @@ def second_places(frame: Frame) -> tuple[list[Point], list[Point]]:
     if base is not None and len(left) + len(right) < FEW:
         # Those few may be wrong, too.
         spare = spare + _around(away, base)
-    return (places, spare) if places else (spare, [])
+    return (places or spare or _between(frame), spare if places else [])
 
 
 def _around(away: np.ndarray, base: Outline) -> list[Point]:
@@ -158,6 +178,63 @@ def _around(away: np.ndarray, base: Outline) -> list[Point]:
         return []
     first = min(points, key=base.distance)
     return sorted(points, key=lambda p: math.dist((p.x, p.y), (first.x, first.y)))
+
+
+def _inside_all_edges(shape: tuple[int, ...]) -> np.ndarray:
+    """Every pixel far enough inside all four edges of the floor."""
+    ys, xs = np.indices(shape[:2])
+    across = np.minimum(xs, WIDTH - xs) - EDGE_FROM.x
+    return across * -OUT[0] - np.abs(ys - EDGE_FROM.y) * OUT[1] >= EDGE_INSET
+
+
+def _guards(frame: Frame) -> list[Point]:
+    """The middle of the bar of every troop that defends the base."""
+    blue = cv2.inRange(frame[:ROOM_TO], np.array(GUARD_LOW), np.array(GUARD_HIGH))
+    (w0, w1), (h0, h1) = GUARD_BAR
+    _, _, stats, _ = cv2.connectedComponentsWithStats(blue)
+    return [
+        Point(int(x + w // 2), int(y + h // 2))
+        for x, y, w, h, _ in stats[1:]
+        if w0 <= w <= w1 and h0 <= h <= h1
+    ]
+
+
+def _between(frame: Frame) -> list[Point]:
+    """Clear floor wherever it is: outside of the buildings the closest one first, then those
+    next to it; at last what lies among the buildings or beside a troop of the enemy."""
+    solid, floor = built(frame, THIN).astype(np.uint8), _inside_all_edges(frame.shape)
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(solid)
+    sizes = np.bincount(labels[floor], minlength=count)
+    sizes[0] = 0
+    if not sizes.any():
+        return []
+    size = WIDE if scaled.wide() else 1.0
+    large = stats[:, cv2.CC_STAT_AREA] >= SMALL_AREA * size**2
+    large[0] = False
+    away = cv2.distanceTransform((~large[labels]).astype(np.uint8), cv2.DIST_L2, 5)
+    stones = cv2.distanceTransform(1 - solid, cv2.DIST_L2, 5)
+    clear = floor & (away >= BETWEEN_PX * size) & (stones >= SMALL_PX)
+    points = [
+        point
+        for y in range(BETWEEN_GRID_PX, clear.shape[0], BETWEEN_GRID_PX)
+        for x in range(BETWEEN_GRID_PX, clear.shape[1], BETWEEN_GRID_PX)
+        if clear[y, x] and allowed("ground", point := Point(x, y))
+    ]
+    # The buildings stand closest together, so they are the largest part.
+    ys, xs = np.nonzero((labels == int(sizes.argmax())) & floor)
+    hull = cv2.convexHull(np.stack([xs, ys], axis=1).astype(np.int32))
+    base, guards = Outline(hull, BASE_MARGIN, "base"), _guards(frame)
+
+    def bad(point: Point) -> bool:
+        guarded = any(math.dist((point.x, point.y), (g.x, g.y)) < GUARD_PX for g in guards)
+        return guarded or base.distance(point) <= 0
+
+    good = [p for p in points if not bad(p)]
+    rest = sorted((p for p in points if bad(p)), key=base.distance, reverse=True)
+    if good:
+        first = min(good, key=base.distance)
+        good.sort(key=lambda p: math.dist((p.x, p.y), (first.x, first.y)))
+    return good + rest
 
 
 def _side(away: np.ndarray, base: Outline | None) -> list[Point]:
