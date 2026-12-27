@@ -91,7 +91,7 @@ def _x(at: Point, budget: int = 8) -> NightKind:
 
 KINDS: Mapping[str, NightKind] = {
     # -- the two boats --
-    "boat_home": NightKind(Region(200, 480, 200, 185), 2, HUD_FORBIDDEN),
+    "boat_home": NightKind(Region(135, 480, 265, 185), 2, HUD_FORBIDDEN),
     "boat_back": NightKind(Region(850, 20, 325, 220), 4, HUD_FORBIDDEN),
     # -- collecting --
     "bubble": NightKind(Region(150, 140, 910, 430), 16, HUD_FORBIDDEN),

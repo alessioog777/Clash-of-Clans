@@ -41,7 +41,8 @@ log = logging.getLogger("cocbot.night")
 MapFinder = Callable[[Frame, NightView], Point | None]
 
 # --- the boat at home --------------------------------------------------------------------
-HOME_AREA = Region(200, 440, 220, 235)
+# From the buttons on the left: a map pushed to the left has the boat at x=206 (27.12.2026).
+HOME_AREA = Region(110, 440, 310, 235)
 HOME_SCALES = (1.0, 0.975, 0.95, 0.925, 1.025, 1.05)
 HULL_SCORE = 0.7
 BADGE_SCORE = 0.72
