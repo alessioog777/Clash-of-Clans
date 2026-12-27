@@ -34,6 +34,9 @@ class Screen(StrEnum):
     NOTIFICATION_POPUP = "notification_popup"
     # "Welcome Back Chief!": who attacked while the game was closed; one button, "Okay".
     WELCOME_BACK = "welcome_back"
+    # What an attack on the own village cost ("Defender / Attacker", "Troops expended:"), over
+    # the darkened village; shown at a start or after a pause. One button, "Return Home".
+    ATTACKED = "attacked"
     # "Star bonus earned": a window over the dimmed village with one green button that
     # claims it (free; it leads to the chest).
     STAR_BONUS = "star_bonus"

@@ -237,6 +237,12 @@ def welcome_frame(seed: int = 0) -> Frame:
     return frame
 
 
+def attacked_frame() -> Frame:
+    """The result of an attack on the own village, a whole 16:10 picture (25.12.). The names
+    of players and clan are covered."""
+    return data("en/attacked.webp").copy()
+
+
 def lost_frame(seed: int = 0) -> Frame:
     """ "Connection lost" over a village (live 23.12.)."""
     frame = village_frame(seed)
