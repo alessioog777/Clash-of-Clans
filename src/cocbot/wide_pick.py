@@ -99,6 +99,13 @@ HOME_BUTTON = _mark(
     at.RESULT.base,
     0.75,
 )
+# "Return Home" with a villager; that of the war is drawn a little differently (0.79).
+ATTACKED_HOME = _mark(
+    ("dialog/attacked_home_wide_en.png", "dialog/attacked_home_en.png"),
+    (21, 621, 108, 114),
+    _LEFT,
+    0.87,
+)
 NIGHT_DAMAGE = _mark("night/result_damage.png", (502, 266, 196, 44), at.NIGHT_RESULT.base, 0.6)
 DEFENDER = _mark("night/defender.png", (50, 9, 78, 26), _LEFT, 0.75)
 ENEMY_ARROW = _mark("war/to_enemy.png", (1084, 330, 76, 94), _RIGHT, 0.6)
@@ -207,4 +214,4 @@ def _decide(lit: Callable[[Mark], bool]) -> Layout:
         return at.WAR_MAP
     if lit(VIEW_MAP):
         return at.WAR_RESULTS
-    return at.WINDOW
+    return at.ATTACKED if lit(ATTACKED_HOME) else at.WINDOW
