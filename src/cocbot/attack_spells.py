@@ -5,10 +5,15 @@ Only in a plan with ``aim_spells``, and never the spells of ``[zap]``, whose poi
 buildings. Lightning and Earthquake keep the points of the plan in every one: they work
 by falling on the same place.
 
-While no troop is to be seen the spell stays in the bar: on a fixed point it would only hit
-an empty town hall (25.12.). Two exceptions go to where the army should be by now
-(``_lane_place``): a Totem, which helps most before the troops are hit (unhurt Dragons show no
-health bar), and whatever ``spells_left`` still finds in the bar, as nothing comes after it.
+While no troop is to be seen the spell goes to where the army was seen last, if that was at most
+``KNOWN_S`` ago (``_known_place``): the battle goes on, so some of it may still live. Without such
+a place it stays in the bar: on a fixed point it would only hit an empty town hall (25.12.). Two
+exceptions go to where the army should be by now (``_lane_place``): a Totem, which helps most
+before the troops are hit (unhurt Dragons show no health bar), and whatever ``spells_left`` still
+finds in the bar, as nothing comes after it.
+
+From ``LATE_S`` after the first troop on, the army may be gone before the next look: the first
+place seen counts. On a slow PC spells stayed in the bar because of three looks for each of them.
 """
 
 import logging
@@ -21,7 +26,7 @@ from cocbot.attack_layout import AttackLayout
 from cocbot.attack_look import Sight
 from cocbot.attack_report import Report
 from cocbot.attack_tap import AttackTapper, Outcome
-from cocbot.attack_troops import spell_point
+from cocbot.attack_troops import APART, AREA_X, AREA_Y, spell_point
 from cocbot.battle_layout import check_map_point
 from cocbot.errors import InputError
 from cocbot.geometry import Point
@@ -52,6 +57,11 @@ LOOKS = 3
 # Why such a spell was not sent.
 NO_TROOPS = "no_troops"
 LOOK_AGAIN_S = 0.8
+# How long the place where the army was seen last is good for a spell.
+KNOWN_S = 20.0
+# From so many seconds after the first troop on no look for a better place (at 16:10 the last
+# spell goes out after 46 s, the median of 847 battles).
+LATE_S, LATE_LOOKS = 60.0, 2
 # Shares of the way to the middle a point off the map is moved, the shortest that will do.
 BACK = (0.0, 0.1, 0.2, 0.3, 0.4)
 # The way of an army from the edge it was put down on.
@@ -66,6 +76,10 @@ class SpellsOnTroops:
     _clock: Callable[[], float]
     _sight: Callable[[], Sight]
     _spells_out: tuple[tuple[str, Point, float], ...] = ()
+    # Where the army was seen last, and when.
+    _army_at: tuple[Point, float] | None = None
+    # The looks for the last spell showed no troop.
+    _unseen: bool = False
     _aim_spells: bool = False
     # The last step for spells is running: what finds no troops now would stay in the bar.
     _last_spells: bool = False
@@ -84,14 +98,19 @@ class SpellsOnTroops:
     def _spell_on_troops(self, unit: str) -> Outcome:
         kind = unit.removesuffix("_clan")
         place = None
-        for look in range(LOOKS):
+        late = self._started is not None and self._battle_s() >= LATE_S
+        looks = LOOKS if not late else 1 if self._unseen else LATE_LOOKS
+        for look in range(looks):
             if look:
                 self._sleep(LOOK_AGAIN_S)
             seen, army = self._army_place(kind)
             # Nothing seen in this look: the place of an earlier one still counts.
             place = seen or place
-            if army >= ENOUGH:
+            if army >= ENOUGH or (late and place is not None):
                 break
+        self._unseen = place is None
+        if place is None and kind != "totem_spell":
+            place = self._known_place(kind)
         if place is None and (kind == "totem_spell" or self._last_spells):
             place = self._lane_place()
         if place is None:
@@ -107,6 +126,35 @@ class SpellsOnTroops:
             self._spells_out = (*self._spells_out, (kind, place, self._clock()))
         return outcome
 
+    def _battle_s(self) -> float:
+        """Seconds since the first troop, popups not counted."""
+        return self._clock() - (self._started or 0.0) - self._paused
+
+    def _working(self, kind: str) -> list[Point]:
+        """Where the spells of this kind lie that still work."""
+        now = self._clock()
+        return [p for unit, p, at in self._spells_out if unit == kind and now - at < WORKS_S]
+
+    def _known_place(self, kind: str) -> Point | None:
+        """Where the army was seen last, or a spell further on its way when one lies there."""
+        if self._army_at is None or self._clock() - self._army_at[1] > KNOWN_S:
+            return None
+        battle, known = self._layout.battle, self._army_at[0]
+        place, taken = known, self._working(kind)
+        way = AHEAD.get(self._edges[0]) if self._edges else None
+        if way is not None and any(_covers(spell, known) for spell in taken):
+            on = Point(
+                round(known.x + math.copysign(APART * AREA_X, way[0])),
+                round(known.y + math.copysign(APART * AREA_Y, way[1])),
+            )
+            try:
+                check_map_point(on, self._layout.size, battle.map, battle.hud)
+                place = on
+            except InputError as exc:
+                log.debug(format_event("attack_spell_aim", status="off_map", why=str(exc)))
+        log.info(format_event("attack_spell_aim", status="known", x=place.x, y=place.y))
+        return place
+
     def _lane_place(self) -> Point | None:
         """On the way over the town hall to the middle, by the time since the first troop."""
         if self._started is None or not self._edges:
@@ -115,7 +163,7 @@ class SpellsOnTroops:
         start = battle.deploy[self._edges[0]].points[0]
         left, right = battle.inner_left, battle.inner_right
         middle = Point((left.x + right.x) // 2, left.y)
-        seconds = self._clock() - self._started - self._paused - LANE_FROM_S
+        seconds = self._battle_s() - LANE_FROM_S
         to_go = max(seconds * LANE_SPEED, LANE_LEAST)
         place = start
         for goal in (middle,) if hall is None else (hall.at, middle):
@@ -146,8 +194,7 @@ class SpellsOnTroops:
             before = frame
             self._sleep(MOVE_S)
             frame = self._sight().frame
-        now = self._clock()
-        taken = [p for unit, p, at in self._spells_out if unit == kind and now - at < WORKS_S]
+        taken = self._working(kind)
         left, right = battle.inner_left, battle.inner_right
         middle = Point((left.x + right.x) // 2, left.y)
         half = (right.x - left.x) // 2
@@ -182,4 +229,10 @@ class SpellsOnTroops:
             log.info(format_event("attack_spell_aim", status="off_map", x=place.x, y=place.y))
             return None, 0
         log.info(format_event("attack_spell_aim", x=place.x, y=place.y, army=amount))
+        self._army_at = (place, self._clock())
         return place, amount
+
+
+def _covers(spell: Point, place: Point) -> bool:
+    """Whether a spell at ``place`` would lie on the one at ``spell``."""
+    return math.hypot((place.x - spell.x) / AREA_X, (place.y - spell.y) / AREA_Y) < APART
