@@ -169,6 +169,7 @@ function askStop() {
 const SWITCH = {
   care: ["Switch to Village Care?", "Then it looks after your village and stops attacking."],
   farm: ["Switch to Home Farm?", "Then it attacks from your home village, one after another."],
+  walls: ["Switch to Wall Farm?", "Then it attacks from your home village and spends the loot on walls only."],
   night: ["Switch to Night Farm?", "Then it battles at the Builder Base, one after another."],
   both: ["Switch to Home + Night Farm?", "Then it farms at home and takes the boat in the breaks."],
   single: ["Switch to Single Attack?", "Then it makes one attack at home and stops."],

@@ -55,8 +55,8 @@ def test_a_stopped_bot(rig):
     assert (state["status"], state["title"]) == ("stopped", "What should the bot do?")
     assert "Pick a card" in state["sub"]
     assert [each["title"] for each in state["cards"]] == [
-        "Village Care", "Home Farm", "Night Farm", "Home + Night Farm", "Single Attack",
-        "Night Attack", "Clan War", "Ranked",
+        "Village Care", "Home Farm", "Wall Farm", "Night Farm", "Home + Night Farm",
+        "Single Attack", "Night Attack", "Clan War", "Ranked",
     ]  # fmt: skip
     assert not any(each["active"] or each["ask"] or each["locked"] for each in state["cards"])
     assert [each["mode"] for each in state["cards"] if each["question"]] == ["ranked"]

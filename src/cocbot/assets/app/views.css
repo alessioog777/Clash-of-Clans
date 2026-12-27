@@ -1,5 +1,5 @@
 /* -- overview: the modes ------------------------------------------------------------------------ */
-.cards { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.cards { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
 .card {
   position: relative;
   display: flex;
@@ -238,7 +238,7 @@ td:nth-child(3) { color: var(--soft); }
 .compact .round { width: 42px; height: 42px; flex: none; margin-left: auto; }
 .compact .banner { padding: 10px 13px; gap: 11px; }
 .compact .view { flex: none; gap: 10px; }
-.compact .cards { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.compact .cards { grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .compact .card { min-height: 0; align-items: center; gap: 5px; padding: 9px 4px 10px; text-align: center; }
 .compact .mark { width: 36px; height: 36px; margin: 0; }
 .compact .mark svg { width: 27px; height: 27px; }

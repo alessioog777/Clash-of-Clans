@@ -37,6 +37,7 @@ MODES: Mapping[str, tuple[Mode, str]] = {
         Mode.FARM,
         "Village Care, plus one attack after another until your storages are full.",
     ),
+    "walls": (Mode.WALLS, "Attacks at home, and full storages go into walls only."),
     "night": (Mode.NIGHT, "Village Care, plus Builder Base battles up to the daily limit."),
     "both": (Mode.BOTH, "Attacks at home, and boat trips in the breaks between."),
     "single": (Mode.SINGLE, "One attack from your home village, then the bot stops."),

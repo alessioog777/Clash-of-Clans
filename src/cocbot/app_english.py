@@ -35,6 +35,7 @@ MODE_NAMES = {
     Mode.BOTH: "Home + Night Farm",
     Mode.SINGLE: "Single Attack",
     Mode.NIGHT_SINGLE: "Night Attack",
+    Mode.WALLS: "Wall Farm",
     Mode.RANKED: "Ranked",
     Mode.RANKED_ONE: "Ranked (one attack)",
 }
@@ -115,6 +116,7 @@ _SENTENCES = {
     "schließen und neu starten": "The game window has no size the bot can read. Close the game "
     "and open it again.",
     "Farmen + Nachtwelt": "Home + Night Farm",
+    "Mauern farmen": "Wall Farm",
     "Gewertet (nur einer)": "Ranked (one attack)",
     "fertig: Der eine Angriff ist gemacht": "The one attack is done.",
     "beendet: Es kam kein Angriff zustande, es wurde nicht gekämpft": "No attack came about. "
