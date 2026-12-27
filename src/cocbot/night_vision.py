@@ -9,6 +9,7 @@ from functools import cache
 
 import numpy as np
 
+from cocbot import scaled
 from cocbot.counters import load_digit_templates, read_number
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Point, Region
@@ -28,6 +29,7 @@ from cocbot.night_layout import (
     DEFENDER,
     FRAME,
     FREE_BOOST_WORDS,
+    FREE_BOOST_WORDS_WIDE,
     HEADER,
     ICON_TOLERANCE,
     LAB,
@@ -202,7 +204,8 @@ def clock_bar(frame: Frame) -> ClockBar | None:
     require(frame)
     if found(frame, "clock_title", BAR_TITLE, WORDS_SCORE, WORDS_DIFF) is None:
         return None
-    return ClockBar(found(frame, "free_boost", FREE_BOOST_WORDS, WORDS_SCORE, WORDS_DIFF))
+    region = FREE_BOOST_WORDS_WIDE if scaled.wide() else FREE_BOOST_WORDS
+    return ClockBar(found(frame, "free_boost", region, WORDS_SCORE, WORDS_DIFF))
 
 
 def boost_dialog(frame: Frame) -> Point | None:

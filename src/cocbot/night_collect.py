@@ -7,6 +7,7 @@ no counter may have fallen: one that did ends the trip as ``UNVERIFIED``.
 
 import logging
 
+from cocbot import scaled
 from cocbot.geometry import Frame, Point
 from cocbot.night_bubbles import CLOCK, ELIXIR, GEM, night_bubbles
 from cocbot.night_hand import NightHand, near
@@ -198,7 +199,8 @@ class NightCollector:
         if hand.press("clock", clock, timeout_s=BUBBLE_AIM_S) is None:
             return
         free = lambda frame: seen.free_boost if (seen := clock_bar(frame)) else None  # noqa: E731
-        if hand.press("free_boost", free) is None:
+        kind = "free_boost_wide" if scaled.wide() else "free_boost"
+        if hand.press(kind, free) is None:
             hand.note("clock tower: its button Free Boost was not seen")
             return
         frame, opened = hand.wait_screen(Screen.NIGHT_BOOST_DIALOG)

@@ -123,6 +123,10 @@ def paid_with(pixels: np.ndarray) -> Paid | None:
     blue, green, red = np.median(pixels.reshape(-1, 3), axis=0)
     if blue >= 200 and green <= 100 and 90 <= red <= 200:
         return Paid.ELIXIR
+    if scaled.wide() and green >= red + 10:
+        # The gem is lighter there, (112, 233, 203): nearly the gold of the next line. A coin
+        # is at (14..35, 202..210, 245..255).
+        return Paid.GEM if green >= 150 else None
     if red >= 200 and green >= 140 and blue <= 130:
         return Paid.GOLD
     if green >= 150 and green >= red + 30 and green >= blue + 30:
