@@ -43,6 +43,10 @@ _GROWN_INSET = 14
 # The middle of the lower edge of such a card, right of the place of the untouched card (33.5
 # to 36.5 were measured; the letter of its key covers the right end).
 _GROWN_MIDDLE = 34.5
+# On the grey card of a hero that used its ability and still fights, the letter of the key can
+# be grey enough to belong to the edge (live 27.12.2026 at 16:9: 71 columns instead of 58): so
+# many columns more at most, and the length of the edge up to the letter.
+_KEY, _GREY_RUN = 5, 58
 # The lower edge of such a card, whose last light row is half the outline: 126, 148, 87, 0
 # in colour, 65, 73, 41, 0 and 32, 36, 20, 0 in grey (live 25.12.). The least light and
 # the step to the outline in colour and in grey, the most of the outline, and how far the
@@ -88,6 +92,8 @@ def find_grown(frame: Frame, layout: TroopBarLayout) -> list[tuple[Region, SlotK
         for grey, (least, step) in ((False, _LIGHT), (True, _DIM)):
             rim = (even == grey) & (light >= least) & (rows[1] - rows[3] >= step)
             for start, end in _runs(rim & (rows[3] <= _OUTLINE)):
+                if grey and layout.rim_length[1] < end - start <= layout.rim_length[1] + _KEY:
+                    end = start + _GREY_RUN
                 if not layout.rim_length[0] <= end - start <= layout.rim_length[1]:
                     continue
                 x = band.x + round((start + end) / 2 - _GROWN_MIDDLE)
