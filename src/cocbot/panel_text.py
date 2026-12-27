@@ -192,6 +192,7 @@ _NIGHT_ENDS = {
     "dry_run": "Probelauf, nichts angetippt ([night] dry_run)",
     "boat_not_found": "Schiff nicht gefunden",
     "unreadable": "etwas war nicht zu lesen, neuer Versuch später",
+    "no_opponent": "kein Gegner gefunden, neuer Versuch später",
     "skipped": "ein Fenster kam dazwischen, neuer Versuch später",
 }
 

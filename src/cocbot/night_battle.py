@@ -41,6 +41,7 @@ from cocbot.night_hand import NightHand
 from cocbot.night_layout import CHANGE_CLOSE, RETURN_HOME, SPEED
 from cocbot.night_record import BattleRecord
 from cocbot.night_result import NightEnd, NightStatus
+from cocbot.night_search import find_base
 from cocbot.night_second import next_place, second_places
 from cocbot.night_vision import battle_phase, change_window, result_screen
 from cocbot.state import Screen
@@ -50,7 +51,6 @@ from cocbot.vision import TEMPLATES_DIR
 
 log = logging.getLogger("cocbot.night")
 
-FIND_S = 60.0
 SETTLE_S = 6.0
 # The camera still moves right after the second stage came.
 CAMERA_S = 1.2
@@ -123,19 +123,19 @@ class NightBattle:
         self._known_at = 0.0
         self._closed = 0
 
-    def fight(self) -> BattleOutcome:
-        """After "Find Now!" was tapped; ends in the night village or its bonus window."""
+    def fight(self) -> BattleOutcome | None:
+        """After "Find Now!" was tapped; ends in the night village or its bonus window. None:
+        the game found no opponent, there was no battle."""
         try:
             return self._fight()
         finally:
             if self.record.started_at is not None:
                 self.hand.memory.battle_record(self.record.line())
 
-    def _fight(self) -> BattleOutcome:
+    def _fight(self) -> BattleOutcome | None:
         hand = self.hand
-        frame, there = hand.wait_screen(Screen.NIGHT_SCOUT, timeout_s=FIND_S)
-        if not there:
-            hand.lost(frame, "no village to attack was found")
+        if not find_base(hand):
+            return None
         until = hand.clock() + BATTLE_S
         self._known_at = hand.clock()
         self._deploy()

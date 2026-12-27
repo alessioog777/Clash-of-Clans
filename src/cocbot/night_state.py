@@ -106,6 +106,11 @@ class NightLog:
         self._changed(day=_day(self._wall()), battles=self.battles_today() + 1)
         self.battles_here += 1
 
+    def no_battle(self) -> None:
+        """The last one written down did not come about: the game found no opponent."""
+        self.battles_here = max(self.battles_here - 1, 0)
+        self._changed(day=_day(self._wall()), battles=max(self.battles_today() - 1, 0))
+
     def bought(self, what: str) -> None:
         purchases = [*self._data.purchases, [self._wall(), what]]
         self._changed(purchases=purchases[-MAX_PURCHASES:])
