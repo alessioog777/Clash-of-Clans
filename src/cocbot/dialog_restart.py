@@ -15,6 +15,7 @@ import logging
 from collections import deque
 
 from cocbot.errors import WatchdogGaveUp
+from cocbot.left_open import CLOSE_AT
 from cocbot.state import GameState, Screen
 from cocbot.watchdog_config import WatchdogConfig
 
@@ -30,8 +31,9 @@ DIALOG_SCREENS = (
     Screen.ATTACKED,
     Screen.POPUP,
 )
-# On the unknown screen only ``stray_window`` taps, and only the X of a window.
-_TAPPED_SCREENS = (*DIALOG_SCREENS, Screen.UNKNOWN)
+# On the unknown screen only ``stray_window`` taps, and only the X of a window; the
+# others are closed by ``left_open``.
+_TAPPED_SCREENS = (*DIALOG_SCREENS, Screen.UNKNOWN, *CLOSE_AT)
 HOUR_S = 3600.0
 
 

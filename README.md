@@ -457,6 +457,8 @@ A window that lies over the village and has no screen of its own (the profile, t
 an item) is closed by its red X once it has stayed for 10 s (`window_x_tap`,
 `stray_window.py`): only where windows have it, and only when the village is seen dimmed
 behind it. A window that stays after three taps gets the game restarted, like any dialog.
+The attack menu and the army windows, open when a run starts, are closed after 6 s
+(`left_open_tap`, `left_open.py`).
 
 `cocbot run --attack --once` makes exactly one attack and ends (`farm_once_end`). The user asked
 for it, so full storages and the limits of `[farm]` do not hold it back. A search that found no

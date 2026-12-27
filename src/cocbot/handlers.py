@@ -6,6 +6,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Protocol
 
+from cocbot import left_open
 from cocbot.config import Config
 from cocbot.device import Device, require_swipe, require_wheel, sends_input
 from cocbot.dialog_restart import DIALOG_SCREENS
@@ -253,6 +254,10 @@ def build_registry(
     if army is not None:
         village = army(village)
     registry.register(Screen.VILLAGE, village if farm is None else farm(village))
+    if config.size == left_open.FRAME:
+        still = left_open.LeftOpen(classifier, config.supervisor.tap_cooldown_s)
+        for screen in left_open.CLOSE_AT:
+            registry.register(screen, still.handle)
     for screen, handler in closers.items():
         registry.register(screen, handler)
     return registry

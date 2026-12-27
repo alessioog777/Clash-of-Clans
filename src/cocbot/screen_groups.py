@@ -21,7 +21,8 @@ NIGHT_SCREENS = tuple(screen for screen in Screen if screen.value.startswith("ni
 # Screens of the attack search and of a battle. This loop has no routine for them (only
 # `cocbot scout` walks through the first five): a game that sits on one of them counts as
 # an unknown screen, and nothing on them is ever tapped from here. The builder menu is
-# one too: it was "unknown" before it had a screen, and nothing acts on it yet.
+# one too: it was "unknown" before it had a screen, and nothing acts on it yet. Only the first
+# three after the night village get one kind of tap: ``left_open`` closes them.
 UNATTENDED_SCREENS = (
     *NIGHT_SCREENS,
     Screen.ATTACK_MENU,
