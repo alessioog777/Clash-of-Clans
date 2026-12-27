@@ -5,10 +5,11 @@ import math
 import numpy as np
 import pytest
 from night_battle_game import fight
+from wide_game import WideGame, wide_picture
 
-from cocbot import night_second
+from cocbot import night_second, scaled
 from cocbot.geometry import Point
-from cocbot.night_ground import inset
+from cocbot.night_ground import inset, red_line, structures
 from cocbot.night_second import (
     clearance,
     next_place,
@@ -114,3 +115,38 @@ def test_a_few_doubtful_places_do_not_hide_those_above(monkeypatch):
     places, spare = second_places(frame)
     assert places == [doubtful] and len(spare) >= 8
     assert all(point.y < 350 for point in spare)
+
+
+def test_far_walls_and_stones_everywhere_leave_a_place_between_them():
+    """Battle 1282 of 27.12.2026: the walls lie far away from the buildings with stones all
+    around, nothing was found, and four troops stayed in the hand."""
+    frame = fight("second_scattered.jpg")
+    away = clearance(frame)
+    assert night_second._around(away, structures(frame)) == []  # nor from above
+    places, spare = second_places(frame)
+    assert len(places) >= 8 and spare == [] and len(set(places)) == len(places)
+    for point in places:
+        assert allowed("ground", point) and away[point.y, point.x] >= 8, point
+        assert inside(point), point
+    # The first ones on the open floor left of the buildings, not beside the two archers.
+    assert all(math.dist((p.x, p.y), (495, 315)) < 40 for p in places[:4])
+    guards = night_second._guards(frame)
+    assert len(guards) == 2
+    assert all(math.dist((p.x, p.y), (g.x, g.y)) >= 90 for p in places[:4] for g in guards)
+
+
+def test_places_between_are_only_looked_for_when_nothing_else_is_found(monkeypatch):
+    monkeypatch.setattr(night_second, "_between", lambda _: pytest.fail("not needed"))
+    for name in (*NAMES, "second_left", "second_low"):
+        assert second_places(fight(f"{name}.jpg"))[0]
+
+
+def test_places_between_on_a_wide_screen(window_config):
+    """No second stage of a 16:9 screen is on file: the first one has the same map."""
+    frame = WideGame(window_config, wide_picture("night_scout1")).device.screenshot()
+    with scaled.reading_wide():
+        places = night_second._between(frame)
+        assert len(places) >= 8 and all(allowed("ground", p) for p in places)
+    line = red_line(frame)
+    # In front of the red line, or in a dent of it (the outline is its hull).
+    assert line is not None and all(line.distance(p) > -20 for p in places[:8])

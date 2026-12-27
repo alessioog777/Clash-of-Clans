@@ -12,6 +12,7 @@ from cocbot.dialog_restart import DIALOG_SCREENS
 from cocbot.farm_config import STORAGE_NAMES
 from cocbot.geometry import Frame, Point, Size, require_point
 from cocbot.state import Screen
+from cocbot.stray_window import StrayWindow
 from cocbot.supervisor import (
     Handler,
     HandlerRegistry,
@@ -228,7 +229,9 @@ def build_registry(
     registry = HandlerRegistry()
     closers = dict(closers or {})
     # A closer for the unknown screen (equipment's tidy) wraps handle_unknown itself.
-    registry.register(Screen.UNKNOWN, closers.pop(Screen.UNKNOWN, handle_unknown))
+    unknown = closers.pop(Screen.UNKNOWN, handle_unknown)
+    stray = StrayWindow(unknown, config.supervisor.tap_cooldown_s)
+    registry.register(Screen.UNKNOWN, stray.handle)
     registry.register(Screen.LOADING, handle_loading)
     registry.register(Screen.SYSTEM_DIALOG, make_system_dialog_handler())
     limiter = TapLimiter(config.supervisor.tap_cooldown_s)

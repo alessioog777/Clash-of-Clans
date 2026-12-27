@@ -7,6 +7,8 @@ from functools import partial
 import cv2
 
 from cocbot import scaled
+from cocbot.answers import Answers
+from cocbot.answers import Same as _Same
 from cocbot.geometry import Frame, Point, Region, Size
 from cocbot.likeness import MARGIN, rough_scores
 from cocbot.troop_bar_layout import TroopBarLayout, UnitIcon
@@ -43,6 +45,10 @@ def _grey_image(image: Frame) -> Frame:
 GREY_SLACK = 0.05
 
 
+# What the cards showed, by their pixels: a bar has twelve or so, a battle a few forms of each.
+_units: Answers[tuple[UnitIcon, int] | None] = Answers(200)
+
+
 def unit_of(
     image: Frame, card: Point, layout: TroopBarLayout, *, grey: bool = False, extra: int = 0
 ) -> tuple[UnitIcon, int] | None:
@@ -53,6 +59,42 @@ def unit_of(
     without its colours and darker), so the absolute difference is not checked. ``extra``
     widens the search beyond ``icon_slack`` by that many pixels.
     """
+    area = _icon_area(card, layout, layout.icon_slack + extra)
+    whole = Region(0, 0, image.shape[1], image.shape[0])
+    if (
+        not scaled.active()
+        or not whole.x <= area.x <= area.x + area.w <= whole.w
+        or not whole.y <= area.y <= area.y + area.h <= whole.h
+        or any(scaled.is_text(icon.template.image) for icon in layout.icons)
+    ):
+        return _search(image, card, layout, grey, extra)
+    # Nothing outside ``area`` is looked at, and nothing but its pixels decides.
+    pixels = area.crop(image)
+    inside = Point(card.x - area.x, card.y - area.y)
+    key = (_Same(layout), scaled.wide(), grey, extra, pixels.shape, pixels.tobytes())
+    found = _units.of(key, lambda: _search(pixels, inside, layout, grey, extra))
+    return None if found is None else (found[0], found[1] + area.x)
+
+
+def _icon_area(card: Point, layout: TroopBarLayout, slack: int) -> Region:
+    """What a search of all icons in ``card`` looks at."""
+    places = [(icon.offset, icon.template.image.shape) for icon in layout.icons]
+    if not places:
+        return Region(card.x, card.y, 1, 1)
+    left, top = min(at.x for at, _ in places), min(at.y for at, _ in places)
+    right = max(at.x + shape[1] for at, shape in places)
+    bottom = max(at.y + shape[0] for at, shape in places)
+    return Region(
+        card.x + left - slack,
+        card.y + top - slack,
+        right - left + 2 * slack,
+        bottom - top + 2 * slack,
+    )
+
+
+def _search(
+    image: Frame, card: Point, layout: TroopBarLayout, grey: bool, extra: int
+) -> tuple[UnitIcon, int] | None:
     slack = layout.icon_slack + extra
     size = Size(image.shape[1], image.shape[0])
     if grey:

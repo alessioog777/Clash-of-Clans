@@ -12,7 +12,7 @@ import logging
 import time
 from collections.abc import Callable
 
-from cocbot import scaled
+from cocbot import scaled, stray_window
 from cocbot.brightness import AutoGain
 from cocbot.config import WindowConfig
 from cocbot.device import require_swipe, require_wheel
@@ -30,6 +30,7 @@ from cocbot.errors import (
 )
 from cocbot.events import error_text, format_event
 from cocbot.geometry import Frame, Point, Size, require_point
+from cocbot.wide_pick import village_behind
 from cocbot.wide_view import WideEye
 from cocbot.win32 import WHEEL_DELTA, WindowApi
 from cocbot.window_fit import (
@@ -350,7 +351,8 @@ class WindowDevice:
         scaled.set_wide(fit.wide)
         strip = None
         if fit.wide:
-            frame, strip = self._eye.look(fit.picture(picture))
+            picture = fit.picture(picture)
+            frame, strip = self._eye.look(picture)
         else:
             self._eye.forget()
             frame = fit.frame(picture)
@@ -359,6 +361,8 @@ class WindowDevice:
         lit = self._gain.apply(frame, strip)
         if strip is not None and self._eye.asks_strip:
             tell(lit, strip)
+        if strip is not None and self._eye.may_hide_village:
+            stray_window.tell(lit, village_behind(picture))
         return lit
 
     def _wide_picture(self) -> Frame:

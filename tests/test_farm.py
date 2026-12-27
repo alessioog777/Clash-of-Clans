@@ -369,14 +369,8 @@ def test_the_hour_limit():
 # -- when farming stops -----------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "result",
-    [
-        aborted(),
-        AttackResult(AttackStatus.DRY_RUN, "dry run", home=True),
-    ],
-)
-def test_an_attack_that_is_not_done_stops_farming(farm_logs, result):
+def test_a_dry_run_stops_farming(farm_logs):
+    result = AttackResult(AttackStatus.DRY_RUN, "dry run", home=True)
     h = Harness(
         farm_cfg(min_interval_s=0), Attacks(result, AttackResult(AttackStatus.DONE, home=True))
     )
@@ -424,14 +418,18 @@ def test_a_skipped_attack_does_not_stop_farming():
         (None, "the village could not be verified: blank frame"),
     ],
 )
-def test_the_village_is_verified_after_an_attack(after, why):
+def test_the_village_is_verified_after_an_attack(farm_logs, after, why):
     h = Harness(farm_cfg(min_interval_s=0), classifier=ScreenSequence(after or Screen.VILLAGE))
     if after is None:
         h.device = FakeDevice([ScreenshotError("blank frame")], frames.SIZE)
     h.tick(100.0)
-    assert h.farm.stopped == why
+    (line,) = messages(farm_logs, "farm_broken_off")
+    assert f" - {why}; " in line and h.farm.stopped is None
     h.tick(102.0)
+    h.tick(161.0)
     assert h.attacked == 1
+    h.tick(162.0)
+    assert h.attacked == 2
 
 
 def test_an_error_in_the_attack_stops_farming_and_goes_on_to_the_supervisor():

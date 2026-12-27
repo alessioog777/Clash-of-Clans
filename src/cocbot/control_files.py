@@ -41,8 +41,8 @@ RANKED_ENDS = (
 FIX_SCREEN = "--fix-screen"
 # The switches of ``cocbot run`` that make up the kind of a run.
 RUN_SWITCHES = (
-    "--attack", "--upgrade", "--items", "--army", "--research", "--night", "--night-farm",
-    "--once", "--ranked", FIX_SCREEN,
+    "--attack", "--upgrade", "--walls-only", "--items", "--army", "--research", "--night",
+    "--night-farm", "--once", "--ranked", FIX_SCREEN,
 )  # fmt: skip
 # ``--castle`` or ``--no-castle``: the user's choice in the window about ``[castle] enabled``. No
 # part of the kind of a run: every start asks for it anew.

@@ -126,6 +126,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run.add_argument("--attack", action="store_true", help="also farm: attack by [farm] rules")
     run.add_argument("--upgrade", action="store_true", help="also spend full gold on walls")
+    run.add_argument(
+        "--walls-only",
+        action="store_true",
+        help="with --upgrade: full storages buy walls from the builder menu, nothing else",
+    )
     _add_fix_flag(run)
     add_items_flag(run)
     run.add_argument("--army", action="store_true", help="also select the army (config/army.toml)")
@@ -254,7 +259,7 @@ def _cmd_bubbles(args: argparse.Namespace, config: Config, session_factory) -> i
 def _cmd_screen(args: argparse.Namespace, config: Config, session_factory) -> int:
     classifier = _build_classifier(config)
     frame = _frame_for(args, config, session_factory)
-    result = classifier.classify(frame)
+    result = classifier.classify(frame, every=True)
     state = GameState()
     state.update_screen(result.screen, result.score, time.time())
     print(f"screen: {state.screen.value}")

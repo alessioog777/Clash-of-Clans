@@ -13,6 +13,10 @@ a new colour, and a troop does not: only what looks different in shape counts (`
 
 The big star the game shows when one is won ("Awesome!") is white like a protected troop, and moves:
 it and the word under it are left out (``_star``).
+
+At 16:9 the map is drawn 1.11 times larger and scaled down again, the bars are not: three rows
+of one become two and a part, and the dark frame is mixed with them or gone. They are looked
+for by contrast there (``_soft_bars``).
 """
 
 import logging
@@ -21,11 +25,18 @@ import cv2
 import numpy as np
 from numpy.typing import NDArray
 
+from cocbot import scaled
 from cocbot.geometry import Frame, Point
 from cocbot.supervisor import format_event
 
 log = logging.getLogger("cocbot.attack")
 
+# In a scaled 16:9 picture the frame of a bar, or the map beside it, has at most this share of the
+# brightness of the bar; its ends are looked for so many pixels beside it.
+SOFT_DARK, SOFT_ENDS = 0.8, 3
+# How far from the middle a troop with such a bar may be, in sizes of the village: the points
+# where troops are put down lie up to 1.1 away.
+BESIDE = 1.15
 # From the bar to the ground under the troop (dragons and heroes; measured on two battles).
 BAR_TO_GROUND = 58
 # From the body of a dragon to the ground under it.
@@ -76,6 +87,8 @@ def _shift(mask: NDArray[np.bool_], rows: int) -> NDArray[np.bool_]:
 
 def own_bars(frame: Frame) -> list[Point]:
     """The centres of the health bars of the own troops."""
+    if scaled.wide():
+        return _soft_bars(frame)
     hue, sat, val = cv2.split(cv2.cvtColor(frame, cv2.COLOR_BGR2HSV))
     # Yellow-green to green, or nearly white while the troop is hit or under a spell.
     own = (hue >= 24) & (hue <= 64) & (val >= 185) | (sat <= 60) & (val >= 215)
@@ -98,6 +111,50 @@ def own_bars(frame: Frame) -> list[Point]:
         for x, y, w, h, area in stats[1:count]
         if 6 <= w <= 36 and h <= 2 and area >= 0.8 * w
     ]
+
+
+def _soft_bars(frame: Frame) -> list[Point]:
+    """``own_bars`` for a scaled 16:9 picture."""
+    # Only the map: the rows and columns around it are needed for the contrast.
+    top, left = _TOP - 4, _LEFT - 4
+    area = frame[top : _BOTTOM + 4, left : _RIGHT + 4]
+    hue, sat, val = cv2.split(cv2.cvtColor(area, cv2.COLOR_BGR2HSV))
+    step = cv2.absdiff(area[:, 1:], area[:, :-1]).max(axis=2) <= 16
+    even = np.zeros(hue.shape, np.bool_)
+    even[:, 1:-1] = step[:, 1:] & step[:, :-1]
+    # The lower rows of every bar are green, also of one that turned pale. The upper one may
+    # be mixed with the dark frame, whatever its colour, and so may the lowest: it stays a
+    # stronger green than any grass.
+    hues = (hue >= 23) & (hue <= 68)
+    green = hues & (sat >= 72) & (val >= 185) & even
+    lit = ((val >= 160) | hues & (sat >= 180) & (val >= 110)) & even
+    light = val.astype(np.float32)
+    # Bright green under bright green is a tree, no frame.
+    frame_like = np.where(hues & (sat >= 160) & (val >= 150), np.float32(255), light)
+    rows = len(light)
+    bar = np.zeros(hue.shape, np.bool_)
+    here, below = slice(2, rows - 3), slice(3, rows - 2)
+    dark = SOFT_DARK * np.maximum(light[here], light[below])
+    # The frame over the bar, or one mixed row and then the frame.
+    over = np.minimum(frame_like[1 : rows - 4], frame_like[0 : rows - 5]) <= dark
+    under = np.minimum(frame_like[4 : rows - 1], frame_like[5:rows]) <= dark
+    pair = green[here] & lit[below] | lit[here] & green[below]
+    bar[here] = pair & over & under
+    bar[:4] = bar[-4:] = False
+    bar[:, :4] = bar[:, -4:] = False
+    mask = cv2.morphologyEx(bar.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((1, 5), np.uint8))
+    count, _, stats, _ = cv2.connectedComponentsWithStats(mask)
+    found = []
+    for x, y, w, h, size in stats[1:count]:
+        if not 6 <= w <= 36 or h > 2 or size < 0.8 * w:
+            continue
+        # A bar ends at its frame; a lightning or the rim of a spell goes on.
+        line = light[y + h // 2]
+        most = SOFT_DARK * float(np.median(line[x : x + w]))
+        ends = line[max(x - SOFT_ENDS, 0) : x], line[x + w : x + w + SOFT_ENDS]
+        if all(end.size and end.min() <= most for end in ends):
+            found.append(Point(int(left + x + w // 2), int(top + y + 1)))
+    return found
 
 
 def _reshaped(frame: Frame, before: Frame) -> NDArray[np.bool_]:
@@ -145,7 +202,12 @@ def _star(frame: Frame) -> tuple[slice, slice] | None:
     return None
 
 
-def _troops(frame: Frame, before: Frame) -> NDArray[np.float32]:
+def _near(village: Village, x: int, y: int) -> bool:
+    middle, half_x, half_y = village
+    return abs(x - middle.x) / half_x + abs(y - middle.y) / half_y <= BESIDE
+
+
+def _troops(frame: Frame, before: Frame, village: Village) -> NDArray[np.float32]:
     """How much of the own army shows at every pixel, moved down to the ground under it."""
     # Only the map: the rest would be thrown away at the end.
     area = (slice(_TOP, _BOTTOM), slice(_LEFT, _RIGHT))
@@ -173,6 +235,9 @@ def _troops(frame: Frame, before: Frame) -> NDArray[np.float32]:
             if star[1].start <= bar.x < star[1].stop:
                 continue
         spot = (bar.x, min(bar.y + BAR_TO_GROUND, frame.shape[0] - 1))
+        # Soft trees at the edge of the map can look like a bar.
+        if scaled.wide() and not _near(village, *spot):
+            continue
         cv2.circle(ground, spot, 9, 1.5, -1)
     return ground
 
@@ -188,7 +253,7 @@ def spell_point(
     most of it, inside the village and away from the spells still working (``taken``).
     None when hardly any troop is to be seen."""
     small = (frame.shape[1] // SCALE, frame.shape[0] // SCALE)
-    army = cv2.resize(_troops(frame, before), small, interpolation=cv2.INTER_AREA)
+    army = cv2.resize(_troops(frame, before, village), small, interpolation=cv2.INTER_AREA)
     area = (2 * (AREA_X // SCALE) + 1, 2 * (AREA_Y // SCALE) + 1)
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, area).astype(np.float32)
     under = cv2.filter2D(army, -1, kernel, borderType=cv2.BORDER_CONSTANT) * SCALE * SCALE
