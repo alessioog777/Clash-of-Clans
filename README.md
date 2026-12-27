@@ -221,7 +221,8 @@ With `[opponent] mode = "use"` a village with enough loot (`attack.min_loot`) is
 and judged before it is accepted (`enemy_strength.py`): **good** when its eagle artillery is
 not loaded (the dome is open) or its air defenses are weak (at most early town hall 11),
 **bad** when neither is so and at least about half of its walls have level 13 (blue), or
-when its town hall is not recognised (only 11 and 12 are known), else **middle**. A village on an unknown scenery is middle too, and
+when its town hall is not recognised (only 11 and 12 are known), else **middle**. On a 16:9
+screen the troop bar can hide the town hall: a village where none is seen is middle there. A village on an unknown scenery is middle too, and
 blue walls do not count on the winter night with its blue floor. In 49 attacks of one town hall 12 account with dragons, good ones gave three
 stars 13 of 17 times, middle ones 5 of 16 and bad ones never (0 of 16); the rule was chosen
 on the same attacks, so expect less. With `avoid_loaded_eagle = true` a village whose eagle
@@ -314,8 +315,9 @@ starts the same routine between its village chores.
 
 - `cocbot attack [--max-next N] [--edge EDGE] [--dry-run]` searches like `cocbot scout`
   and attacks the first village whose gold plus elixir is at least `attack.min_loot` (a
-  value that cannot be read counts as 0). Without such a village it ends the search and
-  goes home. Exit codes as for `scout`: 0 done or no target, 3 given up, 1 usage or
+  value that cannot be read counts as 0; when that is what makes the loot too low, the
+  village is zoomed out and read once more, `scout_loot_again` in the log). Without such a
+  village it ends the search and goes home. Exit codes as for `scout`: 0 done or no target, 3 given up, 1 usage or
   configuration.
 - `--edge sw|se|nw|ne` only changes which edge of the plan is tried first; the other edges
   follow in the order of the plan and are still used when the game refuses the first.
