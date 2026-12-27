@@ -46,6 +46,7 @@ _ACTIVITIES = {
     "obstacles_end": _NEXT,
     "farm_attack": "Starting an attack",
     "ranked_start": "Getting a ranked attack ready",
+    "castle_wait": "Waiting for the clan's troops before a ranked attack",
     "ranked_attack_end": _NEXT,
     "ranked_end": _NEXT,
     "scout_start": "Searching for an opponent",

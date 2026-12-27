@@ -182,7 +182,7 @@ class RankedRig:
         self.routine = RankedRoutine(
             4.0, lambda ctx: None, make_search, fight,
             StatusFile(folder, "a" * 32, lambda: 1000.0 + clock.now), once=once,
-            not_ready=lambda: self.not_ready,
+            not_ready=lambda: self.not_ready, halt=lambda: self.halt,
         )  # fmt: skip
 
     def tick(self) -> None:

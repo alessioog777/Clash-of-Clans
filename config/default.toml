@@ -350,6 +350,13 @@ enabled = false
 interval_s = 1200
 # After a look that found no free request.
 retry_s = 600
+# `cocbot run --ranked`: before each attack the castle has to be full. So long the bot waits
+# in the village for the clan, then it attacks all the same. 0 = one look, no waiting (for
+# example shortly before the tournament ends: the bot does not know when that is). Time in
+# which it cannot look (locked PC, minimised window, pause, no connection) does not count.
+ranked_wait_s = 1500
+# From one look into the castle to the next one while it waits.
+ranked_look_s = 90
 
 [zap]
 # Lightning and Earthquake Spells on the enemy's air defenses before the first troop

@@ -762,6 +762,18 @@ einschaltet (Hindernisse, Ausrüstung, Belohnungen, Lehrling), ruht in diesem La
 - **Das Armeefenster.** Es muss den Titel "Ranked Battle" tragen, und Helden, Truppen und
   Zauber müssen vollzählig sein. Beides zeigen zwei Bilder, bevor "Attack!" getippt wird. Den
   Knopf mit den Medaillen daneben tippt er nie an.
+- **Die Clanburg.** Nur mit `[castle] enabled = true`: Vor jedem Angriff schaut der Bot unter
+  "Edit Army" nach, ob die Clanburg wirklich voll ist. Die Zähler reichen dafür nicht, sie zählen
+  auch nur gewünschte Truppen mit. Voll heisst: alle Karten farbig, kein rotes "!" und "Add"
+  grau. Das "!" steht immer da, solange ein Zähler unter seinem Höchstwert liegt, und manchmal
+  auch bei nur gewünschten Karten; fehlt es, beweist das allein nichts. Ist sie nicht voll,
+  schickt er die Gratis-Anfrage (nur beim grünen "+", nie für Juwelen), wartet im Dorf und schaut
+  alle `ranked_look_s` (90 s) wieder nach. Nach `ranked_wait_s` (25 Minuten) greift er trotzdem
+  an; Zeit mit gesperrtem PC, minimiertem Fenster, Pause oder ohne Verbindung zählt dabei nicht
+  mit. Warum es losging, steht im Log: `castle_ready why=full`, `waited_too_long` oder
+  `not_known`. Pause und Stopp gelten auch beim Warten. Wann das Turnier endet, weiss der Bot
+  nicht: Kurz davor besser `ranked_wait_s = 0` setzen. Ohne Clan wird die Burg nie voll, dann
+  `enabled` auslassen.
 - **Der Kampf.** Er läuft nach demselben Plan wie auf der Farm, mit der ganzen Armee, aber ohne
   Blick auf Beute oder Tempo. Der Gegner lässt sich nicht überspringen. Der Bot beendet einen
   gewerteten Kampf nie selbst, auch nicht, solange noch nichts gesetzt ist, sondern wartet, bis er

@@ -10,6 +10,7 @@ from cocbot.castle_config import CastleConfig
 from cocbot.castle_look import (
     field_taken,
     request_free,
+    request_ready,
     request_window,
     text_empty,
     window_top,
@@ -34,7 +35,8 @@ def shown(name: str, at: Point) -> np.ndarray:
 
 
 def test_only_the_button_without_a_price_is_free():
-    assert request_free(shown("button_free", BUTTON_AT))
+    free = shown("button_free", BUTTON_AT)
+    assert request_free(free) and request_ready(free)
     assert not request_free(shown("button_gems", BUTTON_AT))
     assert not request_free(frames.texture(3))
 
@@ -65,6 +67,8 @@ class Sim:
         self.state, self.free, self.text = "village", True, True
         self.sent, self.taps, self.bad, self.ignore = 0, [], [], []
         self.keeps_text = False
+        # A full castle: the same "+" on a grey button, and a tap on it does nothing.
+        self.grey = False
         self.fails_in = ""
         self.breaks: tuple[str, Exception] | None = None
         # What the game does right before a picture: (state, how many pictures later, what).
@@ -106,7 +110,11 @@ class Sim:
             ],
         }[self.state]
         to = next((to for region, to in on if contains(region, point)), None)
-        if to is None or (to == "ask" and not self.free) or (to == "send" and self.text):
+        if (
+            to is None
+            or (to == "ask" and (self.grey or not self.free))
+            or (to == "send" and self.text)
+        ):
             self.bad.append((self.state, point))
         elif to == "text":
             self.text, self.focus = self.keeps_text, True
@@ -134,6 +142,7 @@ def make(monkeypatch):
     sim = Sim(clock)
     looks = {
         "request_free": lambda f: f == "editor" and (sim.free or clock() < sim.free_from),
+        "request_ready": lambda f: f == "editor" and sim.free and not sim.grey,
         "request_window": lambda f: f == "window",
         # A thin letter is taken for the caret.
         "text_empty": lambda f: f == "window" and (sim.thin or not sim.text),
@@ -162,6 +171,20 @@ def test_a_button_with_a_price_is_never_tapped(make):
     result = run()
     assert (result.status, result.home) == (CastleStatus.NOT_FREE, True)
     assert sim.sent == 0 and sim.bad == [] and "window" not in sim.taps
+
+
+def test_a_full_castle_is_no_failure(make):
+    sim, run = make
+    sim.grey = True
+    result = run()
+    assert (result.status, result.home) == (CastleStatus.NOT_FREE, True)
+    # The one tap in the editor is its X.
+    assert sim.taps.count("editor") == 1 and sim.bad == [] and sim.sent == 0
+    routine = CastleRoutine(CastleConfig(True, 1200, 600, 1500, 90), 2.0, lambda _device: run())
+    for at in (10.0, 610.0, 1210.0, 1810.0):
+        assert routine.due(tick(at))
+        routine.handle(tick(at))
+    assert routine.failures == 0 and not routine.due(tick(2409.0)) and routine.due(tick(2410.0))
 
 
 def test_a_text_that_stays_is_not_sent(make):
@@ -283,7 +306,7 @@ def test_a_lock_on_the_way_home_and_the_next_try(make):
     def locked(device):
         raise SessionLocked("locked")
 
-    routine = CastleRoutine(CastleConfig(True, 1200, 600), 2.0, locked)
+    routine = CastleRoutine(CastleConfig(True, 1200, 600, 1500, 90), 2.0, locked)
     with pytest.raises(SessionLocked):
         routine.handle(tick(10.0))
     assert not routine.due(tick(609.0)) and routine.due(tick(610.0))
@@ -305,7 +328,7 @@ def test_when_the_routine_asks():
         calls.append(device)
         return CastleResult(results[len(calls) - 1], "")
 
-    routine = CastleRoutine(CastleConfig(True, 1200, 600), 2.0, start)
+    routine = CastleRoutine(CastleConfig(True, 1200, 600, 1500, 90), 2.0, start)
     for at, count in (
         (1.0, 0), (10.0, 1), (1209.0, 1), (1210.0, 2), (1809.0, 2), (1810.0, 3), (2410.0, 4),
         (3010.0, 5), (3010.0 + PAUSE_S - 1, 5), (3010.0 + PAUSE_S, 6), (15010.0, 7),

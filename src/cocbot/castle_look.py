@@ -5,8 +5,15 @@ a request is free. After a request the same button shows a price in gems and the
 tap on it would spend them: only the "+" makes it a button (``request_free``). The window behind
 it shows the text of the last request. A tap into the field empties it, and only an empty field
 is sent (``text_empty``): the bot writes nothing to the clan.
+
+How full the castle is (``castle_fill``), 27.12.2026: the counters count troops that are only
+wished for, too ("55/55"). Their cards are dim. A red "!" always stands behind the counters while
+one of them is below its most, and sometimes when cards are only wished for: that it is missing
+proves nothing. "Add" is grey when there is nothing to add. That needs no number, so it holds
+for every town hall.
 """
 
+from enum import StrEnum
 from functools import cache
 
 import numpy as np
@@ -27,8 +34,32 @@ FIELD = Region(352, 234, 494, 90)
 CARET_RIGHT = 364
 INK = 170
 MAX_INK = 3
+# The row of the clan castle: its cards below their "x3", through a window that slides from the
+# left by one pixel: many cards overlap, and a dim one between lit ones shows only 25 px or so.
+# The bare floor is up to 110 bright, a dim card up to 185, a lit one from 200. The edge of a
+# lit card can look dim at one place, but not at two next to each other.
+CARDS = Region(535, 572, 360, 50)
+STRIP = 20
+FLOOR, LIT = 125, 195
+# Between the counters and the bin: the "!" is a red box this many pixels high at least.
+WARNING = Region(590, 512, 280, 24)
+RED = (np.array((60, 60, 200)), np.array((130, 130, 255)))
+RED_ROWS = 10
+# White while there is something in the castle, else dim.
+BIN = Region(878, 514, 18, 20)
+BIN_WHITE = 220
+# Plain parts of the buttons "Add" and "ask the clan", which are green or grey.
+ADD = Region(918, 573, 88, 6)
+ASK = Region(1026, 570, 8, 10)
 # So much higher at least stands the window once a tap into the field took effect.
 RISE = 6
+
+
+class Fill(StrEnum):
+    FULL = "full"
+    NOT_FULL = "not_full"
+    # Another tab, a window above it, or marks that do not go together.
+    UNKNOWN = "unknown"
 
 
 @cache
@@ -50,6 +81,40 @@ def _find(frame: Frame, name: str, region: Region) -> int | None:
 def request_free(frame: Frame) -> bool:
     """The button asks the clan and costs nothing."""
     return _find(frame, "request_plus", BUBBLE) is not None
+
+
+def request_ready(frame: Frame) -> bool:
+    """``request_free``, and the button is lit: a full castle has the same "+" in grey."""
+    return request_free(frame) and _colour(frame, ASK) == "green"
+
+
+def _colour(frame: Frame, region: Region) -> str:
+    """ "green" or "grey" of a button, "" for anything else."""
+    blue, green, red = (int(n) for n in np.median(region.crop(frame).reshape(-1, 3), axis=0))
+    if green >= 180 and green - max(blue, red) >= 40:
+        return "green"
+    level = max(blue, green, red)
+    return "grey" if 140 <= level <= 185 and level - min(blue, green, red) <= 10 else ""
+
+
+def castle_fill(frame: Frame) -> Fill:
+    """Whether the castle holds all it has room for, on the tab "My Army" of the editor (that
+    the editor is shown is for the caller to know)."""
+    if frame.shape != (FRAME.height, FRAME.width, 3):
+        return Fill.UNKNOWN
+    add = _colour(frame, ADD)
+    if not add:
+        return Fill.UNKNOWN
+    row = CARDS.crop(frame).max(axis=2)
+    strips = np.lib.stride_tricks.sliding_window_view(row, STRIP, axis=1)
+    levels = np.percentile(strips, 99, axis=(0, 2))
+    dull = (levels > FLOOR) & (levels < LIT)
+    dim = bool(np.any(dull[1:] & dull[:-1]))
+    crop = WARNING.crop(frame)
+    red = np.all((crop >= RED[0]) & (crop <= RED[1]), axis=2).sum(axis=0)
+    if levels[0] < LIT or dim or add == "green" or int(red.max()) >= RED_ROWS:
+        return Fill.NOT_FULL
+    return Fill.FULL if int(BIN.crop(frame).max()) >= BIN_WHITE else Fill.UNKNOWN
 
 
 def window_top(frame: Frame) -> int | None:
