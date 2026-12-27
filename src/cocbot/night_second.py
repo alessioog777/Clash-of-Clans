@@ -136,9 +136,11 @@ def second_places(frame: Frame) -> tuple[list[Point], list[Point]]:
         mirrored = Outline(cv2.convexHull(corners.astype(np.int32)), base.margin, base.source)
     others = (Point(WIDTH - p.x, p.y) for p in _side(away[:, ::-1], mirrored))
     right = _apart((p for p in others if p.x > MIDDLE.x and allowed("ground", p)), left, APART_PX)
-    if base is not None and not left and not right:
-        return _around(away, base), []
-    return (right, left) if len(left) < min(FEW, len(right)) else (left, right)
+    places, spare = (right, left) if len(left) < min(FEW, len(right)) else (left, right)
+    if base is not None and len(left) + len(right) < FEW:
+        # Those few may be wrong, too.
+        spare = spare + _around(away, base)
+    return (places, spare) if places else (spare, [])
 
 
 def _around(away: np.ndarray, base: Outline) -> list[Point]:
