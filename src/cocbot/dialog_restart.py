@@ -27,6 +27,7 @@ DIALOG_SCREENS = (
     Screen.RATE_DIALOG,
     Screen.NOTIFICATION_POPUP,
     Screen.WELCOME_BACK,
+    Screen.ATTACKED,
     Screen.POPUP,
 )
 HOUR_S = 3600.0

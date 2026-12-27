@@ -210,6 +210,8 @@ RESULT = Layout(
     Part(ALL, "C", dx=0.2),
     (*_many("L", 0.0, (0, 0, 270, 70)), *_many("R", 0.2, (940, 0, 260, 140))),
 )
+# The result of an attack on the own village: nothing at the edges but "Return Home".
+ATTACKED = Layout("attacked", RESULT.base, _many("L", 0.15, (0, 610, 146, 140)))
 WAR_RESULTS = Layout(
     "war_results",
     _HOME,
@@ -280,6 +282,7 @@ LAYOUTS: Mapping[str, Layout] = {
         ARMY_WINDOW,
         BACKPACK,
         RESULT,
+        ATTACKED,
         WAR_RESULTS,
         WAR_MAP,
         BATTLE,

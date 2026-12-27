@@ -141,8 +141,13 @@ def make_system_dialog_handler(
     return handle_system_dialog
 
 
-def make_dialog_tap_handler(screen: Screen, limiter: TapLimiter) -> Handler:
-    """Handler that taps the one button of a known dialog, at most once per cooldown."""
+def make_dialog_tap_handler(
+    screen: Screen, limiter: TapLimiter, again: ScreenClassifier | None = None
+) -> Handler:
+    """Handler that taps the one button of a known dialog, at most once per cooldown.
+
+    ``again``: looks at a fresh frame right before the tap, which must show the same screen,
+    and taps where the button is there."""
     screen = Screen(screen)
 
     def handle_dialog(ctx: TickContext) -> None:
@@ -157,6 +162,12 @@ def make_dialog_tap_handler(screen: Screen, limiter: TapLimiter) -> Handler:
                 )
             )
             return
+        if again is not None:
+            now = again.classify(ctx.device.screenshot())
+            if now.screen is not screen or now.tap is None:
+                log.info(format_event("dialog_gone", screen=screen.value, now=now.screen.value))
+                return
+            tap = now.tap
         ctx.device.tap(tap)
         ctx.state.note_dialog_tap(ctx.now)  # a dialog that stays gets the game restarted
         if sends_input(ctx.device):
@@ -222,7 +233,9 @@ def build_registry(
     registry.register(Screen.SYSTEM_DIALOG, make_system_dialog_handler())
     limiter = TapLimiter(config.supervisor.tap_cooldown_s)
     for screen in DIALOG_SCREENS:
-        registry.register(screen, make_dialog_tap_handler(screen, limiter))
+        # Where this one has its button the village behind it has "Attack!".
+        again = classifier if screen is Screen.ATTACKED else None
+        registry.register(screen, make_dialog_tap_handler(screen, limiter, again))
     chest = make_chest_handler(TapLimiter(CHEST_INTERVAL_S))
     for screen in CHEST_POINTS:
         registry.register(screen, chest)
