@@ -1,4 +1,5 @@
-"""How the user likes the window: the open page, the filter, compact, sound.
+"""How the user likes the window: the open page, the filter, compact, sound. And one choice for
+the bot, which every run started from the panel gets: whether it asks the clan for troops.
 
 The address of the page is another one at every start, so the browser forgets what it keeps for
 a page. The choices are in ``<logs>/window/view.json`` instead.
@@ -24,6 +25,8 @@ CHOICES: Mapping[str, tuple[object, ...]] = {
     "filter": ("all", "battle", "upgrade", "problem"),
     "range": ("today", "week"),
     "metric": ("gold", "elixir", "dark_elixir", "attacks"),
+    # None: nothing chosen yet, ``[castle] enabled`` counts.
+    "castle": (None, False, True),
 }
 
 
@@ -51,6 +54,10 @@ class ViewChoices:
     def values(self) -> dict[str, object]:
         with self._lock:
             return dict(self._values)
+
+    def castle(self) -> bool | None:
+        value = self.values["castle"]
+        return value if isinstance(value, bool) else None
 
     def choose(self, order: Mapping[str, object]) -> bool:
         """False: not a choice of the page."""

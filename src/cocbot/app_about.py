@@ -24,16 +24,18 @@ class About:
             released = (config.root / "version.txt").read_text(encoding="utf-8").strip()
         except (OSError, ValueError):
             released = ""
-        self._version = released or __version__
+        self.version = released or __version__
 
     def __call__(self) -> dict[str, object]:
         state, text, more = self._newest()
         return {
-            "version": self._version,
+            "version": self.version,
             "state": state,
             "text": text,
             "more": more,
             "town_hall": self._town_hall(),
+            # What counts until the user has chosen in the window.
+            "castle": self._config.castle.enabled,
         }
 
     def _town_hall(self) -> int:

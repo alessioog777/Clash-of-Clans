@@ -18,28 +18,32 @@ import secrets
 import sys
 import threading
 import time
-import urllib.request
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from http import HTTPStatus
-from http.client import HTTPException
 from pathlib import Path
 
 from cocbot import win32_place
 from cocbot.app_about import About
+from cocbot.app_address import (
+    ADDRESS_FILE,
+    Address,
+    ask_for_window,
+    read_address,
+    write_address,
+)
 from cocbot.app_browser import Browser
 from cocbot.app_history import FILE as HISTORY_FILE
 from cocbot.app_history import AppStatus
 from cocbot.app_orders import BadOrder, carry_out
 from cocbot.app_presence import Presence
-from cocbot.app_server import HEADER, HOST, Answers, AppServer
+from cocbot.app_server import Answers, AppServer
 from cocbot.app_state import snapshot
 from cocbot.app_stats import DAYS
 from cocbot.app_view import FILE as VIEW_FILE
 from cocbot.app_view import ViewChoices
 from cocbot.config import Config
-from cocbot.control_files import write_json
 from cocbot.errors import BotError, InputBusyError, InputError
 from cocbot.events import error_text, format_event
 from cocbot.lock import InputLock
@@ -52,7 +56,6 @@ log = logging.getLogger("cocbot.panel")
 
 # Below the logs: the lock and the address of the open window, the profile of the browser.
 FOLDER = "window"
-ADDRESS_FILE = "address.json"
 # An order may ask Windows about the process of the bot first (``Runs.hard_stop``).
 ORDER_S = 40.0
 # No page after so long: another browser is tried. Sooner when the first one has ended; a
@@ -69,7 +72,6 @@ FAREWELL_S = 2.5
 # A second start: how long the first one gets to answer or to end, and how long to begin with
 # it (on a busy PC reading the log alone may take a minute).
 SECOND_S, SECOND_BEGIN_S, SECOND_LOOK_S = 25.0, 180.0, 0.5
-_ASK_S = 5.0
 _ADDRESS_TRIES = 4
 
 
@@ -295,50 +297,7 @@ class Window:
         return self._panel.next_mode is not None and waits
 
 
-# -- the address of the open window --------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class Address:
-    port: int
-    token: str
-    window: int
-    # When the panel ended for an update; 0 while it runs.
-    left_at: float = 0.0
-
-
-def read_address(folder: Path) -> Address | None:
-    try:
-        data = json.loads((folder / ADDRESS_FILE).read_text(encoding="utf-8"))
-        address = Address(**data)
-    except (OSError, ValueError, TypeError, RecursionError):
-        return None
-    good = type(address.port) is int and 0 < address.port < 65536 and type(address.window) is int
-    good = good and isinstance(address.token, str) and address.token.isascii()
-    return address if good and type(address.left_at) in (int, float) else None
-
-
-def _write_address(folder: Path, address: Address) -> None:
-    try:
-        write_json(folder / ADDRESS_FILE, {**address.__dict__})
-    except OSError as exc:
-        # Only a second start does not find us then; it opens a panel of its own.
-        log.warning(format_event("window_address_failed", error=error_text(exc)))
-
-
-def ask_for_window(address: Address) -> bool:
-    """Ask the panel that runs already to open its window once more."""
-    request = urllib.request.Request(
-        f"http://{HOST}:{address.port}/{address.token}/api/show",
-        data=b"", headers={HEADER: "0"}, method="POST",
-    )  # fmt: skip
-    # Never through a proxy of this PC.
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    try:
-        with opener.open(request, timeout=_ASK_S):
-            return True
-    except (OSError, ValueError, HTTPException):  # also another program at this address
-        return False
+# -- a second start ---------------------------------------------------------------------------
 
 
 def _first_or_ask(
@@ -408,21 +367,20 @@ def run_window(
     before: Address | None = None,
     known: bool = True,
     about: Callable[[], dict[str, object]] = dict,
+    view: ViewChoices | None = None,
     sleep: Callable[[float], None] = time.sleep,
 ) -> int:
     """Show ``panel`` until its window is closed; returns the exit code. ``known``: other
     starts may find this one (it holds the lock of ``folder``)."""
     presence = Presence()
-    window = Window(
-        panel, presence, browser, works=_it_works, view=ViewChoices(folder / VIEW_FILE), about=about
-    )
+    window = Window(panel, presence, browser, works=_it_works, view=view, about=about)
     server = _server(window.answers(), before, sleep)
     back = before is not None and server.token == before.token
     if before is not None and back:
         presence.window = before.window
     server.start()
     if known:
-        _write_address(folder, Address(server.port, server.token, 0))
+        write_address(folder, Address(server.port, server.token, 0))
     try:
         try:
             window.run(server.url, reconnect=back)
@@ -432,7 +390,7 @@ def run_window(
             panel.leave()
             return 0
         if known:
-            _write_address(folder, Address(server.port, server.token, presence.window, time.time()))
+            write_address(folder, Address(server.port, server.token, presence.window, time.time()))
         sleep(FAREWELL_S)
         return EXIT_UPDATE
     finally:
@@ -483,16 +441,19 @@ def _cmd_app(args: argparse.Namespace, config: Config, runner: Runner) -> int:
     before = _before_update(folder) if known else None
     if known and before is None:
         (folder / ADDRESS_FILE).unlink(missing_ok=True)  # of a panel that was ended hard
+    view = ViewChoices(folder / VIEW_FILE)
     panel, runs, updater = build_panel(
-        args, config, runner, NoPainter(), status=AppStatus(folder / HISTORY_FILE), days=DAYS - 1
-    )
+        args, config, runner, NoPainter(), status=AppStatus(folder / HISTORY_FILE), days=DAYS - 1,
+        castle=view.castle,
+    )  # fmt: skip
     if updater is not None:
         resume(panel, runs, config.logging.dir)
         updater.watch()
+    about = About(config, updater)
     try:
         return run_window(
             panel, folder, Browser(folder), before=before, known=known,
-            about=About(config, updater),
+            about=about, view=view,
         )  # fmt: skip
     finally:
         if isinstance(first, InputLock):

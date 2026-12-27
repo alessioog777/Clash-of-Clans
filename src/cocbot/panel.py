@@ -431,13 +431,14 @@ def build_panel(
     args: argparse.Namespace, config: Config, runner: Runner, painter: Painter,
     mouse: Callable[[bool], bool] = lambda _on: False,
     *, status: Status | None = None, days: int = 0,
+    castle: Callable[[], bool | None] = lambda: None,
 ) -> tuple[Panel, Runs, Updater | None]:  # fmt: skip
     """The panel of this project folder. Raises nothing that a missing file could cause.
-    ``days``: the log is read from so many days before today on."""
+    ``days``: the log is read from so many days before today on. ``castle``: see ``Runs``."""
     directory = config.logging.dir
     runs = Runs(
         directory, config.root, runner, config_path=args.config, dry_run=args.dry_run,
-        army=_army_enabled(config),
+        army=_army_enabled(config), castle=castle,
         tidy=lambda: minimize_lost_window(config) if config.bot.backend == "window" else None,
     )  # fmt: skip
     midnight = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()

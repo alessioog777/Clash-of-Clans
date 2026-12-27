@@ -920,7 +920,7 @@ cocbot screenshot [--label L] [--out DIR]  # save one frame as PNG (default: cap
 cocbot tap X Y                             # tap a pixel of the frame (1200x750 / 1280x720)
 cocbot swipe X1 Y1 X2 Y2 [--duration-ms N]
 cocbot screen [--image PATH]               # classify the live screen or a saved PNG
-cocbot run [--max-ticks N] [--dry-run] [--attack] [--upgrade] [--items] [--army] [--research] [--night [--night-farm]] [--once]  # until Ctrl+C
+cocbot run [--max-ticks N] [--dry-run] [--attack] [--upgrade] [--items] [--army] [--research] [--night [--night-farm]] [--once] [--castle | --no-castle]  # until Ctrl+C
 cocbot run --ranked [--once] [--army] [--dry-run]     # the ranked attacks that are left, then it ends
 cocbot ranked (--look | --read IMAGE...)   # read the ranked card; never signs up or attacks
 cocbot panel [--dry-run] [--terminal]      # control window for the bot (or double-click scripts\panel.cmd)
@@ -982,7 +982,9 @@ browser), served by the panel itself on 127.0.0.1 behind a secret address (`app_
 Closing the window ends the panel, not the bot; a second start only opens the window again.
 The address, the browser's profile, the user's choices (`view.json`) and the battles of the last
 days (`history.json`) are in `logs/window/`. `cocbot panel --terminal` shows the most important
-things in the terminal, with keys. The panel shows the mode, the storages, what the bot is
+things in the terminal, with keys. The page "About" has the switch "Ask the clan for troops": off
+until the user turns it on (or `[castle] enabled` is true), remembered in `view.json`, and given to
+every run the window starts as `--castle` or `--no-castle`. The panel shows the mode, the storages, what the bot is
 doing, attacks, stars and loot since the start and today, and the last important events; the
 window also has the statistics of the last seven days. It starts `cocbot run` as a
 process of its own or joins a run that already goes on, and never sends input to the game.

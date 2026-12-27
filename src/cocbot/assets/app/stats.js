@@ -137,6 +137,9 @@ export function drawActivity(state, view) {
   list("activity", [view.filter, rows], () => lines(rows, NOTHING[view.filter]));
 }
 
+/** Until the user has chosen, the configuration of the bot counts. */
+export const asksClan = (state, view) => view.castle ?? Boolean(state.about.castle);
+
 export function drawAbout(state, view) {
   const { about } = state;
   text("version", about.version || "");
@@ -147,4 +150,5 @@ export function drawAbout(state, view) {
   text("hall", `Town Hall ${about.town_hall}`);
   $("option-sound").setAttribute("aria-checked", String(view.sound));
   $("option-compact").setAttribute("aria-checked", String(view.compact));
+  $("option-castle").setAttribute("aria-checked", String(asksClan(state, view)));
 }

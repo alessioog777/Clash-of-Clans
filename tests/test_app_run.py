@@ -305,7 +305,7 @@ def test_a_first_panel_that_does_not_answer_is_not_waited_for_forever(tmp_path, 
 
     # It says nothing yet: a busy PC is slow, and a panel of our own would be a second one.
     assert patience() >= app_run.SECOND_BEGIN_S
-    app_run._write_address(tmp_path, Address(1, "x", 1))
+    app_run.write_address(tmp_path, Address(1, "x", 1))
     assert app_run.SECOND_S <= patience() < 60
     lock = app_run._first_or_ask(tmp_path, time.sleep, time.monotonic)
     assert isinstance(lock, InputLock)
