@@ -430,7 +430,7 @@ def make_farm(
     layout = load_attack_layout(config, templates)
     scout = load_scout_layout(config.scout.layout_file, templates, config.size)
     assert scout is not None  # load_attack_layout has refused a layout of another size
-    choice = choice_for(config, layout, classifier, sleep, clock)
+    choice = choice_for(config, layout, classifier, sleep, clock, scout.loot)
     zoom_dump = zoom_dump_for(config.logging.dir)
     speed_dump = speed_dump_for(config.logging.dir)
     bar_dump = bar_dump_for(config.capture.dir)
