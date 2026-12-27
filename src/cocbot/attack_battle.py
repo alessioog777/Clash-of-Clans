@@ -34,7 +34,7 @@ import numpy as np
 
 from cocbot.attack_cards import counted as _counted
 from cocbot.attack_cards import readable as _readable
-from cocbot.attack_cards import units_of
+from cocbot.attack_cards import units_gone, units_of
 from cocbot.attack_cards import usable as _usable
 from cocbot.attack_cards import used as _used
 from cocbot.attack_cards import went_out as _went_out
@@ -365,6 +365,9 @@ class Battle(StepsOut, RestOut, ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroo
         """Put one ``unit`` on point ``number``; False when the step cannot go on."""
         refused = 0
         tapped = False
+        # Troop taps of this call without effect, and the count, point and time of the last.
+        late = 0
+        last: tuple[int | None, tuple[str, int], float] | None = None
         self._unit = unit
         while True:
             slot = self._card(unit, _usable)
@@ -377,6 +380,11 @@ class Battle(StepsOut, RestOut, ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroo
                 log.info(format_event("attack_step_ended", unit=unit, why=NOT_READABLE))
                 self._dump_bar(unit)
                 return False
+            if last is not None and (gone := units_gone(last[0], slot, late)):
+                # Taken after all, only later than a tap may take to show (a slow PC).
+                self._point_was_late(last[1])
+                self._took_units(unit, last[1], last[2], gone)
+                return True
             if _used(slot):
                 log.info(format_event("attack_step_ended", unit=unit, why="nothing_left"))
                 return False
@@ -402,23 +410,36 @@ class Battle(StepsOut, RestOut, ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroo
                     log.warning(format_event("attack_step_ended", unit=unit, why=outcome.why))
                     return False
                 continue
-            if self._until(unit, _went_out(slot.count)):
-                self._strikes[name] = 0
-                self._count(unit, 1)
-                if not spell:
-                    self._points_took([target])
-                if self._started is None:
-                    self._started, self.report.side = outcome.sight.at, edge
-                    log.info(format_event("attack_commit", edge=edge))
-                    self._turns.played()
+            if self._until(unit, _went_out(slot.count, late)):
+                now = None if self._seen is None else self._seen.slot(unit)
+                gone = units_gone(slot.count, now, late + 1) or 1
+                if last is not None and gone > 1:
+                    self._point_was_late(last[1])
+                self._took_units(unit, target, outcome.sight.at, gone)
                 return True
             self._strikes[name] = self._strikes.get(name, 0) + 1
             if self._strikes[name] >= 2:
                 self._blocked.add(name)
                 log.warning(format_event("attack_point_blocked", point=name))
             if not spell:
+                late, last = late + 1, (slot.count, target, outcome.sight.at)
                 self._points_refused([target])
             self._wasted(f"{'spell' if spell else 'deploy'} {unit} {name}")
+
+    def _took_units(self, unit: str, target: tuple[str, int], at: float, units: int) -> None:
+        """``units`` left the card: one on ``target`` by the tap at ``at``, and those of
+        taps before it that showed no effect in time. The step has as many points less."""
+        edge, point = target
+        self._strikes[f"{edge}{point}"] = 0
+        self._count(unit, units)
+        if units > 1 and self._points_left:
+            del self._points_left[1:units]
+        if edge != "spell":
+            self._points_took([target])
+        if self._started is None:
+            self._started, self.report.side = at, edge
+            log.info(format_event("attack_commit", edge=edge))
+            self._turns.played()
 
     def _count(self, unit: str, units: int) -> None:
         self.report.deployed[unit] = self.report.deployed.get(unit, 0) + units

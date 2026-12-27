@@ -49,6 +49,7 @@ from cocbot.battle_layout import (
     check_button,
     check_deploy_point,
     check_map_point,
+    check_moved_point,
     check_speed_point,
 )
 from cocbot.battle_speed import SPEED_SCREENS, UNKNOWN, SpeedSeen, find_speed, green_button
@@ -381,7 +382,7 @@ class AttackTapper(Drags):
             if moved is None:
                 check_deploy_point(point, edge, self._layout.size, battle.map, battle.hud)
             else:
-                check_map_point(point, self._layout.size, battle.map, battle.hud)
+                check_moved_point(point, edge, number, battle)
         except InputError as exc:
             raise AttackError(str(exc)) from exc
         if more and self.committed and self._last is not None:
