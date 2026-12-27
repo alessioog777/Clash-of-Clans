@@ -236,7 +236,8 @@ def count_of(card: Frame, layout: TroopBarLayout, gain: float = 1.0) -> int | No
 def _count_lower(card: Frame, layout: TroopBarLayout) -> int | None:
     """``count_of`` a selected card moved down by parts of a row. The "6" is one row higher
     than the other digits: live 27.12.2026 on a 16:9 screen it touched the top of the strip
-    and counted as cut off, and one whole row lower the white rim gets into the strip."""
+    and counted as cut off (a "2" and a "5" too, less often). One whole row lower the
+    white rim gets into the strip."""
     size = (card.shape[1], card.shape[0])
     found = set()
     for down in (0.35, 0.5, 0.65):
