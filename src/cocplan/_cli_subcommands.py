@@ -61,7 +61,10 @@ def register_extra_subcommands(sub: Any) -> None:
         help="Optionales Basis-Profil für merge_profile bei Menü-Scan-Eingabe",
     )
     q.add_argument(
-        "--builders", type=int, default=5, help="Anzahl paralleler Bauarbeiter (Standard: 5)"
+        "--builders",
+        type=int,
+        default=None,
+        help="Anzahl paralleler Bauarbeiter (Standard: Profilwert)",
     )
     q.add_argument(
         "--log",

@@ -17,6 +17,17 @@ https://creativecommons.org/licenses/by-sa/3.0/
 Individual data files record their specific source URL (``source``) and fetch
 date (``fetched_at``).
 
+Community Meta Strategy References (src/cocdata/data/army_meta.json)
+--------------------------------------------------------------------
+Community army compositions and meta strategy notes reference the following
+external community guides (separate from the Fandom Wiki above; NOT licensed
+under CC BY-SA):
+
+- TrophyCoach:          https://trophycoach.com/clash-of-clans/
+- Clash Guides w/ Dusk: https://clashguideswithdusk.net/
+- Blueprint CoC:        https://www.blueprintcoc.com/
+- Clash Ninja:          https://www.clash.ninja/
+
 Trademarks
 ----------
 Clash of Clans and related names are trademarks of Supercell Oy. This project

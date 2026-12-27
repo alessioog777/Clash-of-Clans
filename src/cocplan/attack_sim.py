@@ -392,7 +392,7 @@ def simulate_attack(
                     elif sp.spell_id == "haste_spell":
                         spd_mult = max(spd_mult, 1.8)
                     elif sp.spell_id == "healing_spell":
-                        u.hp = min(u.max_hp, u.hp + sp.power * dt)
+                        u.hp = min(u.max_hp, u.hp + sp.power * dt * u.scale)
                     elif sp.spell_id == "jump_spell":
                         jump_active = True
 
@@ -403,7 +403,7 @@ def simulate_attack(
                 if injured:
                     tgt_f = min(injured, key=lambda f: hypot(f.x - u.x, f.y - u.y))
                     dist = hypot(tgt_f.x - u.x, tgt_f.y - u.y)
-                    if dist > u.range_tiles:
+                    if dist > u.range_tiles + 1e-9:
                         step_d = min(dist - u.range_tiles, u.speed * spd_mult * dt)
                         u.x += (tgt_f.x - u.x) / dist * step_d
                         u.y += (tgt_f.y - u.y) / dist * step_d
@@ -414,7 +414,7 @@ def simulate_attack(
             tgt_b = _pick_target(u, alive_bldgs)
             dist = hypot(tgt_b.cx - u.x, tgt_b.cy - u.y)
             eff_range = u.range_tiles + 1.0
-            if dist > eff_range:
+            if dist > eff_range + 1e-9:
                 step_d = min(dist - eff_range, u.speed * spd_mult * dt)
                 nx = u.x + (tgt_b.cx - u.x) / dist * step_d
                 ny = u.y + (tgt_b.cy - u.y) / dist * step_d

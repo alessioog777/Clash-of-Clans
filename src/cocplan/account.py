@@ -117,6 +117,7 @@ class InProgressUpgrade:
     kind: InProgressKind
     remaining_s: int | None = None
     target_level: int | None = None
+    target_level_estimated: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.name, str) or not self.name.strip():
@@ -125,6 +126,11 @@ class InProgressUpgrade:
             raise ValueError(f"InProgressUpgrade.kind invalid: {self.kind!r}")
         _opt_int(self.remaining_s, 0, "InProgressUpgrade.remaining_s")
         _opt_int(self.target_level, 1, "InProgressUpgrade.target_level")
+        if type(self.target_level_estimated) is not bool:
+            raise ValueError(
+                f"InProgressUpgrade.target_level_estimated must be bool, "
+                f"got {self.target_level_estimated!r}"
+            )
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -134,13 +140,21 @@ class InProgressUpgrade:
         }
         if self.target_level is not None:
             out["target_level"] = self.target_level
+        if self.target_level_estimated:
+            out["target_level_estimated"] = True
         return out
 
     @classmethod
     def from_dict(cls, raw: object, *, field_name: str) -> "InProgressUpgrade":
         if not isinstance(raw, Mapping) or "name" not in raw or "kind" not in raw:
             raise ValueError(f"{field_name} must be an object with 'name' and 'kind'")
-        return cls(raw["name"], raw["kind"], raw.get("remaining_s"), raw.get("target_level"))
+        return cls(
+            raw["name"],
+            raw["kind"],
+            raw.get("remaining_s"),
+            raw.get("target_level"),
+            raw.get("target_level_estimated", False),
+        )
 
 
 @dataclass(frozen=True, slots=True)

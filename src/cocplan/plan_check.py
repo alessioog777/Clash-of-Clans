@@ -1,7 +1,6 @@
 """Parser and validator for ``config/attack_plan.toml`` (schema ``cocplan.plancheck/1``)."""
 
 import tomllib
-from collections.abc import Mapping
 from pathlib import Path
 
 from cocdata import GameData, display_name, load_game_data
@@ -15,6 +14,7 @@ from cocplan.plan_check_models import (
     PlanCheckResult,
     PlanStep,
     format_plan_check_de,
+    load_attack_plans_list,
 )
 
 __all__ = [
@@ -43,51 +43,9 @@ def _safe_display(entity_id: str) -> str:
         return entity_id
 
 
-def _parse_steps(raw_steps: object) -> tuple[PlanStep, ...]:
-    if not isinstance(raw_steps, list):
-        return ()
-    out: list[PlanStep] = []
-    for idx, entry in enumerate(raw_steps, start=1):
-        if not isinstance(entry, Mapping):
-            continue
-        unit_raw = entry.get("unit")
-        unit = str(unit_raw).strip() if isinstance(unit_raw, str) and unit_raw.strip() else None
-        action = str(entry.get("action", "")).strip()
-        pts_raw = entry.get("points", ())
-        pts = tuple(int(p) for p in pts_raw) if isinstance(pts_raw, list) else ()
-        each = int(entry.get("each", 1))
-        at_s = float(entry.get("at_s", 0.0))
-        out.append(PlanStep(index=idx, unit=unit, action=action, points=pts, each=each, at_s=at_s))
-    return tuple(out)
-
-
 def load_attack_plans(path: str | Path = DEFAULT_ATTACK_PLAN_PATH) -> dict[str, ParsedAttackPlan]:
     """Read top-level ``[[step]]`` and all ``[[plan]]`` entries from ``attack_plan.toml``."""
-    p = Path(path)
-    if not p.is_file():
-        raise FileNotFoundError(f"Attack plan TOML not found: {path}")
-    raw = tomllib.loads(p.read_text(encoding="utf-8"))
-    plans: dict[str, ParsedAttackPlan] = {}
-
-    top_steps = _parse_steps(raw.get("step", []))
-    if top_steps:
-        top_name = str(raw.get("name", "")).strip() or "default"
-        plans[top_name] = ParsedAttackPlan(name=top_name, when=(), unless=(), steps=top_steps)
-
-    extra_plans = raw.get("plan", [])
-    if isinstance(extra_plans, list):
-        for entry in extra_plans:
-            if not isinstance(entry, Mapping):
-                continue
-            pname = str(entry.get("name", "")).strip()
-            if not pname:
-                continue
-            when = tuple(str(u) for u in entry.get("when", ()))
-            unless = tuple(str(u) for u in entry.get("unless", ()))
-            steps = _parse_steps(entry.get("step", []))
-            plans[pname] = ParsedAttackPlan(name=pname, when=when, unless=unless, steps=steps)
-
-    return plans
+    return {pl.name: pl for pl in load_attack_plans_list(path)}
 
 
 def _archetypes_in_meta() -> dict[str, tuple[tuple[str, ...], tuple[str, ...]]]:
@@ -117,7 +75,7 @@ def _check_plan_basics(
     gd: GameData,
 ) -> tuple[list[PlanCheckIssue], dict[str, int], dict[str, int], bool]:
     """Run archetype-independent checks (step semantics, heroes, spells) on any plan."""
-    issues: list[PlanCheckIssue] = []
+    issues: list[PlanCheckIssue] = list(plan.parse_issues)
     deploy_counts: dict[str, int] = {}
     spell_counts: dict[str, int] = {}
     hero_deploys: dict[str, list[PlanStep]] = {}
@@ -432,7 +390,7 @@ def check_plan_file(
 ) -> PlanCheckReport:
     """Validate every plan in ``plan_path`` (meta quantities only for matching TH archetype)."""
     gd = load_game_data() if game_data is None else game_data
-    plans = load_attack_plans(plan_path)
+    plans = load_attack_plans_list(plan_path)
     meta_army = get_meta_army(th, game_data=gd)
     known_archetypes = _archetypes_in_meta()
 
@@ -440,7 +398,8 @@ def check_plan_file(
     warnings: list[str] = []
     matched_meta = False
 
-    for pname, plan in plans.items():
+    for plan in plans:
+        pname = plan.name
         if _plan_matches_meta(pname, meta_army):
             matched_meta = True
             results.append(check_attack_plan(plan, meta_army, game_data=gd))
@@ -464,7 +423,7 @@ def check_plan_file(
             )
 
     if not matched_meta:
-        found = ", ".join(sorted(plans)) or "keine"
+        found = ", ".join(sorted({pl.name for pl in plans})) or "keine"
         warnings.append(
             f"Kein Plan für TH{th}-Meta-Archetyp '{meta_army.archetype}' in {plan_path} "
             f"gefunden (vorhandene Pläne: {found})."

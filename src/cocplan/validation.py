@@ -100,6 +100,11 @@ def _match_active_upgrades(
     return busy_indices, active_new_builds
 
 
+def _th_weapons(game_data: GameData) -> dict[str, object]:
+    th_def = game_data.buildings.get("town_hall")
+    return {} if th_def is None else {w.id: w for w in th_def.weapons}
+
+
 def _validate_active_entry(
     active: ActiveUpgrade,
     state: VillageState,
@@ -107,13 +112,29 @@ def _validate_active_entry(
     existing_instance_ids: set[str],
 ) -> None:
     _require_optional_str(active.instance_id, "ActiveUpgrade.instance_id")
-    if active.building_type not in game_data.buildings:
-        raise ValueError(f"Unknown building_type in active_upgrades: {active.building_type!r}")
     if type(active.target_level) is not int or active.target_level < 1:
         raise ValueError(
             f"ActiveUpgrade target_level must be an int >= 1, got {active.target_level!r}"
         )
     _require_non_negative_int(active.remaining_seconds, "ActiveUpgrade.remaining_seconds")
+
+    weapons = _th_weapons(game_data)
+    if active.building_type in weapons:
+        weapon = weapons[active.building_type]
+        if weapon.town_hall_level != state.town_hall_level:
+            raise ValueError(
+                f"ActiveUpgrade Town Hall weapon {active.building_type!r} is not valid for "
+                f"Town Hall {state.town_hall_level}"
+            )
+        if active.target_level > len(weapon.levels):
+            raise ValueError(
+                f"ActiveUpgrade target_level {active.target_level} exceeds max level "
+                f"{len(weapon.levels)} for {active.building_type!r}"
+            )
+        return
+
+    if active.building_type not in game_data.buildings:
+        raise ValueError(f"Unknown building_type in active_upgrades: {active.building_type!r}")
 
     bdef = game_data.buildings[active.building_type]
     if active.target_level > len(bdef.levels):
@@ -213,6 +234,7 @@ def validate_state(
             raise ValueError(f"{res_name} ({amount}) exceeds capacity ({cap})")
 
     th_limits = game_data.town_hall_limits[state.town_hall_level].buildings
+    weapons = _th_weapons(game_data)
     counts_by_type: dict[str, int] = {}
     existing_instance_ids: set[str] = set()
 
@@ -224,6 +246,27 @@ def validate_state(
             existing_instance_ids.add(instance_id)
 
         btype = building.building_type
+        if btype in weapons:
+            weapon = weapons[btype]
+            if weapon.town_hall_level != state.town_hall_level:
+                raise ValueError(
+                    f"Town Hall weapon {btype!r} is not valid for Town Hall {state.town_hall_level}"
+                )
+            counts_by_type[btype] = counts_by_type.get(btype, 0) + 1
+            if counts_by_type[btype] > 1:
+                raise ValueError(f"Village cannot contain more than 1 {btype!r} weapon")
+            if building.level is not None:
+                if type(building.level) is not int:
+                    raise ValueError(
+                        f"Building level for {btype!r} must be an int or None, "
+                        f"got {building.level!r}"
+                    )
+                if building.level < 1 or building.level > len(weapon.levels):
+                    raise ValueError(
+                        f"Building level {building.level} for {btype!r} exceeds maximum defined "
+                        f"level {len(weapon.levels)}"
+                    )
+            continue
         if btype not in game_data.buildings:
             raise ValueError(f"Unknown building_type in village: {btype!r}")
         bdef = game_data.buildings[btype]

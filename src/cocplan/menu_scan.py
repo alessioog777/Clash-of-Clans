@@ -240,14 +240,13 @@ def scan_menu(
         if in_prog:
             in_progress_ids.add(eid)
             in_progress_total += count
-            tgt = target_raw if type(target_raw) is int else None
-            in_progress_items.extend(
-                InProgressUpgrade(eid, kind, remaining_s=time_sec, target_level=tgt)
-                for _ in range(count)
-            )
 
         # Town Hall row
         if eid == "town_hall":
+            if in_prog:
+                tgt_th = target_raw if type(target_raw) is int else town_hall + 1
+                item = InProgressUpgrade(eid, kind, time_sec, tgt_th, target_raw is None)
+                in_progress_items.extend([item] * count)
             if type(target_raw) is int and target_raw != town_hall + 1:
                 warn_list.append(
                     f"Town Hall: Ziel-Level {target_raw} widerspricht aktuellem TH{town_hall} "
@@ -257,6 +256,9 @@ def scan_menu(
 
         # Wall rows
         if eid == "wall":
+            if in_prog:
+                tgt_w = target_raw if type(target_raw) is int else None
+                in_progress_items.extend([InProgressUpgrade(eid, kind, time_sec, tgt_w)] * count)
             wall_lim = limits.buildings.get("wall")
             max_w_lvl = 0 if wall_lim is None else wall_lim.max_level
             if _is_new_marker(target_raw):
@@ -267,14 +269,12 @@ def scan_menu(
                 continue
             if target_raw > max_w_lvl:
                 warn_list.append(
-                    f"Wall: Ziel-Level {target_raw} überschreitet TH{town_hall}-Maximum "
-                    f"({max_w_lvl})."
+                    f"Wall: Ziel-Level {target_raw} überschreitet TH{town_hall}-Max ({max_w_lvl})."
                 )
             if target_raw < 2:
                 warn_list.append(f"Wall: Ziel-Level {target_raw} ist kleiner als 2.")
                 continue
-            cur_lvl = target_raw - 1
-            walls_map[cur_lvl] = walls_map.get(cur_lvl, 0) + count
+            walls_map[target_raw - 1] = walls_map.get(target_raw - 1, 0) + count
             continue
 
         # Hero, building, and trap rows share identical TH-limit and target-level handling.
@@ -285,8 +285,7 @@ def scan_menu(
         )
         label = kind.capitalize()
         lim = lim_table.get(eid)
-        max_cnt = 0 if lim is None else lim.max_count
-        max_lvl = 0 if lim is None else lim.max_level
+        max_cnt, max_lvl = (0, 0) if lim is None else (lim.max_count, lim.max_level)
         if max_cnt == 0:
             warn_list.append(f"{label} {eid!r}: nicht freigeschaltet auf TH{town_hall}.")
         if kind == "hero" and count > max(1, max_cnt):
@@ -294,10 +293,16 @@ def scan_menu(
                 f"Hero {eid!r}: Anzahl {count} überschreitet TH{town_hall}-Limit ({max_cnt})."
             )
         if _is_new_marker(target_raw):
+            if in_prog:
+                in_progress_items.extend([InProgressUpgrade(eid, kind, time_sec, 1)] * count)
             new_counts[eid] = new_counts.get(eid, 0) + count
             continue
         if in_prog and target_raw is None:
             inferred = _infer_min_level_from_time(eid, kind, time_sec, max_lvl, gd)
+            est_target = inferred + 1
+            in_progress_items.extend(
+                [InProgressUpgrade(eid, kind, time_sec, est_target, True)] * count
+            )
             if kind == "hero":
                 heroes_map[eid] = HeroState(
                     level=inferred, status="upgrading", remaining_s=time_sec
@@ -309,10 +314,13 @@ def scan_menu(
             time_txt = f" (Restzeit {row.get('time')})" if row.get("time") else ""
             est_prefix = "heroes" if kind == "hero" else f"{kind}s"
             estimated[f"{est_prefix}.{eid}"] = (
-                f"im Ausbau{time_txt}: Ziel-Level nicht im Menü, "
-                f"Mindestlevel {inferred} aus Restzeit abgeleitet"
+                f"im Ausbau{time_txt}: Ziel-Level {est_target} geschätzt "
+                f"(Mindestlevel {inferred} aus Restzeit abgeleitet)"
             )
             continue
+        if in_prog:
+            tgt = target_raw if type(target_raw) is int else None
+            in_progress_items.extend([InProgressUpgrade(eid, kind, time_sec, tgt)] * count)
         if type(target_raw) is not int or target_raw < 2:
             warn_list.append(f"{label} {eid!r}: ungültiges target_level={target_raw!r}.")
             continue
@@ -419,11 +427,6 @@ def profile_from_menu(
     return result.profile
 
 
-def _is_scanned_estimate_key(key: str) -> bool:
-    root = key.split(".", 1)[0]
-    return root in _SCANNED_ESTIMATE_ROOTS
-
-
 def merge_profile(old: AccountProfile, scan: AccountProfile) -> AccountProfile:
     """Merge a menu ``scan`` into ``old``, overwriting estimates and shrinking ``estimated``."""
     if not isinstance(old, AccountProfile) or not isinstance(scan, AccountProfile):
@@ -440,20 +443,14 @@ def merge_profile(old: AccountProfile, scan: AccountProfile) -> AccountProfile:
             and est_key not in old.estimated
             and "heroes" not in old.estimated
         ):
-            merged_heroes[hid] = HeroState(
-                level=old.heroes[hid].level,
-                status="upgrading",
-                remaining_s=hstate.remaining_s,
-            )
+            merged_heroes[hid] = HeroState(old.heroes[hid].level, "upgrading", hstate.remaining_s)
             resolved_hero_estimates.add(est_key)
 
-    troops = scan.troops if scan.troops else dict(old.troops)
-    spells = scan.spells if scan.spells else dict(old.spells)
-    siege = scan.siege_machines if scan.siege_machines else dict(old.siege_machines)
-    equipment = scan.equipment if scan.equipment else dict(old.equipment)
+    troops = scan.troops or dict(old.troops)
+    spells = scan.spells or dict(old.spells)
+    siege = scan.siege_machines or dict(old.siege_machines)
+    equipment = scan.equipment or dict(old.equipment)
     builder_base = scan.builder_base if scan.builder_base is not None else old.builder_base
-
-    # Drop old estimates superseded by the scan; keep unscanned sections + unresolved scan notes.
     overwritten = {
         k
         for k in ("troops", "spells", "siege_machines", "equipment", "builder_base")
@@ -462,12 +459,17 @@ def merge_profile(old: AccountProfile, scan: AccountProfile) -> AccountProfile:
     merged_estimated = {
         k: v
         for k, v in old.estimated.items()
-        if not _is_scanned_estimate_key(k) and k not in overwritten
+        if k.split(".", 1)[0] not in _SCANNED_ESTIMATE_ROOTS and k not in overwritten
     }
     merged_estimated.update(
         {k: v for k, v in scan.estimated.items() if k not in resolved_hero_estimates}
     )
-
+    merged_in_progress = tuple(
+        InProgressUpgrade(u.name, u.kind, u.remaining_s, merged_heroes[u.name].level + 1, False)
+        if u.kind == "hero" and f"heroes.{u.name}" in resolved_hero_estimates
+        else u
+        for u in scan.in_progress
+    )
     return AccountProfile(
         scan.town_hall_level,
         dict(scan.buildings),
@@ -482,6 +484,6 @@ def merge_profile(old: AccountProfile, scan: AccountProfile) -> AccountProfile:
         equipment=equipment,
         builder_base=builder_base,
         estimated=dict(sorted(merged_estimated.items())),
-        in_progress=scan.in_progress,
+        in_progress=merged_in_progress,
         menu_prices=dict(scan.menu_prices),
     )

@@ -54,7 +54,7 @@ __all__ = [
 def build_queue(
     profile: AccountProfile,
     *,
-    builders: int = 5,
+    builders: int | None = None,
     loot_per_hour: Mapping[str, int | float] | None = None,
     start: datetime | None = None,
     stock: Mapping[str, int | float] | None = None,
@@ -67,8 +67,10 @@ def build_queue(
     """Simulate a deterministic upgrade build queue up to ``town_hall_level + 1`` readiness."""
     gd = load_game_data() if game_data is None else game_data
     assert_valid_account_profile(profile, gd)
-    if type(builders) is not int or builders < 1:
-        raise ValueError(f"builders must be an int >= 1, got {builders!r}")
+    eff_builders = profile.builders.total if builders is None else builders
+    if type(eff_builders) is not int or eff_builders < 1:
+        raise ValueError(f"builders must be an int >= 1, got {eff_builders!r}")
+    builders = eff_builders
     if discount_factor is not None and (
         type(discount_factor) not in (int, float) or not (0.0 < float(discount_factor) <= 1.0)
     ):

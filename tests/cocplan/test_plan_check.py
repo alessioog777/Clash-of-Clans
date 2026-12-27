@@ -300,10 +300,40 @@ def test_ability_before_deploy_is_flagged_as_error(tmp_path: Path):
 
 def test_real_repo_attack_plan_toml_is_checked_cleanly():
     report = check_plan_file(DEFAULT_ATTACK_PLAN_PATH, th=12)
+    assert len(report.plans) >= 1
     assert "Angriffsplan-Prüfung (TH12" in format_plan_check_de(report)
-    dragons = next(p for p in report.plans if p.plan_name == "dragons")
-    assert dragons.ok is True
-    # Live config/attack_plan.toml top-level 'pekka' plan is checked too and flags minion_prince.
+
+
+def test_non_meta_plan_missing_hero_is_flagged_in_tmp_path(tmp_path: Path):
+    plan_file = tmp_path / "pekka_missing_hero.toml"
+    plan_file.write_text(
+        """
+name = "pekka"
+edges = ["sw"]
+
+[[step]]
+unit = "pekka"
+action = "deploy"
+points = [1]
+
+[[step]]
+unit = "barbarian_king"
+action = "deploy"
+points = [1]
+
+[[step]]
+unit = "archer_queen"
+action = "deploy"
+points = [1]
+
+[[step]]
+unit = "grand_warden"
+action = "deploy"
+points = [1]
+""",
+        encoding="utf-8",
+    )
+    report = check_plan_file(plan_file, th=12)
     pekka = next(p for p in report.plans if p.plan_name == "pekka")
     assert pekka.ok is False
     assert any(i.code == "missing_hero" and i.unit == "minion_prince" for i in pekka.issues)

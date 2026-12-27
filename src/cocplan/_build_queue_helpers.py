@@ -291,14 +291,33 @@ def collect_instances(profile: AccountProfile, gd: GameData) -> list[SimInstance
     return instances
 
 
+def _entity_max_level(eid: str, kind: QueueKind, th: int, gd: GameData) -> int:
+    limits = gd.town_hall_limits[th]
+    if kind == "building":
+        lim = limits.buildings.get(eid)
+        return 0 if lim is None else lim.max_level
+    if kind == "trap":
+        lim = limits.traps.get(eid)
+        return 0 if lim is None else lim.max_level
+    if kind == "hero":
+        lim = limits.heroes.get(eid)
+        return 0 if lim is None else lim.max_level
+    weapon = _weapon_by_id(eid, gd)
+    return len(weapon.levels) if weapon is not None else 0
+
+
 def _pick_busy_instance(
     instances: list[SimInstance],
     eid: str,
     kind: QueueKind,
     target_level: int | None,
     marked: set[int],
+    max_level: int,
+    warnings: list[str],
 ) -> tuple[int, SimInstance] | None:
     if target_level is not None:
+        if max_level > 0 and target_level > max_level:
+            return None
         for idx_i, inst in enumerate(instances):
             if (
                 inst.name == eid
@@ -307,18 +326,23 @@ def _pick_busy_instance(
                 and inst.current_level == target_level - 1
             ):
                 return idx_i, inst
-        for idx_i, inst in enumerate(instances):
-            if (
-                inst.name == eid
-                and inst.kind == kind
-                and idx_i not in marked
-                and inst.current_level < target_level
-            ):
-                return idx_i, inst
-    for idx_i, inst in enumerate(instances):
-        if inst.name == eid and inst.kind == kind and idx_i not in marked:
-            return idx_i, inst
-    return None
+        return None
+    cands = [
+        (idx_i, inst)
+        for idx_i, inst in enumerate(instances)
+        if inst.name == eid and inst.kind == kind and idx_i not in marked
+    ]
+    if not cands:
+        return None
+    built = [c for c in cands if c[1].current_level > 0]
+    pool = built if built else cands
+    levels = sorted({inst.current_level for _, inst in pool})
+    if len(levels) > 1:
+        warnings.append(
+            f"Laufender Auftrag '{eid}' ohne Ziel-Level: Instanzwahl nicht eindeutig "
+            f"(Level {', '.join(str(lv) for lv in levels)})."
+        )
+    return pool[0]
 
 
 def _full_upgrade_duration(eid: str, kind: QueueKind, target_lvl: int | None, gd: GameData) -> int:
@@ -391,16 +415,20 @@ def collect_initial_busy(
     marked_insts: set[int] = set()
 
     for eid, kind, rem_s, target_level in jobs:
-        picked = _pick_busy_instance(instances, eid, kind, target_level, marked_insts)
+        max_lvl = _entity_max_level(eid, kind, profile.town_hall_level, gd)
+        picked = _pick_busy_instance(
+            instances, eid, kind, target_level, marked_insts, max_lvl, warnings
+        )
         inst = picked[1] if picked is not None else None
         idx_i = picked[0] if picked is not None else None
-        eff_target = (
-            min(
+        if inst is not None:
+            eff_target: int | None = min(
                 inst.max_level, target_level if target_level is not None else inst.current_level + 1
             )
-            if inst is not None
-            else target_level
-        )
+        elif eid == "town_hall" and target_level is None:
+            eff_target = profile.town_hall_level + 1
+        else:
+            eff_target = target_level
         if rem_s is None:
             est_s = _full_upgrade_duration(eid, kind, eff_target, gd)
             warnings.append(
@@ -413,6 +441,12 @@ def collect_initial_busy(
                 inst.current_level = max(inst.current_level, eff_target)
                 marked_insts.add(idx_i)
             continue
+        if kind == "hero":
+            hero_busy_until = max(hero_busy_until, float(rem_s))
+        if inst is not None and idx_i is not None:
+            inst.busy_until = max(inst.busy_until, float(rem_s))
+            inst.pending_level = eff_target
+            marked_insts.add(idx_i)
         slot = next((b for b, t in enumerate(builder_free_at) if t <= EPS), None)
         if slot is None:
             warnings.append(
@@ -422,12 +456,6 @@ def collect_initial_busy(
             continue
         builder_free_at[slot] = float(rem_s)
         busy_until[str(slot + 1)] = start_dt + timedelta(seconds=rem_s)
-        if kind == "hero":
-            hero_busy_until = max(hero_busy_until, float(rem_s))
-        if inst is not None and idx_i is not None:
-            inst.busy_until = max(inst.busy_until, float(rem_s))
-            inst.pending_level = eff_target
-            marked_insts.add(idx_i)
 
     return builder_free_at, busy_until, hero_busy_until, warnings
 

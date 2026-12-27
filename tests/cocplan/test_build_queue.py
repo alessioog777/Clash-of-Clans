@@ -377,7 +377,8 @@ def test_unknown_remaining_time_warns_and_busy_cli_flag_overrides(capsys):
     assert payload["busy_until"]["1"] == "2026-12-22T14:00"
     assert payload["busy_until"]["2"] == "2026-12-20T04:00"
     assert payload["busy_until"]["3"] is None
-    assert payload["warnings"] == []
+    assert not any("archer_queen" in w for w in payload["warnings"])
+    assert any("cannon" in w and "eindeutig" in w for w in payload["warnings"])
     # No hero starts before archer_queen finishes at 2026-12-22T14:00
     hero_starts = [it["start"] for it in payload["items"] if it["kind"] == "hero"]
     assert all(ts >= "2026-12-22T14:00" for ts in hero_starts)
