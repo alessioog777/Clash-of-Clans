@@ -179,7 +179,7 @@ def test_the_menu_names_the_next_town_hall():
 
 @pytest.fixture
 def base(default_data, tmp_path):
-    default_data["opponent"]["mode"] = "use"
+    default_data["opponent"]["mode"] = default_data["zap"]["mode"] = "use"
     return parse_config(default_data, tmp_path)
 
 
@@ -197,7 +197,7 @@ def test_the_account_fills_what_is_not_set(base, account, level, loot, mode):
     config = apply_account(base, account)
     assert config.upgrade.town_hall_level == level
     assert config.attack.min_loot == loot
-    assert config.opponent.mode == mode
+    assert config.opponent.mode == config.zap.mode == mode
     assert config.farm.capacity("gold") == account.gold
 
 

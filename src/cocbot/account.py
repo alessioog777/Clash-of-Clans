@@ -175,8 +175,13 @@ def apply_account(config: Config, account: Account) -> Config:
         upgrade = replace(config.upgrade, town_hall_level=account.town_hall)
         config = replace(config, upgrade=upgrade)
     if level != 12:
-        # The judgement of a village knows the buildings of town hall 12 only.
-        config = replace(config, opponent=replace(config.opponent, mode="off"))
+        # The judgement of a village knows the buildings of town hall 12 only, and the damages
+        # and hitpoints of ``[zap]`` are those of town hall 12.
+        config = replace(
+            config,
+            opponent=replace(config.opponent, mode="off"),
+            zap=replace(config.zap, mode="off"),
+        )
     if not level:
         return config
     search = search_for(level)

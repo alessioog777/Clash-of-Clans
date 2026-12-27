@@ -60,6 +60,8 @@ def cmd_run(
     if args.max_ticks is not None and args.max_ticks < 1:
         raise InputError(f"--max-ticks must be at least 1, got {args.max_ticks}")
     check_play(args)
+    if args.castle is not None:
+        config = replace(config, castle=replace(config.castle, enabled=args.castle))
     if not args.dry_run:
         go_first()
     classifier = build_classifier(config)

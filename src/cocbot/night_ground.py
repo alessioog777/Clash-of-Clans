@@ -111,12 +111,13 @@ def red_line(frame: Frame) -> Outline | None:
     return outline if outline.distance(MIDDLE) < 0 else None
 
 
-def built(frame: Frame) -> np.ndarray:
-    """Every pixel on or right beside something that stands on the floor."""
+def built(frame: Frame, density: float = DENSITY) -> np.ndarray:
+    """Every pixel on or right beside something that stands on the floor. A lower ``density``
+    also finds walls in the dark."""
     grey = cv2.GaussianBlur(cv2.cvtColor(require(frame), cv2.COLOR_BGR2GRAY), (3, 3), 0)
     edges = cv2.Canny(grey, EDGE_LOW, EDGE_HIGH)
     _off_map(edges)
-    return cv2.blur((edges > 0).astype(np.float32), (DENSITY_PX, DENSITY_PX)) >= DENSITY
+    return cv2.blur((edges > 0).astype(np.float32), (DENSITY_PX, DENSITY_PX)) >= density
 
 
 def structures(frame: Frame) -> Outline | None:

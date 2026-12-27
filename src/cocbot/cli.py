@@ -20,7 +20,7 @@ from cocbot.capture_cli import add_parser as add_capture_parser
 from cocbot.capture_cli import cmd_capture
 from cocbot.collect import annotate, detect_bubbles, is_covered, tap_order
 from cocbot.config import Config, load_config
-from cocbot.control_files import FIX_SCREEN
+from cocbot.control_files import CASTLE, FIX_SCREEN
 from cocbot.device import require_swipe
 from cocbot.doctor import format_results, run_checks
 from cocbot.emulator import build_session
@@ -134,6 +134,11 @@ def build_parser() -> argparse.ArgumentParser:
     _add_fix_flag(run)
     add_items_flag(run)
     run.add_argument("--army", action="store_true", help="also select the army (config/army.toml)")
+    run.add_argument(
+        CASTLE,
+        action=argparse.BooleanOptionalAction,
+        help="ask the clan for troops, or not, whatever [castle] enabled says",
+    )
     add_research_flag(run)
     add_night_flag(run)
     add_ranked_flag(run)

@@ -18,7 +18,9 @@ from pathlib import Path
 
 from cocbot import control_files as files
 from cocbot.control_files import (
+    CASTLE,
     FIX_SCREEN,
+    NO_CASTLE,
     ONCE_REASON,
     RUN_SWITCHES,
     WAR_REASON,
@@ -294,6 +296,7 @@ class Runs:
         config_path: Path | None = None,
         dry_run: bool = False,
         army: bool = False,
+        castle: Callable[[], bool | None] = lambda: None,
         spawn: Callable[[list[str], Path, Path], Child] = start_detached,
         held: Callable[[Path], bool] = is_held,
         end: Callable[[int, int], None] = os.kill,
@@ -307,6 +310,8 @@ class Runs:
         self._config_path = config_path
         self.dry_run = dry_run
         self._army = army
+        # Whether the user wants the clan to be asked for troops; None: as the config says.
+        self._castle = castle
         self._spawn = spawn
         self._held = held
         self._end = end
@@ -434,6 +439,8 @@ class Runs:
             self._fix = self._fix or FIX_SCREEN in command
             if self._fix and FIX_SCREEN not in command:
                 command += (FIX_SCREEN,)
+            if (castle := self._castle()) is not None:
+                command += (CASTLE if castle else NO_CASTLE,)
         # Quiet: its log lines are in the bot's log, which is rotated; its output is not.
         argv = [sys.executable, "-m", "cocbot", "--quiet"]
         if self._config_path is not None:

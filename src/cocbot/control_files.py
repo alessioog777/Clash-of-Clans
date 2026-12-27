@@ -44,6 +44,9 @@ RUN_SWITCHES = (
     "--attack", "--upgrade", "--walls-only", "--items", "--army", "--research", "--night",
     "--night-farm", "--once", "--ranked", FIX_SCREEN,
 )  # fmt: skip
+# ``--castle`` or ``--no-castle``: the user's choice in the window about ``[castle] enabled``. No
+# part of the kind of a run: every start asks for it anew.
+CASTLE, NO_CASTLE = "--castle", "--no-castle"
 _MAX_BYTES = 8192
 _ID_RE = re.compile(r"[0-9a-f]{32}")
 # Windows refuses to replace a file in the moment another process reads it.

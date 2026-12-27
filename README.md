@@ -205,7 +205,8 @@ put down one unit, wait and lose the battle. The shipped config defines both.
 `python -m cocbot.enemy_cli IMAGE...` reads full frames of an enemy village, zoomed out and
 before the first troop, and prints the map (scale, middle) and the town hall, storages and
 air-relevant defenses it is sure of, with tile and confidence. It never opens the game. An
-attack uses the air defenses for its spells by `[zap]` (off by default); lightning and
+attack uses the air defenses for its spells by `[zap]` (off by default; `Cocbot.exe` uses it on a
+town hall 12, with `[bot] detect_account`, which switches it off for every other one); lightning and
 earthquakes left over go to the next air defense that stands, else to another defense. It knows
 five sceneries (`SCENERIES` in `enemy_map.py`; four of them from one or two pictures only):
 any other one is `map: unknown`. What is not listed was not
@@ -265,8 +266,9 @@ needs only the map (no colours) and leaves points at the edge or further out alo
 side that took none yet follow it. After a row in which no troop went out all go one step,
 and a point refused there goes back first (`edge_step_back`). After 4 refusals on a side
 (`edge_points_given_up`) the points refused alone are used only when no other is left.
-Taps lost on a point that took a troop before count as a slow PC, not as a refusal. Both are
-`off` as shipped: set them in `config/local.toml`.
+Taps lost on a point that took a troop before count as a slow PC, not as a refusal. On a 16:9
+screen a step that would end under a button is left out. Both are `off` in the repository (set
+them in `config/local.toml`) and on in `Cocbot.exe`.
 
 ## Stage 3b
 
@@ -941,7 +943,7 @@ cocbot screenshot [--label L] [--out DIR]  # save one frame as PNG (default: cap
 cocbot tap X Y                             # tap a pixel of the frame (1200x750 / 1280x720)
 cocbot swipe X1 Y1 X2 Y2 [--duration-ms N]
 cocbot screen [--image PATH]               # classify the live screen or a saved PNG
-cocbot run [--max-ticks N] [--dry-run] [--attack] [--upgrade] [--items] [--army] [--research] [--night [--night-farm]] [--once]  # until Ctrl+C
+cocbot run [--max-ticks N] [--dry-run] [--attack] [--upgrade] [--items] [--army] [--research] [--night [--night-farm]] [--once] [--castle | --no-castle]  # until Ctrl+C
 cocbot run --ranked [--once] [--army] [--dry-run]     # the ranked attacks that are left, then it ends
 cocbot ranked (--look | --read IMAGE...)   # read the ranked card; never signs up or attacks
 cocbot panel [--dry-run] [--terminal]      # control window for the bot (or double-click scripts\panel.cmd)
@@ -1003,10 +1005,19 @@ browser), served by the panel itself on 127.0.0.1 behind a secret address (`app_
 Closing the window ends the panel, not the bot; a second start only opens the window again.
 The address, the browser's profile, the user's choices (`view.json`) and the battles of the last
 days (`history.json`) are in `logs/window/`. `cocbot panel --terminal` shows the most important
-things in the terminal, with keys. The panel shows the mode, the storages, what the bot is
+things in the terminal, with keys. The page "About" has the switch "Ask the clan for troops": off
+until the user turns it on (or `[castle] enabled` is true), remembered in `view.json`, and given to
+every run the window starts as `--castle` or `--no-castle`. The panel shows the mode, the storages, what the bot is
 doing, attacks, stars and loot since the start and today, and the last important events; the
 window also has the statistics of the last seven days. It starts `cocbot run` as a
 process of its own or joins a run that already goes on, and never sends input to the game.
+
+"Report a problem" on the page "About" writes `cocbot-report-<time>.zip` to the Desktop (else to
+Downloads) and sends nothing: the end of the logs (4 MB), the newest pictures of
+`captures/unknown` (6, together 8 MB), the version, the sizes of the screens and of the game
+picture, and the settings that are not the usual ones. The name of the Windows user is taken out
+of the paths; game pictures and logs can show player names. The bot can go on meanwhile
+(`app_report`).
 
 | Card or key | What it does |
 |-----|--------------|
