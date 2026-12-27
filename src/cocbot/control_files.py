@@ -41,8 +41,8 @@ RANKED_ENDS = (
 FIX_SCREEN = "--fix-screen"
 # The switches of ``cocbot run`` that make up the kind of a run.
 RUN_SWITCHES = (
-    "--attack", "--upgrade", "--items", "--army", "--research", "--night", "--night-farm",
-    "--once", "--ranked", FIX_SCREEN,
+    "--attack", "--upgrade", "--walls-only", "--items", "--army", "--research", "--night",
+    "--night-farm", "--once", "--ranked", FIX_SCREEN,
 )  # fmt: skip
 _MAX_BYTES = 8192
 _ID_RE = re.compile(r"[0-9a-f]{32}")

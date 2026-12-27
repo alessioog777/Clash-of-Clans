@@ -8,6 +8,7 @@ import argparse
 import logging
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from functools import partial
 
 from cocbot import scaled
@@ -127,6 +128,9 @@ def _run_registry(
     """The routines of this run, as its switches and the configuration say."""
     if args.ranked:
         return _ranked_registry(args, config, classifier, control, sleep, clock)
+    if args.walls_only:
+        menu = config.upgrade.menu.only_walls()
+        config = replace(config, upgrade=replace(config.upgrade, menu=menu))
     # Magic items (--items, [items] enabled): potions before an attack, treats, inside the farm.
     items = items_for_run(args, config, classifier, sleep, clock)
     hook: dict = {} if items is None else {"before_attack": items.before_attack}
