@@ -5,6 +5,8 @@ from frames import data
 from cocbot import night_vision as nv
 from cocbot.errors import VisionError
 from cocbot.geometry import Point
+from cocbot.night_layout import CHANGE_CLOSE
+from cocbot.night_tap import allowed
 from cocbot.state import Resources
 
 
@@ -120,3 +122,13 @@ def test_the_star_counter_is_gone_once_the_bonus_is_earned():
     unread = data("night/village.jpg").copy()
     unread[593:619, 50:96] = 60  # only the digits
     assert nv.star_counter(unread) is None and not nv.star_counter_gone(unread)
+
+
+def test_the_window_change_troops():
+    frame = data("night/fight/scout_b.jpg").copy()
+    assert not nv.change_window(frame)
+    frame[440:] = data("night/fight/change_troops.jpg")
+    assert nv.change_window(frame)
+    # The place that closes it lies above the window, on its frame a tap does nothing.
+    assert CHANGE_CLOSE.y < 440 and allowed("change_close", CHANGE_CLOSE)
+    assert not allowed("change_close", Point(251, 472))

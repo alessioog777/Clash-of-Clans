@@ -1,0 +1,129 @@
+"""Where the troops of the FIRST stage of a night battle go down.
+
+The lower left of the red line is the usual side (``night_ground``). The hull of that line
+is wrong where a part of the line was not seen, and a base may stand so far to the left that
+nothing is free there (battles 970 and 977 of 27.12.2026: every point lay on a building, not
+one troop went down). So every point is checked on the picture: something that stands there
+makes it no point. When most of them are gone, the side was judged wrongly as a whole and the
+lower right one is used; its points also serve once the game refuses those of the left.
+
+Pure: no input.
+"""
+
+import math
+
+import cv2
+import numpy as np
+
+from cocbot.geometry import Frame, Point, Region
+from cocbot.night_ground import (
+    FIXED,
+    MIDDLE,
+    SPREAD,
+    Outline,
+    built,
+    drop_points,
+    further_out,
+    inset,
+)
+from cocbot.night_tap import allowed
+
+# The words "Heroes Boosted" lie over the map and are no building. ("Army Boosted" lies where
+# ``built`` does not look.)
+BOOSTED = Region(338, 533, 182, 56)
+# The row of stones along both lower edges of the floor is no building either: small parts
+# whose middle is so close to the edge (battles 816, 887 and 918).
+RIM_AREA, RIM_PX = 2500, 25
+# So far from anything built. All 28 points that the game refused in 970 and 977 have 2 at
+# most.
+FREE_PX = 8
+# On the other side there is a choice.
+FAR_PX = 20
+# The troops of the right side stay together: no point further from the first one.
+TOGETHER_PX = 170
+# Fewer places on the left than this are not trusted when there are more on the right.
+FEW = 3
+# The floor of the map is as wide on both sides of the middle of the picture.
+WIDTH = 2 * MIDDLE.x
+
+
+def _rim(point: Point) -> bool:
+    return min(inset(point), inset(_mirror(point))) < RIM_PX
+
+
+def free(frame: Frame) -> np.ndarray:
+    """For every pixel: how far it is from the nearest one built on."""
+    dense = built(frame)
+    x, y, w, h = BOOSTED.x, BOOSTED.y, BOOSTED.w, BOOSTED.h
+    dense[y : y + h, x : x + w] = False
+    count, labels, stats, centres = cv2.connectedComponentsWithStats(dense.astype(np.uint8))
+    rim = [
+        i
+        for i in range(1, count)
+        if stats[i, cv2.CC_STAT_AREA] < RIM_AREA and _rim(Point(*map(round, centres[i])))
+    ]
+    dense[np.isin(labels, rim)] = False
+    return cv2.distanceTransform((~dense).astype(np.uint8), cv2.DIST_L2, 5)
+
+
+def _mirror(point: Point) -> Point:
+    return Point(WIDTH - point.x, point.y)
+
+
+def _mirrored(outline: Outline) -> Outline:
+    corners = outline.hull.reshape(-1, 2)
+    hull = cv2.convexHull(np.stack([WIDTH - corners[:, 0], corners[:, 1]], axis=1).astype(np.int32))
+    return Outline(hull, outline.margin, outline.source)
+
+
+def _distinct(outline: Outline) -> list[Point]:
+    return list(dict.fromkeys(drop_points(outline, len(SPREAD))))
+
+
+def _in_words(point: Point) -> bool:
+    inside_x = BOOSTED.x <= point.x < BOOSTED.x + BOOSTED.w
+    return inside_x and BOOSTED.y <= point.y < BOOSTED.y + BOOSTED.h
+
+
+def first_places(
+    frame: Frame, outline: Outline | None, count: int
+) -> tuple[list[Point], list[Point]]:
+    """The places for ``count`` troops, the best first, and what else is left when the game
+    refuses them. All places are on one side of the base."""
+    away = free(frame)
+
+    def clear(point: Point, px: int) -> bool:
+        return bool(away[point.y, point.x] >= px)
+
+    if outline is None:
+        return [p for p in FIXED if clear(p, FREE_PX)] or list(FIXED), []
+    wanted = _distinct(outline)
+    left = [p for p in wanted if clear(p, FREE_PX)]
+    right = [
+        p
+        for p in map(_mirror, _distinct(_mirrored(outline)))
+        # Not one of the fixed points, which are given when the side has no room at all.
+        if outline.distance(p) >= outline.margin[1] and allowed("ground", p) and clear(p, FAR_PX)
+    ]
+    # Judged by the points that would be used (the later ones reach around the base), where
+    # the picture tells anything: under the words nobody knows.
+    known = [p for p in wanted[:count] if not _in_words(p)]
+    trusted = bool(known) and 2 * sum(p in left for p in known) >= len(known)
+    near = [p for p in right if math.dist((p.x, p.y), (right[0].x, right[0].y)) <= TOGETHER_PX]
+    enough = len(left) >= min(FEW, len(near))
+    # Hardly any room on the right either: then the usual side.
+    narrow = len(near) < FEW and len(left) >= len(near)
+    if left and ((trusted and enough) or narrow or not right):
+        fixed = [p for p in FIXED if outline.distance(p) >= outline.margin[1] and clear(p, FREE_PX)]
+        return left, [*fixed, *right]
+    far = [p for p in right if p not in near]
+    return (near, [*far, *left]) if right else (wanted, [])
+
+
+def next_out(point: Point) -> Point | None:
+    """The next try after a refused point: further away from the base, on either side."""
+    if point.x < MIDDLE.x:
+        return further_out(point)
+    out = further_out(_mirror(point))
+    back = None if out is None else _mirror(out)
+    return back if back is not None and allowed("ground", back) else None

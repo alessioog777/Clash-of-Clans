@@ -1,7 +1,7 @@
 """Whole night battles against the offline game."""
 
 import pytest
-from night_battle_game import BattleGame, battle_hand, fight
+from night_battle_game import RED_LEFT, BattleGame, battle_hand, fight
 
 from cocbot.geometry import Point
 from cocbot.night_battle import NightBattle
@@ -228,3 +228,110 @@ def test_no_opponent_found():
     with pytest.raises(NightEnd, match="no village"):
         NightBattle(battle_hand(game)).fight()
     assert game.log == []
+
+
+def test_the_first_stage_takes_another_side_when_the_lower_left_has_no_room():
+    """Battles 970 and 977 of 27.12.2026: not one troop went down."""
+    for name in RED_LEFT:
+        game = BattleGame(maps=(f"{name}.jpg", "second_a.jpg"))
+        outcome, _ = play(game)
+        assert (outcome.stages, game.in_hand()) == (2, []), name
+        assert game.kinds("refused") == [] and game.kinds("changed") == []
+
+
+def test_a_refused_point_of_the_first_stage_is_not_tried_again():
+    """Neither with the next troop nor when a troop is tried again later."""
+    game = BattleGame(refuses=lambda stage, slot, _: stage == 1 and slot in (HERO, 4))
+    play(game)
+    refused = [point for _, point in game.kinds("refused")]
+    assert len(refused) >= 15 and len(set(refused[:15])) == 15
+
+
+def test_a_later_round_goes_where_the_first_troops_went():
+    """The own troops on the field must not send the rest to the other side of the base."""
+    tries: list[Point] = []
+
+    def refuses(stage, slot, point):
+        if (stage, slot) != (1, 4):
+            return False
+        tries.append(point)
+        return len(tries) <= 6
+
+    game = BattleGame(refuses=refuses)
+    play(game)
+    landed = [point for slot, point in game.kinds("ground") if slot != 4]
+    assert len(tries) == 7 and tries[6] in landed[:6]
+
+
+def test_a_chosen_card_is_not_tapped_again():
+    """Until the battle begins the second tap could open "Change Troops"."""
+    game = BattleGame(refuses=lambda stage, slot, _: (stage, slot) == (1, 3))
+    play(game)
+    begun = next(i for i, (_, kind, _) in enumerate(game.log) if kind == "ground")
+    before = [slot for _, kind, slot in game.log[:begun] if kind == "card"]
+    assert len(game.kinds("refused")) >= 2 and before.count(3) == 1
+
+
+def open_window(game: BattleGame, slot: int) -> None:
+    """The game opens the window after the first tap on this card."""
+    inner = game.tap
+
+    def tap(point: Point) -> None:
+        first = slot not in game.kinds("card")
+        inner(point)
+        if first and slot in game.kinds("card"):
+            game.changing = slot
+
+    game.tap = tap
+
+
+def test_the_window_change_troops_is_closed_and_is_no_refusal():
+    game = BattleGame()
+    open_window(game, 3)
+    outcome, hand = play(game)
+    assert outcome.stages == 2 and game.kinds("closed") == [3]
+    assert game.kinds("changed") == [] and game.kinds("refused") == []
+    assert order(game)[:6] == [3, HERO, 1, 2, 4, 5]
+    assert hand.army_unsure
+
+
+def test_a_window_that_is_open_later_is_closed_too():
+    """Battle 970: it stayed open for the whole battle."""
+    game = BattleGame()
+    game.changing = 5
+    play(game)
+    assert game.kinds("closed") == [5] and game.in_hand() == []
+
+
+def test_a_squad_with_a_count_is_placed_completely():
+    """Battle 971: a count that fell was taken for a refusal, and the last ones stayed."""
+    game = BattleGame(counts={1: 4, 4: 4}, speed_from=0.0)
+    outcome, hand = play(game)
+    assert outcome.stages == 2 and game.kinds("refused") == []
+    first = order(game)[:12]
+    assert first == [3, HERO, 1, 1, 1, 1, 2, 4, 4, 4, 4, 5]
+    down = game.kinds("ground")[:12]
+    assert len({point for slot, point in down if slot == 1}) == 1
+    # They are not what the army should be.
+    assert hand.army_unsure
+
+
+def test_a_squad_with_a_count_goes_elsewhere_when_its_point_is_refused():
+    game = BattleGame(counts={4: 4})
+    spots: list[Point] = []
+
+    def refuses(stage, slot, point):
+        if (stage, slot) != (1, 4):
+            return False
+        spots.append(point)
+        return point == spots[0]
+
+    game.refuses = refuses
+    play(game)
+    assert len(game.kinds("refused")) == 1 and order(game).count(4) >= 4
+
+
+def test_the_wanted_army_is_not_checked_again():
+    game = BattleGame()
+    _, hand = play(game)
+    assert not hand.army_unsure

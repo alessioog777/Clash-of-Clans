@@ -64,7 +64,7 @@ def go(monkeypatch):
         for _ in range(config.pop("before", 0)):
             game.memory.battle()
         cfg = NightConfig(enabled=True, dry_run=False, **config)
-        hand = make_hand(game, cfg, memory=game.memory)
+        hand = game.hand = make_hand(game, cfg, memory=game.memory)
         checks = []
 
         def ensure(_self):
@@ -140,3 +140,18 @@ def test_a_battle_that_broke_off_was_fought(go, monkeypatch):
     with pytest.raises(NightEnd):
         go(game, 2)
     assert hands[0].result.battles == 1
+
+
+def test_the_army_is_checked_again_after_a_battle_with_other_troops(go):
+    """27.12.2026: the bot had changed its army in the first battle of a trip."""
+    game = Lobby()
+    inner = game.fight
+
+    def fight():
+        if game.fought == 0:
+            game.hand.army_unsure = True
+        return inner()
+
+    game.fight = fight
+    summary, _, checks = go(game, 3)
+    assert summary.fought == 3 and len(checks) == 2

@@ -7,14 +7,17 @@ the lower place. The hero has a life bar above the card instead, only on the fie
 """
 
 from collections.abc import Mapping
+from dataclasses import replace
 from enum import StrEnum
 
 import cv2
 import numpy as np
 
+from cocbot import scaled
+from cocbot.counters import _candidates, _digits_of
 from cocbot.geometry import Frame, Point, Region
 from cocbot.night_layout import CARD_LEFTS, CARD_POINTS
-from cocbot.night_vision import require, template
+from cocbot.night_vision import digits, require, template
 
 HERO = 0
 SLOTS = (1, 2, 3, 4, 5, 6, 7, 8)
@@ -24,6 +27,13 @@ GREY_SPREAD = 14.0
 VEIL_MIN = 45.0
 # 0.94 on the giant, 0.41 at most on the witch.
 GIANT_SCORE = 0.8
+# The frame of the chosen card is white: 215 and more on its left side, 133 at most on a card
+# in the hand that is not chosen (battles 954 to 979 of 27.12.2026).
+CHOSEN_MIN = 180.0
+# "4x" at the upper right of a squad of several troops. Its digits are a little larger than
+# those of the counters; the score of a right one is 0.7 and more.
+COUNT_SCALE = 0.9
+COUNT_SCORE, COUNT_MARGIN = 0.6, 0.03
 
 
 class CardState(StrEnum):
@@ -103,6 +113,41 @@ def front_slots(frame: Frame) -> set[int]:
         if cv2.matchTemplate(portrait, giant, cv2.TM_CCOEFF_NORMED).max() >= GIANT_SCORE:
             slots.add(slot)
     return slots
+
+
+def chosen(frame: Frame, slot: int) -> bool:
+    """The card is chosen already: the next tap on the ground places its troop."""
+    side = Region(111, 650, 7, 65) if slot == HERO else Region(_left(slot) - 7, 655, 6, 60)
+    white = side.crop(require(frame)).min(axis=2)
+    return float(np.percentile(white, 15, axis=0).max()) >= CHOSEN_MIN
+
+
+def counted(frame: Frame, slot: int) -> bool:
+    """A squad in the hand whose troops go down one by one: its upper part is blue, that of a
+    squad which goes down as a whole is purple."""
+    if slot == HERO:
+        return False
+    blue, _, red = (float(v) for v in _mean(require(frame), Region(_left(slot) + 26, 640, 12, 10)))
+    return blue >= 200 and red <= 120
+
+
+def card_count(frame: Frame, slot: int) -> int | None:
+    """How many troops of a counted squad are still in the hand; None: not read, or the squad
+    has no count."""
+    if not counted(frame, slot):
+        return None
+    return _count(np.ascontiguousarray(Region(_left(slot) + 32, 631, 41, 28).crop(frame)))
+
+
+@scaled.agreed
+def _count(crop: Frame) -> int | None:
+    strip = cv2.resize(crop, None, fx=COUNT_SCALE, fy=COUNT_SCALE, interpolation=cv2.INTER_AREA)
+    glyphs = [glyph for glyph in _candidates(strip) if not glyph.edge]
+    # The digit and the "x". The background is blue: the shadow below them says nothing.
+    if len(glyphs) != 2:
+        return None
+    text = _digits_of([replace(glyphs[0], shadow=glyphs[0].w)], digits(), COUNT_SCORE, COUNT_MARGIN)
+    return None if text is None else int(text)
 
 
 def in_hand(cards: Cards) -> list[int]:
