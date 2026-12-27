@@ -16,6 +16,7 @@ import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
 
 from cocbot import scaled
+from cocbot.answers import Answers, Same
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Region, Size
 
@@ -61,6 +62,10 @@ _SCALED_SHADOW_MAX = 75
 _SHADOW_MIN_COLUMNS = 3
 
 
+# What the glyphs of scaled pictures were like (1.4 KB each).
+_seen: Answers[np.ndarray] = Answers(3000)
+
+
 @dataclass(frozen=True)
 class CounterSpec:
     """Where one counter is: its digit strip and a probe on its resource icon."""
@@ -85,8 +90,9 @@ class _Glyph:
     edge: bool = False
 
 
-# Far more than the rounding error of a rough similarity (about 1e-6).
-_ROUGH = 1e-3
+# So many of the shifts nearest to a digit are looked at, all when more are as near as this
+# (far more than the rounding error of a distance).
+_NEAREST, _ROUGH = 4, 0.05
 
 
 def _prepare(patch: np.ndarray) -> np.ndarray:
@@ -101,24 +107,24 @@ def _similarities(patch: np.ndarray, templates: np.ndarray) -> np.ndarray:
     """
     # Every cyclic shift by -_MAX_SHIFT.._MAX_SHIFT pixels in both axes, as one array: the
     # same frames as np.roll(np.roll(patch, dy, 0), dx, 1), built without a Python loop.
-    wrapped = np.pad(patch, _MAX_SHIFT, mode="wrap")
+    sides = (_MAX_SHIFT,) * 4
+    wrapped = cv2.copyMakeBorder(patch, *sides, cv2.BORDER_WRAP)
     windows = sliding_window_view(wrapped, patch.shape)[::-1, ::-1]
     a = windows.reshape(windows.shape[0] * windows.shape[1], -1)
-    least = np.empty_like(a)
-    size = patch.sum(dtype=np.float64)
-    best = []
-    for template in templates.reshape(len(templates), -1):
-        np.minimum(a, template, out=least)
-        # First roughly (sums of 4 bytes, and the union as the rest of both), then exactly for
-        # the shifts that may be the best: less than half the time, the same result.
-        rough = least.sum(axis=1)
-        rough = rough / np.maximum(size + template.sum(dtype=np.float64) - rough, 1e-9)
-        near = rough >= rough.max() - _ROUGH
-        overlap = least[near].sum(axis=1, dtype=np.float64)
-        union = np.maximum(a[near], template).sum(axis=1, dtype=np.float64)
-        ratio = np.divide(overlap, union, out=np.zeros_like(overlap), where=union > 0)
-        best.append(ratio.max())
-    return np.array(best)
+    templates = templates.reshape(len(templates), -1)
+    # All shifts have the same sum, so the best one is the nearest: with d the sum of all
+    # differences the ratio is (sums - d) / (sums + d). Only the nearest are compared exactly.
+    apart, nearest = cv2.batchDistance(templates, a, cv2.CV_32F, normType=cv2.NORM_L1, K=_NEAREST)
+    best = _ratios(a[nearest], templates[:, None]).max(axis=1)
+    for number in np.flatnonzero(apart[:, -1] <= apart[:, 0] + _ROUGH):
+        best[number] = _ratios(a, templates[number]).max()
+    return best
+
+
+def _ratios(shifted: np.ndarray, template: np.ndarray) -> np.ndarray:
+    overlap = np.minimum(shifted, template).sum(axis=-1, dtype=np.float64)
+    union = np.maximum(shifted, template).sum(axis=-1, dtype=np.float64)
+    return np.divide(overlap, union, out=np.zeros_like(overlap), where=union > 0)
 
 
 def load_glyph_template(path: Path, what: str = "digit template") -> np.ndarray:
@@ -150,16 +156,20 @@ def _require_digits(digits: Mapping[str, np.ndarray]) -> None:
         raise VisionError("digit templates must be exactly the ten digits 0..9")
 
 
+def _padded(plane: np.ndarray, value: int) -> np.ndarray:
+    return cv2.copyMakeBorder(plane, *(_PAD,) * 4, cv2.BORDER_CONSTANT, value=value)
+
+
 def _glyphs(strip: Frame, connectivity: int = 8) -> list[_Glyph]:
     """Connected near-white components of ``strip``, left to right (``connectivity`` 4:
     two components that touch at the corner of a pixel only stay two)."""
-    lowest = np.pad(strip.min(axis=2), _PAD)
+    lowest = _padded(strip.min(axis=2), 0)
     count, labels, stats, _ = cv2.connectedComponentsWithStats(
         (lowest >= _WHITE).astype(np.uint8), connectivity=connectivity
     )
     soft_all = np.clip((lowest.astype(np.float32) - _SOFT_LOW) / (255 - _SOFT_LOW), 0, 1)
     # Outside the strip nothing counts as shadow.
-    highest = np.pad(strip.max(axis=2), _PAD, constant_values=255)
+    highest = _padded(strip.max(axis=2), 255)
     below = np.arange(1, _SHADOW_DEPTH + 1)[:, None]
     glyphs: list[_Glyph] = []
     for label in range(1, count):
@@ -181,11 +191,26 @@ def _glyphs(strip: Frame, connectivity: int = 8) -> list[_Glyph]:
     return sorted(glyphs, key=lambda glyph: glyph.x)
 
 
+def _compared(
+    patch: np.ndarray, digits: Mapping[str, np.ndarray], *others: np.ndarray
+) -> np.ndarray:
+    """The similarities of ``patch`` with ``others`` and then each digit. Those of a scaled
+    picture are kept: a number is read from many copies, and in the next frame again."""
+
+    def compare() -> np.ndarray:
+        templates = [*others, *(digits[name] for name in sorted(digits))]
+        return _similarities(_prepare(patch), np.stack(templates))
+
+    if not scaled.active():
+        return compare()
+    return _seen.of((patch.tobytes(), Same(digits), *map(Same, others)), compare)
+
+
 def _classify(
     glyph: _Glyph, digits: Mapping[str, np.ndarray], min_score: float, min_margin: float
 ) -> str | None:
     names = sorted(digits)
-    similarities = _similarities(_prepare(glyph.patch), np.stack([digits[name] for name in names]))
+    similarities = _compared(glyph.patch, digits)
     scores = sorted(zip(similarities.tolist(), names, strict=True), reverse=True)
     (best, digit), (second, _) = scores[0], scores[1]
     if best < min_score or best - second < min_margin:
@@ -335,10 +360,7 @@ def read_count(
     sign, number = glyphs[0], glyphs[1:]
     if not _digit_sized(sign) or sign.shadow < _SHADOW_MIN_COLUMNS:
         return None
-    names = sorted(digits)
-    scores = _similarities(
-        _prepare(sign.patch), np.stack([multiplier, *(digits[name] for name in names)])
-    )
+    scores = _compared(sign.patch, digits, multiplier)
     if scores[0] < min_score or scores[0] - scores[1:].max() < min_margin:
         return None
     text = _digits_of(number, digits, min_score, min_margin)

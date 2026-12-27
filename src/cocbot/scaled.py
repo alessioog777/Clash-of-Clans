@@ -22,9 +22,11 @@ from contextlib import contextmanager
 import cv2
 import numpy as np
 
+from cocbot import likeness_far
 from cocbot.errors import ShapeNotReadyError
 from cocbot.geometry import Region, Size
 from cocbot.likeness import MARGIN, rough_scores
+from cocbot.likeness_far import usual_search as _best
 
 # The factors a text is tried at, first at half the size.
 _FACTORS = tuple(round(0.94 + 0.02 * n, 2) for n in range(8))
@@ -179,7 +181,9 @@ def _asked[**P, T](
         if not _active or not isinstance(args[0], np.ndarray):
             return read(*args, **kwargs)
         seen: Counter[T] = Counter()
-        for how in copies:
+        for left, how in zip(range(len(copies), 0, -1), copies, strict=True):
+            if seen.total() + left < _AGREE:
+                return None
             copy = args[0] if how == copies[0] else _moved(args[0], *how)
             value = read(copy, *args[1:], **kwargs)  # type: ignore[arg-type]
             if value is not None:
@@ -262,16 +266,6 @@ def _drawn(image: np.ndarray, factor: float, dx: float, dy: float) -> np.ndarray
     )
 
 
-def _best(area: np.ndarray, image: np.ndarray) -> tuple[float, int, int]:
-    """The best score of ``image`` in ``area`` and where; -1 where it does not fit in."""
-    if image.shape[0] > area.shape[0] or image.shape[1] > area.shape[1]:
-        return -1.0, 0, 0
-    result = cv2.matchTemplate(area, image, cv2.TM_CCOEFF_NORMED)
-    result = np.nan_to_num(result, copy=False, nan=0.0, posinf=0.0, neginf=0.0)
-    _, score, _, (x, y) = cv2.minMaxLoc(result)
-    return float(score), int(x), int(y)
-
-
 def room(region: Region, image: np.ndarray, size: Size) -> Region:
     """``region``, large enough for the text ``image`` in every size it may have."""
     if not _active or not is_text(image):
@@ -285,35 +279,94 @@ def room(region: Region, image: np.ndarray, size: Size) -> Region:
     return Region(x, y, right - x, bottom - y)
 
 
+class Look:
+    """How well templates may fit into one area at most (``match``): never less than they do,
+    infinite where only the search itself can tell."""
+
+    def __init__(self, area: np.ndarray) -> None:
+        self._area = area
+        self._full = likeness_far.Look(area)
+        self._half: likeness_far.Look | None = None
+
+    def most(self, image: np.ndarray) -> float:
+        most, places = self._full.peak(image)
+        if not _active or not math.isfinite(most):
+            return most
+        if not is_text(image):
+            if most < _ALMOST:
+                return most
+            if places is None:
+                return math.inf
+            shifted = rough_scores(_around(self._area, image, places), _parts_of(image))
+            return max(most, float(shifted.max()) + MARGIN)
+        known = _known.get(id(image))
+        if (
+            known is not None
+            and known[0] is image
+            and self._full.most(_stretch(image, *known[1])) >= _SAME
+        ):
+            return math.inf
+        if self._half is None:
+            self._half = likeness_far.Look(_halved(self._area))
+        for factor in _FACTORS:
+            if self._half.most(_half_drawn(image, factor)) >= _HOPELESS:
+                return math.inf
+        return most
+
+
+# The score of a template and where it is.
+_Hit = tuple[float, int, int]
+
+
+def _half_drawn(image: np.ndarray, factor: float) -> np.ndarray:
+    return _kept(image, (factor,), lambda: _halved(_drawn(image, factor, 0, 0)))
+
+
+def _best_factor(area: np.ndarray, image: np.ndarray) -> tuple[_Hit, float] | None:
+    """The best of ``_FACTORS`` for the text ``image`` at half the size, and where it is; None
+    when the text is not there. Only what may be the best is searched for exactly."""
+    half = _halved(area)
+    look = likeness_far.Look(half)
+    limits = [(look.most(_half_drawn(image, factor)), factor) for factor in _FACTORS]
+    top: tuple[_Hit, float] | None = None
+    for limit, factor in sorted(limits, reverse=True):
+        if limit < (_HOPELESS if top is None else top[0][0]):
+            break
+        now = (_best(half, _half_drawn(image, factor)), factor)
+        top = now if top is None else max(top, now)
+    return None if top is None or top[0][0] < _HOPELESS else top
+
+
 def fitted(area: np.ndarray, image: np.ndarray, *, text: bool | None = None) -> np.ndarray:
     """The template ``image`` as large as its text is drawn in ``area``.
 
     ``image`` itself while the pictures are not scaled, when it shows no text (``text``
     says so where the shape does not) and when no other size of it fits better."""
-    if not _active:
-        return image
+    return _fit(area, image, text)[0] if _active else image
+
+
+def _fit(
+    area: np.ndarray, image: np.ndarray, text: bool | None = None
+) -> tuple[np.ndarray, _Hit | None]:
+    """``fitted`` in a scaled picture, and its best place in ``area`` where that is known."""
     area = np.ascontiguousarray(area)
-    best, x, y = _best(area, image)
+    best, x, y = hit = _best(area, image)
     if best >= _GOOD:
-        return image
+        return image, hit
     if not (is_text(image) if text is None else text):
-        return image if best < _ALMOST else _shifted(area, image, best, x, y)
+        found = image if best < _ALMOST else _shifted(area, image, best, x, y)
+        return found, hit if found is image else None
     known = _known.get(id(image))
     if known is not None and known[0] is image:
         # The size this text had the last time, for as long as the game runs.
         drawn = _stretch(image, *known[1])
-        if _best(area, drawn)[0] >= max(_SAME, best):
-            return drawn
-    half = _halved(area)
-    (top, x, y), factor = max(
-        (
-            _best(half, _kept(image, (factor,), lambda f=factor: _halved(_drawn(image, f, 0, 0)))),
-            factor,
-        )
-        for factor in _FACTORS
-    )
-    if top < _HOPELESS:
-        return image
+        again = _best(area, drawn)
+        if again[0] >= max(_SAME, best):
+            return drawn, again
+    first = _best_factor(area, image)
+    if first is None:
+        return image, hit
+    (_, x, y), factor = first
     height, width = image.shape[:2]
     left, upper = max(2 * x - _NEAR, 0), max(2 * y - _NEAR, 0)
     area = area[
@@ -322,7 +375,7 @@ def fitted(area: np.ndarray, image: np.ndarray, *, text: bool | None = None) -> 
     at = (factor, 0.0, 0.0)
     drawn = _stretch(image, *at)
     found, score = drawn, _best(area, drawn)[0]
-    seen = {at}
+    seen, look = {at}, likeness_far.Look(area)
     for steps in _STEPS:
         start = at
         for step in steps:
@@ -331,22 +384,24 @@ def fitted(area: np.ndarray, image: np.ndarray, *, text: bool | None = None) -> 
                 continue
             seen.add(how)
             drawn = _stretch(image, *how)
+            if look.most(drawn) <= score:
+                continue
             now = _best(area, drawn)[0]
             if now > score:
                 score, found, at = now, drawn, how
     if score <= best:
-        return image
+        return image, hit
     if score >= _SAME:
         _known[id(image)] = (image, at)
-    return found
+    return found, None
 
 
 def match(area: np.ndarray, image: np.ndarray) -> tuple[float, int, int, np.ndarray | None]:
     """(score, x, y, what matched) of the best place of the template ``image`` in ``area``.
     ``x`` and ``y`` are where a template of the usual size starts around the same middle; the
     last value is None when it is ``image`` itself that matched."""
-    found = fitted(area, image)
-    score, x, y = _best(area, found)
+    found, hit = _fit(area, image) if _active else (image, None)
+    score, x, y = _best(area, found) if hit is None else hit
     if found is image:
         return score, x, y, None
     dx, dy = offset(found, image)
@@ -363,13 +418,24 @@ def right(found: np.ndarray | None, image: np.ndarray) -> int:
     return image.shape[1] + (0 if found is None else offset(found, image)[0])
 
 
+def _around(area: np.ndarray, image: np.ndarray, at: Region) -> np.ndarray:
+    """What ``image`` covers when it starts in ``at``, and two pixels more on each side."""
+    height, width = image.shape[:2]
+    return area[
+        max(at.y - 2, 0) : at.y + at.h + height + 1, max(at.x - 2, 0) : at.x + at.w + width + 1
+    ]
+
+
+def _parts_of(image: np.ndarray) -> list[np.ndarray]:
+    return [_stretch(image, 1.0, dx, dy) for dx, dy in _PARTS]
+
+
 def _shifted(area: np.ndarray, image: np.ndarray, best: float, x: int, y: int) -> np.ndarray:
     """``image``, an icon found at ``x``, ``y``, or it a part of a pixel further if that fits
     better: icons are as large as ever, but none of their edges is where it was."""
-    height, width = image.shape[:2]
-    near = area[max(y - 2, 0) : y + height + 2, max(x - 2, 0) : x + width + 2]
+    near = _around(area, image, Region(x, y, 1, 1))
     found = image
-    copies = [_stretch(image, 1.0, dx, dy) for dx, dy in _PARTS]
+    copies = _parts_of(image)
     rough = rough_scores(near, copies)
     # Only what may be the best is compared exactly.
     least = max(best, float(rough.max(initial=-1.0, where=np.isfinite(rough)))) - MARGIN
