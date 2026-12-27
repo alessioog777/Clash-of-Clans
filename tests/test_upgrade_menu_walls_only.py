@@ -14,7 +14,8 @@ import menu_long_game as long
 import pytest
 from test_upgrade_menu_flow import flow, menu_config
 
-from cocbot import upgrade_menu_flow, upgrade_menu_tap, upgrade_menu_wall_flow
+from cocbot import account_run, upgrade_menu_flow, upgrade_menu_tap, upgrade_menu_wall_flow
+from cocbot.account import Account
 from cocbot.geometry import Frame, Point
 from cocbot.upgrade_menu_kinds import RETURN_STILLS
 from cocbot.upgrade_menu_points import MENU_X_POINT
@@ -240,3 +241,21 @@ def test_the_reserve_of_a_storage_is_kept(window_config):
     game = Th19Game(pages=TH19[3:])
     result = th19_call(window_config, game, reserve_gold=10_000_000).run()
     assert (result.walls, game.gold) == (1, 19_000_000)
+
+
+# -- the look at the account ---------------------------------------------------------------
+
+
+def test_the_town_hall_is_read_with_walls_only_in_the_configuration(window_config, monkeypatch):
+    config = menu_config(window_config)
+    config = replace(config, upgrade=replace(config.upgrade, menu=only(config)))
+    game = long.LongGame()
+
+    def make(config, classifier, device, files, chooser, menu, *, decide_only, **_):
+        config = replace(config, upgrade=replace(config.upgrade, menu=menu))
+        return flow(config, game, chooser=chooser, decide_only=decide_only)
+
+    monkeypatch.setattr(account_run, "make_menu_upgrade", make)
+    look = account_run.make_look(config, frames.shipped_classifier(), lambda s: None, lambda: 0.0)
+    account = look(game, Account(gold=14_000_000, elixir=14_000_000))
+    assert (account.town_hall, game.paid, game.state) == (12, [], "home")
