@@ -3,6 +3,7 @@
 import pytest
 from night_battle_game import RED_LEFT, BattleGame, battle_hand, fight
 
+from cocbot import night_battle
 from cocbot.geometry import Point
 from cocbot.night_battle import NightBattle
 from cocbot.night_cards import HERO
@@ -335,3 +336,22 @@ def test_the_wanted_army_is_not_checked_again():
     game = BattleGame()
     _, hand = play(game)
     assert not hand.army_unsure
+
+
+def test_the_second_stage_stays_on_one_side_when_it_has_few_places(monkeypatch):
+    """Battle 1004 of 27.12.2026: five places at the left for seven troops."""
+    left, right = [Point(420, 500), Point(456, 517)], [Point(800, 480), Point(840, 460)]
+    monkeypatch.setattr(night_battle, "second_places", lambda _: (left, right))
+    game = BattleGame()
+    play(game)
+    used = {point for _, point in game.kinds("ground")[6:]}
+    assert used == set(left)
+
+
+def test_the_second_stage_goes_to_the_other_side_when_one_is_refused(monkeypatch):
+    left, right = [Point(420, 500), Point(456, 517)], [Point(800, 480), Point(840, 460)]
+    monkeypatch.setattr(night_battle, "second_places", lambda _: (left, right))
+    game = BattleGame(refuses=lambda stage, _, point: stage == 2 and point.x < 600)
+    outcome, _ = play(game)
+    assert outcome.stages == 2 and game.in_hand() == []
+    assert {point for _, point in game.kinds("refused")} == set(left)
