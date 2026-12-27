@@ -138,6 +138,9 @@ class WallRounds(WallRows):
             if rounds:
                 self.tapper.next_round()
             rounds += 1
+            if self._cfg.walls_only and self._walls_bought:
+                if why := self._only_done(first, pay, village):
+                    break
             try:
                 found_page = self._page()
                 if self._walls_bought:
@@ -211,6 +214,9 @@ class WallRounds(WallRows):
         if not self._walls_bought:
             return UpgradeStatus.NOTHING_ELIGIBLE, why
         return status, ""
+
+    def _only_done(self, first: MenuRow, pay: str, village: Village) -> str:
+        raise NotImplementedError  # ``upgrade_menu_walls_only``
 
     def _later_round_failed(self, status: UpgradeStatus, why: str) -> bool:
         """Whether a round that ends ``status`` ends the call ``done`` instead: an abort

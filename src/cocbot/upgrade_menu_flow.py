@@ -28,7 +28,8 @@ M10 close: the dialog's X, the menu's X, the zoom-out and the grass (``MenuHome`
 A FREE "New" row is placed instead of M8/M9 (``upgrade_menu_place``). Paid "New" rows and
 the town hall are not bought here: a decision for one ends the call and stops the menu
 path for the run. Walls only while ``walls`` (the scheduler's wall budget) is above 0 and
-the menu's walls are on; a building or hero only while ``buildings`` (the limits).
+the menu's walls are on; a building or hero only while ``buildings`` (the limits). With
+``walls_only`` M4 to M6 are ``upgrade_menu_walls_only``: only a wall row is looked for.
 """
 
 import logging
@@ -49,7 +50,8 @@ from cocbot.upgrade_menu_snapshot import MenuSnapshot, snapshot
 from cocbot.upgrade_menu_tap import MenuTapper, entry_problem
 from cocbot.upgrade_menu_verify import LOOK_S, BuilderReader, Capture, HudReader
 from cocbot.upgrade_menu_vision import MenuPage, MenuRow, is_builder_menu, read_page
-from cocbot.upgrade_menu_walls_run import PAGE_UNREAD, Village, WallRounds
+from cocbot.upgrade_menu_walls_only import WallsOnly
+from cocbot.upgrade_menu_walls_run import PAGE_UNREAD, Village
 from cocbot.upgrade_menu_walls_run import MenuEnd as _End
 from cocbot.upgrade_priority import MenuDecision, UpgradeChooser, is_free_row, too_expensive
 from cocbot.upgrade_result import MenuResult, UpgradeStatus
@@ -81,7 +83,7 @@ PAGE_LOOKS = 5
 BOUGHT = ("building", "hero", "wall")
 
 
-class MenuUpgrade(DialogStep, WallRounds, FreePlacement, MenuFinish):
+class MenuUpgrade(DialogStep, WallsOnly, FreePlacement, MenuFinish):
     def __init__(
         self,
         cfg: MenuConfig,
@@ -219,6 +221,8 @@ class MenuUpgrade(DialogStep, WallRounds, FreePlacement, MenuFinish):
         if tab != before.builders:
             why = f"the builders tab reads {tab}, the village {before.builders}"
             return UpgradeStatus.SKIPPED, why
+        if self._cfg.walls_only:
+            return self._walls_only(before)
         listing = self._read_list()
         decision = self._decide(listing, before)
         if decision.index is None:
@@ -276,7 +280,7 @@ class MenuUpgrade(DialogStep, WallRounds, FreePlacement, MenuFinish):
         (builders, values), (builders_b, values_b) = reads
         if builders is None or builders != builders_b:
             raise _End(UpgradeStatus.SKIPPED, "the builder counter was not read twice alike")
-        if builders[0] < 1 and not self._wall_budget:
+        if builders[0] < 1 and (self._cfg.walls_only or not self._wall_budget):
             raise _End(UpgradeStatus.SKIPPED, "no free builder")
         alike = {name: v if v == values_b.get(name) else None for name, v in values.items()}
         return Village(builders, alike)
