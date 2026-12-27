@@ -18,11 +18,15 @@ from functools import cache
 
 import numpy as np
 
+from cocbot import scaled
 from cocbot.geometry import Frame, Region, Size
 from cocbot.vision import TEMPLATES_DIR, Template, difference, load_template, match_in_region
 
 FRAME = Size(1200, 750)
 MIN_SCORE, MAX_DIFF = 0.9, 18.0
+# On a 16:9 screen the long title lies between two rows of pixels and is softer (live 27.12.2026:
+# 0.88 and 20). The word "Send" has to be there as usual.
+WIDE_TITLE = 0.8, 24.0
 # The bubble of the button, the title of the window and the word on its green button.
 BUBBLE = Region(1063, 529, 48, 40)
 # While the text field has the focus the window stands up to 20 px higher.
@@ -67,13 +71,15 @@ def _template(name: str) -> Template:
     return load_template(TEMPLATES_DIR / "castle" / f"{name}.png")
 
 
-def _find(frame: Frame, name: str, region: Region) -> int | None:
+def _find(
+    frame: Frame, name: str, region: Region, limits: tuple[float, float] = (MIN_SCORE, MAX_DIFF)
+) -> int | None:
     """The top of the template in ``region``, None when it is not there."""
     if frame.shape != (FRAME.height, FRAME.width, 3):
         return None
     template = _template(name)
     match = match_in_region(frame, template, region)
-    if match.score < MIN_SCORE or difference(frame, template, match) > MAX_DIFF:
+    if match.score < limits[0] or difference(frame, template, match) > limits[1]:
         return None
     return match.location.y
 
@@ -119,7 +125,8 @@ def castle_fill(frame: Frame) -> Fill:
 
 def window_top(frame: Frame) -> int | None:
     """The upper edge of the title of the open window."""
-    top = _find(frame, "request_title", TITLE)
+    limits = WIDE_TITLE if scaled.wide() else (MIN_SCORE, MAX_DIFF)
+    top = _find(frame, "request_title", TITLE, limits)
     return top if top is not None and _find(frame, "request_send", SEND) is not None else None
 
 
