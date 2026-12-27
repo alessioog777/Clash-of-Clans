@@ -92,7 +92,8 @@ def find_grown(frame: Frame, layout: TroopBarLayout) -> list[tuple[Region, SlotK
         for grey, (least, step) in ((False, _LIGHT), (True, _DIM)):
             rim = (even == grey) & (light >= least) & (rows[1] - rows[3] >= step)
             for start, end in _runs(rim & (rows[3] <= _OUTLINE)):
-                if grey and layout.rim_length[1] < end - start <= layout.rim_length[1] + _KEY:
+                longer = end - start - layout.rim_length[1]
+                if grey and scaled.wide() and 0 < longer <= _KEY:
                     end = start + _GREY_RUN
                 if not layout.rim_length[0] <= end - start <= layout.rim_length[1]:
                     continue
