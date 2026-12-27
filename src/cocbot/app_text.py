@@ -8,6 +8,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 
 from cocbot.app_events import LOCKED, MINIMIZED, SCREEN_BUSY
+from cocbot.panel_ends import NO_MODE_WIDE, no_mode_but_wide
 from cocbot.panel_ranked import CRASHED, ENDED, is_past, last_at
 from cocbot.panel_run import (
     NO_MODE,
@@ -71,13 +72,20 @@ _NO_MODE = Problem(
     "The game needs a screen that can show a 16:10 size, for example 1920x1200 or 1680x1050, in "
     "landscape. This one cannot. Please connect another screen and make it the main one.",
 )
+_NO_MODE_WIDE = Problem(
+    WARN,
+    "This screen has no 16:10 size",
+    "Ranked attacks and the bases of Clan War need one. Village care, normal attacks and Builder "
+    "Base attacks work on this screen as it is. Just start one of them.",
+)
 _NOT_READY = Problem(
     WARN,
     "This is not ready for the 16:9 shape yet",
-    "Ranked attacks and the bases of Clan War need the game in the 16:10 shape so far. The bot has "
-    "done nothing. Village care, normal attacks and Builder Base attacks work as it is. Click Fix "
-    "it to bring the game into the 16:10 shape: it restarts and your screen may flicker for about "
-    "20 seconds, also when the bot has to restart the game later. Then start this again.",
+    "Ranked attacks and the bases of Clan War need the game in the 16:10 shape so far, so "
+    "the bot did not go on. Village care, normal attacks and Builder Base attacks work as it is. "
+    "Click Fix it to bring the game into the 16:10 shape: it restarts and your "
+    "screen may flicker for about 20 seconds, also when the bot has to restart the game later. "
+    "Then start this again.",
     fix="Fix it",
 )
 # A start that failed is not one that the button can repeat.
@@ -269,6 +277,7 @@ _BY_END = (
     ("beendet, weil das Spielfenster minimiert", _ENDED_UNSEEN),
     ("Clankrieg: kein Heimweg", _STUCK),
     (WRONG_SHAPE, _SHAPE),
+    (NO_MODE_WIDE, _NO_MODE_WIDE),
     (NO_MODE, _NO_MODE),
     (NOT_FIXED, _NOT_FIXED),
     (NOT_READY, _NOT_READY),
@@ -290,6 +299,8 @@ def _of_ended(ended: str) -> Problem | None:
         name = ended.removeprefix(_ERROR_END).partition(":")[0]
         return _BY_CLASS.get(name, _FAILED)
     if ended.startswith(_START_END):
+        if no_mode_but_wide(ended):
+            return _NO_MODE_WIDE
         lower = ended.lower()
         return next((problem for words, problem in _BY_WORDS if words in lower), _NO_START)
     return None

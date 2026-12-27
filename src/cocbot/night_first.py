@@ -15,6 +15,7 @@ import math
 import cv2
 import numpy as np
 
+from cocbot import scaled
 from cocbot.geometry import Frame, Point, Region
 from cocbot.night_ground import (
     FIXED,
@@ -29,7 +30,7 @@ from cocbot.night_ground import (
 from cocbot.night_tap import allowed
 
 # The words "Heroes Boosted" lie over the map and are no building. ("Army Boosted" lies where
-# ``built`` does not look.)
+# ``built`` does not look.) A 16:9 frame is black there, and the map beside it is seen.
 BOOSTED = Region(338, 533, 182, 56)
 # The row of stones along both lower edges of the floor is no building either: small parts
 # whose middle is so close to the edge (battles 816, 887 and 918).
@@ -54,8 +55,8 @@ def _rim(point: Point) -> bool:
 def free(frame: Frame) -> np.ndarray:
     """For every pixel: how far it is from the nearest one built on."""
     dense = built(frame)
-    x, y, w, h = BOOSTED.x, BOOSTED.y, BOOSTED.w, BOOSTED.h
-    dense[y : y + h, x : x + w] = False
+    if not scaled.wide():
+        BOOSTED.crop(dense)[:] = False
     count, labels, stats, centres = cv2.connectedComponentsWithStats(dense.astype(np.uint8))
     rim = [
         i
@@ -81,6 +82,8 @@ def _distinct(outline: Outline) -> list[Point]:
 
 
 def _in_words(point: Point) -> bool:
+    if scaled.wide():
+        return False
     inside_x = BOOSTED.x <= point.x < BOOSTED.x + BOOSTED.w
     return inside_x and BOOSTED.y <= point.y < BOOSTED.y + BOOSTED.h
 
@@ -95,8 +98,10 @@ def first_places(
     def clear(point: Point, px: int) -> bool:
         return bool(away[point.y, point.x] >= px)
 
+    # At 16:9 two of them lie under the pills, where nothing is sent.
+    may = [p for p in FIXED if allowed("ground", p)]
     if outline is None:
-        return [p for p in FIXED if clear(p, FREE_PX)] or list(FIXED), []
+        return [p for p in may if clear(p, FREE_PX)] or may, []
     wanted = _distinct(outline)
     left = [p for p in wanted if clear(p, FREE_PX)]
     right = [
@@ -114,7 +119,7 @@ def first_places(
     # Hardly any room on the right either: then the usual side.
     narrow = len(near) < FEW and len(left) >= len(near)
     if left and ((trusted and enough) or narrow or not right):
-        fixed = [p for p in FIXED if outline.distance(p) >= outline.margin[1] and clear(p, FREE_PX)]
+        fixed = [p for p in may if outline.distance(p) >= outline.margin[1] and clear(p, FREE_PX)]
         return left, [*fixed, *right]
     far = [p for p in right if p not in near]
     return (near, [*far, *left]) if right else (wanted, [])

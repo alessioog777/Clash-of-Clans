@@ -238,8 +238,16 @@ class GameWindow:
             )
         if reached and surface == self.size:
             return Fit(self.size, self.size, surface)
-        for client in clients_to_try(self.size, wide=is_wide(surface)):
+        wide = is_wide(surface)
+        # What Windows gave instead of a size that is too large for the screen. The same twice:
+        # it gives no more, and at 16:9 nothing larger is tried (up to 23 s on a small screen).
+        given = most = None
+        for client in clients_to_try(self.size, wide=wide):
+            if most and (client.width > most.width or client.height > most.height):
+                continue
             if not self._resize(hwnd, client):
+                last, given = given, self._api.client_size(hwnd)
+                most = given if wide and given == last else most
                 continue  # larger than the screen allows
             reached = True
             surface = self._surface(hwnd)

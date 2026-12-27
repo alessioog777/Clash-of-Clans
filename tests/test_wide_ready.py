@@ -111,7 +111,9 @@ def test_the_apprentice_is_left_alone_and_that_is_said_once(wide_screen, caplog)
 def test_the_window_says_that_the_mode_is_not_ready():
     assert dict(_BY_END)[NOT_READY] is _NOT_READY
     assert _NOT_READY.fix == "Fix it"
-    assert "16:9" in _NOT_READY.title and "nothing" in _NOT_READY.text
+    assert "16:9" in _NOT_READY.title
+    # A ranked run may have fought before the game came back as 16:9.
+    assert "did not go on" in _NOT_READY.text and "nothing" not in _NOT_READY.text
     assert "16:9" in english(NOT_READY)
 
 
@@ -143,6 +145,19 @@ def test_a_small_screen_gives_the_largest_picture_it_has(window_config, clock):
     window, device = opened(window_config, clock, Size(1147, 645))
     assert device.screenshot().shape == (750, 1200, 3)
     assert device.wide and window.fit.surface == Size(1147, 645)
+
+
+def test_a_small_screen_is_not_asked_again_and_again_for_more(window_config, clock):
+    """1366x768: Windows makes no window larger than about the screen."""
+    window, device = opened(window_config, clock, Size(1224, 688))
+    api, most = window._api, Size(1368, 738)
+    resize = api.resize_client
+    api.resize_client = lambda hwnd, size: resize(
+        hwnd, Size(min(size.width, most.width), min(size.height, most.height))
+    )
+    device.screenshot()
+    assert device.wide and window.fit.surface == Size(1224, 688)
+    assert api.count("resize_client") <= 6  # it was 31
 
 
 @pytest.mark.parametrize("surface", [Size(1613, 907), Size(1147, 645)], ids=str)

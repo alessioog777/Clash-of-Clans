@@ -104,12 +104,20 @@ DEFENDER = _mark("night/defender.png", (50, 9, 78, 26), _LEFT, 0.75)
 ENEMY_ARROW = _mark("war/to_enemy.png", (1084, 330, 76, 94), _RIGHT, 0.6)
 OWN_ARROW = _mark("war/to_own.png", (1084, 330, 76, 94), _RIGHT, 0.6)
 VIEW_MAP = _mark("war/view_map.png", (535, 640, 130, 46), _MIDDLE)
-MAX = _mark("account/max_en.png", (860, 45, 115, 110), _RIGHT)
+# Down to the lowest of the three, that of the dark elixir.
+MAX = _mark("account/max_en.png", (860, 45, 115, 126), _RIGHT)
 USE = _mark("items/treat_use.png", (500, 515, 690, 60), _RIGHT)
 
 # The dark box every plain message of the game is written on, whatever lies below it.
 _PADS = tuple(Part(Region(*box), "C", dx=0.4) for box in ((352, 312, 16, 128), (834, 312, 14, 128)))
 _PAD_COLOR, _PAD_NEAR, _PAD_SHARE = (30, 28, 25), 8, 0.95
+# The brown ground of a filter window of the panel, above and beside its buttons: it has no X.
+_FILTER = at.MENU_FILTER.parts[-1]
+_FILTER_PADS = tuple(
+    Part(Region(*box), _FILTER.side, dx=_FILTER.dx, dy=_FILTER.dy)
+    for box in ((690, 80, 175, 18), (380, 112, 10, 118), (866, 112, 8, 118))
+)
+_FILTER_COLOR, _FILTER_NEAR = (62, 92, 127), 14
 
 
 @cache
@@ -134,15 +142,25 @@ def seen(picture: Frame, mark: Mark) -> tuple[float, float]:
     return best, light
 
 
-def message(picture: Frame) -> bool:
-    """Whether a plain message lies over the game."""
-    low = tuple(max(c - _PAD_NEAR, 0) for c in _PAD_COLOR)
-    high = tuple(c + _PAD_NEAR for c in _PAD_COLOR)
+def _plain(picture: Frame, pads: tuple[Part, ...], color: tuple[int, ...], near: int) -> bool:
+    low = tuple(max(c - near, 0) for c in color)
+    high = tuple(c + near for c in color)
     return all(
         float(np.count_nonzero(cv2.inRange(warp(picture, pad), low, high)))
         >= _PAD_SHARE * pad.box.w * pad.box.h
-        for pad in _PADS
+        for pad in pads
     )
+
+
+def message(picture: Frame) -> bool:
+    """Whether a plain message lies over the game."""
+    return _plain(picture, _PADS, _PAD_COLOR, _PAD_NEAR)
+
+
+def filter_window(picture: Frame) -> bool:
+    """Whether the filter of the panel is open: the only window that hangs on the panel. Every
+    other one (a question, "Upgrade Locked", notifications) lies in the middle."""
+    return _plain(picture, _FILTER_PADS, _FILTER_COLOR, _FILTER_NEAR)
 
 
 def pick(picture: Frame) -> Layout:
@@ -157,10 +175,13 @@ def pick(picture: Frame) -> Layout:
 
     if message(picture):
         return at.WINDOW
-    return _decide(lambda mark: shown(mark, _LIT), lambda mark: shown(mark, _DIM))
+    layout = _decide(lambda mark: shown(mark, _LIT))
+    if layout is at.WINDOW and shown(PANEL_X, _DIM) and filter_window(picture):
+        return at.MENU_FILTER
+    return layout
 
 
-def _decide(lit: Callable[[Mark], bool], dim: Callable[[Mark], bool]) -> Layout:
+def _decide(lit: Callable[[Mark], bool]) -> Layout:
     if lit(HAMMER):
         if lit(AXES):
             return at.NIGHT_VILLAGE
@@ -186,14 +207,4 @@ def _decide(lit: Callable[[Mark], bool], dim: Callable[[Mark], bool]) -> Layout:
         return at.WAR_MAP
     if lit(VIEW_MAP):
         return at.WAR_RESULTS
-    if dim(PANEL_X) and _alone(lit):
-        return at.MENU_FILTER
     return at.WINDOW
-
-
-# A window over the open panel has its own red X; the filter of the panel has none.
-DIALOG_X = _mark("upgrade/dialog_close_x.png", (1077, 23, 68, 68), _MIDDLE, 0.7)
-
-
-def _alone(lit: Callable[[Mark], bool]) -> bool:
-    return not lit(DIALOG_X)

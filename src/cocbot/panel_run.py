@@ -31,6 +31,7 @@ from cocbot.events import error_text, format_event
 from cocbot.lock import is_held
 from cocbot.panel_ends import (
     NO_MODE,
+    NO_MODE_WIDE,
     NOT_BACK,
     NOT_FIXED,
     NOT_READY,
@@ -38,6 +39,8 @@ from cocbot.panel_ends import (
     SHAPE_READY,
     TOO_OFTEN,
     WRONG_SHAPE,
+    no_mode_but_wide,
+    old_wide_end,
 )
 from cocbot.panel_ranked import CLEAN, CUT_OFF, OVER_S, ended, in_battle, is_ranked, status_of
 from cocbot.proc import Child, Runner, is_alive, start_detached
@@ -251,6 +254,10 @@ def _ended(state: RunState | None, ranked: RankedStatus | None = None) -> str:
     if state.reason in _KNOWN_ENDS:
         return _KNOWN_ENDS[state.reason]
     error = state.reason.partition(":")[0]
+    if error == "WrongShapeError" and old_wide_end(state.reason, state.args):
+        return ""
+    if no_mode_but_wide(state.reason):
+        return NO_MODE_WIDE
     return _ERRORS.get(error, f"mit einem Fehler beendet: {state.reason}")
 
 

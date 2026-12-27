@@ -131,7 +131,8 @@ _COUNTERS = _many("R", 0.45, (944, 0, 256, 73))
 # The pills "Army Boosted" and "Boost Heroes" of a battle stay left of the troop bar: a tap on
 # one may open a window that takes gems.
 _PILLS = Region(150, 566, 354, 54)
-_NIGHT_PILLS = Region(150, 534, 354, 56)
+# At night the right one is wider: "Heroes Boosted".
+_NIGHT_PILLS = Region(150, 534, 372, 56)
 
 _BATTLE_HUD = (
     *_many("L", 0.0, (0, 0, 270, 62), (0, 62, 210, 153)),  # the enemy, the loot

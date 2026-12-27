@@ -60,6 +60,41 @@ def test_what_needs_the_usual_shape_offers_it_on_a_16_9_screen(rig):
     assert rig.started == [["start", FIX_SCREEN]]
 
 
+OLD = (
+    "WrongShapeError: wrong resolution: expected 1200x750, got 1147x645 (game surface inside the "
+    "window; the game was started on a 16:9 screen, the bot needs 16:10: cocbot start --fix-screen)"
+)
+
+
+def test_the_end_of_a_version_that_could_not_read_16_9_is_no_problem_any_more(rig):
+    ends(rig, OLD)
+    assert shown(rig)["problem"] is None
+    order(rig, do="fix_screen")
+    assert rig.started == []
+    # Still one for a run that was asked for the 16:10 shape, and for any other shape.
+    ends(rig, OLD, args=f"{FARM} {FIX_SCREEN}")
+    assert shown(rig)["problem"]["fix"] == "Fix it"
+    ends(rig, OLD.replace("16:9", "3:2"))
+    assert shown(rig)["problem"]["fix"] == "Fix it"
+
+
+def test_a_16_9_screen_without_a_16_10_size_is_not_called_useless(rig, tmp_path):
+    error = "the screen (1366x768) has no 16:10 mode"
+    ends(rig, f"NoScreenModeError: {error}")
+    first, last = shown(rig), english(rig.panel.view.ended)
+    order(rig, do="mode", mode="care")
+    (tmp_path / OUTPUT_FILE).write_text(f"error: {error}\n", encoding="utf-8")
+    rig.world.child.code = 3
+    rig.look()
+    for problem in (first["problem"], shown(rig)["problem"]):
+        assert "another screen" not in problem["text"] and problem["fix"] == ""
+        assert "normal attacks" in problem["text"] and "work" in problem["text"]
+    assert "everything else works" in last
+    for other in ("1920x1280", "1080x1920", "none", "1366x768, 1024x768"):
+        ends(rig, f"NoScreenModeError: the screen ({other}) has no 16:10 mode")
+        assert "cannot use this screen" in shown(rig)["problem"]["title"]
+
+
 def test_it_is_not_asked_again_while_the_panel_is_open(rig):
     ends(rig, WRONG)
     order(rig, do="fix_screen")
@@ -100,7 +135,7 @@ def test_after_the_clan_war_only_the_game_is_started_anew(rig, tmp_path):
     rig.world.child.code = 0
     rig.look()
     assert shown(rig)["last"] == "The game is ready now." and shown(rig)["problem"] is None
-    (tmp_path / OUTPUT_FILE).write_bytes(b"error: the screen (1920x1080) has no 16:10 mode\n")
+    (tmp_path / OUTPUT_FILE).write_bytes(b"error: the screen (1920x1280) has no 16:10 mode\n")
     rig.world.child.code = 3
     rig.look()
     assert "cannot use this screen" in shown(rig)["problem"]["title"]

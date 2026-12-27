@@ -14,6 +14,7 @@ from cocbot.events import format_event
 from cocbot.panel_ranked import CRASHED, CUT_OFF_OVER, DRY_RUN, ENDED
 from cocbot.panel_run import (
     NO_MODE,
+    NO_MODE_WIDE,
     NOT_BACK,
     NOT_FIXED,
     NOT_READY,
@@ -124,7 +125,9 @@ _SENTENCES = {
     "allowed for today at the Builder Base are done.",
     WRONG_SHAPE: "The game picture has the wrong shape. The bot can put that right.",
     NO_MODE: "This screen has no 16:10 size, so the bot cannot use it.",
-    NOT_READY: "This does not work in the 16:9 shape yet. Nothing was done. The bot can bring "
+    NO_MODE_WIDE: "This screen has no 16:10 size. Ranked attacks and Clan War bases need one, "
+    "everything else works.",
+    NOT_READY: "This does not work in the 16:9 shape yet, so the bot did not go on. It can bring "
     "the game into the 16:10 shape.",
     NOT_FIXED: "The game could not be set to 16:10. Please start the bot again.",
     TOO_OFTEN: "The bot stopped because the game needed too many restarts.",
