@@ -1,11 +1,14 @@
 """Compare the plans of a trial by the ``battle_report`` lines of the log.
 
-Run by hand:  python scripts/compare_plans.py logs/cocbot.log* [--level 19]
+Run by hand:  python scripts/compare_plans.py logs/cocbot.log* [--level 19] [--distress]
 
 Only battles that take part in the trial count (``trial_eligible=true``, logged for both plans),
 and only against town halls of one level: a different mix of opponents alone can fake a gain.
 The other levels are counted below. The rows of the sides are not a fair comparison: the plan
 itself also attacks from the lower left, so the bases left for its upper sides are others.
+
+``--distress`` leaves out every battle without a hero in distress before the time of the Warden's
+ability (``warden_early``, ``warden_would_fire``): there both plans of that trial do the same.
 
 Reads the files and nothing else.
 """
@@ -29,6 +32,11 @@ def battles(lines: Iterable[str]) -> list[Battle]:
     """The battles of the log. A last line the bot is still writing is left out."""
     whole = (line for line in lines if " event=battle_report " in line and line.endswith("\n"))
     return [one for one in (dict(FIELD.findall(line)) for line in whole) if one.keys() >= NEEDED]
+
+
+def in_distress(battle: Battle) -> bool:
+    """Whether the ability was used early, or would have been. Older lines do not say."""
+    return any(battle.get(key, "-") != "-" for key in ("warden_early", "warden_would_fire"))
 
 
 def percents(group: Sequence[Battle]) -> list[int]:
@@ -72,7 +80,7 @@ def report(found: Sequence[Battle], level: str) -> list[str]:
     plans: dict[str, list[Battle]] = defaultdict(list)
     for battle in here:
         plans[battle["plan"]].append(battle)
-    # "electro" goes before "electro_middle", the change of it.
+    # "electro" goes before "electro_warden", the change of it.
     for plan, group in sorted(plans.items()):
         out.append(row(plan, group))
         for side in sorted({battle["side"] for battle in group}):
@@ -93,6 +101,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Compare the plans of a trial by the log.")
     parser.add_argument("logs", nargs="+", help="log files; a pattern such as cocbot.log* works")
     parser.add_argument("--level", type=int, default=19, help="town hall level (default 19)")
+    parser.add_argument(
+        "--distress",
+        action="store_true",
+        help="only battles in which the Warden's ability was, or would have been, used early",
+    )
     args = parser.parse_args(argv)
     # The Windows shells hand a pattern on as it is.
     paths = sorted({Path(name) for text in args.logs for name in glob(text) or [text]})
@@ -104,6 +117,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         except OSError as exc:
             print(f"cannot read {path}: {exc.strerror}", file=sys.stderr)
             return 1
+    if args.distress:
+        print(f"{len(found)} battles, only those with a hero in distress count:")
+        found = [battle for battle in found if in_distress(battle)]
     print("\n".join(report(found, str(args.level))))
     return 0
 

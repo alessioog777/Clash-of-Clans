@@ -259,6 +259,9 @@ def _check_plan(plan: AttackPlan, battle: BattleLayout, bar: TroopBarLayout, whe
             known = units | clan if step.action is Action.SPELL else units
             if step.unit not in known and step.action is not Action.SPELLS_LEFT:
                 raise VisionError(f"{prefix}step {number}: unknown unit {step.unit!r}")
+            for unit, _ in step.early_below:
+                if unit not in units:
+                    raise VisionError(f"{prefix}step {number}: unknown unit {unit!r}")
             spell = step.action in (Action.SPELL, Action.SPELLS_LEFT)
             limit = len(battle.spells) if spell else edge_points
             if any(point > limit for point in step.points):
