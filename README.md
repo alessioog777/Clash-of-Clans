@@ -205,7 +205,8 @@ put down one unit, wait and lose the battle. The shipped config defines both.
 `python -m cocbot.enemy_cli IMAGE...` reads full frames of an enemy village, zoomed out and
 before the first troop, and prints the map (scale, middle) and the town hall, storages and
 air-relevant defenses it is sure of, with tile and confidence. It never opens the game. An
-attack uses the air defenses for its spells by `[zap]` (off by default); lightning and
+attack uses the air defenses for its spells by `[zap]` (off by default; `Cocbot.exe` uses it on a
+town hall 12, with `[bot] detect_account`, which switches it off for every other one); lightning and
 earthquakes left over go to the next air defense that stands, else to another defense. It knows
 five sceneries (`SCENERIES` in `enemy_map.py`; four of them from one or two pictures only):
 any other one is `map: unknown`. What is not listed was not
@@ -265,8 +266,9 @@ needs only the map (no colours) and leaves points at the edge or further out alo
 side that took none yet follow it. After a row in which no troop went out all go one step,
 and a point refused there goes back first (`edge_step_back`). After 4 refusals on a side
 (`edge_points_given_up`) the points refused alone are used only when no other is left.
-Taps lost on a point that took a troop before count as a slow PC, not as a refusal. Both are
-`off` as shipped: set them in `config/local.toml`.
+Taps lost on a point that took a troop before count as a slow PC, not as a refusal. On a 16:9
+screen a step that would end under a button is left out. Both are `off` in the repository (set
+them in `config/local.toml`) and on in `Cocbot.exe`.
 
 ## Stage 3b
 

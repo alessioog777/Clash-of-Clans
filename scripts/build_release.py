@@ -52,9 +52,12 @@ SETTINGS: dict[str, dict[str, dict[str, str]]] = {
         },
         "apprentice": {"enabled": "true"},
         "equipment": {"enabled": "true"},
-        # Counts for town hall 12 only (``account.apply_account``).
+        # Both count for town hall 12 only (``account.apply_account``).
         "opponent": {"mode": '"use"', "good_first": "61", "avoid_loaded_eagle": "true"},
-        "edge_points": {"mode": '"shadow"', "anchor": '"use"'},
+        # Air defenses of town hall 14 too: with an earthquake each they take the same three
+        # lightning spells as those of town hall 12.
+        "zap": {"mode": '"use"', "air_defense_hitpoints": "1650"},
+        "edge_points": {"mode": '"shadow"', "anchor": '"use"', "step_out": '"use"'},
         "rewards": {"enabled": "true", "dry_run": "false"},
         "night": {
             "enabled": "true",
