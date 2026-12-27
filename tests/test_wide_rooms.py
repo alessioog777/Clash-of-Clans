@@ -1,5 +1,5 @@
-"""Windows of the home village on a 16:9 screen: the Builder's Apprentice, the season pass
-and the profile. Real pictures of 27.12.2026, shown by a fake window; every
+"""Windows of the home village on a 16:9 screen: the Builder's Apprentice, the season pass,
+the profile and the hero equipment. Real pictures of 27.12.2026, shown by a fake window; every
 tap is checked against the button on the picture."""
 
 import numpy as np
@@ -7,6 +7,8 @@ import pytest
 from wide_game import SMALL, TAKEN, WideGame, lands, wide_picture
 
 from cocbot import apprentice_vision as helper
+from cocbot import equipment_layout as el
+from cocbot import equipment_vision as ev
 from cocbot import rewards_layout as rl
 from cocbot import rewards_vision as rv
 from cocbot.apprentice_flow import BANDS
@@ -133,3 +135,32 @@ def test_the_achievements(look, size):
         check_point("achievement", claim)
         assert lands(game, claim, 1036, y)
     assert lands(game, rl.PROFILE_X_POINT, 1125, 85)
+
+
+# -- the hero equipment ---------------------------------------------------------------------------
+
+
+@SIZES
+def test_the_list_of_the_equipment(look, size):
+    game, frame = look("equipment_list", size)
+    assert game.layout == "menu" and ev.forge_shown(frame)
+    ore = ev.read_ore(frame)
+    assert (ore["shiny"], ore["starry"]) == (50000, 153)
+    assert ore["glowy"] == 2632 or (size != TAKEN and ore["glowy"] is None)
+    # The one equipped item has no template of its name; "Giant Arrow" is not equipped.
+    assert ev.read_rows(frame) == []
+    arrow = ev.found(frame, "name_giant_arrow", el.LIST, ev.NAME_SCORE, ev.NAME_DIFF)
+    assert arrow is not None and lands(game, Point(el.ROW_TAP_X, arrow.y + 7), 1132, 358)
+    assert ev.found(frame, "equipped_en", el.LIST) is not None
+    assert lands(game, el.ANVIL_TAB_POINT, 1197, 704)
+    assert lands(game, el.BUILDERS_TAB_POINT, 1018, 704)
+
+
+@SIZES
+def test_the_window_of_an_equipment(look, size):
+    game, frame = look("equipment_dialog", size)
+    assert game.layout == "window" and ev.dialog_shown(frame) and ev.title_question(frame)
+    assert ev.read_dialog_ore(frame) == {"shiny": 50000, "glowy": 2632, "starry": 153}
+    assert ev.confirm_label(frame) and ev.read_price_line(frame) == {"shiny": 840, "glowy": 100}
+    assert ev.title_item(frame) is None  # "Vampstache" is none the bot upgrades
+    assert lands(game, el.CONFIRM_POINT, 1042, 655) and lands(game, el.DIALOG_X_POINT, 1177, 57)

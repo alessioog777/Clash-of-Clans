@@ -93,6 +93,8 @@ DIALOG_COUNTERS: Mapping[str, Region] = {
     "glowy": Region(815, 535, 65, 36),
     "starry": Region(965, 535, 55, 36),
 }
+# Five digits: "50000" reaches further (27.12.2026); the next icon begins at 779.
+DIALOG_COUNTERS_WIDE = {**DIALOG_COUNTERS, "shiny": Region(665, 535, 100, 36)}
 DIALOG_PROBES: Mapping[str, Region] = {
     "shiny": Region(639, 549, 8, 8),
     "glowy": Region(788, 549, 8, 8),
