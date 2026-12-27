@@ -339,7 +339,8 @@ anchor = [
 # The result of an attack on the own village (live 25.12. and 27.12., after a start or a pause):
 # "Defender / Attacker", the loot, "Total damage" and "Troops expended:" over the darkened
 # village. Its one button "Return Home" leads to the village. The map of a clan war has such a
-# button too, a little different (0.79): hence the words as well. Two crops of each, because
+# button too, a little different (0.79), the clouds of the search for an opponent the very
+# same one: hence the words as well. Two crops of each, because
 # the game rounds its fonts: from a 16:10 picture and from a 16:9 one ("wide"). The words lie
 # on the village itself: around the letters the crops are plain, and on other ground, as dark
 # as this page, they score 0.8 and more (without the words 0.4 at most). A report without

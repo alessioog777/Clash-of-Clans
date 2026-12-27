@@ -99,7 +99,9 @@ HOME_BUTTON = _mark(
     at.RESULT.base,
     0.75,
 )
-# "Return Home" with a villager; that of the war is drawn a little differently (0.79).
+# "Return Home" with a villager; that of the war is drawn a little differently (0.79). The
+# clouds of the search for an opponent have the same button: they get this layout too, which
+# shows their words in the middle just as well (the screen is told by its words).
 ATTACKED_HOME = _mark(
     ("dialog/attacked_home_wide_en.png", "dialog/attacked_home_en.png"),
     (21, 621, 108, 114),

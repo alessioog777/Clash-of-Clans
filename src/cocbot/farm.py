@@ -395,7 +395,8 @@ def _connection_lost(result: AttackResult) -> bool:
     if result.status is not AttackStatus.ABORTED:
         return False
     if result.left_on is Screen.ATTACKED:
-        return not result.home and _no_battle(result)
+        # Also when the game loaded again in a battle, after a lost connection.
+        return not result.home and (result.reconnected or _no_battle(result))
     return result.reconnected if result.home else result.left_on is Screen.CONNECTION_LOST
 
 

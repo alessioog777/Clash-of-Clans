@@ -19,7 +19,7 @@ from wide_game import SMALL, TAKEN, WideGame, wide_picture
 
 from cocbot import scaled, war_look
 from cocbot.attack import AttackResult, AttackStatus
-from cocbot.farm import CONNECTION_WAIT_S
+from cocbot.farm import CONNECTION_WAIT_S, _connection_lost
 from cocbot.geometry import Point, Size
 from cocbot.handlers import build_registry
 from cocbot.images import read_image
@@ -148,11 +148,20 @@ def test_no_other_picture_of_the_tests_is_this_page():
 @pytest.mark.parametrize("size", [TAKEN, SMALL], ids=str)
 def test_the_mark_is_on_no_other_wide_picture(size):
     """So the layout of none of them has changed."""
-    names = {path.stem for path in (DATA_DIR / "wide").iterdir()} - {"attacked"}
+    names = {path.stem for path in (DATA_DIR / "wide").iterdir()} - {"attacked", "clouds_button"}
     assert len(names) >= 25
     for name in sorted(names):
         score, light = seen(wide_picture(name, size), ATTACKED_HOME)
         assert score < ATTACKED_HOME.score - 0.02, (name, score, light)
+
+
+@pytest.mark.parametrize("size", [TAKEN, SMALL], ids=str)
+def test_the_same_button_on_the_clouds_is_not_the_page(window_config, size):
+    """While an opponent is searched: the button is faded in, the words are missing."""
+    game = WideGame(window_config, wide_picture("clouds_button", size))
+    frame = game.device.screenshot()
+    assert shipped_classifier().classify(frame).screen is Screen.ATTACK_SEARCH
+    assert not shows(frame)
 
 
 # -- the main loop leaves it ----------------------------------------------------------------------
@@ -226,6 +235,12 @@ def farm_logs(caplog, monkeypatch):
 def cut_off(**more):
     reason = "the game is not on the home village (screen: attacked)"
     return AttackResult(AttackStatus.ABORTED, reason, left_on=Screen.ATTACKED, **more)
+
+
+def test_a_battle_cut_off_by_a_reload_does_not_stop_farming():
+    """Connection lost in the battle, "Try again", and the game comes back with this page."""
+    assert _connection_lost(cut_off(committed=True, reconnected=True))
+    assert not _connection_lost(cut_off(committed=True))
 
 
 def test_farming_goes_on_after_the_page_came_before_a_battle(farm_logs):
