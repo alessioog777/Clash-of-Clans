@@ -1,6 +1,6 @@
 """The steps of a battle that move refused deploy points (``EdgeOut``, mixed into
 ``Battle``): before the first troop those ``enemy_edge`` finds, and with ``[edge_points]
-step_out`` a point the game refused goes one step out before its second try."""
+step_out`` a point the game refused goes a step out before every further try."""
 
 import logging
 from collections.abc import Callable, Collection
@@ -8,7 +8,7 @@ from collections.abc import Callable, Collection
 from cocbot.attack_plan import AttackPlan
 from cocbot.attack_report import Report
 from cocbot.attack_tap import AttackTapper
-from cocbot.battle_layout import BattleLayout, check_map_point
+from cocbot.battle_layout import MAX_STEPS, BattleLayout, step_place
 from cocbot.enemy_hall import look_for_hall, side_by_hall
 from cocbot.errors import InputError, SessionLocked, VisionError
 from cocbot.geometry import Frame, Point
@@ -22,11 +22,9 @@ Name = tuple[str, int]
 Moves = dict[Name, Point]
 # What to use instead of the fixed points on this frame.
 EdgeFinder = Callable[[Frame], Moves]
-# About 0.9 tiles straight out, in pixels: the refused points lay up to 1.3 tiles inside the
-# red line, and the game takes a tap less than 0.87 tiles inside it.
-STEP_OUT = {"sw": (-9, 7), "se": (9, 7), "nw": (-9, -7), "ne": (9, -7)}
 # After so many refusals on a side since a moved point took a troop (2 to 3 s each; a row
-# counted in one look is one), the points refused alone are used only when no other is left.
+# counted in one look is none), the points refused alone are used only when no other is left:
+# one point can go all the way out (``MAX_STEPS``) before that.
 MAX_LOST = 4
 
 
@@ -45,53 +43,69 @@ class EdgeOut:
     _battle_layout: BattleLayout
     _edges: list[str]
     _turns: PlanTurns
+    _started: float | None
     report: Report
 
     def _init_step_out(self, mode: str) -> None:
         self._step_out = mode
         self._took: set[Name] = set()  # points a troop was seen to go out on
-        self._refused: set[Name] = set()  # those that did not take one, tapped alone
-        self._refused_at_home: set[Name] = set()  # of these, at the place of the layout
-        self._stepped: set[Name] = set()  # they went out once, and may be back
+        self._steps_out: dict[Name, int] = {}  # moved here: so many steps, 0 is back home
+        self._steps_before: dict[Name, int] = {}  # the same before the last move
+        # Where they did not take a troop, tapped alone, in steps.
+        self._refused: dict[Name, set[int]] = {}
+        self._found: dict[str, int] = {}  # by side: how far out a moved point last took one
         self._released: set[Name] = set()  # blocked after they took troops, and used again
         self._lost: dict[str, int] = {}
 
     def _points_refused(self, names: Collection[Name]) -> None:
         """The taps on ``names``, counted together, put nothing down: the points go one step
-        out. A point that took a troop before is good, so with one of those among them the
-        taps were lost in another way (a slow PC), which says nothing about the others."""
+        out, a point tapped alone again and again up to ``MAX_STEPS``. A point that took a
+        troop before is good, so with one of those among them the taps were lost in another
+        way (a slow PC), which says nothing about the others."""
         if self._step_out == "off" or self._took.intersection(names):
             return
+        if len(names) > 1:
+            self._step_to(names, 1)
+            return
         name = next(iter(names))
-        if len(names) == 1:
-            self._refused.add(name)
-        if len(names) > 1 or name not in self._stepped or name not in self._tapper.moved:
-            if len(names) == 1:
-                self._refused_at_home.add(name)
-            self._move_out(names)
-        elif not any(
-            n[0] == name[0] and n in self._tapper.moved for n in self._took & self._stepped
-        ):
-            # Refused further out, where no other point was taken either.
-            self._move_back(names)
-        for edge in {edge for edge, _ in names}:
-            self._lost[edge] = self._lost.get(edge, 0) + 1
-            if self._step_out == "use" and self._lost[edge] == MAX_LOST:
-                log.warning(format_event("edge_points_given_up", edge=edge, lost=MAX_LOST))
+        edge = name[0]
+        self._lost[edge] = self._lost.get(edge, 0) + 1
+        if self._step_out == "use" and self._lost[edge] == MAX_LOST:
+            log.warning(format_event("edge_points_given_up", edge=edge, lost=MAX_LOST))
+        self._refused.setdefault(name, set()).add(self._steps_out.get(name, 0))
+        found = self._found.get(edge, 0)
+        # Another point went all the way in vain, and none was taken further out: no use.
+        vain = not found and any(
+            len(at) > MAX_STEPS
+            for other, at in self._refused.items()
+            if other[0] == edge and other != name
+        )
+        moved = not vain and self._step_to(names, found)
+        if self._step_out != "use" or moved or self._started is not None:
+            return
+        if vain or name in self._steps_out:
+            # Before the first troop the next side is better than a second try here.
+            self._blocked.add(f"{edge}{name[1]}")
+            log.warning(format_event("attack_point_blocked", point=f"{edge}{name[1]}"))
 
     def _points_took(self, names: Collection[Name]) -> None:
-        """Every one of ``names`` took a troop. The first time, where it had gone out, or back,
-        those that never took any follow it, and the count of the side starts again."""
+        """Every one of ``names`` took a troop. The first time, where it had been moved, those
+        that never took any follow it, and the count of the side starts again."""
         new = set(names) - self._took
         self._took |= new
         if self._step_out != "use":
             return
-        for edge, number in new:
-            if (edge, number) in self._stepped:
-                self._lost[edge] = 0
-                others = [(edge, n) for n in self._numbers(edge) if (edge, n) not in self._took]
-                out = (edge, number) in self._tapper.moved
-                (self._move_out if out else self._move_back)(others)
+        for edge, number in new & self._steps_out.keys():
+            self._lost[edge] = 0
+            self._found[edge] = self._steps_out[edge, number]
+            self._step_to([(edge, n) for n in self._numbers(edge)], self._found[edge])
+
+    def _point_was_late(self, name: Name) -> None:
+        """The last tap on ``name`` was taken after all: back to where that was."""
+        self._blocked.discard(f"{name[0]}{name[1]}")
+        self._refused.pop(name, None)
+        if self._step_out == "use" and name in self._steps_before and name not in self._took:
+            self._move_points({name: self._steps_before[name]})
 
     def _numbers(self, edge: str) -> range:
         return range(1, len(self._battle_layout.deploy[edge].points) + 1)
@@ -103,7 +117,9 @@ class EdgeOut:
         after that get a second chance, once: without it the army may stay in the bar."""
         if self._step_out != "use":
             return free
-        given_up = self._refused - self._took if self._lost.get(edge, 0) >= MAX_LOST else set()
+        given_up = (
+            self._refused.keys() - self._took if self._lost.get(edge, 0) >= MAX_LOST else set()
+        )
         good = [n for n in free if (edge, n) not in given_up]
         if good:
             return good
@@ -117,35 +133,47 @@ class EdgeOut:
         log.info(format_event("edge_points_again", points=",".join(f"{edge}{n}" for n in again)))
         return again
 
-    def _move_out(self, names: Collection[Name]) -> None:
-        """Once per point, and never one that was moved before the battle."""
-        battle, moves = self._battle_layout, {}
+    def _step_to(self, names: Collection[Name], least: int) -> bool:
+        """Every one of ``names`` that never took a troop goes to the first place at least
+        ``least`` steps out that did not refuse it; not one moved before the battle. False
+        when no point has such a place."""
+        steps: dict[Name, int] = {}
         for name in sorted(names):
-            if name in self._took or name in self._stepped or name in self._tapper.moved:
+            if name in self._took or (name in self._tapper.moved and name not in self._steps_out):
                 continue
-            old, (dx, dy) = battle.deploy[name[0]].points[name[1] - 1], STEP_OUT[name[0]]
-            new = Point(old.x + dx, old.y + dy)
-            try:
-                check_map_point(new, battle.size, battle.map, battle.hud)
-            except InputError:
-                continue
-            moves[name] = new
-        if not moves:
-            return
-        self._stepped.update(moves)
-        log.info(format_event("edge_step_out", mode=self._step_out, moved=places(moves)))
-        if self._step_out == "use":
-            self._tapper.moved = {**self._tapper.moved, **moves}
+            if self._step_out == "shadow" and name in self._steps_out:
+                continue  # it never went there: nothing is known of the next step
+            refused = self._refused.get(name, ())
+            free = [n for n in range(least, MAX_STEPS + 1) if n not in refused]
+            if free:
+                steps[name] = free[0]
+        self._move_points(steps)
+        return bool(steps)
 
-    def _move_back(self, names: Collection[Name]) -> None:
-        """To the place of the layout, where the point may only have shared a lost row; not
-        where it was refused there alone, nor one moved before the battle."""
-        moved = dict(self._tapper.moved)
-        back = (self._stepped & set(names) & moved.keys()) - self._refused_at_home
+    def _move_points(self, steps: dict[Name, int]) -> None:
+        """Move points so many steps out, 0: home. A new place starts without a strike."""
+        steps = {name: n for name, n in steps.items() if n != self._steps_out.get(name, 0)}
+        deploy = self._battle_layout.deploy
+        out = {
+            name: step_place(name[0], deploy[name[0]].points[name[1] - 1], n)
+            for name, n in steps.items()
+            if n
+        }
+        back = [name for name, n in steps.items() if not n]
+        self._steps_before.update({name: self._steps_out.get(name, 0) for name in steps})
+        self._steps_out.update(steps)
+        if out:
+            log.info(format_event("edge_step_out", mode=self._step_out, moved=places(out)))
         if back:
-            self._tapper.moved = {n: p for n, p in moved.items() if n not in back}
-            points = ",".join(f"{edge}{number}" for edge, number in sorted(back))
+            points = ",".join(f"{edge}{number}" for edge, number in back)
             log.info(format_event("edge_step_back", points=points))
+        if self._step_out != "use":
+            return
+        moved = {name: at for name, at in self._tapper.moved.items() if name not in back}
+        self._tapper.moved = {**moved, **out}
+        for edge, number in steps:
+            self._blocked.discard(f"{edge}{number}")
+            self._strikes[f"{edge}{number}"] = 0
 
     def _choose_side(self, plan: AttackPlan, look: Callable[[], Frame]) -> AttackPlan:
         """The order of the sides, and the deploy points that are not those of the layout. A

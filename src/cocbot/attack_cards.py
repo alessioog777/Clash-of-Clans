@@ -17,10 +17,21 @@ def counted(slot: Slot) -> bool:
     return slot.kind not in COUNTED_KINDS or slot.count is not None
 
 
-def went_out(before: int | None) -> Callable[[Slot], bool]:
+def went_out(before: int | None, late: int = 0) -> Callable[[Slot], bool]:
     """Whether a card shows that one of its units left it: the count ``before`` is one
-    lower, or the card has changed its form (used up, deployed)."""
-    return lambda now: now.state in GONE or (before is not None and now.count == before - 1)
+    lower, or the card has changed its form (used up, deployed). Of ``late`` earlier taps
+    without effect some may have been taken with it: so much lower still is right."""
+    return lambda now: (
+        now.state in GONE or (before is not None and units_gone(before, now, late + 1) > 0)
+    )
+
+
+def units_gone(before: int | None, now: Slot | None, most: int) -> int:
+    """How many units left the card since it showed ``before``; 0 when that is not known, or
+    not 1 to ``most``: then the count was misread."""
+    left = None if now is None else 0 if used(now) else now.count
+    gone = 0 if before is None or left is None else before - left
+    return gone if 1 <= gone <= most else 0
 
 
 def usable(slot: Slot) -> bool:
