@@ -124,9 +124,7 @@ def test_a_skipped_battle_keeps_the_farm_going(config, sim, clock):
     assert quick_classifier().classify(sim.screenshot()).screen is Screen.VILLAGE
 
 
-def test_attacks_given_up_before_any_deployment_back_off_and_three_stop_the_farm(
-    config, sim, clock
-):
+def test_attacks_given_up_before_any_deployment_back_off_and_go_on(config, sim, clock):
     # The view never proves to be zoomed out: the battle is ended for free, status aborted.
     run = Run(config, sim, clock, zoom_needed=100)
     for _ in range(3):
@@ -145,11 +143,11 @@ def test_attacks_given_up_before_any_deployment_back_off_and_three_stop_the_farm
     for _ in range(3):
         run.tick()
     assert len(run.farm.results) == 3
-    assert run.farm.stopped.startswith("3 attacks in a row were given up before anything")
     clock.sleep(5000.0)
     for _ in range(3):
         run.tick()
-    assert len(run.farm.results) == 3 and sim.deployed == [] and sim.state == "village"
+    assert run.farm.stopped is None
+    assert len(run.farm.results) == 4 and sim.deployed == [] and sim.state == "village"
 
 
 def test_a_dry_run_stops_the_farm_before_any_input(config, sim, clock, monkeypatch):

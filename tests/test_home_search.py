@@ -199,10 +199,10 @@ def test_a_village_that_is_not_recognised_is_not_a_search_without_opponent(
     assert not result.no_enemy and result.left_on is Screen.UNKNOWN
     h = harness(attacked(result))
     h.tick(100.0)
-    assert h.farm.stopped is not None and h.attacked == 1
+    assert h.farm.broken_off == 1 and h.attacked == 1
 
 
-def test_a_village_not_recognised_at_the_very_end_stops_farming_too(
+def test_a_village_not_recognised_at_the_very_end_is_none_either(
     config, game, clock, unknown_villages
 ):
     """The clouds went away just before the search was given up."""
@@ -347,18 +347,18 @@ def test_a_search_without_an_opponent_never_stops_farming(farm_logs, result):
 
 
 @pytest.mark.parametrize("screen", [Screen.UNKNOWN, Screen.SCOUT, Screen.BATTLE])
-def test_a_search_left_on_what_may_be_a_village_stops_farming(screen):
+def test_a_search_left_on_what_may_be_a_village_is_broken_off(screen):
     h = harness(nobody(False, screen))
     h.tick(100.0)
-    assert h.farm.stopped is not None and h.farm.no_opponents == 0
+    assert h.farm.broken_off == 1 and h.farm.no_opponents == 0
 
 
-def test_searches_that_ended_on_something_unknown_are_capped_at_home():
+def test_searches_that_ended_on_something_unknown_wait_longer_each_time():
     search = ScoutResult(reason="no enemy village appeared within 40 s", home=True)
     h = harness(attacked(search))
     for number in range(4):
         h.tick(100.0 + number * 1800.0)
-    assert h.attacked == 3 and h.farm.stopped is not None
+    assert h.attacked == 3 and h.farm.free_aborts == 3  # then an hour
 
 
 def test_a_battle_starts_the_waits_again():
@@ -370,13 +370,13 @@ def test_a_battle_starts_the_waits_again():
     assert h.attacked == 5
 
 
-def test_other_attacks_given_up_for_free_still_stop_farming():
+def test_other_attacks_given_up_for_free_keep_their_count():
     h = harness(free(), nobody(), free(), free())
     now = 100.0
     for _ in range(4):
         h.tick(now)
         now += 1800.0
-    assert h.farm.stopped is not None
+    assert h.attacked == 4 and h.farm.free_aborts == 3
 
 
 def test_the_one_attack_of_once_is_tried_again_soon():

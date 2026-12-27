@@ -256,7 +256,7 @@ def test_farming_goes_on_after_the_page_came_before_a_battle(farm_logs):
 def test_a_battle_that_ends_on_the_page_is_no_harmless_end(farm_logs):
     h = Harness(farm_cfg(min_interval_s=0), Attacks(cut_off(committed=True)))
     h.tick(100.0)
-    assert h.farm.stopped is not None
+    assert h.farm.broken_off == 1
 
 
 def test_a_night_trip_is_only_put_off():

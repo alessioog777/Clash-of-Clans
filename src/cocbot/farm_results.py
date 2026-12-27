@@ -1,8 +1,28 @@
-"""What the result of an attack means for the farm (``farm.Farm``)."""
+"""What the result of an attack means for the farm (``farm.Farm``), and how long it waits then."""
+
+from collections.abc import Sequence
 
 from cocbot.attack import AttackResult, AttackStatus
 from cocbot.scout_tap import no_effect
 from cocbot.state import Screen
+
+# Waits before the next attack after the first, the second and every further attack in a row
+# that was given up for free (nothing deployed, home again). With ``once`` the third is the last.
+FREE_ABORT_WAITS_S = (600.0, 1800.0, 3600.0)
+MAX_FREE_ABORTS = 3
+# The same after attacks that were broken off away from the village, from the moment the
+# village is shown again. On 27.12. a window that one tap closes ended farming for hours.
+AWAY_WAITS_S = (60.0, 600.0, 1800.0, 3600.0)
+# Longer than the countdown and a whole battle: the least wait when troops may have been out.
+BATTLE_S = 240.0
+# Waits after the first, the second and every further search in a row that found nobody. The
+# clouds were left (or are the main loop's to leave): this never stops farming.
+NO_OPPONENT_WAITS_S = (120.0, 600.0, 1800.0)
+
+
+def wait_after(count: int, waits: Sequence[float]) -> float:
+    """The wait after ``count`` (1 and more) of a kind in a row: the last one goes on."""
+    return waits[min(count, len(waits)) - 1]
 
 
 def connection_lost(result: AttackResult) -> bool:
