@@ -150,7 +150,7 @@ def test_the_registry_falls_back_to_waiting_without_a_layout(config, clock):
     registry = build_registry(config, shipped_classifier(config), sleep=clock.sleep)
     assert registry.get(Screen.VILLAGE) is handle_village_without_layout
     assert registry.get(Screen.LOADING) is handle_loading
-    assert registry.get(Screen.UNKNOWN) is handle_unknown
+    assert registry.get(Screen.UNKNOWN).__self__._former is handle_unknown
     assert registry.get(Screen.BATTLE) is handle_unknown
 
 
@@ -166,7 +166,7 @@ def test_a_closer_for_the_unknown_screen_takes_its_place(config, clock):
     closers = {Screen.UNKNOWN: tidy, Screen.BUILDER_MENU: menu}
     classifier = shipped_classifier(config)
     registry = build_registry(config, classifier, sleep=clock.sleep, closers=closers)
-    assert registry.get(Screen.UNKNOWN) is tidy
+    assert registry.get(Screen.UNKNOWN).__self__._former is tidy  # asked before StrayWindow
     assert registry.get(Screen.BUILDER_MENU) is menu
     assert closers == {Screen.UNKNOWN: tidy, Screen.BUILDER_MENU: menu}
 

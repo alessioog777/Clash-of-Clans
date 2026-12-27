@@ -30,6 +30,8 @@ DIALOG_SCREENS = (
     Screen.ATTACKED,
     Screen.POPUP,
 )
+# On the unknown screen only ``stray_window`` taps, and only the X of a window.
+_TAPPED_SCREENS = (*DIALOG_SCREENS, Screen.UNKNOWN)
 HOUR_S = 3600.0
 
 
@@ -47,7 +49,7 @@ class DialogRestart:
         first = state.dialog_first_tap_at
         return (
             taps > 0
-            and state.screen in DIALOG_SCREENS
+            and state.screen in _TAPPED_SCREENS
             and state.dialog_taps >= taps
             and first is not None
             and now - first >= self._cfg.dialog_restart_s

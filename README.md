@@ -439,15 +439,24 @@ the next interval, from three in a row on after 15 minutes (`farm_skipped_wait`)
 A search that accepts no village (`no_target`) also waits for the next interval; from
 three in a row on farming waits an hour after each (`farm_no_target_wait`). A search that
 shows no village within `scout.search_timeout_s` is left with "Return Home" of the clouds
-(`scout_search_left`); farming goes on after 2, 10, then 30 minutes (`farm_no_opponent`). Any other outcome (`aborted`, `dry_run`, an error,
-Ctrl+C) stops farming for the rest of the run (`event=farm_stopped ...`); the village
-chores and the watchdog go on. After every attack a fresh frame must show the village,
-else farming stops as well and the supervisor treats the screen as on any other tick. The
+(`scout_search_left`); farming goes on after 2, 10, then 30 minutes (`farm_no_opponent`). An
+attack given up before anything was deployed, home again, waits 10, 30, then 60 minutes
+(`farm_backoff`). Any other end is broken off (`farm_broken_off`): the way home was not found,
+an error, troops were out, or a fresh frame after the attack does not show the village. No
+attack starts then while the game is anywhere else; once the village is shown again
+(`farm_village_back`) the next one comes after 1, 10, 30, then 60 minutes, at least 4 when a
+battle may have been running. Only `dry_run`, Ctrl+C and an error that ends the run stop
+farming for good (`event=farm_stopped ...`). The
 attack keeps its own tapper, budgets and screen checks; the supervisor itself still taps
 nothing on attack, battle or result screens and restarts the game when one of them stays.
 `cocbot run --attack --dry-run` lets the first attack log its first tap and stop, which
 ends farming for that run. Log events: `farm_wait why=...` (when the reason changes),
 `farm_attack`, `farm_attack_end`, `farm_home`, `farm_stopped`.
+
+A window that lies over the village and has no screen of its own (the profile, the settings,
+an item) is closed by its red X once it has stayed for 10 s (`window_x_tap`,
+`stray_window.py`): only where windows have it, and only when the village is seen dimmed
+behind it. A window that stays after three taps gets the game restarted, like any dialog.
 
 `cocbot run --attack --once` makes exactly one attack and ends (`farm_once_end`). The user asked
 for it, so full storages and the limits of `[farm]` do not hold it back. A search that found no

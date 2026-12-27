@@ -240,6 +240,8 @@ _NEWS: dict[str, Callable[[LogEvent], Note | None]] = {
     "ranked_end": _ranked_end,
     "farm_no_opponent": lambda e: _trouble("No opponent was found, the bot searches again later"),
     "farm_backoff": lambda e: _trouble("Attack cancelled, the bot tries again later"),
+    "farm_broken_off": lambda e: _trouble("Attack broken off, the bot goes on from the village"),
+    "window_x_tap": lambda e: _trouble("A window was in the way, the bot closes it"),
     "session_locked": lambda e: _trouble("Windows is locked: the bot waits"),
     "window_minimized": lambda e: _trouble("The bot cannot see the game and waits"),
     "escalation": lambda e: _trouble(_HUNG),
