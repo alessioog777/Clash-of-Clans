@@ -145,16 +145,18 @@ def test_an_error_goes_up_and_the_next_trip_waits(error):
 def test_the_way_home_is_tried_a_few_times():
     flow = FakeFlow(home=(False,))
     home = NightReturn(lambda _: flow)
-    for _ in range(MAX_RETURNS + 2):
-        home.handle(Rig().context(10, Screen.NIGHT_VILLAGE))
+    for now in range(10, 1000, 10):  # with a pause after each
+        home.handle(Rig().context(now, Screen.NIGHT_VILLAGE))
     assert flow.tidied == MAX_RETURNS
 
 
 def test_a_way_home_that_worked_starts_the_count_again():
     flow = FakeFlow(home=(False, False, True, False))
     home = NightReturn(lambda _: flow)
-    for _ in range(3):
-        home.handle(Rig().context(10, Screen.NIGHT_BATTLE))
+    now = 10
+    while flow.tidied < 3:
+        home.handle(Rig().context(now, Screen.NIGHT_BATTLE))
+        now += 10
     assert home.failed == 0
 
 

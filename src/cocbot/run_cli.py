@@ -26,6 +26,7 @@ from cocbot.farm import Farm, make_farm
 from cocbot.game import AdbGame
 from cocbot.handlers import DryRunSession, build_registry
 from cocbot.items_cli import dump_saver, items_for_run, items_village_wrap
+from cocbot.night_home import add_way_home
 from cocbot.night_run import check_play, night_for_run, night_village_wrap
 from cocbot.obstacles_cli import obstacles_village_wrap
 from cocbot.ranked_run import RankedRoutine, make_ranked
@@ -170,6 +171,8 @@ def _run_registry(
         home=lambda: farms[0] if farms else None,
     )  # fmt: skip
     farm = night_village_wrap(night, farm, extra)
+    if night is None:  # it may still be started there
+        add_way_home(config, classifier, extra, sleep, clock)
     if args.once:
         at = (lambda: farms[0]) if night is None else (lambda: night[0].pace)
         control.ended = lambda: at().ended
@@ -218,6 +221,7 @@ def _ranked_registry(
         castle=castle,
     )  # fmt: skip
     extra["army"] = chain(extra.get("army"), _not_wide)  # type: ignore[arg-type]
+    add_way_home(config, classifier, extra, sleep, clock)
     control.end_reason = RANKED_REASON
     control.ended = lambda: routines[0].ended if routines else ""
     return build_registry(config, classifier, sleep=sleep, farm=ranked, **extra)

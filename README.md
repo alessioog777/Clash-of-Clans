@@ -750,8 +750,12 @@ Gratis-Boost des Uhrturms nutzen, kämpfen, noch einmal sammeln und ausbauen.
   Schiff ebenfalls. Nie während eines Angriffs (`night_pace.py`).
 - `cocbot run --night --once` macht genau einen Kampf und endet. Er ist ausdrücklich
   verlangt, also auch mit `attack = false` und über `max_battles_per_day` hinaus.
-- Steht das Spiel zwischendurch in der Nachtwelt, holt der Bot es heim. Ein laufender Kampf
-  wird dabei abgewartet. Nach drei Fehlversuchen startet der Watchdog das Spiel neu.
+- Steht das Spiel am Anfang oder zwischendurch in der Nachtwelt, holt der Bot es heim, auch
+  ohne `--night` und bei `[night] enabled = false` (`night_home.py`): beim Farmen, Betreuen,
+  Einzelangriff, bei gewerteten Angriffen und im Clankrieg. Er sammelt und kauft dabei nichts.
+  Ein laufender Kampf wird abgewartet. Nach drei Fehlversuchen mit Pausen steht im Fenster und im
+  Log (`night_return_off`), dass jemand selbst heimfahren soll; bleibt das Spiel dort, startet der
+  Watchdog es neu, und die Versuche beginnen von vorn.
 
 **Kampf.** Gekämpft wird nur mit Battle Machine, vier Night Witches und einem Boxer Giant,
 Verstärkung Night Witch; die Armee wird vor dem ersten Kampf geprüft und richtig gestellt.

@@ -42,6 +42,8 @@ log = logging.getLogger("cocbot.night")
 VillageWrap = Callable[[Handler], Handler]
 # Ways home in a row that did not end there; then the watchdog restarts the game.
 MAX_RETURNS = 3
+# The pause before the next of them: what was in the way may be gone by then.
+RETURN_PAUSE_S = 15.0
 # The limit of the day for ``--night-farm`` and ``--once``: never met, but below the number that
 # stands for a night.json that cannot be read (``night_state.UNREADABLE``).
 ASKED_BATTLES = 10_000
@@ -164,18 +166,34 @@ class NightRoutine:
 
 class NightReturn:
     """The handler of every screen of the night village: home, or nothing at all. It never
-    ends a battle: the way home waits inside the tick until the battle is over."""
+    ends a battle: the way home waits inside the tick until the battle is over. After
+    ``MAX_RETURNS`` ways that failed it waits for the game to be restarted by the watchdog."""
 
     def __init__(self, flow: FlowFactory) -> None:
         self._flow = flow
         self.failed = 0
+        self._restarts = 0
+        # The pause runs from the first tick after a way that failed: a way takes long itself.
+        self._resting = False
+        self._next_at: float | None = None
 
     def handlers(self) -> dict[Screen, Handler]:
         return dict.fromkeys(NIGHT_SCREENS, self.handle)
 
-    def handle(self, ctx: TickContext) -> None:
+    def _not_now(self, ctx: TickContext) -> bool:
+        restarts = ctx.state.total_game_restarts + ctx.state.total_emulator_restarts
+        if restarts != self._restarts:
+            self._restarts, self.failed, self._resting = restarts, 0, False
         if self.failed >= MAX_RETURNS:
+            return True
+        if self._resting and self._next_at is None:
+            self._next_at = ctx.now + RETURN_PAUSE_S
+        return self._resting and ctx.now < (self._next_at or 0.0)
+
+    def handle(self, ctx: TickContext) -> None:
+        if self._not_now(ctx):
             return
+        self._resting, self._next_at = False, None
         log.info(format_event("night_return", screen=ctx.classification.screen.value))
         why = ""
         try:
@@ -184,14 +202,28 @@ class NightReturn:
             home, why = False, f"dry run, the first input: {stop}"
         except NightError as exc:
             home, why = False, str(exc)
+        except (SessionLocked, WindowMinimized):
+            raise
+        except BotError as exc:
+            self._fail(" ".join(str(exc).split()))
+            raise
         if home:
             self.failed = 0
-            return
+        else:
+            self._fail(why)
+
+    def _fail(self, why: str) -> None:
         self.failed += 1
+        self._resting = True
         log.warning(
             format_event("night_return_failed", number=self.failed, limit=MAX_RETURNS)
             + (f" - {why}" if why else "")
         )
+        if self.failed >= MAX_RETURNS:
+            log.warning(
+                format_event("night_return_off")
+                + " - the game stays in the night village: please take the boat home yourself"
+            )
 
 
 def add_run_flag(run: argparse.ArgumentParser) -> None:

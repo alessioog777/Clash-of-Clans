@@ -17,7 +17,7 @@ from cocbot.night_tap import HUD_FORBIDDEN, KINDS, PAN_BUDGET, PAN_MAX, NightErr
 from cocbot.night_travel import MAX_PANS
 from cocbot.night_view import find_boat, find_cart
 from cocbot.night_vision import template
-from cocbot.state import Screen
+from cocbot.state import GameState, Screen
 
 THINGS = {"gate": GATE_AT, "pier": PIER_AT, "hull": HULL_AT, "cart": CART_AT}
 HUD = (*COUNTER_BARS, Region(15, 590, 118, 150), Region(1066, 568, 124, 172), STARS)
@@ -123,6 +123,8 @@ def test_a_stray_game_comes_home_from_such_a_view():
 
     class Tick:
         classification = type("Seen", (), {"screen": Screen.NIGHT_VILLAGE})
+        state = GameState()
+        now = 0.0
 
     Tick.device = device
     home.handle(Tick)
