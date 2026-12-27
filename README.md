@@ -574,6 +574,10 @@ It needs `upgrade.town_hall_level`, the capacities `farm.gold_capacity` and
 button and of the dialog have to agree and be covered. Gems are never spent, wall rings only
 with `use_wall_rings`. Three calls in a row that fail stop the menu for the run.
 The purchase at town hall 19 (10,000,000 a wall) has not been seen live yet: watch the first one.
+At town hall 19 it needs a game picture of exactly 1200x750. In a scaled window (simulated, no
+such picture is there yet) the tiny level "20" on the wall row is mostly not read, and a row
+without its level is never bought: the log then says `no wall to buy (no_level)`, and the menu
+is opened again every 15 minutes.
 
 ## Magic items and event treats (`cocbot items`, `cocbot run --items`)
 
