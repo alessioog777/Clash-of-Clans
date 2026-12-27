@@ -145,7 +145,7 @@ def home_wait(monkeypatch) -> float:
     """A shorter hard cap of the scout routine's way home (still above home_timeout_s): a
     test that sits out the cap does not look at the model two thousand times.
     """
-    monkeypatch.setattr("cocbot.scout.MAX_HOME_WAIT_S", 120.0)
+    monkeypatch.setattr("cocbot.scout_home.MAX_HOME_WAIT_S", 120.0)
     return 120.0
 
 

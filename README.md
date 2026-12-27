@@ -433,7 +433,9 @@ is free (the search fee is spent); that attack counts as `skipped` and farming g
 the next interval, from three in a row on after 15 minutes (`farm_skipped_wait`).
 
 A search that accepts no village (`no_target`) also waits for the next interval; from
-three in a row on farming waits an hour after each (`farm_no_target_wait`). Any other outcome (`aborted`, `dry_run`, an error,
+three in a row on farming waits an hour after each (`farm_no_target_wait`). A search that
+shows no village within `scout.search_timeout_s` is left with "Return Home" of the clouds
+(`scout_search_left`); farming goes on after 2, 10, then 30 minutes (`farm_no_opponent`). Any other outcome (`aborted`, `dry_run`, an error,
 Ctrl+C) stops farming for the rest of the run (`event=farm_stopped ...`); the village
 chores and the watchdog go on. After every attack a fresh frame must show the village,
 else farming stops as well and the supervisor treats the screen as on any other tick. The

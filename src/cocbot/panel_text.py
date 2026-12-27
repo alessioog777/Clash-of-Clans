@@ -217,6 +217,7 @@ _NEWS: dict[str, Callable[[LogEvent], str | None]] = {
     "night_return_failed": lambda e: "Nachtwelt: Heimweg nicht gefunden",
     "ranked_try_failed": lambda e: "Gewerteter Angriff: Versuch gescheitert",
     "ranked_end": lambda e: f"Gewertete Angriffe zu Ende: {e.number('attacks') or 0} gemacht",
+    "farm_no_opponent": lambda e: "Kein Gegner gefunden, neue Suche später",
     "farm_backoff": lambda e: "Angriff abgebrochen, neuer Versuch später",
     "session_locked": lambda e: "Windows ist gesperrt: der Bot wartet",
     "window_minimized": lambda e: "Spielfenster ist minimiert: der Bot wartet",

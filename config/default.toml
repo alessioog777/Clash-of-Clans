@@ -157,7 +157,9 @@ open_timeout_s = 6
 # Maximum time for the clouds to appear after a tap that starts a search, goes to the
 # next opponent or ends the battle, in seconds.
 react_timeout_s = 3
-# Maximum time in the clouds until an enemy village is shown, in seconds.
+# Maximum time in the clouds until an enemy village is shown, in seconds; then the search is
+# left with "Return Home". Of 1984 searches (15.12. to 27.12.) half took 4 to 8 s, one in a
+# hundred 16 s or more, the longest 22 s; one village came after more than 40 s.
 search_timeout_s = 40
 # Maximum time to get every loot value twice in a row, in seconds.
 loot_timeout_s = 5
@@ -167,8 +169,8 @@ loot_timeout_s = 5
 next_deadline_s = 20
 # Maximum time to reach the home village when the routine ends or gives up, in seconds.
 # While the clouds or an enemy village are still on screen the routine does not give up
-# after this time but only after 10 minutes: a search that is still running ends on an
-# enemy village, whose battle must be ended.
+# after this time but only after 10 minutes: a search that is still running, although
+# "Return Home" was tapped, ends on an enemy village, whose battle must be ended.
 home_timeout_s = 45
 
 [attack]

@@ -14,8 +14,12 @@ against the forbidden regions (map and troop bar) and against their areas in the
 the layout is loaded and again before every tap. The one other input is a short drag of the
 map after an ignored "next", with no card selected (``ButtonTapper.unstick``).
 
+A search that shows no village within ``search_timeout_s`` is given up: the way home leaves
+the clouds with their "Return Home" (``scout_home``). ``no_enemy`` says that it was the clouds
+to the end; without them a village may be there that the classifier does not know.
+
 However a run ends (also by Ctrl+C), the routine first ends a battle that is on screen,
-where that is known to be free (see ``_return_home``), and waits for the home village.
+where that is known to be free (see ``scout_home``), and waits for the home village.
 """
 
 import logging
@@ -30,8 +34,9 @@ from cocbot.errors import BotError, InputError, SessionLocked
 from cocbot.geometry import Frame
 from cocbot.handlers import TapLimiter
 from cocbot.loot import LOOT_NAMES, Loot, confirm, differs, read_loot, value_text
+from cocbot.scout_home import MAX_HOME_END_TAPS, UNATTENDED, ScoutHome
 from cocbot.scout_layout import ENEMY_SCREENS, ScoutLayout
-from cocbot.scout_tap import ButtonTapper, TapRecord, no_effect
+from cocbot.scout_tap import MAX_LEAVES, ButtonTapper, TapRecord, no_effect
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
 from cocbot.troop_bar import TroopBar
@@ -39,18 +44,12 @@ from cocbot.vision import Classification, ScreenClassifier
 
 log = logging.getLogger("cocbot.scout")
 
-# Taps on the end-battle button while the routine finds its way home after giving up.
-MAX_HOME_END_TAPS = 3
-# While the clouds or an enemy village are on screen the way home is not given up before
-# this many seconds: a search that is still running ends on an enemy village, whose battle
-# would start with nobody there to end it.
-MAX_HOME_WAIT_S = 600.0
-# Screens on which leaving means that a battle can start by itself.
-_UNATTENDED = ENEMY_SCREENS | {Screen.ATTACK_SEARCH}
 # Screens that pass by themselves between two steps.
 _IN_BETWEEN = frozenset({Screen.ATTACK_SEARCH, Screen.UNKNOWN})
 # A new village can show before its "next" button: like a battle, but only for a moment.
 BRIEF_BATTLE_S = 3.0
+# Clouds seen this short a time ago still count as shown: single frames of them are not known.
+CLOUDS_RECENT_S = 5.0
 
 
 class ScoutStatus(StrEnum):
@@ -79,6 +78,9 @@ class ScoutResult:
     home: bool = False
     # The last screen the way home saw when it did not reach the village.
     left_on: Screen | None = None
+    # The search was given up in the clouds. False when they were gone by then: something
+    # unknown was on screen, perhaps an enemy village.
+    no_enemy: bool = False
     enemies: list[ScoutedEnemy] = field(default_factory=list)
     taps: list[TapRecord] = field(default_factory=list)
 
@@ -101,8 +103,9 @@ def always_skip(_loot: Loot) -> bool:
 class _Stop(Exception):
     """Ends the walk early with a status and a reason."""
 
-    def __init__(self, status: ScoutStatus, reason: str) -> None:
+    def __init__(self, status: ScoutStatus, reason: str, no_enemy: bool = False) -> None:
         super().__init__(reason)
+        self.no_enemy = no_enemy
         self.status = status
         self.reason = reason
 
@@ -135,8 +138,7 @@ class Scout:
         self._frame_at = 0.0
         self._battle_at: float | None = None
         self._tapper: ButtonTapper | None = None
-        # The way home found a battle that this run did not start and left it alone.
-        self._foreign = False
+        self._home: ScoutHome | None = None
 
     def run(self, max_next: int | None = None, decide: Decision = always_skip) -> ScoutResult:
         """Scout up to ``max_next`` + 1 villages. ``max_next`` counts the taps on "next",
@@ -146,7 +148,7 @@ class Scout:
         if type(limit) is not int or not 0 <= limit <= MAX_SCOUT_NEXT:
             raise InputError(f"max_next must be an integer between 0 and {MAX_SCOUT_NEXT}")
         # Four buttons that may be repeated, the "next" taps, the way home after a failure.
-        budget = 4 * (1 + self._cfg.tap_retries) + limit + MAX_HOME_END_TAPS
+        budget = 4 * (1 + self._cfg.tap_retries) + limit + MAX_HOME_END_TAPS + MAX_LEAVES
         self._tapper = ButtonTapper(
             self._device,
             self._classifier,
@@ -156,7 +158,9 @@ class Scout:
             budget,
             self._read_bar,
         )
-        self._foreign = False
+        self._home = ScoutHome(
+            self._cfg, self._device, self._tapper, self._look, self._sleep, self._clock
+        )
         result = ScoutResult(taps=self._tapper.taps)
         log.info(format_event("scout_start", max_next=limit))
         try:
@@ -165,6 +169,7 @@ class Scout:
                 result.status, result.home = ScoutStatus.DONE, True
             except _Stop as stop:
                 result.status, result.reason = stop.status, stop.reason
+                result.no_enemy = stop.no_enemy
             except SessionLocked:
                 raise
             except BotError as exc:
@@ -182,13 +187,13 @@ class Scout:
             self._interrupted(exc)
             raise
         if result.status is ScoutStatus.ABORTED:
-            if result.left_on in _UNATTENDED and self._foreign:
+            if result.left_on in UNATTENDED and self._home.foreign:
                 result.reason += (
                     f"; WARNING: the game was left on the screen {result.left_on.value!r}, "
                     "in a battle this run did not start: troops may be out, so nothing "
                     "was tapped and the battle ends by itself"
                 )
-            elif result.left_on in _UNATTENDED:
+            elif result.left_on in UNATTENDED:
                 result.reason += (
                     f"; WARNING: the game was left on the screen {result.left_on.value!r}: "
                     "a battle can start by itself, end it by hand"
@@ -220,7 +225,7 @@ class Scout:
             return
         screen = "-" if left_on is None else left_on.value
         log.log(
-            logging.WARNING if left_on in _UNATTENDED else logging.INFO,
+            logging.WARNING if left_on in UNATTENDED else logging.INFO,
             format_event("scout_end", status="interrupted", home=home, left_on=screen),
         )
 
@@ -370,14 +375,19 @@ class Scout:
         """
         timeout_s = self._cfg.search_timeout_s
         deadline = self._clock() + timeout_s
+        clouds_at: float | None = None
         while seen.screen is not Screen.SCOUT:
             if seen.screen is Screen.ATTACK_SEARCH:
-                since = self._frame_at
+                since = clouds_at = self._frame_at
             elif seen.screen not in _IN_BETWEEN:
                 self._unexpected(seen)
+                clouds_at = None
             if self._clock() >= deadline:
                 raise _Stop(
-                    ScoutStatus.ABORTED, f"no enemy village appeared within {timeout_s:g} s"
+                    ScoutStatus.ABORTED,
+                    f"no enemy village appeared within {timeout_s:g} s",
+                    no_enemy=clouds_at is not None
+                    and self._frame_at - clouds_at <= CLOUDS_RECENT_S,
                 )
             self._sleep(self._cfg.poll_interval_s)
             seen = self._look()
@@ -451,49 +461,6 @@ class Scout:
                 return None
 
     def _return_home(self) -> tuple[bool, Screen | None]:
-        """After giving up: wait for the home village and end a battle that is on screen
-        while ending it is known to be free.
-
-        That is known during the countdown (the "next" button is there: a deployment
-        ends the countdown) and, after it, on a village this run itself searched for:
-        this routine deploys nothing. A battle somebody else started shows the same red
-        button once it has a star, with troops out: there nothing is sent, the battle
-        ends by itself. Any other screen is left alone. Returns whether the village was
-        reached and, if not, the last screen that was seen. The wait ends
-        ``home_timeout_s`` after the last frame with clouds or an enemy village, but
-        while those are on screen only after ``MAX_HOME_WAIT_S``: a search that is still
-        running ends on an enemy village.
-        """
-        assert self._tapper is not None
-        start = self._clock()
-        deadline = start + self._cfg.home_timeout_s
-        end_taps = 0
-        last: Screen | None = None
-        while True:
-            try:
-                seen = self._look()
-                last = seen.screen
-                if seen.screen is Screen.VILLAGE:
-                    return True, None
-                if seen.screen in ENEMY_SCREENS and sends_input(self._device):
-                    searched = any(tap.button == "start_search" for tap in self._tapper.taps)
-                    if seen.screen is not Screen.SCOUT and not searched:
-                        if not self._foreign:
-                            log.warning(format_event("scout_end_withheld", screen=last.value))
-                        self._foreign = True
-                    elif end_taps < MAX_HOME_END_TAPS:
-                        tapped, _ = self._tapper.press("end_battle", free_only=not searched)
-                        end_taps += int(tapped)
-            except SessionLocked:
-                raise
-            except BotError as exc:
-                log.warning(format_event("scout_home_error", error=" ".join(str(exc).split())))
-            now = self._clock()
-            if last in _UNATTENDED and sends_input(self._device):
-                extended = min(now + self._cfg.home_timeout_s, start + MAX_HOME_WAIT_S)
-                deadline = max(deadline, extended)
-            if now >= deadline:
-                if last in _UNATTENDED:
-                    log.warning(format_event("scout_left_unattended", screen=last.value))
-                return False, last
-            self._sleep(self._cfg.poll_interval_s)
+        """After giving up: see ``scout_home.ScoutHome.go``."""
+        assert self._home is not None
+        return self._home.go()
