@@ -3,23 +3,29 @@
 From the home village: attack button, "Edit Army", the green castle button, "Send", home again.
 What is asked for is the wish list the player has set in the game. Every tap goes through
 ``RankedTapper``: two fresh frames must show its screen and pass its proof. The castle button
-costs gems as long as an earlier request waits, so only its look "+" is tapped
-(``castle_look.request_free``), at most once per call. A tap into the field empties the text of
+costs gems as long as an earlier request waits, so only its green look "+" is tapped
+(``castle_look.request_ready``), at most once per call. A tap into the field empties the text of
 the last request, so it always comes first; a window whose field still shows a text is
 cancelled, never sent.
+
+``look`` is the same way for the ranked battles (``castle_wait``): it reads how full the castle
+is, and asks only when it is not full.
 """
 
 import logging
 import time
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 
 from cocbot.army_layout import BUTTONS, FORBIDDEN
 from cocbot.castle_config import CastleConfig
 from cocbot.castle_look import (
+    Fill,
+    castle_fill,
     field_taken,
     request_free,
+    request_ready,
     request_window,
     text_empty,
     window_top,
@@ -39,6 +45,8 @@ log = logging.getLogger("cocbot.castle")
 ASK, FIELD, SEND, CANCEL = "castle_ask", "castle_text", "castle_send", "castle_cancel"
 # How long the next screen is waited for after a tap, and the whole way home.
 WAIT_S, HOME_S, POLL_S = 6.0, 30.0, 0.4
+# So long two frames in a row are waited for that both show a full castle.
+FILL_S = 4.0
 # After so many failures in a row the clan is left alone for a while.
 MAX_FAILURES = 3
 PAUSE_S = 3 * 3600
@@ -51,6 +59,8 @@ class CastleStatus(StrEnum):
     # "Send" was tapped, but the game did not show that it took the request.
     UNCLEAR = "unclear"
     FAILED = "failed"
+    # A stop or a pause was asked for on the way (``look``).
+    HALTED = "halted"
 
 
 @dataclass(frozen=True)
@@ -58,6 +68,9 @@ class CastleResult:
     status: CastleStatus
     reason: str = ""
     home: bool = False
+    # ``look`` only: what the castle holds, and whether the castle button was tapped.
+    fill: Fill = Fill.UNKNOWN
+    asked: bool = False
 
 
 def castle_buttons(scout: ScoutLayout) -> Mapping[str, RankedButton]:
@@ -68,7 +81,7 @@ def castle_buttons(scout: ScoutLayout) -> Mapping[str, RankedButton]:
     return {
         "attack": RankedButton(Screen.VILLAGE, attack.tap, attack.rect, 3),
         "edit_army": RankedButton(Screen.ATTACK_MENU, edit.tap, edit.rect, 3),
-        ASK: RankedButton(Screen.ARMY_EDITOR, Point(1050, 565), ask, 1, request_free),
+        ASK: RankedButton(Screen.ARMY_EDITOR, Point(1050, 565), ask, 1, request_ready),
         # No screen of the classifier: the window is its own proof.
         FIELD: RankedButton(
             Screen.UNKNOWN, Point(600, 380), Region(352, 330, 494, 90), 2, request_window
@@ -103,8 +116,12 @@ class CastleRequest:
         *,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
+        halt: Callable[[], bool] = lambda: False,
     ) -> None:
         self._device = device
+        # Obeyed before every tap but those on the way home, and while the castle is read.
+        self._halt = halt
+        self._fill = Fill.UNKNOWN
         self._classifier = classifier
         self._sleep = sleep
         self._clock = clock
@@ -117,9 +134,17 @@ class CastleRequest:
         return [tap.button for tap in self._tapper.taps]
 
     def run(self) -> CastleResult:
+        return self._go(self._ask)
+
+    def look(self, ask: bool) -> CastleResult:
+        """How full is the castle? ``ask``: send the free request when it is not full."""
+        result = self._go(lambda: self._look(ask))
+        return replace(result, fill=self._fill, asked=ASK in self.taps)
+
+    def _go(self, way: Callable[[], None]) -> CastleResult:
         status, reason = CastleStatus.SENT, ""
         try:
-            self._ask()
+            way()
         except _Stop as stop:
             status, reason = stop.status, stop.reason
         except (SessionLocked, WindowMinimized):
@@ -134,10 +159,41 @@ class CastleRequest:
         )
         return CastleResult(status, reason, home)
 
-    def _ask(self) -> None:
+    def _open(self) -> None:
         self._press("attack", lambda f: self._is(f, Screen.ATTACK_MENU))
         self._press("edit_army", lambda f: self._is(f, Screen.ARMY_EDITOR))
-        if not self._wait(request_free, 2 * POLL_S):
+
+    def _look(self, ask: bool) -> None:
+        self._open()
+        self._fill = self._read_fill()
+        if self._fill is Fill.FULL:
+            raise _Stop(CastleStatus.NOT_FREE, "the castle is full")
+        if not ask:
+            raise _Stop(CastleStatus.NOT_FREE, "asked a short time ago")
+        self._send()
+
+    def _read_fill(self) -> Fill:
+        """The last look, after two in a row that said "full" or ``FILL_S``: the editor fades
+        in, and what covers it is gone soon."""
+        until = self._clock() + FILL_S
+        last = Fill.UNKNOWN
+        while True:
+            self._obey()
+            frame = self._device.screenshot()
+            now = castle_fill(frame) if self._is(frame, Screen.ARMY_EDITOR) else Fill.UNKNOWN
+            if now is last and (now is Fill.FULL or self._clock() >= until):
+                return now
+            if self._clock() >= until + FILL_S:
+                return Fill.UNKNOWN
+            last = now
+            self._sleep(POLL_S)
+
+    def _ask(self) -> None:
+        self._open()
+        self._send()
+
+    def _send(self) -> None:
+        if not self._wait(request_ready, 2 * POLL_S):
             raise _Stop(CastleStatus.NOT_FREE, "no free request")
         self._press(ASK, request_window)
         # Always: a text may show late, and a single thin letter looks like the caret. So an
@@ -167,12 +223,17 @@ class CastleRequest:
                 return False
             self._sleep(POLL_S)
 
+    def _obey(self) -> None:
+        if self._halt():
+            raise _Stop(CastleStatus.HALTED, "asked to stop")
+
     def _press(self, name: str, then: Callable[[Frame], bool]) -> None:
         """Tap ``name`` until ``then`` shows, as often as the button allows."""
         while self._tapper.left(name) > 0:
             tapped = False
             until = self._clock() + WAIT_S
             while not tapped and self._clock() < until:
+                self._obey()
                 tapped, _ = self._tapper.press(name)
                 if not tapped:
                     self._sleep(POLL_S)

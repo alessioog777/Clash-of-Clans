@@ -14,6 +14,7 @@ from cocbot.account_run import detect_account
 from cocbot.apprentice_run import chain, make_apprentice_routine
 from cocbot.army_run import make_army_routine
 from cocbot.castle_request import make_castle_routine
+from cocbot.castle_wait import make_castle_wait
 from cocbot.config import Config
 from cocbot.control import RunControl, make_control
 from cocbot.control_files import RANKED_REASON
@@ -174,18 +175,20 @@ def _ranked_registry(
     clock: Callable[[], float],
 ) -> HandlerRegistry:
     """Ranked battles go alone: of what the configuration switches on for other runs only the
-    request for castle troops is here."""
+    request for castle troops is here, and the wait for them."""
     routines: list[RankedRoutine] = []
     extra: dict[str, object] = {}
     army = None
     if args.army:
         army = make_army_routine(config, classifier, sleep=sleep, clock=clock)
         extra["army"] = army.wrap
-    _add_castle(config, classifier, extra, sleep, clock)
+    halt = control.asked_to_halt
+    castle = make_castle_wait(config, classifier, halt=halt, sleep=sleep, clock=clock)
     ranked = make_ranked(
-        config, classifier, run_id=control.state.run_id, halt=control.asked_to_halt,
+        config, classifier, run_id=control.state.run_id, halt=halt,
         save=dump_saver(config.capture.dir), once=args.once, sleep=sleep, clock=clock,
         made=routines.append, not_ready=lambda: "" if army is None else army.failed,
+        castle=castle,
     )  # fmt: skip
     control.end_reason = RANKED_REASON
     control.ended = lambda: routines[0].ended if routines else ""

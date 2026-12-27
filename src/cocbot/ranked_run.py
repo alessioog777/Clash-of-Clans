@@ -9,8 +9,9 @@ run ends.
 After "Attack!" there is no second one for this battle. It is never ended or surrendered, and
 when its plan is stopped by something it goes on as soon as the battle is seen again; a battle
 that did not go by the plan to its end is the last one of the run. What goes wrong before it
-costs nothing and is tried ``TRIES`` times; only an army that ``--army`` could not set ends the
-run at once. ``ended`` is one of ``control_files.RANKED_ENDS``.
+costs nothing and is tried ``TRIES`` times. With ``[castle] enabled`` each attack waits for a
+full clan castle first (``castle_wait``), from tick to tick. Only an army that ``--army`` could
+not set ends the run at once. ``ended`` is one of ``control_files.RANKED_ENDS``.
 """
 
 import logging
@@ -21,6 +22,7 @@ from typing import Protocol
 
 from cocbot.attack import Attack, AttackResult, AttackStatus, require_attack_screens
 from cocbot.attack_tap import Sight
+from cocbot.castle_wait import CastleWait
 from cocbot.config import Config
 from cocbot.device import Device
 from cocbot.errors import SessionLocked
@@ -91,7 +93,15 @@ class RankedRoutine:
         *,
         once: bool = False,
         not_ready: Callable[[], str] = lambda: "",
+        castle: CastleWait | None = None,
+        halt: Callable[[], bool] = lambda: False,
     ) -> None:
+        self._halt = halt
+        # Waits for the troops of the clan before each attack; None: nobody waits.
+        self._castle = castle
+        # While it waits: the card was read, and after which look that was tried last.
+        self._card_seen = False
+        self._card_try = 0
         # Why no attack may be made yet, asked before each: the army of ``--army`` was not set.
         self._not_ready = not_ready
         self._settle_s = settle_s
@@ -117,8 +127,35 @@ class RankedRoutine:
             self._last_look(ctx)
         elif why := self._not_ready():
             self._end("no_battle", f"the army was not selected: {why}")
-        else:
+        elif self._castle is None or self._castle_ready(self._castle, ctx):
             self._attack(ctx)
+
+    def _castle_ready(self, castle: CastleWait, ctx: TickContext) -> bool:
+        """Look into the castle when it is time. A wait goes on only for an attack there is: the
+        card is looked at until it was read once, at most one time per look."""
+        looks = castle.looks
+        if castle.ready(ctx.device, ctx.now):
+            return True
+        away = castle.looks != looks and not castle.home
+        due = castle.waiting and not self._card_seen and castle.looks != self._card_try
+        if due and not away and not self._halt():
+            self._card_try = castle.looks
+            self._card_look(ctx)
+        return False
+
+    def _card_look(self, ctx: TickContext) -> None:
+        """End the run now when the card forbids the attack. A card that is not seen says
+        nothing: the way into the battle reads it again."""
+        search = self._search(ctx, look_only=True)
+        result = search.run()
+        self._read(search)
+        card = search.card
+        if card is None:
+            return
+        self._card_seen = True
+        if card.state is not CardState.OPEN or self._expected not in (None, card.used):
+            said = f"the card says {card.state.value}, {card.used} attacks used"
+            self._end(self._why(search), result.reason or said)
 
     def _ready(self, ctx: TickContext) -> bool:
         return (
@@ -191,6 +228,9 @@ class RankedRoutine:
     def _fought(self, result: AttackResult) -> None:
         self.made += 1
         self._tries = 0
+        if self._castle is not None:
+            self._castle.reset()
+            self._card_seen, self._card_try = False, 0
         attack = self._file.now.attacks[-1]
         if result.battle is not None:
             attack.stars, attack.percent = result.battle.stars, result.battle.percent
@@ -268,6 +308,7 @@ def make_ranked(
     templates_dir: Path | None = None,
     made: Callable[[RankedRoutine], None] = lambda _routine: None,
     not_ready: Callable[[], str] = lambda: "",
+    castle: CastleWait | None = None,
 ) -> Callable[[Handler], Handler]:
     """For ``build_registry``, like ``farm.make_farm``: every file is loaded and checked here.
     The troops are laid down by the same plan as at the farm, but without its rules about
@@ -321,7 +362,7 @@ def make_ranked(
         routine = RankedRoutine(
             config.village.settle_s, village, make_search, fight,
             StatusFile(config.logging.dir, run_id, wall_clock), once=once,
-            not_ready=not_ready,
+            not_ready=not_ready, castle=castle, halt=halt,
         )  # fmt: skip
         made(routine)
         return routine.handle

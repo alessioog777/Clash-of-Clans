@@ -52,6 +52,7 @@ _ACTIVITIES = {
     "obstacles_end": _NEXT,
     "farm_attack": "startet einen Angriff",
     "ranked_start": "bereitet einen gewerteten Angriff vor",
+    "castle_wait": "wartet vor dem gewerteten Angriff auf Truppen vom Clan",
     "ranked_attack_end": _NEXT,
     "ranked_end": _NEXT,
     "scout_start": "sucht einen Gegner",
