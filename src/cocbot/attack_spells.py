@@ -6,11 +6,13 @@ buildings. Lightning and Earthquake keep the points of the plan in every one: th
 by falling on the same place.
 
 While no troop is to be seen the spell goes to where the army was seen last, if that was at most
-``KNOWN_S`` ago (``_known_place``): the battle goes on, so some of it may still live. Without such
-a place it stays in the bar: on a fixed point it would only hit an empty town hall (25.12.). Two
-exceptions go to where the army should be by now (``_lane_place``): a Totem, which helps most
-before the troops are hit (unhurt Dragons show no health bar), and whatever ``spells_left`` still
-finds in the bar, as nothing comes after it.
+``KNOWN_S`` ago (``_known_place``): the battle goes on, so some of it may still live. But troops
+under a spell of the same kind that still works are not looked for: when that place lies under one,
+the army is probably still there, and the spell waits in the bar for ``spells_left``, which puts it
+beside. Without any place it stays in the bar too: on a fixed point it would only hit an empty
+town hall (25.12.). Two exceptions go to where the army should be by now (``_lane_place``): a
+Totem, which helps most before the troops are hit (unhurt Dragons show no health bar), and
+whatever ``spells_left`` still finds in the bar, as nothing comes after it.
 
 From ``LATE_S`` after the first troop on, the army may be gone before the next look: the first
 place seen counts. On a slow PC spells stayed in the bar because of three looks for each of them.
@@ -136,24 +138,51 @@ class SpellsOnTroops:
         return [p for unit, p, at in self._spells_out if unit == kind and now - at < WORKS_S]
 
     def _known_place(self, kind: str) -> Point | None:
-        """Where the army was seen last, or a spell further on its way when one lies there."""
+        """Where the army was seen last. When a spell of this kind still works there, None: the
+        army may be hidden under it. In the last step it is the next free place instead."""
         if self._army_at is None or self._clock() - self._army_at[1] > KNOWN_S:
             return None
-        battle, known = self._layout.battle, self._army_at[0]
-        place, taken = known, self._working(kind)
-        way = AHEAD.get(self._edges[0]) if self._edges else None
-        if way is not None and any(_covers(spell, known) for spell in taken):
-            on = Point(
-                round(known.x + math.copysign(APART * AREA_X, way[0])),
-                round(known.y + math.copysign(APART * AREA_Y, way[1])),
-            )
-            try:
-                check_map_point(on, self._layout.size, battle.map, battle.hud)
-                place = on
-            except InputError as exc:
-                log.debug(format_event("attack_spell_aim", status="off_map", why=str(exc)))
+        place, taken = self._army_at[0], self._working(kind)
+        if any(_covers(spell, place) for spell in taken):
+            if not self._last_spells:
+                log.info(format_event("attack_spell_aim", status="covered", x=place.x, y=place.y))
+                return None
+            place = self._free_place(place, taken)
         log.info(format_event("attack_spell_aim", status="known", x=place.x, y=place.y))
         return place
+
+    def _free_place(self, known: Point, taken: list[Point]) -> Point:
+        """The first place without a working spell: on the way of the army from ``known``, then
+        to its sides, then behind it. Without one the place whose spell ends first."""
+        places = [known]
+        way = AHEAD.get(self._edges[0]) if self._edges else None
+        if way is not None:
+            x = math.copysign(APART * AREA_X, way[0])
+            y = math.copysign(APART * AREA_Y, way[1])
+            for right, down in ((1, 1), (2, 2), (1, -1), (-1, 1), (-1, -1)):
+                place = Point(round(known.x + right * x), round(known.y + down * y))
+                if self._in_village(place):
+                    places.append(place)
+        # ``taken`` is in the order the spells went out: the last one on a place ends last.
+        ends = [max((i for i, t in enumerate(taken) if _covers(t, p)), default=-1) for p in places]
+        return places[ends.index(min(ends))]
+
+    def _village(self) -> tuple[Point, int, int]:
+        """The middle of the village and the half of its width and height."""
+        left, right = self._layout.battle.inner_left, self._layout.battle.inner_right
+        half = (right.x - left.x) // 2
+        return Point((left.x + right.x) // 2, left.y), half, half * 3 // 4
+
+    def _in_village(self, place: Point) -> bool:
+        battle, (middle, half_x, half_y) = self._layout.battle, self._village()
+        if abs(place.x - middle.x) / half_x + abs(place.y - middle.y) / half_y > 1:
+            return False
+        try:
+            check_map_point(place, self._layout.size, battle.map, battle.hud)
+        except InputError as exc:
+            log.debug(format_event("attack_spell_aim", status="off_map", why=str(exc)))
+            return False
+        return True
 
     def _lane_place(self) -> Point | None:
         """On the way over the town hall to the middle, by the time since the first troop."""
@@ -161,8 +190,7 @@ class SpellsOnTroops:
             return None
         battle, hall = self._layout.battle, self.report.hall
         start = battle.deploy[self._edges[0]].points[0]
-        left, right = battle.inner_left, battle.inner_right
-        middle = Point((left.x + right.x) // 2, left.y)
+        middle = self._village()[0]
         seconds = self._battle_s() - LANE_FROM_S
         to_go = max(seconds * LANE_SPEED, LANE_LEAST)
         place = start
@@ -195,10 +223,8 @@ class SpellsOnTroops:
             self._sleep(MOVE_S)
             frame = self._sight().frame
         taken = self._working(kind)
-        left, right = battle.inner_left, battle.inner_right
-        middle = Point((left.x + right.x) // 2, left.y)
-        half = (right.x - left.x) // 2
-        village = (middle, half, half * 3 // 4)
+        village = self._village()
+        middle = village[0]
         lead = LEADS.get(kind, 1.0)
         way = AHEAD.get(self._edges[0]) if self._edges and lead else None
         ahead = None if way is None else (way[0] * lead, way[1] * lead)
