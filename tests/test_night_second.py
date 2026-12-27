@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 from night_battle_game import fight
 
+from cocbot import night_second
 from cocbot.geometry import Point
 from cocbot.night_ground import inset
 from cocbot.night_second import (
@@ -91,3 +92,25 @@ def test_a_base_without_room_at_the_lower_left_is_attacked_from_the_right():
     for point in places:
         assert point.x > 600 and inside(point) and allowed("ground", point), point
         assert away[point.y, point.x] >= 40, point
+
+
+def test_a_base_that_fills_the_lower_half_is_attacked_from_above():
+    """Battle 1031 of 27.12.2026: no place on either lower side."""
+    frame = fight("second_low.jpg")
+    away, (places, spare) = clearance(frame), second_places(frame)
+    assert len(places) >= 8 and spare == []
+    for point in places:
+        assert allowed("ground", point) and away[point.y, point.x] >= 45, point
+        assert point.y < 350, point
+    first = places[0]
+    assert all(math.dist((p.x, p.y), (first.x, first.y)) < 200 for p in places[:8])
+
+
+def test_a_few_doubtful_places_do_not_hide_those_above(monkeypatch):
+    """Battle 1031 while the picture still moved: one place, in the trees."""
+    frame, doubtful = fight("second_low.jpg"), Point(493, 608)
+    sides = iter([[doubtful], []])
+    monkeypatch.setattr(night_second, "_side", lambda *_: next(sides))
+    places, spare = second_places(frame)
+    assert places == [doubtful] and len(spare) >= 8
+    assert all(point.y < 350 for point in spare)

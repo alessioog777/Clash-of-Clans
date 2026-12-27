@@ -240,10 +240,13 @@ class NightBattle:
         places, spare = second_places(frame)
         if stage.good:
             # Later rounds stay on the side that worked.
-            left = stage.good[0].x < MIDDLE.x
+            def side(p: Point) -> tuple[bool, bool]:
+                return p.x < MIDDLE.x, p.y < MIDDLE.y
+
             found = [p for p in (*places, *spare) if p not in stage.good]
-            places = [*stage.good, *(p for p in found if (p.x < MIDDLE.x) == left)]
-            spare = [p for p in found if (p.x < MIDDLE.x) != left]
+            same = side(stage.good[0])
+            places = [*stage.good, *(p for p in found if side(p) == same)]
+            spare = [p for p in found if side(p) != same]
         if all(p in stage.refused for p in (*places, *spare)):
             stage.refused.clear()  # the taps may have been lost: better again than never
         log.info(format_event("night_deploy", stage=2, troops=len(order), places=len(places)))

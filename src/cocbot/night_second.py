@@ -44,6 +44,9 @@ GRID_PX = 40
 APART_PX = 12
 # A place this close to a refused one is tried only when no other is left.
 REFUSED_PX = 40
+# At the upper sides a place is no further than this from the base: there the edge of the
+# floor is not known.
+AROUND_PX = 160
 # With fewer places than this on the left the right side goes first when it has more.
 FEW = 3
 # The floor is about as wide on both sides of the middle of the picture; it differs from map
@@ -133,7 +136,28 @@ def second_places(frame: Frame) -> tuple[list[Point], list[Point]]:
         mirrored = Outline(cv2.convexHull(corners.astype(np.int32)), base.margin, base.source)
     others = (Point(WIDTH - p.x, p.y) for p in _side(away[:, ::-1], mirrored))
     right = _apart((p for p in others if p.x > MIDDLE.x and allowed("ground", p)), left, APART_PX)
-    return (right, left) if len(left) < min(FEW, len(right)) else (left, right)
+    places, spare = (right, left) if len(left) < min(FEW, len(right)) else (left, right)
+    if base is not None and len(left) + len(right) < FEW:
+        # Those few may be wrong, too.
+        spare = spare + _around(away, base)
+    return (places, spare) if places else (spare, [])
+
+
+def _around(away: np.ndarray, base: Outline) -> list[Point]:
+    """Every clear place close to the upper sides of the base, for one that fills the lower half
+    of the floor (battle 1031): the closest one first, then those next to it."""
+    points = [
+        point
+        for y in range(GRID_PX, MIDDLE.y, GRID_PX)
+        for x in range(GRID_PX, away.shape[1], GRID_PX)
+        if away[y, x] >= BASE_MARGIN[1]
+        and allowed("ground", point := Point(x, y))
+        and 0 < base.distance(point) <= AROUND_PX
+    ]
+    if not points:
+        return []
+    first = min(points, key=base.distance)
+    return sorted(points, key=lambda p: math.dist((p.x, p.y), (first.x, first.y)))
 
 
 def _side(away: np.ndarray, base: Outline | None) -> list[Point]:
