@@ -84,6 +84,8 @@ class Screen(StrEnum):
     NIGHT_START_ATTACK = "night_start_attack"
     # "Choose Army", behind "Edit Army" of the window before.
     NIGHT_ARMY = "night_army"
+    # "Searching for opponents..." in the clouds after "Find Now!", with a red "Cancel".
+    NIGHT_SEARCH = "night_search"
     # An enemy base before each of the two stages ("Battle starts in:"), and the battle.
     NIGHT_SCOUT = "night_scout"
     NIGHT_BATTLE = "night_battle"

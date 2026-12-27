@@ -149,6 +149,8 @@ class NightFlow:
                 self._gather(parts)
             # The battle machine may be upgraded now, also when no battle came about.
             self._build(parts, battle_planned=False)
+            if summary.no_opponent:
+                raise NightEnd(NightStatus.NO_OPPONENT, "the game found no opponent")
 
     def _fights(self, parts: frozenset[Part], battles: int) -> int:
         if Part.BATTLE not in parts or battles <= 0:

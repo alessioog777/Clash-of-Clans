@@ -25,6 +25,7 @@ from cocbot.night_vision import (
     boost_close,
     cart_window,
     result_screen,
+    search_page,
     star_bonus_okay,
     start_window,
     template,
@@ -136,6 +137,7 @@ CLOSERS: Mapping[Screen, tuple[str, Finder]] = {
     Screen.NIGHT_BOOST_DIALOG: ("x_boost", boost_close),
     Screen.NIGHT_START_ATTACK: ("x_start", start_window),
     Screen.NIGHT_ARMY: ("x_army", army_window),
+    Screen.NIGHT_SEARCH: ("search_cancel", search_page),
     Screen.NIGHT_STAR_BONUS: ("bonus_okay", star_bonus_okay),
     Screen.NIGHT_RESULT: ("return_home", _return_home),
 }

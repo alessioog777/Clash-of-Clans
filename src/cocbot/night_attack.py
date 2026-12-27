@@ -4,7 +4,7 @@ Starts in the night village and ends there, or in its star bonus window. A battl
 written to ``logs/night.json`` before "Find Now!" is tapped. No battle without the wanted
 army (checked once per trip, and again when a battle showed other troops), over the limits,
 after the star bonus of the day is earned (``until_star_bonus``), after two poor battles in a
-row, or once a stop was asked for.
+row, after ``MAX_EMPTY`` searches that found no opponent, or once a stop was asked for.
 """
 
 import logging
@@ -32,6 +32,8 @@ log = logging.getLogger("cocbot.night")
 # Fewer stars than this is a poor battle: not even half of the first base fell.
 POOR_STARS = 1
 MAX_POOR = 2
+# So often per trip the game may find no opponent. Each search takes a minute.
+MAX_EMPTY = 3
 EARNED = "the star bonus is earned"
 
 
@@ -53,7 +55,7 @@ class NightAttacker:
         hand: NightHand,
         *,
         stop_wanted: Callable[[], bool] = lambda: False,
-        fight: Callable[[], BattleOutcome] | None = None,
+        fight: Callable[[], BattleOutcome | None] | None = None,
     ) -> None:
         self.hand = hand
         self._stop_wanted = stop_wanted
@@ -62,7 +64,7 @@ class NightAttacker:
 
     def __call__(self, limit: int) -> BattleSummary:
         hand, cfg = self.hand, self.hand.config
-        fought = stars = poor = 0
+        fought = stars = poor = empty = 0
         while fought < limit:
             why = self._why_not(fought)
             if why:
@@ -79,6 +81,12 @@ class NightAttacker:
                 hand.result.battles += fought
                 hand.result.stars += stars
                 raise
+            if outcome is None:
+                fought, empty = fought - 1, empty + 1
+                self._not_fought(empty)
+                if empty >= MAX_EMPTY:
+                    break
+                continue
             stars += outcome.stars or 0
             log.info(format_event("night_attack", number=fought, limit=limit, stars=outcome.stars))
             self._back_in_village()
@@ -88,7 +96,17 @@ class NightAttacker:
                 break
             if cfg.max_battles_per_day <= hand.memory.battles_today():
                 break
-        return BattleSummary(fought, stars)
+        return BattleSummary(fought, stars, no_opponent=empty >= MAX_EMPTY)
+
+    def _not_fought(self, empty: int) -> None:
+        """No opponent was found: the battle written down before the search was none."""
+        log.warning(format_event("night_no_opponent", number=empty, limit=MAX_EMPTY))
+        try:
+            self.hand.memory.no_battle()
+        except OSError as exc:
+            # It counts for the limit of the day, nothing more.
+            log.warning(format_event("night_log_failed") + f" - {exc}")
+        self._back_in_village()
 
     def _why_not(self, fought: int) -> str:
         hand, cfg = self.hand, self.hand.config

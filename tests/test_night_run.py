@@ -115,7 +115,7 @@ def test_no_trip_once_a_stop_was_asked_for():
     assert rig.trips == 0
 
 
-@pytest.mark.parametrize("status", [S.SKIPPED, S.BOAT_NOT_FOUND, S.UNREADABLE])
+@pytest.mark.parametrize("status", [S.SKIPPED, S.BOAT_NOT_FOUND, S.UNREADABLE, S.NO_OPPONENT])
 def test_a_trip_that_did_not_end_well_waits_the_backoff(status):
     rig = Rig(FakeFlow(status))
     rig.tick(10)

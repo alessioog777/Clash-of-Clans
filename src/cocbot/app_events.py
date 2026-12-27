@@ -198,6 +198,7 @@ _NIGHT_ENDS = {
     "dry_run": Note("Builder Base: trial run, nothing was tapped", "night"),
     "boat_not_found": _trouble("Builder Base: the boat was not found"),
     "unreadable": _trouble("Builder Base: something was unreadable, the bot tries again later"),
+    "no_opponent": _trouble("Builder Base: no opponent was found, the bot tries again later"),
     "skipped": Note("Builder Base: something was in the way, the bot tries again later", "night"),
 }
 

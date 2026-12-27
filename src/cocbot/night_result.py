@@ -14,6 +14,8 @@ class NightStatus(StrEnum):
     BOAT_NOT_FOUND = "boat_not_found"
     # What should be read or tapped was not certain; the home village is back.
     UNREADABLE = "unreadable"
+    # The game found nobody to attack; the search was cancelled and the home village is back.
+    NO_OPPONENT = "no_opponent"
     # A popup of the game came between; the supervisor deals with it.
     SKIPPED = "skipped"
     # -- these end the routine for the run --
@@ -34,6 +36,8 @@ class BattleSummary:
 
     fought: int = 0
     stars: int = 0
+    # The last searches found nobody: the next trip waits like after one that did not end well.
+    no_opponent: bool = False
 
 
 @dataclass

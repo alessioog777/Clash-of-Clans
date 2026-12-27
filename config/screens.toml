@@ -653,6 +653,15 @@ anchor = [
   { name = "close_x", template = "night/army_x.png", region = [1017, 125, 54, 54], threshold = 0.9, max_diff = 20 },
 ]
 
+# "Searching for opponents...": the clouds after "Find Now!". The axes and the magnifier move,
+# the words and the red "Cancel" stand still.
+[[screen]]
+id = "night_search"
+anchor = [
+  { name = "words", template = "night/search_text.png", region = [396, 417, 406, 51], threshold = 0.9, max_diff = 18 },
+  { name = "cancel", template = "night/search_cancel.png", region = [546, 582, 106, 50], threshold = 0.9, max_diff = 18 },
+]
+
 # A battle: the header tells the 60 s before each stage from the battle itself. A battle at
 # home has the same header, but never "Defender" over the enemy's name (0.40 at most, here
 # 0.96 and more). In the last seconds "Battle ends in:" flickers: one look without it is no
