@@ -39,6 +39,7 @@ from cocbot.attack_cards import units_gone, units_of
 from cocbot.attack_cards import usable as _usable
 from cocbot.attack_cards import used as _used
 from cocbot.attack_cards import went_out as _went_out
+from cocbot.attack_early import EarlyAbility
 from cocbot.attack_edge import EdgeFinder, EdgeOut
 from cocbot.attack_layout import AttackLayout
 from cocbot.attack_plan import Step
@@ -91,7 +92,7 @@ class _Over(Exception):
     """The battle is over (or was never there): nothing is left to do but go home."""
 
 
-class Battle(StepsOut, RestOut, ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops):
+class Battle(StepsOut, RestOut, ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroops, EarlyAbility):
     def __init__(
         self,
         tapper: AttackTapper,
@@ -168,6 +169,9 @@ class Battle(StepsOut, RestOut, ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroo
                     self._paused += sight.at - popup_at
                 self._frame = sight.frame
                 self._seen = sight.bar or self._seen
+                if self._helped(sight):
+                    popup_at = None
+                    continue
                 return sight
             if sight.screen is Screen.REWARD_POPUP and popup_at is None:
                 popup_at = sight.at
@@ -264,6 +268,7 @@ class Battle(StepsOut, RestOut, ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroo
         self._all_steps, self._first_edges = plan.steps, tuple(self._edges)
         if self._aim is not None:
             self._zap(self._aim)
+        self._watch_heroes(plan.steps)
         self._steps = list(plan.steps)
 
     def _reference(self) -> TroopBar:

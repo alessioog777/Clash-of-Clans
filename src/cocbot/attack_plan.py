@@ -16,6 +16,7 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from pathlib import Path
+from typing import Any
 
 from cocbot.battle_layout import EDGES, MAX_POINTS
 from cocbot.errors import InputError, VisionError
@@ -30,6 +31,7 @@ MAX_AT_S = 180
 MAX_PLANS = 8
 DEFAULT_NAME = "default"
 _UNIT_CHARS = frozenset("abcdefghijklmnopqrstuvwxyz0123456789_")
+_EARLY = frozenset({"early", "early_from_s", "early_below"})
 
 
 class Action(StrEnum):
@@ -40,6 +42,15 @@ class Action(StrEnum):
     # the other, on the spell points of the step (taken in turn). No unit: the bar says
     # which spells there are, so a spell the plan does not name is not left unused.
     SPELLS_LEFT = "spells_left"
+
+
+class Early(StrEnum):
+    """What an ability step does when a hero is in distress before its time."""
+
+    OFF = "off"
+    # Only log when it would have been used (``attack_early``).
+    SHADOW = "shadow"
+    USE = "use"
 
 
 # The unit of a "spells_left" step: it names no unit of its own.
@@ -56,6 +67,11 @@ class Step:
     points: tuple[int, ...] = ()
     each: int = 1
     at_s: float = 0.0
+    # Only for "ability" (``attack_early``): from ``early_from_s`` on it is used before
+    # ``at_s`` when one of these heroes has at most so many percent of health.
+    early: Early = Early.OFF
+    early_from_s: float = 0.0
+    early_below: tuple[tuple[str, int], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -119,9 +135,31 @@ def _parse_timing(value: object, where: str) -> Timing:
     return Timing(**values)
 
 
+def _parse_early(table: Mapping[str, object], at_s: float, where: str) -> dict[str, Any]:
+    """The fields of ``Step`` for a use before its time; none without ``early``."""
+    given = _EARLY & set(table)
+    if not given:
+        return {}
+    if table.get("action") != Action.ABILITY or given != _EARLY:
+        raise VisionError(f"{where}: {', '.join(sorted(_EARLY))} belong together, to an ability")
+    early, from_s, below = table["early"], table["early_from_s"], table["early_below"]
+    if early not in tuple(Early):
+        raise VisionError(f"{where}: early must be one of {', '.join(Early)}")
+    if type(from_s) not in (int, float) or not 0 <= float(from_s) < at_s:
+        raise VisionError(f"{where}: early_from_s must be a number from 0 to below at_s")
+    heroes = _table(below, f"{where} early_below")
+    if not heroes:
+        raise VisionError(f"{where} early_below: needs one or more heroes")
+    limits = tuple(
+        (unit_name(unit, f"{where} early_below"), _integer(value, 1, 99, f"{where} {unit}"))
+        for unit, value in heroes.items()
+    )
+    return {"early": Early(early), "early_from_s": float(from_s), "early_below": limits}
+
+
 def parse_step(table: Mapping[str, object], where: str) -> Step:
     for key in table:
-        if key not in {"unit", "action", "points", "each", "at_s"}:
+        if key not in {"unit", "action", "points", "each", "at_s"} | _EARLY:
             raise VisionError(f"{where}: unknown key {key!r}")
     unit, action = table.get("unit", ANY_SPELL), table.get("action")
     if action == Action.SPELLS_LEFT:
@@ -147,7 +185,8 @@ def parse_step(table: Mapping[str, object], where: str) -> Step:
     if type(at_s) not in (int, float) or not 0 <= float(at_s) <= MAX_AT_S:
         raise VisionError(f"{where}: at_s must be a number between 0 and {MAX_AT_S}")
     each = _integer(table.get("each", 1), 1, MAX_EACH, f"{where} each")
-    return Step(unit, action, tuple(points), each, float(at_s))
+    early = _parse_early(table, float(at_s), where)
+    return Step(unit, action, tuple(points), each, float(at_s), **early)
 
 
 def unit_name(value: object, where: str) -> str:

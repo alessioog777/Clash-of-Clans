@@ -43,6 +43,7 @@ class StepsOut:
     _wait_for: Callable[[Step], None]
     _spells_left: Callable[[Step], None]
     _ability: Callable[[str], None]
+    _planned_ability: Callable[[str], None]
     _troops_first: Callable[[], None]
     _more_steps: Callable[[], bool]
     _later: Callable[[], None]
@@ -94,6 +95,7 @@ class StepsOut:
             return
         self._wait_for(step)
         if step.action is Action.ABILITY:
+            self._planned_ability(step.unit)
             self._ability(step.unit)
         else:
             self._deploy(step)

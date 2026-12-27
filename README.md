@@ -320,15 +320,19 @@ starts the same routine between its village chores.
 - A changed plan can be on trial: with `[attack] trial_file = "config/attack_trial.toml"` in
   `config/local.toml` every second battle of that army plays it, also after a restart
   (`logs/plan_trial.json`). Off by default.
-- The trial that comes with the bot, `electro_middle`, first sets four Electro Dragons on the
-  flanks of an upper side as a funnel and sends the other seven through the middle 8 s later.
+- The trial that comes with the bot, `electro_warden`, uses the ability of the Grand Warden from
+  18 s on as soon as the Dragon Duke has at most 60 % of his health (or has fallen) or the Warden
+  at most 50 %, else after 36 s like `electro` (`warden_early`). `electro` only logs that moment
+  (`warden_would_fire`); `battle_report` holds both.
   Only bases whose town hall is found above y = 380 take part; on all others the bot plays
   `electro` and no turn is used up. The log says so for both plans
   (`attack_plan_chosen name=... trial_eligible=true|false`). Leave `[edge_points]` off during a
   trial: it would correct refused points of `electro` only.
 - Every battle ends with a line `battle_report`: plan, `trial_eligible`, side, place and level of
   the town hall, cards left over, stars, percent. `python scripts/compare_plans.py
-  logs/cocbot.log*` compares the plans against town hall 19 (`--level` for another one). The log
+  logs/cocbot.log*` compares the plans against town hall 19 (`--level` for another one;
+  `--distress`: only the battles in which a hero was in distress before the time of the
+  ability). The log
   keeps about 8 MB; for a long trial save the files before that or raise
   `[logging] backup_count`.
 - The bot attacks from the upper right only when the town hall is clearly nearer from there than

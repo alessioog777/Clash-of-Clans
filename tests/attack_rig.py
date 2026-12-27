@@ -45,6 +45,7 @@ KINDS = {
     "dragon": (SlotKind.TROOP, 11),
     "baby_dragon": (SlotKind.TROOP, 2),
     "minion_prince": (SlotKind.HERO, None),
+    "dragon_duke": (SlotKind.HERO, None),
     "lightning_spell": (SlotKind.SPELL, 6),
     "earthquake_spell": (SlotKind.SPELL, 3),
 }
@@ -120,7 +121,7 @@ def army(units: Sequence[str] | None = None) -> list[Card]:
 
 
 def put_counters(frame: Frame) -> Frame:
-    """The own resource counters, lit, as every enemy village shows them."""
+    """The own resource counters, lit."""
     for name in ("gold", "elixir", "dark_elixir"):
         region = frames.COUNTER_REGIONS[name]
         frame[region.y : region.y + region.h, region.x : region.x + region.w] = (40, 40, 40)
@@ -160,11 +161,8 @@ def _stamped(enemy: str, label: str, view: int, serial: int) -> Frame:
 def _popup(enemy: str, label: str, view: int, end: bool) -> Frame:
     frame = battle_frames.dimmed(_enemy(enemy, label, view))
     banner = battle_frames.BANNER_END if end else battle_frames.BANNER
-    frames.put(
-        frame,
-        frames.data(banner),
-        battle_frames.BANNER_END_AT if end else battle_frames.BANNER_AT,
-    )
+    at = battle_frames.BANNER_END_AT if end else battle_frames.BANNER_AT
+    frames.put(frame, frames.data(banner), at)
     return frame
 
 
@@ -446,17 +444,19 @@ class AttackSim(GameSim):
         if self._dropped("card"):
             return
         if card.state is CardState.READY and card.count != 0:
-            for other in self.cards:
-                if other.state is CardState.SELECTED:
-                    other.state = CardState.READY
+            self._unselect()
             card.state = CardState.SELECTED
         elif card.state is CardState.DEPLOYED and card.kind is SlotKind.HERO:
             card.state = CardState.SPENT
             self.abilities.append(card.unit)
+            self._unselect()  # as in the game (27.12.)
         elif card.state is CardState.DEPLOYED:
-            self.bad.append(("siege_card", self.state, point))
-            return
+            return self.bad.append(("siege_card", self.state, point))
         self._changed()
+
+    def _unselect(self) -> None:
+        for card in (one for one in self.cards if one.state is CardState.SELECTED):
+            card.state = CardState.READY
 
     def edge_of(self, point: Point) -> str:
         return ("s" if point.y > MAP_CENTER.y else "n") + ("e" if point.x > MAP_CENTER.x else "w")

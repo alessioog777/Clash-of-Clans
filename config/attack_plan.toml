@@ -44,6 +44,9 @@ home_timeout_s = 60
 #                     (numbers of the edge's points in config/battle.toml, 1 = first);
 #           "spell":  the same on the spell points of config/battle.toml;
 #           "ability": tap the card of a deployed hero;
+#                     with `early` = "use" already from `early_from_s` on, once a hero of
+#                     `early_below` has at most so many percent of health or has fallen;
+#                     "shadow" only logs when that would have been (warden_would_fire);
 #           "spells_left": no unit: every spell card the troop bar still holds, one spell
 #                     after the other, on the spell points of `points` in turn, until
 #                     the card is empty. A spell no step names (or whose step was
@@ -464,6 +467,9 @@ aim_spells = true
   unit = "grand_warden"
   action = "ability"
   at_s = 36
+  early = "shadow"
+  early_from_s = 18
+  early_below = { dragon_duke = 60, grand_warden = 50 }
 
   [[plan.step]]
   unit = "rage_spell"
