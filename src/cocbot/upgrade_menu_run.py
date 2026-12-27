@@ -65,6 +65,7 @@ from cocbot.upgrade_menu_flow import MenuUpgrade
 from cocbot.upgrade_menu_home import MenuHome
 from cocbot.upgrade_menu_screens import read_builders, read_hud
 from cocbot.upgrade_menu_tap import MenuTapper
+from cocbot.upgrade_menu_walls_only import NO_WALL_LEFT
 from cocbot.upgrade_priority import (
     KEPT_FOR_WALLS,
     WALL_PAY,
@@ -153,7 +154,10 @@ class MenuScheduler:
             return "menu_stopped"
         limit = self._limit(ctx.now)
         due = self.wall_budget(ctx.now) > 0 and self._walls_due(ctx)
-        if limit is not None and not due:
+        if self._cfg.walls_only:
+            if not due:
+                return "walls_not_due"
+        elif limit is not None and not due:
             # A FREE row is no purchase: past the limits it is still looked for.
             if not self._cfg.new_free or ctx.now < self._free_at:
                 return limit
@@ -208,6 +212,7 @@ class MenuScheduler:
     def step(self, ctx: TickContext) -> MenuResult:
         self.started.append(ctx.now)
         budget, buildings = self.wall_budget(ctx.now), self._limit(ctx.now) is None
+        buildings = buildings and not self._cfg.walls_only
         self._due_at_call = budget > 0 and self._walls_due(ctx)
         log.info(
             format_event("menu_call", number=len(self.started), walls=budget, buildings=buildings)
@@ -248,7 +253,8 @@ class MenuScheduler:
             self.stop(f"menu status {result.status.value}: {result.reason or '-'}")
         elif result.status is UpgradeStatus.NOTHING_ELIGIBLE or result.decided:
             # Walls due and none bought (a counter was not read) is a passing state too.
-            passing = not result.complete or result.reason in PASSING or self._due_at_call
+            due = self._due_at_call and result.reason != NO_WALL_LEFT
+            passing = not result.complete or result.reason in PASSING or due
             wait = INCOMPLETE_RETRY_S if passing else self._cfg.menu_retry_s
             self._retry_at = ctx.now + wait
             self._reopen = {} if result.decided else dict(result.cheapest)
@@ -403,6 +409,12 @@ def walls_due_for(config: Config) -> WallsDue:
     return due
 
 
+def _walls_ready(config: Config) -> bool:
+    """Whether the price cap and the size of a storage that pays walls are known."""
+    paying = [name for name in config.upgrade.resources if name in WALL_PAY]
+    return config.upgrade.town_hall_level > 0 and any(config.farm.capacity(n) for n in paying)
+
+
 def make_menu_scheduler(
     config: Config,
     classifier: ScreenClassifier,
@@ -418,6 +430,12 @@ def make_menu_scheduler(
         return None
     cfg = implemented(config.upgrade.menu)
     chooser = config_chooser(config, cfg)
+    if cfg.walls_only and not _walls_ready(config):
+        log.warning(
+            format_event("menu_walls_only_off")
+            + " - no wall is bought: set upgrade.town_hall_level and the farm capacity of"
+            " a resource of upgrade.resources"
+        )
     if cfg.decide_only:
         log.info(format_event("menu_decide_only") + " - the menu is read, nothing is bought")
     dump = menu_dump_for(config.logging.dir)

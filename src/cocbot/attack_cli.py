@@ -69,7 +69,8 @@ def cmd_attack(
     if args.dry_run:
         device = DryRunDevice(device)
 
-    choice = choice_for(config, layout, classifier, sleep, clock)
+    scout = scout_layout(config)
+    choice = choice_for(config, layout, classifier, sleep, clock, scout.loot)
 
     def show(enemy: ScoutedEnemy) -> None:
         verdict = "attack" if enemy.accepted else "skip"
@@ -78,7 +79,7 @@ def cmd_attack(
     attack = Attack(
         config.scout,
         layout,
-        scout_layout(config),
+        scout,
         classifier,
         device,
         sleep=sleep,

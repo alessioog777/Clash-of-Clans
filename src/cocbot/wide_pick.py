@@ -82,6 +82,10 @@ _PANEL_FOOT = Part(at.ALL, "R", at.PANEL, "B", dx=0.45)
 
 # The box of each mark: its place on a 16:10 picture and a few pixels around it.
 HAMMER = _mark("village/build_hammer.png", (1084, 632, 90, 80), _RIGHT)
+# "Battle" of the home village, only looked for under a window (``village_behind``).
+BATTLE = _mark(
+    ("village/attack_sword.png", "village/attack_chest.png"), (26, 630, 100, 86), _LEFT, 0.75
+)
 AXES = _mark("night/battle_axes.png", (26, 636, 96, 68), _LEFT)
 # Words over the map: what lies between the letters may be brighter than on the template.
 CLOCK_TOWER = replace(
@@ -180,6 +184,16 @@ def filter_window(picture: Frame) -> bool:
     """Whether the filter of the panel is open: the only window that hangs on the panel. Every
     other one (a question, "Upgrade Locked", notifications) lies in the middle."""
     return _plain(picture, _FILTER_PADS, _FILTER_COLOR, _FILTER_NEAR)
+
+
+def village_behind(picture: Frame) -> bool:
+    """Whether the home village lies dimmed behind what the picture shows. No window reaches
+    the buttons at the edges of a 16:9 screen."""
+    for mark in (HAMMER, BATTLE):
+        score, brightness = seen(picture, mark)
+        if score < mark.score or not _DIM[0] <= brightness <= _DIM[1]:
+            return False
+    return True
 
 
 def pick(picture: Frame) -> Layout:

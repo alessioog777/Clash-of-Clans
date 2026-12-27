@@ -41,7 +41,9 @@ from cocbot.panel_ends import (
     SHAPE_READY,
     TOO_OFTEN,
     WRONG_SHAPE,
+    kind_of,
     no_mode_but_wide,
+    old_night,
     old_wide_end,
 )
 from cocbot.panel_ranked import CLEAN, CUT_OFF, OVER_S, ended, in_battle, is_ranked, status_of
@@ -74,6 +76,8 @@ class Mode(Enum):
     # Every ranked attack that is left, or exactly one. One key, which asks first.
     RANKED = ("8", "Gewertet (alle)", True)
     RANKED_ONE = ("8", "Gewertet (nur einer)", True)
+    # Attacks whose gold and elixir go into walls and nothing else.
+    WALLS = ("9", "Mauern farmen", True)
     # No ``cocbot run``: the enemy page with its short jobs (``Runs.start_war``).
     WAR = ("3", "Clankrieg", False)
 
@@ -101,6 +105,8 @@ class Mode(Enum):
             return cls.SINGLE if attack else cls.NIGHT_SINGLE
         if night:
             return cls.BOTH if attack else cls.NIGHT
+        if attack and "--walls-only" in flags:
+            return cls.WALLS
         return cls.FARM if attack else cls.CARE
 
     def flags(self, *, army: bool) -> tuple[str, ...]:
@@ -118,6 +124,9 @@ class Mode(Enum):
             return ("--attack", "--once", *fighters)
         if self is Mode.NIGHT_SINGLE:
             return ("--night", "--once")
+        # Research would spend the elixir, and some magic items finish other upgrades.
+        if self is Mode.WALLS:
+            return ("--attack", "--upgrade", "--walls-only", *fighters)
         care = ("--upgrade", "--items", "--research")
         night = ("--night", "--night-farm") if self.night else ()
         if not self.attack:
@@ -263,20 +272,6 @@ def _ended(state: RunState | None, ranked: RankedStatus | None = None) -> str:
     return _ERRORS.get(error, f"mit einem Fehler beendet: {state.reason}")
 
 
-def _kind(state: RunState) -> set[str]:
-    """The switches that make up the mode; an older bot does not write its ``args``."""
-    kind = {"--once", "--ranked"} & set((state.args or "").split())
-    if state.attack:
-        kind.add("--attack")
-    if state.night:
-        kind.add("--night")
-    return kind
-
-
-def _old_night(flags: Collection[str]) -> bool:
-    return "--night" in flags and not {"--night-farm", "--once"} & set(flags)
-
-
 class Runs:
     """Looks at, starts and controls the run of one project folder."""
 
@@ -362,8 +357,8 @@ class Runs:
             heard = request.id == state.request_id
             if not (heard and state.request_done):
                 waiting, waited = request.action, max(0.0, now - request.at)
-        mode = Mode.WAR if state.war else Mode.of(_kind(state))
-        old = not state.war and _old_night(_kind(state) | set((state.args or "").split()))
+        mode = Mode.WAR if state.war else Mode.of(kind_of(state))
+        old = not state.war and old_night(kind_of(state) | set((state.args or "").split()))
         return RunView(status, mode, state.dry_run, state.since, state.pid, waiting, heard, waited,
                        old_night=old, ranked=status_of(self._directory, state))  # fmt: skip
 
@@ -402,13 +397,13 @@ class Runs:
             # An older bot says only this much; the rest as the panel starts its own runs.
             flags = (Mode.FARM if state.attack else Mode.CARE).flags(army=self._army)
             flags += ("--night",) if state.night else ()
-        return Earlier(flags, state.dry_run, Mode.of(_kind(state)).title)
+        return Earlier(flags, state.dry_run, Mode.of(kind_of(state)).title)
 
     def start_again(self, earlier: Earlier) -> None:
         """Start the run of before; one from before ``--night-farm`` gets that switch, as its
         mode has it today. Raises like ``start``."""
         mode = Mode.of(earlier.flags)
-        farm = ("--night-farm",) if _old_night(earlier.flags) else ()
+        farm = ("--night-farm",) if old_night(earlier.flags) else ()
         dry = ("--dry-run",) if earlier.dry_run or self.dry_run else ()
         self._launch(mode, ("run", *earlier.flags, *farm, *dry))
 

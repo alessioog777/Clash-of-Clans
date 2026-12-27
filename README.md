@@ -221,7 +221,8 @@ With `[opponent] mode = "use"` a village with enough loot (`attack.min_loot`) is
 and judged before it is accepted (`enemy_strength.py`): **good** when its eagle artillery is
 not loaded (the dome is open) or its air defenses are weak (at most early town hall 11),
 **bad** when neither is so and at least about half of its walls have level 13 (blue), or
-when its town hall is not recognised (only 11 and 12 are known), else **middle**. A village on an unknown scenery is middle too, and
+when its town hall is not recognised (only 11 and 12 are known), else **middle**. On a 16:9
+screen the troop bar can hide the town hall: a village where none is seen is middle there. A village on an unknown scenery is middle too, and
 blue walls do not count on the winter night with its blue floor. In 49 attacks of one town hall 12 account with dragons, good ones gave three
 stars 13 of 17 times, middle ones 5 of 16 and bad ones never (0 of 16); the rule was chosen
 on the same attacks, so expect less. With `avoid_loaded_eagle = true` a village whose eagle
@@ -314,8 +315,9 @@ starts the same routine between its village chores.
 
 - `cocbot attack [--max-next N] [--edge EDGE] [--dry-run]` searches like `cocbot scout`
   and attacks the first village whose gold plus elixir is at least `attack.min_loot` (a
-  value that cannot be read counts as 0). Without such a village it ends the search and
-  goes home. Exit codes as for `scout`: 0 done or no target, 3 given up, 1 usage or
+  value that cannot be read counts as 0; when that is what makes the loot too low, the
+  village is zoomed out and read once more, `scout_loot_again` in the log). Without such a
+  village it ends the search and goes home. Exit codes as for `scout`: 0 done or no target, 3 given up, 1 usage or
   configuration.
 - `--edge sw|se|nw|ne` only changes which edge of the plan is tried first; the other edges
   follow in the order of the plan and are still used when the game refuses the first.
@@ -437,15 +439,24 @@ the next interval, from three in a row on after 15 minutes (`farm_skipped_wait`)
 A search that accepts no village (`no_target`) also waits for the next interval; from
 three in a row on farming waits an hour after each (`farm_no_target_wait`). A search that
 shows no village within `scout.search_timeout_s` is left with "Return Home" of the clouds
-(`scout_search_left`); farming goes on after 2, 10, then 30 minutes (`farm_no_opponent`). Any other outcome (`aborted`, `dry_run`, an error,
-Ctrl+C) stops farming for the rest of the run (`event=farm_stopped ...`); the village
-chores and the watchdog go on. After every attack a fresh frame must show the village,
-else farming stops as well and the supervisor treats the screen as on any other tick. The
+(`scout_search_left`); farming goes on after 2, 10, then 30 minutes (`farm_no_opponent`). An
+attack given up before anything was deployed, home again, waits 10, 30, then 60 minutes
+(`farm_backoff`). Any other end is broken off (`farm_broken_off`): the way home was not found,
+an error, troops were out, or a fresh frame after the attack does not show the village. No
+attack starts then while the game is anywhere else; once the village is shown again
+(`farm_village_back`) the next one comes after 1, 10, 30, then 60 minutes, at least 4 when a
+battle may have been running. Only `dry_run`, Ctrl+C and an error that ends the run stop
+farming for good (`event=farm_stopped ...`). The
 attack keeps its own tapper, budgets and screen checks; the supervisor itself still taps
 nothing on attack, battle or result screens and restarts the game when one of them stays.
 `cocbot run --attack --dry-run` lets the first attack log its first tap and stop, which
 ends farming for that run. Log events: `farm_wait why=...` (when the reason changes),
 `farm_attack`, `farm_attack_end`, `farm_home`, `farm_stopped`.
+
+A window that lies over the village and has no screen of its own (the profile, the settings,
+an item) is closed by its red X once it has stayed for 10 s (`window_x_tap`,
+`stray_window.py`): only where windows have it, and only when the village is seen dimmed
+behind it. A window that stays after three taps gets the game restarted, like any dialog.
 
 `cocbot run --attack --once` makes exactly one attack and ends (`farm_once_end`). The user asked
 for it, so full storages and the limits of `[farm]` do not hold it back. A search that found no
@@ -557,6 +568,29 @@ Not verified: the price is read only as the GREEN discounted price above a cross
 price; without a discount every call ends `aborted` (`price_unreadable`). Never seen: a
 wall dialog at another level or with a red price, fewer than 5 builders, white bubbles on the zoomed-out village. Only wall point w1 was tapped live
 zoomed out (bar and banner as at the default zoom); w2 and w3 are measured only.
+
+### Walls only
+
+`cocbot run --attack --upgrade --walls-only` (or `walls_only = true` in `[upgrade.menu]`, or the
+card "Wall Farm") farms and puts the loot into walls. Off by default. While a gold or elixir
+storage of `[upgrade] resources` is at least `farm.full_fraction` full, a call between two
+attacks opens the builder menu, pages down to the first wall row whose level the town hall
+allows and buys one wall after the other with the fuller storage. It ends below
+`walls_until_fraction`, when the next wall is not covered, or at `walls_max_per_call` and
+`walls_max_per_hour`. No building, hero, "New" row or town hall is started, and the wall points
+of `config/upgrade.toml` are not used. Without a wall in the list (`no wall left to upgrade`)
+the menu is opened again only after `menu_retry_s`, and the farm goes on.
+
+It needs `upgrade.town_hall_level`, the capacities `farm.gold_capacity` and
+`farm.elixir_capacity` (`menu_walls_only_off` in the log says so), one free builder, and
+`resources = ["gold", "elixir"]` for elixir to be spent too. The price of the row, of the
+button and of the dialog have to agree and be covered. Gems are never spent, wall rings only
+with `use_wall_rings`. Three calls in a row that fail stop the menu for the run.
+The purchase at town hall 19 (10,000,000 a wall) has not been seen live yet: watch the first one.
+At town hall 19 it needs a game picture of exactly 1200x750. In a scaled window (simulated, no
+such picture is there yet) the tiny level "20" on the wall row is mostly not read, and a row
+without its level is never bought: the log then says `no wall to buy (no_level)`, and the menu
+is opened again every 15 minutes.
 
 ## Magic items and event treats (`cocbot items`, `cocbot run --items`)
 
@@ -1007,6 +1041,7 @@ of the paths; game pictures and logs can show player names. The bot can go on me
 | `6` Einzelangriff (Single Attack) | `cocbot run --attack --once`: one attack at home, then the bot stops |
 | `7` Nachtangriff (Night Attack) | `cocbot run --night --once`: one battle in the night village, then the bot stops |
 | `8` Gewertet (Ranked) | asks first, because every attack counts for the league: `cocbot run --ranked` (all attacks that are left) or `cocbot run --ranked --once` (exactly one), with `--army` as in `2`. Then the bot stops and the panel says how it went |
+| `9` Mauern farmen (Wall Farm) | `cocbot run --attack --upgrade --walls-only`, with `--army` as in `2`: attacks at home, and a full storage buys walls from the builder menu, nothing else ([walls only](#walls-only)) |
 | `P` | pause / go on |
 | `S` | stop cleanly |
 | `Q` | leave the terminal; it asks whether the bot goes on |

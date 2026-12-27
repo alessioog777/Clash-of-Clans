@@ -163,6 +163,13 @@ def hidden(layout: Layout, point: Point) -> bool:
     return View(layout, _NOMINAL).target(MapPoint.of(point)) is None
 
 
+def seams(layout: Layout) -> tuple[Region, ...]:
+    """The places of a frame drawn by ``layout`` that do not show its base: what is left black
+    and the parts from the edges. Their borders are drawn by the bot, not by the game."""
+    ways = _ways(layout, View(layout, _NOMINAL).wide)
+    return *ways.black, *(part.box for part in layout.parts)
+
+
 class WideEye:
     """What one device remembers of its last look: the table a tap goes back through."""
 
@@ -181,6 +188,11 @@ class WideEye:
     def asks_strip(self) -> bool:
         """The last frame does not show the counters."""
         return self.view is not None and self.view.layout.ask_strip
+
+    @property
+    def may_hide_village(self) -> bool:
+        """The last frame may be a window over the village, whose corners it does not show."""
+        return self.view is not None and not self.view.layout.has_map
 
     def forget(self) -> None:
         """The game is not drawn for 16:9 now: an older look says nothing any more."""

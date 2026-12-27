@@ -18,7 +18,8 @@ and the blue wall-ring "Upgrade" with its count).
 * The buttons: the bar's hammer (``menu/wall_bar_hammer.png``, cut from c9; 0.93 on the
   elixir button, 0.24 at most elsewhere) gives each beige button; its body must be beige
   around the hammer, the icon right of its price is told by colour (coin yellow, elixir
-  purple) and the white price is read by the counters' digit reader (``_price``).
+  purple) and the white price is read by the counters' digit reader (``_price``), eight
+  digits by ``read_small_number``.
 * The wall-ring button: a blue body right of them while rings are owned (c9, e07); with
   no ring left the bar has none and the beige buttons sit further right (x 350 and 456,
   live 21.12.). Either layout passes; the ring is a target of the ``wall_ring`` kind
@@ -38,6 +39,7 @@ from cocbot import scaled
 from cocbot.counters import _candidates, _digits_of, _evenly_spaced, load_digit_templates
 from cocbot.geometry import Frame, Point, Region
 from cocbot.upgrade_bar import HAMMER_MAX_DIFF, HAMMER_MIN_SCORE
+from cocbot.upgrade_menu_small_number import read_small_number
 from cocbot.upgrade_vision import (
     BEIGE,
     BLUE,
@@ -251,7 +253,11 @@ def _button(frame: Frame, centre: Point) -> WallButton:
     resource = None
     if (coin >= MIN_ICON_SHARE) != (drop >= MIN_ICON_SHARE):
         resource = "gold" if coin >= MIN_ICON_SHARE else "elixir"
-    return WallButton(centre, beige, resource, _price(_at(centre, PRICE_LABEL).crop(frame)))
+    label = _at(centre, PRICE_LABEL).crop(frame)
+    price = _price(label)
+    if price is None:  # eight digits are written smaller (town hall 19: "10 000 000")
+        price = read_small_number(label)
+    return WallButton(centre, beige, resource, price)
 
 
 def _ring(frame: Frame, right_of: int) -> bool:

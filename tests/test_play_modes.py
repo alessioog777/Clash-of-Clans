@@ -303,6 +303,9 @@ def arguments(*argv):
         ["--once", "--night", "--night-farm"],
         ["--night-farm"],
         ["--night-farm", "--attack"],
+        ["--walls-only"],
+        ["--walls-only", "--attack"],
+        ["--walls-only", "--upgrade", "--attack", "--once"],
     ],
 )
 def test_switches_that_do_not_go_together_are_refused_before_the_game(argv, window_config):
@@ -319,6 +322,25 @@ def test_the_run_knows_every_switch_of_the_panel(mode):
     night_run.check_play(args)
     assert Mode.of(mode.flags(army=True)) is mode
     assert args.once is (mode in (Mode.SINGLE, Mode.NIGHT_SINGLE, Mode.RANKED_ONE))
+
+
+def test_the_wall_farm_never_researches_or_uses_items():
+    assert Mode.WALLS.flags(army=False) == ("--attack", "--upgrade", "--walls-only")
+
+
+@pytest.mark.parametrize("switch", [True, False])
+def test_the_switch_leaves_only_the_walls_of_the_menu(switch, window_config, monkeypatch, tmp_path):
+    given = []
+    monkeypatch.setattr(
+        run_cli, "make_upgrader", lambda config, *a, **k: given.append(config.upgrade.menu)
+    )
+    argv = ["--upgrade", *(["--walls-only"] if switch else [])]
+    run_cli._run_registry(
+        arguments(*argv), window_config, rig_classifier(), RunControl(tmp_path),
+        lambda s: None, lambda: 0.0,
+    )  # fmt: skip
+    menu = window_config.upgrade.menu
+    assert not menu.walls_only and given == [menu.only_walls() if switch else menu]
 
 
 @pytest.mark.parametrize(
@@ -373,7 +395,8 @@ def test_the_registry_is_built_with_the_pace(argv, pace, window_config, monkeypa
 
 
 @pytest.mark.parametrize(
-    ("key", "mode"), [("5", Mode.BOTH), ("6", Mode.SINGLE), ("7", Mode.NIGHT_SINGLE)]
+    ("key", "mode"),
+    [("5", Mode.BOTH), ("6", Mode.SINGLE), ("7", Mode.NIGHT_SINGLE), ("9", Mode.WALLS)],
 )
 def test_the_new_keys(key, mode):
     assert (press(key, Ask.NONE, STOPPED).do, press(key, Ask.NONE, STOPPED).mode) == (
@@ -382,10 +405,10 @@ def test_the_new_keys(key, mode):
     assert press(key, Ask.NONE, going()).do is Do.SWITCH
     assert press(key, Ask.NONE, going(mode=mode)).do is Do.NOTHING
     off = press(key, Ask.NONE, STOPPED, night=False)
-    assert (off.do is Do.START) is (mode is Mode.SINGLE)
+    assert (off.do is Do.START) is (mode in (Mode.SINGLE, Mode.WALLS))
 
 
-@pytest.mark.parametrize("key", ["1", "2", "4", "5", "6", "7"])
+@pytest.mark.parametrize("key", ["1", "2", "4", "5", "6", "7", "9"])
 def test_nothing_is_started_beside_the_clan_war(key):
     war = press(key, Ask.NONE, going(mode=Mode.WAR))
     assert war.do is Do.NOTHING and "Clankrieg" in war.message

@@ -216,6 +216,8 @@ def check_play(args: argparse.Namespace) -> None:
     if args.night_farm and not args.night:
         raise InputError("run --night-farm needs --night")
     check_ranked(args)
+    if args.walls_only and (not args.upgrade or args.once or args.ranked):
+        raise InputError("run --walls-only needs --upgrade, without --once or --ranked")
     if args.once and not args.ranked and (args.attack == args.night or args.night_farm):
         raise InputError("run --once needs --attack, --night or --ranked, only one of them")
 

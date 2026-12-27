@@ -246,6 +246,24 @@ def _stood_still(previous: list[MenuRow], page: list[MenuRow]) -> bool:
     )
 
 
+def moved_between(a: MenuPage, b: MenuPage) -> bool:
+    """Whether the list lies at another place on ``b``, whatever was read of its rows."""
+    return not _stood_still(full_rows(a.rows), full_rows(b.rows))
+
+
+def seen_to_end(pages: Sequence[MenuPage]) -> bool:
+    """Whether ``pages``, the last of which stood still, look like a list seen from its top
+    to its end, with or without a town hall row: it moved, no page was skipped and nothing
+    lies below the last row. Swipes swallowed on a page whose last row just fits look the
+    same (page 2 of 22.12.): only a list that then moves back up is at its end."""
+    return (
+        at_top(pages[0].rows)
+        and moved_between(pages[0], pages[-1])
+        and _nothing_below(pages[-1].rows)
+        and union_pages([page.rows for page in pages]).reason != GAP
+    )
+
+
 def union_pages(pages: Sequence[Sequence[MenuRow]]) -> MenuListing:
     """Merge the pages of one pass from the top of the list to its end (see the module)."""
     rows_of = [full_rows(page) for page in pages]
