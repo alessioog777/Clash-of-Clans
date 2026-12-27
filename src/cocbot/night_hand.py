@@ -44,6 +44,8 @@ class NightHand:
     sleep: Callable[[float], None]
     clock: Callable[[], float]
     result: NightResult = field(default_factory=NightResult)
+    # The army may not be the wanted one any more: it is checked before the next battle.
+    army_unsure: bool = False
 
     # -- looking -----------------------------------------------------------------------
     def frame(self) -> Frame:
