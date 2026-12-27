@@ -19,6 +19,7 @@ from cocbot import account_run, run_cli, scaled
 from cocbot.attack import AttackResult, AttackStatus
 from cocbot.config import load_config
 from cocbot.farm import NO_OPPONENT_WAITS_S, ONCE_TRIES, ONCE_WAIT_S, Farm
+from cocbot.farm_results import no_opponent
 from cocbot.geometry import Point, Region, Size
 from cocbot.handlers import DryRunDevice
 from cocbot.scout import Scout, ScoutResult, ScoutStatus
@@ -172,6 +173,58 @@ def test_a_search_that_ends_in_time_is_left_alone(config, game, clock):
     assert game.leaves == [] and not result.no_enemy
 
 
+@pytest.fixture
+def unknown_villages(game):
+    """The classifier knows no enemy village of this game."""
+    game.finds, real = 99, game.screenshot
+
+    def screenshot():
+        frame = real()
+        return np.full_like(frame, 90) if game.state in ("scout", "battle") else frame
+
+    game.screenshot = screenshot
+
+
+def attacked(result: ScoutResult) -> AttackResult:
+    return AttackResult(
+        AttackStatus.ABORTED, result.reason, result.home, result.left_on, scout=result
+    )
+
+
+def test_a_village_that_is_not_recognised_is_not_a_search_without_opponent(
+    config, game, clock, unknown_villages
+):
+    result = scout(config, game, clock).run(2)
+    assert game.state == "battle" and "no enemy village" in result.reason
+    assert not result.no_enemy and result.left_on is Screen.UNKNOWN
+    h = harness(attacked(result))
+    h.tick(100.0)
+    assert h.farm.stopped is not None and h.attacked == 1
+
+
+def test_a_village_not_recognised_at_the_very_end_stops_farming_too(
+    config, game, clock, unknown_villages
+):
+    """The clouds went away just before the search was given up."""
+    game.clouds_s, game.lit_s = config.scout.search_timeout_s - 1.0, 99.0
+    result = scout(config, game, clock).run(2)
+    assert result.no_enemy and result.left_on is Screen.UNKNOWN
+    assert not no_opponent(attacked(result))
+
+
+def test_a_single_unknown_frame_at_the_end_are_still_the_clouds(config, game, clock):
+    real, timeout = game.screenshot, config.scout.search_timeout_s
+
+    def screenshot():
+        frame = real()
+        hidden = game.state == "searching" and timeout - 1 <= game.state_age <= timeout + 1
+        return np.full_like(frame, 90) if hidden else frame
+
+    game.screenshot = screenshot
+    result = scout(config, game, clock).run(2)
+    assert result.no_enemy and result.home and no_opponent(attacked(result))
+
+
 def test_a_village_that_appears_with_the_tap_is_left_by_end_battle(config, game, clock):
     game.late = True
     result = scout(config, game, clock).run(2)
@@ -277,8 +330,8 @@ def harness(*results) -> Harness:
 
 @pytest.mark.parametrize(
     "result",
-    [nobody(), nobody(False, Screen.ATTACK_SEARCH), nobody(False, Screen.UNKNOWN)],
-    ids=["home", "clouds", "unknown"],
+    [nobody(), nobody(False, Screen.ATTACK_SEARCH)],
+    ids=["home", "clouds"],
 )
 def test_a_search_without_an_opponent_never_stops_farming(farm_logs, result):
     h = harness(result)
@@ -291,6 +344,21 @@ def test_a_search_without_an_opponent_never_stops_farming(farm_logs, result):
         now += wait
     assert len(messages(farm_logs, "farm_no_opponent")) == 6
     assert h.farm.fought_at is None
+
+
+@pytest.mark.parametrize("screen", [Screen.UNKNOWN, Screen.SCOUT, Screen.BATTLE])
+def test_a_search_left_on_what_may_be_a_village_stops_farming(screen):
+    h = harness(nobody(False, screen))
+    h.tick(100.0)
+    assert h.farm.stopped is not None and h.farm.no_opponents == 0
+
+
+def test_searches_that_ended_on_something_unknown_are_capped_at_home():
+    search = ScoutResult(reason="no enemy village appeared within 40 s", home=True)
+    h = harness(attacked(search))
+    for number in range(4):
+        h.tick(100.0 + number * 1800.0)
+    assert h.attacked == 3 and h.farm.stopped is not None
 
 
 def test_a_battle_starts_the_waits_again():

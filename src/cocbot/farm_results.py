@@ -47,6 +47,9 @@ def free_abort(result: AttackResult) -> bool:
 
 
 def no_opponent(result: AttackResult) -> bool:
-    """Whether the search was given up because it found nobody. Nothing is lost, also when
-    the clouds did not go away: no attack starts anywhere but in the village."""
-    return no_battle(result) and result.scout is not None and result.scout.no_enemy
+    """Whether the search was given up because it found nobody, and the game is home again or
+    still in the clouds: nothing is lost, no attack starts anywhere but in the village. Left
+    on any other screen, an enemy village may have come after all: that is not harmless."""
+    if not no_battle(result) or result.scout is None or not result.scout.no_enemy:
+        return False
+    return result.home or result.left_on is Screen.ATTACK_SEARCH

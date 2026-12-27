@@ -26,8 +26,9 @@ nothing would search on and on). An attack that was given up
 before anything was deployed and that found its way home (``aborted``, not committed, home:
 the zoom-out could not be proven, say) waits ``FREE_ABORT_WAITS_S`` (10 min after the
 first, 30 min after the second) before the next one; ``MAX_FREE_ABORTS`` of them in a row
-stop farming. A search that found nobody (``no_opponent``) does not count as one: it
-waits ``NO_OPPONENT_WAITS_S`` and never stops farming. When the game ignored
+stop farming. A search that found nobody (``no_opponent``: clouds to the end, then home or
+still clouds) does not count as one: it waits ``NO_OPPONENT_WAITS_S`` and never stops
+farming. When the game ignored
 every tap on the attack button, the window is woken first (``WindowGame.wake_up``, which
 limits itself): that attack never began and does not
 count, and the next one waits only ``WAKE_WAIT_S``. A ``done`` or ``skipped`` attack starts

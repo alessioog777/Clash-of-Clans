@@ -14,8 +14,9 @@ against the forbidden regions (map and troop bar) and against their areas in the
 the layout is loaded and again before every tap. The one other input is a short drag of the
 map after an ignored "next", with no card selected (``ButtonTapper.unstick``).
 
-A search that shows no village within ``search_timeout_s`` is given up (``no_enemy``): the
-way home leaves the clouds with their "Return Home" (``scout_home``).
+A search that shows no village within ``search_timeout_s`` is given up: the way home leaves
+the clouds with their "Return Home" (``scout_home``). ``no_enemy`` says that it was the clouds
+to the end; without them a village may be there that the classifier does not know.
 
 However a run ends (also by Ctrl+C), the routine first ends a battle that is on screen,
 where that is known to be free (see ``scout_home``), and waits for the home village.
@@ -47,6 +48,8 @@ log = logging.getLogger("cocbot.scout")
 _IN_BETWEEN = frozenset({Screen.ATTACK_SEARCH, Screen.UNKNOWN})
 # A new village can show before its "next" button: like a battle, but only for a moment.
 BRIEF_BATTLE_S = 3.0
+# Clouds seen this short a time ago still count as shown: single frames of them are not known.
+CLOUDS_RECENT_S = 5.0
 
 
 class ScoutStatus(StrEnum):
@@ -75,7 +78,8 @@ class ScoutResult:
     home: bool = False
     # The last screen the way home saw when it did not reach the village.
     left_on: Screen | None = None
-    # The search was given up because the clouds showed no village in time.
+    # The search was given up in the clouds. False when they were gone by then: something
+    # unknown was on screen, perhaps an enemy village.
     no_enemy: bool = False
     enemies: list[ScoutedEnemy] = field(default_factory=list)
     taps: list[TapRecord] = field(default_factory=list)
@@ -371,16 +375,19 @@ class Scout:
         """
         timeout_s = self._cfg.search_timeout_s
         deadline = self._clock() + timeout_s
+        clouds_at: float | None = None
         while seen.screen is not Screen.SCOUT:
             if seen.screen is Screen.ATTACK_SEARCH:
-                since = self._frame_at
+                since = clouds_at = self._frame_at
             elif seen.screen not in _IN_BETWEEN:
                 self._unexpected(seen)
+                clouds_at = None
             if self._clock() >= deadline:
                 raise _Stop(
                     ScoutStatus.ABORTED,
                     f"no enemy village appeared within {timeout_s:g} s",
-                    no_enemy=True,
+                    no_enemy=clouds_at is not None
+                    and self._frame_at - clouds_at <= CLOUDS_RECENT_S,
                 )
             self._sleep(self._cfg.poll_interval_s)
             seen = self._look()
