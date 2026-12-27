@@ -91,3 +91,15 @@ def test_a_base_without_room_at_the_lower_left_is_attacked_from_the_right():
     for point in places:
         assert point.x > 600 and inside(point) and allowed("ground", point), point
         assert away[point.y, point.x] >= 40, point
+
+
+def test_a_base_that_fills_the_lower_half_is_attacked_from_above():
+    """Battle 1031 of 27.12.2026: no place on either lower side."""
+    frame = fight("second_low.jpg")
+    away, (places, spare) = clearance(frame), second_places(frame)
+    assert len(places) >= 8 and spare == []
+    for point in places:
+        assert allowed("ground", point) and away[point.y, point.x] >= 45, point
+        assert point.y < 350, point
+    first = places[0]
+    assert all(math.dist((p.x, p.y), (first.x, first.y)) < 200 for p in places[:8])
