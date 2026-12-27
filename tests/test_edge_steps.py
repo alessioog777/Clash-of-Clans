@@ -22,6 +22,7 @@ from cocbot.battle_layout import (
 )
 from cocbot.errors import InputError
 from cocbot.geometry import Point, Region
+from cocbot.scaled import reading_wide
 from cocbot.troop_bar import CardState, Slot, SlotKind
 
 BATTLE = shipped_attack_layout().battle
@@ -72,6 +73,19 @@ def test_a_side_out_of_reach_costs_few_taps_before_the_next(config, clock):
     result = fight(config, sim, clock, step_out="use")
     # One point on every place, a second one at home.
     assert result.report.side == "se" and len(lost_taps(sim)) == MAX_STEPS + 2
+
+
+def test_no_step_goes_under_a_button_of_a_16_9_screen(config, clock):
+    """sw5: its third step lies under the red button there, and a refused tap ends the plan."""
+    covered = step_place("sw", SW[4], MAX_STEPS)
+    with reading_wide():
+        with pytest.raises(InputError, match="under a button"):
+            check_moved_point(covered, "sw", 5, BATTLE)
+        sim = SelectedBalloonSim(clock)
+        sim.red_points = Line(side(3.05))
+        result = fight(config, sim, clock, step_out="use")
+    assert result.status is AttackStatus.DONE and whole_army_out(sim)
+    assert covered not in [*places_used(sim), *lost_taps(sim)]
 
 
 @pytest.mark.parametrize("lag_s", [2.5, 3.0, 4.0])

@@ -14,6 +14,8 @@ from cocbot.errors import InputError, SessionLocked, VisionError
 from cocbot.geometry import Frame, Point
 from cocbot.plan_trial import PlanTurns
 from cocbot.supervisor import format_event
+from cocbot.wide_layouts import BATTLE
+from cocbot.wide_view import hidden
 
 log = logging.getLogger("cocbot.attack")
 
@@ -135,8 +137,8 @@ class EdgeOut:
 
     def _step_to(self, names: Collection[Name], least: int) -> bool:
         """Every one of ``names`` that never took a troop goes to the first place at least
-        ``least`` steps out that did not refuse it; not one moved before the battle. False
-        when no point has such a place."""
+        ``least`` steps out that did not refuse it and that no button of a 16:9 screen covers;
+        not one moved before the battle. False when no point has such a place."""
         steps: dict[Name, int] = {}
         for name in sorted(names):
             if name in self._took or (name in self._tapper.moved and name not in self._steps_out):
@@ -145,20 +147,20 @@ class EdgeOut:
                 continue  # it never went there: nothing is known of the next step
             refused = self._refused.get(name, ())
             free = [n for n in range(least, MAX_STEPS + 1) if n not in refused]
+            free = [n for n in free if not n or not hidden(BATTLE, self._stepped(name, n))]
             if free:
                 steps[name] = free[0]
         self._move_points(steps)
         return bool(steps)
 
+    def _stepped(self, name: Name, steps: int) -> Point:
+        edge, number = name
+        return step_place(edge, self._battle_layout.deploy[edge].points[number - 1], steps)
+
     def _move_points(self, steps: dict[Name, int]) -> None:
         """Move points so many steps out, 0: home. A new place starts without a strike."""
         steps = {name: n for name, n in steps.items() if n != self._steps_out.get(name, 0)}
-        deploy = self._battle_layout.deploy
-        out = {
-            name: step_place(name[0], deploy[name[0]].points[name[1] - 1], n)
-            for name, n in steps.items()
-            if n
-        }
+        out = {name: self._stepped(name, n) for name, n in steps.items() if n}
         back = [name for name, n in steps.items() if not n]
         self._steps_before.update({name: self._steps_out.get(name, 0) for name in steps})
         self._steps_out.update(steps)
