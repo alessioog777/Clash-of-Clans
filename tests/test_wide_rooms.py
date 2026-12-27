@@ -108,6 +108,27 @@ def test_the_card_at_the_right_edge_of_the_pass(look, size):
     assert lands(game, claim, 1214, 441)
 
 
+@SIZES
+def test_a_card_of_the_pass_is_claimed_wherever_the_row_stands(look, size):
+    """Around the place where the frame ends no card is lost, counted twice or tapped beside."""
+    game, _ = look("season_pass", size)
+    taken, unit = game.picture.copy(), game.picture.shape[0] / 750
+    top, bottom, left = (round(at * unit) for at in (355, 520, 285))
+    kinds = []
+    for middle in range(1085, 1296, 6):
+        turned = np.roll(taken[top:bottom, left:], round((middle - 443) * unit), axis=1)
+        game.picture[top:bottom, left:] = turned
+        game.show(game.picture)
+        frame = game.device.screenshot()
+        base, more = _first_claim(frame), _first_more(frame)
+        assert (base is None) != (more is None), middle
+        assert rv.pass_claims(frame) == [base or more], middle
+        kinds.append("pass_claim" if base else "pass_claim_more")
+        check_point(kinds[-1], base or more)
+        assert lands(game, base or more, middle, 441), middle
+    assert kinds == sorted(kinds) and len(set(kinds)) == 2
+
+
 def test_the_price_of_the_pass_is_never_tapped(look):
     """By hand on the picture: the panel with "3,49 $" ends at 281, the golden row at 345."""
     game, _ = look("season_pass")

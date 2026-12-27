@@ -40,6 +40,8 @@ class Part:
     hold: str = "T"
     dx: float = 0.0
     dy: float = 0.0
+    # Shows once more what the base shows too: the base may still be tapped there.
+    again: bool = False
 
     def x(self, wide: float) -> tuple[float, float]:
         """(factor, shift): the frame's x is at factor * x + shift of a picture ``wide``."""
@@ -213,14 +215,15 @@ RESULT = Layout(
 # The result of an attack on the own village: nothing at the edges but "Return Home".
 ATTACKED = Layout("attacked", RESULT.base, _many("L", 0.15, (0, 610, 146, 140)))
 # The season pass: its price hangs on the left edge, the tabs and the X on the right one. The
-# lower row of cards runs from edge to edge; what the frame has no room for is shown once more
-# below, where the reader of the cards looks too (``rewards_layout.PASS_CLAIM_MORE``).
+# lower row of cards runs from edge to edge; its right end, for which the frame has no room, is
+# shown below, where the reader of the cards looks too (``rewards_layout.PASS_CLAIM_MORE``). It
+# begins more than a "Claim!" left of where the frame ends, so one of the two has it whole.
 SEASON_PASS = Layout(
     "season_pass",
     Part(ALL, "L"),
     (
         *_many("R", 0.45, (440, 0, 760, 75)),
-        Part(Region(1000, 540, 200, 150), "R", dy=-175),
+        Part(Region(950, 540, 250, 150), "R", dy=-175, again=True),
     ),
 )
 WAR_RESULTS = Layout(

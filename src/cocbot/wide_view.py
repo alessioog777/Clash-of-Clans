@@ -69,7 +69,8 @@ class _Ways:
 def _ways(layout: Layout, wide: float) -> _Ways:
     base = _way(layout.base, wide)
     parts = tuple(_way(part, wide) for part in layout.parts)
-    keep_out = parts + tuple(_way(part, wide) for part in layout.keep_out)
+    edges = tuple(part for part in layout.parts if not part.again)
+    keep_out = tuple(_way(part, wide) for part in edges + layout.keep_out)
     black = []
     for way in keep_out if layout.has_map and base.kx != 1 else ():
         box = way.box
