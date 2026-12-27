@@ -11,6 +11,10 @@ walls are at least half level 13 (blue) is BAD (0 of 16), the others are MIDDLE 
 A town hall that is not known makes a village BAD whatever else is seen. No air defense
 found beside a known town hall means old ones too (4 of 4, before their looks were stored).
 
+At 16:9 the troop bar hides more of the bottom corner of the field: a town hall there, known at
+16:10, is not found (2 of 95 villages). So ``enemy_hall`` is asked as well then. When it sees
+none either, the village is no better than MIDDLE, but not BAD for that.
+
 The eagle is compared at whole tiles, like every building of ``enemy_buildings``, with
 eagles of both states; an air defense gets the level of the looks nearest to it (median of
 ``NEAREST``), one found by a look of a low level has ``LOW_LEVEL``. The looks
@@ -26,6 +30,7 @@ import cv2
 import numpy as np
 import numpy.typing as npt
 
+from cocbot import scaled
 from cocbot.enemy_buildings import (
     KINDS,
     EnemyTemplates,
@@ -37,6 +42,7 @@ from cocbot.enemy_buildings import (
     find_enemy_buildings,
     normalised,
 )
+from cocbot.enemy_hall import look_for_hall
 from cocbot.enemy_map import ASSET_ERRORS, ENEMY_DIR, EnemyMap
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame
@@ -54,6 +60,7 @@ LOW_LEVEL = 7.0
 # The looks of ``enemy_buildings`` hold the town halls 11 and 12. A village whose town hall is
 # not among them is taken for a higher one (0 of 6 with three stars, 3 of them level 13).
 TOWN_HALL = "town_hall"
+KNOWN_HALLS = (11, 12)
 # The field without the displays, and the blue of the top of a level 13 wall.
 _FIELD = np.array([(170, 355), (600, 45), (1030, 355), (600, 618)], np.int32)
 _FIELD_BOTTOM = 632
@@ -182,6 +189,7 @@ def judge(
     eagle: bool | None = None
     weak: bool | None = None
     known: bool | None = None
+    hidden = False  # nobody saw a town hall, and it may be where only 16:9 shows none
     found: list[FoundBuilding] = []
     blue = blue_walls(frame)
     if enemy_map is not None:
@@ -196,11 +204,14 @@ def judge(
             weak = defense_level(patches, looks, len(defenses) - len(at)) <= WEAK_LEVEL
         elif known:
             weak = True
+        if not known and scaled.wide():
+            hall = look_for_hall(frame)
+            known, hidden = hall is not None and hall.level in KNOWN_HALLS, hall is None
     if enemy_map is None:
         strength = Strength.MIDDLE
-    elif known is False:
+    elif not known and not hidden:
         strength = Strength.BAD
-    elif eagle or weak:
+    elif known and (eagle or weak):
         strength = Strength.GOOD
     else:
         walls = blue > MANY_BLUE and enemy_map.scenery not in _BLUE_FLOOR

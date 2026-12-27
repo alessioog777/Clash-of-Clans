@@ -27,9 +27,12 @@ import cv2
 import numpy as np
 import numpy.typing as npt
 
+from cocbot import scaled
 from cocbot.battle_layout import HUD_AREAS
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Point, Region, Size
+from cocbot.wide_layouts import BATTLE
+from cocbot.wide_view import seams
 
 ENEMY_DIR = Path(__file__).parent / "assets" / "enemy"
 SCENERY_FILE = ENEMY_DIR / "scenery_default.npz"
@@ -64,10 +67,20 @@ _FEATURES = 4000
 _FAST_THRESHOLD = 10
 _RATIO = 0.75
 _RANSAC_PX = 2.0
+# The search for the move ends when it is this sure to have tried a sample without a wrong
+# pair. At 0.99 that is after about seven samples, and how many points agree is luck.
+_SURE = 0.99
+_WIDE_SURE = 1 - 1e-7
+# At 16:9 the frame is put together (``wide_view``): points this near to a border see it.
+_SEAM_PX = 12
 # Measured: the known scenery had 895 to 1526 inliers (share 0.76 or more), others 2 to 6;
 # a village of 23.12. in snowfall only 275 to 301, and its map was right.
 MIN_INLIERS = 100
 MIN_INLIER_SHARE = 0.6
+# At 16:9 less of the scenery is on the frame, and it is drawn softer: a real village had 120
+# to 170 (share 0.67 or more). On 184 real pictures and 103 villages drawn as at 16:9 a wrong
+# scenery had 8 at most, and 4 at most with a turn, scale and middle that are allowed.
+WIDE_MIN_INLIERS = 50
 MAX_TURN_DEG = 0.1
 SCALE_RANGE = (0.93, 1.10)
 MIDDLE = Point(600, 355)
@@ -141,11 +154,14 @@ class Scenery:
 
 
 @cache
-def _mask() -> npt.NDArray[np.uint8]:
+def _mask(wide: bool) -> npt.NDArray[np.uint8]:
     mask = np.full((FRAME_SIZE.height, FRAME_SIZE.width), 255, np.uint8)
     cv2.fillConvexPoly(mask, np.array(_FIELD, np.int32), 0)
     for region in _COVERED:
         region.crop(mask)[:] = 0
+    for r in seams(BATTLE) if wide else ():
+        left, top = max(0, r.x - _SEAM_PX), max(0, r.y - _SEAM_PX)
+        mask[top : r.y + r.h + _SEAM_PX, left : r.x + r.w + _SEAM_PX] = 0
     return mask
 
 
@@ -154,7 +170,7 @@ def scenery_points(
 ) -> tuple[npt.NDArray[np.float32], npt.NDArray[np.uint8]] | None:
     """The ORB points and descriptors of ``frame`` outside the field and the displays, and
     outside the rim of the map ``without``: trees and decorations of one village stand there."""
-    mask = _mask()
+    mask = _mask(scaled.wide())
     if without is not None:
         low, high = -_RIM_TILES, TILES + _RIM_TILES
         corners = ((low, low), (high, low), (high, high), (low, high))
@@ -210,12 +226,14 @@ def _fit(
 ) -> EnemyMap | None:
     pairs = cv2.BFMatcher(cv2.NORM_HAMMING).knnMatch(scenery.descriptors, descriptors, k=2)
     good = [p[0] for p in pairs if len(p) == 2 and p[0].distance < _RATIO * p[1].distance]
-    if len(good) < MIN_INLIERS:
+    least = WIDE_MIN_INLIERS if scaled.wide() else MIN_INLIERS
+    if len(good) < least:
         return None
     move, inlier = cv2.estimateAffinePartial2D(
         scenery.points[[m.queryIdx for m in good]],
         points[[m.trainIdx for m in good]],
         ransacReprojThreshold=_RANSAC_PX,
+        confidence=_WIDE_SURE if scaled.wide() else _SURE,
     )
     if move is None:
         return None
@@ -227,7 +245,7 @@ def _fit(
     fit = EnemyMap(grown * known.scale, top_x, top_y, inliers, scenery.name)
     x, y = fit.to_pixel(TILES / 2, TILES / 2)
     if (
-        inliers < MIN_INLIERS
+        inliers < least
         or inliers < MIN_INLIER_SHARE * len(good)
         or abs(turn) > MAX_TURN_DEG
         or not SCALE_RANGE[0] <= fit.scale <= SCALE_RANGE[1]

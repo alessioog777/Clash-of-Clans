@@ -1,7 +1,9 @@
-"""How runs end because of the screen, in the words of the panel."""
+"""How runs end because of the screen, in the words of the panel, and what kind of run it is."""
 
 import re
+from collections.abc import Collection
 
+from cocbot.control_files import RunState
 from cocbot.geometry import Size
 from cocbot.window_fit import is_wide
 
@@ -58,3 +60,17 @@ def old_wide_end(error: str, args: str | None) -> bool:
     """A version before 16:9 was read ended every run on such a screen. That says nothing about
     this version, unless the run was asked for the 16:10 shape."""
     return "started on a 16:9 screen" in error and "--fix-screen" not in (args or "").split()
+
+
+def kind_of(state: RunState) -> set[str]:
+    """The switches that make up the mode; an older bot does not write its ``args``."""
+    kind = {"--once", "--ranked", "--walls-only"} & set((state.args or "").split())
+    if state.attack:
+        kind.add("--attack")
+    if state.night:
+        kind.add("--night")
+    return kind
+
+
+def old_night(flags: Collection[str]) -> bool:
+    return "--night" in flags and not {"--night-farm", "--once"} & set(flags)

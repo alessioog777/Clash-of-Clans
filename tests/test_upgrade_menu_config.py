@@ -71,6 +71,7 @@ def test_more_than_two_purchases_need_the_supervised_milestone(tmp_path, default
         ({"walls_max_per_hour": 301}, "walls_max_per_hour"),
         ({"use_wall_rings": "yes"}, "use_wall_rings"),
         ({"walls_select_row": 1}, "walls_select_row"),
+        ({"walls_only": 1}, "walls_only"),
         ({"walls_first_when_full": 1}, "walls_first_when_full"),
     ],
 )
@@ -90,3 +91,19 @@ def test_the_town_hall_with_a_ceiling_after_the_milestone_is_accepted(tmp_path, 
         tmp_path, default_data, town_hall=True, supervised=True, town_hall_max_price=5_000_000
     )
     assert (cfg.town_hall, cfg.town_hall_max_price) == (True, 5_000_000)
+
+
+def test_walls_only_is_off_and_turns_everything_else_off(tmp_path, default_data):
+    assert not menu(tmp_path, default_data).walls_only
+    cfg = menu(
+        tmp_path, default_data, walls_only=True, supervised=True, new_buildings=True,
+        town_hall=True, town_hall_max_price=5_000_000, walls_keep_builder=True,
+        walls_until_fraction=0.3, reserve_gold=7,
+    )  # fmt: skip
+    # On by itself: neither enabled nor decide_only has to be changed.
+    assert (cfg.enabled, cfg.decide_only, cfg.walls, cfg.walls_first_when_full) == (
+        True, False, True, True,
+    )  # fmt: skip
+    assert not (cfg.heroes or cfg.new_buildings or cfg.new_free or cfg.town_hall)
+    assert not cfg.walls_keep_builder
+    assert (cfg.walls_until_fraction, cfg.reserve_gold, cfg.walls_max_per_hour) == (0.3, 7, 60)

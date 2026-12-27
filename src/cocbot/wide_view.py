@@ -162,6 +162,13 @@ def hidden(layout: Layout, point: Point) -> bool:
     return View(layout, _NOMINAL).target(MapPoint.of(point)) is None
 
 
+def seams(layout: Layout) -> tuple[Region, ...]:
+    """The places of a frame drawn by ``layout`` that do not show its base: what is left black
+    and the parts from the edges. Their borders are drawn by the bot, not by the game."""
+    ways = _ways(layout, View(layout, _NOMINAL).wide)
+    return *ways.black, *(part.box for part in layout.parts)
+
+
 class WideEye:
     """What one device remembers of its last look: the table a tap goes back through."""
 

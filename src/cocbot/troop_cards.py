@@ -36,6 +36,7 @@ import cv2
 import numpy as np
 
 from cocbot import scaled
+from cocbot.answers import Answers, Same
 from cocbot.counters import read_count
 from cocbot.geometry import Frame, Point, Region, Size
 from cocbot.icon_search import may_match, unit_of
@@ -218,12 +219,17 @@ def kind_of(frame: Frame, start: int, layout: TroopBarLayout) -> SlotKind | None
     return kinds[0] if len(kinds) == 1 else None
 
 
+# What the headers of the cards said, by their pixels.
+_counts: Answers[int | None] = Answers(400)
+
+
 def count_of(card: Frame, layout: TroopBarLayout, gain: float = 1.0) -> int | None:
     """The count "xN" in the header of ``card`` (an image of one untouched-size card)."""
     strip = layout.count_strip.crop(card)
     if gain != 1.0:
         strip = np.clip(strip.astype(np.float32) * gain, 0, 255).astype(np.uint8)
-    return read_count(
+    read = partial(
+        read_count,
         strip,
         layout.digits,
         layout.multiplier,
@@ -231,6 +237,9 @@ def count_of(card: Frame, layout: TroopBarLayout, gain: float = 1.0) -> int | No
         min_margin=layout.min_margin,
         max_right_slack=layout.count_right_slack,
     )
+    if not scaled.active():
+        return read()
+    return _counts.of((Same(layout), strip.shape, strip.tobytes()), read)
 
 
 def _count_lower(card: Frame, layout: TroopBarLayout) -> int | None:
