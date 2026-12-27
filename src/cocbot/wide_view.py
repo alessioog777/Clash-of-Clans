@@ -181,6 +181,11 @@ class WideEye:
         """The last frame does not show the counters."""
         return self.view is not None and self.view.layout.ask_strip
 
+    @property
+    def may_hide_village(self) -> bool:
+        """The last frame may be a window over the village, whose corners it does not show."""
+        return self.view is not None and not self.view.layout.has_map
+
     def forget(self) -> None:
         """The game is not drawn for 16:9 now: an older look says nothing any more."""
         self.view = None
