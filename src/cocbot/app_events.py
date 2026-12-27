@@ -60,6 +60,7 @@ _ACTIVITIES = {
     "night_list": "Builder Base: looking for upgrades",
     "night_battle": _NIGHT,
     "night_return": "Coming back from the Builder Base",
+    "night_return_off": "Waiting: please go to your home village in the game",
     "night_home": _NEXT,
     "night_trip": _NEXT,
     "session_locked": LOCKED,
@@ -236,6 +237,9 @@ _NEWS: dict[str, Callable[[LogEvent], Note | None]] = {
     "night_upgrade": _night_upgrade,
     "night_trip": lambda e: _NIGHT_ENDS.get(e.fields.get("status", "")),
     "night_return_failed": lambda e: _trouble("Builder Base: the way home was not found"),
+    "night_return_off": lambda e: _trouble(
+        "The bot could not leave the Builder Base: please go to your home village in the game"
+    ),
     "ranked_try_failed": lambda e: _trouble("A try to play a ranked attack failed"),
     "ranked_end": _ranked_end,
     "farm_no_opponent": lambda e: _trouble("No opponent was found, the bot searches again later"),

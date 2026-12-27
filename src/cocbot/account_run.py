@@ -27,6 +27,7 @@ from cocbot.events import error_text, format_event, is_fatal
 from cocbot.geometry import Frame, Point
 from cocbot.handlers import build_registry
 from cocbot.menu_filter import clear_filter
+from cocbot.night_home import add_way_home
 from cocbot.scout_home import stray_clouds
 from cocbot.state import Screen
 from cocbot.supervisor import Handler, HandlerRegistry, Supervisor, TickContext
@@ -198,7 +199,9 @@ def detect_account(
     closers = StrayCloser(classifier, clock).handlers()
     if farms:
         closers |= stray_clouds(config, classifier, sleep=sleep, clock=clock)
-    registry = build_registry(config, classifier, sleep=sleep, farm=routine.wrap, closers=closers)
+    extra: dict[str, object] = {"closers": closers}
+    add_way_home(config, classifier, extra, sleep, clock)  # the account is read at home
+    registry = build_registry(config, classifier, sleep=sleep, farm=routine.wrap, **extra)  # type: ignore[arg-type]
     until = UntilDone(control, routine)
     log.info(format_event("account_look"))
     make_supervisor(registry, until).run()

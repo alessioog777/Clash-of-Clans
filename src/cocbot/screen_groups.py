@@ -15,8 +15,8 @@ TRANSIENT_SCREENS = (
     Screen.PLACEMENT,
     Screen.TH_BLOCKED,
 )
-# The night village. Without `cocbot run --night` nothing acts on it: a game that stays there
-# is restarted, and a restarted game shows the home village.
+# The night village. Every run takes the boat home from there (`night_run.NightReturn`): a game
+# that stays there all the same is restarted, and a restarted game shows the home village.
 NIGHT_SCREENS = tuple(screen for screen in Screen if screen.value.startswith("night_"))
 # Screens of the attack search and of a battle. This loop has no routine for them (only
 # `cocbot scout` walks through the first five): a game that sits on one of them counts as

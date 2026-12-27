@@ -26,6 +26,8 @@ from cocbot.errors import BotError, SessionLocked, VisionError, WindowMinimized
 from cocbot.geometry import Frame, Point
 from cocbot.handlers import DryRunDevice
 from cocbot.night_hand import Finder, Saver, near
+from cocbot.night_home import home_flow, sail_home
+from cocbot.screen_groups import NIGHT_SCREENS
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
 from cocbot.upgrade_run import load_upgrade_files
@@ -126,6 +128,8 @@ class WarHand:
     arrived: bool = False
     # Whether the user asked for a stop or a pause. The way home is always finished.
     halt: Callable[[], bool] = lambda: False
+    # Takes the boat home from the night village: "" once it is there, else why not.
+    from_night: Callable[[], str] = lambda: "there is no way home from the night village"
 
     # -- looking -----------------------------------------------------------------------
     def wait(self, check: Callable[[Frame], bool], timeout_s: float) -> tuple[Frame, bool]:
@@ -220,6 +224,8 @@ class WarHand:
                 scaled.require_usual("the bases of the clan war")
             away = self.arrived = war_look(first) is not None
             if not away:
+                if self._screen(first) in NIGHT_SCREENS:
+                    self._leave_night()
                 self._open()
             self.visit()
             result.status = WarStatus.DONE
@@ -242,6 +248,14 @@ class WarHand:
         if broken is not None:
             raise broken
         return result
+
+    def _leave_night(self) -> None:
+        why = self.from_night()
+        if why:
+            raise WarEnd(WarStatus.STUCK, why)
+        self.check_halt()
+        # The village has just come up: what still moves over it gets its time.
+        self.wait(lambda shot: not self.home_problem(shot), OPEN_S)
 
     def _open(self) -> None:
         """From the village to the first war screen."""
@@ -419,6 +433,12 @@ def make_war_hand[H: WarHand](
     files = load_upgrade_files(config)
     # Only its look at the plain village is used; it taps and buys nothing.
     eyes = UpgradeTapper(device, classifier, files.layout, files.village.collect, clock, cost_cap=0)
+    flow = home_flow(config, classifier, sleep, clock)
+    if flow is not None:
+        more.setdefault(
+            "from_night",
+            lambda: sail_home(flow, device, sleep, more.get("halt", lambda: False)),  # type: ignore[arg-type]
+        )
     return kind(
         device=device,
         tapper=WarTapper(device, sleep),
