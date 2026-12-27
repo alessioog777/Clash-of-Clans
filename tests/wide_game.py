@@ -19,6 +19,8 @@ TAKEN = Size(1613, 907)
 SMALL = Size(1147, 645)
 # Windows and the night village were taken later the same day, a little smaller.
 LATER = Size(1607, 904)
+# From the screenshot of a player, 28.12.
+PLAYER = Size(1587, 893)
 HWND = FakeWindow().hwnd
 
 
@@ -27,7 +29,7 @@ def _picture(name: str) -> Frame:
     fine = DATA_DIR / "wide" / f"{name}.jpg"  # small texts and cards need the better kind
     image = read_image(fine if fine.is_file() else fine.with_suffix(".webp"))
     assert image is not None
-    assert Size(image.shape[1], image.shape[0]) in (TAKEN, LATER)
+    assert Size(image.shape[1], image.shape[0]) in (TAKEN, LATER, PLAYER)
     return image
 
 
