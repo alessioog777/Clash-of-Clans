@@ -1,9 +1,8 @@
 """Template matching and the data-driven screen classifier."""
 
 import logging
-import tomllib
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import cv2
@@ -13,6 +12,11 @@ from cocbot import scaled
 from cocbot.config import VisionConfig
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Point, Region, Size
+from cocbot.layout_file import parse_color as parse_color
+from cocbot.layout_file import parse_point, parse_region
+from cocbot.layout_file import read_frame_size as read_frame_size
+from cocbot.layout_file import read_layout_toml as read_layout_toml
+from cocbot.layout_file import resolve_template_path as resolve_template_path
 from cocbot.state import Screen
 
 log = logging.getLogger(__name__)
@@ -188,6 +192,22 @@ def anchor_score(frame: Frame, anchor: Anchor) -> float:
     return best
 
 
+def _most(frame: Frame, anchor: Anchor, looks: dict[Region, scaled.Look]) -> float:
+    """In a scaled picture: no less than ``anchor_score``, told in a fraction of its time, or
+    infinite. ``looks``: those at this frame so far."""
+    area, size = anchor.region, Size(frame.shape[1], frame.shape[0])
+    if anchor.template is None or area.crop(frame).shape[:2] != (area.h, area.w):
+        return float("inf")
+    most = 0.0
+    for template in (anchor.template, *anchor.alternatives):
+        region = scaled.room(area, template.image, size)
+        if region not in looks:
+            looks[region] = scaled.Look(region.crop(frame))
+        if not looks[region].differs(template.image, anchor.max_diff):
+            most = max(most, looks[region].most(template.image))
+    return most
+
+
 class ScreenClassifier:
     """Decide which known screen a frame shows.
 
@@ -238,11 +258,7 @@ class ScreenClassifier:
     def _score(self, frame: Frame, definition: ScreenDefinition) -> ScreenScore:
         scores: dict[int, float] = {}
         matched = True
-        order = range(len(definition.anchors))
-        if scaled.active():  # texts last: they are looked for in many sizes
-            images = [a.template.image if a.template else None for a in definition.anchors]
-            order = sorted(order, key=lambda n: images[n] is not None and scaled.is_text(images[n]))
-        for n in order:
+        for n in _order(definition) if scaled.active() else range(len(definition.anchors)):
             anchor = definition.anchors[n]
             with scaled.reading_scaled(scaled.active() and matched):
                 scores[n] = anchor_score(frame, anchor)
@@ -250,6 +266,37 @@ class ScreenClassifier:
             matched = matched and scores[n] >= threshold
         named = tuple((a.name, scores[n]) for n, a in enumerate(definition.anchors))
         return ScreenScore(definition.screen, min(scores.values()), matched, named)
+
+    def _look(
+        self, frame: Frame, definition: ScreenDefinition, looks: dict[Region, scaled.Look]
+    ) -> ScreenScore | float:
+        """In a scaled picture: the score of a screen that matches, for any other no less than
+        its score. Its first anchor that is missing settles it, mostly without a full search."""
+        read = {}
+        for n in _order(definition):
+            anchor = definition.anchors[n]
+            threshold = anchor.threshold if anchor.threshold > 0 else self.min_score
+            most = _most(frame, anchor, looks)
+            if most >= threshold:
+                most = read[n] = anchor_score(frame, anchor)
+            if most < threshold:
+                return most
+        named = tuple((a.name, read[n]) for n, a in enumerate(definition.anchors))
+        return ScreenScore(definition.screen, min(read.values()), True, named)
+
+    def _seen(self, frame: Frame) -> tuple[ScreenScore, ...]:
+        """In a scaled picture: the scores of the screens that match, else of the likeliest."""
+        looks: dict[Region, scaled.Look] = {}
+        seen = [self._look(frame, definition, looks) for definition in self._definitions]
+        matched = tuple(one for one in seen if isinstance(one, ScreenScore))
+        if matched:
+            return matched
+        found: list[ScreenScore] = []
+        for number, limit in sorted(enumerate(seen), key=lambda one: one[1], reverse=True):
+            if found and limit <= max(score.score for score in found):
+                break
+            found.append(replace(self._score(frame, self._definitions[number]), matched=False))
+        return tuple(found)
 
     def shows(self, frame: Frame, screens: Collection[Screen]) -> bool:
         """Whether every anchor of one of ``screens`` matches ``frame``.
@@ -259,13 +306,21 @@ class ScreenClassifier:
         """
         _require_image(frame, "frame")
         wanted = [definition for definition in self._definitions if definition.screen in screens]
+        if scaled.active():
+            looks: dict[Region, scaled.Look] = {}
+            return any(isinstance(self._look(frame, one, looks), ScreenScore) for one in wanted)
         return any(self._score(frame, definition).matched for definition in wanted)
 
-    def classify(self, frame: Frame) -> Classification:
+    def classify(self, frame: Frame, *, every: bool = False) -> Classification:
+        """Which screen ``frame`` shows. In a scaled picture the details are only those of the
+        screens that decide it, unless ``every`` asks for all of them (three times as slow)."""
         _require_image(frame, "frame")
         if float(cv2.meanStdDev(frame)[1].max()) < MIN_FRAME_STDDEV:
             return Classification(Screen.UNKNOWN, 0.0, ())
-        details = tuple(self._score(frame, definition) for definition in self._definitions)
+        if scaled.active() and not every:
+            details = self._seen(frame)
+        else:
+            details = tuple(self._score(frame, definition) for definition in self._definitions)
         if not details:
             return Classification(Screen.UNKNOWN, 0.0, details)
         best_seen = max(detail.score for detail in details)
@@ -281,6 +336,14 @@ class ScreenClassifier:
             return Classification(Screen.UNKNOWN, best.score, details)
         tap = _tap_point(frame, by_screen[best.screen])
         return Classification(best.screen, best.score, details, tap)
+
+
+def _order(definition: ScreenDefinition) -> list[int]:
+    """The numbers of the anchors, texts last: those are looked for in many sizes."""
+    images = [a.template.image if a.template else None for a in definition.anchors]
+    return sorted(
+        range(len(images)), key=lambda n: images[n] is not None and scaled.is_text(images[n])
+    )
 
 
 def _tap_point(frame: Frame, definition: ScreenDefinition) -> Point | None:
@@ -301,48 +364,6 @@ def _require_keys(table: Mapping[str, object], allowed: set[str], where: str) ->
     unknown = sorted(set(table) - allowed)
     if unknown:
         raise VisionError(f"{where}: unknown key {unknown[0]!r}")
-
-
-def _parse_region(value: object, size: Size, where: str) -> Region:
-    if type(value) is not list or len(value) != 4 or any(type(v) is not int for v in value):
-        raise VisionError(f"{where}: region must be four integers [x, y, w, h]")
-    region = Region(*value)
-    try:
-        region.require_inside(size)
-    except ValueError as exc:
-        raise VisionError(f"{where}: {exc}") from exc
-    return region
-
-
-def _parse_point(value: object, size: Size, where: str) -> Point:
-    if type(value) is not list or len(value) != 2 or any(type(v) is not int for v in value):
-        raise VisionError(f"{where}: tap must be two integers [x, y]")
-    point = Point(*value)
-    if not (0 <= point.x < size.width and 0 <= point.y < size.height):
-        raise VisionError(f"{where}: tap ({point.x}, {point.y}) is outside the {size} frame")
-    return point
-
-
-def parse_color(value: object, where: str) -> tuple[int, int, int]:
-    """Validate a ``[b, g, r]`` colour (OpenCV channel order)."""
-    if (
-        type(value) is not list
-        or len(value) != 3
-        or any(type(v) is not int or not 0 <= v <= 255 for v in value)
-    ):
-        raise VisionError(f"{where}: a colour must be three integers 0..255 [b, g, r]")
-    return (value[0], value[1], value[2])
-
-
-def resolve_template_path(templates_dir: Path, relative: object, where: str) -> Path:
-    """Return the path of a template file, which must lie inside ``templates_dir``."""
-    if type(relative) is not str or not relative:
-        raise VisionError(f"{where}: a template must be a non-empty relative path")
-    base = templates_dir.resolve()
-    path = (base / relative).resolve()
-    if not path.is_relative_to(base):
-        raise VisionError(f"{where}: template path {relative!r} leaves the templates directory")
-    return path
 
 
 def _parse_templates(
@@ -379,7 +400,7 @@ def _parse_anchor(
     where = f"{where} anchor {name!r}"
     if ("template" in table) == ("color" in table):
         raise VisionError(f"{where}: needs exactly one of 'template' and 'color'")
-    region = _parse_region(table.get("region"), size, where)
+    region = parse_region(table.get("region"), size, where)
     threshold = table.get("threshold", vision.min_score)
     if type(threshold) not in (int, float) or not 0 < threshold <= 1:
         raise VisionError(f"{where}: threshold must be a number in (0, 1]")
@@ -411,28 +432,6 @@ def _parse_anchor(
     )
 
 
-def read_frame_size(data: Mapping[str, object], path: Path) -> Size:
-    """The ``frame_size = [w, h]`` key of a layout file: the frame its pixels refer to."""
-    value = data.get("frame_size")
-    if (
-        type(value) is not list
-        or len(value) != 2
-        or any(type(v) is not int or v < 1 for v in value)
-    ):
-        raise VisionError(f"{path}: frame_size must be two positive integers [width, height]")
-    return Size(*value)
-
-
-def read_layout_toml(path: Path, what: str) -> dict[str, object]:
-    try:
-        with path.open("rb") as handle:
-            return tomllib.load(handle)
-    except OSError as exc:
-        raise VisionError(f"cannot read {what} {path}: {exc}") from exc
-    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
-        raise VisionError(f"invalid TOML in {what} {path}: {exc}") from exc
-
-
 def _parse_screen(
     table: object, templates_dir: Path, vision: VisionConfig, size: Size, path: Path
 ) -> ScreenDefinition:
@@ -447,7 +446,7 @@ def _parse_screen(
     priority = table.get("priority", 0)
     if type(priority) is not int or not 0 <= priority <= MAX_PRIORITY:
         raise VisionError(f"{where}: priority must be an integer between 0 and {MAX_PRIORITY}")
-    tap = _parse_point(table["tap"], size, where) if "tap" in table else None
+    tap = parse_point(table["tap"], size, where) if "tap" in table else None
     anchor_tables = table.get("anchor", [])
     if type(anchor_tables) is not list or not anchor_tables:
         raise VisionError(f"{where}: needs at least one [[screen.anchor]]")

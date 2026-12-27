@@ -259,7 +259,7 @@ def _cmd_bubbles(args: argparse.Namespace, config: Config, session_factory) -> i
 def _cmd_screen(args: argparse.Namespace, config: Config, session_factory) -> int:
     classifier = _build_classifier(config)
     frame = _frame_for(args, config, session_factory)
-    result = classifier.classify(frame)
+    result = classifier.classify(frame, every=True)
     state = GameState()
     state.update_screen(result.screen, result.score, time.time())
     print(f"screen: {state.screen.value}")
