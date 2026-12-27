@@ -8,6 +8,7 @@ reading, so the bot can go on and turn its log over.
 """
 
 import io
+import json
 import logging
 import os
 import platform
@@ -58,9 +59,11 @@ FAILED = "The report could not be saved. Please check that your Desktop has room
 def without_user(text: str, home: Path | None = None) -> str:
     """``text`` without the name of the Windows user in its paths. His own is known also with
     a space in it; of any other one it is what stands behind ``Users``."""
-    name = re.escape((home or Path.home()).name)
-    if name:
-        text = re.sub(rf"([\\/]+Users[\\/]+){name}(?![^\\/\W])", r"\1USER", text, flags=re.I)
+    own = (home or Path.home()).name
+    # The log writes a value with a space in it as JSON: there a letter like "ü" is \\u00fc.
+    for name in {own, json.dumps(own)[1:-1]} - {""}:
+        found = rf"([\\/]+Users[\\/]+){re.escape(name)}(?![^\\/\W])"
+        text = re.sub(found, r"\1USER", text, flags=re.I)
     return _USERS_RE.sub(r"\1USER", text)
 
 

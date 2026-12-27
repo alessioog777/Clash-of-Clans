@@ -12,6 +12,7 @@ from test_app_run import Started
 from cocbot import app_report
 from cocbot.app_report import FAILED, LOG_BYTES, PICTURES, Report, without_user
 from cocbot.control_files import read_request
+from cocbot.events import format_event
 
 NOW = datetime(2026, 12, 27, 12, 30, 5)
 LOOK = ["Screen: 1920x1080 at 60 Hz (main)", "Game window: 1920x1080, game picture: 16:9"]
@@ -93,6 +94,13 @@ def test_another_name_that_begins_alike_is_cut_whole():
         without_user("C:\\Users\\alex\\x C:\\Users\\al", home)
         == "C:\\Users\\USER\\x C:\\Users\\USER"
     )
+
+
+def test_a_name_with_an_umlaut_is_removed_from_the_log_too():
+    home = Path("C:/Users/Jürgen Müller")
+    line = format_event("saved", path="C:\\Users\\Jürgen Müller\\a b.png")
+    assert "u00fc" in line
+    assert without_user(line, home) == format_event("saved", path="C:\\Users\\USER\\a b.png")
 
 
 def test_logs_and_pictures_have_a_limit(pc, monkeypatch):
