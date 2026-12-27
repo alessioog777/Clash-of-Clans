@@ -76,7 +76,8 @@ def _add_fix_flag(parser: argparse.ArgumentParser) -> None:
         action="store_true",
         help="when the game picture is not 16:10: restart the game with a 16:10 screen for a "
         "moment (the screen flickers for about 20 s), also at every later restart of a run; a "
-        "dry run does it at its start, too",
+        "dry run does it at its start, too. A 16:9 screen (1920x1080) needs it only for what "
+        "does not work there yet, such as ranked attacks and the bases of the clan war",
     )
 
 
@@ -277,8 +278,9 @@ def _dispatch(
     def session_factory():
         if window_backend:
             return build_window_session(
-                config, runner, window_api, fix_screen=fix, sleep=sleep, clock=clock
-            )
+                config, runner, window_api, fix_screen=fix, must_be_right=command == "start",
+                sleep=sleep, clock=clock,
+            )  # fmt: skip
         return build_session(config, runner, sleep=sleep, clock=clock)
 
     def locked(what: str) -> InputLock:

@@ -15,7 +15,7 @@ from cocbot.attack_layout import AttackLayout
 from cocbot.attack_look import Looks
 from cocbot.battle_layout import MAP_SCREENS
 from cocbot.device import sends_input
-from cocbot.geometry import Frame, Point
+from cocbot.geometry import Frame, MapPoint, Point
 from cocbot.scout_tap import UNSTICK_DRAGS, UNSTICK_MS, unsafe_to_drag
 from cocbot.supervisor import format_event
 from cocbot.troop_bar import CardState
@@ -69,7 +69,7 @@ class Drags(Looks):
         if back is not None:
             start, end = end, Point(end.x - back.x, end.y - back.y)
         self.forget()
-        self._device.swipe(start, end, UNSTICK_MS)
+        self._device.swipe(MapPoint.of(start), end, UNSTICK_MS)
         event = "attack_unstick" if sends_input(self._device) else "attack_would_unstick"
         log.info(format_event(event, x=start.x, y=start.y, to_x=end.x, to_y=end.y))
         return True

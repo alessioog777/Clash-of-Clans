@@ -102,9 +102,13 @@ def look_at_storages(
     village: Callable[[Frame], bool],
     hud: Callable[[Frame], Mapping[str, int | None]],
     sleep: Callable[[float], None],
+    grass: Callable[[Frame], Point | None] = lambda _frame: None,
 ) -> dict[str, int]:
     """What each storage holds at most. A bar is tapped only on the plain village and when
-    its own counter is read there: without dark elixir the gems are in its place."""
+    its own counter is read there: without dark elixir the gems are in its place.
+
+    ``grass`` finds open ground for the tap that closes a window: on a 16:9 screen a building
+    may stand at ``BESIDE``, and the tap would select it."""
     found: dict[str, int] = {}
     for name in STORAGES:
         frame = device.screenshot()
@@ -127,7 +131,8 @@ def look_at_storages(
                 break
             last = value
         if shown:
-            device.tap(BESIDE)
+            free = grass(frame) if scaled.wide() else None
+            device.tap(BESIDE if free is None else free)
             sleep(2 * LOOK_S)
         log.info(format_event("account_storage", name=name, max=found.get(name, "unknown")))
     return found

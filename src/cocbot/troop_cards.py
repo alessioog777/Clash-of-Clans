@@ -89,6 +89,9 @@ _DEPLOYED_RIMS: dict[SlotKind, tuple[int, int, tuple[tuple[int, int, int], ...]]
 }
 # Two forms of one card lie at most this far apart in a scaled picture.
 _SAME_CARD = 6
+# In a small 16:9 picture the soft lower edge of a deployed card may pass for the rim of an
+# untouched one that starts 8 pixels further right.
+_SAME_WIDE_CARD = 14
 # The white outline of a selected card. Its top: two rows, this many pixels above the bar,
 # white over this many columns (69 to 75 were measured).
 _WHITE = 250
@@ -405,8 +408,10 @@ def prefer_named(cards: list[FoundCard], grown: list[FoundCard]) -> list[FoundCa
     an untouched card can look like the top of a taller one (a tree, 25.12.), but the
     picture of a deployed card is never read as a unit: a card with a unit is not deployed."""
 
+    near = _SAME_WIDE_CARD if scaled.wide() else _SAME_CARD
+
     def clash(one: FoundCard, others: list[FoundCard]) -> bool:
-        return any(abs(one.rect.x - other.rect.x) <= _SAME_CARD for other in others)
+        return any(abs(one.rect.x - other.rect.x) <= near for other in others)
 
     named = [card for card in cards if card.unit is not None]
     out = [card for card in grown if not clash(card, named)]

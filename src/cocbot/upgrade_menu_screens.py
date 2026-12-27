@@ -15,6 +15,7 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
+from cocbot import scaled
 from cocbot.geometry import Frame, Point, Region
 from cocbot.glyphs import read_fraction
 from cocbot.state import Screen
@@ -40,6 +41,7 @@ from cocbot.upgrade_menu_points import (
     TH_BLOCKED_TITLE_TEMPLATE,
     TH_BLOCKED_X_AREA,
     TH_BLOCKED_X_TEMPLATE,
+    WIDE_FACE_MIN_SCORE,
 )
 from cocbot.upgrade_menu_vision import read_builders_tab
 from cocbot.upgrade_vision import template
@@ -135,7 +137,8 @@ def read_builders(frame: Frame, screen: Screen) -> tuple[int, int] | None:
 
 def builder_face(frame: Frame) -> Point | None:
     """The centre of the builder face above "5/5" (the menu's open point), or None."""
-    found = locate(frame, FACE_TEMPLATE, FACE_AREA)
+    least = WIDE_FACE_MIN_SCORE if scaled.wide() else None
+    found = locate(frame, FACE_TEMPLATE, FACE_AREA, min_score=least)
     if found is None or not _inside(found.centre, FACE_BOX):
         return None
     return found.centre

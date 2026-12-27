@@ -11,7 +11,7 @@ from cocbot.errors import WindowResizing, WrongResolutionError
 from cocbot.events import is_fatal
 from cocbot.geometry import Point, Size
 from cocbot.window import GameWindow, WindowDevice
-from cocbot.window_fit import Fit, clients_to_try, same_shape, shape_name
+from cocbot.window_fit import Fit, clients_to_try, same_shape, shape_name, usable
 
 SIZE = Size(1200, 750)
 HWND = FakeWindow().hwnd
@@ -120,6 +120,30 @@ def test_the_point_of_a_spot_is_where_the_frame_shows_it():
         assert abs(rows.mean() - y) <= 1 and abs(columns.mean() - x) <= 1
 
 
+@pytest.mark.parametrize("surface", [Size(1200, 749), Size(1198, 750), Size(1199, 750)], ids=str)
+def test_a_16_10_picture_is_measured_by_its_width(window_config, clock, surface):
+    """One row or column less is not too small, and its width alone decides, as ever."""
+    client = Size(1200, 750)
+    assert usable(client, surface, SIZE) is (surface.width >= 1200)
+    api = FakeWindowApi([FakeWindow(client=client, surface=surface)])
+    api.surface_for = lambda wanted: surface if wanted == client else wanted
+    window = GameWindow(api, window_config.window, sleep=clock.sleep)
+    window._fitted = HWND
+    window.prepare()
+    if surface.width >= 1200:
+        assert window.fit == Fit(SIZE, client, surface) and api.count("resize_client") == 0
+    else:
+        assert window.fit.surface.width >= 1200
+
+
+def test_a_step_that_is_a_column_short_is_not_the_reference_step(window_config, clock):
+    api = FakeWindowApi([FakeWindow(client=Size(900, 600), surface=Size(900, 562))])
+    api.surface_for = lambda wanted: Size(1199, 750)
+    window = GameWindow(api, window_config.window, sleep=clock.sleep)
+    window.prepare()
+    assert window.fit.client.width < 1200  # only then is a smaller picture taken
+
+
 def test_the_reference_size_changes_nothing():
     fit = Fit(SIZE, SIZE, SIZE)
     picture = np.zeros((750, 1200, 3), np.uint8)
@@ -128,8 +152,8 @@ def test_the_reference_size_changes_nothing():
 
 
 def test_a_screen_of_another_shape_is_refused_and_named(window_config, clock):
-    _, device = rig(window_config, clock, Size(1765, 993))
-    with pytest.raises(WrongResolutionError, match="16:9 screen, the bot needs 16:10"):
+    _, device = rig(window_config, clock, Size(1500, 1000))
+    with pytest.raises(WrongResolutionError, match="3:2 screen, the bot needs 16:10"):
         device.screenshot()
 
 

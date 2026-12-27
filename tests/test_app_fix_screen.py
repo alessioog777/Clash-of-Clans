@@ -50,6 +50,16 @@ def test_one_click_starts_the_same_run_which_may_change_the_screen(rig):
     assert len(rig.started) == 1
 
 
+def test_what_needs_the_usual_shape_offers_it_on_a_16_9_screen(rig):
+    error = "ShapeNotReadyError: ranked attacks: not ready on a 16:9 screen yet, nothing was done"
+    ends(rig, error, args="--ranked")
+    problem = shown(rig)["problem"]
+    assert problem["fix"] == "Fix it" and "16:10 shape" in problem["text"]
+    order(rig, do="fix_screen")
+    # Only the game is started anew: the battles are begun by the user.
+    assert rig.started == [["start", FIX_SCREEN]]
+
+
 def test_it_is_not_asked_again_while_the_panel_is_open(rig):
     ends(rig, WRONG)
     order(rig, do="fix_screen")

@@ -19,7 +19,7 @@ from itertools import pairwise
 
 from cocbot.device import Device, sends_input
 from cocbot.errors import ScoutError
-from cocbot.geometry import Frame, Point, Size
+from cocbot.geometry import Frame, MapPoint, Point, Size
 from cocbot.handlers import TapLimiter
 from cocbot.scout_layout import ScoutLayout, check_button
 from cocbot.state import Screen
@@ -163,6 +163,6 @@ class ButtonTapper:
             log.info(format_event("scout_unstick_withheld", why=why))
             return False
         start, end = drag
-        self._device.swipe(start, end, UNSTICK_MS)
+        self._device.swipe(MapPoint.of(start), end, UNSTICK_MS)
         log.info(format_event("scout_unstick", x=start.x, y=start.y, to_x=end.x, to_y=end.y))
         return True

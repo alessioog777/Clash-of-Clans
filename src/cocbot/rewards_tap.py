@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 
 from cocbot.device import Device, sends_input
 from cocbot.errors import BotError
-from cocbot.geometry import Point, Region
+from cocbot.geometry import MapPoint, Point, Region
 from cocbot.rewards_layout import (
     CART_BUTTON,
     CART_TAP,
@@ -114,7 +114,7 @@ class RewardTapper:
         check_point(kind, point)
         self._count(kind)
         log.info(format_event("rewards_tap", kind=kind, x=point.x, y=point.y))
-        self._device.tap(point)
+        self._device.tap(MapPoint.of(point) if kind in ("cart", "deselect") else point)
         self._after(kind)
 
     def swipe(self, kind: str) -> None:

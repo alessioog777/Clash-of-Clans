@@ -136,6 +136,13 @@ class TroopBar:
             for slot in self.slots
         )
 
+    @property
+    def countable(self) -> bool:
+        """``complete`` but for cards of an unknown kind: on a small 16:9 screen the rim of a
+        card is too soft to tell it, and without a picture of the unit nothing else does. Such
+        a card has no name either, so no step of a plan ever plays it."""
+        return self.clean and all(slot.count is not None or not slot.counted for slot in self.slots)
+
 
 def _read_ready(frame: Frame, start: int, layout: TroopBarLayout) -> FoundCard:
     band = layout.band
@@ -143,6 +150,9 @@ def _read_ready(frame: Frame, start: int, layout: TroopBarLayout) -> FoundCard:
     kind = kind_of(frame, start, layout)
     unit = None
     match = unit_of(frame, Point(card.x, card.y), layout)
+    if kind is None and match is not None and scaled.wide():
+        # A rim too soft to tell (small screens): the picture says it, no two kinds share one.
+        kind = match[0].kind
     # A picture of one kind on a card of another is a contradiction: no unit then.
     if match is not None and kind is not None and match[0].kind is kind:
         unit = match[0].unit
@@ -173,6 +183,7 @@ def read_troop_bar(frame: Frame, layout: TroopBarLayout) -> TroopBar | None:
     band = layout.band
     cards: list[FoundCard] = []
     clean = True
+    strays: list[tuple[int, int]] = []
     for start, length in rim_runs(frame, layout):
         if length < STRAY_MIN:
             continue
@@ -183,15 +194,25 @@ def read_troop_bar(frame: Frame, layout: TroopBarLayout) -> TroopBar | None:
             or left + layout.card_width > band.x + band.w
             or (cards and left < cards[-1].rect.x + layout.card_width)
         ):
-            clean = False
+            if scaled.wide() and length < layout.rim_length[0]:
+                strays.append((start, start + length))
+            else:
+                clean = False
             continue
         cards.append(_read_ready(frame, start, layout))
     selected, used = find_selected(frame, layout), find_used(frame, layout)
     if scaled.active():
         grown = [card for card in used if card.state in (CardState.DEPLOYED, CardState.SPENT)]
         used = [card for card in used if card not in grown]
+        # A piece of the soft lower edge of a deployed card is no card of its own.
+        strays = [
+            (start, end)
+            for start, end in strays
+            if not any(c.rect.x <= start and end <= c.rect.x + c.rect.w for c in grown)
+        ]
         cards = prefer_named(cards + selected, grown)
         selected = []
+    clean = clean and not strays
     cards.extend(selected + used)
     if not cards:
         return None

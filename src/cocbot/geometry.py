@@ -26,6 +26,24 @@ class Point:
     y: int
 
 
+class MapPoint(Point):
+    """A point of the map that was worked out, not seen: on a screen of another shape a button
+    may be shown there, and the point must not be taken for it (``wide_view``). Everywhere
+    else it is the plain point."""
+
+    __slots__ = ()
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, Point) and (self.x, self.y) == (other.x, other.y)
+
+    def __hash__(self) -> int:
+        return hash((self.x, self.y))
+
+    @classmethod
+    def of(cls, point: Point) -> "MapPoint":
+        return cls(point.x, point.y)
+
+
 @dataclass(frozen=True)
 class Region:
     x: int

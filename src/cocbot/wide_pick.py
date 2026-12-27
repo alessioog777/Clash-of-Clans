@@ -1,0 +1,199 @@
+"""Which kind of screen a 16:9 picture shows, told in a few milliseconds.
+
+Before the frame can be drawn (``wide_view``) its layout has to be known, and nothing of an
+earlier picture is trusted: a window may have opened, a battle may have begun. Each kind of
+screen has a mark that is always drawn at one place at one size: the red X of a window, the
+Build button, the red button of a battle. The marks are the templates the bot has anyway, cut
+from 16:10 pictures. A mark counts as lit only as bright as its template: under a window
+everything is drawn at half the brightness.
+
+What no mark tells gets the plain middle of the picture (``WINDOW``).
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from cocbot import wide_layouts as at
+from cocbot.errors import VisionError
+from cocbot.geometry import Frame, Region
+from cocbot.images import read_image
+from cocbot.wide_layouts import Layout, Part
+
+_TEMPLATES = Path(__file__).parent / "assets" / "templates"
+# As bright as the template (a dark hour of the game: 0.88) and dimmed by a window (0.5).
+_LIT = (0.8, 1.25)
+_DIM = (0.35, 0.65)
+
+
+def warp(picture: Frame, part: Part, how: int = cv2.INTER_CUBIC) -> Frame:
+    """What ``part`` shows of ``picture``, in one step from the captured pixels."""
+    unit = picture.shape[0] / at.FRAME.height
+    wide = picture.shape[1] / unit
+    (kx, tx), (ky, ty) = part.x(wide), part.y(wide)
+    box = part.box
+    move = np.float32(
+        [
+            [kx * unit, 0, (kx * (box.x + 0.5) + tx) * unit - 0.5],
+            [0, ky * unit, (ky * (box.y + 0.5) + ty) * unit - 0.5],
+        ]
+    )
+    # A picture smaller than the frame or hardly larger: cubic is the sharpest way.
+    return cv2.warpAffine(
+        picture,
+        move,
+        (box.w, box.h),
+        flags=how | cv2.WARP_INVERSE_MAP,
+        borderMode=cv2.BORDER_CONSTANT,
+    )
+
+
+@dataclass(frozen=True)
+class Mark:
+    files: tuple[str, ...]
+    part: Part
+    score: float = 0.8
+
+
+def _mark(
+    files: str | tuple[str, ...],
+    box: tuple[int, int, int, int],
+    like: Part,
+    score: float = 0.8,
+) -> Mark:
+    files = (files,) if isinstance(files, str) else files
+    return Mark(
+        files,
+        Part(Region(*box), like.side, like.scale, like.hold, like.dx, like.dy),
+        score,
+    )
+
+
+_LEFT = Part(at.ALL, "L")
+_RIGHT = Part(at.ALL, "R", dx=0.3)
+_MIDDLE = Part(at.ALL, "C", dx=0.4)
+_PANEL = Part(at.ALL, "R", at.PANEL, dx=0.45)
+_PANEL_FOOT = Part(at.ALL, "R", at.PANEL, "B", dx=0.45)
+
+# The box of each mark: its place on a 16:10 picture and a few pixels around it.
+HAMMER = _mark("village/build_hammer.png", (1084, 632, 90, 80), _RIGHT)
+AXES = _mark("night/battle_axes.png", (26, 636, 96, 68), _LEFT)
+PANEL_X = _mark("menu/close_x.png", (1158, 8, 38, 38), _PANEL)
+NIGHT_LAB = _mark("night/tab_lab.png", (1078, 666, 48, 46), _PANEL_FOOT, 0.7)
+SWORDS = _mark("attack/tab_swords.png", (8, 28, 50, 50), _LEFT)
+ARMY_X = _mark("attack/army_close_x.png", (1084, 105, 44, 44), at.ARMY_WINDOW.base)
+BAG_X = _mark("items/close_x.png", (1112, 114, 44, 44), at.BACKPACK.base)
+START_X = _mark("night/start_x.png", (1020, 126, 48, 48), at.NIGHT_START.base)
+NIGHT_ARMY_X = _mark("night/army_x.png", (1022, 131, 42, 42), at.NIGHT_ARMY.base)
+NEXT = _mark("attack/next_magnifier.png", (1018, 534, 62, 72), _RIGHT)
+# The red button, 31 pixels higher at night.
+RED = ("attack/end_battle_en.png", "battle/surrender_en.png")
+BATTLE_RED = _mark(RED, (14, 570, 134, 42), _LEFT)
+HOME_BUTTON = _mark(
+    ("battle/return_home_en.png", "battle/claim_reward_en.png"),
+    (515, 605, 175, 70),
+    at.RESULT.base,
+    0.75,
+)
+NIGHT_DAMAGE = _mark("night/result_damage.png", (502, 266, 196, 44), at.NIGHT_RESULT.base, 0.6)
+DEFENDER = _mark("night/defender.png", (50, 9, 78, 26), _LEFT, 0.75)
+ENEMY_ARROW = _mark("war/to_enemy.png", (1084, 330, 76, 94), _RIGHT, 0.6)
+OWN_ARROW = _mark("war/to_own.png", (1084, 330, 76, 94), _RIGHT, 0.6)
+VIEW_MAP = _mark("war/view_map.png", (535, 640, 130, 46), _MIDDLE)
+MAX = _mark("account/max_en.png", (860, 45, 115, 110), _RIGHT)
+USE = _mark("items/treat_use.png", (500, 515, 690, 60), _RIGHT)
+
+# The dark box every plain message of the game is written on, whatever lies below it.
+_PADS = tuple(Part(Region(*box), "C", dx=0.4) for box in ((352, 312, 16, 128), (834, 312, 14, 128)))
+_PAD_COLOR, _PAD_NEAR, _PAD_SHARE = (30, 28, 25), 8, 0.95
+
+
+@cache
+def _template(name: str) -> Frame:
+    image = read_image(_TEMPLATES / name)
+    if image is None:
+        raise VisionError(f"cannot read template {_TEMPLATES / name}")
+    return image
+
+
+def seen(picture: Frame, mark: Mark) -> tuple[float, float]:
+    """(how well the mark fits, how bright it is by the brightness of its template)"""
+    area = warp(picture, mark.part, cv2.INTER_LINEAR)
+    best, light = 0.0, 0.0
+    for name in mark.files:
+        image = _template(name)
+        result = cv2.matchTemplate(area, image, cv2.TM_CCOEFF_NORMED)
+        _, score, _, (x, y) = cv2.minMaxLoc(np.nan_to_num(result, posinf=0.0, neginf=0.0))
+        if score > best:
+            found = area[y : y + image.shape[0], x : x + image.shape[1]]
+            best, light = float(score), float(found.mean()) / float(image.mean())
+    return best, light
+
+
+def message(picture: Frame) -> bool:
+    """Whether a plain message lies over the game."""
+    low = tuple(max(c - _PAD_NEAR, 0) for c in _PAD_COLOR)
+    high = tuple(c + _PAD_NEAR for c in _PAD_COLOR)
+    return all(
+        float(np.count_nonzero(cv2.inRange(warp(picture, pad), low, high)))
+        >= _PAD_SHARE * pad.box.w * pad.box.h
+        for pad in _PADS
+    )
+
+
+def pick(picture: Frame) -> Layout:
+    """The layout for ``picture``. Windows are asked for before what lies below them."""
+    looks: dict[Mark, tuple[float, float]] = {}
+
+    def shown(mark: Mark, light: tuple[float, float]) -> bool:
+        if mark not in looks:
+            looks[mark] = seen(picture, mark)
+        score, brightness = looks[mark]
+        return score >= mark.score and light[0] <= brightness <= light[1]
+
+    if message(picture):
+        return at.WINDOW
+    return _decide(lambda mark: shown(mark, _LIT), lambda mark: shown(mark, _DIM))
+
+
+def _decide(lit: Callable[[Mark], bool], dim: Callable[[Mark], bool]) -> Layout:
+    if lit(HAMMER):
+        if lit(AXES):
+            return at.NIGHT_VILLAGE
+        return at.STORAGE_TIP if lit(MAX) else at.TREATS if lit(USE) else at.VILLAGE
+    if lit(PANEL_X):
+        return at.NIGHT_MENU if lit(NIGHT_LAB) else at.MENU
+    if lit(BATTLE_RED) or lit(NEXT):
+        return at.BATTLE
+    for mark, layout in (
+        (SWORDS, at.ATTACK_MENU),
+        (ARMY_X, at.ARMY_WINDOW),
+        (BAG_X, at.BACKPACK),
+        (START_X, at.NIGHT_START),
+        (NIGHT_ARMY_X, at.NIGHT_ARMY),
+    ):
+        if lit(mark):
+            return layout
+    if lit(DEFENDER):
+        return at.NIGHT_RESULT if lit(NIGHT_DAMAGE) else at.NIGHT_BATTLE
+    if lit(HOME_BUTTON):
+        return at.RESULT
+    if lit(ENEMY_ARROW) or lit(OWN_ARROW):
+        return at.WAR_MAP
+    if lit(VIEW_MAP):
+        return at.WAR_RESULTS
+    if dim(PANEL_X) and _alone(lit):
+        return at.MENU_FILTER
+    return at.WINDOW
+
+
+# A window over the open panel has its own red X; the filter of the panel has none.
+DIALOG_X = _mark("upgrade/dialog_close_x.png", (1077, 23, 68, 68), _MIDDLE, 0.7)
+
+
+def _alone(lit: Callable[[Mark], bool]) -> bool:
+    return not lit(DIALOG_X)

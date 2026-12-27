@@ -33,7 +33,7 @@ from cocbot.village import load_village_layout
 from cocbot.vision import TEMPLATES_DIR, load_screens, read_frame_size, read_layout_toml
 from cocbot.win32 import Win32Api, WindowApi
 from cocbot.window import CLASS_PREFIX, GameWindow
-from cocbot.window_fit import Fit, same_shape
+from cocbot.window_fit import Fit, readable, same_shape
 
 Status = Literal["ok", "warn", "fail", "skip"]
 START_HINT = "cocbot start"
@@ -228,7 +228,7 @@ def _check_window_size(api: WindowApi, hwnd: int, expected: Size) -> CheckResult
         surface = api.surface_size(hwnd)
     except BotError as exc:
         return _fail(name, exc)
-    if surface is not None and not same_shape(surface, expected):
+    if surface is not None and not readable(surface, expected):
         if client != expected:
             detail = (
                 f"configured size {expected} does not have the aspect ratio of the game "
@@ -237,6 +237,11 @@ def _check_window_size(api: WindowApi, hwnd: int, expected: Size) -> CheckResult
             return CheckResult(name, "fail", detail, SURFACE_HINT)
         detail = f"game surface is {surface} inside a {client} client area"
         return CheckResult(name, "fail", detail, SURFACE_HINT)
+    if surface and not same_shape(surface, expected):
+        # Every size of a 16:9 picture is scaled; a small one only when the screen is small.
+        if api.is_maximized(hwnd):
+            return CheckResult(name, "warn", f"{surface}: the bot sizes it when it runs")
+        return CheckResult(name, "ok", f"{surface} (16:9), read as {expected}")
     if surface and surface.width > expected.width and not api.is_maximized(hwnd):
         return CheckResult(name, "ok", f"{surface}, scaled to {expected}")
     if client != expected or surface not in (None, expected):

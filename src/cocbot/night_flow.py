@@ -13,6 +13,7 @@ import time
 from collections.abc import Callable
 from enum import StrEnum
 
+from cocbot import scaled
 from cocbot.config import Config
 from cocbot.device import Device
 from cocbot.errors import BotError, SessionLocked, UpgradeError, VisionError, WindowMinimized
@@ -137,7 +138,7 @@ class NightFlow:
         fights = self._fights(parts, battles)
         self._gather(parts)
         self._build(parts, battle_planned=fights > 0)
-        if Part.CLOCK in parts:
+        if Part.CLOCK in parts and not scaled.wide():  # its bar was never seen on 16:9
             self.collector.clock_tower()
         if fights > 0 and self.battles is not None:
             summary = self.battles(fights)
@@ -169,10 +170,16 @@ class NightFlow:
     def _gather(self, parts: frozenset[Part]) -> None:
         if Part.COLLECT in parts:
             self.collector.bubbles()
-        if Part.CART in parts:
+        if Part.CART in parts and not scaled.wide():
             self.collector.cart()
+        elif Part.CART in parts:
+            # Its window was never seen on 16:9. One that is not known ends the whole trip.
+            self.hand.note("elixir cart: not ready on a 16:9 screen yet")
 
     def _build(self, parts: frozenset[Part], *, battle_planned: bool) -> None:
+        if scaled.wide() and {Part.UPGRADE, Part.LAB} & parts:
+            self.hand.note("upgrades: not ready on a 16:9 screen yet")
+            return
         if Part.UPGRADE in parts:
             self.upgrader.run(battle_planned=battle_planned)
         if Part.LAB in parts:

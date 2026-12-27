@@ -25,6 +25,7 @@ from cocbot.errors import (
     WrongShapeError,
 )
 from cocbot.events import error_text, format_event
+from cocbot.geometry import Size
 from cocbot.lock import held_by_another, is_held
 from cocbot.proc import Runner, run_command
 from cocbot.screen_modes import user_folder
@@ -420,10 +421,24 @@ def build_window_session(
     api: WindowApi | None = None,
     *,
     fix_screen: bool = False,
+    must_be_right: bool = False,
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
 ) -> WindowSession:
-    """``fix_screen``: the size of the screen may be changed for a start of the game."""
+    """``fix_screen``: the game has to be 16:10, and the size of the screen may be changed for a
+    start of it. Without, a game drawn for a 16:9 screen is played as it is. So it is on a 16:9
+    screen that has no 16:10 mode, unless ``must_be_right``: then the start says so."""
+    screens = None
+    if fix_screen:
+        start_s = config.game.stop_timeout_s + config.game.launch_timeout_s
+        start_s += config.timeouts.command_s
+        size = Size(config.window.width, config.window.height)
+        screens = ScreenFormat(
+            Win32Screens(), size, user_folder(), config.root, start_s, sleep=sleep
+        )
+        if not must_be_right and screens.only_wide():
+            log.warning(format_event("screen_has_no_16_10_mode", then="16:9 is played as it is"))
+            screens = None
     if api is None:
         window = GameWindow(
             Win32Api(),
@@ -431,19 +446,13 @@ def build_window_session(
             sleep=sleep,
             parking=Parking(Win32Place()),
             shared=lambda: held_by_another(config.logging.dir),
+            wide=screens is None,
         )
         atexit.register(_leave, window, config.logging.dir)
     else:
-        window = GameWindow(api, config.window, sleep=sleep)
-    shape = None
+        window = GameWindow(api, config.window, sleep=sleep, wide=screens is None)
     waker = Waker(Win32Place(), sleep) if api is None or fix_screen else None
-    if waker is not None and fix_screen:
-        start_s = config.game.stop_timeout_s + config.game.launch_timeout_s
-        start_s += config.timeouts.command_s
-        screens = ScreenFormat(
-            Win32Screens(), window.size, user_folder(), config.root, start_s, sleep=sleep
-        )
-        shape = screens, waker
+    shape = None if screens is None or waker is None else (screens, waker)
     game = WindowGame(
         window,
         config.game,

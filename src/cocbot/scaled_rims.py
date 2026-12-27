@@ -9,6 +9,7 @@ from collections.abc import Mapping, Sequence
 
 import numpy as np
 
+from cocbot import scaled
 from cocbot.geometry import Frame, Region
 from cocbot.troop_bar_layout import SlotKind, TroopBarLayout
 
@@ -19,6 +20,9 @@ _PLACES = ((0, 0.25), (0, 0.5), (0, 0.75), (1, 0.0), (1, 0.25), (1, 0.5), (1, 0.
 # rim too soft to tell 20) and how much farther every other kind's must be (5.5 there at
 # least).
 _OFF, _LEAD = 17.5, 5.0
+# The same for the lower edge of a deployed card of a 16:9 picture (20 at most for its own kind
+# in pictures made small in four ways, 115 for the other): its height is proved already.
+_WIDE_GROWN_OFF = 24.0
 
 
 # A deployed card is taller: its top edge, a light row between two dark ones, lies so many
@@ -92,7 +96,8 @@ def find_grown(frame: Frame, layout: TroopBarLayout) -> list[tuple[Region, SlotK
                 columns = (x + _GROWN_INSET, x + layout.card_width - _GROWN_INSET)
                 if not is_grown(frame, columns, band.y, kind):
                     continue
-                if grey or rim_matches(frame, columns, top, colors):
+                limit = _WIDE_GROWN_OFF if scaled.wide() else _OFF
+                if grey or _off(frame, columns, top, colors) <= limit:
                     found.append((Region(x, band.y, layout.card_width, band.h), kind, grey))
     return found
 
