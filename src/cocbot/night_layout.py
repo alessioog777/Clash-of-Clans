@@ -79,9 +79,18 @@ ARMY_MINUS = (23, 41)
 ARMY_POOL = Region(150, 440, 910, 190)
 # The troop bar: slot 0 is the hero, 1 to 8 the squads. The eighth comes with the second
 # stage when there are six army camps, a little closer to its neighbour (live 26.12.).
-CARD_Y = 690
+# While "Battle starts in" counts, the lower part of every card is a green button that opens
+# the window "Change Troops": its picture begins at 706, on a chosen card at 704, and answers
+# some 15 px above that too (27.12.: a tap at 690 on a chosen card opened it). The cards begin
+# at 636, on the field at 620.
+CARD_Y = 662
 CARD_LEFTS = (*(219 + 88 * k for k in range(7)), 828)
 CARD_POINTS = (Point(158, CARD_Y), *(Point(left + 38, CARD_Y) for left in CARD_LEFTS))
+# The title of "Change Troops", and a point above that window: a tap there closes it and
+# changes nothing (27.12., battles 970 and 977). One on its frame does nothing, one on a card
+# in it changes the army.
+CHANGE_TITLE = Region(120, 450, 900, 36)
+CHANGE_CLOSE = Point(191, 417)
 HEADER = Region(520, 5, 160, 35)
 DEFENDER = Region(45, 6, 90, 32)
 SPEED = Region(1060, 400, 140, 140)

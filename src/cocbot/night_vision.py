@@ -22,6 +22,7 @@ from cocbot.night_layout import (
     BUILDERS_TAB,
     CART_COLLECT,
     CART_COLLECT_POINT,
+    CHANGE_TITLE,
     COUNTER_ICONS,
     COUNTERS,
     DEFENDER,
@@ -225,6 +226,11 @@ def army_window(frame: Frame) -> Point | None:
     if found(require(frame), "army_title", Region(474, 134, 250, 50)) is None:
         return None
     return found(frame, "army_x", around(X_ARMY, 27))
+
+
+def change_window(frame: Frame) -> bool:
+    """The window "Change Troops" lies over the troop bar of a battle."""
+    return found(require(frame), "change_title", CHANGE_TITLE) is not None
 
 
 def upgrade_window(frame: Frame) -> Point | None:

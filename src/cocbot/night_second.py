@@ -5,7 +5,9 @@ battles up to 24.12.2026 every accepted point lay 50 px or more inside the lower
 every refused one 40 px or less. The rest is kept clear of whatever is built, also of a
 building or a wall far away from the base; so a place in a dent of the base is used, too.
 ``second_places`` gives all of them, the best first: after a refusal the next one is tried,
-not one further out.
+not one further out. The lower right side is looked at in the same way, mirrored: it is
+used when the game refuses all places of the left one, or first when the left one has
+hardly any room (battles 1002 to 1004).
 
 Pure: no input.
 """
@@ -26,6 +28,7 @@ from cocbot.night_ground import (
     OUT,
     SIDE_PX,
     SPREAD,
+    Outline,
     built,
     inset,
     structures,
@@ -41,6 +44,14 @@ GRID_PX = 40
 APART_PX = 12
 # A place this close to a refused one is tried only when no other is left.
 REFUSED_PX = 40
+# At the upper sides a place is no further than this from the base: there the edge of the
+# floor is not known.
+AROUND_PX = 160
+# With fewer places than this on the left the right side goes first when it has more.
+FEW = 3
+# The floor is about as wide on both sides of the middle of the picture; it differs from map
+# to map, so some places at the right may lie beside it (battle 954).
+WIDTH = 2 * MIDDLE.x
 
 
 def on_second_floor(point: Point) -> bool:
@@ -114,11 +125,44 @@ def _apart(points: Iterable[Point], others: Sequence[Point], px: int) -> list[Po
     return kept
 
 
-def second_places(frame: Frame) -> list[Point]:
-    """All places for the troops, the best first: in front of the middle of the base, then to
-    both sides, then the rest of the lower left half. Empty only when nothing is free."""
-    away = clearance(frame)
-    base = structures(frame)
+def second_places(frame: Frame) -> tuple[list[Point], list[Point]]:
+    """The places on one side of the base, the best first, and those on the other side for
+    when the game refuses them all. Empty only when nothing is free on either."""
+    away, base = clearance(frame), structures(frame)
+    left = _side(away, base)
+    mirrored = None
+    if base is not None:
+        corners = np.array([WIDTH, 0]) + base.hull.reshape(-1, 2) * np.array([-1, 1])
+        mirrored = Outline(cv2.convexHull(corners.astype(np.int32)), base.margin, base.source)
+    others = (Point(WIDTH - p.x, p.y) for p in _side(away[:, ::-1], mirrored))
+    right = _apart((p for p in others if p.x > MIDDLE.x and allowed("ground", p)), left, APART_PX)
+    places, spare = (right, left) if len(left) < min(FEW, len(right)) else (left, right)
+    if base is not None and len(left) + len(right) < FEW:
+        # Those few may be wrong, too.
+        spare = spare + _around(away, base)
+    return (places, spare) if places else (spare, [])
+
+
+def _around(away: np.ndarray, base: Outline) -> list[Point]:
+    """Every clear place close to the upper sides of the base, for one that fills the lower half
+    of the floor (battle 1031): the closest one first, then those next to it."""
+    points = [
+        point
+        for y in range(GRID_PX, MIDDLE.y, GRID_PX)
+        for x in range(GRID_PX, away.shape[1], GRID_PX)
+        if away[y, x] >= BASE_MARGIN[1]
+        and allowed("ground", point := Point(x, y))
+        and 0 < base.distance(point) <= AROUND_PX
+    ]
+    if not points:
+        return []
+    first = min(points, key=base.distance)
+    return sorted(points, key=lambda p: math.dist((p.x, p.y), (first.x, first.y)))
+
+
+def _side(away: np.ndarray, base: Outline | None) -> list[Point]:
+    """The places at the lower left: in front of the middle of the base, then to both sides,
+    then the rest of that half."""
     front: list[Point] = []
     if base is None:
         front = _fixed(away)

@@ -20,6 +20,7 @@ from cocbot.night_layout import (
     ARMY_POOL,
     ARMY_RESERVE,
     CARD_POINTS,
+    CHANGE_CLOSE,
     COUNTER_BARS,
     SPEED,
     X_ARMY,
@@ -111,21 +112,25 @@ KINDS: Mapping[str, NightKind] = {
     # "Not now" of the window "Notifications", which may come up after an upgrade began.
     "not_now": NightKind(Region(411, 485, 130, 38), 6),
     # -- the battle --
-    "battle": NightKind(Region(20, 632, 108, 103), 8, HUD_FORBIDDEN),
+    "battle": NightKind(Region(20, 632, 108, 103), 14, HUD_FORBIDDEN),
     "find_now": NightKind(Region(790, 450, 238, 78), 8),
-    "edit_army": NightKind(Region(312, 558, 145, 52), 4),
+    "edit_army": NightKind(Region(312, 558, 145, 52), 8),
     "army_minus": NightKind(
         Region(300, 310, 640, 40),
-        14,
+        28,
         spots=tuple(
             Point(card.x + ARMY_MINUS[0], card.y + ARMY_MINUS[1])
             for card in (*ARMY_CARDS, ARMY_RESERVE)
         ),
         half=MINUS_HALF,
     ),
-    "army_pool": NightKind(ARMY_POOL, 14),
+    "army_pool": NightKind(ARMY_POOL, 28),
     "card": NightKind(
-        Region(130, 665, 770, 50), 900, spots=CARD_POINTS, half=CARD_HALF, after=0.12
+        Region(130, 645, 770, 35), 900, spots=CARD_POINTS, half=CARD_HALF, after=0.12
+    ),
+    # Beside the window "Change Troops", only while it is open.
+    "change_close": NightKind(
+        Region(CHANGE_CLOSE.x - 10, CHANGE_CLOSE.y - 10, 20, 20), 40, after=0.35
     ),
     "ground": NightKind(Region(150, 95, 860, 517), 300, BATTLE_FORBIDDEN, after=0.35),
     "speed": NightKind(SPEED, 24, after=0.3),

@@ -2,8 +2,9 @@
 
 Starts in the night village and ends there, or in its star bonus window. A battle is
 written to ``logs/night.json`` before "Find Now!" is tapped. No battle without the wanted
-army (checked once per trip), over the limits, after the star bonus of the day is earned
-(``until_star_bonus``), after two poor battles in a row, or once a stop was asked for.
+army (checked once per trip, and again when a battle showed other troops), over the limits,
+after the star bonus of the day is earned (``until_star_bonus``), after two poor battles in a
+row, or once a stop was asked for.
 """
 
 import logging
@@ -57,7 +58,7 @@ class NightAttacker:
         self.hand = hand
         self._stop_wanted = stop_wanted
         self._fight = fight or (lambda: NightBattle(hand).fight())
-        self._army_checked = False
+        hand.army_unsure = True
 
     def __call__(self, limit: int) -> BattleSummary:
         hand, cfg = self.hand, self.hand.config
@@ -117,7 +118,7 @@ class NightAttacker:
     def _start(self) -> bool:
         hand = self.hand
         self._open()
-        if not self._army_checked:
+        if hand.army_unsure:
             why = NightArmy(hand).ensure()
             village = hand.screen(hand.frame()) is Screen.NIGHT_VILLAGE
             if why:
@@ -125,7 +126,7 @@ class NightAttacker:
                 if not village:
                     hand.close("x_start", start_window, Screen.NIGHT_VILLAGE)
                 return False
-            self._army_checked = True
+            hand.army_unsure = False
             if village:
                 self._open()
         if hand.press("find_now", find_now, before=hand.memory.battle) is None:

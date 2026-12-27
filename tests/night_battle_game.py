@@ -36,6 +36,17 @@ RED = {
     "scout_c": [(262, 395), (280, 285), (572, 90), (704, 90), (869, 210), (950, 346),
                 (931, 410), (675, 601), (541, 601), (379, 529), (297, 470)],
 }  # fmt: skip
+# The two battles of 27.12.2026 (970 and 977) with no room at the lower left.
+LEFT = [(6, 395), (282, 189), (353, 125), (476, 113), (865, 399), (590, 612), (282, 613)]
+RED_LEFT = {"scout_left_a": LEFT, "scout_left_b": LEFT}
+# The cards of a squad of four in "cards_counted.png": how many are left -> its place, not
+# chosen and chosen. Each picture begins 44 px left of the middle of the card.
+COUNTED = {4: (0, 1), 3: (2, 2), 2: (3, 3), 1: (7, 4), 0: (6, 6)}
+# While "Battle starts in" counts, a tap from here down on a card hits its green button.
+SWAP_Y = 688
+CHANGE_AT = 440
+CHANGE_WINDOW = Region(171, 455, 1029, 160)
+CHANGE_CARDS = Region(183, 487, 1010, 110)
 # The hero's ability loads for so long (game time), and "4x" runs four times as fast.
 LOAD_S = 13.0
 FAST = 4
@@ -84,6 +95,16 @@ def draw_card(frame: Frame, slot: int, state: str) -> None:
     frame[region.y : region.y + region.h, region.x : region.x + region.w] = bar[:, x : x + region.w]
 
 
+def counted_card(place: int) -> Frame:
+    return fight("cards_counted.png")[:, 84 * place : 84 * (place + 1)]
+
+
+def draw_chosen(frame: Frame, slot: int) -> None:
+    """The white frame, as wide as in the game."""
+    x = 113 if slot == HERO else CARD_POINTS[slot].x - 42
+    frame[636:738, x : x + 3] = 250
+
+
 @dataclass
 class BattleGame:
     maps: tuple[str, str] = ("scout_b.jpg", "second_a.jpg")
@@ -107,6 +128,10 @@ class BattleGame:
     squads: int = 5
     cards: dict[int, str] = field(default_factory=dict)
     selected: int | None = None
+    # Squads of several troops: how many of each are still in the hand.
+    counts: dict[int, int] = field(default_factory=dict)
+    # The window "Change Troops": open for this card.
+    changing: int | None = None
     began: float | None = None
     complete_at: float | None = None
     # (seconds, kind, what) of every tap.
@@ -186,8 +211,30 @@ class BattleGame:
                     button[6:67, 7:64] = SPEED_4X
                 frame[445:519, 1120:1190] = button
         for slot, state in self.cards.items():
+            if slot in self.counts and state in ("hand", "left"):
+                x = CARD_POINTS[slot].x - 44
+                card = counted_card(COUNTED[self.counts[slot]][slot == self.selected])
+                frame[606:, x : x + 84] = card
+                continue
             draw_card(frame, slot, state)
+            if slot == self.selected and state in ("hand", "left"):
+                draw_chosen(frame, slot)
+        if self.changing is not None:
+            frame = (frame * 0.4).astype(np.uint8)
+            frame[CHANGE_AT:] = fight("change_troops.jpg")
         return frame
+
+    def _change(self, point: Point) -> None:
+        """A tap while "Change Troops" is open."""
+        if inside(point, CHANGE_CARDS):
+            self.log.append((self.clock(), "changed", self.changing))
+            self.counts[self.changing] = 4
+        elif inside(point, CHANGE_WINDOW):
+            return
+        else:
+            assert point.y < CHANGE_AT, f"tapped {point} beside the open window"
+            self.log.append((self.clock(), "closed", self.changing))
+        self.changing = None
 
     # -- what taps do ------------------------------------------------------------------
     def in_hand(self) -> list[int]:
@@ -195,7 +242,8 @@ class BattleGame:
 
     def refused(self, slot: int, point: Point) -> bool:
         name = self.maps[self.stage - 1].partition(".")[0]
-        red = name in RED and outside(polygon(RED[name]), point) < 8
+        line = {**RED, **RED_LEFT}.get(name)
+        red = line is not None and outside(polygon(line), point) < 8
         return red or self.refuses(self.stage, slot, point)
 
     def tap(self, point: Point) -> None:
@@ -209,10 +257,14 @@ class BattleGame:
             self.place = "village"
         elif self.place != "fight":
             raise AssertionError(f"tapped {point} in the village")
-        elif point.y >= 660:
+        elif self.changing is not None:
+            self._change(point)
+        elif point.y >= 640:
             slot = next(s for s, at in enumerate(CARD_POINTS) if abs(at.x - point.x) <= 25)
             state = self.cards.get(slot, "")
             self.log.append((now, "card" if state in ("hand", "left") else "ability", slot))
+            if self.began is None and point.y >= SWAP_Y and state in ("hand", "left"):
+                self.changing = slot
             self.selected = slot
             if state == "field":
                 self.cards[slot] = "used"
@@ -230,7 +282,11 @@ class BattleGame:
                 self.log.append((now, "refused", (slot, point)))
                 return
             self.log.append((now, "ground", (slot, point)))
-            self.cards[slot] = "field"
+            if self.counts.get(slot):
+                self.counts[slot] -= 1
+            # Nobody left in the hand: the card of such a squad is grey from then on.
+            if not self.counts.get(slot):
+                self.cards[slot] = "dead" if slot in self.counts else "field"
             self.hero_at = now if slot == HERO else self.hero_at
             self.began = now if self.began is None else self.began
             if not self.in_hand():

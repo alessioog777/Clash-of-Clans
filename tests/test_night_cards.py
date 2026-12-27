@@ -1,7 +1,19 @@
+import numpy as np
 import pytest
 from night_battle_game import draw_card, fight
 
-from cocbot.night_cards import CARD_POINTS, HERO, CardState, all_placed, in_hand, read_cards
+from cocbot.geometry import Point
+from cocbot.night_cards import (
+    CARD_POINTS,
+    HERO,
+    CardState,
+    all_placed,
+    card_count,
+    chosen,
+    in_hand,
+    read_cards,
+)
+from cocbot.night_tap import KINDS, allowed
 
 R, P, U, D, E = (
     CardState.READY,
@@ -71,3 +83,43 @@ def test_the_eighth_squad_of_the_second_stage_is_in_the_hand():
     cards = read_cards(fight("second_eight.png"))
     assert in_hand(cards) == [1, 2, 3, 4, 6, 7, 8] and cards[5] is CardState.DEAD
     assert not all_placed(cards)
+
+
+def test_the_card_that_is_chosen():
+    frame = fight("scout_b.jpg").copy()
+    strip = fight("cards_counted.png")
+    # The same witch, then chosen; four archers, then chosen.
+    for slot, (place, wanted) in enumerate([(8, False), (9, True), (0, False), (1, True)], 1):
+        x = CARD_POINTS[slot].x - 44
+        frame[606:, x : x + 84] = strip[:, 84 * place : 84 * (place + 1)]
+        assert chosen(frame, slot) is wanted, slot
+        assert read_cards(frame)[slot] is R
+    hero = fight("hero_chosen.png")
+    for part, wanted in ((hero[:, :92], False), (hero[:, 92:], True)):
+        frame[606:, 110:202] = part
+        assert chosen(frame, HERO) is wanted
+
+
+def test_the_count_of_a_squad():
+    frame = fight("scout_b.jpg").copy()
+    strip = fight("cards_counted.png")
+    x = CARD_POINTS[2].x - 44
+    seen = []
+    for place in range(10):
+        frame[606:, x : x + 84] = strip[:, 84 * place : 84 * (place + 1)]
+        seen.append(card_count(frame, 2))
+    # The seventh is grey (nobody is left), the last two are witches: no count.
+    assert seen == [4, 4, 3, 2, 1, 0, None, 1, None, None]
+
+
+@pytest.mark.parametrize("place", [0, 1])
+def test_no_tap_on_a_card_reaches_its_green_button(place):
+    """Its picture on a card and on a chosen one; it answers above that too."""
+    card = fight("cards_counted.png")[:, 84 * place : 84 * (place + 1)].astype(int)
+    green = (card[:, :, 1] >= 180) & (card[:, :, 1] >= card[:, :, 0] + 70)
+    top = 606 + int(np.nonzero(green.sum(axis=1) >= 20)[0][0])
+    assert 700 <= top <= 710
+    band = KINDS["card"].band
+    assert band.y + band.h <= top - 20
+    assert all(allowed("card", point) for point in CARD_POINTS)
+    assert not allowed("card", Point(CARD_POINTS[1].x, 690))
