@@ -31,6 +31,7 @@ from cocbot.ranked_run import RankedRoutine, make_ranked
 from cocbot.ranked_status import StatusFile
 from cocbot.research_cli import research_village_wrap
 from cocbot.rewards_cli import rewards_village_wrap
+from cocbot.scout_home import stray_clouds
 from cocbot.supervisor import Handler, HandlerRegistry, Supervisor, TickContext
 from cocbot.unknown_dump import unknown_dump_for
 from cocbot.upgrade_menu_close import StrayCloser
@@ -73,7 +74,13 @@ def cmd_run(
     try:
         with control:
             found = detect_account(
-                config, classifier, control, partial(make, config), sleep=sleep, clock=clock
+                config,
+                classifier,
+                control,
+                partial(make, config),
+                sleep=sleep,
+                clock=clock,
+                farms=args.attack and not args.ranked,
             )
             if found is not None:
                 registry = _run_registry(args, found, classifier, control, sleep, clock)
@@ -146,6 +153,9 @@ def _run_registry(
         # The builder menu or research is on: a menu, placement or popup left open is closed.
         extra["closers"] = StrayCloser(classifier, clock).handlers()
     add_to_run(config, classifier, extra, sleep, clock)  # [equipment] enabled: after them
+    if args.attack:  # the clouds of a search nobody waits in
+        clouds = stray_clouds(config, classifier, sleep=sleep, clock=clock)
+        extra["closers"] = {**extra.get("closers", {}), **clouds}  # type: ignore[dict-item]
     farm = obstacles_village_wrap(args, config, classifier, wrapped, sleep, clock)
     farm = rewards_village_wrap(config, classifier, farm, sleep, clock)
     # --night: a trip to the night village when nothing else sent an input in this tick.

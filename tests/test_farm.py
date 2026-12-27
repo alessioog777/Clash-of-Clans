@@ -163,7 +163,7 @@ def test_with_the_flag_run_hands_the_farm_to_the_registry(window_config, monkeyp
         built.append((config, seen, sleep, clock))
         return wrap
 
-    def registry(config, seen, *, sleep, farm):
+    def registry(config, seen, *, sleep, farm, closers):
         assert farm is wrap and seen is classifier
         raise InputError("stop")
 

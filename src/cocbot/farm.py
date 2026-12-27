@@ -26,12 +26,14 @@ nothing would search on and on). An attack that was given up
 before anything was deployed and that found its way home (``aborted``, not committed, home:
 the zoom-out could not be proven, say) waits ``FREE_ABORT_WAITS_S`` (10 min after the
 first, 30 min after the second) before the next one; ``MAX_FREE_ABORTS`` of them in a row
-stop farming. When the game ignored every tap on the attack button, the window is woken
-first (``WindowGame.wake_up``, which limits itself): that attack never began and does not
+stop farming. A search that found nobody (``no_opponent``) does not count as one: it
+waits ``NO_OPPONENT_WAITS_S`` and never stops farming. When the game ignored
+every tap on the attack button, the window is woken first (``WindowGame.wake_up``, which
+limits itself): that attack never began and does not
 count, and the next one waits only ``WAKE_WAIT_S``. A ``done`` or ``skipped`` attack starts
-the count of the given-up ones again. Any other outcome than ``done``,
-``skipped`` or ``no_target`` stops farming for the rest of the run. After an attack a fresh
-frame must show the village; otherwise farming stops too and the
+the count of the given-up ones again. Any other outcome than these, ``done``, ``skipped`` or
+``no_target`` stops farming for the rest of the run. After an attack a fresh frame must
+show the village; otherwise farming stops too and the
 supervisor deals with the screen on its next tick as with any other. An attack that a
 locked Windows session interrupts (``SessionLocked``) counts as started but does not stop
 farming: the supervisor waits for the unlock and looks at the screen afresh.
@@ -60,7 +62,7 @@ from cocbot.config import Config
 from cocbot.device import Device
 from cocbot.errors import BotError, SessionLocked
 from cocbot.farm_config import STORAGE_NAMES, FarmConfig
-from cocbot.scout_tap import no_effect
+from cocbot.farm_results import connection_lost, free_abort, ignored, no_battle, no_opponent
 from cocbot.state import BarLooks, Resources, Screen
 from cocbot.storage_fill import storages_full
 from cocbot.supervisor import Handler, TickContext, format_event
@@ -84,6 +86,9 @@ CONNECTION_WAIT_S = 120.0
 # given up for free (nothing deployed, home again); the third such attack stops farming.
 FREE_ABORT_WAITS_S = (600.0, 1800.0)
 MAX_FREE_ABORTS = len(FREE_ABORT_WAITS_S) + 1
+# Waits after the first, the second and every further search in a row that found nobody. The
+# clouds were left (or are the main loop's to leave): this never stops farming.
+NO_OPPONENT_WAITS_S = (120.0, 600.0, 1800.0)
 # From the start of an attack whose taps were ignored to the next one, after the window was
 # woken: the two taps took 14 s on 25.12., waking takes about 4 s.
 WAKE_WAIT_S = 30.0
@@ -156,6 +161,8 @@ class Farm:
         # Attacks in a row given up for free, and until when the next one waits for that.
         self.free_aborts = 0
         self.resume_at: float | None = None
+        # Searches in a row that were given up in the clouds.
+        self.no_opponents = 0
         # Since when only a counter that was not read holds the next attack back.
         self._unread_at: float | None = None
         # The bars of the storages as the village showed them last.
@@ -297,7 +304,7 @@ class Farm:
             self._stop("the attack was interrupted")
             raise
         self.results.append(result)
-        if _no_battle(result):
+        if no_battle(result):
             self.fought_at = fought_before
         log.info(
             format_event(
@@ -307,12 +314,13 @@ class Farm:
                 reason=result.reason or "-",
             )
         )
-        if _ignored(result) and self._wake(ctx):
+        if ignored(result) and self._wake(ctx):
             self.started.pop()
             self.results.pop()
             self.resume_at = ctx.now + WAKE_WAIT_S
             log.warning(format_event("farm_window_woken", wait_s=WAKE_WAIT_S))
             return  # the next tick looks at the screen
+        self.no_opponents = self.no_opponents + 1 if no_opponent(result) else 0
         if result.status is AttackStatus.NO_TARGET:
             self.no_targets += 1
             if self.no_targets >= MAX_NO_TARGETS:
@@ -329,14 +337,21 @@ class Farm:
             if self.skipped >= MAX_SKIPPED:
                 self.resume_at = ctx.now + SKIPPED_WAIT_S
                 log.warning(format_event("farm_skipped_wait", wait_s=SKIPPED_WAIT_S))
-        elif _connection_lost(result):
+        elif connection_lost(result):
             # The supervisor answers the window on the next ticks; farming goes on in the
             # village behind it. No cap: while the window is there there is no village tick.
             self.resume_at = ctx.now + CONNECTION_WAIT_S
             why = "attacked" if result.left_on is Screen.ATTACKED else "connection_lost"
             log.warning(format_event(f"farm_{why}", wait_s=CONNECTION_WAIT_S))
             return
-        elif _free_abort(result):
+        elif self.no_opponents:
+            longest = len(NO_OPPONENT_WAITS_S)
+            wait = NO_OPPONENT_WAITS_S[min(self.no_opponents, longest) - 1]
+            wait = ONCE_WAIT_S if self._once else wait
+            self.resume_at = ctx.now + wait
+            log.warning(format_event("farm_no_opponent", searches=self.no_opponents, wait_s=wait))
+            return  # the next tick looks at the screen
+        elif free_abort(result):
             self.free_aborts += 1
             if self.free_aborts >= MAX_FREE_ABORTS:
                 self._stop(
@@ -385,47 +400,6 @@ class Farm:
     def _stop(self, why: str) -> None:
         self.stopped = why
         log.warning(format_event("farm_stopped") + f" - {why}; no more attacks in this run")
-
-
-def _connection_lost(result: AttackResult) -> bool:
-    """Whether ``result`` ended by the "Connection lost" window: no fault of farming. It is
-    still shown, or the way home has answered it (25.12.: it came with the first troop, the
-    game was home again, and farming stopped for the whole run). Nor is the result of an
-    attack on the own village that came before the battle."""
-    if result.status is not AttackStatus.ABORTED:
-        return False
-    if result.left_on is Screen.ATTACKED:
-        # Also when the game loaded again in a battle, after a lost connection.
-        return not result.home and (result.reconnected or _no_battle(result))
-    return result.reconnected if result.home else result.left_on is Screen.CONNECTION_LOST
-
-
-def _no_battle(result: AttackResult) -> bool:
-    """Whether ``result`` was only a search: no village accepted, or it ended (given up,
-    connection lost) before the attack was committed to one."""
-    if result.status is AttackStatus.NO_TARGET:
-        return True
-    return (
-        result.status is AttackStatus.ABORTED
-        and not result.committed
-        and not result.report.deployed
-    )
-
-
-def _ignored(result: AttackResult) -> bool:
-    """Whether the village stayed on screen although the attack button was tapped."""
-    return _free_abort(result) and result.reason == no_effect("attack")
-
-
-def _free_abort(result: AttackResult) -> bool:
-    """Whether ``result`` is an attack given up before anything was deployed, and the
-    game is home again."""
-    return (
-        result.status is AttackStatus.ABORTED
-        and result.home
-        and not result.committed
-        and not result.report.deployed
-    )
 
 
 def make_farm(

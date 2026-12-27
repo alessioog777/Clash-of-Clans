@@ -19,7 +19,8 @@ from wide_game import SMALL, TAKEN, WideGame, wide_picture
 
 from cocbot import scaled, war_look
 from cocbot.attack import AttackResult, AttackStatus
-from cocbot.farm import CONNECTION_WAIT_S, _connection_lost
+from cocbot.farm import CONNECTION_WAIT_S
+from cocbot.farm_results import connection_lost
 from cocbot.geometry import Point, Size
 from cocbot.handlers import build_registry
 from cocbot.images import read_image
@@ -239,8 +240,8 @@ def cut_off(**more):
 
 def test_a_battle_cut_off_by_a_reload_does_not_stop_farming():
     """Connection lost in the battle, "Try again", and the game comes back with this page."""
-    assert _connection_lost(cut_off(committed=True, reconnected=True))
-    assert not _connection_lost(cut_off(committed=True))
+    assert connection_lost(cut_off(committed=True, reconnected=True))
+    assert not connection_lost(cut_off(committed=True))
 
 
 def test_farming_goes_on_after_the_page_came_before_a_battle(farm_logs):

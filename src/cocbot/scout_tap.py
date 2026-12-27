@@ -22,6 +22,7 @@ from cocbot.errors import ScoutError
 from cocbot.geometry import Frame, MapPoint, Point, Size
 from cocbot.handlers import TapLimiter
 from cocbot.scout_layout import ScoutLayout, check_button
+from cocbot.search_home import home_button
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
 from cocbot.troop_bar import CARD_PITCH, CardState, TroopBar, confirm_bar
@@ -39,6 +40,10 @@ UNSTICK_MS = 400
 # Neighbouring cards are at most 102 pixels apart, 177 or more when one between them is missing.
 _MAX_STEP = CARD_PITCH * 3 // 2
 _COUNTDOWN = frozenset({Screen.SCOUT})
+_CLOUDS = frozenset({Screen.ATTACK_SEARCH})
+# "Return Home" of the clouds: so many taps in a run, and the time the game gets for each.
+MAX_LEAVES = 3
+LEAVE_PAUSE_S = 10.0
 
 
 def no_effect(button: str) -> str:
@@ -149,6 +154,33 @@ class ButtonTapper:
             )
         )
         return True, seen
+
+    def leave_search(self) -> bool:
+        """Tap "Return Home" of the clouds; whether that was sent.
+
+        Two fresh frames in a row, the second right before the tap, must show the clouds with
+        the button fully lit at one place.
+        """
+        sent = [tap.at for tap in self.taps if tap.button == "return_home"]
+        if len(sent) >= MAX_LEAVES or (sent and self._clock() - sent[-1] < LEAVE_PAUSE_S):
+            return False
+        points = []
+        for _ in range(2):
+            frame = self._device.screenshot()
+            point = home_button(frame) if self._classifier.shows(frame, _CLOUDS) else None
+            if point is None:
+                return False
+            points.append(point)
+        first, point = points
+        if max(abs(first.x - point.x), abs(first.y - point.y)) > 2:
+            return False
+        if len(self.taps) >= self._max_taps:
+            raise ScoutError(f"the tap budget of this run ({self._max_taps}) is used up")
+        now = self._clock()
+        self._device.tap(point)
+        self.taps.append(TapRecord("return_home", point, Screen.ATTACK_SEARCH, now))
+        log.warning(format_event("scout_search_left", number=len(sent) + 1, x=point.x, y=point.y))
+        return True
 
     def unstick(self) -> bool:
         """Drag the map a little so that the game takes taps again; whether it was sent.

@@ -27,6 +27,7 @@ from cocbot.events import error_text, format_event, is_fatal
 from cocbot.geometry import Frame, Point
 from cocbot.handlers import build_registry
 from cocbot.menu_filter import clear_filter
+from cocbot.scout_home import stray_clouds
 from cocbot.state import Screen
 from cocbot.supervisor import Handler, HandlerRegistry, Supervisor, TickContext
 from cocbot.upgrade_free_grass import free_grass
@@ -189,11 +190,14 @@ def detect_account(
     *,
     sleep: Callable[[float], None],
     clock: Callable[[], float],
+    farms: bool = False,
 ) -> Config | None:
     """The configuration for the account that is open; None when the user stopped the run."""
     look = make_look(config, classifier, sleep, clock)
     routine = AccountRoutine(look, config.village.settle_s)
     closers = StrayCloser(classifier, clock).handlers()
+    if farms:
+        closers |= stray_clouds(config, classifier, sleep=sleep, clock=clock)
     registry = build_registry(config, classifier, sleep=sleep, farm=routine.wrap, closers=closers)
     until = UntilDone(control, routine)
     log.info(format_event("account_look"))

@@ -238,6 +238,7 @@ _NEWS: dict[str, Callable[[LogEvent], Note | None]] = {
     "night_return_failed": lambda e: _trouble("Builder Base: the way home was not found"),
     "ranked_try_failed": lambda e: _trouble("A try to play a ranked attack failed"),
     "ranked_end": _ranked_end,
+    "farm_no_opponent": lambda e: _trouble("No opponent was found, the bot searches again later"),
     "farm_backoff": lambda e: _trouble("Attack cancelled, the bot tries again later"),
     "session_locked": lambda e: _trouble("Windows is locked: the bot waits"),
     "window_minimized": lambda e: _trouble("The bot cannot see the game and waits"),
