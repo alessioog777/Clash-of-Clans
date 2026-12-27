@@ -20,7 +20,7 @@ from cocbot.upgrade_menu_kinds import RETURN_STILLS
 from cocbot.upgrade_menu_points import MENU_X_POINT
 from cocbot.upgrade_menu_run import make_chooser
 from cocbot.upgrade_menu_vision import read_page
-from cocbot.upgrade_menu_walls_only import NO_WALL_LEFT
+from cocbot.upgrade_menu_walls_only import END_UNPROVEN, NO_WALL_LEFT
 from cocbot.upgrade_result import UpgradeStatus
 
 PRICE, FULL = 10_000_000, 29_000_000
@@ -148,14 +148,16 @@ def test_storages_that_are_not_full_buy_nothing(window_config):
 
 
 def test_a_list_without_walls_ends_quietly_and_nothing_else_is_tapped(window_config):
-    # Rows that both storages pay, and the switches for them on: none is touched.
-    game = Th19Game(pages=long.LONG[:4], gold=14_000_000, elixir=14_000_000)
+    # Rows that both storages pay, and the switches for them on: none is touched. Nothing
+    # lies below the last row of the second page: here the list ends with it.
+    game = Th19Game(pages=long.LONG[:2], gold=14_000_000, elixir=14_000_000)
     upgrade = th19_call(window_config, game, heroes=True, new_free=True)
     upgrade._caps, upgrade._th = {"gold": 14_000_000, "elixir": 14_000_000}, 12
     result = upgrade.run()
     assert (result.status, result.reason) == (UpgradeStatus.NOTHING_ELIGIBLE, NO_WALL_LEFT)
     assert result.complete and set(result.taps) == {"menu_open", "menu_page", "menu_x"}
-    assert result.taps.count("menu_page") == 3 + RETURN_STILLS
+    # To the end, the swipes that do not move it, and one back up that does.
+    assert result.taps.count("menu_page") == 1 + RETURN_STILLS + 1
     assert (game.paid, game.tapped_rows, game.strays) == ([], [], [])
 
 
@@ -166,12 +168,35 @@ def test_a_hole_in_the_list_is_no_proof_that_no_wall_is_left(window_config):
 
 
 def test_walls_above_the_town_hall_are_no_walls_left(window_config):
-    game = Th19Game(pages=TH19[3:])
+    # The whole list of 22.12. to its end; its walls lead to the levels 11, 12 and 13.
+    game = Th19Game(pages=long.LONG)
     upgrade = th19_call(window_config, game)
-    upgrade._th = 17
+    upgrade._th = 7
     result = upgrade.run()
     assert (result.status, result.reason) == (UpgradeStatus.NOTHING_ELIGIBLE, NO_WALL_LEFT)
-    assert game.tapped_rows == []
+    assert result.complete and game.tapped_rows == []
+
+
+@pytest.mark.parametrize(
+    ("pages", "moves"),
+    [
+        (TH19, 0),  # at the top
+        (long.LONG, 3),  # further down, a cut row below
+        (long.LONG, 1),  # further down, where the last row just fits: only the swipe back tells
+    ],
+)
+def test_swallowed_swipes_are_no_end_of_the_list(window_config, pages, moves):
+    # Live 22.12., run 93: the game took no swipe any more. Walls lie further down.
+    class Stuck(Th19Game):
+        def swipe(self, start, end, duration_ms=300):
+            if self.page < moves:
+                super().swipe(start, end, duration_ms)
+
+    game = Stuck(pages=pages)
+    result = th19_call(window_config, game).run()
+    assert result.status is UpgradeStatus.NOTHING_ELIGIBLE and not result.complete
+    assert END_UNPROVEN in result.reason and result.reason != NO_WALL_LEFT
+    assert (game.paid, game.tapped_rows, game.state) == ([], [], "home")
 
 
 def test_no_free_builder_opens_nothing(window_config):

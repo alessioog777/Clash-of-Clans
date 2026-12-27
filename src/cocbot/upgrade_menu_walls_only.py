@@ -11,8 +11,10 @@ drop of the counter), and ends once the storage that pays is below ``walls_until
 or cannot pay another wall; the other storage is the next call's.
 
 Nothing to buy on any page: ``nothing_eligible``, with NO_WALL_LEFT when the list was seen
-without a gap to its end (the page stood still RETURN_STILLS times) and every wall row in it,
-if any, needs a higher town hall. The scheduler looks again after ``menu_retry_s`` then.
+from its top to its end (``seen_to_end``) and every wall row in it, if any, needs a higher
+town hall. The scheduler looks again after ``menu_retry_s`` then. A page that stood still
+RETURN_STILLS times is no end by itself: the game may swallow every swipe (live 22.12., run
+93), so one swipe back up has to move the list. Without that proof the next look is soon.
 """
 
 import logging
@@ -22,12 +24,12 @@ from cocbot.supervisor import format_event
 from cocbot.upgrade_menu_kinds import RETURN_STILLS
 from cocbot.upgrade_menu_layout import RowKind
 from cocbot.upgrade_menu_listing import (
-    GAP,
     MenuListing,
     full_rows,
+    moved_between,
     same_page,
     same_row,
-    union_pages,
+    seen_to_end,
 )
 from cocbot.upgrade_menu_tap import entry_problem
 from cocbot.upgrade_menu_vision import MenuPage, MenuRow
@@ -40,6 +42,7 @@ log = logging.getLogger("cocbot.upgrade")
 # Pages looked at in one call at most. The walls lay on page 12 at town hall 19 (27.12.).
 ONLY_PAGES = 40
 NO_WALL_LEFT = "no wall left to upgrade"
+END_UNPROVEN = "the end of the list is not proven"
 OVER_TOWN_HALL = "wall_over_town_hall"
 
 
@@ -73,14 +76,20 @@ class WallsOnly(WallRounds):
             if not outcome.sent:
                 log.info(format_event("menu_page_refused", why=outcome.why))
                 break
-        rows = [page.rows for page in pages]
-        read = stills >= RETURN_STILLS and union_pages(rows).reason != GAP
+        read = stills >= RETURN_STILLS and seen_to_end(pages) and self._moves_back(pages[-1])
         self._listing = MenuListing((), read, "walls")
         self._snapshot = self._decision = None
         left = whys - {OVER_TOWN_HALL}
-        why = NO_WALL_LEFT if read and not left else f"no wall to buy ({', '.join(sorted(left))})"
+        whys = left if read else left | {END_UNPROVEN}
+        why = f"no wall to buy ({', '.join(sorted(whys))})" if whys else NO_WALL_LEFT
         log.info(format_event("menu_walls_only", pages=len(pages), end=read, why=why))
         return UpgradeStatus.NOTHING_ELIGIBLE, why
+
+    def _moves_back(self, end: MenuPage) -> bool:
+        """Whether a swipe back up moves the list from ``end``: the game takes swipes."""
+        if self.tapper.remaining("menu_page") <= 0 and not self.tapper.more_pages():
+            return False
+        return self._swipe(forward=False).sent and moved_between(end, self._page())
 
     def _only_pick(
         self, page: MenuPage, before: Village, *, ended: bool
