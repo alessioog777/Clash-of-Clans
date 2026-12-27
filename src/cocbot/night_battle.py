@@ -237,19 +237,26 @@ class NightBattle:
         """How those of the second stage are placed: each at its own place, after a refusal
         where another one went down or at the next place nobody was refused at."""
         stage = self._stage
-        places = [*stage.good, *(p for p in second_places(frame) if p not in stage.good)]
-        if all(p in stage.refused for p in places):
+        places, spare = second_places(frame)
+        if stage.good:
+            # Later rounds stay on the side that worked.
+            left = stage.good[0].x < MIDDLE.x
+            found = [p for p in (*places, *spare) if p not in stage.good]
+            places = [*stage.good, *(p for p in found if (p.x < MIDDLE.x) == left)]
+            spare = [p for p in found if (p.x < MIDDLE.x) != left]
+        if all(p in stage.refused for p in (*places, *spare)):
             stage.refused.clear()  # the taps may have been lost: better again than never
         log.info(format_event("night_deploy", stage=2, troops=len(order), places=len(places)))
 
         def following(_: Point, tried: list[Point]) -> Point | None:
             used = [*stage.refused, *tried]
             proven = next((p for p in stage.good if p not in used), None)
-            return proven or next_place(places, used)
+            return proven or next_place(places, used) or next_place(spare, used)
 
         def place(index: int, slot: int) -> Point | None:
             turn = index % len(places) if places else 0
             point = next_place([*places[turn:], *places[:turn]], stage.refused)
+            point = point or next_place(spare, stage.refused)
             done = None if point is None else self._place(slot, point, following)
             if done is not None and done not in (*stage.good, *stage.refused):
                 stage.good.append(done)

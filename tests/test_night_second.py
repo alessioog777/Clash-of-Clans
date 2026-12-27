@@ -38,7 +38,8 @@ def test_the_edge_takes_what_the_game_took():
 @pytest.mark.parametrize("name", NAMES)
 def test_every_place_is_inside_the_edge_and_clear_of_what_is_built(name):
     frame = fight(f"{name}.jpg")
-    away, places = clearance(frame), second_places(frame)
+    away, (places, spare) = clearance(frame), second_places(frame)
+    assert all(p.x > 600 and inside(p) and away[p.y, p.x] >= 40 for p in spare)
     assert len(places) >= 16 and len(set(places)) == len(places)
     for point in places:
         assert inside(point) and allowed("ground", point), point
@@ -59,19 +60,19 @@ def test_two_long_walls_and_a_single_building():
     assert away[251, 160] == 0  # the X-Bow, far away from the base
     assert away[400, 175] < 10 and away[500, 420] >= 60
     # The dent between the walls and the lower side of the base is used.
-    assert any(math.dist((p.x, p.y), (420, 500)) < 30 for p in second_places(frame)[:8])
+    assert any(math.dist((p.x, p.y), (420, 500)) < 30 for p in second_places(frame)[0][:8])
 
 
 def test_without_a_base_the_fixed_places_come_first():
     floor = np.full((750, 1200, 3), 90, np.uint8)
-    places = second_places(floor)
+    places, _ = second_places(floor)
     assert len(places) >= 16 and all(inside(point) for point in places)
     assert math.dist((places[0].x, places[0].y), (295, 460)) < 5
 
 
 def test_no_free_place_is_no_error():
     noise = np.random.default_rng(1).integers(0, 255, (750, 1200, 3), np.uint8)
-    assert second_places(noise) == []
+    assert second_places(noise) == ([], [])
 
 
 def test_the_next_place_is_away_from_the_refused_ones():
@@ -85,8 +86,8 @@ def test_the_next_place_is_away_from_the_refused_ones():
 def test_a_base_without_room_at_the_lower_left_is_attacked_from_the_right():
     """Battle 1003 of 27.12.2026: no place at all, seven troops stayed in the hand."""
     frame = fight("second_left.jpg")
-    away, places = clearance(frame), second_places(frame)
-    assert len(places) >= 8
+    away, (places, spare) = clearance(frame), second_places(frame)
+    assert len(places) >= 8 and spare == []
     for point in places:
         assert point.x > 600 and inside(point) and allowed("ground", point), point
         assert away[point.y, point.x] >= 40, point

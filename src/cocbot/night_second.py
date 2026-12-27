@@ -5,8 +5,9 @@ battles up to 24.12.2026 every accepted point lay 50 px or more inside the lower
 every refused one 40 px or less. The rest is kept clear of whatever is built, also of a
 building or a wall far away from the base; so a place in a dent of the base is used, too.
 ``second_places`` gives all of them, the best first: after a refusal the next one is tried,
-not one further out. The lower right side is looked at in the same way, mirrored: it comes
-after the left one, or first when the left one has hardly any room (battles 1002 to 1004).
+not one further out. The lower right side is looked at in the same way, mirrored: it is
+used when the game refuses all places of the left one, or first when the left one has
+hardly any room (battles 1002 to 1004).
 
 Pure: no input.
 """
@@ -45,7 +46,8 @@ APART_PX = 12
 REFUSED_PX = 40
 # With fewer places than this on the left the right side goes first when it has more.
 FEW = 3
-# The floor of the map is as wide on both sides of the middle of the picture.
+# The floor is about as wide on both sides of the middle of the picture; it differs from map
+# to map, so some places at the right may lie beside it (battle 954).
 WIDTH = 2 * MIDDLE.x
 
 
@@ -120,9 +122,9 @@ def _apart(points: Iterable[Point], others: Sequence[Point], px: int) -> list[Po
     return kept
 
 
-def second_places(frame: Frame) -> list[Point]:
-    """All places for the troops, the best first, those of one side of the base together.
-    Empty only when nothing is free on either."""
+def second_places(frame: Frame) -> tuple[list[Point], list[Point]]:
+    """The places on one side of the base, the best first, and those on the other side for
+    when the game refuses them all. Empty only when nothing is free on either."""
     away, base = clearance(frame), structures(frame)
     left = _side(away, base)
     mirrored = None
@@ -131,7 +133,7 @@ def second_places(frame: Frame) -> list[Point]:
         mirrored = Outline(cv2.convexHull(corners.astype(np.int32)), base.margin, base.source)
     others = (Point(WIDTH - p.x, p.y) for p in _side(away[:, ::-1], mirrored))
     right = _apart((p for p in others if p.x > MIDDLE.x and allowed("ground", p)), left, APART_PX)
-    return right + left if len(left) < min(FEW, len(right)) else left + right
+    return (right, left) if len(left) < min(FEW, len(right)) else (left, right)
 
 
 def _side(away: np.ndarray, base: Outline | None) -> list[Point]:
