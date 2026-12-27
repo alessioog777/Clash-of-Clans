@@ -14,10 +14,10 @@ compare_plans = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(compare_plans)
 
 
-def line(plan, stars, percent, *, side="nw", picture="th19", eligible=True):
+def line(plan, stars, percent, *, side="nw", picture="th19", eligible=True, **early):
     """As the bot logs it."""
     hall = Hall(Point(500, 300), 0.8, picture) if picture else None
-    report = Report(plan=plan, eligible=eligible, side=side, hall=hall)
+    report = Report(plan=plan, eligible=eligible, side=side, hall=hall, **early)
     text = format_report(report, BattleResult(stars=stars, percent=percent))
     return f"2026-12-26 10:00:00,000 INFO cocbot.attack: {text}\n"
 
@@ -25,14 +25,14 @@ def line(plan, stars, percent, *, side="nw", picture="th19", eligible=True):
 LINES = [
     line("electro", 1, 60, side="sw"),
     line("electro", 2, 80),
-    line("electro_middle", 3, 100),
-    line("electro_middle", 2, 80, side="ne"),
-    line("electro_middle", 2, None),
+    line("electro_warden", 3, 100),
+    line("electro_warden", 2, 80, side="ne"),
+    line("electro_warden", 2, None),
     # None of these counts: no part of the trial, another town hall, none known.
     line("electro", 0, 10, eligible=False),
     line("electro", 0, 10, eligible=None),
     line("electro", 3, 100, picture="th17"),
-    line("electro_middle", 3, 100, picture=""),
+    line("electro_warden", 3, 100, picture=""),
     "2026-12-26 10:00:00,000 INFO cocbot.attack: event=attack_result stars=0 percent=1\n",
 ]
 
@@ -48,8 +48,8 @@ def test_only_battles_of_the_trial_and_of_one_town_hall_are_compared():
     assert "3-star= 33%" in middle and "0-1-star=  0%" in middle
     text = "\n".join(out)
     assert "from sw" in text and "from ne" in text
-    assert "electro_middle against electro: +20.0 points of percent (" in text
-    assert "17 electro" in text and "- electro_middle" in text
+    assert "electro_warden against electro: +20.0 points of percent (" in text
+    assert "17 electro" in text and "- electro_warden" in text
 
 
 def test_the_logs_are_read_by_a_pattern(tmp_path, capsys):
@@ -67,3 +67,22 @@ def test_an_empty_log_is_no_error():
     assert compare_plans.report([], "19") == [
         "0 battles, 0 of them in the trial, 0 of these against town hall 19"
     ]
+
+
+def test_only_battles_with_a_hero_in_distress(tmp_path, capsys):
+    old = line("electro", 3, 100).split(" warden_early=")[0] + "\n"
+    lines = [
+        old,
+        line("electro", 3, 100),
+        line("electro", 1, 60, would_fire="24.3:dragon_duke:42"),
+        line("electro_warden", 2, 80, early="25.1:grand_warden:48"),
+        line("electro_warden", 0, 40),
+    ]
+    log = tmp_path / "cocbot.log"
+    log.write_text("".join(lines), encoding="utf-8")
+    assert compare_plans.main([str(log)]) == 0
+    assert "5 battles, 5 of them in the trial" in capsys.readouterr().out
+    assert compare_plans.main([str(log), "--distress"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("5 battles, only those with a hero in distress count:\n2 battles, 2 of")
+    assert "percent= 60.0" in out and "percent= 80.0" in out

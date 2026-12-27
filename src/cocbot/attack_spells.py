@@ -71,6 +71,7 @@ class SpellsOnTroops:
     _last_spells: bool = False
     _started: float | None
     _paused: float
+    _early_at: float = float("-inf")
     report: Report
 
     def _drop_spell(self, unit: str, number: int) -> Outcome:
@@ -137,9 +138,14 @@ class SpellsOnTroops:
 
     def _army_place(self, kind: str) -> tuple[Point | None, int]:
         battle, size = self._layout.battle, self._layout.size
-        before = self._sight().frame
+        before, early_at = self._sight().frame, self._early_at
         self._sleep(MOVE_S)
         frame = self._sight().frame
+        if self._early_at != early_at:
+            # An ability went out in between (``attack_early``): too long to compare the two.
+            before = frame
+            self._sleep(MOVE_S)
+            frame = self._sight().frame
         now = self._clock()
         taken = [p for unit, p, at in self._spells_out if unit == kind and now - at < WORKS_S]
         left, right = battle.inner_left, battle.inner_right

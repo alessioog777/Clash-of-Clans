@@ -1,7 +1,8 @@
 """What a battle did, and the one log line that sums it up (``battle_report``).
 
 ``scripts/compare_plans.py`` compares the plans by these lines: plan, whether the base takes
-part in a trial (``plan_trial``), side, town hall, cards left over, stars and percent.
+part in a trial (``plan_trial``), side, town hall, cards left over, stars and percent, and when
+the Warden's ability was used, or would have been, because a hero was in distress.
 """
 
 from dataclasses import dataclass, field
@@ -29,6 +30,10 @@ class Report:
     hall: Hall | None = None
     # The troop bar before the first troop: how many of each unit ("unknown": no name read).
     cards: dict[str, int] = field(default_factory=dict)
+    # Seconds and cause of an ability tapped before its time, and of one that only would have
+    # been (``attack_early``): "24.3:dragon_duke:42".
+    early: str = ""
+    would_fire: str = ""
 
     def left(self) -> dict[str, int]:
         """What was in the troop bar and not seen to go out."""
@@ -61,4 +66,6 @@ def format_report(report: Report, result: BattleResult | None) -> str:
         left=",".join(f"{unit}:{n}" for unit, n in report.left().items()) or "-",
         stars="?" if stars is None else stars,
         percent="?" if percent is None else percent,
+        warden_early=report.early or "-",
+        warden_would_fire=report.would_fire or "-",
     )

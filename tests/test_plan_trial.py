@@ -13,7 +13,7 @@ from test_attack_plan import rebuilt
 
 from cocbot.attack import Attack, AttackStatus
 from cocbot.attack_layout import load_attack_layout
-from cocbot.attack_plan import Action, edge_first, load_attack_plan
+from cocbot.attack_plan import Action, Early, edge_first, load_attack_plan
 from cocbot.attack_report import Report, format_report
 from cocbot.battle_result import BattleResult
 from cocbot.config import parse_config
@@ -26,6 +26,8 @@ from cocbot.vision import TEMPLATES_DIR
 CONFIG = frames.REPO_ROOT / "config"
 PLAN = load_attack_plan(CONFIG / "attack_plan.toml")
 SHIPPED = CONFIG / "attack_trial.toml"
+# The trial of 26.12. with deploy points and steps of its own.
+MIDDLE = frames.REPO_ROOT / "tests" / "data" / "plan" / "trial_middle.toml"
 ELECTRO = ["electro_dragon", "grand_warden"]
 STEP = """
 name = "changed"
@@ -35,6 +37,7 @@ unit = "grand_warden"
 action = "ability"
 at_s = 20
 """
+EARLY = "warden_early=- warden_would_fire=-"
 UPPER = Point(500, HALL_ABOVE - 1)
 LOWER = Point(500, HALL_ABOVE)
 SEVEN = "[[363,178],[230,277],[287,234],[439,121],[495,78],[329,202],[396,153]]"
@@ -46,13 +49,18 @@ def trial_of(tmp_path, text):
     return load_trial(path, PLAN)
 
 
-def test_the_trial_is_off_by_default_and_the_shipped_one_fits_the_layout():
+def loaded(file=None):
     data = tomllib.loads((CONFIG / "default.toml").read_text(encoding="utf-8"))
     config = parse_config(data, frames.REPO_ROOT)
     assert config.attack.trial_file is None
-    assert load_attack_layout(config, TEMPLATES_DIR).plan.trials == ()
-    on = replace(config, attack=replace(config.attack, trial_file=SHIPPED))
-    plan = load_attack_layout(on, TEMPLATES_DIR).plan
+    if file is not None:
+        config = replace(config, attack=replace(config.attack, trial_file=file))
+    return load_attack_layout(config, TEMPLATES_DIR).plan
+
+
+def test_the_trial_is_off_by_default_and_fits_the_layout():
+    assert loaded().trials == ()
+    plan = loaded(MIDDLE)
     (trial,) = plan.trials
     electro = next(one for one in plan.others if one.name == "electro")
     assert (trial.name, trial.trial_of) == ("electro_middle", "electro")
@@ -65,9 +73,22 @@ def test_the_trial_is_off_by_default_and_the_shipped_one_fits_the_layout():
         assert Point(1200 - left.x, left.y) == right
 
 
-def test_the_shipped_trial_is_the_funnel_and_changes_nothing_else():
+def test_the_shipped_trial_differs_in_the_ability_of_the_warden_only():
+    plan = loaded(SHIPPED)
+    (trial,) = plan.trials
+    electro = next(one for one in plan.others if one.name == "electro")
+    assert (trial.name, trial.trial_of) == ("electro_warden", "electro")
+    assert replace(trial, name="electro", trial_of="", steps=electro.steps) == electro
+    assert len(trial.steps) == len(electro.steps)
+    pairs = [(a, b) for a, b in zip(electro.steps, trial.steps, strict=True) if a != b]
+    ((normal, tried),) = pairs
+    assert (normal.unit, normal.action) == ("grand_warden", Action.ABILITY)
+    assert normal.early is Early.SHADOW and tried == replace(normal, early=Early.USE)
+
+
+def test_the_funnel_trial_is_the_funnel_and_changes_nothing_else():
     electro = next(one for one in PLAN.others if one.name == "electro")
-    (trial,) = load_trial(SHIPPED, PLAN).trials
+    (trial,) = load_trial(MIDDLE, PLAN).trials
 
     def steps(plan, unit, action):
         found = [s for s in plan.steps if (s.unit, s.action) == (unit, action)]
@@ -143,7 +164,7 @@ def test_a_wrong_trial_file_is_refused(tmp_path, text, message):
 
 
 def test_a_point_that_is_not_at_the_edge_is_refused():
-    plan = load_trial(SHIPPED, PLAN)
+    plan = load_trial(MIDDLE, PLAN)
     bad = {**plan.trials[0].deploy, ("nw", 1): Point(600, 355)}
     with pytest.raises(VisionError, match="plan 'electro_middle': deploy: "):
         rebuilt(replace(plan, trials=(replace(plan.trials[0], deploy=bad),)))
@@ -159,7 +180,7 @@ def battle(turns, plan, units=ELECTRO, hall=UPPER):
 
 
 def test_the_turns_go_on_after_a_restart(tmp_path):
-    plan = load_trial(SHIPPED, PLAN)
+    plan = load_trial(MIDDLE, PLAN)
     names = [battle(plan_turns(tmp_path), plan) for _ in range(4)]
     assert names == ["electro", "electro_middle"] * 2
     turns = plan_turns(tmp_path)
@@ -167,7 +188,7 @@ def test_the_turns_go_on_after_a_restart(tmp_path):
 
 
 def test_a_battle_that_did_not_begin_takes_no_turn(tmp_path):
-    plan, turns = load_trial(SHIPPED, PLAN), plan_turns(tmp_path)
+    plan, turns = load_trial(MIDDLE, PLAN), plan_turns(tmp_path)
     assert battle(turns, plan) == "electro"
     assert turns.choose(plan, ELECTRO).name == "electro_middle"
     assert turns.choose(plan, ELECTRO).name == "electro_middle"
@@ -175,7 +196,7 @@ def test_a_battle_that_did_not_begin_takes_no_turn(tmp_path):
 
 @pytest.mark.parametrize("hall", [None, LOWER])
 def test_a_base_that_does_not_take_part_takes_no_turn(tmp_path, hall):
-    plan, turns = load_trial(SHIPPED, PLAN), plan_turns(tmp_path)
+    plan, turns = load_trial(MIDDLE, PLAN), plan_turns(tmp_path)
     assert battle(turns, plan, hall=hall) == "electro" and turns.eligible is False
     assert not (tmp_path / FILE_NAME).exists()
     assert battle(turns, plan) == "electro" and turns.eligible is True
@@ -188,27 +209,27 @@ def test_a_base_that_does_not_take_part_takes_no_turn(tmp_path, hall):
 def test_other_armies_and_a_plan_without_a_trial_leave_no_trace(tmp_path):
     turns = plan_turns(tmp_path)
     assert [battle(turns, PLAN) for _ in range(2)] == ["electro"] * 2
-    plan = load_trial(SHIPPED, PLAN)
+    plan = load_trial(MIDDLE, PLAN)
     assert battle(turns, plan, ["dragon"]) == "dragons" and turns.eligible is None
     assert not (tmp_path / FILE_NAME).exists()
 
 
 def test_a_side_that_was_asked_for_is_no_trial():
-    plan = edge_first(load_trial(SHIPPED, PLAN), "se")
+    plan = edge_first(load_trial(MIDDLE, PLAN), "se")
     assert plan.trials == ()
 
 
 @pytest.mark.parametrize("text", ["", "[]", '{"last": 3}', "{"])
 def test_an_unreadable_file_starts_with_the_plan_itself(tmp_path, text):
     (tmp_path / FILE_NAME).write_text(text, encoding="utf-8")
-    plan = load_trial(SHIPPED, PLAN)
+    plan = load_trial(MIDDLE, PLAN)
     turns = plan_turns(tmp_path)
     assert [battle(turns, plan) for _ in range(3)] == ["electro", "electro_middle", "electro"]
 
 
 def test_a_file_that_cannot_be_written_does_not_stop_the_turns(tmp_path):
     (tmp_path / "logs").write_text("a file, no directory", encoding="utf-8")
-    plan, turns = load_trial(SHIPPED, PLAN), PlanTurns(tmp_path / "logs" / FILE_NAME)
+    plan, turns = load_trial(MIDDLE, PLAN), PlanTurns(tmp_path / "logs" / FILE_NAME)
     assert [battle(turns, plan) for _ in range(3)] == ["electro", "electro_middle", "electro"]
 
 
@@ -223,10 +244,10 @@ def messages(caplog, monkeypatch):
 
 
 def on_dragons(steps=False):
-    """The shipped layout with the trial of the shipped file on the Dragon plan: the model
+    """The shipped layout with the trial of ``MIDDLE`` on the Dragon plan: the model
     knows no Electro Dragon."""
     layout = shipped_attack_layout()
-    trial = load_trial(SHIPPED, layout.plan).trials[0]
+    trial = load_trial(MIDDLE, layout.plan).trials[0]
     changed = replace(
         layout.plan.others[0], name="dragons_middle", trial_of="dragons", deploy=trial.deploy
     )
@@ -274,7 +295,7 @@ def test_two_battles_play_the_two_plans(config, clock, messages, monkeypatch, tm
     assert tapped[0] == set(layout.battle.deploy["sw"].points)
     trial = layout.plan.trials[0]
     assert tapped[1] == {p for (edge, _), p in trial.deploy.items() if edge == "nw"}
-    line = "hall_x=450 hall_y=200 hall_level=19 left=- stars=3 percent=100"
+    line = f"hall_x=450 hall_y=200 hall_level=19 left=- stars=3 percent=100 {EARLY}"
     assert messages("battle_report") == [
         f"event=battle_report plan=dragons trial_eligible=true side=sw {line}",
         f"event=battle_report plan=dragons_middle trial_eligible=true side=nw {line}",
@@ -294,7 +315,7 @@ def test_a_low_hall_is_attacked_by_the_plan_itself(config, clock, messages, monk
 
 
 def test_the_funnel_goes_out_first(config, clock, monkeypatch, tmp_path):
-    """The steps of the shipped trial: four on the flanks, seven through the middle, 8 s on."""
+    """The steps of that trial: four on the flanks, seven through the middle, 8 s on."""
     monkeypatch.setattr("cocbot.enemy_hall.find_hall", lambda _: Hall(Point(800, 200), 0.9))
     (tmp_path / FILE_NAME).write_text('{"last": {"dragons": "dragons"}}', encoding="utf-8")
     layout = on_dragons(steps=True)
@@ -312,7 +333,17 @@ def test_the_report_line_says_what_is_not_known():
     assert report.left() == {"balloon": 2, "unknown": 1}
     assert format_report(report, None) == (
         "event=battle_report plan=electro trial_eligible=- side=- hall_x=- hall_y=- "
-        "hall_level=- left=balloon:2,unknown:1 stars=? percent=?"
+        "hall_level=- left=balloon:2,unknown:1 stars=? percent=? " + EARLY
     )
     line = format_report(report, BattleResult(stars=0, percent=None))
-    assert line.endswith("stars=0 percent=?")
+    assert line.endswith("stars=0 percent=? " + EARLY)
+
+
+def test_no_battle_that_counts_plays_a_trial():
+    """Tournament and war build their attack without turns, so the trial has none."""
+    source = frames.REPO_ROOT / "src" / "cocbot"
+    users = {p.name for p in source.glob("*.py") if "plan_turns" in p.read_text(encoding="utf-8")}
+    assert users == {"plan_trial.py", "attack_cli.py", "farm.py"}
+    plan = load_trial(SHIPPED, PLAN)
+    for _ in range(3):
+        assert battle(PlanTurns(None, on=False), plan) == "electro"
