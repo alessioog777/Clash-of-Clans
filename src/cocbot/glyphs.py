@@ -39,6 +39,10 @@ FRACTION_SCALE = 0.9
 MAX_BUILDERS = 6
 # Gap between the glyphs of "F/T" after scaling (seen: 1 and 2 pixels).
 FRACTION_GAP = (-2, 4)
+# A "1" is so narrow that its black shadow shows on two columns only at one scale and on
+# three a little beside it ("1/6" at town hall 19, 27.12.: with five or six builders and one
+# free the counter was never read). Not read at ``scale``: read beside it, never two ways.
+FRACTION_NEAR = (-0.05, 0.05)
 _MAX_BOTTOM_SPREAD = 2
 # Green price: cores of the glyphs measured on s5x_12 are about B 0..40, G 180..250,
 # R 80..120; the button behind them is (138, 253, 218) and (72, 200, 150) (BGR), the dark
@@ -97,7 +101,12 @@ def read_fraction(
     ``scale`` brings the digits to the size of the counter templates (the builders tab
     of the builder menu draws them smaller than the village does).
     """
-    return _fraction(_require(frame, region), scale, most)
+    crop = _require(frame, region)
+    read = _fraction(crop, scale, most)
+    if read is None:
+        near = {_fraction(crop, scale + by, most) for by in FRACTION_NEAR} - {None}
+        read = near.pop() if len(near) == 1 else None
+    return read
 
 
 @scaled.agreed
