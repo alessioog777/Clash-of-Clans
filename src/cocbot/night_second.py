@@ -142,8 +142,8 @@ def second_places(frame: Frame) -> tuple[list[Point], list[Point]]:
 
 
 def _around(away: np.ndarray, base: Outline) -> list[Point]:
-    """Every clear place close to the upper sides of the base, for one that fills the lower half of the floor
-    (battle 1031): the closest one first, then those next to it."""
+    """Every clear place close to the upper sides of the base, for one that fills the lower half
+    of the floor (battle 1031): the closest one first, then those next to it."""
     points = [
         point
         for y in range(GRID_PX, MIDDLE.y, GRID_PX)
