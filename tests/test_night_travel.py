@@ -33,6 +33,14 @@ def test_the_boat_at_home_is_found_in_two_views_by_hull_and_badge():
     assert home_boat(night("village.jpg")) is None
 
 
+@pytest.mark.parametrize("x", [150, 110])
+def test_the_boat_is_found_when_the_map_was_pushed_to_the_left(x):
+    # 27.12.2026: part of its hull lay outside the area that was searched.
+    frame = village_frame()
+    put(frame, night("home_shore_left.png"), Point(x, 480))
+    assert close_to(home_boat(frame), Point(x + 67, 503), 4)
+
+
 def test_go_and_back(game):
     hand = make_hand(game)
     travel = make_travel(hand)
