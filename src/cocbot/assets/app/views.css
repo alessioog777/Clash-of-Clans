@@ -140,6 +140,8 @@ td:nth-child(3) { color: var(--soft); }
 .option i::after { content: ""; position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--text); transition: transform var(--calm); }
 .option[aria-checked="true"] i { background: #c98f28; }
 .option[aria-checked="true"] i::after { transform: translateX(20px); }
+.help-text { color: var(--soft); overflow-wrap: anywhere; }
+#report { align-self: flex-start; margin: 12px 0; }
 .tips { display: grid; gap: 11px; padding: 4px 0; color: var(--soft); }
 
 /* -- the clan war ---------------------------------------------------------------------------------------- */

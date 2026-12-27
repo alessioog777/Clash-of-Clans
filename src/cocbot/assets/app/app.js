@@ -2,7 +2,7 @@
 // what they mean is decided by the panel (app_state.py, app_orders.py).
 import { $, button, show, symbol, text } from "./dom.js";
 import { drawCards, drawOverview } from "./overview.js";
-import { drawAbout, drawActivity, drawStats } from "./stats.js";
+import { asksClan, drawAbout, drawActivity, drawStats } from "./stats.js";
 import { drawWar } from "./war.js";
 
 const LOOK_MS = 1000;
@@ -426,6 +426,8 @@ click("tool-compact", () => setCompact(true));
 click("option-compact", () => setCompact(!view.compact));
 click("tool-sound", () => setSound(!view.sound));
 click("option-sound", () => setSound(!view.sound));
+click("report", () => send({ do: "report" }));
+click("option-castle", () => prefer("castle", !asksClan(state, view)));
 for (const node of document.querySelectorAll("[data-tab]")) {
   node.addEventListener("click", () => open(node.dataset.tab));
 }

@@ -4,12 +4,15 @@ import io
 import json
 import time
 import tomllib
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from test_panel import World
 
+from cocbot.attack_zap import LIGHTNING, ZapTarget, plan_zaps
 from cocbot.control_files import ControlAction, Phase, read_request
+from cocbot.geometry import Point
 from cocbot.panel import Panel, resume
 from cocbot.panel_log import LogTail
 from cocbot.panel_run import Earlier, Mode, RunStatus, RunView
@@ -194,6 +197,19 @@ def test_the_configuration_of_the_exe_loads(build, tmp_path):
     config = load_config(root=tmp_path)
     assert config.bot.detect_account is True
     assert config.upgrade.menu.enabled and not config.upgrade.menu.decide_only
+    assert config.edge_points.step_out == config.edge_points.anchor == "use"
+    assert config.castle.enabled is False  # the whole clan sees it: the user decides
+
+
+def test_the_spells_of_the_exe_take_two_air_defenses_of_town_hall_12_and_14(build):
+    settings = build.SETTINGS["default.toml"]["zap"]
+    assert settings["mode"] == '"use"'
+    places = [ZapTarget(Point(500 + n, 300), 1.0) for n in range(4)]
+    for hitpoints in (1400, int(settings["air_defense_hitpoints"])):
+        targets = [replace(place, hitpoints=hitpoints) for place in places]
+        zaps = plan_zaps(targets, bolts=6, damage=480, quakes=3, first=0.25)
+        assert len({zap.point for zap in zaps}) == 2
+        assert [zap.count for zap in zaps if zap.unit == LIGHTNING] == [3, 3]
 
 
 # -- a new version -------------------------------------------------------------------------
