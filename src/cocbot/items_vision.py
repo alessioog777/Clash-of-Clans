@@ -71,6 +71,8 @@ DIGIT_SCORE, DIGIT_MARGIN = 0.80, 0.05
 UNIT_SCORE, UNIT_MARGIN = 0.80, 0.10
 UNITS = {"h": 60, "m": 1}
 MAX_EXPIRY_MIN = 7 * 24 * 60
+# "10d 13H 55M": the time an upgrade takes, only read when it is asked for.
+DAY, MAX_DAYS = "d", 30
 
 
 @cache
@@ -79,10 +81,10 @@ def template(name: str) -> Template:
 
 
 @cache
-def _unit_templates() -> dict[str, np.ndarray]:
+def _unit_templates(days: bool = False) -> dict[str, np.ndarray]:
     return {
         unit: load_glyph_template(TEMPLATES_DIR / TEMPLATE_DIR / f"letter_{unit}.png", "unit")
-        for unit in UNITS
+        for unit in (*UNITS, *([DAY] if days else []))
     }
 
 
@@ -270,10 +272,11 @@ def read_expiry(frame: Frame, region: Region) -> int | None:
     return glyph_minutes(glyphs)
 
 
-def glyph_minutes(glyphs: Sequence[_Glyph]) -> int | None:
+def glyph_minutes(glyphs: Sequence[_Glyph], days: bool = False) -> int | None:
     """Minutes of the glyphs of a time such as "21H 52M" (digits as the counters read
-    them, the units by their own templates); None when any glyph is in doubt."""
-    units = _unit_templates()
+    them, the units by their own templates); None when any glyph is in doubt. ``days``:
+    "10d 13H" counts too."""
+    units = _unit_templates(days)
     names = sorted(units)
     total, number = 0, ""
     seen: list[str] = []
@@ -292,8 +295,8 @@ def glyph_minutes(glyphs: Sequence[_Glyph]) -> int | None:
         if len(number) > 2 or (unit == "m" and int(number) > 59):
             return None
         seen.append(unit)
-        total += int(number) * UNITS[unit]
+        total += int(number) * (24 * 60 if unit == DAY else UNITS[unit])
         number = ""
-    if number or not seen or total > MAX_EXPIRY_MIN:
+    if number or not seen or total > (MAX_DAYS * 24 * 60 if days else MAX_EXPIRY_MIN):
         return None
     return total
