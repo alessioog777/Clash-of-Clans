@@ -28,15 +28,19 @@ log = logging.getLogger("cocbot.castle")
 Look = Callable[[Device, bool], CastleResult]
 # Why the attack starts, for the log.
 FULL, TOO_LONG, NOT_KNOWN = "full", "waited_too_long", "not_known"
-# The main loop asks every few seconds, and a look takes less than a minute. A longer gap was a
-# locked session, a pause or a lost connection, and does not count as waited.
+# The main loop asks every few seconds. A longer gap, from the end of a look on, was a locked
+# session, a pause or a lost connection, and does not count as waited. The looks themselves do.
 MAX_GAP_S = 60.0
 
 
 class CastleWait:
     """One instance lives for the whole run."""
 
-    def __init__(self, cfg: CastleConfig, look: Look) -> None:
+    def __init__(
+        self, cfg: CastleConfig, look: Look, clock: Callable[[], float] = time.monotonic
+    ) -> None:
+        # Only for how long a look takes.
+        self._clock = clock
         self._cfg = cfg
         self._look = look
         self.reset()
@@ -46,8 +50,9 @@ class CastleWait:
         # Why the attack may start; "" while it is waited for.
         self.why = ""
         self._began = False
-        # When the main loop asked last, and the seconds waited: up to the last look that came
-        # back, and since then. After a look that raised nothing counts until one comes back.
+        # When the main loop asked last (or that look ended), and the seconds waited: up to the
+        # last look that came back, and since then. After a look that raised nothing counts until
+        # one comes back.
         self._asked_at = 0.0
         self._waited = self._since_look = 0.0
         self._blind = False
@@ -58,6 +63,12 @@ class CastleWait:
         # Looks begun in this wait, and whether the last one ended in the village.
         self.looks = 0
         self.home = False
+        # One look of this wait opened the army editor; the game ignored the taps of the last.
+        self.reached = self.ignored = False
+
+    def look_soon(self, now: float) -> None:
+        """What made the last look fail is gone: do not wait for the next one."""
+        self._next_at = now
 
     @property
     def waiting(self) -> bool:
@@ -84,19 +95,24 @@ class CastleWait:
         self._next_at = now + self._cfg.ranked_look_s
         self._late = over
         self.looks += 1
-        self.home = False
+        self.home = self.ignored = False
+        begun = self._clock()
         try:
             result = self._look(device, now >= self._ask_at)
         except BaseException:
             self._since_look, self._blind = 0.0, True
             raise
+        took = max(0.0, self._clock() - begun)
+        self._asked_at = now + took
         self.home = result.home
+        self.reached = self.reached or result.reached
+        self.ignored = result.ignored and result.status is CastleStatus.FAILED
         if result.status is CastleStatus.HALTED:
             # Nothing was decided: look again when the run goes on.
             self._next_at = now
             self._began = not first
             return False
-        self._waited, self._since_look, self._blind = total, 0.0, False
+        self._waited, self._since_look, self._blind = total + took, 0.0, False
         if result.asked:
             failed = result.status is CastleStatus.FAILED
             self._ask_at = now + (self._cfg.retry_s if failed else self._cfg.interval_s)
@@ -138,4 +154,4 @@ def make_castle_wait(
             sleep=sleep, clock=clock, halt=halt,
         ).look(ask)  # fmt: skip
 
-    return CastleWait(config.castle, look)
+    return CastleWait(config.castle, look, clock)

@@ -71,6 +71,9 @@ class CastleResult:
     # ``look`` only: what the castle holds, and whether the castle button was tapped.
     fill: Fill = Fill.UNKNOWN
     asked: bool = False
+    # The army editor opened; the game ignored every tap on a button.
+    reached: bool = False
+    ignored: bool = False
 
 
 def castle_buttons(scout: ScoutLayout) -> Mapping[str, RankedButton]:
@@ -98,8 +101,9 @@ def castle_buttons(scout: ScoutLayout) -> Mapping[str, RankedButton]:
 
 
 class _Stop(Exception):
-    def __init__(self, status: CastleStatus, reason: str) -> None:
+    def __init__(self, status: CastleStatus, reason: str, ignored: bool = False) -> None:
         super().__init__(reason)
+        self.ignored = ignored
         self.status = status
         self.reason = reason
 
@@ -122,6 +126,7 @@ class CastleRequest:
         # Obeyed before every tap but those on the way home, and while the castle is read.
         self._halt = halt
         self._fill = Fill.UNKNOWN
+        self._reached = self._ignored = False
         self._classifier = classifier
         self._sleep = sleep
         self._clock = clock
@@ -139,14 +144,17 @@ class CastleRequest:
     def look(self, ask: bool) -> CastleResult:
         """How full is the castle? ``ask``: send the free request when it is not full."""
         result = self._go(lambda: self._look(ask))
-        return replace(result, fill=self._fill, asked=ASK in self.taps)
+        return replace(
+            result, fill=self._fill, asked=ASK in self.taps, reached=self._reached,
+            ignored=self._ignored,
+        )  # fmt: skip
 
     def _go(self, way: Callable[[], None]) -> CastleResult:
         status, reason = CastleStatus.SENT, ""
         try:
             way()
         except _Stop as stop:
-            status, reason = stop.status, stop.reason
+            status, reason, self._ignored = stop.status, stop.reason, stop.ignored
         except (SessionLocked, WindowMinimized):
             raise
         except BotError as exc:
@@ -162,6 +170,7 @@ class CastleRequest:
     def _open(self) -> None:
         self._press("attack", lambda f: self._is(f, Screen.ATTACK_MENU))
         self._press("edit_army", lambda f: self._is(f, Screen.ARMY_EDITOR))
+        self._reached = True
 
     def _look(self, ask: bool) -> None:
         self._open()
@@ -243,7 +252,7 @@ class CastleRequest:
                 raise _Stop(CastleStatus.FAILED, "dry run: nothing was sent")
             if self._wait(then, WAIT_S):
                 return
-        raise _Stop(CastleStatus.FAILED, f"the tap on {name!r} had no effect")
+        raise _Stop(CastleStatus.FAILED, f"the tap on {name!r} had no effect", ignored=True)
 
     def _leave(self) -> bool:
         """Close what is open: whether the village is shown."""

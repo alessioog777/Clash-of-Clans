@@ -102,6 +102,8 @@ class RankedRoutine:
         # While it waits: the card was read, and after which look that was tried last.
         self._card_seen = False
         self._card_try = 0
+        # The wait for this attack was begun anew because the game had ignored every look.
+        self._waits_anew = False
         # Why no attack may be made yet, asked before each: the army of ``--army`` was not set.
         self._not_ready = not_ready
         self._settle_s = settle_s
@@ -134,7 +136,13 @@ class RankedRoutine:
         """Look into the castle when it is time. A wait goes on only for an attack there is: the
         card is looked at until it was read once, at most one time per look."""
         looks = castle.looks
-        if castle.ready(ctx.device, ctx.now):
+        ready = castle.ready(ctx.device, ctx.now)
+        if castle.looks != looks and castle.ignored and self._wake(ctx):
+            if castle.waiting:
+                castle.look_soon(ctx.now)
+            elif self._wait_anew():
+                return False
+        if ready:
             return True
         away = castle.looks != looks and not castle.home
         due = castle.waiting and not self._card_seen and castle.looks != self._card_try
@@ -142,6 +150,27 @@ class RankedRoutine:
             self._card_try = castle.looks
             self._card_look(ctx)
         return False
+
+    def _wake(self, ctx: TickContext) -> bool:
+        """The game ignored the taps: wake its window, which has its own limit for that."""
+        wake_up = getattr(ctx.game, "wake_up", None)
+        if wake_up is None or not wake_up():
+            return False
+        log.warning(format_event("ranked_window_woken"))
+        return True
+
+    def _wait_anew(self) -> bool:
+        """The window was woken, and no look of this wait had reached the castle, so nobody was
+        asked for troops: begin the wait again, once per attack."""
+        if self._castle is None or self._castle.reached or self._waits_anew:
+            return False
+        self._waits_anew = True
+        self._forget_wait(self._castle)
+        return True
+
+    def _forget_wait(self, castle: CastleWait) -> None:
+        castle.reset()
+        self._card_seen, self._card_try = False, 0
 
     def _card_look(self, ctx: TickContext) -> None:
         """End the run now when the card forbids the attack. A card that is not seen says
@@ -229,8 +258,8 @@ class RankedRoutine:
         self.made += 1
         self._tries = 0
         if self._castle is not None:
-            self._castle.reset()
-            self._card_seen, self._card_try = False, 0
+            self._forget_wait(self._castle)
+            self._waits_anew = False
         attack = self._file.now.attacks[-1]
         if result.battle is not None:
             attack.stars, attack.percent = result.battle.stars, result.battle.percent
@@ -253,10 +282,8 @@ class RankedRoutine:
         elif search.refused:
             self._end(self._why(search), reason)
         else:
-            if result.reason == no_effect("attack"):
-                wake_up = getattr(ctx.game, "wake_up", None)
-                if wake_up is not None and wake_up():
-                    log.warning(format_event("ranked_window_woken"))
+            if result.reason == no_effect("attack") and self._wake(ctx):
+                self._wait_anew()
             self._again(ctx, reason, "no_battle")
 
     def _why(self, search: RankedSearch) -> str:
