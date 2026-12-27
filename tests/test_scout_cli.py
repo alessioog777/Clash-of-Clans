@@ -16,6 +16,7 @@ from supervisor_rig import Rig, events
 from cocbot import cli
 from cocbot.geometry import Frame, Point
 from cocbot.handlers import build_registry
+from cocbot.left_open import CLOSE_AT
 from cocbot.lock import InputLock
 from cocbot.state import Screen
 from cocbot.watchdog import Action
@@ -256,7 +257,7 @@ def test_the_scout_commands_need_a_layout_for_the_frame_size(project, runner, ca
         (frames.enemy_frame(1, battle=True), Screen.BATTLE),
     ],
 )
-def test_the_supervisor_never_taps_an_attack_screen_and_restarts_like_for_an_unknown_one(
+def test_the_supervisor_at_most_closes_an_attack_screen_and_restarts_like_for_an_unknown_one(
     window_config, clock, supervisor_logs, frame, screen
 ):
     fast = replace(
@@ -270,6 +271,8 @@ def test_the_supervisor_never_taps_an_attack_screen_and_restarts_like_for_an_unk
     rig.supervisor.startup()
     assert rig.ticks(6) == [Action.NONE] * 5 + [Action.RESTART_GAME]
     assert rig.supervisor.state.screen is screen
-    assert [action for action in rig.device.actions if action[0] != "screenshot"] == []
+    # Only what ``left_open`` closes is tapped, once here; a battle or a base never.
+    closing = [("tap", CLOSE_AT[screen])] if screen in CLOSE_AT else []
+    assert [action for action in rig.device.actions if action[0] != "screenshot"] == closing
     (escalation,) = events(supervisor_logs, "escalation")
     assert "symptom=unknown_screen" in escalation.getMessage()

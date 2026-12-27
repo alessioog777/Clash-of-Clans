@@ -14,7 +14,7 @@ class Screen(StrEnum):
     # The army window over the dimmed village; its green button starts the search.
     ARMY_WINDOW = "army_window"
     # The same window opened by "Edit Army" of the attack menu (dimmed below it): tabs My
-    # Army, Saved Recipes and Cookbook. Only ``cocbot army`` acts on it.
+    # Army, Saved Recipes and Cookbook. ``cocbot army`` acts on it.
     ARMY_EDITOR = "army_editor"
     # The clouds while the game looks for an opponent or travels home.
     ATTACK_SEARCH = "attack_search"
