@@ -56,6 +56,8 @@ _LIMIT = 1.3
 # dimmed nor grey, however soft: its difference may be larger by this once more. Of exact
 # pictures the anchors accept brightness down to about 0.9.
 _AS_BRIGHT, _RESERVE = (0.92, 1.08), 1.25
+# The mean colour of an icon moved by a part of a pixel is less than this from its own.
+_COPIES_APART = 3.0
 _KEPT = 4000
 # A text that fits like this in the size it had before is not looked for in others.
 _SAME = 0.93
@@ -287,6 +289,14 @@ class Look:
         self._area = area
         self._full = likeness_far.Look(area)
         self._half: likeness_far.Look | None = None
+
+    def differs(self, image: np.ndarray, limit: float | None) -> bool:
+        """Whether ``difference`` (``lit``) of the icon ``image`` is above ``limit`` wherever it
+        may be found: nothing here has its colours. False for a text."""
+        if limit is None or not _active or is_text(image):
+            return False
+        found = _LIMIT * _RESERVE * limit + _COPIES_APART
+        return self._full.least_difference(image) > found
 
     def most(self, image: np.ndarray) -> float:
         most, places = self._full.peak(image)

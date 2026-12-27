@@ -32,6 +32,9 @@ _LARGE = 400_000
 # So many bytes of transformed pictures are kept.
 _KEPT_BYTES = 96_000_000
 
+# Adds up the three colours of a picture (``cv2.transform``).
+_ALL = np.ones((1, 3))
+
 _lock = threading.Lock()
 _spectra: OrderedDict[Hashable, tuple[np.ndarray, list[np.ndarray]]] = OrderedDict()
 
@@ -114,7 +117,7 @@ class Look:
             mean = tuple(cv2.mean(area)[:3])
             self._planes = _planes(area, mean, self._size)
             sums, squares = cv2.integral2(area, sdepth=cv2.CV_64F)
-            self._tables = sums, cv2.transform(squares, np.ones((1, 3)))
+            self._tables = sums, cv2.transform(squares, _ALL)
         product = cv2.mulSpectrums(self._planes[0], template[0], 0, conjB=True)
         for one, other in zip(self._planes[1:], template[1:], strict=True):
             product += cv2.mulSpectrums(one, other, 0, conjB=True)
@@ -132,6 +135,19 @@ class Look:
         box = Region(left, top, int(columns.max()) - left + 1, int(rows.max()) - top + 1)
         return most, box if max(box.w, box.h) <= _CLOSE else None
 
+    def least_difference(self, image: np.ndarray) -> float:
+        """No place of the area has a smaller mean difference to ``image`` than this: that of
+        two pictures is never less than that of their mean colours."""
+        height, width = image.shape[:2]
+        if height > self._area.shape[0] or width > self._area.shape[1]:
+            return 0.0
+        sums = cv2.integral(self._area, sdepth=cv2.CV_32S)
+        inside = sums[height:, width:] - sums[:-height, width:]
+        inside -= sums[height:, :-width]
+        inside += sums[:-height, :-width]
+        apart = np.abs(inside - np.rint(image.sum(axis=(0, 1))).astype(np.int32))
+        return float(cv2.transform(apart.astype(np.float32), _ALL).min()) / image.size
+
     def _contrast(self, height: int, width: int) -> np.ndarray:
         """For every place of a picture of this size: the sum of the squares of what is there
         without the mean of each colour."""
@@ -143,5 +159,6 @@ class Look:
         contrast = squares[height:, width:] - squares[:-height, width:]
         contrast -= squares[height:, :-width]
         contrast += squares[:-height, :-width]
-        contrast -= np.einsum("yxc,yxc->yx", inside, inside) / (height * width)
+        inside *= inside
+        contrast -= cv2.transform(inside, _ALL) / (height * width)
         return contrast

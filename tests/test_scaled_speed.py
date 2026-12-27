@@ -60,6 +60,33 @@ def test_a_picture_without_contrast_or_too_large_is_told_apart():
     assert Look(area).most(picture(41, 20, 2)) == -1.0
 
 
+def test_the_least_difference_is_never_above_the_real_one():
+    area, image = picture(60, 90, 1), picture(20, 30, 2)
+    image[:] = cv2.convertScaleAbs(image, alpha=0.5)
+    look = Look(area)
+    differences = [
+        cv2.absdiff(area[y : y + 20, x : x + 30], image).mean()
+        for y in range(41)
+        for x in range(61)
+    ]
+    assert 20 < look.least_difference(image) <= min(differences)
+    assert look.least_difference(area[7:27, 5:35]) == 0.0
+
+
+def test_a_moved_icon_keeps_its_mean_colour():
+    # ``scaled.Look.differs`` allows this much between an icon and its moved copies.
+    for definition in frames.shipped_classifier()._definitions:
+        for anchor in definition.anchors:
+            for template in (anchor.template, *anchor.alternatives) if anchor.template else ():
+                image = template.image
+                if not scaled.is_text(image):
+                    apart = [
+                        np.abs(copy.mean(axis=(0, 1)) - image.mean(axis=(0, 1))).mean()
+                        for copy in scaled._parts_of(image)
+                    ]
+                    assert max(apart) < scaled._COPIES_APART, anchor.name
+
+
 def test_only_so_much_is_kept(monkeypatch):
     monkeypatch.setattr(likeness_far, "_spectra", type(likeness_far._spectra)())
     monkeypatch.setattr(likeness_far, "_KEPT_BYTES", 200_000)

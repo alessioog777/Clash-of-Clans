@@ -193,8 +193,8 @@ def anchor_score(frame: Frame, anchor: Anchor) -> float:
 
 
 def _most(frame: Frame, anchor: Anchor, looks: dict[Region, scaled.Look]) -> float:
-    """In a scaled picture: no less than ``anchor_score``, told in a fraction of its time;
-    infinite when only ``anchor_score`` can tell. ``looks``: those at this frame so far."""
+    """In a scaled picture: no less than ``anchor_score``, told in a fraction of its time, or
+    infinite. ``looks``: those at this frame so far."""
     area, size = anchor.region, Size(frame.shape[1], frame.shape[0])
     if anchor.template is None or area.crop(frame).shape[:2] != (area.h, area.w):
         return float("inf")
@@ -203,7 +203,8 @@ def _most(frame: Frame, anchor: Anchor, looks: dict[Region, scaled.Look]) -> flo
         region = scaled.room(area, template.image, size)
         if region not in looks:
             looks[region] = scaled.Look(region.crop(frame))
-        most = max(most, looks[region].most(template.image))
+        if not looks[region].differs(template.image, anchor.max_diff):
+            most = max(most, looks[region].most(template.image))
     return most
 
 
@@ -284,16 +285,14 @@ class ScreenClassifier:
         return ScreenScore(definition.screen, min(read.values()), True, named)
 
     def _seen(self, frame: Frame) -> tuple[ScreenScore, ...]:
-        """The scores in a scaled picture: of the screens that match, or else of those that may
-        have the best score of all."""
+        """In a scaled picture: the scores of the screens that match, else of the likeliest."""
         looks: dict[Region, scaled.Look] = {}
         seen = [self._look(frame, definition, looks) for definition in self._definitions]
         matched = tuple(one for one in seen if isinstance(one, ScreenScore))
         if matched:
             return matched
         found: list[ScreenScore] = []
-        limits = sorted(enumerate(seen), key=lambda one: one[1], reverse=True)
-        for number, limit in limits:
+        for number, limit in sorted(enumerate(seen), key=lambda one: one[1], reverse=True):
             if found and limit <= max(score.score for score in found):
                 break
             found.append(replace(self._score(frame, self._definitions[number]), matched=False))
