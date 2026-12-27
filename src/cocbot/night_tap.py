@@ -100,6 +100,8 @@ KINDS: Mapping[str, NightKind] = {
     "cart_collect": NightKind(Region(820, 610, 180, 45), 2),
     "clock": NightKind(Region(150, 140, 910, 430), 2, HUD_FORBIDDEN),
     "free_boost": NightKind(Region(660, 560, 92, 88), 1, HUD_FORBIDDEN),
+    # The same on 16:9, where the bar was seen with a button less.
+    "free_boost_wide": NightKind(Region(606, 560, 146, 88), 1, HUD_FORBIDDEN),
     "boost_go": NightKind(Region(500, 447, 205, 86), 1),
     "bonus_okay": NightKind(Region(520, 550, 160, 47), 4),
     # -- the panel --

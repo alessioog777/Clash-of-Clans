@@ -40,6 +40,8 @@ class Part:
     hold: str = "T"
     dx: float = 0.0
     dy: float = 0.0
+    # Shows once more what the base shows too: the base may still be tapped there.
+    again: bool = False
 
     def x(self, wide: float) -> tuple[float, float]:
         """(factor, shift): the frame's x is at factor * x + shift of a picture ``wide``."""
@@ -212,6 +214,18 @@ RESULT = Layout(
 )
 # The result of an attack on the own village: nothing at the edges but "Return Home".
 ATTACKED = Layout("attacked", RESULT.base, _many("L", 0.15, (0, 610, 146, 140)))
+# The season pass: its price hangs on the left edge, the tabs and the X on the right one. The
+# lower row of cards runs from edge to edge; its right end, for which the frame has no room, is
+# shown below, where the reader of the cards looks too (``rewards_layout.PASS_CLAIM_MORE``). It
+# begins more than a "Claim!" left of where the frame ends, so one of the two has it whole.
+SEASON_PASS = Layout(
+    "season_pass",
+    Part(ALL, "L"),
+    (
+        *_many("R", 0.45, (440, 0, 760, 75)),
+        Part(Region(950, 540, 250, 150), "R", dy=-175, again=True),
+    ),
+)
 WAR_RESULTS = Layout(
     "war_results",
     _HOME,
@@ -237,6 +251,14 @@ BATTLE = Layout(
     sharpen=Sharpen(Region(0, 620, 1200, 130), 0.2, small=0.5),
 )
 NIGHT_VILLAGE = Layout("night_village", _MAP, _NIGHT_HUD, has_map=True)
+# With the clock tower selected: its name and its buttons are no part of the map, and as large
+# as at 16:10. Bubbles are not searched here, one below them would be tapped beside it.
+NIGHT_CLOCK = Layout(
+    "night_clock",
+    NIGHT_VILLAGE.base,
+    (*NIGHT_VILLAGE.parts, *_many("C", 0.7, (330, 505, 540, 158))),
+    has_map=True,
+)
 NIGHT_MENU = Layout(
     "night_menu",
     _MAP,
@@ -247,6 +269,18 @@ NIGHT_MENU = Layout(
     ),
     keep_out=(*_many("R", 36.2, (700, 575, 105, 91), (489, 666, 316, 84)), _CHAT),
     has_map=True,
+    # Names and levels of the rows: 3 of 6 names were read without, 4 with it.
+    sharpen=Sharpen(Region(805, 0, 395, 750), 0.3, small=0.6),
+)
+# A window over that panel, which stays visible, darkened, at the right edge: which of its rows
+# has the white frame tells what a window of the star laboratory offers.
+NIGHT_OFFER = Layout(
+    "night_offer",
+    WINDOW.base,
+    (Part(Region(1071, 0, 129, 660), "R", NIGHT_PANEL),),
+    keep_out=WINDOW.keep_out,
+    ask_strip=True,
+    sharpen=Sharpen(Region(1071, 0, 129, 660), 0.3, small=0.5),
 )
 NIGHT_START = Layout(
     "night_start",
@@ -283,11 +317,14 @@ LAYOUTS: Mapping[str, Layout] = {
         BACKPACK,
         RESULT,
         ATTACKED,
+        SEASON_PASS,
         WAR_RESULTS,
         WAR_MAP,
         BATTLE,
         NIGHT_VILLAGE,
+        NIGHT_CLOCK,
         NIGHT_MENU,
+        NIGHT_OFFER,
         NIGHT_START,
         NIGHT_ARMY,
         NIGHT_BATTLE,

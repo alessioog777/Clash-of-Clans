@@ -11,7 +11,7 @@ What no mark tells gets the plain middle of the picture (``WINDOW``).
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
 
@@ -57,6 +57,7 @@ class Mark:
     files: tuple[str, ...]
     part: Part
     score: float = 0.8
+    light: tuple[float, float] = _LIT
 
 
 def _mark(
@@ -86,6 +87,10 @@ BATTLE = _mark(
     ("village/attack_sword.png", "village/attack_chest.png"), (26, 630, 100, 86), _LEFT, 0.75
 )
 AXES = _mark("night/battle_axes.png", (26, 636, 96, 68), _LEFT)
+# Words over the map: what lies between the letters may be brighter than on the template.
+CLOCK_TOWER = replace(
+    _mark("night/clock_title.png", (420, 512, 230, 50), _MIDDLE, 0.7), light=(0.8, 1.5)
+)
 PANEL_X = _mark("menu/close_x.png", (1158, 8, 38, 38), _PANEL)
 NIGHT_LAB = _mark("night/tab_lab.png", (1078, 666, 48, 46), _PANEL_FOOT, 0.7)
 SWORDS = _mark("attack/tab_swords.png", (8, 28, 50, 50), _LEFT)
@@ -117,6 +122,11 @@ DEFENDER = _mark("night/defender.png", (50, 9, 78, 26), _LEFT, 0.75)
 ENEMY_ARROW = _mark("war/to_enemy.png", (1084, 330, 76, 94), _RIGHT, 0.6)
 OWN_ARROW = _mark("war/to_own.png", (1084, 330, 76, 94), _RIGHT, 0.6)
 VIEW_MAP = _mark("war/view_map.png", (535, 640, 130, 46), _MIDDLE)
+PASS_X = _mark("rewards/close_x.png", (1130, 17, 56, 56), _RIGHT)
+# White words over the sky of the season: the X is the better half of the proof.
+PASS_WORDS = replace(
+    _mark("rewards/pass_rewards.png", (548, 12, 140, 62), _RIGHT, 0.5), light=(0.5, 2.0)
+)
 # Down to the lowest of the three, that of the dark elixir.
 MAX = _mark("account/max_en.png", (860, 45, 115, 126), _RIGHT)
 USE = _mark("items/treat_use.png", (500, 515, 690, 60), _RIGHT)
@@ -198,16 +208,19 @@ def pick(picture: Frame) -> Layout:
 
     if message(picture):
         return at.WINDOW
-    layout = _decide(lambda mark: shown(mark, _LIT))
-    if layout is at.WINDOW and shown(PANEL_X, _DIM) and filter_window(picture):
-        return at.MENU_FILTER
+    layout = _decide(lambda mark: shown(mark, mark.light))
+    if layout is at.WINDOW and shown(PANEL_X, _DIM):
+        if filter_window(picture):
+            return at.MENU_FILTER
+        if shown(NIGHT_LAB, _DIM):
+            return at.NIGHT_OFFER
     return layout
 
 
 def _decide(lit: Callable[[Mark], bool]) -> Layout:
     if lit(HAMMER):
         if lit(AXES):
-            return at.NIGHT_VILLAGE
+            return at.NIGHT_CLOCK if lit(CLOCK_TOWER) else at.NIGHT_VILLAGE
         return at.STORAGE_TIP if lit(MAX) else at.TREATS if lit(USE) else at.VILLAGE
     if lit(PANEL_X):
         return at.NIGHT_MENU if lit(NIGHT_LAB) else at.MENU
@@ -230,4 +243,6 @@ def _decide(lit: Callable[[Mark], bool]) -> Layout:
         return at.WAR_MAP
     if lit(VIEW_MAP):
         return at.WAR_RESULTS
+    if lit(PASS_X) and lit(PASS_WORDS):
+        return at.SEASON_PASS
     return at.ATTACKED if lit(ATTACKED_HOME) else at.WINDOW

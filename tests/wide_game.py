@@ -17,6 +17,8 @@ from cocbot.window_fit import clients_to_try
 # The size the pictures were taken at, and the one of a small 16:9 screen (1366x768).
 TAKEN = Size(1613, 907)
 SMALL = Size(1147, 645)
+# Windows and the night village were taken later the same day, a little smaller.
+LATER = Size(1607, 904)
 HWND = FakeWindow().hwnd
 
 
@@ -24,12 +26,14 @@ HWND = FakeWindow().hwnd
 def _picture(name: str) -> Frame:
     fine = DATA_DIR / "wide" / f"{name}.jpg"  # small texts and cards need the better kind
     image = read_image(fine if fine.is_file() else fine.with_suffix(".webp"))
-    assert image is not None and image.shape == (TAKEN.height, TAKEN.width, 3)
+    assert image is not None
+    assert Size(image.shape[1], image.shape[0]) in (TAKEN, LATER)
     return image
 
 
 def wide_picture(name: str, size: Size = TAKEN, how: int = cv2.INTER_LINEAR) -> Frame:
-    """``how``: nobody knows how soft the game draws a smaller picture, so more than one way."""
+    """At ``TAKEN`` as large as it was taken. ``how``: nobody knows how soft the game draws a
+    smaller picture, so more than one way."""
     if size == TAKEN:
         return _picture(name).copy()
     return cv2.resize(_picture(name), (size.width, size.height), interpolation=how)
@@ -74,6 +78,12 @@ class WideGame:
         self.api.calls.clear()
         self.device.tap(point)
         return next((call[2] for call in self.api.calls if call[0] == "mouse_down"), None)
+
+
+def lands(game: WideGame, point: Point, x: int, y: int, px: int = 12) -> bool:
+    """Whether a tap at ``point`` arrives near (x, y) of the picture 750 pixels high."""
+    at, unit = game.tapped(point), game.picture.shape[0] / 750
+    return at is not None and abs(at.x / unit - x) <= px and abs(at.y / unit - y) <= px
 
 
 def best_place(image: Frame, template: Frame, scales) -> tuple[float, tuple[float, float]]:
