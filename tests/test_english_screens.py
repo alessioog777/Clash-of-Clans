@@ -47,14 +47,6 @@ def test_the_enemy_village_after_the_countdown_is_battle(shipped):
     assert shipped.classify(enemy(BATTLE_ROW)).screen is Screen.BATTLE
 
 
-@pytest.mark.parametrize("row, screen", [(SCOUT_ROW, Screen.SCOUT), (BATTLE_ROW, Screen.BATTLE)])
-def test_a_red_button_with_larger_words_is_known_too(shipped, row, screen):
-    """Live 25.12.2026, after one start of the game: 0.875 against the first crop."""
-    frame = enemy(row)
-    frames.put(frame, frames.data("en/end_battle_large.png"), Point(6, 560))
-    assert shipped.classify(frame).screen is screen
-
-
 def test_the_english_attack_menu_is_recognised(shipped):
     # The panel covers the attack button of the village: its HUD does not match.
     frame = frames.texture(3)

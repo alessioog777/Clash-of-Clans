@@ -464,14 +464,12 @@ id = "attack_search"
 
 # Enemy village with the battle timer running and nothing deployed: the red button that
 # ends the battle ("End Battle") is the only button.
-# Two crops: after one start of the game (live 25.12.2026) the words were drawn a little larger
-# (0.875 against the first crop): the enemy village was unknown and farming stopped.
 [[screen]]
 id = "battle"
 
   [[screen.anchor]]
   name = "end_battle"
-  template = ["attack/end_battle_en.png", "attack/end_battle_large_en.png"]
+  template = "attack/end_battle_en.png"
   region = [14, 568, 132, 46]
   threshold = 0.9
   max_diff = 12
@@ -484,7 +482,7 @@ priority = 1
 
   [[screen.anchor]]
   name = "end_battle"
-  template = ["attack/end_battle_en.png", "attack/end_battle_large_en.png"]
+  template = "attack/end_battle_en.png"
   region = [14, 568, 132, 46]
   threshold = 0.9
   max_diff = 12
