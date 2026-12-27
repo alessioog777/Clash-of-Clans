@@ -4,15 +4,17 @@ The errors of the bot are for developers: each gets a sentence here that says wh
 do. What is not known gets a general one, never the raw text.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 from cocbot.app_events import LOCKED, MINIMIZED, SCREEN_BUSY
+from cocbot.panel_ends import NO_MODE_WIDE, no_mode_but_wide
 from cocbot.panel_ranked import CRASHED, ENDED, is_past, last_at
 from cocbot.panel_run import (
     NO_MODE,
     NOT_BACK,
     NOT_FIXED,
+    NOT_READY,
     TOO_OFTEN,
     WRONG_SHAPE,
     RunStatus,
@@ -58,7 +60,7 @@ _SIZE = Problem(
 _SHAPE = Problem(
     ERROR,
     "The game picture has the wrong shape",
-    "The bot reads the game only in the 16:10 shape. Click Fix it: the game restarts and your "
+    "The bot needs the game in the 16:10 shape. Click Fix it: the game restarts and your "
     "screen flickers for about 20 seconds. The game also comes to the front for a moment. This "
     "can happen again when the bot has to restart the game later. A single attack, ranked attacks "
     "and Clan War do not go on by themselves: start them again afterwards.",
@@ -69,6 +71,29 @@ _NO_MODE = Problem(
     "The bot cannot use this screen",
     "The game needs a screen that can show a 16:10 size, for example 1920x1200 or 1680x1050, in "
     "landscape. This one cannot. Please connect another screen and make it the main one.",
+)
+_NO_MODE_WIDE = Problem(
+    WARN,
+    "This screen has no 16:10 size",
+    "Ranked attacks and the bases of Clan War need one. Village care, normal attacks and Builder "
+    "Base attacks work on this screen as it is. Just start one of them.",
+)
+_NOT_READY = Problem(
+    WARN,
+    "This is not ready for the 16:9 shape yet",
+    "Ranked attacks and the bases of Clan War need the game in the 16:10 shape so far, so "
+    "the bot did not go on. Village care, normal attacks and Builder Base attacks work as it is. "
+    "Click Fix it to bring the game into the 16:10 shape: it restarts and your "
+    "screen may flicker for about 20 seconds, also when the bot has to restart the game later. "
+    "Then start this again.",
+    fix="Fix it",
+)
+# A start that failed is not one that the button can repeat.
+_NOT_READY_START = replace(
+    _NOT_READY,
+    text="Ranked attacks and the bases of Clan War need the game in the 16:10 shape so far. The "
+    "bot has done nothing. Village care, normal attacks and Builder Base attacks work as it is.",
+    fix="",
 )
 _NOT_FIXED = Problem(
     ERROR,
@@ -227,6 +252,7 @@ _BY_WORDS = (
     ("another start of the game", _BUSY),
     ("still needs new starts", _TOO_OFTEN),
     ("no 16:10 mode", _NO_MODE),
+    ("not ready on a 16:9 screen", _NOT_READY_START),
     ("not brought into the 16:10 shape", _NOT_FIXED),
     ("session is locked", _ENDED_LOCKED),
     ("minimized", _MINIMIZED),
@@ -251,8 +277,10 @@ _BY_END = (
     ("beendet, weil das Spielfenster minimiert", _ENDED_UNSEEN),
     ("Clankrieg: kein Heimweg", _STUCK),
     (WRONG_SHAPE, _SHAPE),
+    (NO_MODE_WIDE, _NO_MODE_WIDE),
     (NO_MODE, _NO_MODE),
     (NOT_FIXED, _NOT_FIXED),
+    (NOT_READY, _NOT_READY),
     (NOT_BACK, _NOT_BACK),
     (TOO_OFTEN, _TOO_OFTEN),
     (ENDED_BUSY, _ENDED_BUSY),
@@ -271,6 +299,8 @@ def _of_ended(ended: str) -> Problem | None:
         name = ended.removeprefix(_ERROR_END).partition(":")[0]
         return _BY_CLASS.get(name, _FAILED)
     if ended.startswith(_START_END):
+        if no_mode_but_wide(ended):
+            return _NO_MODE_WIDE
         lower = ended.lower()
         return next((problem for words, problem in _BY_WORDS if words in lower), _NO_START)
     return None

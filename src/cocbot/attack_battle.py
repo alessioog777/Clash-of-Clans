@@ -32,6 +32,7 @@ from collections.abc import Callable
 
 import numpy as np
 
+from cocbot import scaled
 from cocbot.attack_cards import counted as _counted
 from cocbot.attack_cards import readable as _readable
 from cocbot.attack_cards import units_gone, units_of
@@ -274,14 +275,15 @@ class Battle(StepsOut, RestOut, ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroo
             sight = self._sight()
             confirmed = confirm_bar(previous, sight.bar)
             previous = sight.bar
+            waited = self._clock() - start >= BAR_NAMES_S
             if (
                 confirmed is not None
-                and confirmed.complete
+                and (confirmed.complete or (waited and scaled.wide() and confirmed.countable))
                 and all(slot.state is CardState.READY for slot in confirmed.slots)
                 and len({slot.unit for slot in confirmed.slots if slot.unit}) > 0
             ):
                 named = all(slot.unit is not None for slot in confirmed.slots)
-                if named or self._clock() - start >= BAR_NAMES_S:
+                if named or waited:
                     return name_doubles(confirmed)
             if self._clock() - start >= BAR_TIMEOUT_S:
                 raise PlanStopped("the troop bar could not be read")

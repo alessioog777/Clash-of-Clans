@@ -7,6 +7,8 @@ the village, an enemy village and a battle all show: lit they reach 255, dimmed 
 153. A frame without those digits gets no answer; the white clouds count as lit.
 """
 
+import weakref
+
 import numpy as np
 
 from cocbot.geometry import Frame, Region, Size
@@ -37,7 +39,26 @@ def is_dimmed(frame: Frame) -> bool | None:
     """
     if frame.ndim != 3 or frame.shape[:2] != (FRAME_SIZE.height, FRAME_SIZE.width):
         return None
-    darkest_channel = COUNTER_AREA.crop(frame).min(axis=2)
+    told = _told.get(id(frame))
+    if told is not None and told[0]() is frame:
+        return told[1]
+    return strip_dimmed(COUNTER_AREA.crop(frame))
+
+
+# What the device saw for frames that do not show the counters: by the id of the frame, for
+# as long as it lives.
+_told: dict[int, tuple[weakref.ref[Frame], bool | None]] = {}
+
+
+def tell(frame: Frame, strip: Frame) -> None:
+    """``frame`` was drawn from a wider picture without its counters; ``strip`` shows them."""
+    key = id(frame)
+    _told[key] = (weakref.ref(frame, lambda _: _told.pop(key, None)), strip_dimmed(strip))
+
+
+def strip_dimmed(strip: Frame) -> bool | None:
+    """``is_dimmed`` for a picture of ``COUNTER_AREA`` alone."""
+    darkest_channel = strip.min(axis=2)
     light = int(np.count_nonzero(darkest_channel >= DIGIT_FLOOR))
     if light < MIN_DIGIT_PIXELS:
         return None

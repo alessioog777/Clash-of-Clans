@@ -55,7 +55,7 @@ from cocbot.battle_layout import (
 from cocbot.battle_speed import SPEED_SCREENS, UNKNOWN, SpeedSeen, find_speed, green_button
 from cocbot.device import Device, sends_input
 from cocbot.errors import AttackError, InputError, ScoutError
-from cocbot.geometry import Frame, Point, Region, Size
+from cocbot.geometry import Frame, MapPoint, Point, Region, Size
 from cocbot.handlers import TapLimiter
 from cocbot.reward_cards import Card, check_reward_point
 from cocbot.scout_layout import check_button as check_scout_button
@@ -166,6 +166,8 @@ class AttackTapper(Drags):
         self.forget()
         if kind in ("deploy", "spell"):
             self.committed, self.map_tap_at = True, now
+        if kind in ("deploy", "spell", "zoom"):
+            point = MapPoint.of(point)
         if kind == "zoom":
             self._device.wheel(point, int(target))
         else:

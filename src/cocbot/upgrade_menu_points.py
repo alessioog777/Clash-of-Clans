@@ -168,3 +168,7 @@ PLACE_SAME_PX = 3
 # Template matches of the screens above.
 LOCATE_MIN_SCORE = 0.9
 LOCATE_MAX_DIFF = 20.0
+# The small builder face in a 16:9 picture, which is always scaled: 0.873 to 0.906 on the
+# pictures of 27.12. at sizes from 1147x645 to 1613x907; at its place without it 0.45 at most.
+# The mean difference (15 there, a dimmed one has more than 60) keeps its limit.
+WIDE_FACE_MIN_SCORE = 0.8

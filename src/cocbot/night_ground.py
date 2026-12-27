@@ -17,6 +17,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
+from cocbot import scaled
 from cocbot.geometry import Frame, Point
 from cocbot.night_tap import allowed
 from cocbot.night_vision import require
@@ -157,7 +158,15 @@ def inset(point: Point) -> float:
     return (point.x - EDGE_FROM.x) * -OUT[0] + (point.y - EDGE_FROM.y) * -OUT[1]
 
 
+def upper_inset(point: Point) -> float:
+    """Pixels inside the upper left edge of the floor, which mirrors the lower one."""
+    return (point.x - EDGE_FROM.x) * -OUT[0] + (point.y - EDGE_FROM.y) * OUT[1]
+
+
 def on_floor(point: Point) -> bool:
+    if scaled.wide() and upper_inset(point) < EDGE_INSET:
+        # The larger map leaves less room at the lower left, so points move up to the forest.
+        return False
     return inset(point) >= EDGE_INSET and allowed("ground", point)
 
 

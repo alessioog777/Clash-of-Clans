@@ -27,7 +27,7 @@ from cocbot.collect import CollectLayout, is_covered
 from cocbot.device import sends_input
 from cocbot.dimming import is_dimmed
 from cocbot.errors import SessionLocked
-from cocbot.geometry import Frame
+from cocbot.geometry import Frame, MapPoint
 from cocbot.state import Screen
 from cocbot.supervisor import TickContext, format_event
 from cocbot.upgrade_layout import ZOOM_OUT_NOTCHES, ZOOM_POINT, check_point
@@ -94,7 +94,7 @@ class HudZoom:
         if why:
             log.info(format_event("hud_zoom_withheld", reason=reason, why=why))
             return NOT_SENT
-        point = check_point("zoom", ZOOM_POINT)
+        point = MapPoint.of(check_point("zoom", ZOOM_POINT))
         fields = {"reason": reason, "x": point.x, "y": point.y, "notches": ZOOM_OUT_NOTCHES}
         if not sends_input(ctx.device):
             log.info(format_event("hud_would_zoom_out", **fields))

@@ -19,6 +19,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
 
+from cocbot import scaled
 from cocbot.config import Config
 from cocbot.device import Device
 from cocbot.errors import BotError, SessionLocked, VisionError, WindowMinimized
@@ -213,7 +214,11 @@ class WarHand:
         broken: BotError | None = None
         try:
             self.check_halt()
-            away = self.arrived = war_look(self.device.screenshot()) is not None
+            first = self.device.screenshot()
+            if type(self) is not WarHand:
+                # Only the two maps were seen on a 16:9 screen, not the way to a single base.
+                scaled.require_usual("the bases of the clan war")
+            away = self.arrived = war_look(first) is not None
             if not away:
                 self._open()
             self.visit()

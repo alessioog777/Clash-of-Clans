@@ -43,7 +43,7 @@ from cocbot.screen_modes import (
     write_again,
     write_note,
 )
-from cocbot.window_fit import same_shape
+from cocbot.window_fit import is_wide, same_shape
 
 log = logging.getLogger(__name__)
 
@@ -115,6 +115,16 @@ class ScreenFormat:
     def may_help(self, hwnd: int | None) -> bool:
         """False: the game was started with these screens already, and it did not help."""
         return frozenset(each.device for each in self._targets(hwnd)) not in self._tried
+
+    def only_wide(self) -> bool:
+        """The main screen is 16:9 and has no 16:10 mode: the bot plays on it as it is."""
+        try:
+            main = next((each for each in self._api.shown() if each.main), None)
+            if main is None or not is_wide(main.mode.size):
+                return False
+            return not candidates(main.mode, self._api.modes(main.device), self._shape)
+        except WindowError:
+            return False  # ``plan`` says what is wrong
 
     def plan(self, hwnd: int | None) -> Plan:
         """Raises ``ScreenFixError`` or ``ScreenBusyError`` before anything was changed."""

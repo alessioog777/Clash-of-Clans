@@ -78,6 +78,7 @@ def exact_pictures():
     """No test leaves behind that its pictures were scaled (``WindowDevice`` says so)."""
     yield
     scaled.set_active(False)
+    scaled.set_wide(False)
 
 
 @pytest.fixture

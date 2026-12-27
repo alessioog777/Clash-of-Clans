@@ -10,6 +10,7 @@ import time
 from collections.abc import Callable
 from functools import partial
 
+from cocbot import scaled
 from cocbot.account_run import detect_account
 from cocbot.apprentice_run import chain, make_apprentice_routine
 from cocbot.army_run import make_army_routine
@@ -30,7 +31,7 @@ from cocbot.ranked_run import RankedRoutine, make_ranked
 from cocbot.ranked_status import StatusFile
 from cocbot.research_cli import research_village_wrap
 from cocbot.rewards_cli import rewards_village_wrap
-from cocbot.supervisor import HandlerRegistry, Supervisor
+from cocbot.supervisor import Handler, HandlerRegistry, Supervisor, TickContext
 from cocbot.unknown_dump import unknown_dump_for
 from cocbot.upgrade_menu_close import StrayCloser
 from cocbot.upgrade_run import make_upgrader
@@ -166,6 +167,16 @@ def _add_castle(config: Config, classifier: ScreenClassifier, extra: dict, sleep
         extra["army"] = chain(extra.get("army"), castle.wrap)
 
 
+def _not_wide(village: Handler) -> Handler:
+    """Before anything of a ranked run is done in the village."""
+
+    def handle(ctx: TickContext) -> None:
+        scaled.require_usual("ranked attacks")
+        village(ctx)
+
+    return handle
+
+
 def _ranked_registry(
     args: argparse.Namespace,
     config: Config,
@@ -190,6 +201,7 @@ def _ranked_registry(
         made=routines.append, not_ready=lambda: "" if army is None else army.failed,
         castle=castle,
     )  # fmt: skip
+    extra["army"] = chain(extra.get("army"), _not_wide)  # type: ignore[arg-type]
     control.end_reason = RANKED_REASON
     control.ended = lambda: routines[0].ended if routines else ""
     return build_registry(config, classifier, sleep=sleep, farm=ranked, **extra)

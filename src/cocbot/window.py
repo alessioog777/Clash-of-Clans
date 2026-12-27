@@ -16,6 +16,7 @@ from cocbot import scaled
 from cocbot.brightness import AutoGain
 from cocbot.config import WindowConfig
 from cocbot.device import require_swipe, require_wheel
+from cocbot.dimming import tell
 from cocbot.errors import (
     BotError,
     ScreenshotError,
@@ -29,8 +30,18 @@ from cocbot.errors import (
 )
 from cocbot.events import error_text, format_event
 from cocbot.geometry import Frame, Point, Size, require_point
+from cocbot.wide_view import WideEye
 from cocbot.win32 import WHEEL_DELTA, WindowApi
-from cocbot.window_fit import Fit, clients_to_try, same_shape, shape_name, usable
+from cocbot.window_fit import (
+    Fit,
+    clients_to_try,
+    is_wide,
+    readable,
+    same_shape,
+    scale_of,
+    shape_name,
+    usable,
+)
 from cocbot.window_place import Parking
 
 log = logging.getLogger(__name__)
@@ -65,8 +76,11 @@ class GameWindow:
         sleep: Callable[[float], None] = time.sleep,
         parking: Parking | None = None,
         shared: Callable[[], bool] = lambda: False,
+        wide: bool = True,
     ) -> None:
+        """``wide``: whether a 16:9 picture will do, or the game has to be 16:10."""
         self._api = api
+        self._wide = wide
         self._cfg = cfg
         # None: a minimized window comes back where it was, in sight.
         self._parking = parking
@@ -173,6 +187,9 @@ class GameWindow:
         self._fitted = hwnd
         return hwnd
 
+    def _readable(self, surface: Size) -> bool:
+        return readable(surface, self.size) and (self._wide or same_shape(surface, self.size))
+
     def _surface(self, hwnd: int) -> Size:
         """The size of the game picture; the whole client area when it cannot be told."""
         return self._api.surface_size(hwnd) or self._api.client_size(hwnd)
@@ -196,22 +213,23 @@ class GameWindow:
     def _find_fit(self, hwnd: int) -> Fit:
         """Give the window the reference size, or the best one Google Play Games offers."""
         client, surface = self._api.client_size(hwnd), self._surface(hwnd)
-        if usable(client, surface, self.size):
+        wide = is_wide(surface) and self._readable(surface)
+        if self._readable(surface) and usable(client, surface, self.size):
             # The best size, or one an earlier command chose, or the user has pulled the
             # window larger while the bot runs.
-            chosen = client in clients_to_try(self.size) or self._fitted == hwnd
+            chosen = client in clients_to_try(self.size, wide=wide) or self._fitted == hwnd
             if chosen or surface == self.size or self._shared():
                 return Fit(self.size, client, surface)
         elif (
-            client.width < self.size.width
-            and client in clients_to_try(self.size)
-            and same_shape(surface, self.size)
+            client.height < self.size.height
+            and client in clients_to_try(self.size, wide=wide)
+            and self._readable(surface)
         ):
             return Fit(self.size, client, surface)  # a small screen has no larger step
-        reached = self._resize(hwnd, self.size)
+        reached = not wide and self._resize(hwnd, self.size)
         surface = self._surface(hwnd)
         picture = self._api.surface_size(hwnd)
-        if picture is not None and picture.width > 0 and not same_shape(picture, self.size):
+        if picture is not None and picture.width > 0 and not self._readable(picture):
             raise WrongShapeError(
                 self.size,
                 picture,
@@ -220,13 +238,21 @@ class GameWindow:
             )
         if reached and surface == self.size:
             return Fit(self.size, self.size, surface)
-        for client in clients_to_try(self.size):
+        wide = is_wide(surface)
+        # What Windows gave instead of a size that is too large for the screen. The same twice:
+        # it gives no more, and at 16:9 nothing larger is tried (up to 23 s on a small screen).
+        given = most = None
+        for client in clients_to_try(self.size, wide=wide):
+            if most and (client.width > most.width or client.height > most.height):
+                continue
             if not self._resize(hwnd, client):
+                last, given = given, self._api.client_size(hwnd)
+                most = given if wide and given == last else most
                 continue  # larger than the screen allows
             reached = True
             surface = self._surface(hwnd)
-            larger = surface.width >= self.size.width
-            if same_shape(surface, self.size) and (larger or client.width < self.size.width):
+            larger = scale_of(surface, self.size) >= 1
+            if self._readable(surface) and (larger or client.height < self.size.height):
                 log.info(format_event("window_scaled", client=client, surface=surface))
                 return Fit(self.size, client, surface)
         if not reached:
@@ -301,26 +327,66 @@ class WindowDevice:
         self._retry_backoff_s = retry_backoff_s
         self._sleep = sleep
         self._gain = AutoGain()
+        self._eye = WideEye()
 
-    def _capture(self) -> Frame:
+    @property
+    def wide(self) -> bool:
+        """Whether the game is drawn for a 16:9 screen, as far as was seen."""
+        return self._window.fit.wide
+
+    def _picture(self) -> Frame:
+        """The client area of the window, as captured."""
         hwnd = self._window.prepare()
         frame = self._api.capture_client(hwnd)
         client = self._window.fit.client
         if frame.shape != (client.height, client.width, 3):
             actual = "x".join(str(n) for n in frame.shape[1::-1]) if frame.ndim >= 2 else "?"
             raise WindowResizing(f"frame size {actual} instead of {client}")
-        frame = self._window.fit.frame(frame)
-        scaled.set_active(not self._window.fit.exact)
+        return frame
+
+    def _capture(self) -> Frame:
+        picture, fit = self._picture(), self._window.fit
+        scaled.set_active(not fit.exact)
+        scaled.set_wide(fit.wide)
+        strip = None
+        if fit.wide:
+            frame, strip = self._eye.look(fit.picture(picture))
+        else:
+            self._eye.forget()
+            frame = fit.frame(picture)
         if int(frame.max()) == 0:
             raise ScreenshotError("blank frame (all pixels are black)")
-        return frame
+        lit = self._gain.apply(frame, strip)
+        if strip is not None and self._eye.asks_strip:
+            tell(lit, strip)
+        return lit
+
+    def _wide_picture(self) -> Frame:
+        return self._window.fit.picture(self._picture())
+
+    def _place(self, point: Point, end: Point | None = None) -> tuple[Point, Point] | None:
+        """Where ``point`` (and the ``end`` of a drag) of the last frame lie in the window.
+        None: nothing is sent, because at 16:9 something else is there. It is as when the game
+        ignores a tap, which every routine has to live with."""
+        fit = self._window.fit
+        if not fit.wide:
+            self._eye.forget()
+            return fit.point(point), fit.point(end or point)
+        view = self._eye.steady(self._wide_picture, fit.surface)
+        if view is not None and view.surface != self._window.fit.surface:
+            view = None  # it changed its size once more, by hand
+        why = "another screen is shown" if view is None else "a button is there"
+        found = None if view is None else view.drag(point, end or point)
+        if found is None:
+            log.info(format_event("tap_not_sent", x=point.x, y=point.y, why=why))
+        return found
 
     def screenshot(self) -> Frame:
         """Take one frame. Transient failures are retried, everything else is raised."""
         attempts = self._screenshot_retries + 1
         for attempt in range(1, attempts + 1):
             try:
-                return self._gain.apply(self._capture())
+                return self._capture()
             except BotError as exc:
                 if exc.transient is not True or attempt == attempts:
                     raise
@@ -337,7 +403,10 @@ class WindowDevice:
         require_point(point, self.size)
         self._window.require_unlocked()
         hwnd = self._window.prepare()
-        point = self._window.fit.point(point)
+        place = self._place(point)
+        if place is None:
+            return
+        point = place[0]
         self._api.mouse_move(hwnd, point, pressed=False)
         self._sleep(TAP_SETTLE_S)
         self._api.mouse_down(hwnd, point)
@@ -357,7 +426,10 @@ class WindowDevice:
         require_swipe(start, end, duration_ms, self.size)
         self._window.require_unlocked()
         hwnd = self._window.prepare()
-        start, end = self._window.fit.point(start), self._window.fit.point(end)
+        place = self._place(start, end)
+        if place is None:
+            return
+        start, end = place
         steps = max(2, duration_ms // SWIPE_STEP_MS)
         step_s = duration_ms / 1000 / steps
         self._api.mouse_move(hwnd, start, pressed=False)
@@ -387,7 +459,10 @@ class WindowDevice:
         require_wheel(point, notches, self.size)
         self._window.require_unlocked()
         hwnd = self._window.prepare()
-        point = self._window.fit.point(point)
+        place = self._place(point)
+        if place is None:
+            return
+        point = place[0]
         delta = WHEEL_DELTA if notches > 0 else -WHEEL_DELTA
         for _ in range(abs(notches)):
             self._api.mouse_move(hwnd, point, pressed=False)

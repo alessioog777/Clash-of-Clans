@@ -30,19 +30,25 @@ What the bot does:
 
 Limits:
 
-- The game keeps the shape the screen had when it was started, and the bot reads only 16:10.
-  On another screen (1920x1080) `cocbot start --fix-screen` and `cocbot run --fix-screen`
+- The game keeps the shape the screen had when it was started. The bot reads 16:10 and 16:9
+  (1920x1080) and never changes such a screen unless you ask for it. At 16:9 village care,
+  home attacks and the night village with its battles work; ranked attacks and the bases of the
+  clan war are refused with a message, the night village upgrades nothing and leaves its clock tower and its
+  elixir cart, and the builder's apprentice is not used. For all of that, and on a screen of
+  another shape (3:2, 4:3), `cocbot start --fix-screen` and `cocbot run --fix-screen`
   close the game, give the screen a 16:10 mode, start the game and put the screen back as
   soon as the game window exists; the window of `cocbot panel` offers it as a button. The
   change is never stored in Windows, and a helper process puts the screen back when the bot
   is killed meanwhile. The game window gets the focus for a moment afterwards. This happens at every
   restart of the game in that run, at most six times an hour. A screen
-  without a 16:10 mode, or one that is turned upright, is refused and nothing is changed.
+  without a 16:10 mode, or one that is turned upright, is refused and nothing is changed (a run
+  on a 16:9 screen without such a mode plays on it as it is).
   While another program shows the screen in a size of its own (a full-screen game), the bot
   changes nothing either: a start says so and ends, a run waits up to three hours. When you
   lock Windows meanwhile, the screen goes back after the unlock, and a run goes on.
 - Every frame is 1200x750 (`window.width` x `window.height`) and the bot keeps the client
-  area of the window at that size. Google Play Games renders the game only in 5 %
+  area of the window at that size; a 16:9 picture is put together into such a frame
+  (`wide_view.py`). Google Play Games renders the game only in 5 %
   steps of the maximised window, so the usable sizes depend on the monitor (1200x750 is
   the 70 % step of a 1920x1200 screen at 150 % scaling). `cocbot doctor` fails for a
   configured size with another aspect ratio; whether a 16:10 size is one of the steps shows

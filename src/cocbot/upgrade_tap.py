@@ -24,7 +24,7 @@ from cocbot.device import Device, sends_input
 from cocbot.dialog_restart import DIALOG_SCREENS
 from cocbot.dimming import is_dimmed
 from cocbot.errors import UpgradeError
-from cocbot.geometry import Frame, Point
+from cocbot.geometry import Frame, MapPoint, Point
 from cocbot.handlers import TapLimiter
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
@@ -237,6 +237,8 @@ class UpgradeTapper:
             log.info(format_event("upgrade_tap_withheld", kind=kind, why=TOO_SOON))
             return Outcome(False, TOO_SOON, withheld=True)
         self._used[kind] = self._used.get(kind, 0) + 1
+        if kind in ("zoom", "wall", "deselect"):
+            point = MapPoint.of(point)
         if kind == "zoom":
             self._device.wheel(point, int(target))
         else:

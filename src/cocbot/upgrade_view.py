@@ -24,6 +24,8 @@ from cocbot.upgrade_layout import FORBIDDEN, FRAME, ZOOM_POINT, ViewProbe
 # as far as the wheel goes, which depends on where the camera stands (measured 1.0 and
 # 1.045; the default view after loading: 1.025 and 1.05; one notch in from 1.0: 1.10).
 VIEW_SCALES = (0.97, 1.08)
+# On a 16:9 screen the lowest zoom shows the map larger (27.12.: 1.10 and 1.135).
+WIDE_VIEW_SCALES = (0.97, 1.19)
 VIEW_SCALE_STEP = 0.005
 # How far the camera may stand from the reference view, in pixels (after the game restart
 # of 21.12.: 78 pixels down).
@@ -89,7 +91,7 @@ class ViewFit:
 
 
 def _scales() -> list[float]:
-    low, high = VIEW_SCALES
+    low, high = WIDE_VIEW_SCALES if scaled.wide() else VIEW_SCALES
     count = round((high - low) / VIEW_SCALE_STEP)
     return [round(low + i * VIEW_SCALE_STEP, 4) for i in range(count + 1)]
 

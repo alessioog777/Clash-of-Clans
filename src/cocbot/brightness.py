@@ -35,7 +35,12 @@ def digit_white(frame: Frame) -> int | None:
     """The flat white of the counter digits; None when the frame does not show them."""
     if frame.shape[:2] != (FRAME_SIZE.height, FRAME_SIZE.width):
         return None
-    counts = np.bincount(COUNTER_AREA.crop(frame).min(axis=2).ravel(), minlength=256)
+    return strip_white(COUNTER_AREA.crop(frame))
+
+
+def strip_white(strip: Frame) -> int | None:
+    """``digit_white`` for a picture of ``COUNTER_AREA`` alone."""
+    counts = np.bincount(strip.min(axis=2).ravel(), minlength=256)
     white = DARKEST + int(counts[DARKEST:].argmax())
     most = PIXELS[1] if white < NORMAL else COUNTER_AREA.w * COUNTER_AREA.h
     return white if PIXELS[0] <= counts[white] <= most else None
@@ -51,8 +56,9 @@ class AutoGain:
         self._since = 0.0
         self._looks = 0
 
-    def apply(self, frame: Frame) -> Frame:
-        white = digit_white(frame)
+    def apply(self, frame: Frame, strip: Frame | None = None) -> Frame:
+        """``strip``: the counters, when they do not stand at their place in ``frame``."""
+        white = digit_white(frame) if strip is None else strip_white(strip)
         if white is not None:
             self._look(white)
         return frame if self.gain == 1.0 else cv2.convertScaleAbs(frame, alpha=self.gain)

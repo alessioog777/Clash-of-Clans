@@ -22,6 +22,7 @@ from contextlib import contextmanager
 import cv2
 import numpy as np
 
+from cocbot.errors import ShapeNotReadyError
 from cocbot.geometry import Region, Size
 from cocbot.likeness import MARGIN, rough_scores
 
@@ -86,6 +87,7 @@ _AGREE, _ENOUGH = 2, 3
 _SHIFTED = ((1.0, 0.0, 0.0), (1.0, 0.0, 0.4), (1.0, 0.0, -0.4), (1.0, 0.4, 0.0), (1.0, -0.4, 0.0))
 
 _active = False
+_wide = False
 _stretched: OrderedDict[Hashable, tuple[np.ndarray, np.ndarray]] = OrderedDict()
 _known: dict[int, tuple[np.ndarray, tuple[float, float, float]]] = {}
 
@@ -98,6 +100,34 @@ def active() -> bool:
 def set_active(value: bool) -> None:
     global _active
     _active = value
+
+
+def wide() -> bool:
+    """Whether the pictures come from a 16:9 screen (``wide_view``): there the lowest zoom of
+    a map shows it up to 1.11 times larger."""
+    return _wide
+
+
+def require_usual(what: str) -> None:
+    """For a part of the bot that no picture of a 16:9 screen has proved yet: raises there."""
+    if _wide:
+        raise ShapeNotReadyError(what)
+
+
+def set_wide(value: bool) -> None:
+    global _wide
+    _wide = value
+
+
+@contextmanager
+def reading_wide() -> Iterator[None]:
+    before = _wide
+    set_wide(True)
+    try:
+        with reading_scaled():
+            yield
+    finally:
+        set_wide(before)
 
 
 @contextmanager

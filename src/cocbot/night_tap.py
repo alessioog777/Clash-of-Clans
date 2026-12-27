@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 
 from cocbot.device import Device, sends_input
 from cocbot.errors import BotError
-from cocbot.geometry import Point, Region
+from cocbot.geometry import MapPoint, Point, Region
 from cocbot.night_layout import (
     ARMY_CARDS,
     ARMY_MINUS,
@@ -33,6 +33,8 @@ from cocbot.night_layout import (
 )
 from cocbot.rewards_tap import DryStop as DryStop
 from cocbot.supervisor import format_event
+from cocbot.wide_layouts import NIGHT_BATTLE, NIGHT_VILLAGE, VILLAGE, Layout
+from cocbot.wide_view import hidden
 
 log = logging.getLogger("cocbot.night")
 
@@ -142,6 +144,16 @@ KINDS: Mapping[str, NightKind] = {
     "x_army": _x(X_ARMY),
     "x_boost": _x(X_BOOST),
 }
+# What is tapped on the map, and the screen it is on: at 16:9 more of the map lies under the
+# buttons (``wide_view``).
+ON_MAP: Mapping[str, Layout] = {
+    "boat_home": VILLAGE,
+    "boat_back": NIGHT_VILLAGE,
+    "bubble": NIGHT_VILLAGE,
+    "cart": NIGHT_VILLAGE,
+    "clock": NIGHT_VILLAGE,
+    "ground": NIGHT_BATTLE,
+}
 # Fixed swipes: the ends, and how often per trip.
 SWIPES: Mapping[str, tuple[Point, Point, int]] = {
     "to_outpost": (Point(300, 220), Point(900, 560), 4),
@@ -181,6 +193,10 @@ def check_point(kind: str, point: Point) -> None:
 
 
 def allowed(kind: str, point: Point) -> bool:
+    """Whether a tap of ``kind`` may go to ``point``; not under a button of a 16:9 screen
+    either (a fixed point there is no mistake: the device sends nothing and says so)."""
+    if kind in ON_MAP and hidden(ON_MAP[kind], point):
+        return False
     try:
         check_point(kind, point)
     except NightError:
@@ -216,13 +232,15 @@ class NightTapper:
         check_point(kind, point)
         self._count(kind)
         log.info(format_event("night_tap", kind=kind, x=point.x, y=point.y))
-        self._device.tap(point)
+        self._device.tap(MapPoint.of(point) if kind in ON_MAP else point)
         self._after(kind)
 
     def swipe(self, kind: str) -> None:
         start, end, _ = SWIPES[kind]
         self._count(kind)
         log.info(format_event("night_swipe", kind=kind))
+        if not kind.startswith("list"):
+            start = MapPoint.of(start)
         self._device.swipe(start, end, SWIPE_MS)
         self._after(kind)
 
@@ -235,7 +253,7 @@ class NightTapper:
         start = Point(WHEEL_AT.x - dx // 2, WHEEL_AT.y - dy // 2)
         self._count("pan")
         log.info(format_event("night_pan", dx=dx, dy=dy))
-        self._device.swipe(start, Point(start.x + dx, start.y + dy), SWIPE_MS)
+        self._device.swipe(MapPoint.of(start), Point(start.x + dx, start.y + dy), SWIPE_MS)
         self._after("pan")
 
     def wheel(self, notches: int) -> None:
@@ -244,7 +262,7 @@ class NightTapper:
             raise NightError(f"wheel: {notches} notches")
         self._count("wheel")
         log.info(format_event("night_wheel", notches=notches))
-        self._device.wheel(WHEEL_AT, notches)
+        self._device.wheel(MapPoint.of(WHEEL_AT), notches)
         self._after("wheel")
 
     def _after(self, kind: str) -> None:

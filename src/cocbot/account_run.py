@@ -24,11 +24,12 @@ from cocbot.device import Device
 from cocbot.dimming import is_dimmed
 from cocbot.errors import BotError, SessionLocked, WindowMinimized
 from cocbot.events import error_text, format_event, is_fatal
-from cocbot.geometry import Frame
+from cocbot.geometry import Frame, Point
 from cocbot.handlers import build_registry
 from cocbot.menu_filter import clear_filter
 from cocbot.state import Screen
 from cocbot.supervisor import Handler, HandlerRegistry, Supervisor, TickContext
+from cocbot.upgrade_free_grass import free_grass
 from cocbot.upgrade_menu_close import StrayCloser
 from cocbot.upgrade_menu_layout import RowKind
 from cocbot.upgrade_menu_listing import NO_TOWN_HALL, MenuListing
@@ -149,6 +150,11 @@ def make_look(
         screen = classifier.classify(frame).screen
         return screen is Screen.VILLAGE and is_dimmed(frame) is False
 
+    collect = files.village.collect
+
+    def grass(frame: Frame) -> Point | None:
+        return free_grass(frame, collect.safe_region, collect.exclusions)
+
     def read_menu(device: Device) -> MenuListing | None:
         upgrade = make_menu_upgrade(
             config, classifier, device, files, NothingToBuy(), menu,
@@ -166,7 +172,7 @@ def make_look(
             account = replace(account, town_hall=town_hall_of(listing))
         if not (account.gold and account.elixir):
             hud = lambda frame: read_resources(frame, counters)  # noqa: E731
-            account = replace(account, **look_at_storages(device, village, hud, sleep))
+            account = replace(account, **look_at_storages(device, village, hud, sleep, grass))
         if account.town_hall == MAX_TOWN_HALL and account.gold <= MOST_GOLD_12:
             # Storages this small are not those of the highest town hall: its row was missed.
             account = replace(account, town_hall=0)

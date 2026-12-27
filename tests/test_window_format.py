@@ -132,7 +132,7 @@ class Rig:
             self.screens, SIZE, self.folder, config.root, 90,
             guard=self._guard, sleep=clock.sleep, wall=clock,
         )  # fmt: skip
-        window = GameWindow(self.api, config.window, sleep=clock.sleep)
+        window = GameWindow(self.api, config.window, sleep=clock.sleep, wide=not allowed)
         self.game = WindowGame(
             window, config.game, config.window.launcher_path, self._run,
             command_timeout_s=10, poll_interval_s=2, sleep=clock.sleep, clock=clock,
@@ -226,6 +226,8 @@ def test_every_later_restart_keeps_the_shape(make):
 
 def test_without_the_permission_the_screen_stays_and_the_error_says_what_helps(make):
     rig = make(allowed=False)
+    rig._picture = rig.api.surface_for = lambda client: Size(client.width, client.width * 2 // 3)
+    rig.api.windows[0].surface = Size(1000, 667)
     rig.session.start()
     with pytest.raises(WrongShapeError, match="--fix-screen") as info:
         rig.session.connect()
@@ -242,6 +244,54 @@ def test_a_right_picture_and_a_right_screen_are_left_alone(make):
     rig.session.start()
     assert rig.launched_on == [{A: WIDE.size}] and rig.screens.calls == []
     assert rig.guards == [] and rig.wake.calls == []
+
+
+@pytest.mark.parametrize("running", [True, False])
+def test_without_the_wish_a_16_9_game_is_played_as_it_is(make, running):
+    rig = make(allowed=False, running=running)
+    rig.session.start()
+    rig.game.restart()
+    assert rig.launched_on == [{A: FULL_HD.size}] * (1 if running else 2)
+    assert rig.screens.calls == [] and rig.wake.calls == []
+    assert rig.session.connect().screenshot().shape == (750, 1200, 3)
+
+
+def test_a_game_that_was_started_wide_gets_its_shape_on_a_16_10_screen(make):
+    rig = make(screens=FakeScreens(screen(WIDE)))
+    rig.shape = FULL_HD.size  # started before the screen was changed by hand
+    rig.session.start()
+    assert rig.launched_on == [{A: WIDE.size}] and rig.api.count("close") == 1
+    assert rig.screens.calls == [] and rig.session.connect().size == SIZE
+
+
+@pytest.mark.parametrize(
+    ("mode", "offered", "alone"),
+    [
+        (FULL_HD, [FULL_HD, WIDE], False),
+        (FULL_HD, [FULL_HD, SMALL], False),
+        (FULL_HD, [FULL_HD], True),
+        (WIDE, [WIDE], False),
+        (Mode(1920, 1280, 60, 32), [Mode(1920, 1280, 60, 32)], False),
+    ],
+)
+def test_a_16_9_screen_without_a_16_10_mode_is_played_on(make, mode, offered, alone):
+    rig = make(screens=FakeScreens(screen(mode), modes=offered))
+    assert rig.game._shape[0].only_wide() is alone and rig.screens.calls == []
+
+
+def test_only_a_run_plays_on_a_16_9_screen_that_has_no_other_mode(window_config, monkeypatch):
+    screens = FakeScreens(modes=[FULL_HD])
+    monkeypatch.setattr(window_game, "Win32Screens", lambda: screens)
+    monkeypatch.setattr(window_game, "Win32Place", FakeWake)
+
+    def shape(**more):
+        api = FakeWindowApi([FakeWindow()])
+        build = window_game.build_window_session
+        return build(window_config, None, api, fix_screen=True, **more).game._shape
+
+    assert shape() is None and shape(must_be_right=True) is not None
+    screens.offered[A].append(WIDE)
+    assert shape() is not None
 
 
 def test_the_next_mode_when_windows_refuses_the_first(make):

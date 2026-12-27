@@ -39,7 +39,7 @@ from cocbot.enemy_gaps import Watch, gap_watch
 from cocbot.enemy_map import load_sceneries, measure_enemy_map
 from cocbot.enemy_strength import Judgement, Strength, judge, load_strength_looks
 from cocbot.errors import BotError, SessionLocked
-from cocbot.geometry import Frame
+from cocbot.geometry import Frame, MapPoint
 from cocbot.loot import Loot
 from cocbot.opponent_config import OpponentConfig
 from cocbot.scout import Decision
@@ -145,7 +145,7 @@ def zoomed_out_view(
 ) -> View:
     """Turns the wheel out over the map and waits until the view rests. An enemy village
     is zoomed out fully by that; the attack proves it again before the first troop."""
-    point = zoom_point(layout)
+    point = MapPoint.of(zoom_point(layout))
 
     def look() -> Frame | None:
         frame = device.screenshot()

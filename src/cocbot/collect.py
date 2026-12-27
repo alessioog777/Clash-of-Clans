@@ -12,6 +12,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
+from cocbot import scaled
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Point, Region, Size
 
@@ -28,6 +29,9 @@ SAME_PLACE_PX = 20
 # all of them at 0.77 with 0.82 or more). A bubble with a red frame (storage full) is not
 # found at any size: there is nothing to collect.
 BUBBLE_SCALES = (1.0, 0.95, 0.77)
+# 0.85: the view after a start on a 16:9 screen, where the map is 1.1 times larger (27.12.:
+# found with 0.80 and more in five pictures, at the other sizes none).
+WIDE_BUBBLE_SCALES = (1.0, 0.95, 0.85, 0.77)
 
 _GREEN = (0, 200, 0)
 _YELLOW = (0, 220, 255)
@@ -198,7 +202,7 @@ def detect_bubbles(frame: Frame, layout: CollectLayout) -> list[Bubble]:
         height, width = kind.image.shape[:2]
         if width > safe.w or height > safe.h:
             raise VisionError(f"bubble template {kind.name!r} is larger than the safe region")
-        for scale in BUBBLE_SCALES:
+        for scale in WIDE_BUBBLE_SCALES if scaled.wide() else BUBBLE_SCALES:
             image, mask = _at_scale(kind, scale)
             probe = _scaled_probe(layout.icon_probe, scale)
             for x, y, score in _peaks(roi, image, mask, layout.min_score):

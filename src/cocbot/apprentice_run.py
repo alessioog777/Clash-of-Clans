@@ -15,6 +15,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
+from cocbot import scaled
 from cocbot.apprentice_config import ApprenticeConfig
 from cocbot.apprentice_flow import ApprenticeFlow, ApprenticeResult, Saver, Status
 from cocbot.apprentice_vision import FRAME
@@ -82,6 +83,7 @@ class ApprenticeRoutine:
         self.next_at: float | None = None
         self.results: list[ApprenticeResult] = []
         self.stopped: str | None = None
+        self._told_wide = False
 
     def wrap(self, village: Handler) -> Handler:
         def handle(ctx: TickContext) -> None:
@@ -96,6 +98,12 @@ class ApprenticeRoutine:
             return "stopped"
         if ctx.classification.screen is not Screen.VILLAGE:
             return "not_village"
+        if scaled.wide():
+            # Neither his window nor "Speed up ...?" was seen on 16:9, and both have gems.
+            if not self._told_wide:
+                self._told_wide = True
+                log.info(format_event("apprentice_skipped", why="not ready on a 16:9 screen yet"))
+            return "wide"
         if ctx.state.screen_age(ctx.now) < self._settle_s:
             return "settling"
         if ctx.state.last_collect_at == ctx.now:

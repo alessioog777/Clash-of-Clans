@@ -17,6 +17,8 @@ from cocbot.geometry import Point, Region, Size
 from cocbot.state import Screen
 from cocbot.village import _integer, _keys, _region, _table, _tables
 from cocbot.vision import read_frame_size, read_layout_toml
+from cocbot.wide_layouts import BATTLE
+from cocbot.wide_view import hidden
 
 log = logging.getLogger("cocbot.battle")
 
@@ -196,7 +198,21 @@ def check_map_point(
 ) -> None:
     """Raise ``InputError`` unless ``point`` is map: inside the map the code knows (and
     inside ``diamond``, the map of the file; both not asked with ``inside`` false) and
-    outside every HUD area of the code and of ``hud``."""
+    outside every HUD area of the code and of ``hud``, also where a 16:9 screen has it."""
+    _check_area(point, size, diamond, hud, inside=inside)
+    if hidden(BATTLE, point):
+        raise InputError(f"map point ({point.x}, {point.y}) lies under a button of this screen")
+
+
+def _check_area(
+    point: Point,
+    size: Size,
+    diamond: Diamond | None,
+    hud: tuple[Region, ...],
+    *,
+    inside: bool = True,
+) -> None:
+    """``check_map_point`` for a file, which is the same for every screen."""
     rules = _rules(size)
     if type(point.x) is not int or type(point.y) is not int:
         raise InputError(f"map point ({point.x!r}, {point.y!r}): coordinates must be integers")
@@ -242,7 +258,7 @@ def check_deploy_point(
     move the edge inwards."""
     if edge not in EDGES:
         raise InputError(f"deploy edge must be one of {', '.join(EDGES)}, got {edge!r}")
-    check_map_point(point, size, diamond, hud)
+    _check_area(point, size, diamond, hud)
     shape = _rules(size).map
     center = shape.center
     south, east = point.y > center.y, point.x > center.x
@@ -439,7 +455,7 @@ def load_battle_layout(path: Path, size: Size) -> BattleLayout | None:
         _keys(spell_table, {"points"}, f"{path}: [spells]")
         spells = _points(spell_table["points"], size, f"{path}: [spells] points")
         for point in spells:
-            check_map_point(point, size, diamond, own)
+            _check_area(point, size, diamond, own)
         cards = _table(data["cards"], f"{path}: [cards]")
         _keys(cards, {"tap_inset", "tap_y"}, f"{path}: [cards]")
         bar = RULES[size].troop_bar

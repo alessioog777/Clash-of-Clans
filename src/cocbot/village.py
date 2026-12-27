@@ -26,7 +26,7 @@ from cocbot.config import VillageConfig
 from cocbot.counters import CounterSpec, load_digit_templates, read_counters
 from cocbot.device import sends_input
 from cocbot.errors import VisionError
-from cocbot.geometry import Frame, Region, Size
+from cocbot.geometry import Frame, MapPoint, Region, Size
 from cocbot.hud_zoom import HudZoom
 from cocbot.state import Resources, Screen
 from cocbot.storage_fill import look_again
@@ -361,7 +361,7 @@ class VillageRoutine:
                 if not order:
                     break
                 bubble = order[0]
-                point = bubble.center()
+                point = MapPoint.of(bubble.center())
                 ctx.device.tap(point)
                 tapped.append(bubble.kind)
                 ctx.state.total_collect_taps += 1
@@ -422,7 +422,7 @@ class VillageRoutine:
             self._backed_off(ctx.now),
         )
         for bubble in order:
-            point = bubble.center()
+            point = MapPoint.of(bubble.center())
             ctx.device.tap(point)
             log.info(
                 format_event(

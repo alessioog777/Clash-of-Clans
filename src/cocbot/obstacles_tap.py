@@ -21,7 +21,7 @@ from collections.abc import Callable, Sequence
 from cocbot.collect import CollectLayout
 from cocbot.device import Device, sends_input
 from cocbot.errors import BotError, UpgradeError
-from cocbot.geometry import Point, Region
+from cocbot.geometry import MapPoint, Point, Region
 from cocbot.handlers import TapLimiter
 from cocbot.obstacles_bar import BODY, TAP, ObstacleBar
 from cocbot.supervisor import format_event
@@ -155,7 +155,7 @@ class ObstacleTapper:
         self._last[kind] = now
         self.taps.append(kind)
         log.info(format_event("obstacles_tap", kind=kind, target=target, x=point.x, y=point.y))
-        self._device.tap(point)
+        self._device.tap(point if kind == "remove" else MapPoint.of(point))
         if not sends_input(self._device):
             raise DryStop(kind)
         self._sleep(self._after_tap_s)

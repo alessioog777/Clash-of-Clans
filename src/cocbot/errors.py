@@ -149,6 +149,17 @@ class WindowResizing(WindowError):
     transient = True
 
 
+class ShapeNotReadyError(WindowError):
+    """This part of the bot is not known to work on a screen of this shape yet: it was asked
+    for, and nothing was done."""
+
+    def __init__(self, what: str) -> None:
+        super().__init__(
+            f"{what}: not ready on a 16:9 screen yet, nothing was done; "
+            "cocbot start --fix-screen gives the game the 16:10 shape"
+        )
+
+
 class WindowMinimized(WindowError):
     """The game window is minimized and could not be restored: no input is sent.
 
