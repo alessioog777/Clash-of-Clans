@@ -212,6 +212,17 @@ RESULT = Layout(
 )
 # The result of an attack on the own village: nothing at the edges but "Return Home".
 ATTACKED = Layout("attacked", RESULT.base, _many("L", 0.15, (0, 610, 146, 140)))
+# The season pass: its price hangs on the left edge, the tabs and the X on the right one. The
+# lower row of cards runs from edge to edge; what the frame has no room for is shown once more
+# below, where the reader of the cards looks too (``rewards_layout.PASS_CLAIM_MORE``).
+SEASON_PASS = Layout(
+    "season_pass",
+    Part(ALL, "L"),
+    (
+        *_many("R", 0.45, (440, 0, 760, 75)),
+        Part(Region(1000, 540, 200, 150), "R", dy=-175),
+    ),
+)
 WAR_RESULTS = Layout(
     "war_results",
     _HOME,
@@ -303,6 +314,7 @@ LAYOUTS: Mapping[str, Layout] = {
         BACKPACK,
         RESULT,
         ATTACKED,
+        SEASON_PASS,
         WAR_RESULTS,
         WAR_MAP,
         BATTLE,

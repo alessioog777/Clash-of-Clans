@@ -118,6 +118,11 @@ DEFENDER = _mark("night/defender.png", (50, 9, 78, 26), _LEFT, 0.75)
 ENEMY_ARROW = _mark("war/to_enemy.png", (1084, 330, 76, 94), _RIGHT, 0.6)
 OWN_ARROW = _mark("war/to_own.png", (1084, 330, 76, 94), _RIGHT, 0.6)
 VIEW_MAP = _mark("war/view_map.png", (535, 640, 130, 46), _MIDDLE)
+PASS_X = _mark("rewards/close_x.png", (1130, 17, 56, 56), _RIGHT)
+# White words over the sky of the season: the X is the better half of the proof.
+PASS_WORDS = replace(
+    _mark("rewards/pass_rewards.png", (548, 12, 140, 62), _RIGHT, 0.5), light=(0.5, 2.0)
+)
 # Down to the lowest of the three, that of the dark elixir.
 MAX = _mark("account/max_en.png", (860, 45, 115, 126), _RIGHT)
 USE = _mark("items/treat_use.png", (500, 515, 690, 60), _RIGHT)
@@ -224,4 +229,6 @@ def _decide(lit: Callable[[Mark], bool]) -> Layout:
         return at.WAR_MAP
     if lit(VIEW_MAP):
         return at.WAR_RESULTS
+    if lit(PASS_X) and lit(PASS_WORDS):
+        return at.SEASON_PASS
     return at.ATTACKED if lit(ATTACKED_HOME) else at.WINDOW

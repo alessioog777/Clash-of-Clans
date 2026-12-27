@@ -12,9 +12,10 @@ A card half under the panel on the left has no whole word: it comes free with th
 A full storage is no reason to wait: rewards of the pass go over the capacity.
 """
 
+from cocbot import scaled
 from cocbot.geometry import Frame, Point
 from cocbot.rewards_hand import LOOK_S, Hand, near
-from cocbot.rewards_layout import CHEST_POINT, CONTINUE_POINT, PASS_POINT
+from cocbot.rewards_layout import CHEST_POINT, CONTINUE_POINT, PASS_CLAIM_MORE, PASS_POINT
 from cocbot.rewards_vision import (
     chest_shown,
     continue_shown,
@@ -34,9 +35,18 @@ CLEAR_LOOKS = 3
 CARD_PX = 40
 
 
-def _first_claim(frame: Frame) -> Point | None:
+def _claims(frame: Frame, more: bool) -> list[Point]:
+    """The claims of the row, or (``more``) of its right end shown below it on 16:9."""
     claims = pass_claims(frame) if pass_shown(frame) else []
-    return claims[0] if claims else None
+    return [claim for claim in claims if (claim.y >= PASS_CLAIM_MORE.y) is more]
+
+
+def _first_claim(frame: Frame) -> Point | None:
+    return next(iter(_claims(frame, False)), None)
+
+
+def _first_more(frame: Frame) -> Point | None:
+    return next(iter(_claims(frame, True)), None)
 
 
 class PassVisit:
@@ -72,6 +82,8 @@ class PassVisit:
         while hand.left() > 0:
             self._settle(None)  # a chest that opened late
             card = hand.press("pass_claim", _first_claim, claim=KIND)
+            if card is None and scaled.wide():
+                card = hand.press("pass_claim_more", _first_more, claim=KIND)
             if card is not None:
                 self._settle(card)
                 hand.claimed(KIND)
