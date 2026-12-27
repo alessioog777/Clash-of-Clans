@@ -82,6 +82,7 @@ def test_committed_screens_file_is_for_the_window_backend_only(default_data):
         "night_boost_dialog",
         "night_start_attack",
         "night_army",
+        "night_search",
         "night_scout",
         "night_battle",
         "night_result",

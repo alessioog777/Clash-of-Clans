@@ -68,6 +68,8 @@ RESULT_STARS = (Point(451, 225), Point(598, 190), Point(747, 225))
 BATTLE_BUTTON = Point(73, 680)
 FIND_NOW = Region(808, 452, 200, 72)
 FIND_NOW_POINT = Point(907, 487)
+# The red "Cancel" while the game searches for an opponent.
+SEARCH_CANCEL = Point(600, 607)
 EDIT_ARMY = Region(318, 558, 134, 50)
 EDIT_ARMY_POINT = Point(384, 582)
 # "Choose Army": the squads that start, the first one that comes with the second stage, and

@@ -35,6 +35,7 @@ from cocbot.night_layout import (
     PANEL_SHIFT,
     RESULT_STARS,
     RETURN_HOME,
+    SEARCH_CANCEL,
     STAR_ICON,
     STARS,
     TEMPLATE_DIR,
@@ -226,6 +227,15 @@ def army_window(frame: Frame) -> Point | None:
     if found(require(frame), "army_title", Region(474, 134, 250, 50)) is None:
         return None
     return found(frame, "army_x", around(X_ARMY, 27))
+
+
+def search_page(frame: Frame) -> Point | None:
+    """The "Cancel" of the clouds "Searching for opponents...": the words and the button."""
+    if found(require(frame), "search_text", Region(396, 417, 406, 51)) is None:
+        return None
+    if found(frame, "search_cancel", Region(546, 582, 106, 50)) is None:
+        return None
+    return SEARCH_CANCEL
 
 
 def change_window(frame: Frame) -> bool:

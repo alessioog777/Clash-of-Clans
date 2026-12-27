@@ -49,6 +49,7 @@ WINDOWS = {
     "bonus": "bonus.png",
     "result": "result.png",
     "battle": "battle.png",
+    "search": "search.png",
     "clock": "clock_bar.png",
 }
 CLOSE = {
@@ -59,6 +60,7 @@ CLOSE = {
     "units": "x_troop",
     "start": "x_start",
     "army": "x_army",
+    "search": "search_cancel",
     "bonus": "bonus_okay",
     "result": "return_home",
     "menu": "x_menu",

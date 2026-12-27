@@ -41,6 +41,7 @@ def test_screen_values_are_the_lower_case_names():
         "night_boost_dialog",
         "night_start_attack",
         "night_army",
+        "night_search",
         "night_scout",
         "night_battle",
         "night_result",

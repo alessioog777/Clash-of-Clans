@@ -22,6 +22,7 @@ from cocbot.night_layout import (
     CARD_POINTS,
     CHANGE_CLOSE,
     COUNTER_BARS,
+    SEARCH_CANCEL,
     SPEED,
     X_ARMY,
     X_BOOST,
@@ -112,8 +113,10 @@ KINDS: Mapping[str, NightKind] = {
     # "Not now" of the window "Notifications", which may come up after an upgrade began.
     "not_now": NightKind(Region(411, 485, 130, 38), 6),
     # -- the battle --
-    "battle": NightKind(Region(20, 632, 108, 103), 14, HUD_FORBIDDEN),
-    "find_now": NightKind(Region(790, 450, 238, 78), 8),
+    "battle": NightKind(Region(20, 632, 108, 103), 18, HUD_FORBIDDEN),
+    "find_now": NightKind(Region(790, 450, 238, 78), 10),
+    # Of the search for an opponent. In a battle the ground lies there: only while it is shown.
+    "search_cancel": NightKind(Region(SEARCH_CANCEL.x - 50, SEARCH_CANCEL.y - 12, 100, 24), 12),
     "edit_army": NightKind(Region(312, 558, 145, 52), 8),
     "army_minus": NightKind(
         Region(300, 310, 640, 40),

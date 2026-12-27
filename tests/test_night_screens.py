@@ -29,6 +29,7 @@ SHOWN = {
     "boost.png": Screen.NIGHT_BOOST_DIALOG,
     "start.png": Screen.NIGHT_START_ATTACK,
     "army.png": Screen.NIGHT_ARMY,
+    "search.png": Screen.NIGHT_SEARCH,
     "scout.png": Screen.NIGHT_SCOUT,
     "battle.png": Screen.NIGHT_BATTLE,
     "result.png": Screen.NIGHT_RESULT,
