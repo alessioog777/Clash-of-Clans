@@ -1,0 +1,65 @@
+{
+  "id": "recall_spell",
+  "name": "Recall Spell",
+  "name_de": "Rückrufzauber",
+  "name_de_verified": true,
+  "spell_kind": "elixir",
+  "housing_space": 2,
+  "radius_tiles": 5.0,
+  "spell_factory_required": 7,
+  "unlock_town_hall": 13,
+  "source": "https://clashofclans.fandom.com/wiki/Recall_Spell",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "research_cost": 0,
+      "research_resource": "elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 2,
+      "research_cost": 7500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 604800,
+      "laboratory_required": 11
+    },
+    {
+      "level": 3,
+      "research_cost": 8000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 626400,
+      "laboratory_required": 12
+    },
+    {
+      "level": 4,
+      "research_cost": 9000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 648000,
+      "laboratory_required": 13
+    },
+    {
+      "level": 5,
+      "research_cost": 13000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 691200,
+      "laboratory_required": 14
+    },
+    {
+      "level": 6,
+      "research_cost": 17000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 799200,
+      "laboratory_required": 15
+    },
+    {
+      "level": 7,
+      "research_cost": 19500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 950400,
+      "laboratory_required": 16
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Rückrufzauber"
+}

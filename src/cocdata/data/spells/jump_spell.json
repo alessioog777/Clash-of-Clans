@@ -1,0 +1,56 @@
+{
+  "id": "jump_spell",
+  "name": "Jump Spell",
+  "name_de": "Sprungzauber",
+  "name_de_verified": true,
+  "spell_kind": "elixir",
+  "housing_space": 2,
+  "radius_tiles": 3.5,
+  "spell_factory_required": 4,
+  "unlock_town_hall": 9,
+  "source": "https://clashofclans.fandom.com/wiki/Jump_Spell/Home_Village",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "research_cost": 0,
+      "research_resource": "elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0,
+      "duration_seconds": 20.0
+    },
+    {
+      "level": 2,
+      "research_cost": 1000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 86400,
+      "laboratory_required": 5,
+      "duration_seconds": 40.0
+    },
+    {
+      "level": 3,
+      "research_cost": 2000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 172800,
+      "laboratory_required": 8,
+      "duration_seconds": 60.0
+    },
+    {
+      "level": 4,
+      "research_cost": 5000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 345600,
+      "laboratory_required": 11,
+      "duration_seconds": 80.0
+    },
+    {
+      "level": 5,
+      "research_cost": 7500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 388800,
+      "laboratory_required": 13,
+      "duration_seconds": 100.0
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Sprungzauber"
+}

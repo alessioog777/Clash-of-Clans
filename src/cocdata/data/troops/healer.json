@@ -1,0 +1,143 @@
+{
+  "id": "healer",
+  "name": "Healer",
+  "name_de": "Heiler",
+  "name_de_verified": true,
+  "troop_kind": "elixir",
+  "is_super": false,
+  "housing_space": 14,
+  "movement_speed": 16,
+  "favorite_target": "any",
+  "damage_multiplier_vs_favorite": 1.0,
+  "range_tiles": 5.0,
+  "target_type": "ground",
+  "splash_damage": true,
+  "attack_speed_seconds": 1.0,
+  "barracks_required": 8,
+  "unlock_town_hall": 6,
+  "source": "https://clashofclans.fandom.com/wiki/Healer",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "hitpoints": 500,
+      "dps": 0.0,
+      "research_cost": 0,
+      "research_resource": "elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0,
+      "healing_per_second": 36.0
+    },
+    {
+      "level": 2,
+      "hitpoints": 700,
+      "dps": 0.0,
+      "research_cost": 450000,
+      "research_resource": "elixir",
+      "research_time_seconds": 43200,
+      "laboratory_required": 5,
+      "healing_per_second": 48.0
+    },
+    {
+      "level": 3,
+      "hitpoints": 900,
+      "dps": 0.0,
+      "research_cost": 900000,
+      "research_resource": "elixir",
+      "research_time_seconds": 86400,
+      "laboratory_required": 6,
+      "healing_per_second": 60.0
+    },
+    {
+      "level": 4,
+      "hitpoints": 1200,
+      "dps": 0.0,
+      "research_cost": 2500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 172800,
+      "laboratory_required": 7,
+      "healing_per_second": 66.0
+    },
+    {
+      "level": 5,
+      "hitpoints": 1500,
+      "dps": 0.0,
+      "research_cost": 4000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 259200,
+      "laboratory_required": 9,
+      "healing_per_second": 72.0
+    },
+    {
+      "level": 6,
+      "hitpoints": 1600,
+      "dps": 0.0,
+      "research_cost": 5500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 345600,
+      "laboratory_required": 11,
+      "healing_per_second": 72.0
+    },
+    {
+      "level": 7,
+      "hitpoints": 1700,
+      "dps": 0.0,
+      "research_cost": 9500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 561600,
+      "laboratory_required": 12,
+      "healing_per_second": 72.0
+    },
+    {
+      "level": 8,
+      "hitpoints": 1800,
+      "dps": 0.0,
+      "research_cost": 11000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 604800,
+      "laboratory_required": 13,
+      "healing_per_second": 76.0
+    },
+    {
+      "level": 9,
+      "hitpoints": 1900,
+      "dps": 0.0,
+      "research_cost": 13000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 626400,
+      "laboratory_required": 14,
+      "healing_per_second": 80.0
+    },
+    {
+      "level": 10,
+      "hitpoints": 2000,
+      "dps": 0.0,
+      "research_cost": 15000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 820800,
+      "laboratory_required": 15,
+      "healing_per_second": 80.0
+    },
+    {
+      "level": 11,
+      "hitpoints": 2100,
+      "dps": 0.0,
+      "research_cost": 20000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 993600,
+      "laboratory_required": 16,
+      "healing_per_second": 82.0
+    },
+    {
+      "level": 12,
+      "hitpoints": 2200,
+      "dps": 0.0,
+      "research_cost": 29500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 1123200,
+      "laboratory_required": 17,
+      "healing_per_second": 84.0
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Heiler"
+}

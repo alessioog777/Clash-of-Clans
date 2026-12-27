@@ -1,0 +1,47 @@
+{
+  "id": "angry_spell",
+  "name": "Angry Spell",
+  "name_de": "Zornzauber",
+  "name_de_verified": false,
+  "spell_kind": "dark_elixir",
+  "housing_space": 1,
+  "radius_tiles": 6.0,
+  "spell_factory_required": 8,
+  "unlock_town_hall": 15,
+  "source": "https://clashofclans.fandom.com/wiki/Angry_Spell",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0,
+      "duration_seconds": 7.0
+    },
+    {
+      "level": 2,
+      "research_cost": 150000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 777600,
+      "laboratory_required": 14,
+      "duration_seconds": 8.0
+    },
+    {
+      "level": 3,
+      "research_cost": 250000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 1036800,
+      "laboratory_required": 15,
+      "duration_seconds": 10.0
+    },
+    {
+      "level": 4,
+      "research_cost": 350000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 1123200,
+      "laboratory_required": 16,
+      "duration_seconds": 12.0
+    }
+  ]
+}

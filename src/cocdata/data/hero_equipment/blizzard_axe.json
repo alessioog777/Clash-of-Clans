@@ -1,0 +1,246 @@
+{
+  "id": "blizzard_axe",
+  "name": "Blizzard Axe",
+  "name_de": "Blizzard-Axt",
+  "name_de_verified": false,
+  "hero_id": "barbarian_king",
+  "rarity": "legendary",
+  "ability_type": "active",
+  "blacksmith_required": 1,
+  "unlock_town_hall": 8,
+  "source": "https://clashofclans.fandom.com/wiki/Blizzard_Axe",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "shiny_ore": 0,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 1
+    },
+    {
+      "level": 2,
+      "shiny_ore": 120,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 1
+    },
+    {
+      "level": 3,
+      "shiny_ore": 240,
+      "glowy_ore": 20,
+      "starry_ore": 0,
+      "blacksmith_required": 1
+    },
+    {
+      "level": 4,
+      "shiny_ore": 400,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 1
+    },
+    {
+      "level": 5,
+      "shiny_ore": 600,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 1
+    },
+    {
+      "level": 6,
+      "shiny_ore": 840,
+      "glowy_ore": 50,
+      "starry_ore": 0,
+      "blacksmith_required": 1
+    },
+    {
+      "level": 7,
+      "shiny_ore": 1120,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 1
+    },
+    {
+      "level": 8,
+      "shiny_ore": 1440,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 1
+    },
+    {
+      "level": 9,
+      "shiny_ore": 1800,
+      "glowy_ore": 100,
+      "starry_ore": 10,
+      "blacksmith_required": 1
+    },
+    {
+      "level": 10,
+      "shiny_ore": 1900,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 1
+    },
+    {
+      "level": 11,
+      "shiny_ore": 2000,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 1
+    },
+    {
+      "level": 12,
+      "shiny_ore": 2100,
+      "glowy_ore": 250,
+      "starry_ore": 15,
+      "blacksmith_required": 1
+    },
+    {
+      "level": 13,
+      "shiny_ore": 2200,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 1
+    },
+    {
+      "level": 14,
+      "shiny_ore": 2300,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 1
+    },
+    {
+      "level": 15,
+      "shiny_ore": 2400,
+      "glowy_ore": 450,
+      "starry_ore": 30,
+      "blacksmith_required": 1
+    },
+    {
+      "level": 16,
+      "shiny_ore": 2500,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 3
+    },
+    {
+      "level": 17,
+      "shiny_ore": 2600,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 3
+    },
+    {
+      "level": 18,
+      "shiny_ore": 2700,
+      "glowy_ore": 600,
+      "starry_ore": 50,
+      "blacksmith_required": 3
+    },
+    {
+      "level": 19,
+      "shiny_ore": 2800,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 5
+    },
+    {
+      "level": 20,
+      "shiny_ore": 2900,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 5
+    },
+    {
+      "level": 21,
+      "shiny_ore": 3000,
+      "glowy_ore": 650,
+      "starry_ore": 90,
+      "blacksmith_required": 5
+    },
+    {
+      "level": 22,
+      "shiny_ore": 3100,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 7
+    },
+    {
+      "level": 23,
+      "shiny_ore": 3200,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 7
+    },
+    {
+      "level": 24,
+      "shiny_ore": 3300,
+      "glowy_ore": 700,
+      "starry_ore": 110,
+      "blacksmith_required": 7
+    },
+    {
+      "level": 25,
+      "shiny_ore": 3400,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 8
+    },
+    {
+      "level": 26,
+      "shiny_ore": 3500,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 8
+    },
+    {
+      "level": 27,
+      "shiny_ore": 3600,
+      "glowy_ore": 730,
+      "starry_ore": 125,
+      "blacksmith_required": 8
+    },
+    {
+      "level": 28,
+      "shiny_ore": 3700,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 9
+    },
+    {
+      "level": 29,
+      "shiny_ore": 3800,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 9
+    },
+    {
+      "level": 30,
+      "shiny_ore": 3900,
+      "glowy_ore": 760,
+      "starry_ore": 135,
+      "blacksmith_required": 9
+    },
+    {
+      "level": 31,
+      "shiny_ore": 4000,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 11
+    },
+    {
+      "level": 32,
+      "shiny_ore": 4100,
+      "glowy_ore": 0,
+      "starry_ore": 0,
+      "blacksmith_required": 11
+    },
+    {
+      "level": 33,
+      "shiny_ore": 4200,
+      "glowy_ore": 790,
+      "starry_ore": 140,
+      "blacksmith_required": 11
+    }
+  ]
+}

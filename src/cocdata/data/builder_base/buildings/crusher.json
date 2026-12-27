@@ -1,0 +1,106 @@
+{
+  "id": "crusher",
+  "name": "Crusher",
+  "name_de": "Zerschmetterer",
+  "name_de_verified": true,
+  "category": "defense",
+  "footprint": [
+    3,
+    3
+  ],
+  "source": "https://clashofclans.fandom.com/wiki/Crusher/Builder_Base",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 120000,
+      "resource": "builder_gold",
+      "build_time_seconds": 7200,
+      "hitpoints": 1000,
+      "builder_hall_required": 3,
+      "dps": 125.0
+    },
+    {
+      "level": 2,
+      "cost": 180000,
+      "resource": "builder_gold",
+      "build_time_seconds": 18000,
+      "hitpoints": 1100,
+      "builder_hall_required": 3,
+      "dps": 138.0
+    },
+    {
+      "level": 3,
+      "cost": 220000,
+      "resource": "builder_gold",
+      "build_time_seconds": 43200,
+      "hitpoints": 1250,
+      "builder_hall_required": 3,
+      "dps": 152.0
+    },
+    {
+      "level": 4,
+      "cost": 350000,
+      "resource": "builder_gold",
+      "build_time_seconds": 86400,
+      "hitpoints": 1400,
+      "builder_hall_required": 4,
+      "dps": 167.0
+    },
+    {
+      "level": 5,
+      "cost": 1200000,
+      "resource": "builder_gold",
+      "build_time_seconds": 172800,
+      "hitpoints": 1600,
+      "builder_hall_required": 5,
+      "dps": 184.0
+    },
+    {
+      "level": 6,
+      "cost": 1500000,
+      "resource": "builder_gold",
+      "build_time_seconds": 345600,
+      "hitpoints": 1850,
+      "builder_hall_required": 6,
+      "dps": 202.0
+    },
+    {
+      "level": 7,
+      "cost": 2400000,
+      "resource": "builder_gold",
+      "build_time_seconds": 518400,
+      "hitpoints": 2100,
+      "builder_hall_required": 7,
+      "dps": 222.0
+    },
+    {
+      "level": 8,
+      "cost": 3400000,
+      "resource": "builder_gold",
+      "build_time_seconds": 691200,
+      "hitpoints": 2350,
+      "builder_hall_required": 8,
+      "dps": 244.0
+    },
+    {
+      "level": 9,
+      "cost": 4400000,
+      "resource": "builder_gold",
+      "build_time_seconds": 864000,
+      "hitpoints": 2600,
+      "builder_hall_required": 9,
+      "dps": 269.0
+    },
+    {
+      "level": 10,
+      "cost": 5400000,
+      "resource": "builder_gold",
+      "build_time_seconds": 1036800,
+      "hitpoints": 2900,
+      "builder_hall_required": 10,
+      "dps": 296.0
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Zerschmetterer"
+}

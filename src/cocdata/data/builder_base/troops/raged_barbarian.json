@@ -1,0 +1,218 @@
+{
+  "id": "raged_barbarian",
+  "name": "Raged Barbarian",
+  "name_de": "Tobender Barbar",
+  "name_de_verified": true,
+  "spring_weight": 4,
+  "movement_speed": 19,
+  "range_tiles": 0.4,
+  "target_type": "ground",
+  "attack_speed_seconds": 0.8,
+  "builder_barracks_required": 1,
+  "unlock_level": 1,
+  "source": "https://clashofclans.fandom.com/wiki/Raged_Barbarian",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "hitpoints": 500,
+      "dps": 45.0,
+      "units_per_camp": 3,
+      "research_cost": 0,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 0,
+      "star_laboratory_required": 0
+    },
+    {
+      "level": 2,
+      "hitpoints": 500,
+      "dps": 45.0,
+      "units_per_camp": 3,
+      "research_cost": 3500,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 30,
+      "star_laboratory_required": 1
+    },
+    {
+      "level": 3,
+      "hitpoints": 550,
+      "dps": 58.0,
+      "units_per_camp": 3,
+      "research_cost": 7000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 300,
+      "star_laboratory_required": 2
+    },
+    {
+      "level": 4,
+      "hitpoints": 550,
+      "dps": 58.0,
+      "units_per_camp": 3,
+      "research_cost": 10000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 900,
+      "star_laboratory_required": 2
+    },
+    {
+      "level": 5,
+      "hitpoints": 605,
+      "dps": 70.0,
+      "units_per_camp": 3,
+      "research_cost": 90000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 18000,
+      "star_laboratory_required": 3
+    },
+    {
+      "level": 6,
+      "hitpoints": 605,
+      "dps": 70.0,
+      "units_per_camp": 4,
+      "research_cost": 180000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 36000,
+      "star_laboratory_required": 3
+    },
+    {
+      "level": 7,
+      "hitpoints": 666,
+      "dps": 83.0,
+      "units_per_camp": 4,
+      "research_cost": 300000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 54000,
+      "star_laboratory_required": 4
+    },
+    {
+      "level": 8,
+      "hitpoints": 666,
+      "dps": 83.0,
+      "units_per_camp": 4,
+      "research_cost": 330000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 72000,
+      "star_laboratory_required": 4
+    },
+    {
+      "level": 9,
+      "hitpoints": 732,
+      "dps": 93.0,
+      "units_per_camp": 4,
+      "research_cost": 700000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 86400,
+      "star_laboratory_required": 5
+    },
+    {
+      "level": 10,
+      "hitpoints": 732,
+      "dps": 93.0,
+      "units_per_camp": 4,
+      "research_cost": 900000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 129600,
+      "star_laboratory_required": 5
+    },
+    {
+      "level": 11,
+      "hitpoints": 805,
+      "dps": 103.0,
+      "units_per_camp": 4,
+      "research_cost": 1000000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 172800,
+      "star_laboratory_required": 6
+    },
+    {
+      "level": 12,
+      "hitpoints": 805,
+      "dps": 103.0,
+      "units_per_camp": 4,
+      "research_cost": 1200000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 216000,
+      "star_laboratory_required": 6
+    },
+    {
+      "level": 13,
+      "hitpoints": 886,
+      "dps": 112.0,
+      "units_per_camp": 4,
+      "research_cost": 2000000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 302400,
+      "star_laboratory_required": 7
+    },
+    {
+      "level": 14,
+      "hitpoints": 886,
+      "dps": 112.0,
+      "units_per_camp": 4,
+      "research_cost": 2200000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 388800,
+      "star_laboratory_required": 7
+    },
+    {
+      "level": 15,
+      "hitpoints": 974,
+      "dps": 120.0,
+      "units_per_camp": 4,
+      "research_cost": 3000000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 475200,
+      "star_laboratory_required": 8
+    },
+    {
+      "level": 16,
+      "hitpoints": 974,
+      "dps": 120.0,
+      "units_per_camp": 4,
+      "research_cost": 3200000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 475200,
+      "star_laboratory_required": 8
+    },
+    {
+      "level": 17,
+      "hitpoints": 1072,
+      "dps": 128.0,
+      "units_per_camp": 4,
+      "research_cost": 3800000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 518400,
+      "star_laboratory_required": 9
+    },
+    {
+      "level": 18,
+      "hitpoints": 1072,
+      "dps": 128.0,
+      "units_per_camp": 4,
+      "research_cost": 4000000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 518400,
+      "star_laboratory_required": 9
+    },
+    {
+      "level": 19,
+      "hitpoints": 1179,
+      "dps": 136.0,
+      "units_per_camp": 4,
+      "research_cost": 4600000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 561600,
+      "star_laboratory_required": 10
+    },
+    {
+      "level": 20,
+      "hitpoints": 1179,
+      "dps": 136.0,
+      "units_per_camp": 4,
+      "research_cost": 5200000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 561600,
+      "star_laboratory_required": 10
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Tobender_Barbar"
+}

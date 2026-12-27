@@ -25,8 +25,19 @@
       "target_type": "ground_and_air",
       "targets": 4,
       "death_damage": 500,
+      "levels": [
+        {
+          "level": 1,
+          "cost": 0,
+          "resource": "gold",
+          "build_time_seconds": 0,
+          "hitpoints": 7500,
+          "dps": 140.0,
+          "death_damage": 500
+        }
+      ],
       "source": "https://clashofclans.fandom.com/wiki/Town_Hall/Giga_Tesla",
-      "fetched_at": "2026-12-17"
+      "fetched_at": "2026-12-22"
     },
     {
       "town_hall_level": 13,
@@ -40,8 +51,19 @@
       "target_type": "ground_and_air",
       "targets": 4,
       "death_damage": 700,
+      "levels": [
+        {
+          "level": 1,
+          "cost": 0,
+          "resource": "gold",
+          "build_time_seconds": 0,
+          "hitpoints": 8200,
+          "dps": 220.0,
+          "death_damage": 700
+        }
+      ],
       "source": "https://clashofclans.fandom.com/wiki/Town_Hall/Giga_Inferno_(TH13)",
-      "fetched_at": "2026-12-17"
+      "fetched_at": "2026-12-22"
     },
     {
       "town_hall_level": 14,
@@ -55,8 +77,19 @@
       "target_type": "ground_and_air",
       "targets": 4,
       "death_damage": 900,
+      "levels": [
+        {
+          "level": 1,
+          "cost": 0,
+          "resource": "gold",
+          "build_time_seconds": 0,
+          "hitpoints": 8900,
+          "dps": 280.0,
+          "death_damage": 900
+        }
+      ],
       "source": "https://clashofclans.fandom.com/wiki/Town_Hall/Giga_Inferno_(TH14)",
-      "fetched_at": "2026-12-17"
+      "fetched_at": "2026-12-22"
     },
     {
       "town_hall_level": 15,
@@ -70,8 +103,19 @@
       "target_type": "ground_and_air",
       "targets": 4,
       "death_damage": 1000,
+      "levels": [
+        {
+          "level": 1,
+          "cost": 0,
+          "resource": "gold",
+          "build_time_seconds": 0,
+          "hitpoints": 9600,
+          "dps": 300.0,
+          "death_damage": 1000
+        }
+      ],
       "source": "https://clashofclans.fandom.com/wiki/Town_Hall/Giga_Inferno_(TH15)",
-      "fetched_at": "2026-12-17"
+      "fetched_at": "2026-12-22"
     },
     {
       "town_hall_level": 16,
@@ -85,8 +129,19 @@
       "target_type": "ground_and_air",
       "targets": 4,
       "death_damage": 1100,
+      "levels": [
+        {
+          "level": 1,
+          "cost": 0,
+          "resource": "gold",
+          "build_time_seconds": 0,
+          "hitpoints": 10000,
+          "dps": 300.0,
+          "death_damage": 1100
+        }
+      ],
       "source": "https://clashofclans.fandom.com/wiki/Town_Hall/Giga_Inferno_(TH16)",
-      "fetched_at": "2026-12-17"
+      "fetched_at": "2026-12-22"
     },
     {
       "town_hall_level": 17,
@@ -100,8 +155,19 @@
       "target_type": "ground_and_air",
       "targets": 4,
       "death_damage": 0,
+      "levels": [
+        {
+          "level": 1,
+          "cost": 0,
+          "resource": "gold",
+          "build_time_seconds": 0,
+          "hitpoints": 10400,
+          "dps": 60.0,
+          "death_damage": 0
+        }
+      ],
       "source": "https://clashofclans.fandom.com/wiki/Town_Hall/Inferno_Artillery",
-      "fetched_at": "2026-12-17"
+      "fetched_at": "2026-12-22"
     }
   ],
   "levels": [

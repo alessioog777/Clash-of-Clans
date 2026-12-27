@@ -1,6 +1,10 @@
 {
   "id": "balloon",
   "name": "Balloon",
+  "name_de": "Ballon",
+  "name_de_verified": true,
+  "troop_kind": "elixir",
+  "is_super": false,
   "housing_space": 5,
   "movement_speed": 10,
   "favorite_target": "defenses",
@@ -10,8 +14,9 @@
   "splash_damage": true,
   "attack_speed_seconds": 3.0,
   "barracks_required": 6,
+  "unlock_town_hall": 4,
   "source": "https://clashofclans.fandom.com/wiki/Balloon",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-18",
   "levels": [
     {
       "level": 1,
@@ -57,6 +62,88 @@
       "research_resource": "elixir",
       "research_time_seconds": 86400,
       "laboratory_required": 6
+    },
+    {
+      "level": 6,
+      "hitpoints": 545,
+      "dps": 162.0,
+      "research_cost": 2750000,
+      "research_resource": "elixir",
+      "research_time_seconds": 259200,
+      "laboratory_required": 7
+    },
+    {
+      "level": 7,
+      "hitpoints": 690,
+      "dps": 198.0,
+      "research_cost": 4400000,
+      "research_resource": "elixir",
+      "research_time_seconds": 280800,
+      "laboratory_required": 9
+    },
+    {
+      "level": 8,
+      "hitpoints": 840,
+      "dps": 236.0,
+      "research_cost": 5000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 302400,
+      "laboratory_required": 10
+    },
+    {
+      "level": 9,
+      "hitpoints": 940,
+      "dps": 256.0,
+      "research_cost": 6000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 345600,
+      "laboratory_required": 11
+    },
+    {
+      "level": 10,
+      "hitpoints": 1040,
+      "dps": 276.0,
+      "research_cost": 10000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 604800,
+      "laboratory_required": 12
+    },
+    {
+      "level": 11,
+      "hitpoints": 1140,
+      "dps": 290.0,
+      "research_cost": 13000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 691200,
+      "laboratory_required": 14
+    },
+    {
+      "level": 12,
+      "hitpoints": 1240,
+      "dps": 304.0,
+      "research_cost": 15500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 864000,
+      "laboratory_required": 15
+    },
+    {
+      "level": 13,
+      "hitpoints": 1360,
+      "dps": 326.0,
+      "research_cost": 22500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 993600,
+      "laboratory_required": 16
+    },
+    {
+      "level": 14,
+      "hitpoints": 1600,
+      "dps": 350.0,
+      "research_cost": 28000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 1036800,
+      "laboratory_required": 17
     }
-  ]
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Ballon"
 }

@@ -1,0 +1,178 @@
+{
+  "id": "bomber",
+  "name": "Bomber",
+  "name_de": "Bombenwerfer",
+  "name_de_verified": true,
+  "spring_weight": 12,
+  "movement_speed": 19,
+  "range_tiles": 3.5,
+  "target_type": "ground",
+  "attack_speed_seconds": 2.0,
+  "builder_barracks_required": 5,
+  "unlock_level": 5,
+  "source": "https://clashofclans.fandom.com/wiki/Bomber",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 5,
+      "hitpoints": 605,
+      "dps": 80.0,
+      "units_per_camp": 1,
+      "research_cost": 0,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 0,
+      "star_laboratory_required": 0
+    },
+    {
+      "level": 6,
+      "hitpoints": 605,
+      "dps": 80.0,
+      "units_per_camp": 1,
+      "research_cost": 320000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 57600,
+      "star_laboratory_required": 4
+    },
+    {
+      "level": 7,
+      "hitpoints": 666,
+      "dps": 90.0,
+      "units_per_camp": 1,
+      "research_cost": 340000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 72000,
+      "star_laboratory_required": 4
+    },
+    {
+      "level": 8,
+      "hitpoints": 666,
+      "dps": 90.0,
+      "units_per_camp": 1,
+      "research_cost": 360000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 86400,
+      "star_laboratory_required": 4
+    },
+    {
+      "level": 9,
+      "hitpoints": 732,
+      "dps": 100.0,
+      "units_per_camp": 1,
+      "research_cost": 900000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 129600,
+      "star_laboratory_required": 5
+    },
+    {
+      "level": 10,
+      "hitpoints": 732,
+      "dps": 100.0,
+      "units_per_camp": 1,
+      "research_cost": 1000000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 172800,
+      "star_laboratory_required": 5
+    },
+    {
+      "level": 11,
+      "hitpoints": 805,
+      "dps": 110.0,
+      "units_per_camp": 1,
+      "research_cost": 1200000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 172800,
+      "star_laboratory_required": 6
+    },
+    {
+      "level": 12,
+      "hitpoints": 805,
+      "dps": 110.0,
+      "units_per_camp": 1,
+      "research_cost": 1400000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 216000,
+      "star_laboratory_required": 6
+    },
+    {
+      "level": 13,
+      "hitpoints": 886,
+      "dps": 120.0,
+      "units_per_camp": 1,
+      "research_cost": 2200000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 302400,
+      "star_laboratory_required": 7
+    },
+    {
+      "level": 14,
+      "hitpoints": 886,
+      "dps": 120.0,
+      "units_per_camp": 1,
+      "research_cost": 2400000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 388800,
+      "star_laboratory_required": 7
+    },
+    {
+      "level": 15,
+      "hitpoints": 974,
+      "dps": 130.0,
+      "units_per_camp": 1,
+      "research_cost": 3200000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 475200,
+      "star_laboratory_required": 8
+    },
+    {
+      "level": 16,
+      "hitpoints": 974,
+      "dps": 130.0,
+      "units_per_camp": 1,
+      "research_cost": 3400000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 475200,
+      "star_laboratory_required": 8
+    },
+    {
+      "level": 17,
+      "hitpoints": 1072,
+      "dps": 140.0,
+      "units_per_camp": 1,
+      "research_cost": 3900000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 518400,
+      "star_laboratory_required": 9
+    },
+    {
+      "level": 18,
+      "hitpoints": 1072,
+      "dps": 140.0,
+      "units_per_camp": 1,
+      "research_cost": 4100000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 518400,
+      "star_laboratory_required": 9
+    },
+    {
+      "level": 19,
+      "hitpoints": 1179,
+      "dps": 150.0,
+      "units_per_camp": 1,
+      "research_cost": 4700000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 561600,
+      "star_laboratory_required": 10
+    },
+    {
+      "level": 20,
+      "hitpoints": 1179,
+      "dps": 150.0,
+      "units_per_camp": 1,
+      "research_cost": 5300000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 561600,
+      "star_laboratory_required": 10
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Bombenwerfer"
+}

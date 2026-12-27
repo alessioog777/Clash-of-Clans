@@ -1,0 +1,69 @@
+{
+  "id": "ruin_witch",
+  "name": "Ruin Witch",
+  "name_de": "Ruinenhexe",
+  "name_de_verified": true,
+  "troop_kind": "dark_elixir",
+  "is_super": false,
+  "housing_space": 26,
+  "movement_speed": 12,
+  "favorite_target": "any",
+  "damage_multiplier_vs_favorite": 1.0,
+  "range_tiles": 0.8,
+  "target_type": "ground",
+  "splash_damage": false,
+  "attack_speed_seconds": 1.0,
+  "barracks_required": 0,
+  "unlock_town_hall": 16,
+  "source": "https://clashofclans.fandom.com/wiki/Ruin_Witch",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "hitpoints": 2300,
+      "dps": 25.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 2,
+      "hitpoints": 2550,
+      "dps": 26.0,
+      "research_cost": 220000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 950400,
+      "laboratory_required": 14
+    },
+    {
+      "level": 3,
+      "hitpoints": 2800,
+      "dps": 27.0,
+      "research_cost": 300000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 1036800,
+      "laboratory_required": 15
+    },
+    {
+      "level": 4,
+      "hitpoints": 3050,
+      "dps": 28.0,
+      "research_cost": 355000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 1123200,
+      "laboratory_required": 16
+    },
+    {
+      "level": 5,
+      "hitpoints": 3300,
+      "dps": 29.0,
+      "research_cost": 435000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 1166400,
+      "laboratory_required": 17
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Ruinenhexe",
+  "dark_barracks_required": 13
+}

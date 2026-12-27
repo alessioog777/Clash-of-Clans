@@ -1,0 +1,106 @@
+{
+  "id": "cannon",
+  "name": "Cannon",
+  "name_de": "Kanone",
+  "name_de_verified": true,
+  "category": "defense",
+  "footprint": [
+    3,
+    3
+  ],
+  "source": "https://clashofclans.fandom.com/wiki/Cannon/Builder_Base",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 10000,
+      "resource": "builder_gold",
+      "build_time_seconds": 60,
+      "hitpoints": 500,
+      "builder_hall_required": 1,
+      "dps": 70.0
+    },
+    {
+      "level": 2,
+      "cost": 20000,
+      "resource": "builder_gold",
+      "build_time_seconds": 300,
+      "hitpoints": 575,
+      "builder_hall_required": 3,
+      "dps": 77.0
+    },
+    {
+      "level": 3,
+      "cost": 50000,
+      "resource": "builder_gold",
+      "build_time_seconds": 7200,
+      "hitpoints": 660,
+      "builder_hall_required": 3,
+      "dps": 85.0
+    },
+    {
+      "level": 4,
+      "cost": 200000,
+      "resource": "builder_gold",
+      "build_time_seconds": 28800,
+      "hitpoints": 760,
+      "builder_hall_required": 4,
+      "dps": 93.0
+    },
+    {
+      "level": 5,
+      "cost": 600000,
+      "resource": "builder_gold",
+      "build_time_seconds": 86400,
+      "hitpoints": 875,
+      "builder_hall_required": 5,
+      "dps": 102.0
+    },
+    {
+      "level": 6,
+      "cost": 1000000,
+      "resource": "builder_gold",
+      "build_time_seconds": 172800,
+      "hitpoints": 1050,
+      "builder_hall_required": 6,
+      "dps": 112.0
+    },
+    {
+      "level": 7,
+      "cost": 1800000,
+      "resource": "builder_gold",
+      "build_time_seconds": 345600,
+      "hitpoints": 1250,
+      "builder_hall_required": 7,
+      "dps": 123.0
+    },
+    {
+      "level": 8,
+      "cost": 2500000,
+      "resource": "builder_gold",
+      "build_time_seconds": 518400,
+      "hitpoints": 1450,
+      "builder_hall_required": 8,
+      "dps": 136.0
+    },
+    {
+      "level": 9,
+      "cost": 3300000,
+      "resource": "builder_gold",
+      "build_time_seconds": 691200,
+      "hitpoints": 1650,
+      "builder_hall_required": 9,
+      "dps": 150.0
+    },
+    {
+      "level": 10,
+      "cost": 4500000,
+      "resource": "builder_gold",
+      "build_time_seconds": 777600,
+      "hitpoints": 1850,
+      "builder_hall_required": 10,
+      "dps": 165.0
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Kanone_(Bauarbeiterbasis)"
+}

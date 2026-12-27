@@ -1,0 +1,96 @@
+{
+  "id": "mega_mine",
+  "name": "Mega Mine",
+  "name_de": "Megamine",
+  "name_de_verified": true,
+  "footprint": [
+    2,
+    2
+  ],
+  "target_type": "ground_and_air",
+  "source": "https://clashofclans.fandom.com/wiki/Mega_Mine/Builder_Base",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 30000,
+      "resource": "builder_gold",
+      "build_time_seconds": 0,
+      "builder_hall_required": 4,
+      "damage": 250
+    },
+    {
+      "level": 2,
+      "cost": 40000,
+      "resource": "builder_gold",
+      "build_time_seconds": 3600,
+      "builder_hall_required": 4,
+      "damage": 275
+    },
+    {
+      "level": 3,
+      "cost": 50000,
+      "resource": "builder_gold",
+      "build_time_seconds": 10800,
+      "builder_hall_required": 4,
+      "damage": 300
+    },
+    {
+      "level": 4,
+      "cost": 80000,
+      "resource": "builder_gold",
+      "build_time_seconds": 21600,
+      "builder_hall_required": 4,
+      "damage": 330
+    },
+    {
+      "level": 5,
+      "cost": 120000,
+      "resource": "builder_gold",
+      "build_time_seconds": 43200,
+      "builder_hall_required": 5,
+      "damage": 360
+    },
+    {
+      "level": 6,
+      "cost": 300000,
+      "resource": "builder_gold",
+      "build_time_seconds": 86400,
+      "builder_hall_required": 6,
+      "damage": 395
+    },
+    {
+      "level": 7,
+      "cost": 600000,
+      "resource": "builder_gold",
+      "build_time_seconds": 129600,
+      "builder_hall_required": 7,
+      "damage": 430
+    },
+    {
+      "level": 8,
+      "cost": 1000000,
+      "resource": "builder_gold",
+      "build_time_seconds": 172800,
+      "builder_hall_required": 8,
+      "damage": 470
+    },
+    {
+      "level": 9,
+      "cost": 1400000,
+      "resource": "builder_gold",
+      "build_time_seconds": 259200,
+      "builder_hall_required": 9,
+      "damage": 510
+    },
+    {
+      "level": 10,
+      "cost": 2500000,
+      "resource": "builder_gold",
+      "build_time_seconds": 345600,
+      "builder_hall_required": 10,
+      "damage": 550
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Megamine"
+}

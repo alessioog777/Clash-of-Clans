@@ -1,0 +1,78 @@
+{
+  "id": "hog_glider",
+  "name": "Hog Glider",
+  "name_de": "Schweinegleiter",
+  "name_de_verified": true,
+  "spring_weight": 4,
+  "movement_speed": 24,
+  "range_tiles": 0.25,
+  "target_type": "ground",
+  "attack_speed_seconds": 1.0,
+  "builder_barracks_required": 11,
+  "unlock_level": 15,
+  "source": "https://clashofclans.fandom.com/wiki/Hog_Glider",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 15,
+      "hitpoints": 600,
+      "dps": 180.0,
+      "units_per_camp": 1,
+      "research_cost": 0,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 0,
+      "star_laboratory_required": 0
+    },
+    {
+      "level": 16,
+      "hitpoints": 650,
+      "dps": 220.0,
+      "units_per_camp": 1,
+      "research_cost": 4000000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 475200,
+      "star_laboratory_required": 9
+    },
+    {
+      "level": 17,
+      "hitpoints": 650,
+      "dps": 220.0,
+      "units_per_camp": 1,
+      "research_cost": 4200000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 518400,
+      "star_laboratory_required": 9
+    },
+    {
+      "level": 18,
+      "hitpoints": 650,
+      "dps": 220.0,
+      "units_per_camp": 1,
+      "research_cost": 4400000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 518400,
+      "star_laboratory_required": 9
+    },
+    {
+      "level": 19,
+      "hitpoints": 650,
+      "dps": 220.0,
+      "units_per_camp": 1,
+      "research_cost": 5400000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 561600,
+      "star_laboratory_required": 10
+    },
+    {
+      "level": 20,
+      "hitpoints": 700,
+      "dps": 260.0,
+      "units_per_camp": 1,
+      "research_cost": 5800000,
+      "research_resource": "builder_elixir",
+      "research_time_seconds": 561600,
+      "star_laboratory_required": 10
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Schweinegleiter"
+}

@@ -1,0 +1,106 @@
+{
+  "id": "archer_tower",
+  "name": "Archer Tower",
+  "name_de": "Bogenschützenturm",
+  "name_de_verified": true,
+  "category": "defense",
+  "footprint": [
+    3,
+    3
+  ],
+  "source": "https://clashofclans.fandom.com/wiki/Archer_Tower/Builder_Base",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 12000,
+      "resource": "builder_gold",
+      "build_time_seconds": 300,
+      "hitpoints": 500,
+      "builder_hall_required": 2,
+      "dps": 40.0
+    },
+    {
+      "level": 2,
+      "cost": 30000,
+      "resource": "builder_gold",
+      "build_time_seconds": 900,
+      "hitpoints": 575,
+      "builder_hall_required": 3,
+      "dps": 44.0
+    },
+    {
+      "level": 3,
+      "cost": 60000,
+      "resource": "builder_gold",
+      "build_time_seconds": 7200,
+      "hitpoints": 660,
+      "builder_hall_required": 3,
+      "dps": 48.0
+    },
+    {
+      "level": 4,
+      "cost": 250000,
+      "resource": "builder_gold",
+      "build_time_seconds": 28800,
+      "hitpoints": 760,
+      "builder_hall_required": 4,
+      "dps": 53.0
+    },
+    {
+      "level": 5,
+      "cost": 800000,
+      "resource": "builder_gold",
+      "build_time_seconds": 86400,
+      "hitpoints": 875,
+      "builder_hall_required": 5,
+      "dps": 59.0
+    },
+    {
+      "level": 6,
+      "cost": 1200000,
+      "resource": "builder_gold",
+      "build_time_seconds": 172800,
+      "hitpoints": 1050,
+      "builder_hall_required": 6,
+      "dps": 64.0
+    },
+    {
+      "level": 7,
+      "cost": 2000000,
+      "resource": "builder_gold",
+      "build_time_seconds": 345600,
+      "hitpoints": 1250,
+      "builder_hall_required": 7,
+      "dps": 71.0
+    },
+    {
+      "level": 8,
+      "cost": 2800000,
+      "resource": "builder_gold",
+      "build_time_seconds": 518400,
+      "hitpoints": 1450,
+      "builder_hall_required": 8,
+      "dps": 78.0
+    },
+    {
+      "level": 9,
+      "cost": 3600000,
+      "resource": "builder_gold",
+      "build_time_seconds": 691200,
+      "hitpoints": 1650,
+      "builder_hall_required": 9,
+      "dps": 86.0
+    },
+    {
+      "level": 10,
+      "cost": 4600000,
+      "resource": "builder_gold",
+      "build_time_seconds": 777600,
+      "hitpoints": 1850,
+      "builder_hall_required": 10,
+      "dps": 94.0
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Bogenschützenturm_(Bauarbeiterbasis)"
+}

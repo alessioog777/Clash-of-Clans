@@ -1,0 +1,96 @@
+{
+  "id": "guard_post",
+  "name": "Guard Post",
+  "name_de": "Wachposten",
+  "name_de_verified": true,
+  "category": "defense",
+  "footprint": [
+    2,
+    2
+  ],
+  "source": "https://clashofclans.fandom.com/wiki/Guard_Post",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 200000,
+      "resource": "builder_gold",
+      "build_time_seconds": 14400,
+      "hitpoints": 300,
+      "builder_hall_required": 4
+    },
+    {
+      "level": 2,
+      "cost": 240000,
+      "resource": "builder_gold",
+      "build_time_seconds": 28800,
+      "hitpoints": 350,
+      "builder_hall_required": 4
+    },
+    {
+      "level": 3,
+      "cost": 280000,
+      "resource": "builder_gold",
+      "build_time_seconds": 43200,
+      "hitpoints": 400,
+      "builder_hall_required": 4
+    },
+    {
+      "level": 4,
+      "cost": 320000,
+      "resource": "builder_gold",
+      "build_time_seconds": 86400,
+      "hitpoints": 460,
+      "builder_hall_required": 4
+    },
+    {
+      "level": 5,
+      "cost": 1000000,
+      "resource": "builder_gold",
+      "build_time_seconds": 172800,
+      "hitpoints": 550,
+      "builder_hall_required": 5
+    },
+    {
+      "level": 6,
+      "cost": 1400000,
+      "resource": "builder_gold",
+      "build_time_seconds": 345600,
+      "hitpoints": 650,
+      "builder_hall_required": 6
+    },
+    {
+      "level": 7,
+      "cost": 2300000,
+      "resource": "builder_gold",
+      "build_time_seconds": 518400,
+      "hitpoints": 750,
+      "builder_hall_required": 7
+    },
+    {
+      "level": 8,
+      "cost": 3200000,
+      "resource": "builder_gold",
+      "build_time_seconds": 691200,
+      "hitpoints": 850,
+      "builder_hall_required": 8
+    },
+    {
+      "level": 9,
+      "cost": 4100000,
+      "resource": "builder_gold",
+      "build_time_seconds": 864000,
+      "hitpoints": 1000,
+      "builder_hall_required": 9
+    },
+    {
+      "level": 10,
+      "cost": 5100000,
+      "resource": "builder_gold",
+      "build_time_seconds": 1036800,
+      "hitpoints": 1150,
+      "builder_hall_required": 10
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Wachposten"
+}

@@ -1,0 +1,71 @@
+{
+  "id": "battle_drill",
+  "name": "Battle Drill",
+  "name_de": "Kampfbohrer",
+  "name_de_verified": true,
+  "housing_space": 1,
+  "movement_speed": 24,
+  "favorite_target": "defenses",
+  "target_type": "ground",
+  "workshop_required": 7,
+  "unlock_town_hall": 15,
+  "source": "https://clashofclans.fandom.com/wiki/Battle_Drill",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "hitpoints": 4800,
+      "dps": 430.0,
+      "research_cost": 0,
+      "research_resource": "elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 2,
+      "hitpoints": 5100,
+      "dps": 470.0,
+      "research_cost": 6000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 345600,
+      "laboratory_required": 13
+    },
+    {
+      "level": 3,
+      "hitpoints": 5400,
+      "dps": 510.0,
+      "research_cost": 8500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 432000,
+      "laboratory_required": 13
+    },
+    {
+      "level": 4,
+      "hitpoints": 5800,
+      "dps": 550.0,
+      "research_cost": 10000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 691200,
+      "laboratory_required": 13
+    },
+    {
+      "level": 5,
+      "hitpoints": 6300,
+      "dps": 590.0,
+      "research_cost": 17000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 777600,
+      "laboratory_required": 15
+    },
+    {
+      "level": 6,
+      "hitpoints": 6900,
+      "dps": 640.0,
+      "research_cost": 24500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 1123200,
+      "laboratory_required": 16
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Kampfbohrer"
+}

@@ -1,0 +1,53 @@
+{
+  "id": "troop_launcher",
+  "name": "Troop Launcher",
+  "name_de": "Truppenwerfer",
+  "name_de_verified": true,
+  "housing_space": 1,
+  "movement_speed": 0,
+  "favorite_target": "any",
+  "target_type": "ground",
+  "workshop_required": 8,
+  "unlock_town_hall": 16,
+  "source": "https://clashofclans.fandom.com/wiki/Troop_Launcher",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "hitpoints": 2000,
+      "dps": 0.0,
+      "research_cost": 0,
+      "research_resource": "elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 2,
+      "hitpoints": 2200,
+      "dps": 0.0,
+      "research_cost": 8500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 518400,
+      "laboratory_required": 14
+    },
+    {
+      "level": 3,
+      "hitpoints": 2400,
+      "dps": 0.0,
+      "research_cost": 10000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 691200,
+      "laboratory_required": 14
+    },
+    {
+      "level": 4,
+      "hitpoints": 2600,
+      "dps": 0.0,
+      "research_cost": 17000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 777600,
+      "laboratory_required": 15
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Truppenwerfer"
+}

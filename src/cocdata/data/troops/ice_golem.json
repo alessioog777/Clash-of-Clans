@@ -1,0 +1,105 @@
+{
+  "id": "ice_golem",
+  "name": "Ice Golem",
+  "name_de": "Eisgolem",
+  "name_de_verified": true,
+  "troop_kind": "dark_elixir",
+  "is_super": false,
+  "housing_space": 15,
+  "movement_speed": 12,
+  "favorite_target": "defenses",
+  "damage_multiplier_vs_favorite": 1.0,
+  "range_tiles": 1.0,
+  "target_type": "ground",
+  "splash_damage": false,
+  "attack_speed_seconds": 2.0,
+  "barracks_required": 0,
+  "unlock_town_hall": 11,
+  "source": "https://clashofclans.fandom.com/wiki/Ice_Golem",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "hitpoints": 2,
+      "dps": 24.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 2,
+      "hitpoints": 2,
+      "dps": 28.0,
+      "research_cost": 27500,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 172800,
+      "laboratory_required": 9
+    },
+    {
+      "level": 3,
+      "hitpoints": 2,
+      "dps": 32.0,
+      "research_cost": 42500,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 216000,
+      "laboratory_required": 9
+    },
+    {
+      "level": 4,
+      "hitpoints": 3,
+      "dps": 36.0,
+      "research_cost": 50000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 259200,
+      "laboratory_required": 10
+    },
+    {
+      "level": 5,
+      "hitpoints": 3,
+      "dps": 40.0,
+      "research_cost": 55000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 302400,
+      "laboratory_required": 10
+    },
+    {
+      "level": 6,
+      "hitpoints": 3,
+      "dps": 44.0,
+      "research_cost": 100000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 518400,
+      "laboratory_required": 12
+    },
+    {
+      "level": 7,
+      "hitpoints": 4,
+      "dps": 48.0,
+      "research_cost": 130000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 604800,
+      "laboratory_required": 13
+    },
+    {
+      "level": 8,
+      "hitpoints": 4,
+      "dps": 52.0,
+      "research_cost": 170000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 648000,
+      "laboratory_required": 14
+    },
+    {
+      "level": 9,
+      "hitpoints": 4,
+      "dps": 56.0,
+      "research_cost": 225000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 734400,
+      "laboratory_required": 15
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Eisgolem",
+  "dark_barracks_required": 8
+}

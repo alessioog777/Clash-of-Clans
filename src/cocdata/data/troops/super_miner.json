@@ -1,0 +1,89 @@
+{
+  "id": "super_miner",
+  "name": "Super Miner",
+  "name_de": "Super-Tunnelgräber",
+  "name_de_verified": false,
+  "troop_kind": "super",
+  "is_super": true,
+  "housing_space": 24,
+  "movement_speed": 32,
+  "favorite_target": "any",
+  "damage_multiplier_vs_favorite": 1.0,
+  "range_tiles": 0.6,
+  "target_type": "ground",
+  "splash_damage": false,
+  "attack_speed_seconds": 0.25,
+  "barracks_required": 0,
+  "unlock_town_hall": 11,
+  "source": "https://clashofclans.fandom.com/wiki/Super_Miner/Home_Village",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 7,
+      "hitpoints": 520,
+      "dps": 170.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 8,
+      "hitpoints": 560,
+      "dps": 185.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 9,
+      "hitpoints": 605,
+      "dps": 205.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 10,
+      "hitpoints": 650,
+      "dps": 225.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 11,
+      "hitpoints": 695,
+      "dps": 245.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 12,
+      "hitpoints": 740,
+      "dps": 265.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 13,
+      "hitpoints": 785,
+      "dps": 285.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    }
+  ],
+  "base_troop": "miner",
+  "min_base_level": 7,
+  "boost_cost": 25000,
+  "boost_resource": "dark_elixir"
+}

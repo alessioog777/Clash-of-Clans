@@ -1,0 +1,89 @@
+{
+  "id": "super_hog_rider",
+  "name": "Super Hog Rider",
+  "name_de": "Super-Schweinereiter",
+  "name_de_verified": false,
+  "troop_kind": "super",
+  "is_super": true,
+  "housing_space": 12,
+  "movement_speed": 24,
+  "favorite_target": "defenses",
+  "damage_multiplier_vs_favorite": 1.0,
+  "range_tiles": 0.6,
+  "target_type": "ground",
+  "splash_damage": false,
+  "attack_speed_seconds": 1.0,
+  "barracks_required": 0,
+  "unlock_town_hall": 11,
+  "source": "https://clashofclans.fandom.com/wiki/Super_Hog_Rider",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 10,
+      "hitpoints": 1600,
+      "dps": 180.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 11,
+      "hitpoints": 1700,
+      "dps": 200.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 12,
+      "hitpoints": 1900,
+      "dps": 230.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 13,
+      "hitpoints": 2050,
+      "dps": 250.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 14,
+      "hitpoints": 2250,
+      "dps": 270.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 15,
+      "hitpoints": 2500,
+      "dps": 300.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 16,
+      "hitpoints": 2750,
+      "dps": 330.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    }
+  ],
+  "base_troop": "hog_rider",
+  "min_base_level": 10,
+  "boost_cost": 25000,
+  "boost_resource": "dark_elixir"
+}

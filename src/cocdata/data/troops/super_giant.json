@@ -1,0 +1,90 @@
+{
+  "id": "super_giant",
+  "name": "Super Giant",
+  "name_de": "Superriese",
+  "name_de_verified": true,
+  "troop_kind": "super",
+  "is_super": true,
+  "housing_space": 10,
+  "movement_speed": 12,
+  "favorite_target": "defenses",
+  "damage_multiplier_vs_favorite": 1.0,
+  "range_tiles": 1.0,
+  "target_type": "ground",
+  "splash_damage": false,
+  "attack_speed_seconds": 2.0,
+  "barracks_required": 0,
+  "unlock_town_hall": 11,
+  "source": "https://clashofclans.fandom.com/wiki/Super_Giant/Home_Village",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 9,
+      "hitpoints": 4000,
+      "dps": 130.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 10,
+      "hitpoints": 4200,
+      "dps": 140.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 11,
+      "hitpoints": 4400,
+      "dps": 150.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 12,
+      "hitpoints": 4600,
+      "dps": 160.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 13,
+      "hitpoints": 4900,
+      "dps": 175.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 14,
+      "hitpoints": 5600,
+      "dps": 205.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 15,
+      "hitpoints": 6300,
+      "dps": 235.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Superriese",
+  "base_troop": "giant",
+  "min_base_level": 9,
+  "boost_cost": 25000,
+  "boost_resource": "dark_elixir"
+}

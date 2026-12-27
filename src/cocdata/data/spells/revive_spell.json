@@ -1,0 +1,51 @@
+{
+  "id": "revive_spell",
+  "name": "Revive Spell",
+  "name_de": "Wiederbelebungszauber",
+  "name_de_verified": true,
+  "spell_kind": "elixir",
+  "housing_space": 2,
+  "radius_tiles": 8.0,
+  "spell_factory_required": 8,
+  "unlock_town_hall": 15,
+  "source": "https://clashofclans.fandom.com/wiki/Revive_Spell",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "research_cost": 0,
+      "research_resource": "elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 2,
+      "research_cost": 18000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 604800,
+      "laboratory_required": 13
+    },
+    {
+      "level": 3,
+      "research_cost": 18500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 648000,
+      "laboratory_required": 14
+    },
+    {
+      "level": 4,
+      "research_cost": 19000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 907200,
+      "laboratory_required": 15
+    },
+    {
+      "level": 5,
+      "research_cost": 24000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 1101600,
+      "laboratory_required": 16
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Wiederbelebungszauber"
+}
