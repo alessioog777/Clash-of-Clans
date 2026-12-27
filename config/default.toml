@@ -302,6 +302,12 @@ walls_until_fraction = 0.5
 # menu_max_per_hour, max_upgrades or max_upgrades_per_hour.
 walls_max_per_call = 20
 walls_max_per_hour = 60
+# Walls only: with `cocbot run --upgrade` a gold or elixir storage of [upgrade] resources that
+# is at least farm.full_fraction full buys walls from the menu until it is below
+# walls_until_fraction, and no building, hero, "New" row or town hall is started, whatever
+# the other switches of this table say (it turns the menu on by itself). One free builder is
+# needed. For one run: `cocbot run --walls-only`.
+walls_only = false
 # One builder for the walls: with only one builder free no building, hero or town hall is
 # started from the menu while its list has a wall the town hall still allows (a wall needs a
 # free builder; with all busy, full storages would stop walls and attacks). A FREE "New" row

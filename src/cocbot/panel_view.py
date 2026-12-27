@@ -156,6 +156,7 @@ def _menu(view: RunView, earlier: str) -> list[Line]:
         Line("  [5] Beides       Farmen + Nachtwelt, das Schiff fährt in den Pausen"),
         Line("  [6] / [7]        ein einziger Angriff daheim / in der Nachtwelt, dann Stopp"),
         Line("  [8] Gewertet     echte Liga-Angriffe, alle übrigen oder einer: fragt erst"),
+        Line("  [9] Mauern       Angriff um Angriff, volle Lager gehen nur in Mauern"),
         Line(f"  [P] {'Weiter' if paused else 'Pause '}       [S] sauber stoppen"
              "       [Q] Terminal verlassen"),
     ]  # fmt: skip

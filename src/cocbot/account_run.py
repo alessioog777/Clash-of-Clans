@@ -144,7 +144,8 @@ def make_look(
     clock: Callable[[], float],
 ) -> Callable[[Device, Account], Account]:
     files = load_upgrade_files(config)
-    menu = replace(config.upgrade.menu, menu_walls=True)
+    # The whole list is read here: a walls-only call looks for a wall, not for the town hall.
+    menu = replace(config.upgrade.menu, menu_walls=True, walls_only=False)
     counters = files.village.counters
 
     def village(frame: Frame) -> bool:
