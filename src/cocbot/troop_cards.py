@@ -233,6 +233,23 @@ def count_of(card: Frame, layout: TroopBarLayout, gain: float = 1.0) -> int | No
     )
 
 
+def _count_lower(card: Frame, layout: TroopBarLayout) -> int | None:
+    """``count_of`` a selected card moved down by parts of a row. The "6" is one row higher
+    than the other digits: live 27.12.2026 on a 16:9 screen it touched the top of the strip
+    and counted as cut off (a "2" and a "5" too, less often). One whole row lower the
+    white rim gets into the strip."""
+    size = (card.shape[1], card.shape[0])
+    found = set()
+    for down in (0.35, 0.5, 0.65):
+        move = np.array(((1, 0, 0), (0, 1, down)), dtype=np.float32)
+        moved = cv2.warpAffine(
+            card, move, size, flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE
+        )
+        found.add(count_of(moved, layout))
+    found.discard(None)
+    return found.pop() if len(found) == 1 else None
+
+
 def _white() -> int:
     return _NEARLY_WHITE if scaled.active() else _WHITE
 
@@ -306,7 +323,10 @@ def _read_selected(frame: Frame, layout: TroopBarLayout, left: int, right: int) 
         # selected Balloon card kept its shadow under 5 of 9 columns, too few for a
         # digit. Cubic scaling keeps the edges (7 of 9) and read every count of the
         # selected cards of three battles that the area scaling read, and more.
-        count = count_of(cv2.resize(box, size, interpolation=cv2.INTER_CUBIC), layout)
+        large = cv2.resize(box, size, interpolation=cv2.INTER_CUBIC)
+        count = count_of(large, layout)
+        if count is None and scaled.active():
+            count = _count_lower(large, layout)
     return FoundCard(rect, CardState.SELECTED, kind, unit, count)
 
 

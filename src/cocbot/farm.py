@@ -331,9 +331,10 @@ class Farm:
                 log.warning(format_event("farm_skipped_wait", wait_s=SKIPPED_WAIT_S))
         elif _connection_lost(result):
             # The supervisor answers the window on the next ticks; farming goes on in the
-            # village behind it. No cap: without a connection there is no village tick.
+            # village behind it. No cap: while the window is there there is no village tick.
             self.resume_at = ctx.now + CONNECTION_WAIT_S
-            log.warning(format_event("farm_connection_lost", wait_s=CONNECTION_WAIT_S))
+            why = "attacked" if result.left_on is Screen.ATTACKED else "connection_lost"
+            log.warning(format_event(f"farm_{why}", wait_s=CONNECTION_WAIT_S))
             return
         elif _free_abort(result):
             self.free_aborts += 1
@@ -389,9 +390,13 @@ class Farm:
 def _connection_lost(result: AttackResult) -> bool:
     """Whether ``result`` ended by the "Connection lost" window: no fault of farming. It is
     still shown, or the way home has answered it (25.12.: it came with the first troop, the
-    game was home again, and farming stopped for the whole run)."""
+    game was home again, and farming stopped for the whole run). Nor is the result of an
+    attack on the own village that came before the battle."""
     if result.status is not AttackStatus.ABORTED:
         return False
+    if result.left_on is Screen.ATTACKED:
+        # Also when the game loaded again in a battle, after a lost connection.
+        return not result.home and (result.reconnected or _no_battle(result))
     return result.reconnected if result.home else result.left_on is Screen.CONNECTION_LOST
 
 

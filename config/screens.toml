@@ -336,6 +336,24 @@ anchor = [
   { name = "okay", template = "dialog/welcome_okay_en.png", region = [580, 597, 70, 39], threshold = 0.9, max_diff = 12 },
 ]
 
+# The result of an attack on the own village (live 25.12. and 27.12., after a start or a pause):
+# "Defender / Attacker", the loot, "Total damage" and "Troops expended:" over the darkened
+# village. Its one button "Return Home" leads to the village. The map of a clan war has such a
+# button too, a little different (0.79), the clouds of the search for an opponent the very
+# same one: hence the words as well. Two crops of each, because
+# the game rounds its fonts: from a 16:10 picture and from a 16:9 one ("wide"). The words lie
+# on the village itself: around the letters the crops are plain, and on other ground, as dark
+# as this page, they score 0.8 and more (without the words 0.4 at most). A report without
+# troops was never seen: it stays unknown.
+[[screen]]
+id = "attacked"
+priority = 5
+tap_anchor = "home"
+anchor = [
+  { name = "home", template = ["dialog/attacked_home_en.png", "dialog/attacked_home_wide_en.png"], region = [21, 621, 108, 114], threshold = 0.87, max_diff = 14 },
+  { name = "troops", template = ["dialog/attacked_troops_en.png", "dialog/attacked_troops_wide_en.png"], region = [522, 438, 157, 37], threshold = 0.65 },
+]
+
 # "Star Bonus received!": a window over the village after the battle that won the
 # fifth star of the day (captures/en/star, captures/unknown 20261219-021651). Its title,
 # the label of its one button and the flat green of that button right of the label: the

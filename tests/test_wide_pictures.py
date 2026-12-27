@@ -79,6 +79,7 @@ SCREENS = [
     ("war_map", "war_map", None, None),
     ("war1", "war_results", None, None),
     ("clouds", "window", None, None),
+    ("attacked", "attacked", "attacked", None),
 ]
 
 
@@ -242,6 +243,7 @@ BUTTONS = [
     ("night_army", "night/army_x.png"),
     ("war_map", "war/to_enemy.png"),
     ("war1", "war/view_map.png"),
+    ("attacked", "dialog/attacked_home_en.png"),
 ]
 
 

@@ -60,6 +60,7 @@ def test_committed_screens_file_is_for_the_window_backend_only(default_data):
         "connection_lost",
         "notification_popup",
         "welcome_back",
+        "attacked",
         "star_bonus",
         "attack_menu",
         "army_window",
