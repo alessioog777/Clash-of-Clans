@@ -60,6 +60,8 @@ BAR_TITLE = Region(330, 512, 540, 50)
 # The one button of the clock tower's bar that is ever tapped, by its words "Free Boost!":
 # left of it is a hammer and right of it a potion, which are never used here.
 FREE_BOOST_WORDS = Region(655, 555, 105, 100)
+# Where they were seen on 16:9 (27.12.2026): without the hammer the bar has a button less.
+FREE_BOOST_WORDS_WIDE = Region(601, 555, 159, 100)
 
 # The three stars of a result window: gold after the first stage, silver from the fourth on.
 RESULT_STARS = (Point(451, 225), Point(598, 190), Point(747, 225))

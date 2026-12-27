@@ -1,7 +1,7 @@
 """What a 16:9 screen gets: no change of the screen, a sharp window, and a clear "not ready"
 instead of a tap where no picture of such a screen has shown the way."""
 
-import logging
+import contextlib
 
 import numpy as np
 import pytest
@@ -71,41 +71,21 @@ def test_a_look_at_the_maps_of_the_war_is_allowed(wide_screen):
     assert war_hand(WarGame()).run().status is WarStatus.DONE
 
 
-def test_the_night_village_leaves_the_upgrades_alone(monkeypatch, wide_screen):
+@pytest.mark.parametrize("wide", [True, False])
+def test_the_night_village_does_the_same_on_both_shapes(monkeypatch, wide):
     calls: list = []
-    flow = make_flow(monkeypatch, NightGame())
-    stub(monkeypatch, flow, calls)
-    flow._build(ALL, battle_planned=True)
-    assert calls == []
-    assert any("not ready on a 16:9 screen" in note for note in flow.hand.result.notes)
+    with scaled.reading_wide() if wide else contextlib.nullcontext():
+        flow = make_flow(monkeypatch, NightGame())
+        stub(monkeypatch, flow, calls)
+        flow._gather(frozenset({Part.COLLECT, Part.CART}))
+        flow._build(ALL, battle_planned=True)
+    assert calls[:2] == [("bubbles",), ("cart",)] and len(calls) == 4
+    assert flow.hand.result.notes == []
 
 
-def test_the_elixir_cart_is_left_alone_but_the_rest_goes_on(monkeypatch, wide_screen):
-    calls: list = []
-    flow = make_flow(monkeypatch, NightGame())
-    stub(monkeypatch, flow, calls)
-    flow._gather(frozenset({Part.COLLECT, Part.CART}))
-    assert calls == [("bubbles",)]
-    assert flow.hand.result.notes == ["elixir cart: not ready on a 16:9 screen yet"]
-
-
-def test_the_cart_is_emptied_at_16_10(monkeypatch):
-    calls: list = []
-    flow = make_flow(monkeypatch, NightGame())
-    stub(monkeypatch, flow, calls)
-    flow._gather(frozenset({Part.COLLECT, Part.CART}))
-    assert calls == [("bubbles",), ("cart",)]
-
-
-def test_the_apprentice_is_left_alone_and_that_is_said_once(wide_screen, caplog):
-    caplog.set_level(logging.INFO)
+def test_the_apprentice_is_asked_for_on_both_shapes(wide_screen):
     helper, calls = routine([])
-    helper.handle(tick(10.0))
-    helper.handle(tick(20.0))
-    assert calls == [] and helper.next_at is None
-    assert [r.message for r in caplog.records if "apprentice" in r.message] == [
-        'event=apprentice_skipped why="not ready on a 16:9 screen yet"'
-    ]
+    assert helper.not_now(tick(10.0)) is None and calls == []
 
 
 def test_the_window_says_that_the_mode_is_not_ready():

@@ -95,7 +95,11 @@ def badge_patches(frame: Frame, top: int) -> list[np.ndarray] | None:
     if region.y < 0 or region.y + region.h > frame.shape[0]:
         return None
     low = region.crop(frame).min(axis=2).astype(np.float32)
-    core = _glyph_band(low >= BADGE_CORE)
+    bright = low >= BADGE_CORE
+    if scaled.wide():
+        # Beside the badge: at 16:9 a light spot of the icon (the baby dragon) reaches in there.
+        bright[:, -1] = False
+    core = _glyph_band(bright)
     soft = np.clip((low - BADGE_SOFT_LOW) / (255 - BADGE_SOFT_LOW), 0, 1)
     columns = core.any(axis=0)
     if not columns.any() or columns[0] or columns[-1]:
@@ -125,12 +129,14 @@ def badge_patches(frame: Frame, top: int) -> list[np.ndarray] | None:
 
 
 @cache
-def _badge_templates() -> tuple[tuple[str, np.ndarray], ...]:
+def _badge_templates(wide: bool = False) -> tuple[tuple[str, np.ndarray], ...]:
     """Every variant of every digit (``<digit>_<n>.png``): the list scrolls by fractions
-    of a pixel, which changes how the tiny digits are drawn."""
+    of a pixel, which changes how the tiny digits are drawn. ``wide``: also those of the
+    panel at 16:9, which is drawn smaller (``badge_wide``, 27.12.2026: "0" and "9")."""
     directory = TEMPLATES_DIR / "menu" / "badge"
+    more = sorted((TEMPLATES_DIR / "menu" / "badge_wide").glob("*.png")) if wide else []
     templates = []
-    for path in sorted(directory.glob("*.png")):
+    for path in [*sorted(directory.glob("*.png")), *more]:
         digit = path.stem.split("_")[0]
         image = read_image(path, cv2.IMREAD_GRAYSCALE)
         if digit not in DIGITS or image is None or image.shape != (PATCH_H, PATCH_W):
@@ -143,7 +149,7 @@ def _badge_templates() -> tuple[tuple[str, np.ndarray], ...]:
 
 def badge_scores(patch: np.ndarray) -> dict[str, float]:
     """The best similarity of ``patch`` with each digit (over all its variants)."""
-    templates = _badge_templates()
+    templates = _badge_templates(scaled.wide())
     similarities = _similarities(_prepare(patch), np.stack([tpl for _, tpl in templates]))
     scores: dict[str, float] = {}
     for (digit, _), score in zip(templates, similarities.tolist(), strict=True):

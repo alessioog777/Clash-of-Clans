@@ -53,6 +53,8 @@ AREAS = {
 ASSIGN_AREA = Region(990, 280, 130, 312)
 # Rows found closer than this (vertically) are one row.
 ROW_DISTANCE = 30
+# So much of the face is looked for on 16:9: right of it the template shows the map.
+FACE_WIDE = 16
 # A lit "Assign": the median of its lower half (BGR) is this green (dimmed: G about 106).
 GREEN_MIN_G, GREEN_MAX_R, GREEN_MAX_B = 180, 170, 110
 # The timer of a row: left of its button, in the bar right of the stopwatch; read at
@@ -112,7 +114,15 @@ def available_face(frame: Frame) -> Point | None:
     """The apprentice's face beside the open menu when his label reads "Available"."""
     if found(frame, "available") is None:
         return None
-    return found(frame, "face")
+    if not scaled.wide():
+        return found(frame, "face")
+    whole = template("face").image
+    face = Template("face", np.ascontiguousarray(whole[:, :FACE_WIDE]))
+    match = match_in_region(frame, face, AREAS["face"])
+    if match.score < MIN_SCORE or difference(frame, face, match) > MAX_DIFF:
+        return None
+    h, w = whole.shape[:2]
+    return Point(match.location.x + w // 2, match.location.y + h // 2)
 
 
 def dialog_shown(frame: Frame) -> bool:
@@ -167,7 +177,8 @@ def read_timer(frame: Frame, y: int) -> int | None:
     glyphs = [g for g in _candidates(np.ascontiguousarray(small)) if g.h >= GLYPH_MIN_H]
     if not glyphs or any(glyph.edge for glyph in glyphs):
         return None
-    return glyph_minutes(glyphs)
+    # A row that takes days was unread at 16:10, and the shortest of the others was taken.
+    return glyph_minutes(glyphs, days=scaled.wide())
 
 
 def assign_rows(frame: Frame) -> list[AssignRow]:

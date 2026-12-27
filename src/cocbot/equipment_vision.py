@@ -30,6 +30,7 @@ from cocbot.equipment_layout import (
     COUNTER_REGIONS,
     DIALOG_COLORS,
     DIALOG_COUNTERS,
+    DIALOG_COUNTERS_WIDE,
     DIALOG_PROBES,
     DIALOG_X_AREA,
     FRAME,
@@ -161,7 +162,13 @@ def read_ore(frame: Frame) -> dict[str, int | None]:
         CounterSpec(ore, COUNTER_REGIONS[ore], COUNTER_PROBES[ore], COUNTER_COLORS[ore])
         for ore in COUNTER_REGIONS
     ]
-    return read_counters(_require(frame), specs, _digits())
+    ore = read_counters(_require(frame), specs, _digits())
+    if scaled.wide() and None in ore.values():
+        # Digits that touch in the soft picture: "32" was one glyph.
+        soft = cv2.GaussianBlur(frame, (0, 0), 1.0)
+        sharp = read_counters(cv2.addWeighted(frame, 1.5, soft, -0.5, 0), specs, _digits())
+        ore = {name: sharp[name] if value is None else value for name, value in ore.items()}
+    return ore
 
 
 def read_rows(frame: Frame) -> list[Row]:
@@ -297,7 +304,8 @@ def read_dialog_ore(frame: Frame) -> dict[str, int | None]:
     """The dialog's three ore counters; None for one whose icon is not where it was."""
     _require(frame)
     values: dict[str, int | None] = {}
-    for ore, region in DIALOG_COUNTERS.items():
+    counters = DIALOG_COUNTERS_WIDE if scaled.wide() else DIALOG_COUNTERS
+    for ore, region in counters.items():
         probe = DIALOG_PROBES[ore].crop(frame).reshape(-1, 3)
         median = np.median(probe, axis=0)
         color = DIALOG_COLORS[ore]

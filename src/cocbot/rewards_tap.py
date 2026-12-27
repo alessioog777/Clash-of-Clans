@@ -22,6 +22,7 @@ from cocbot.rewards_layout import (
     LIST_SWIPE,
     PASS_BUTTON,
     PASS_CLAIM,
+    PASS_CLAIM_MORE,
     PASS_FORBIDDEN,
     PASS_SWIPE,
     PASS_X,
@@ -63,6 +64,8 @@ KINDS: Mapping[str, Kind] = {
     "deselect": Kind(Region(120, 115, 960, 397), 3, FORBIDDEN),
     "pass_open": Kind(PASS_BUTTON, 1, FORBIDDEN),
     "pass_claim": Kind(PASS_CLAIM, 30, PASS_FORBIDDEN),
+    # The same row, its right end on 16:9.
+    "pass_claim_more": Kind(PASS_CLAIM_MORE, 30, PASS_FORBIDDEN),
     "chest": Kind(CHEST_AREA, 120),
     "continue": Kind(CONTINUE, 60),
     "pass_x": Kind(PASS_X, 2),

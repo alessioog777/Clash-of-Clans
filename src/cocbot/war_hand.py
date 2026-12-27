@@ -220,7 +220,9 @@ class WarHand:
             self.check_halt()
             first = self.device.screenshot()
             if type(self) is not WarHand:
-                # Only the two maps were seen on a 16:9 screen, not the way to a single base.
+                # Of the ways to a single base a 16:9 screen has shown the maps, a panel after
+                # the war and the scout view. Not seen, and one is on each way: the War Details,
+                # the scrolled profile of a member and a panel while the war goes on.
                 scaled.require_usual("the bases of the clan war")
             away = self.arrived = war_look(first) is not None
             if not away:

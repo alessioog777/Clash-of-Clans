@@ -51,6 +51,10 @@ PASS_TAB = Region(548, 12, 140, 62)
 # golden row and the line of the track: neither is ever tapped.
 PASS_CARDS = Region(286, 365, 904, 150)
 PASS_CLAIM = Region(286, 422, 904, 42)
+# On 16:9 the right end of that row is shown here once more (``wide_layouts.SEASON_PASS``).
+PASS_CLAIM_MORE = Region(950, 597, 250, 42)
+# From a card of the row to the same card there: the two overlap by more than a word.
+PASS_MORE_OFF = Point(-134, 175)
 # From the top-left of "Claim!" to the green body of its card.
 CARD_BODY = Region(4, 58, 60, 10)
 PRICE_PANEL = Region(0, 75, 286, 675)

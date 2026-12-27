@@ -32,9 +32,9 @@ Limits:
 
 - The game keeps the shape the screen had when it was started. The bot reads 16:10 and 16:9
   (1920x1080) and never changes such a screen unless you ask for it. At 16:9 village care,
-  home attacks and the night village with its battles work; ranked attacks and the bases of the
-  clan war are refused with a message, the night village upgrades nothing and leaves its clock tower and its
-  elixir cart, and the builder's apprentice is not used. For all of that, and on a screen of
+  home attacks, the night village with its battles and upgrades, the rewards, the hero
+  equipment and the builder's apprentice work; ranked attacks and the bases of the clan war
+  are refused with a message. For those two, and on a screen of
   another shape (3:2, 4:3), `cocbot start --fix-screen` and `cocbot run --fix-screen`
   close the game, give the screen a 16:10 mode, start the game and put the screen back as
   soon as the game window exists; the window of `cocbot panel` offers it as a button. The

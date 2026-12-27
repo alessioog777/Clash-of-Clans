@@ -34,6 +34,8 @@ from cocbot.rewards_layout import (
     PASS_BADGE,
     PASS_CARDS,
     PASS_CLAIM,
+    PASS_CLAIM_MORE,
+    PASS_MORE_OFF,
     PASS_SHIELD,
     PASS_TAB,
     PASS_X,
@@ -222,11 +224,18 @@ def pass_shown(frame: Frame) -> bool:
 
 
 def pass_claims(frame: Frame) -> list[Point]:
-    """The middle of every whole "Claim!" on a green card of the lower row."""
+    """The middle of every whole "Claim!" on a green card of the lower row, each card once."""
     _require(frame)
     height, width = template("claim_word").image.shape[:2]
     found = []
-    for at in _words(frame, "claim_word", PASS_CLAIM, claim_green):
+    words = _words(frame, "claim_word", PASS_CLAIM, claim_green)
+    if scaled.wide():
+        words += [
+            more
+            for more in _words(frame, "claim_word", PASS_CLAIM_MORE, claim_green)
+            if not any(abs(more.x - at.x - PASS_MORE_OFF.x) < width for at in words)
+        ]
+    for at in words:
         body = Region(at.x + CARD_BODY.x, at.y + CARD_BODY.y, CARD_BODY.w, CARD_BODY.h)
         blue, green, red = _channels(body.crop(frame))
         card = (green >= 110) & (green - red >= 70) & (green - blue >= 70)
