@@ -17,6 +17,7 @@ from cocbot.errors import ConfigError, InputError, ScreenshotError
 from cocbot.farm import Farm, storages_full
 from cocbot.farm_config import FarmConfig
 from cocbot.handlers import build_registry
+from cocbot.screen_groups import NIGHT_SCREENS
 from cocbot.state import GameState, Resources, Screen
 from cocbot.supervisor import TickContext
 from cocbot.vision import Classification
@@ -137,8 +138,8 @@ def test_without_the_flag_run_never_builds_a_farm(window_config, monkeypatch):
     def refuse(*args, **kwargs):
         raise AssertionError("a farm was built without --attack")
 
-    def registry(config, classifier, *, sleep, farm):
-        assert farm is None
+    def registry(config, classifier, *, sleep, farm, closers):
+        assert farm is None and set(closers) == set(NIGHT_SCREENS)  # only the way home
         raise InputError("stop")
 
     monkeypatch.setattr(run_cli, "make_farm", refuse)

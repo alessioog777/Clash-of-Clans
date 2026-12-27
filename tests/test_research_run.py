@@ -14,6 +14,7 @@ from cocbot.research_cli import read_lab_files
 from cocbot.research_config import load_research_config
 from cocbot.research_flow import ResearchResult
 from cocbot.research_run import ResearchScheduler
+from cocbot.screen_groups import NIGHT_SCREENS
 from cocbot.state import GameState, Resources, Screen
 from cocbot.supervisor import TickContext
 from cocbot.upgrade_result import UpgradeStatus
@@ -178,6 +179,6 @@ def test_run_research_alone_registers_the_stray_closers(window_config, monkeypat
     args = build_parser().parse_args(["run", "--research"])
     with pytest.raises(ConfigError, match="stop"):
         cli._cmd_run(args, window_config, lambda: None, lambda s: None, lambda: 0.0)
-    assert ("closers" in seen) is on and (seen["farm"] is None) is not on
-    if on:
-        assert set(seen["closers"]) == {Screen.BUILDER_MENU, Screen.PLACEMENT, Screen.TH_BLOCKED}
+    assert (seen["farm"] is None) is not on
+    stray = {Screen.BUILDER_MENU, Screen.PLACEMENT, Screen.TH_BLOCKED} if on else set()
+    assert set(seen["closers"]) == stray | set(NIGHT_SCREENS)  # the way home is always there
