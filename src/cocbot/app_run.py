@@ -38,6 +38,7 @@ from cocbot.app_history import FILE as HISTORY_FILE
 from cocbot.app_history import AppStatus
 from cocbot.app_orders import BadOrder, carry_out
 from cocbot.app_presence import Presence
+from cocbot.app_report import Report
 from cocbot.app_server import Answers, AppServer
 from cocbot.app_state import snapshot
 from cocbot.app_stats import DAYS
@@ -122,6 +123,7 @@ class Window:
         works: Callable[[], None] = lambda: None,
         view: ViewChoices | None = None,
         about: Callable[[], dict[str, object]] = dict,
+        report: Report | None = None,
     ) -> None:
         self._panel = panel
         self._presence = presence
@@ -132,6 +134,7 @@ class Window:
         self._works = works
         self._view = ViewChoices() if view is None else view
         self._about = about
+        self._report = report
         self._looks = 0
         self._clicks: queue.Queue[_Click | None] = queue.Queue()
         self._show = threading.Event()
@@ -152,6 +155,7 @@ class Window:
             return json.dumps({"close": True})
         self._looks += 1
         more = {"session": self._session, "view": self._view.values}
+        more["report"] = "" if self._report is None else self._report.said
         return json.dumps(self._state | more)
 
     def _order(self, order: Mapping[str, object]) -> HTTPStatus | None:
@@ -159,6 +163,9 @@ class Window:
             return HTTPStatus.SERVICE_UNAVAILABLE
         if order.get("do") == "view":  # nothing for the panel
             return None if self._view.choose(order) else HTTPStatus.BAD_REQUEST
+        if order.get("do") == "report" and self._report is not None:
+            self._report()  # nor this: the bot and the panel go on meanwhile
+            return None
         click = _Click(order)
         self._clicks.put(click)
         click.done.wait(ORDER_S)
@@ -368,12 +375,15 @@ def run_window(
     known: bool = True,
     about: Callable[[], dict[str, object]] = dict,
     view: ViewChoices | None = None,
+    report: Report | None = None,
     sleep: Callable[[float], None] = time.sleep,
 ) -> int:
     """Show ``panel`` until its window is closed; returns the exit code. ``known``: other
     starts may find this one (it holds the lock of ``folder``)."""
     presence = Presence()
-    window = Window(panel, presence, browser, works=_it_works, view=view, about=about)
+    window = Window(
+        panel, presence, browser, works=_it_works, view=view, about=about, report=report
+    )
     server = _server(window.answers(), before, sleep)
     back = before is not None and server.token == before.token
     if before is not None and back:
@@ -453,7 +463,7 @@ def _cmd_app(args: argparse.Namespace, config: Config, runner: Runner) -> int:
     try:
         return run_window(
             panel, folder, Browser(folder), before=before, known=known,
-            about=about, view=view,
+            about=about, view=view, report=Report(config, args.config, about.version, view.castle),
         )  # fmt: skip
     finally:
         if isinstance(first, InputLock):

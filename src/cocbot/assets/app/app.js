@@ -426,6 +426,7 @@ click("tool-compact", () => setCompact(true));
 click("option-compact", () => setCompact(!view.compact));
 click("tool-sound", () => setSound(!view.sound));
 click("option-sound", () => setSound(!view.sound));
+click("report", () => send({ do: "report" }));
 click("option-castle", () => prefer("castle", !asksClan(state, view)));
 for (const node of document.querySelectorAll("[data-tab]")) {
   node.addEventListener("click", () => open(node.dataset.tab));

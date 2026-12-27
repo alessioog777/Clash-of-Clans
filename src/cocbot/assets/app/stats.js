@@ -151,4 +151,6 @@ export function drawAbout(state, view) {
   $("option-sound").setAttribute("aria-checked", String(view.sound));
   $("option-compact").setAttribute("aria-checked", String(view.compact));
   $("option-castle").setAttribute("aria-checked", String(asksClan(state, view)));
+  show("report-said", Boolean(state.report));
+  text("report-said", state.report || "");
 }

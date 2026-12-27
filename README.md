@@ -989,6 +989,13 @@ doing, attacks, stars and loot since the start and today, and the last important
 window also has the statistics of the last seven days. It starts `cocbot run` as a
 process of its own or joins a run that already goes on, and never sends input to the game.
 
+"Report a problem" on the page "About" writes `cocbot-report-<time>.zip` to the Desktop (else to
+Downloads) and sends nothing: the end of the logs (4 MB), the newest pictures of
+`captures/unknown` (6, together 8 MB), the version, the sizes of the screens and of the game
+picture, and the settings that are not the usual ones. The name of the Windows user is taken out
+of the paths; game pictures and logs can show player names. The bot can go on meanwhile
+(`app_report`).
+
 | Card or key | What it does |
 |-----|--------------|
 | `1` Betreuen (Village Care) | `cocbot run --upgrade --items --research`: everything but attacks |

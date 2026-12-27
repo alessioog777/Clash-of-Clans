@@ -188,17 +188,20 @@ class Page:
 
 
 class Started:
-    def __init__(self, tmp_path, before=None) -> None:
+    def __init__(self, tmp_path, before=None, **more) -> None:
         self.rig = made(tmp_path)
         self.page = Page()
         self.folder = tmp_path / "window"
         self.folder.mkdir(exist_ok=True)
         self.code: int | None = None
         self._before = before
+        self._more = more
         self.thread = threading.Thread(target=self._run, daemon=True)
 
     def _run(self) -> None:
-        self.code = run_window(self.rig.panel, self.folder, self.page, before=self._before)
+        self.code = run_window(
+            self.rig.panel, self.folder, self.page, before=self._before, **self._more
+        )
 
     def start(self) -> "Started":
         self.thread.start()
