@@ -11,9 +11,11 @@ import re
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 
 from cocbot.config import Config, GameConfig
+from cocbot.emulator_hang import EmulatorHang, past_a_hang
 from cocbot.errors import (
     BotError,
     GameError,
@@ -65,6 +67,7 @@ class WindowGame:
         clock: Callable[[], float] = time.monotonic,
         shape: tuple[ScreenFormat, Waker] | None = None,
         waker: Waker | None = None,
+        hang: EmulatorHang | None = None,
     ) -> None:
         if not isinstance(game_cfg.package, str) or not _PACKAGE_RE.fullmatch(game_cfg.package):
             raise ValueError(f"invalid package name: {game_cfg.package!r}")
@@ -82,6 +85,7 @@ class WindowGame:
         self._clock = clock
         # None: the user has not allowed to change the screen.
         self._shape = shape
+        self._hang = hang
         self._waker = shape[1] if waker is None and shape is not None else waker
         # When ``wake_up`` last did something since the game was started.
         self._woken_at: float | None = None
@@ -148,8 +152,11 @@ class WindowGame:
             self._start_shaped(None)
 
     def _launch_plain(self) -> None:
-        self._run_launcher()
-        self._wait_usable(self._clock() + self._cfg.launch_timeout_s)
+        def start() -> None:
+            self._run_launcher()
+            self._wait_usable(self._clock() + self._cfg.launch_timeout_s)
+
+        past_a_hang(self._hang, start, start)
         self._closed = False
 
     def wake_up(self) -> bool:
@@ -214,7 +221,11 @@ class WindowGame:
         """``hwnd``: the window of the game that has to be closed first."""
         try:
             with self._lock_only_pauses():
-                self._launch_shaped(self._plan(hwnd), close=hwnd is not None)
+                past_a_hang(
+                    self._hang,
+                    lambda: self._launch_shaped(self._plan(hwnd), close=hwnd is not None),
+                    lambda: self._launch_shaped(self._plan(None), close=False),
+                )
         except ScreenFixError:
             if self._closed:
                 self._open_anyway()
@@ -453,6 +464,11 @@ def build_window_session(
         window = GameWindow(api, config.window, sleep=sleep, wide=screens is None)
     waker = Waker(Win32Place(), sleep) if api is None or fix_screen else None
     shape = None if screens is None or waker is None else (screens, waker)
+    hang = None
+    if api is None:
+        win32 = Win32Api()
+        shown = partial(win32.windows_of, CLASS_PREFIX)
+        hang = EmulatorHang(runner, config.timeouts.command_s, shown)
     game = WindowGame(
         window,
         config.game,
@@ -464,6 +480,7 @@ def build_window_session(
         clock=clock,
         shape=shape,
         waker=waker,
+        hang=hang,
     )
     return WindowSession(
         window,
