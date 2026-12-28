@@ -84,6 +84,10 @@ SAME_PLACE_PX = 1
 # Below the last row of the list only the panel's edge follows, 2 px below it (652, 655 live
 # 22.12.); the next row would begin 7 px or more below.
 END_STRIP_GAP = 3
+# A locked last row is 3 px lower than the others (595..649, then 655, live 28.12.: the
+# Firecracker Tower), its lock not always read.
+LOW_ROW = 55
+LOW_STRIP_GAP = 6
 # A row below the town hall begins 8 or 9 px under it (live 22.12., pages 3 and 4). At the
 # end of a list that ends with it the panel's edge follows 15 or 16 px below (628, 644 on
 # 14 captures of 18. and 21.12.): that far down without a row, there is none.
@@ -226,10 +230,15 @@ def _loose_overlap(previous: list[MenuRow], page: list[MenuRow]) -> int:
     return 0
 
 
+def _low(row: MenuRow) -> bool:
+    return row.bottom - row.top <= LOW_ROW
+
+
 def _nothing_below(page: Sequence[MenuRow]) -> bool:
     """Whether ``page`` shows no row, not even a cut one, below its last full row."""
     rows = full_rows(page)
-    return bool(rows) and all(row.top - rows[-1].bottom <= END_STRIP_GAP for row in page)
+    room = LOW_STRIP_GAP if rows and _low(rows[-1]) else END_STRIP_GAP
+    return bool(rows) and all(row.top - rows[-1].bottom <= room for row in page)
 
 
 def _town_hall_ends(page: Sequence[MenuRow], stills: int) -> bool:
