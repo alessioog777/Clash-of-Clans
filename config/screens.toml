@@ -332,7 +332,7 @@ id = "welcome_back"
 priority = 20
 tap_anchor = "okay"
 anchor = [
-  { name = "title", template = "dialog/welcome_title_en.png", region = [386, 76, 430, 44], threshold = 0.9, max_diff = 12 },
+  { name = "title", template = "dialog/welcome_title_en.png", region = [386, 72, 430, 48], threshold = 0.9, max_diff = 12 },
   { name = "okay", template = "dialog/welcome_okay_en.png", region = [580, 597, 70, 39], threshold = 0.9, max_diff = 12 },
 ]
 
