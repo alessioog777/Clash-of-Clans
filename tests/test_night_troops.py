@@ -238,8 +238,10 @@ def test_a_cart_that_is_not_read_in_the_hand_is_tapped_once(monkeypatch, read_la
         monkeypatch.setattr("cocbot.night_battle.read_troops", lambda frame, slots: {})
     # Not due and no usual army: nobody looks at the cards before the battle.
     game = TroopsGame(army=dict(enumerate(CARTS, 1)))
-    line, _ = play(game, troops=CARTS, troops_every=3)
-    assert line["army_plan"] == "usual" and carts_tapped(line) == ONCE
+    # Without ``troops`` only the later look at the card says that it is a cart.
+    line, _ = play(game) if read_later else play(game, troops=CARTS, troops_every=3)
+    assert read_later or line["army_plan"] == "usual"
+    assert carts_tapped(line) == ONCE
 
 
 @pytest.mark.parametrize("by_life", [False, True])
