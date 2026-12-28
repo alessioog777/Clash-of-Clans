@@ -1,0 +1,24 @@
+{
+  "description": "Synthetic TH12 sample village for coctarget attack-side CLI (no real player data).",
+  "buildings": [
+    {"kind": "town_hall", "tx": 22.0, "ty": 14.0, "confidence": 0.98},
+    {"kind": "clan_castle", "tx": 22.0, "ty": 22.0, "confidence": 0.92},
+    {"kind": "eagle_artillery", "tx": 22.0, "ty": 29.0, "confidence": 0.95},
+    {"kind": "inferno_tower", "tx": 16.0, "ty": 22.0, "confidence": 0.90},
+    {"kind": "inferno_tower", "tx": 28.0, "ty": 22.0, "confidence": 0.90},
+    {"kind": "air_defense", "tx": 18.0, "ty": 32.0, "confidence": 0.96},
+    {"kind": "air_defense", "tx": 26.0, "ty": 32.0, "confidence": 0.94},
+    {"kind": "air_defense", "tx": 12.0, "ty": 22.0, "confidence": 0.91},
+    {"kind": "air_defense", "tx": 32.0, "ty": 22.0, "confidence": 0.93},
+    {"kind": "air_sweeper", "tx": 20.0, "ty": 26.0, "confidence": 0.85},
+    {"kind": "archer_tower", "tx": 14.0, "ty": 12.0, "confidence": 0.88},
+    {"kind": "wizard_tower", "tx": 30.0, "ty": 12.0, "confidence": 0.87},
+    {"kind": "x_bow", "tx": 18.0, "ty": 18.0, "confidence": 0.89},
+    {"kind": "x_bow", "tx": 26.0, "ty": 18.0, "confidence": 0.89},
+    {"kind": "gold_storage", "tx": 10.0, "ty": 30.0, "confidence": 0.91},
+    {"kind": "gold_storage", "tx": 34.0, "ty": 30.0, "confidence": 0.90},
+    {"kind": "elixir_storage", "tx": 10.0, "ty": 16.0, "confidence": 0.91},
+    {"kind": "elixir_storage", "tx": 34.0, "ty": 16.0, "confidence": 0.92},
+    {"kind": "dark_elixir_storage", "tx": 22.0, "ty": 34.0, "confidence": 0.94}
+  ]
+}
