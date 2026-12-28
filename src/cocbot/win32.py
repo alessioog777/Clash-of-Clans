@@ -282,18 +282,23 @@ class Win32Api:
         """
         if not class_prefix or not title_prefix:
             raise ValueError("class_prefix and title_prefix must not be empty")
-        found: list[int] = []
         title = ctypes.create_unicode_buffer(len(title_prefix) + 1)
 
-        def visit(hwnd, _lparam_value) -> bool:
-            if not self._user32.IsWindowVisible(hwnd):
-                return True
-            if not self._class_name(hwnd).startswith(class_prefix):
-                return True
+        def fits(hwnd: int) -> bool:
             title.value = ""
             self._user32.GetWindowTextW(hwnd, title, len(title_prefix) + 1)
-            if title.value == title_prefix:
-                found.append(int(hwnd))
+            return title.value == title_prefix
+
+        return [hwnd for hwnd in self.windows_of(class_prefix) if fits(hwnd)]
+
+    def windows_of(self, class_prefix: str) -> list[int]:
+        """Visible top-level windows of such a class, whatever their title."""
+        found: list[int] = []
+
+        def visit(hwnd, _lparam_value) -> bool:
+            if self._user32.IsWindowVisible(hwnd):
+                if self._class_name(hwnd).startswith(class_prefix):
+                    found.append(int(hwnd))
             return True
 
         if not self._user32.EnumWindows(self._enum_proc(visit), 0):
