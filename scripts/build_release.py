@@ -67,6 +67,9 @@ SETTINGS: dict[str, dict[str, dict[str, str]]] = {
             "max_battles_per_day": "20",
             "ability_spread_s": "15",
             "hero_hold_s": "40",
+            # A fresh copter for the second stage: 3.46 instead of 2.86 stars a battle.
+            "swap_hero": "true",
+            "swap_below": "1",
         },
     },
     "army.toml": {"": {"enabled": "true", "dry_run": "false"}},
