@@ -65,8 +65,11 @@ _RESULTS = {
     TargetCode.STOPPED: ("cancelled: you stopped it.", ""),
     TargetCode.FAILED: ("cancelled: an error.", "More is in the log."),
     TargetCode.ATTACKED: ("was attacked.", "The battle is over."),
-    TargetCode.ATTACK_UNSURE: ("perhaps attacked, not sure.", "Look at the game before you pick."),
-    TargetCode.NO_TROOPS: ("attack used, no troop placed.", "Please look at the game."),
+    TargetCode.ATTACK_UNSURE: (
+        "was perhaps attacked, not sure.",
+        "Look at the game before you pick.",
+    ),
+    TargetCode.NO_TROOPS: ("was attacked, no troop placed.", "Please look at the game."),
     TargetCode.NOT_ATTACKED: ("not attacked, though found.", "Not all was certain: see the log."),
     TargetCode.ARMY_NOT_FULL: ("not attacked: army not full.", "Troops, spells, heroes?"),
 }
