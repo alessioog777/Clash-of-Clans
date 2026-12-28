@@ -48,12 +48,21 @@ def test_an_override_is_merged_and_left_alone_by_load_config(tmp_path):
         ("upgrade_order", ["wall"]),
         ("upgrade_order", ["cannon", "cannon"]),
         ("lab_order", ["archer"]),
+        ("troops", ["night_witch"]),
+        ("troops", ["archer"] * 6),
+        ("troops_usual", ["night_witch"] * 7),
+        ("troops_every", 0),
         ("gems", True),
     ],
 )
 def test_a_wrong_value_names_its_key(key, value):
     with pytest.raises(ConfigError, match=f"night.{key}"):
         parse_night({**TABLE, key: value})
+
+
+def test_a_troop_may_be_named_for_several_cards():
+    army = ["night_witch", "cannon_cart"] * 3
+    assert parse_night({**TABLE, "troops": army}).troops == tuple(army)
 
 
 def test_a_missing_key_is_refused():

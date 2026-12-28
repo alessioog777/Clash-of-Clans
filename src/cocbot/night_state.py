@@ -35,6 +35,8 @@ class _Data:
     battles: int = 0
     # [time, what] of the last purchases, the newest last.
     purchases: list[list] = field(default_factory=list)
+    # Battles since ``night.troops_every`` is in use.
+    troop_battles: int = 0
 
 
 def _day(at: float) -> str:
@@ -63,6 +65,7 @@ class NightLog:
                 day=str(raw["day"]),
                 battles=int(raw["battles"]),
                 purchases=[[float(at), str(what)] for at, what in raw["purchases"]],
+                troop_battles=int(raw.get("troop_battles", 0)),
             )
         except (OSError, ValueError, TypeError, KeyError) as exc:
             log.warning(
@@ -110,6 +113,12 @@ class NightLog:
         """The last one written down did not come about: the game found no opponent."""
         self.battles_here = max(self.battles_here - 1, 0)
         self._changed(day=_day(self._wall()), battles=max(self.battles_today() - 1, 0))
+
+    def troops_turn(self, every: int) -> bool:
+        """Count one more battle; whether it is an ``every``-th one."""
+        count = self._data.troop_battles + 1
+        self._changed(troop_battles=count)
+        return count % every == 0
 
     def bought(self, what: str) -> None:
         purchases = [*self._data.purchases, [self._wall(), what]]

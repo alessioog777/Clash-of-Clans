@@ -26,6 +26,8 @@ from cocbot.night_layout import (
     HERO_TAKE,
     SEARCH_CANCEL,
     SPEED,
+    TROOP_SWAPS,
+    TROOP_TAKE,
     X_ARMY,
     X_BOOST,
     X_CART,
@@ -142,6 +144,15 @@ KINDS: Mapping[str, NightKind] = {
     # The green button on the hero's card, and a hero in the window it opens.
     "swap_hero": NightKind(HERO_SWAP, 12, after=0.3),
     "take_hero": NightKind(HERO_TAKE, 12, after=0.3),
+    # The same for a troop of the first stage.
+    "swap_troop": NightKind(
+        Region(251, 709, 476, 20),
+        60,
+        spots=tuple(button.center() for button in TROOP_SWAPS),
+        half=8,
+        after=0.3,
+    ),
+    "take_troop": NightKind(TROOP_TAKE, 60, after=0.3),
     "ground": NightKind(Region(150, 95, 860, 517), 300, BATTLE_FORBIDDEN, after=0.35),
     "speed": NightKind(SPEED, 24, after=0.3),
     "return_home": NightKind(Region(520, 612, 160, 43), 8),

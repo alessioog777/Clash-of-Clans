@@ -26,12 +26,14 @@ from cocbot.night_cards import (
     in_hand,
     read_cards,
 )
+from cocbot.night_config import TROOP_SLOTS
 from cocbot.night_first import FEW, elsewhere, first_places, next_out, on_button
 from cocbot.night_ground import MIDDLE, find_outline
 from cocbot.night_hand import NightHand
 from cocbot.night_layout import CHANGE_CLOSE
 from cocbot.night_record import BattleRecord
 from cocbot.night_second import next_place, second_places
+from cocbot.night_troops import read_troops, same_army
 from cocbot.night_vision import battle_phase, change_window
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
@@ -73,6 +75,8 @@ class Stage:
     # Where a troop went down, and where the game refused one.
     good: list[Point] = field(default_factory=list)
     refused: list[Point] = field(default_factory=list)
+    # Per slot: when its troop went down.
+    down: dict[int, float] = field(default_factory=dict)
     speed_taps: int = 0
     speed_at: float = 0.0
     speed_done: bool = False
@@ -86,6 +90,10 @@ class NightPlacing:
         self._stage = Stage(1)
         self.record = BattleRecord(hand.config.hero_hold_s, by_life=hand.config.ability_by_life)
         self._closed = 0
+        # When the header of the battle was read last.
+        self._known_at = 0.0
+        # Per slot the name of its troop, where it could be read.
+        self.kinds: dict[int, str] = {}
 
     # -- placing -----------------------------------------------------------------------
     def _settled(self) -> Frame:
@@ -120,7 +128,9 @@ class NightPlacing:
         waiting = in_hand(read_cards(frame))
         first = front_slots(frame)
         stage.front |= first
+        self.kinds.update(read_troops(frame, waiting))
         if stage.number == 1 and stage.rounds == 1:
+            self.record.army = tuple(self.kinds.get(s + 1) for s in range(TROOP_SLOTS))
             self._check_cards(frame, waiting)
         order = sorted(waiting, key=lambda slot: (slot not in first, slot == HERO, slot))
         place = self._second(frame, order) if stage.number == 2 else self._first(frame, order)
@@ -133,7 +143,8 @@ class NightPlacing:
             before = slot
             point = place(index, slot)
             if point is not None:
-                self.record.placed(slot, point, hand.clock())
+                stage.down[slot] = hand.clock()
+                self.record.placed(slot, point, stage.down[slot])
                 # The front ones follow at once to where the game takes a troop.
                 queue[:0], left = left, []
                 continue
@@ -261,6 +272,8 @@ class NightPlacing:
             frame = self._frame()
             cards, phase = read_cards(frame), battle_phase(frame)
             state = cards[slot]
+            if phase is not None:
+                self._known_at = self.hand.clock()
             if phase is Screen.NIGHT_BATTLE:
                 self.record.look(cards, self.hand.clock())  # the hero may be out already
             if state is not CardState.UNKNOWN and phase is not None:
@@ -321,7 +334,11 @@ class NightPlacing:
     def _check_cards(self, frame: Frame, waiting: list[int]) -> None:
         """Other troops than the wanted ones: the army is checked before the next battle."""
         squads = {slot for slot in waiting if slot != HERO}
+        config = self.hand.config
+        if any(same_army(self.kinds, a, squads) for a in (config.troops, config.troops_usual)):
+            return
         giants = len(front_slots(frame) & squads)
-        if any(counted(frame, s) for s in squads) or giants != wanted(len(squads))[GIANT]:
+        other = any(counted(frame, s) for s in squads) or giants != wanted(len(squads))[GIANT]
+        if other or self.record.army_failed:
             self.hand.army_unsure = True
             log.warning(format_event("night_other_troops", squads=len(squads), giants=giants))

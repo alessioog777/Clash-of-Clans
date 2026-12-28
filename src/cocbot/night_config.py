@@ -57,6 +57,24 @@ LAB_NAMES = (
     "drop_ship",
     "beta_minion",
 )
+# The troops of the window "Change Troops", in its order.
+TROOP_NAMES = (
+    "raged_barbarian",
+    "sneaky_archer",
+    "boxer_giant",
+    "beta_minion",
+    "bomber",
+    "baby_dragon",
+    "cannon_cart",
+    "night_witch",
+    "drop_ship",
+    "power_pekka",
+    "hog_glider",
+    "electrofire_wizard",
+)
+# The squads of the first stage: ``night.troops`` names all of them or none.
+TROOP_SLOTS = 6
+MAX_TROOPS_EVERY = 20
 
 
 @dataclass(frozen=True)
@@ -81,6 +99,9 @@ class NightConfig:
     hero_hold_s: float = 0.0
     swap_hero: bool = False
     ability_by_life: bool = False
+    troops: tuple[str, ...] = ()
+    troops_usual: tuple[str, ...] = ()
+    troops_every: int = 1
     gold_capacity: int = 0
     elixir_capacity: int = 0
     full_fraction: float = 0.98
@@ -103,6 +124,17 @@ def _names(section: _Section, key: str, known: tuple[str, ...]) -> tuple[str, ..
             raise ConfigError(f"night.{key}: unknown name {name!r} (known: {', '.join(known)})")
     if len(set(names)) != len(names):
         raise ConfigError(f"night.{key}: a name is listed twice")
+    return names
+
+
+def _troops(section: _Section, key: str) -> tuple[str, ...]:
+    names = section.string_list(key)
+    for name in names:
+        if name not in TROOP_NAMES:
+            known = ", ".join(TROOP_NAMES)
+            raise ConfigError(f"night.{key}: unknown name {name!r} (known: {known})")
+    if len(names) not in (0, TROOP_SLOTS):
+        raise ConfigError(f"night.{key}: needs {TROOP_SLOTS} names, or none")
     return names
 
 
@@ -130,6 +162,9 @@ def parse_night(raw: Mapping[str, object]) -> NightConfig:
         hero_hold_s=section.number("hero_hold_s", 0, MAX_HERO_HOLD_S),
         swap_hero=section.boolean("swap_hero"),
         ability_by_life=section.boolean("ability_by_life"),
+        troops=_troops(section, "troops"),
+        troops_usual=_troops(section, "troops_usual"),
+        troops_every=section.integer("troops_every", 1, MAX_TROOPS_EVERY),
         gold_capacity=section.integer("gold_capacity", 0, MAX_AMOUNT),
         elixir_capacity=section.integer("elixir_capacity", 0, MAX_AMOUNT),
         full_fraction=section.number("full_fraction", 0.5, 1),

@@ -246,6 +246,7 @@ def test_a_battle_leaves_one_line(tmp_path):
     assert set(line) == {
         "time", "hero_hold_s", "drop_places", "dead_s", "hero_loads", "hero_ready_to_dead",
         "speed_s", "stage1_clear_s", "stage1_lives", "ability_by_life", "abilities", "stars",
+        "army", "army_plan", "army_failed",
     }  # fmt: skip
     places = {1: set(), 2: set()}
     for index, (_, point) in enumerate(game.kinds("ground")):

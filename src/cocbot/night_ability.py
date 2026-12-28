@@ -24,6 +24,9 @@ FAST_BELOW = 0.9
 # half of the witches. The other half keeps the swarm for the second base while it is well.
 FIRST_AFTER_S = 15.0
 SECOND_AFTER_S = 6.0
+# Troops with a rule of their own: once in each stage, so long after they went down. The cannon
+# cart changes between cart and mortar, and a second tap would change it back.
+ONCE_AFTER_S = {"cannon_cart": 2.0}
 
 
 def card_life(frame: Frame, slot: int) -> float | None:
