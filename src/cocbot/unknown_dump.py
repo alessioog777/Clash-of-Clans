@@ -28,6 +28,8 @@ log = logging.getLogger(__name__)
 # was recognised.
 DUMPED_SCREENS = frozenset({Screen.UNKNOWN, Screen.SYSTEM_DIALOG})
 SUBDIR = "unknown"
+# Where the troop bars go that could not be read (``zoom_dump``).
+BAR_SUBDIR = "battle"
 MAX_PER_RUN = 20
 QUIET_S = 60.0
 SETTLE_S = 2.0

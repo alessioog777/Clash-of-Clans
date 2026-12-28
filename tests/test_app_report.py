@@ -58,6 +58,9 @@ def test_one_zip_with_what_helps(pc):
     (pc.logging.dir / "cocbot.log.1").write_text("older\n", encoding="utf-8")
     (pc.logging.dir / "panel.log").write_text("panel\n", encoding="utf-8")
     (pc.capture.dir / "unknown" / "a.png").write_bytes(b"picture")
+    (pc.capture.dir / "battle").mkdir()
+    (pc.capture.dir / "battle" / "1_bar_unread.png").write_bytes(b"bar")
+    (pc.capture.dir / "battle" / "village.png").write_bytes(b"other")
     asked = report(pc)
     asked()
     files = opened(pc.root / "Desktop")
@@ -65,6 +68,7 @@ def test_one_zip_with_what_helps(pc):
     assert files["logs/cocbot.log.1"].strip() == b"older"
     assert files["logs/panel.log"].strip() == b"panel"
     assert files["pictures/a.png"] == b"picture"
+    assert files["pictures/1_bar_unread.png"] == b"bar" and "pictures/village.png" not in files
     about, settings = files["about.txt"].decode(), files["settings.txt"].decode()
     assert "Cocbot 1.2.3" in about and LOOK[0] in about and LOOK[1] in about
     assert "castle.enabled = True  (usual: False)" in settings and "retry_s" not in settings

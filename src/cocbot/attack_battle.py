@@ -57,7 +57,15 @@ from cocbot.geometry import Frame
 from cocbot.plan_trial import PlanTurns
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
-from cocbot.troop_bar import CardState, Slot, SlotKind, TroopBar, confirm_bar, name_doubles
+from cocbot.troop_bar import (
+    CardState,
+    Slot,
+    SlotKind,
+    TroopBar,
+    confirm_bar,
+    format_troop_bar,
+    name_doubles,
+)
 
 log = logging.getLogger("cocbot.attack")
 
@@ -291,6 +299,9 @@ class Battle(StepsOut, RestOut, ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroo
                 if named or waited:
                     return name_doubles(confirmed)
             if self._clock() - start >= BAR_TIMEOUT_S:
+                for line in format_troop_bar(sight.bar):
+                    log.warning(format_event("attack_bar_unread", card=line))
+                self._dump_bar("unread")
                 raise PlanStopped("the troop bar could not be read")
             self._sleep(self._timing.poll_interval_s)
 

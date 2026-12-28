@@ -1,7 +1,8 @@
 """The button "Report a problem": one zip on the user's Desktop, for whoever helps him.
 
-It holds the end of the logs, the last pictures of ``captures/unknown``, what this PC and the
-game window look like, and the settings that are not the usual ones. Nothing is sent anywhere.
+It holds the end of the logs, the last pictures of ``captures/unknown`` and of troop bars that
+could not be read, what this PC and the game window look like, and the settings that are not the
+usual ones. Nothing is sent anywhere.
 Only the files named here go in: never the folder of the window, whose address is a secret. The
 name of the Windows user is taken out of every path. Files are opened only for the moment of
 reading, so the bot can go on and turn its log over.
@@ -31,7 +32,7 @@ from cocbot.events import error_text, format_event
 from cocbot.log_setup import LOG_FILE_NAME, PANEL_LOG_NAME
 from cocbot.panel_log import MAX_BACKUPS
 from cocbot.panel_run import OUTPUT_FILE
-from cocbot.unknown_dump import SUBDIR
+from cocbot.unknown_dump import BAR_SUBDIR, SUBDIR
 from cocbot.win32 import Win32Api
 from cocbot.win32_place import Win32Screens
 from cocbot.window import CLASS_PREFIX
@@ -109,10 +110,10 @@ def _logs(config: Config) -> dict[str, str]:
     return texts | {f"logs/{p.name}": t for p in small if (t := _tail(p, SMALL_BYTES))}
 
 
-def _pictures(folder: Path) -> dict[str, bytes]:
+def _pictures(folder: Path, names: str = "*.png") -> dict[str, bytes]:
     """The newest ones, as many as fit."""
     found = []
-    for path in folder.glob("*.png"):
+    for path in folder.glob(names):
         try:
             found.append((path.stat().st_mtime, path))
         except OSError:
@@ -243,7 +244,9 @@ class Report:
         with zipfile.ZipFile(made, "w", zipfile.ZIP_DEFLATED) as archive:
             for name, text in texts.items():
                 archive.writestr(name, without_user(text))
-            for name, data in _pictures(config.capture.dir / SUBDIR).items():
+            shown = _pictures(config.capture.dir / SUBDIR)
+            shown |= _pictures(config.capture.dir / BAR_SUBDIR, "*bar_*.png")
+            for name, data in shown.items():
                 archive.writestr(name, data)
         return made.getvalue()
 
