@@ -19,7 +19,7 @@ from cocbot.night_attack import MAX_EMPTY, NightAttacker
 from cocbot.night_battle import NightBattle
 from cocbot.night_config import NightConfig
 from cocbot.night_flow import NightFlow, Part
-from cocbot.night_pace import HOME_S, NightFarm, NightOnce
+from cocbot.night_pace import FULL_S, HOME_S, NightFarm, NightOnce
 from cocbot.night_result import BattleSummary, NightEnd, NightResult, NightStatus
 from cocbot.night_run import NightReturn
 from cocbot.night_search import CANCEL_S, FIND_S, MAX_CANCELS, find_base
@@ -278,7 +278,7 @@ def test_with_full_storages_the_next_trip_leaves_the_time_to_the_home_village():
     cfg = NightConfig(enabled=True, dry_run=False)
     won = NightResult(NightStatus.DONE, battles=3, stars=9, amounts={"start": FULL, "end": FULL})
     farm = SimpleNamespace(started=[])
-    assert NightFarm(cfg, lambda: farm).after(won) == cfg.interval_s
+    assert NightFarm(cfg, lambda: farm).after(won) == FULL_S < cfg.interval_s
     # Without a farm at home there is nothing better to do.
     assert NightFarm(cfg).after(won) == HOME_S
 

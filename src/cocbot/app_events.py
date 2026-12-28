@@ -58,7 +58,7 @@ _ACTIVITIES = {
     "night_arrived": _NIGHT,
     "night_collected": "Builder Base: collecting",
     "night_list": "Builder Base: looking for upgrades",
-    "night_storages_full": "Builder Base storages are full: attacking at home",
+    "night_storages_full": "Builder Base storages are full: staying at home",
     "night_battle": _NIGHT,
     "night_return": "Coming back from the Builder Base",
     "night_return_off": "Waiting: please go to your home village in the game",

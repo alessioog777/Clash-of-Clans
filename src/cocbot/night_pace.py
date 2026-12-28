@@ -33,6 +33,8 @@ HOME_S = 60.0
 # When the attacks at home come without a break, a trip follows after so many of them. They
 # take about as long (2 to 4 minutes each) as the usual trip with three battles.
 ATTACKS_PER_TRIP = 3
+# With full storages there: a builder or the laboratory that gets free waits no longer.
+FULL_S = 3600.0
 # After so many battles in a row with less than a star each the next trip waits ``interval_s``.
 MAX_LOST = 2
 # ``NightOnce``: trips until one brings a battle, and the pause between two.
@@ -73,7 +75,7 @@ class NightFarm:
     leave no such break (``min_interval_s`` of a few seconds), the two take turns:
     ``ATTACKS_PER_TRIP`` attacks at home, then one whole trip. A home whose storages cannot be
     read attacks nothing either and lets the boat go (``Farm.free_s``). So neither waits for ever.
-    Once the storages over there are full the boat comes only every ``interval_s``.
+    Once the storages over there are full the boat comes only every ``FULL_S``.
     """
 
     def __init__(
@@ -119,9 +121,10 @@ class NightFarm:
             return HOME_S
         if result.storages_full and self._home() is not None:
             # More loot has no room there: the time is worth more at home.
-            log.info(format_event("night_storages_full", wait_s=self._cfg.interval_s))
+            wait_s = min(FULL_S, float(self._cfg.interval_s))
+            log.info(format_event("night_storages_full", wait_s=wait_s))
             self._lost = 0
-            return float(self._cfg.interval_s)
+            return wait_s
         self._lost = 0 if result.stars >= result.battles else self._lost + result.battles
         if result.battles and self._lost < MAX_LOST:
             return HOME_S

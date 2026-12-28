@@ -69,7 +69,7 @@ _ACTIVITIES = {
     "night_return_off": "wartet: bitte im Spiel selbst ins Heimatdorf fahren",
     "night_home": _NEXT,
     "night_trip": _NEXT,
-    "night_storages_full": "Nachtwelt: Lager voll, greift zu Hause weiter an",
+    "night_storages_full": "Nachtwelt: Lager voll, bleibt vorerst zu Hause",
     "session_locked": LOCKED,
     "session_unlocked": _NEXT,
     "window_minimized": MINIMIZED,
