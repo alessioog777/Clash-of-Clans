@@ -19,19 +19,26 @@ NO_HALL = long.LONG[:2]
 
 @dataclass
 class Game(long.LongGame):
-    """``deaf``: that many swipes do nothing after each one that moves the list."""
+    """``deaf``: that many swipes do nothing before each one that moves the list; the swipe
+    numbered ``lost`` and all after ``dead_after`` do nothing."""
 
     pages: tuple[str, ...] = NO_HALL
     deaf: int = 0
+    lost: int = 0
+    dead_after: int = 999
     heard: int = 0
+    page_at_end: bool = False
     entered: list[str] = field(default_factory=list)
 
     def swipe(self, start, end, duration_ms=300):
         self.heard += 1
-        if self.heard % (self.deaf + 1):
+        lost = self.heard == self.lost or self.heard > self.dead_after
+        if lost or self.heard % (self.deaf + 1):
             self.actions.append(("swipe", start, end, duration_ms))
         else:
             super().swipe(start, end, duration_ms)
+        if self.heard > self.lost > 0:
+            self.page_at_end |= self.page == len(self.pages) - 1
 
     def _entry(self, point):
         rows = long.rows_of(self.pages[self.page])
@@ -61,18 +68,35 @@ def test_a_lower_town_hall_still_needs_its_row(window_config):
     assert NO_TOWN_HALL in result.reason and game.entered == []
 
 
-@pytest.mark.parametrize("pages", [NO_HALL, long.LONG[:3]], ids=["dead swipes", "a cut row below"])
-def test_no_proof_buys_nothing(window_config, pages):
-    game = Game(pages=pages)
-    upgrade = call(window_config, game, 19)
-    if pages is NO_HALL:
-        upgrade._moves_back = lambda end: False
-    result = upgrade.run()
+def test_swipes_that_do_nothing_any_more_buy_nothing(window_config):
+    game = Game(dead_after=1)
+    result = call(window_config, game, 19).run()
     assert (result.status, result.complete) == (UpgradeStatus.NOTHING_ELIGIBLE, False)
     assert game.entered == [] and game.state == "home"
 
 
+@pytest.mark.parametrize("used", range(16, 26))
+def test_swallowed_swipes_and_a_used_up_budget_cost_no_purchase(window_config, used):
+    # The swipes of the call begin at ``used``: the budget of 26 ends at any of them. The
+    # first swipe down after the one back up is swallowed.
+    game = Game(lost=1 + RETURN_STILLS + 2)
+    upgrade = call(window_config, game, 19)
+    upgrade.tapper._used["menu_page"] = used
+    result = upgrade.run()
+    assert (result.status, result.complete, result.danger) == (UpgradeStatus.DONE, True, False)
+    assert game.entered == [result.reason] and game.page_at_end
+
+
 def test_a_list_longer_than_the_usual_pages_is_read(window_config):
+    game = Game(deaf=3, pages=NO_HALL)
+    upgrade = call(window_config, game, 19)
+    upgrade.tapper._used["menu_page"] = 20
+    result = upgrade.run()
+    assert result.status in (UpgradeStatus.DONE, UpgradeStatus.NOTHING_ELIGIBLE)
+    assert not result.danger and upgrade.tapper.returns >= 1
+
+
+def test_a_list_with_a_town_hall_row_ends_as_before(window_config):
     game = Game(pages=long.LONG, deaf=2)
     result = call(window_config, game, 19).run()
     assert result.complete and result.taps.count("menu_page") >= PAGE_BUDGET

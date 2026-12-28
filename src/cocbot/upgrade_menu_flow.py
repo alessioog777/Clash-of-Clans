@@ -51,6 +51,7 @@ from cocbot.upgrade_menu_listing import (
     GAP,
     NO_TOWN_HALL,
     MenuListing,
+    moved_between,
     same_page,
     same_row,
     seen_to_end,
@@ -84,6 +85,8 @@ PAGE_BUDGET = 14
 # At the last town hall the list is longer (live 28.12.: 55 rows on 13 pages, then the
 # still pages that prove its end), each way with ``MenuTapper.more_pages``.
 LAST_PAGES = 30
+# Swipes down to stand at that end again after the one back up (the game swallows some).
+END_TRIES = 4
 # Reads more of a page that does not join the ones before it (GAP), before the list is given
 # up: a light passing over one row leaves it unread for a moment, and the call would wait 15
 # minutes for the next one (live 22.12., run 94: the seven calls before read the same list).
@@ -410,8 +413,12 @@ class MenuUpgrade(DialogStep, WallsOnly, FreePlacement, MenuFinish):
             return listing
         if not self._moves_back(seen[-1]):
             return listing
-        self._swipe(forward=True)
-        return replace(listing, complete=True)
+        for _ in range(END_TRIES):
+            if not self._swipe_left(True) or not self._swipe(forward=True).sent:
+                break
+            if not moved_between(seen[-1], self._page()):
+                return replace(listing, complete=True)
+        return listing
 
     def _swipe_left(self, last_hall: bool) -> bool:
         return self.tapper.remaining("menu_page") > 0 or (last_hall and self.tapper.more_pages())
