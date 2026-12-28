@@ -121,7 +121,7 @@ def sent(device):
 
 def test_every_kind_has_a_rule_and_a_budget():
     assert set(KINDS) == set(MENU_BUDGETS) == set(ALLOWED)
-    assert MENU_MAX_INPUTS == 35
+    assert MENU_MAX_INPUTS == 37
 
 
 @pytest.mark.parametrize("kind", sorted(ALLOWED))

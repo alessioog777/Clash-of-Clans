@@ -321,6 +321,8 @@ class MenuUpgrade(DialogStep, WallsOnly, FreePlacement, MenuFinish):
                 if self.home.answered(self.tapper):
                     return self._page()
                 screen = self.tapper.screen(frame)
+                if screen is Screen.UPGRADE_DIALOG and self.home.swipe_opened(self.tapper):
+                    return self._page()
                 if screen is Screen.BUILDER_MENU:
                     raise _End(UpgradeStatus.ABORTED, "the menu is not lit")
                 if screen is Screen.VILLAGE:
