@@ -8,6 +8,7 @@ ever cuts off the other: both decide only on the plain home village, between two
 a trip ends there again.
 """
 
+import logging
 from collections.abc import Callable
 from typing import Protocol
 
@@ -16,7 +17,9 @@ from cocbot.night_flow import Part, configured_parts
 from cocbot.night_result import STOPS, NightResult, NightStatus
 from cocbot.night_state import NightLog
 from cocbot.state import Resources
-from cocbot.supervisor import TickContext
+from cocbot.supervisor import TickContext, format_event
+
+log = logging.getLogger("cocbot.night")
 
 # After one of these there is no use in trying again at once.
 FINE = frozenset({NightStatus.DONE, NightStatus.NOTHING, NightStatus.DRY})
@@ -70,6 +73,7 @@ class NightFarm:
     leave no such break (``min_interval_s`` of a few seconds), the two take turns:
     ``ATTACKS_PER_TRIP`` attacks at home, then one whole trip. A home whose storages cannot be
     read attacks nothing either and lets the boat go (``Farm.free_s``). So neither waits for ever.
+    Once the storages over there are full the boat comes only every ``interval_s``.
     """
 
     def __init__(
@@ -113,6 +117,11 @@ class NightFarm:
             # The user kept the battles back, not the game: this trip does not count.
             self._attacks = self._attacks_before
             return HOME_S
+        if result.storages_full and self._home() is not None:
+            # More loot has no room there: the time is worth more at home.
+            log.info(format_event("night_storages_full", wait_s=self._cfg.interval_s))
+            self._lost = 0
+            return float(self._cfg.interval_s)
         self._lost = 0 if result.stars >= result.battles else self._lost + result.battles
         if result.battles and self._lost < MAX_LOST:
             return HOME_S

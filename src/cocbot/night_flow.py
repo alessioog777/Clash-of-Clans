@@ -181,8 +181,8 @@ class NightFlow:
             self.upgrader.research()
 
     def _log_amounts(self, when: str) -> None:
-        """Gold and elixir there, for the log only: each as two looks in a row show it, else
-        "unknown". Nothing depends on it, so an error of the device is left to the next step."""
+        """Gold and elixir there, for the log and ``NightResult.storages_full``: each as two
+        looks in a row show it, else "unknown". An error of the device is left to the next step."""
         hand, last = self.hand, {}
         known: dict[str, int] = {}
         try:
@@ -203,6 +203,7 @@ class NightFlow:
                 last = seen
         except BotError:
             pass
+        hand.result.amounts[when] = known
         amounts = {kind: known.get(kind, "unknown") for kind in ("gold", "elixir")}
         log.info(format_event("night_resources", when=when, **amounts))
 

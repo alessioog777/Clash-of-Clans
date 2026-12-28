@@ -53,10 +53,19 @@ class NightResult:
     battles: int = 0
     stars: int = 0
     taps: tuple[str, ...] = ()
+    # Gold and elixir there on arrival ("start") and before the way home ("end"), as read.
+    amounts: dict[str, dict[str, int]] = field(default_factory=dict)
 
     @property
     def useful(self) -> bool:
         return bool(self.collected or self.upgrades or self.battles)
+
+    @property
+    def storages_full(self) -> bool:
+        """Battles were won and still neither gold nor elixir is another than before: there is
+        no room for loot, and nothing it could be spent on was found."""
+        start, end = self.amounts.get("start", {}), self.amounts.get("end", {})
+        return self.stars > 0 and len(start) == 2 and start == end
 
 
 class NightEnd(Exception):
