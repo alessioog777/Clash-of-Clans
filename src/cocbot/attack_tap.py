@@ -31,6 +31,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from cocbot.attack_drag import Drags
+from cocbot.attack_event import without_locked_event
 from cocbot.attack_layout import (
     BUDGETS,
     ZOOM_NOTCHES,
@@ -103,7 +104,10 @@ class Outcome:
 
 def untouched(bar: TroopBar | None, reference: TroopBar | None) -> bool:
     """Whether ``bar`` shows every card of ``reference`` as it was: nothing is deployed."""
-    if bar is None or reference is None or len(bar.slots) != len(reference.slots):
+    if bar is None or reference is None:
+        return False
+    bar, reference = without_locked_event(bar), without_locked_event(reference)
+    if len(bar.slots) != len(reference.slots):
         return False
     return all(
         now.state in (CardState.READY, CardState.SELECTED)

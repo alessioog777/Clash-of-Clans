@@ -5,9 +5,10 @@ No plan names them, and they are no reason to attack: an army that is not ready 
 from dataclasses import replace
 from itertools import cycle, islice
 
+from cocbot.attack_cards import used
 from cocbot.attack_plan import Action, Step
 from cocbot.troop_bar import SlotKind, TroopBar
-from cocbot.troop_bar_layout import EVENT_UNITS, CardState
+from cocbot.troop_bar_layout import EVENT_UNITS
 
 # Points of an edge that every plan has, as for the rest of an army (``attack_rest``).
 POINTS = (1, 6, 7)
@@ -24,11 +25,7 @@ def without_locked_event(bar: TroopBar) -> TroopBar:
     troops of an event are not allowed (a clan war); they must not keep the army waiting."""
     return replace(
         bar,
-        slots=tuple(
-            slot
-            for slot in bar.slots
-            if slot.unit not in EVENT_UNITS or slot.state is CardState.READY
-        ),
+        slots=tuple(slot for slot in bar.slots if slot.unit not in EVENT_UNITS or not used(slot)),
     )
 
 

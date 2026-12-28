@@ -20,6 +20,7 @@ from typing import Any
 
 from cocbot.attack_cards import used
 from cocbot.attack_drag import map_shift
+from cocbot.attack_event import without_locked_event
 from cocbot.attack_plan import Action, Step, Timing
 from cocbot.attack_tap import AttackTapper, Sight
 from cocbot.attack_zoom import PlanStopped
@@ -224,7 +225,7 @@ class RestOut:
     def _settle_report(self) -> None:
         """A unit that went out while the bar could not be read is counted now."""
         reference, bar = self._tapper.reference, self._seen
-        for before in () if reference is None or bar is None else reference.slots:
+        for before in () if bar is None else _held(reference):
             now = None if before.unit is None or bar is None else bar.slot(before.unit)
             if before.unit is None or now is None:
                 continue
@@ -249,8 +250,7 @@ class RestOut:
     def _not_out(self, bar: TroopBar) -> list[Slot]:
         """The cards with something to put down, and those of the start that ``bar`` does not
         show although not all of them were seen to go out."""
-        reference = self._tapper.reference
-        before = () if reference is None else reference.slots
+        before = _held(self._tapper.reference)
         out = {
             slot.unit
             for slot in before
@@ -295,6 +295,11 @@ class RestOut:
         ]
         points = islice(cycle(own or ANY_POINTS), slot.count or 1)
         return Step(unit, Action.DEPLOY, tuple(points))
+
+
+def _held(reference: TroopBar | None) -> tuple[Slot, ...]:
+    """The cards of the start that could be played."""
+    return () if reference is None else without_locked_event(reference).slots
 
 
 def _waits(slot: Slot, unclear: bool = False) -> bool:

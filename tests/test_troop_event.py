@@ -10,6 +10,7 @@ import pytest
 from cocbot import scaled
 from cocbot.attack_event import own_troops, with_event_steps, without_locked_event
 from cocbot.attack_plan import Action, Step
+from cocbot.attack_tap import untouched
 from cocbot.geometry import Point, Region
 from cocbot.troop_bar import CardState, Slot, SlotKind, TroopBar, confirm_bar, read_troop_bar
 
@@ -133,6 +134,18 @@ def test_locked_event_troops_get_no_step():
     assert without_locked_event(bar) == bar
     assert without_locked_event(grey).slots == (pekka,)
     assert with_event_steps((army,), grey) == (army,)
+
+
+def test_a_locked_event_card_says_nothing_about_the_army():
+    bar = bar_of((SlotKind.TROOP, "pekka", 3), EVENT)
+    pekka, event = bar.slots
+    grey = replace(bar, slots=(pekka, replace(event, state=CardState.EMPTY, count=None)))
+    alone = replace(bar, slots=(pekka,))
+    fewer = replace(grey, slots=(replace(pekka, count=2), grey.slots[1]))
+    assert untouched(grey, grey) and untouched(alone, grey) and untouched(grey, alone)
+    assert not untouched(fewer, grey)
+    # Event troops that could be played and are gone now were put down.
+    assert not untouched(grey, bar) and not untouched(alone, bar)
 
 
 def test_event_troops_go_out_after_everything_else():
