@@ -69,6 +69,7 @@ __all__ = [
 ]
 
 _SCORE_ROUND_DIGITS = 9
+_CORRIDOR_EPS = 1e-9
 
 
 def _side_coords(tx: float, ty: float, side: Side) -> tuple[float, float]:
@@ -100,7 +101,10 @@ def _in_corridor(
 ) -> bool:
     d_def, l_def = _side_coords(defense.tx, defense.ty, side)
     d_tgt, l_tgt = _side_coords(target.tx, target.ty, side)
-    return d_def <= d_tgt + past_target and abs(l_def - l_tgt) <= half_width
+    return (
+        d_def <= d_tgt + past_target + _CORRIDOR_EPS
+        and abs(l_def - l_tgt) <= half_width + _CORRIDOR_EPS
+    )
 
 
 def _default_order(default_side: Side) -> tuple[Side, Side, Side, Side]:
@@ -211,11 +215,14 @@ def choose_attack_side(
             )
         targets = town_halls
     else:
-        storages = tuple(b for b in confident if b.kind in STORAGE_KINDS)
+        storages = tuple(
+            b for b in confident if b.kind in STORAGE_KINDS and cfg.storage_weight(b.kind) > 0.0
+        )
         if not storages:
             return _default_decision(
                 cfg,
-                f"No confident storages detected; using default side {cfg.default_side}.",
+                f"No confident storages with positive weight detected; "
+                f"using default side {cfg.default_side}.",
             )
         targets = storages
 

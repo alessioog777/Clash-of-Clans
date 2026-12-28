@@ -380,3 +380,112 @@ def test_cli_attack_side_text_json_and_errors(capsys: pytest.CaptureFixture[str]
     rc_err = cli_main(["attack-side", "nonexistent_village_file.json"])
     assert rc_err == 2
     assert "error:" in capsys.readouterr().err
+
+
+def test_corridor_boundary_tolerance_and_one_decimal_symmetry() -> None:
+    # Exact reproduction: |8.1 - 16.1| == 8.000000000000002 in IEEE 754 float,
+    # whereas mirrored |35.9 - 27.9| == 8.0. Both must count the air_defense!
+    cfg = SideConfig(army_type="air", goal="stars", min_margin=0.0)
+    orig = [
+        EnemyBuilding("town_hall", 16.1, 30.0),
+        EnemyBuilding("air_defense", 8.1, 40.0),
+    ]
+    mirrored = [_mirror_x(b) for b in orig]
+    dec_orig = choose_attack_side(orig, cfg)
+    dec_mir = choose_attack_side(mirrored, cfg)
+    assert dec_orig.scores["sw"] == dec_mir.scores["sw"]
+    assert dec_orig.scores["sw"] == pytest.approx(100.0 * (30.0 / 44.0) - cfg.air_defense_weight)
+
+    # Also verify depth boundary tolerance with 1-decimal coords (e.g. 44.0 - 16.1 vs 16.1).
+    depth_orig = [
+        EnemyBuilding("town_hall", 22.0, 16.1),
+        EnemyBuilding("air_defense", 22.0, 16.1),
+    ]
+    depth_mir = [_mirror_y(b) for b in depth_orig]
+    assert (
+        choose_attack_side(depth_orig, cfg).scores["ne"]
+        == (choose_attack_side(depth_mir, cfg).scores["sw"])
+    )
+
+    # Symmetry across many 1-decimal-place villages (including exact 8.0 corridor edges).
+    rng = random.Random(20261226)
+    mx_map = {"nw": "se", "se": "nw", "ne": "ne", "sw": "sw"}
+    my_map = {"ne": "sw", "sw": "ne", "nw": "nw", "se": "se"}
+    rot_map = {"nw": "ne", "ne": "se", "se": "sw", "sw": "nw"}
+    for _ in range(150):
+        th_x = round(rng.randint(80, 360) / 10.0, 1)
+        th_y = round(rng.randint(80, 360) / 10.0, 1)
+        village = [
+            EnemyBuilding("town_hall", th_x, th_y),
+            EnemyBuilding(
+                "air_defense", round(max(0.0, th_x - 8.0), 1), min(44.0, round(th_y + 5.0, 1))
+            ),
+            EnemyBuilding(
+                "air_defense", round(min(44.0, th_x + 8.0), 1), max(0.0, round(th_y - 5.0, 1))
+            ),
+            EnemyBuilding(
+                "gold_storage",
+                round(rng.randint(10, 430) / 10.0, 1),
+                round(rng.randint(10, 430) / 10.0, 1),
+            ),
+            EnemyBuilding(
+                "cannon",
+                round(rng.randint(10, 430) / 10.0, 1),
+                round(rng.randint(10, 430) / 10.0, 1),
+            ),
+        ]
+        for goal in ("stars", "loot"):
+            c = SideConfig(army_type="air", goal=goal, min_margin=0.0)  # type: ignore[arg-type]
+            base = choose_attack_side(village, c)
+            mx = choose_attack_side([_mirror_x(b) for b in village], c)
+            my = choose_attack_side([_mirror_y(b) for b in village], c)
+            r90 = choose_attack_side([_rot90(b) for b in village], c)
+            for s in SIDES:
+                assert base.scores[s] == mx.scores[mx_map[s]]
+                assert base.scores[s] == my.scores[my_map[s]]
+                assert base.scores[s] == r90.scores[rot_map[s]]
+
+
+def test_huge_integer_raises_value_error_and_cli_handles_cleanly(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    huge = 10**400
+    with pytest.raises(ValueError, match="tx"):
+        EnemyBuilding("town_hall", huge, 22.0)
+    with pytest.raises(ValueError, match="min_margin"):
+        SideConfig(min_margin=huge)
+
+    bad_json = tmp_path / "huge.json"
+    bad_json.write_text(f'[{{"kind": "town_hall", "tx": {huge}, "ty": 22}}]', encoding="utf-8")
+    rc = cli_main(["attack-side", str(bad_json)])
+    assert rc == 2
+    assert "error:" in capsys.readouterr().err
+
+
+def test_goal_loot_ignores_zero_weight_storages_and_falls_back_to_default() -> None:
+    # Only a gold_storage exists, but gold_storage_weight == 0 -> no valid loot target -> default!
+    # Put air_defense on sw so without the fix sw would be penalized and ne would be chosen.
+    cfg_zero_gold = SideConfig(goal="loot", gold_storage_weight=0.0, default_side="sw")
+    dec_none = choose_attack_side(
+        [
+            EnemyBuilding("gold_storage", 22.0, 22.0),
+            EnemyBuilding("air_defense", 22.0, 36.0),
+        ],
+        cfg_zero_gold,
+    )
+    assert dec_none.side == "sw"
+    assert dec_none.used_default is True
+
+    # Gold storage (weight 0) near ne with air_defense in front must NOT penalize ne or count
+    # as a target; elixir_storage (weight 1) near ne is the sole target!
+    dec_mixed = choose_attack_side(
+        [
+            EnemyBuilding("gold_storage", 6.0, 6.0),
+            EnemyBuilding("air_defense", 6.0, 2.0),  # in ne corridor of gold_storage, NOT elixir
+            EnemyBuilding("elixir_storage", 30.0, 6.0),
+        ],
+        SideConfig(army_type="air", goal="loot", gold_storage_weight=0.0, min_margin=0.0),
+    )
+    assert dec_mixed.side == "ne"
+    assert dec_mixed.used_default is False
+    assert dec_mixed.scores["ne"] == pytest.approx(100.0 * (38.0 / 44.0))

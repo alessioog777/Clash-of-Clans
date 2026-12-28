@@ -89,7 +89,10 @@ def _require_finite_number(
 ) -> float:
     if type(value) is bool or not isinstance(value, (int, float)):
         raise ValueError(f"{field_name} must be a finite number, got {value!r}")
-    num = float(value)
+    try:
+        num = float(value)
+    except OverflowError as exc:
+        raise ValueError(f"{field_name} must be a finite number, got {value!r}") from exc
     if not math.isfinite(num):
         raise ValueError(f"{field_name} must be finite, got {value!r}")
     if min_value is not None:
