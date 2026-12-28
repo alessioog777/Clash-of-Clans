@@ -367,7 +367,7 @@ def test_the_shipped_pictures_avoid_everything_that_moves(layout):
     dragons += [("lightning_spell", P), ("earthquake_spell", P), ("battle_blimp", S)]
     dragons += [("clan_banner", S), ("electro_dragon", T), ("dragon_duke", H)]
     dragons += [("royal_champion", H), ("freeze_spell", P), ("invisibility_spell", P)]
-    dragons += [("dragon_rider", T), ("totem_spell", P)]
+    dragons += [("dragon_rider", T), ("totem_spell", P), ("cardboard_pekka", T)]
     assert [(icon.unit, icon.kind) for icon in layout.icons] == [
         (unit, kind) for kind, unit, _, _ in EXPECTED
     ] + dragons

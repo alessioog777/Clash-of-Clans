@@ -210,3 +210,10 @@ icon_slack = 2
   kind = "spell"
   template = "troop_bar/totem_spell.png"
   offset = [8, 23]
+
+  # Event since 28.12.2026: 30 more troops beside the army, found by the picture alone.
+  [[troop_bar.unit]]
+  name = "cardboard_pekka"
+  kind = "troop"
+  template = "troop_bar/cardboard_pekka.png"
+  offset = [32, 30]

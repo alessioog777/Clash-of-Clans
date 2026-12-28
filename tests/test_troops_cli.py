@@ -15,6 +15,7 @@ from cocbot.config import parse_config
 from cocbot.errors import VisionError
 from cocbot.geometry import Point, Region, Size
 from cocbot.troop_bar import SlotKind, load_troop_bar_layout
+from cocbot.troop_bar_layout import EVENT_UNITS
 from cocbot.vision import TEMPLATES_DIR
 
 ARMY_LINES = [
@@ -74,10 +75,14 @@ def test_the_shipped_layout():
     assert (layout.min_icon_score, layout.max_icon_diff, layout.icon_slack) == (0.90, 14.0, 2)
     assert sorted(layout.digits) == list("0123456789")
     # The P.E.K.K.A army (8), the six new cards of the dragon army, the Battle Blimp and the
-    # banner of the clan castle.
-    assert len(layout.icons) == 23
+    # banner of the clan castle, and the card of an event.
+    assert len(layout.icons) == 24
     # A hero's picture is only the part of the card without equipment and level.
-    assert all(icon.offset == Point(8, 23) for icon in layout.icons if icon.kind == "troop")
+    assert all(
+        icon.offset == Point(8, 23)
+        for icon in layout.icons
+        if icon.kind == "troop" and icon.unit not in EVENT_UNITS
+    )
 
 
 def test_the_layout_of_another_frame_size_is_not_used(tmp_path, text, caplog):

@@ -49,6 +49,8 @@ class SlotKind(StrEnum):
 
 # The kinds whose card shows a count "xN" in its header.
 COUNTED_KINDS = frozenset({SlotKind.TROOP, SlotKind.SPELL})
+# Units of an event (``troop_event``): the light that runs over their cards changes the rim.
+EVENT_UNITS = frozenset({"cardboard_pekka"})
 
 
 class CardState(StrEnum):
