@@ -131,11 +131,12 @@ def test_a_stack_of_three_busy_rows_is_the_top():
     assert at_top(rows)
 
 
-def test_more_than_five_busy_rows_are_no_top():
-    for times, top in ((3, True), (4, False)):
+def test_a_row_for_each_of_six_builders_is_still_the_top():
+    # Live 28.12.: all six busy at town hall 19; eight with two builders of an event.
+    for times, count, top in ((3, 5, True), (4, 6, True), (6, 8, True), (7, 9, False)):
         rows = read_page(stacked(busy2(), CANNON_STRIP[1], CANNON_STRIP, times)).rows
         busy = [row for row in rows if row.in_progress]
-        assert (len(busy), at_top(rows)) == (times + 2, top)
+        assert (len(busy), at_top(rows)) == (count, top)
 
 
 def test_a_busy_row_missing_from_the_stack_is_no_top(monkeypatch):
