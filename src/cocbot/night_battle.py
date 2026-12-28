@@ -121,6 +121,8 @@ class NightBattle(NightPlacing):
             return False
         stage.scouts = 0
         if phase is Screen.NIGHT_BATTLE:
+            if not stage.began and not stage.good:
+                stage.rounds = 0  # nobody is down, and the button is gone: all tries again
             stage.began = True
         cards = read_cards(frame)
         if phase is Screen.NIGHT_BATTLE:

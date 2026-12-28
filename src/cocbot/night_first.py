@@ -26,6 +26,7 @@ from cocbot.night_ground import (
     drop_points,
     further_out,
     inset,
+    upper_inset,
 )
 from cocbot.night_tap import allowed
 
@@ -46,6 +47,9 @@ TOGETHER_PX = 170
 FEW = 3
 # The floor of the map is as wide on both sides of the middle of the picture.
 WIDTH = 2 * MIDDLE.x
+# The grid of ``elsewhere``: below the names of the players, off the edge of the floor and off
+# the red ground around every building: so many pixels, less where that leaves too few.
+ROOM_TOP, ROOM_BOTTOM, ROOM_PX, ROOM_FREE = 150, 600, 24, (45, 34, 26)
 
 
 def _rim(point: Point) -> bool:
@@ -129,6 +133,42 @@ def first_places(
         return left, [*fixed, *right]
     far = [p for p in right if p not in near]
     return (near, [*far, *left]) if right else (wanted, [])
+
+
+def elsewhere(frame: Frame) -> list[Point]:
+    """Places on the largest free part of the floor, the nearest to the base first, for a base
+    that leaves no other (battles 1401 and 1464 of 28.12.2026: one place, under the button).
+    The outline does not count here: it reaches around every torch far out."""
+    away = free(frame)
+    best: list[Point] = []
+    for px in ROOM_FREE:
+        best = _largest(away, px)
+        if len(best) >= FEW:
+            break
+    return sorted(best, key=lambda p: float(away[p.y, p.x]))
+
+
+def _largest(away: np.ndarray, px: int) -> list[Point]:
+    spots: dict[tuple[int, int], Point] = {}
+    for row, y in enumerate(range(ROOM_TOP, ROOM_BOTTOM, ROOM_PX)):
+        for column, x in enumerate(range(150, WIDTH - 149, ROOM_PX)):
+            point = Point(x, y)
+            sides = (point, _mirror(point))
+            off = min(f(p) for p in sides for f in (inset, upper_inset)) >= px
+            fits = off and away[y, x] >= px and not on_button(point)
+            if fits and allowed("ground", point):
+                spots[row, column] = point
+    best: list[Point] = []
+    while spots:
+        queue, part = [next(iter(spots))], []
+        while queue:
+            at = queue.pop()
+            if at not in spots:
+                continue
+            part.append(spots.pop(at))
+            queue += [(at[0] + dy, at[1] + dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1)]
+        best = max(best, part, key=len)
+    return best
 
 
 def next_out(point: Point) -> Point | None:

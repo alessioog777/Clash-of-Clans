@@ -26,7 +26,7 @@ from cocbot.night_cards import (
     in_hand,
     read_cards,
 )
-from cocbot.night_first import first_places, next_out, on_button
+from cocbot.night_first import FEW, elsewhere, first_places, next_out, on_button
 from cocbot.night_ground import MIDDLE, find_outline
 from cocbot.night_hand import NightHand
 from cocbot.night_layout import CHANGE_CLOSE
@@ -160,6 +160,13 @@ class NightPlacing:
             """The button "Boost Heroes" is there until a troop landed or the battle began."""
             return bool(stage.good) or stage.began or not on_button(p)
 
+        room = [p for p in (*points, *spare) if p not in stage.refused and usable(p)]
+        if len(room) < FEW and not stage.good:
+            more = [p for p in elsewhere(frame) if p not in stage.refused]
+            points, spare = (room or more[:1]) + more, []
+            log.info(format_event("night_elsewhere", places=len(more)))
+        if not points:
+            points = [*first_places(frame, outline, len(order))[0]]
         if all(p in stage.refused or not usable(p) for p in (*points, *spare)):
             stage.refused.clear()
         log.info(
