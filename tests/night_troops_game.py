@@ -46,6 +46,13 @@ def draw_troop(frame: Frame, slot: int, name: str, state: str) -> None:
     frame[BAR_FACE_Y : BAR_FACE_Y + FACE_H, x : x + 76] = face(name, state)
 
 
+def draw_life(frame: Frame, slot: int) -> None:
+    """The life bar over the face of a survivor, in the hand for the second stage."""
+    x = CARD_POINTS[slot].x - 40
+    bar = fight("second_eight.png")[664:677, CARD_POINTS[1].x - 35 : CARD_POINTS[1].x + 27]
+    frame[664:677, x + 5 : x + 67] = bar
+
+
 @dataclass
 class TroopsGame(BattleGame):
     squads: int = 6
@@ -89,6 +96,8 @@ class TroopsGame(BattleGame):
         for slot, state in self.cards.items():
             if slot in self.army and state:
                 draw_troop(frame, slot, self.army[slot], state)
+                if state == "hand" and self.stage == 2:
+                    draw_life(frame, slot)
                 since = self.mortars.get(slot)
                 if state == "field" and since is not None and self.clock() >= since:
                     x = CARD_POINTS[slot].x - 40

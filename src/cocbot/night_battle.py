@@ -22,9 +22,11 @@ from cocbot.night_ability import (
     IDLE_EVERY_S,
     MAX_IDLE_TAPS,
     ONCE_AFTER_S,
+    ONCE_BELOW,
     ability_due,
     card_life,
     idle,
+    once_due,
 )
 from cocbot.night_cards import (
     HERO,
@@ -217,6 +219,12 @@ class NightBattle(NightPlacing):
                     return
                 continue
             by_life = self.hand.config.ability_by_life and slot != HERO
+            fast = stage.number in self.record.fast
+            if by_life and (name := self.kinds.get(slot, "")) in ONCE_BELOW:
+                due = taps == 0 and once_due(name, card_life(frame, slot), fast=fast)
+                if due and not self._ability(slot, now):
+                    return
+                continue
             if now - last < ABILITY_EVERY_S:
                 continue
             wait = HERO_AFTER_S if slot == HERO else ABILITY_AFTER_S
@@ -231,7 +239,7 @@ class NightBattle(NightPlacing):
                     stage=stage.number,
                     giant=slot in stage.front,
                     late=slot in self._late_half(cards),
-                    fast=stage.number in self.record.fast,
+                    fast=fast,
                 ):
                     continue
             elif slot in late and now - first_at < wait + self.hand.config.ability_spread_s:

@@ -1,7 +1,7 @@
 import pytest
 from night_battle_game import BattleGame, battle_hand, fight
 
-from cocbot.night_ability import ability_due, card_life, idle
+from cocbot.night_ability import ability_due, card_life, idle, once_due
 from cocbot.night_battle import NightBattle
 
 
@@ -49,6 +49,14 @@ def test_no_other_card_has_the_question_mark(name):
 def test_when_an_ability_is_due(life, since, how, due):
     rules = {"stage": 1, "giant": False, "late": False, "fast": False, **how}
     assert ability_due(life, since, **rules) is due
+
+
+@pytest.mark.parametrize(
+    ("life", "fast", "due"),
+    [(0.49, False, True), (0.5, False, False), (0.85, True, True), (None, True, False)],
+)
+def test_when_the_pekka_uses_her_ability(life, fast, due):
+    assert once_due("power_pekka", life, fast=fast) is due
 
 
 def test_a_battle_with_abilities_by_life():

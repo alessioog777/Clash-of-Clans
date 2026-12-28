@@ -27,6 +27,9 @@ SECOND_AFTER_S = 6.0
 # Troops with a rule of their own: once in each stage, so long after they went down. The cannon
 # cart changes between cart and mortar, and a second tap would change it back.
 ONCE_AFTER_S = {"cannon_cart": 2.0}
+# Overcharge of the P.E.K.K.A, with ``ability_by_life``: once in each stage, only when she has
+# less life than this, never by the clock and not while her life cannot be read.
+ONCE_BELOW = {"power_pekka": 0.5}
 # A mortar does not move. Once everything in its reach is destroyed, a red question mark lies
 # on its card and it stands idle until the end (28.12.2026: four of them, nearly unhurt, no
 # star). The second tap makes it a cart again, and it drives on. The mark covers 0.23 to 0.24
@@ -55,6 +58,11 @@ def card_life(frame: Frame, slot: int) -> float | None:
         return None
     lengths = np.where(rows.all(axis=1), BAR_WIDTH, rows.argmin(axis=1))
     return float(lengths.max()) / BAR_WIDTH
+
+
+def once_due(name: str, life: float | None, *, fast: bool) -> bool:
+    """Whether a troop of ``ONCE_BELOW`` uses its only ability of the stage now."""
+    return life is not None and life < (FAST_BELOW if fast else ONCE_BELOW[name])
 
 
 def ability_due(

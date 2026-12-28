@@ -6,13 +6,14 @@ from collections import Counter
 import numpy as np
 import pytest
 from night_battle_game import battle_hand, draw_card, fight
-from night_troops_game import BOOSTS, CARTS, USUAL, TroopsGame, draw_troop
+from night_troops_game import BOOSTS, CARTS, USUAL, TroopsGame, draw_life, draw_troop
 
 from cocbot import night_troops, scaled
 from cocbot.night_battle import NightBattle
 from cocbot.night_cards import HERO, CardState, chosen, read_cards, slot_troop
 from cocbot.night_config import TROOP_NAMES
 from cocbot.night_layout import TROOP_SWAPS
+from cocbot.night_placing import WITCHES_AFTER_S
 from cocbot.night_state import BATTLES_NAME, FILE_NAME, NightLog
 from cocbot.night_swap import swap_button
 from cocbot.night_tap import KINDS, NightError, allowed, check_point
@@ -28,6 +29,9 @@ def play(game: TroopsGame, path=None, **config):
     outcome = battle.fight()
     assert (outcome.stars, outcome.stages, game.in_hand()) == (6, 2, [])
     return battle.record.line(), hand
+
+
+PEKKAS = tuple("power_pekka" if name == "boxer_giant" else name for name in USUAL)
 
 
 # -- the change -----------------------------------------------------------------------
@@ -259,6 +263,28 @@ def test_a_cannon_cart_changes_its_mode_once_per_stage(by_life):
     assert sorted(s for s in game.kinds("ability") if s in (1, 2, 4, 5)) == [s for s, _ in ONCE]
 
 
+def test_the_pekkas_go_first_and_the_witches_behind_them():
+    game = TroopsGame()
+    line, hand = play(game, troops=PEKKAS)
+    assert line["army"] == list(PEKKAS) and not hand.army_unsure
+    down = [(at, what[0]) for at, kind, what in game.log if kind == "ground"]
+    assert [slot for _, slot in down[:7]] == [3, 6, HERO, 1, 2, 4, 5]
+    assert down[3][0] - down[2][0] >= WITCHES_AFTER_S
+    # In the second stage too, as many of them as are left.
+    second = [slot for _, slot in down[7:]]
+    assert set(second[: second.index(1)]) == {HERO, 3, 6} & set(second)
+
+
+@pytest.mark.parametrize(("life", "stages"), [(0.45, [1, 2]), (0.95, []), (None, [])])
+def test_a_pekka_overcharges_once_per_stage_and_only_when_hurt(monkeypatch, life, stages):
+    monkeypatch.setattr("cocbot.night_battle.card_life", lambda frame, slot: life)
+    line, _ = play(TroopsGame(), troops=PEKKAS, ability_by_life=True)
+    used = [(a["slot"], a["stage"]) for a in line["abilities"]]
+    assert [stage for slot, stage in used if slot == 3] == stages
+    assert [stage for slot, stage in used if slot == 6] == stages
+    assert {1, 4, 5} <= {slot for slot, _ in used}
+
+
 def test_a_mortar_without_a_target_becomes_a_cart_again():
     """Four of them stood idle for a minute on 28.12.2026: no star."""
     game = TroopsGame(army=dict(enumerate(CARTS, 1)), idle_after=5.0)
@@ -286,6 +312,19 @@ def test_the_state_of_a_card_with_any_troop(name, state, expected):
         assert {slot_troop(frame, slot) for slot in (1, 2, 4, 5)} == {name}
 
 
+@pytest.mark.parametrize("name", TROOP_NAMES)
+def test_a_survivor_of_any_troop_waits_in_the_hand(name):
+    """Its life bar covers a part of the face: a P.E.K.K.A stayed in the hand for it."""
+    frame = fight("second_eight.png").copy()
+    for slot in (1, 6):
+        draw_troop(frame, slot, name, "hand")
+        draw_life(frame, slot)
+    cards = read_cards(frame)
+    assert {cards[1], cards[6]} == {CardState.READY}
+    dim = (frame * 0.5).astype(np.uint8)
+    assert CardState.READY not in read_cards(dim).values()
+
+
 def test_the_pictures_of_a_change_in_the_game():
     """28.12.2026: the P.E.K.K.A was chosen for card 1, went down and fell."""
     strip = fight("cards_pekka.png")
@@ -296,6 +335,10 @@ def test_the_pictures_of_a_change_in_the_game():
         seen.append((read_cards(frame)[1], slot_troop(frame, 1)))
         assert swap_button(frame, TROOP_SWAPS[0]) is (place == 0)
         assert place > 0 or chosen(frame, 1)
+        if place == 0:
+            survivor = frame.copy()
+            draw_life(survivor, 1)
+            assert read_cards(survivor)[1] is CardState.READY
         # Under an open window nothing is read as a card in the hand.
         dim = (frame * 0.5).astype(np.uint8)
         assert read_cards(dim)[1] not in (CardState.READY, CardState.PLACED)

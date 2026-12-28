@@ -1,9 +1,9 @@
 """How the troops of one stage of a night battle go down (``night_battle`` has the rest).
 
-The hero and the boxer giants go first: the witches live only as long as those take the fire,
-and a witch that is alive at the end of the first stage fights on in the second. So nobody
-is left alone in front of the base: when the game refused the front ones and takes another
-troop, they are tried again there at once.
+The hero, the boxer giants and the P.E.K.K.As go first: the witches live only as long as those
+take the fire, and a witch that is alive at the end of the first stage fights on in the second.
+So nobody is left alone in front of the base: when the game refused the front ones and takes
+another troop, they are tried again there at once.
 """
 
 import logging
@@ -50,6 +50,8 @@ MAX_GROUND = 16
 # The window "Change Troops" is closed so often in one battle at most.
 MAX_CLOSES = 12
 LOOK_S = 0.3
+# Troops that go first besides the giants, who are known by their picture.
+FRONT_TROOPS = frozenset({"power_pekka"})
 # In place of a number in the order: first where another troop went down.
 PROVEN = -1
 
@@ -63,7 +65,7 @@ class Stage:
     # The first time troops went down; a later try does not move it.
     first_at: float | None = None
     rounds: int = 0
-    # The hero and the giants.
+    # The hero, the giants and the P.E.K.K.As.
     front: set[int] = field(default_factory=set)
     # "Battle ends in" was seen: from then on "Battle starts in" is the next stage.
     began: bool = False
@@ -126,9 +128,9 @@ class NightPlacing:
         stage.rounds += 1
         frame = self._settled()
         waiting = in_hand(read_cards(frame))
-        first = front_slots(frame)
-        stage.front |= first
         self.kinds.update(read_troops(frame, waiting))
+        first = front_slots(frame) | {s for s in waiting if self.kinds.get(s) in FRONT_TROOPS}
+        stage.front |= first
         if stage.number == 1 and stage.rounds == 1:
             self.record.army = tuple(self.kinds.get(s + 1) for s in range(TROOP_SLOTS))
             self._check_cards(frame, waiting)
