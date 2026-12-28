@@ -159,7 +159,7 @@ class NightBattle(NightPlacing):
         self.record.next_stage(self.hand.clock())
         self.hand.sleep(CAMERA_S)
         if self.hand.config.swap_hero:
-            swap_hero(self.hand)
+            self.record.second_hero = swap_hero(self.hand)
         self._deploy()
 
     def _unknown(self, frame: Frame, now: float) -> None:

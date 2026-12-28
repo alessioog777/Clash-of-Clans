@@ -527,9 +527,11 @@ ability_spread_s = 0
 # (it grows for about 39 s; the game fires it by itself when he is about to fall). Counted
 # in game time, so four times as fast at "4x". 0 = whenever it is loaded. 0 to 45.
 hero_hold_s = 0
-# Second stage of a night battle: a Battle Machine with less than half of his life is changed
+# Second stage of a night battle: a Battle Machine with less life than swap_below is changed
 # for the Battle Copter, who comes with all of his. true or false.
 swap_hero = false
+# The share of life for swap_hero, 0 to 1. 0.5: less than half; 1: he is always changed.
+swap_below = 0.5
 # The ability of a squad waits for the life on its own card (it works once per battle) instead
 # of a fixed time; ability_spread_s then means nothing. true or false.
 ability_by_life = false

@@ -5,6 +5,10 @@ changes him for the Battle Copter. When the machine has fallen the game sends th
 itself, with full life: both battles with 200 % that were recorded were finished by it alone.
 Until 28.12.2026 a machine with hardly any life was sent on in one of four second stages.
 
+``[night] swap_below`` says up to which life he is changed. Half of it is where the copter has
+more life (3456 against 5380 of the machine, level 35). But in 72 recorded second stages a
+fresh copter brought 0.6 stars more than a machine that went on, with as many squads left.
+
 Reads the frame and taps; a window that does not come or does not close is left to
 ``NightPlacing``, which closes it.
 """
@@ -27,8 +31,6 @@ log = logging.getLogger("cocbot.night")
 # The life bar over the hero's portrait while he is in the hand: green, yellow, red.
 # On a chosen card it stands some 4 px higher.
 LIFE = Region(126, 638, 61, 12)
-# With less than this the copter has more life: 3456 against 5380 of the machine (level 35).
-SWAP_BELOW = 0.5
 # Green pixels of the button around its two white arrows: 0.43 with it, 0.0 without.
 BUTTON_SHARE = 0.25
 LOOKS, LOOK_S = 6, 0.25
@@ -56,24 +58,24 @@ def swap_button(frame: Frame, region: Region = HERO_SWAP) -> bool:
     return float(lit.mean()) >= BUTTON_SHARE
 
 
-def _worth_it(frame: Frame) -> float | None:
-    """The life of a machine that is better changed."""
+def _machine_life(frame: Frame) -> float | None:
+    """The life of a machine that can be changed; None: there is none."""
     if scaled.wide() or battle_phase(frame) is not Screen.NIGHT_SCOUT:
         return None
     if read_cards(frame)[HERO] is not CardState.READY or not swap_button(frame):
         return None
     # The button is only there on one who survived, and he always has a bar: when nothing of
     # it is lit he is nearly dead (battle 1265 of 27.12.2026).
-    life = hero_life(frame) or 0.0
-    return life if life < SWAP_BELOW else None
+    return hero_life(frame) or 0.0
 
 
-def swap_hero(hand: NightHand) -> bool:
-    """Before the first troop of the second stage: a machine with little life is changed for
-    the copter. True: the window took the tap."""
-    life = _worth_it(hand.frame())
-    if life is None:
-        return False
+def swap_hero(hand: NightHand) -> tuple[float | None, bool]:
+    """Before the first troop of the second stage: a machine with less life than
+    ``swap_below`` is changed for the copter, with 1 every one. The life of the machine (None:
+    there is none to change), and whether the window took the tap."""
+    life, below = _machine_life(hand.frame()), hand.config.swap_below
+    if life is None or (life >= below and below < 1):
+        return life, False
     hand.tapper.tap("swap_hero", HERO_SWAP.center())
     for _ in range(LOOKS):
         hand.sleep(LOOK_S)
@@ -83,6 +85,6 @@ def swap_hero(hand: NightHand) -> bool:
             hand.tapper.tap("take_hero", Point(copter.x, TAKE_Y))
             hand.sleep(LOOK_S)
             log.info(format_event("night_hero_swapped", life=round(life, 2)))
-            return True
+            return life, True
     log.warning(format_event("night_hero_not_swapped", life=round(life, 2)))
-    return False
+    return life, False
