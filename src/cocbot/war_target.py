@@ -6,8 +6,8 @@ with a picture from the same place. On the enemy map any base that is certain is
 the arrows lead to the number, one base per tap, each read on two equal frames. The open panel
 draws names in another way: one that is not alike enough ends as "name_unsure", not "found".
 
-**There is no attack.** The "Attack!" of a battle day and what follows it were never seen; the
-frame of the open panel is kept (``captures/unknown``) so that it can be built.
+There is no attack here: ``war_attack.AttackHand`` goes on from the open panel, and only when the
+user has switched that on. The frame of the panel is kept (``captures/unknown``).
 """
 
 import logging
@@ -191,13 +191,16 @@ def report(
     code: TargetCode,
     now: float,
     number: int | None = None,
+    said: tuple[int | None, int | None] = (None, None),
 ) -> None:
-    """Tell the panel how the job ended. Raises ``OSError``."""
+    """Tell the panel how the job ended; ``said``: stars and percent of an attack. Raises
+    ``OSError``."""
     log.info(format_event("war_target_end", code=code.value, number=number or "-"))
     if war_list is None:
         return
     earlier = war_list.result
     if code is TargetCode.USED and earlier is not None and earlier.pick_id == pick_id:
         return  # the job that used the pick has already said how it ended
-    if not write_result(directory, war_list.list_id, TargetResult(pick_id, code, now, number)):
+    result = TargetResult(pick_id, code, now, number, *said)
+    if not write_result(directory, war_list.list_id, result):
         log.warning(format_event("war_result_dropped", reason="another list by now"))

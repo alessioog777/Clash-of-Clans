@@ -111,6 +111,9 @@ class _Stop(Exception):
 class CastleRequest:
     """One call asks once."""
 
+    # Buttons a subclass has no use for: it cannot tap them.
+    without: frozenset[str] = frozenset()
+
     def __init__(
         self,
         device: Device,
@@ -130,9 +133,8 @@ class CastleRequest:
         self._classifier = classifier
         self._sleep = sleep
         self._clock = clock
-        self._tapper = RankedTapper(
-            device, classifier, castle_buttons(scout), clock, tap_min_interval_s
-        )
+        buttons = {n: b for n, b in castle_buttons(scout).items() if n not in self.without}
+        self._tapper = RankedTapper(device, classifier, buttons, clock, tap_min_interval_s)
 
     @property
     def taps(self) -> list[str]:

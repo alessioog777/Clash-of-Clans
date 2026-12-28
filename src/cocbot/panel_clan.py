@@ -4,9 +4,10 @@ Key 3 stops a bot that runs (cleanly), runs ``cocbot war --list`` and shows the 
 (``panel_war``). When the last look at the war has already said that this account is not in
 it, and that war still goes on, the page only says so: the bot goes on, and ``[R]`` reads
 again, once the user has said that the bot may stop for it. The user's choice is written as a
-pick, ``cocbot war --target`` looks for that base and stops there. The bot of
-before is never started again by itself: ``[W]`` does. After a ranked battle that was cut off no
-job begins by itself either.
+pick, ``cocbot war --target`` looks for that base and stops there, or attacks it once when
+``[war] attack`` says so and it is the Battle Day (``--attack``, with what the page has said).
+The bot of before is never started again by itself: ``[W]`` does. After a ranked battle that was
+cut off no job begins by itself either.
 Leaving the page takes back a stop that has not happened yet, and ends a job that goes on (it
 goes home first), also when that job has only just begun: leaving the panel waits for it up to
 ``START_WAIT_S``. A run that is not our job is never asked for anything after the page's own
@@ -32,6 +33,7 @@ from cocbot.panel_run import Earlier, Mode, Runs, RunStatus, RunView
 from cocbot.panel_view import Line, duration
 from cocbot.panel_war import Act, PageOrder, WarPage
 from cocbot.panel_war_text import NO_REACTION, PLANNING, shown
+from cocbot.war_config import WarAttack
 from cocbot.war_files import WarList, drop_pick, read_list, write_pick
 from cocbot.war_friend import can_plan, friend_plan, saved_plan
 from cocbot.war_status import WarNow, read_now
@@ -76,7 +78,12 @@ class ClanDesk:
         mouse: Callable[[bool], bool] = lambda _on: False,
         wall: Callable[[], float] = time.time,
         sleep: Callable[[float], None] = time.sleep,
+        attack: Callable[[], WarAttack] = lambda: WarAttack.OFF,
     ) -> None:
+        # Reads ``[war] attack``: a picked base is attacked, on the Battle Day only. Asked with
+        # every new list, so that it does not change under a question about a base of it.
+        self._read_attack = attack
+        self._attack = WarAttack.OFF
         self._runs = runs
         self._directory = directory
         self._mouse = mouse
@@ -190,6 +197,7 @@ class ClanDesk:
         seen = read_now(self._directory)
         self.page.status = None if seen is None else seen.settled(self._wall())
         self.page.beside = self._beside
+        self.page.allowed = self._attack
 
     def _close(self, view: RunView) -> str:
         """Back to the menu; whatever goes on is put right."""
@@ -309,6 +317,7 @@ class ClanDesk:
         """What the bot was stopped for: a plan, or the list of the enemies."""
         self._foreign_at = None
         if self._plan is None:
+            self._ask_attack()
             self._begin(Stage.LIST, _READS, "--list")
             return
         assert self.page is not None
@@ -318,6 +327,13 @@ class ClanDesk:
         member, enemy = map(str, self._plan)
         hall = () if self._hall is None else ("--hall", str(self._hall))
         self._begin(Stage.PLAN, PLANNING, "--friend", member, "--target", enemy, *hall)
+
+    def _ask_attack(self) -> None:
+        try:
+            self._attack = self._read_attack()
+        except (BotError, OSError) as exc:
+            log.error(format_event("panel_war_config", error=error_text(exc)))
+            self._attack = WarAttack.OFF
 
     def _ready(self, war_list: WarList | None, message: str = "") -> None:
         assert self.page is not None
@@ -365,7 +381,10 @@ class ClanDesk:
             return
         self._pick_id, self._number = pick.id, number
         text = f"Nr. {number} wird im Spiel gesucht, es wird nicht angegriffen ..."
-        self._begin(Stage.TARGET, text, "--target", pick.id)
+        if self.page.attack is WarAttack.ON:
+            text = f"Nr. {number} wird im Spiel gesucht und angegriffen ..."
+        flags = () if self.page.attack is WarAttack.OFF else ("--attack", self.page.attack.value)
+        self._begin(Stage.TARGET, text, "--target", pick.id, *flags)
 
     def _request(self, action: ControlAction) -> bool:
         try:

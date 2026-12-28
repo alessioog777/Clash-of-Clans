@@ -34,6 +34,7 @@ from cocbot.battle_speed import SpeedDump, SpeedUp
 from cocbot.config import ScoutConfig
 from cocbot.device import Device, sends_input
 from cocbot.errors import BotError, SessionLocked, VisionError
+from cocbot.geometry import Frame
 from cocbot.plan_trial import PlanTurns
 from cocbot.reward_choice import RewardChoice
 from cocbot.scout import Decision, Scout, ScoutedEnemy, ScoutResult, ScoutStatus, always_skip
@@ -149,6 +150,8 @@ class Attack:
         search: Search | None = None,
         counted: bool = False,
         on_look: Callable[[Sight], None] | None = None,
+        also_home: Callable[[Frame], bool] | None = None,
+        by_button: bool = False,
     ) -> None:
         if type(min_troops) is not int or min_troops < 0:
             raise ValueError("min_troops must be a non-negative integer")
@@ -169,6 +172,10 @@ class Attack:
         self._read_bar = read_bar or (lambda frame: read_troop_bar(frame, layout.bar))
         self._counted = counted
         self._on_look = on_look
+        # Where a battle may lead to instead of the village (``WayHome``).
+        self._also_home = also_home
+        # The battle may show no resource counters (``attack_look``).
+        self._by_button = by_button
         # A ``begun`` search has started a battle, however it ended: that is waited out.
         self._scout: Search = search or Scout(
             scout_cfg,
@@ -193,6 +200,7 @@ class Attack:
             self._clock,
             timing.tap_min_interval_s,
             counted=self._counted,
+            by_button=self._by_button,
         )
         rules = self._layout.reward
         reward = None if rules is None else RewardChoice(tapper, rules)
@@ -209,6 +217,7 @@ class Attack:
             reward=reward,
             patient=self._counted,
             on_look=self._on_look,
+            also_home=self._also_home,
         )
         result = AttackResult(taps=tapper.taps)
         log.info(format_event("attack_start"))

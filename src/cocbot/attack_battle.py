@@ -41,7 +41,7 @@ from cocbot.attack_cards import used as _used
 from cocbot.attack_cards import went_out as _went_out
 from cocbot.attack_early import EarlyAbility
 from cocbot.attack_edge import EdgeFinder, EdgeOut
-from cocbot.attack_event import own_troops, with_event_steps
+from cocbot.attack_event import own_troops, with_event_steps, without_locked_event
 from cocbot.attack_layout import AttackLayout
 from cocbot.attack_plan import Step
 from cocbot.attack_report import Report, cards_of
@@ -269,7 +269,7 @@ class Battle(StepsOut, RestOut, ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroo
         self._change_siege(plan)
         self._zoom_out()
         self._late_blimp()
-        self.report.cards = cards_of(self._tapper.reference)
+        self.report.cards = cards_of(without_locked_event(self._tapper.reference))
         self._aim_spells = plan.aim_spells
         plan = self._choose_side(plan, lambda: self._sight().frame)
         self._all_steps = with_event_steps(plan.steps, self._tapper.reference)
@@ -289,13 +289,14 @@ class Battle(StepsOut, RestOut, ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroo
             confirmed = confirm_bar(previous, sight.bar)
             previous = sight.bar
             waited = self._clock() - start >= BAR_NAMES_S
+            army = without_locked_event(confirmed) if confirmed and waited else confirmed
             if (
-                confirmed is not None
-                and (confirmed.complete or (waited and scaled.wide() and confirmed.countable))
-                and all(slot.state is CardState.READY for slot in confirmed.slots)
-                and len({slot.unit for slot in confirmed.slots if slot.unit}) > 0
+                army is not None
+                and (army.complete or (waited and scaled.wide() and army.countable))
+                and all(slot.state is CardState.READY for slot in army.slots)
+                and len({slot.unit for slot in army.slots if slot.unit}) > 0
             ):
-                named = all(slot.unit is not None for slot in confirmed.slots)
+                named = all(slot.unit is not None for slot in army.slots)
                 if named or waited:
                     return name_doubles(confirmed)
             if self._clock() - start >= BAR_TIMEOUT_S:

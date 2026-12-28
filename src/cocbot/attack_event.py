@@ -5,6 +5,7 @@ No plan names them, and they are no reason to attack: an army that is not ready 
 from dataclasses import replace
 from itertools import cycle, islice
 
+from cocbot.attack_cards import used
 from cocbot.attack_plan import Action, Step
 from cocbot.troop_bar import SlotKind, TroopBar
 from cocbot.troop_bar_layout import EVENT_UNITS
@@ -19,11 +20,24 @@ def own_troops(bar: TroopBar) -> int:
     return sum(slot.count or 0 for slot in troops if slot.unit not in EVENT_UNITS)
 
 
+def without_locked_event(bar: TroopBar) -> TroopBar:
+    """``bar`` without event cards that cannot be played. The game may show them grey where the
+    troops of an event are not allowed (a clan war); they must not keep the army waiting."""
+    return replace(
+        bar,
+        slots=tuple(slot for slot in bar.slots if slot.unit not in EVENT_UNITS or not used(slot)),
+    )
+
+
 def with_event_steps(steps: tuple[Step, ...], bar: TroopBar) -> tuple[Step, ...]:
     """``steps`` and one more for each event card, at the end: taps that the game ignores
     must not keep the spells and abilities of the plan waiting."""
     named = {step.unit for step in steps}
-    cards = [slot for slot in bar.slots if slot.unit in EVENT_UNITS and slot.unit not in named]
+    cards = [
+        slot
+        for slot in without_locked_event(bar).slots
+        if slot.unit in EVENT_UNITS and slot.unit not in named
+    ]
     if not cards:
         return steps
     at_s = steps[-1].at_s if steps else 0.0

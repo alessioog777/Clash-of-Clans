@@ -466,10 +466,14 @@ def test_a_swipe_has_a_budget_and_a_limit_only_goes_down():
     assert tapper.left("panel_right") == 2
 
 
-def test_no_module_of_the_war_can_attack():
+def test_only_one_module_of_the_war_can_attack():
     folder = Path(cocbot.__file__).parent
     for path in [*folder.glob("war_*.py"), folder / "panel_war.py", folder / "panel_clan.py"]:
         text = path.read_text(encoding="utf-8")
+        if path.name == "war_attack.py":
+            continue
+        # Its hand is built in one place, for ``--target ID --attack``.
+        assert "cocbot.war_attack import" not in text or path.name == "war_cli.py", path.name
         for word in ("cocbot.attack", "cocbot.battle", "cocbot.scout", "cocbot.deploy"):
             assert word not in text, path.name
 

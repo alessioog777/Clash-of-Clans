@@ -42,7 +42,7 @@ MODES: Mapping[str, tuple[Mode, str]] = {
     "both": (Mode.BOTH, "Attacks at home, and boat trips in the breaks between."),
     "single": (Mode.SINGLE, "One attack from your home village, then the bot stops."),
     "night_single": (Mode.NIGHT_SINGLE, "One battle at the Builder Base, then the bot stops."),
-    "war": (Mode.WAR, "Shows every enemy and you pick the target. No attack yet."),
+    "war": (Mode.WAR, "Shows every enemy and you pick the target."),
     # One card for both ways: its question asks which.
     "ranked": (Mode.RANKED, RANKED_TEXT),
 }
@@ -53,7 +53,7 @@ _PHASES = {
     ListPhase.ENDED: "War ended",
     ListPhase.UNKNOWN: "Phase not recognised",
 }
-_NOT_BUILT = "It does not attack yet."
+_NOT_BUILT = "It does not attack."
 _AGAIN = "Please choose again."
 _RELOAD = "Please read the enemies again."
 # What became of the chosen enemy (after "No. 3", or alone), and what to do now.
@@ -71,6 +71,23 @@ _RESULTS = {
     TargetCode.UNKNOWN_SCREEN: ("was cancelled: the screen was not recognised.", ""),
     TargetCode.STOPPED: ("was cancelled by you.", ""),
     TargetCode.FAILED: ("was cancelled because of a problem.", "Please try again."),
+    TargetCode.ATTACKED: ("was attacked.", "The battle is over."),
+    TargetCode.ATTACK_UNSURE: (
+        "was perhaps attacked: it is not certain.",
+        "Look at the game before you choose again.",
+    ),
+    TargetCode.NO_TROOPS: (
+        "used up an attack, but no troop was placed.",
+        "Please look at the game.",
+    ),
+    TargetCode.NOT_ATTACKED: (
+        "is found, but was not attacked: not everything was certain.",
+        "More is in the log.",
+    ),
+    TargetCode.ARMY_NOT_FULL: (
+        "was not attacked: the army is not full.",
+        "Check troops, spells and heroes.",
+    ),
 }
 
 
@@ -272,6 +289,9 @@ def _result(result: TargetResult) -> str:
     what, then = _RESULTS[result.code]
     # A pick that was refused before it was read has no number.
     who = "The enemy" if result.number is None else f"No. {result.number}"
+    if result.stars is not None and result.code is TargetCode.ATTACKED:
+        percent = "" if result.percent is None else f", {result.percent}%"
+        what = f"was attacked: {result.stars} of 3 stars{percent}."
     return f"{who} {what} {then}".strip()
 
 
@@ -293,6 +313,8 @@ def _war(panel: Panel, now: datetime, trouble: Problem | None) -> dict[str, obje
         "status": status_text(desk.page.status, now.timestamp()),
         # Why no enemy can be chosen, "" when one can be.
         "no_target": WHY_NOT.get(desk.page.no_target, ""),
+        # What happens to an enemy that is chosen now: "off" (found only), "dry" or "on".
+        "attack": desk.page.attack.value,
         "beside": desk.page.beside,
         "ask_reload": stops_for_reading(panel),
         "too_early": too_early(desk.page.status),

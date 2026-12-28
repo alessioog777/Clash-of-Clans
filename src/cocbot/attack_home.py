@@ -35,6 +35,7 @@ from cocbot.battle_result import (
 )
 from cocbot.battle_speed import SpeedUp
 from cocbot.errors import BotError, SessionLocked
+from cocbot.geometry import Frame
 from cocbot.reward_choice import RewardChoice
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
@@ -71,6 +72,7 @@ class WayHome:
         reward: RewardChoice | None = None,
         patient: bool = False,
         on_look: Callable[[Sight], None] | None = None,
+        also_home: Callable[[Frame], bool] | None = None,
     ) -> None:
         self._tapper = tapper
         self._patient = patient
@@ -84,6 +86,8 @@ class WayHome:
         # A battle that counts: also what is not known gets the time of a battle.
         self._battles = BATTLE_SCREENS | (_MAYBE_BATTLE if patient else frozenset())
         self._on_look = on_look
+        # A screen no definition knows, from which the caller finds the village: it counts like it.
+        self._also_home = also_home
         self._speed = speed
         self._templates = templates
         self._timing = timing
@@ -119,7 +123,7 @@ class WayHome:
                 if self.fight_on is not None and self.fight_on(sight):
                     self.battle_waits = True
                     return False, last
-                if sight.screen is Screen.VILLAGE and sight.dimmed is not True:
+                if self._arrived(sight):
                     village_since = now if village_since is None else village_since
                     if now - village_since >= HOME_SETTLE_S:
                         return True, None
@@ -151,6 +155,11 @@ class WayHome:
                 reported = now
                 log.info(format_event("attack_waiting", screen="-" if last is None else last.value))
             self._sleep(timing.poll_interval_s)
+
+    def _arrived(self, sight: Sight) -> bool:
+        if sight.screen is Screen.UNKNOWN:
+            return self._also_home is not None and self._also_home(sight.frame)
+        return sight.screen is Screen.VILLAGE and sight.dimmed is not True
 
     @property
     def reconnected(self) -> bool:

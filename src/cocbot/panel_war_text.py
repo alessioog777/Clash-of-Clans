@@ -6,12 +6,19 @@ import unicodedata
 from cocbot.app_english import MODE_NAMES, english
 from cocbot.panel_run import Mode, RunStatus, RunView
 from cocbot.panel_view import Line, Style
+from cocbot.war_config import WarAttack
 from cocbot.war_files import MAX_STARS, ListPhase, TargetCode, TargetResult, WarBase, WarList
 from cocbot.war_status import NOT_IN_WAR, Part, WarNow, WarState, part_text, phase_text, span
 
-NOT_BUILT = "It does not attack yet."
+NOT_BUILT = "It does not attack."
 PREVIEW = "PREVIEW: the bot only finds the base."
 CHOOSE = "BATTLE DAY: choose a target."
+# What the bot does with it, by ``[war] attack``.
+DOES = {
+    WarAttack.OFF: NOT_BUILT,
+    WarAttack.DRY: 'TEST: all but the tap on "Attack!".',
+    WarAttack.ON: "The bot ATTACKS the one you pick.",
+}
 NO_WAR = "No war is running."
 # Why no target can be chosen, by the line above it.
 WHY_NOT = {
@@ -57,6 +64,14 @@ _RESULTS = {
     TargetCode.UNKNOWN_SCREEN: ("cancelled: unknown screen.", "The picture is saved."),
     TargetCode.STOPPED: ("cancelled: you stopped it.", ""),
     TargetCode.FAILED: ("cancelled: an error.", "More is in the log."),
+    TargetCode.ATTACKED: ("was attacked.", "The battle is over."),
+    TargetCode.ATTACK_UNSURE: (
+        "was perhaps attacked, not sure.",
+        "Look at the game before you pick.",
+    ),
+    TargetCode.NO_TROOPS: ("was attacked, no troop placed.", "Please look at the game."),
+    TargetCode.NOT_ATTACKED: ("not attacked, though found.", "Not all was certain: see the log."),
+    TargetCode.ARMY_NOT_FULL: ("not attacked: army not full.", "Troops, spells, heroes?"),
 }
 
 
@@ -140,7 +155,9 @@ def stars_text(base: WarBase) -> str:
     return f"{'?' if base.stars is None else base.stars}/{MAX_STARS}"
 
 
-def question(base: WarBase | None, drops: str = "") -> tuple[list[Line], str, str]:
+def question(
+    base: WarBase | None, drops: str = "", attack: WarAttack = WarAttack.OFF
+) -> tuple[list[Line], str, str]:
     """The question about ``base``, or whether the bot may stop so that the enemies are read
     again (None), which loses ``drops``. With its two answers."""
     if base is None:
@@ -154,15 +171,26 @@ def question(base: WarBase | None, drops: str = "") -> tuple[list[Line], str, st
             "[N] no",
         )
     name = f' "{clip(base.name, 16)}"' if base.name else ""
+    if attack is WarAttack.ON:
+        return (
+            [
+                Line(f"ATTACK no. {base.number}{name} ({stars_text(base)})?", Style.WARN),
+                Line("Full army, but the castle may be empty."),
+                Line("It cannot be taken back.", Style.WARN),
+            ],
+            "[Y] yes, attack",
+            "[N] no, another",
+        )
     return (
         [
             Line(f"Look at no. {base.number}{name} ({stars_text(base)})?", Style.WARN),
-            Line("It only opens this base and stops."),
+            Line("It only opens this base and stops." if attack is WarAttack.OFF
+                 else DOES[attack]),
             Line("Nothing is attacked.", Style.WARN),
         ],
         "[Y] yes, look",
         "[N] no, another",
-    )
+    )  # fmt: skip
 
 
 def busy_lines(busy: str, drops: str) -> list[Line]:
@@ -203,6 +231,9 @@ def result_text(result: TargetResult) -> tuple[str, str]:
     what, then = _RESULTS[result.code]
     if result.number is None:  # a pick that was refused before it was read
         return what[0].upper() + what[1:], then
+    if result.stars is not None and result.code is TargetCode.ATTACKED:
+        percent = "" if result.percent is None else f", {result.percent}%"
+        what = f"attacked: {result.stars} of {MAX_STARS} stars{percent}."
     return f"No. {result.number} {what}", then
 
 

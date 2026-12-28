@@ -1,13 +1,16 @@
 """The card of an event beside the army: 30 cardboard P.E.K.K.As (28.12.2026)."""
 
+from dataclasses import replace
+
 import cv2
 import frames
 import numpy as np
 import pytest
 
 from cocbot import scaled
-from cocbot.attack_event import own_troops, with_event_steps
+from cocbot.attack_event import own_troops, with_event_steps, without_locked_event
 from cocbot.attack_plan import Action, Step
+from cocbot.attack_tap import untouched
 from cocbot.geometry import Point, Region
 from cocbot.troop_bar import CardState, Slot, SlotKind, TroopBar, confirm_bar, read_troop_bar
 
@@ -112,8 +115,8 @@ def test_a_count_no_one_can_read_does_not_stop_a_wide_attack(frame, layout):
 
 
 def bar_of(*cards):
-    slots = [Slot(n, CARD, kind, unit, count) for n, (kind, unit, count) in enumerate(cards, 1)]
-    return TroopBar(tuple(slots))
+    ready = CardState.READY
+    return TroopBar(tuple(Slot(n, CARD, *card, ready) for n, card in enumerate(cards, 1)))
 
 
 EVENT = (SlotKind.TROOP, "cardboard_pekka", 30)
@@ -121,6 +124,28 @@ EVENT = (SlotKind.TROOP, "cardboard_pekka", 30)
 
 def test_event_troops_are_no_army():
     assert own_troops(bar_of((SlotKind.TROOP, "pekka", 3), EVENT)) == 3
+
+
+def test_locked_event_troops_get_no_step():
+    army = Step("pekka", Action.DEPLOY, (1, 2))
+    bar = bar_of((SlotKind.TROOP, "pekka", 3), EVENT)
+    pekka, event = bar.slots
+    grey = replace(bar, slots=(pekka, replace(event, state=CardState.EMPTY, count=None)))
+    assert without_locked_event(bar) == bar
+    assert without_locked_event(grey).slots == (pekka,)
+    assert with_event_steps((army,), grey) == (army,)
+
+
+def test_a_locked_event_card_says_nothing_about_the_army():
+    bar = bar_of((SlotKind.TROOP, "pekka", 3), EVENT)
+    pekka, event = bar.slots
+    grey = replace(bar, slots=(pekka, replace(event, state=CardState.EMPTY, count=None)))
+    alone = replace(bar, slots=(pekka,))
+    fewer = replace(grey, slots=(replace(pekka, count=2), grey.slots[1]))
+    assert untouched(grey, grey) and untouched(alone, grey) and untouched(grey, alone)
+    assert not untouched(fewer, grey)
+    # Event troops that could be played and are gone now were put down.
+    assert not untouched(grey, bar) and not untouched(alone, bar)
 
 
 def test_event_troops_go_out_after_everything_else():
