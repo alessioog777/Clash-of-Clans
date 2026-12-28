@@ -5,7 +5,8 @@ corner: a resource icon and a left-aligned number in the font of the village cou
 written straight over the map. A value the reader is not sure of is ``None``.
 
 During a loot boost event ("Verfügbare Beute x2", English "Loot Available 2x:") the
-digits are yellow and a cake icon with "2-fach" / "2x" follows each number. A row whose
+digits are yellow and a cake icon with "2-fach" / "2x" / "3x" follows each number; the cake of
+December 2026 is another one, so there is a picture of each. A row whose
 search band shows that icon is read with the boost tint, from the left edge up to the icon
 only: the "2x" behind it has the size and baseline of a digit and would make the whole row
 unreadable. ``Loot.boosted`` tells whether a marker was seen; it never changes a value.
@@ -39,7 +40,7 @@ class LootRow:
 class LootBoost:
     """The marker of a loot boost event right of each number, and the digits' colour then."""
 
-    template: Template
+    templates: tuple[Template, ...]  # one per look of the marker
     min_score: float
     tint: tuple[int, int, int]  # BGR colour of the digits during the event
 
@@ -78,12 +79,14 @@ def _boost_strip(frame: Frame, row: LootRow, boost: LootBoost) -> Frame | None:
     must be proven harmless: a marker found over a digit (a false match inside the
     number) would cut it short. Then the row is unreadable (an empty strip).
     """
-    match = match_in_region(frame, boost.template, boost_band(row))
+    band = boost_band(row)
+    found = [(match_in_region(frame, marker, band), marker) for marker in boost.templates]
+    match, marker = max(found, key=lambda pair: pair[0].score)
     if match.score < boost.min_score:
         return None
     strip = row.region.crop(frame)
     width = min(match.location.x - row.region.x, row.region.w)
-    marker_width = boost.template.image.shape[1]
+    marker_width = marker.image.shape[1]
     if width < _MIN_BOOST_WIDTH or digit_shape_between(
         strip, boost.tint, width, width + marker_width
     ):
