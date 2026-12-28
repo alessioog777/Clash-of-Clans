@@ -34,7 +34,9 @@ the menu's walls are on; a building or hero only while ``buildings`` (the limits
 
 import logging
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 
+from cocbot.account import MAX_TOWN_HALL
 from cocbot.dimming import is_dimmed
 from cocbot.errors import UpgradeError
 from cocbot.geometry import Frame
@@ -44,7 +46,17 @@ from cocbot.upgrade_menu_config import MenuConfig
 from cocbot.upgrade_menu_dialog import DialogStep
 from cocbot.upgrade_menu_dump import MenuDump
 from cocbot.upgrade_menu_home import COMMITS, MenuFinish, MenuHome
-from cocbot.upgrade_menu_listing import GAP, MenuListing, same_page, same_row, union_pages
+from cocbot.upgrade_menu_kinds import RETURN_STILLS
+from cocbot.upgrade_menu_listing import (
+    GAP,
+    NO_TOWN_HALL,
+    MenuListing,
+    same_page,
+    same_row,
+    seen_to_end,
+    still_pages,
+    union_pages,
+)
 from cocbot.upgrade_menu_place import FreePlacement
 from cocbot.upgrade_menu_snapshot import MenuSnapshot, snapshot
 from cocbot.upgrade_menu_tap import MenuTapper, entry_problem
@@ -69,6 +81,9 @@ PAGE_SETTLE_S = KEY_INTERVAL_S
 # swipes: three calls read their end on page 10 of 10, the fourth ended before it (run 93).
 # As many pages at most are looked at on the way back.
 PAGE_BUDGET = 14
+# At the last town hall the list is longer (live 28.12.: 55 rows on 13 pages, then the
+# still pages that prove its end), each way with ``MenuTapper.more_pages``.
+LAST_PAGES = 30
 # Reads more of a page that does not join the ones before it (GAP), before the list is given
 # up: a light passing over one row leaves it unread for a moment, and the call would wait 15
 # minutes for the next one (live 22.12., run 94: the seven calls before read the same list).
@@ -349,22 +364,30 @@ class MenuUpgrade(DialogStep, WallsOnly, FreePlacement, MenuFinish):
     def _read_list(self) -> MenuListing:
         pages: list[tuple[MenuRow, ...]] = []
         listing = union_pages(pages)
-        for number in range(PAGE_BUDGET):
+        last_hall = self._th >= MAX_TOWN_HALL
+        seen: list[MenuPage] = []
+        budget = LAST_PAGES if last_hall else PAGE_BUDGET
+        for number in range(budget):
             before = self._looks[-1:]
-            pages.append(self._page().rows)
+            seen.append(self._page())
+            pages.append(seen[-1].rows)
             listing = union_pages(pages)
             for _ in range(GAP_LOOKS):
                 if listing.reason != GAP:
                     break
                 self._sleep(PAGE_SETTLE_S)
-                pages[-1] = self._page().rows
+                seen[-1] = self._page()
+                pages[-1] = seen[-1].rows
                 listing = union_pages(pages)
             if listing.reason == GAP and self._capture is not None:
                 for _, frame in before + self._looks[-1:]:
                     self._capture(frame, "menu_gap")
-            if listing.complete or listing.reason == GAP or number == PAGE_BUDGET - 1:
+            if listing.complete or listing.reason == GAP or number == budget - 1:
                 break
-            if self.tapper.remaining("menu_page") <= 0:
+            if last_hall and still_pages(seen) >= RETURN_STILLS:
+                listing = self._without_town_hall(listing, seen)
+                break
+            if not self._swipe_left(last_hall):
                 log.info(format_event("menu_page_refused", why="no swipe left in the budget"))
                 break
             outcome = self._swipe(forward=True)
@@ -378,6 +401,20 @@ class MenuUpgrade(DialogStep, WallsOnly, FreePlacement, MenuFinish):
             )
         )
         return listing
+
+    def _without_town_hall(self, listing: MenuListing, seen: list[MenuPage]) -> MenuListing:
+        """``listing``, complete when the list of the last town hall, which has no town hall
+        row, was seen from its top to its end and a swipe back up moved it (the game takes
+        swipes); the list is then at its end again, for ``_go_to``."""
+        if listing.reason != NO_TOWN_HALL or not seen_to_end(seen):
+            return listing
+        if not self._moves_back(seen[-1]):
+            return listing
+        self._swipe(forward=True)
+        return replace(listing, complete=True)
+
+    def _swipe_left(self, last_hall: bool) -> bool:
+        return self.tapper.remaining("menu_page") > 0 or (last_hall and self.tapper.more_pages())
 
     def _decide(self, listing: MenuListing, before: Village) -> MenuDecision:
         snap = snapshot(
@@ -419,7 +456,8 @@ class MenuUpgrade(DialogStep, WallsOnly, FreePlacement, MenuFinish):
         previous: MenuPage | None = None
         seen: list[tuple[str, Frame]] = []
         retried = False
-        for number in range(PAGE_BUDGET):
+        last_hall = self._th >= MAX_TOWN_HALL
+        for number in range(LAST_PAGES if last_hall else PAGE_BUDGET):
             page = self._page()
             seen += [(f"back{number + 1}_{label}", frame) for label, frame in self._looks]
             shown = [other for other in page.rows if not other.partial and same_row(other, row)]
@@ -435,7 +473,7 @@ class MenuUpgrade(DialogStep, WallsOnly, FreePlacement, MenuFinish):
                 log.info(format_event("menu_back_retry", wait_s=BACK_RETRY_S))
                 self._sleep(BACK_RETRY_S)
             previous = page
-            if self.tapper.remaining("menu_page") <= 0:
+            if not self._swipe_left(last_hall):
                 raise _End(UpgradeStatus.ABORTED, "no swipe is left to go back to the row")
             outcome = self._swipe(forward=False)
             if not outcome.sent:

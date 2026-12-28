@@ -27,7 +27,8 @@ rows below the town hall (live 22.12.: walls and modules of the Crafting Station
 swallowed swipe with the town hall as the last full row proves nothing by itself: a row
 cut below it is no end, and where the page does not show the room, END_STILLS swipes in a
 row must have left every row at its place. So must they for a list that has the town hall
-further up, with no row below the last full one (``_nothing_below``).
+further up, with no row below the last full one (``_nothing_below``). A list of the last town
+hall has none: ``upgrade_menu_flow`` proves its end by ``seen_to_end`` and a swipe back.
 
 And the first page is proven to be the top of the list (``at_top``): the rows of upgrades
 in progress there (one per busy builder, p1_busy2: the cannon and the queen) tell which
@@ -249,6 +250,16 @@ def _stood_still(previous: list[MenuRow], page: list[MenuRow]) -> bool:
 def moved_between(a: MenuPage, b: MenuPage) -> bool:
     """Whether the list lies at another place on ``b``, whatever was read of its rows."""
     return not _stood_still(full_rows(a.rows), full_rows(b.rows))
+
+
+def still_pages(pages: Sequence[MenuPage]) -> int:
+    """How many pages at the end of ``pages`` show the same as the one before them."""
+    count = 0
+    for a, b in zip(reversed(pages[:-1]), reversed(pages), strict=False):
+        if not same_page(a, b):
+            break
+        count += 1
+    return count
 
 
 def seen_to_end(pages: Sequence[MenuPage]) -> bool:
