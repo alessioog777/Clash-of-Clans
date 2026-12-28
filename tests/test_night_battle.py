@@ -394,6 +394,7 @@ def test_the_second_stage_goes_to_the_other_side_when_one_is_refused(monkeypatch
         ("hero_low", True, [2]),
         ("hero_nearly_dead", True, [2]),
         ("hero_hurt", True, []),
+        ("hero_chosen", True, []),  # full life, his card a little higher
         ("hero_low", False, []),
     ],
 )

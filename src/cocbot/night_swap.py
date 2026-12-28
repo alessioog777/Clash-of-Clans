@@ -25,7 +25,8 @@ from cocbot.supervisor import format_event
 log = logging.getLogger("cocbot.night")
 
 # The life bar over the hero's portrait while he is in the hand: green, yellow, red.
-LIFE = Region(126, 646, 61, 3)
+# On a chosen card it stands some 4 px higher.
+LIFE = Region(126, 638, 61, 12)
 # With less than this the copter has more life: 3456 against 5380 of the machine (level 35).
 SWAP_BELOW = 0.5
 # Green pixels of the button around its two white arrows: 0.43 with it, 0.0 without.
@@ -38,12 +39,14 @@ TAKE_Y = 517
 def hero_life(frame: Frame) -> float | None:
     """How much of his life the hero in the hand has left (0 to 1); None: nothing
     of a bar is lit, he is fresh or nearly dead."""
-    row = LIFE.crop(require(frame)).astype(np.int16).mean(axis=0)
-    strong = row[:, 1:].max(axis=1)
-    lit = (strong >= 120) & (row[:, 0] <= 0.6 * strong)
-    if not lit[:3].all():
+    bar = LIFE.crop(require(frame)).astype(np.int16)
+    strong = bar[:, :, 1:].max(axis=2)
+    lit = (strong >= 120) & (bar[:, :, 0] <= 0.6 * strong)
+    rows = lit[lit[:, :3].all(axis=1)]
+    if not len(rows):
         return None
-    return float(np.argmin(lit)) / len(lit) if not lit.all() else 1.0
+    lengths = np.where(rows.all(axis=1), LIFE.w, rows.argmin(axis=1))
+    return float(lengths.max()) / LIFE.w
 
 
 def _button(frame: Frame) -> bool:
