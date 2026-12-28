@@ -34,6 +34,9 @@ GIANT_TOP = 14
 # The face of any troop (``card_<name>.png``, cut from "Change Troops"): 0.79 and more on its own
 # card in the hand, 0.54 at most on another (51 cards, 28.12.2026).
 TROOP_SCORE = 0.7
+# The life bar of a survivor covers these rows of the face. Below them 0.73 and more for its own
+# troop (0.50 with them), 0.47 at most for another one.
+FACE_TOP, SURVIVOR_SCORE = 18, 0.6
 # The frame of the chosen card is white: 215 and more on its left side, 133 at most on a card
 # in the hand that is not chosen (battles 954 to 979 of 27.12.2026).
 CHOSEN_MIN = 180.0
@@ -81,6 +84,14 @@ def troop_name(area: Frame) -> str | None:
     return best if scores[best] >= TROOP_SCORE else None
 
 
+def survivor_waits(frame: Frame, slot: int) -> bool:
+    """Whether a troop is on this card with a life bar over the top of its face."""
+    area = Region(_left(slot) - 4, 635, 84, 80).crop(require(frame))
+    faces = (template(f"card_{name}").image[FACE_TOP:] for name in TROOP_NAMES)
+    best = max(cv2.matchTemplate(area, face, cv2.TM_CCOEFF_NORMED).max() for face in faces)
+    return float(best) >= SURVIVOR_SCORE
+
+
 def slot_troop(frame: Frame, slot: int) -> str | None:
     """The troop on the card of ``slot``, chosen or not."""
     return troop_name(Region(_left(slot) - 4, 635, 84, 80).crop(require(frame)))
@@ -106,8 +117,11 @@ def _squad(frame: Frame, slot: int) -> CardState:
     if state not in (CardState.EMPTY, CardState.UNKNOWN):
         return state
     rim = _rim(frame, slot)
-    if rim is None or slot_troop(frame, slot) is None:
+    if rim is None:
         return state
+    if slot_troop(frame, slot) is None:
+        waits = rim is CardState.READY and survivor_waits(frame, slot)
+        return CardState.READY if waits else state
     if rim is CardState.USED and not _lifted(frame, slot):
         return CardState.DEAD
     return rim

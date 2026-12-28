@@ -6,7 +6,7 @@ from collections import Counter
 import numpy as np
 import pytest
 from night_battle_game import battle_hand, draw_card, fight
-from night_troops_game import BOOSTS, CARTS, USUAL, TroopsGame, draw_troop
+from night_troops_game import BOOSTS, CARTS, USUAL, TroopsGame, draw_life, draw_troop
 
 from cocbot import night_troops, scaled
 from cocbot.night_battle import NightBattle
@@ -312,6 +312,19 @@ def test_the_state_of_a_card_with_any_troop(name, state, expected):
         assert {slot_troop(frame, slot) for slot in (1, 2, 4, 5)} == {name}
 
 
+@pytest.mark.parametrize("name", TROOP_NAMES)
+def test_a_survivor_of_any_troop_waits_in_the_hand(name):
+    """Its life bar covers a part of the face: a P.E.K.K.A stayed in the hand for it."""
+    frame = fight("second_eight.png").copy()
+    for slot in (1, 6):
+        draw_troop(frame, slot, name, "hand")
+        draw_life(frame, slot)
+    cards = read_cards(frame)
+    assert {cards[1], cards[6]} == {CardState.READY}
+    dim = (frame * 0.5).astype(np.uint8)
+    assert CardState.READY not in read_cards(dim).values()
+
+
 def test_the_pictures_of_a_change_in_the_game():
     """28.12.2026: the P.E.K.K.A was chosen for card 1, went down and fell."""
     strip = fight("cards_pekka.png")
@@ -322,6 +335,10 @@ def test_the_pictures_of_a_change_in_the_game():
         seen.append((read_cards(frame)[1], slot_troop(frame, 1)))
         assert swap_button(frame, TROOP_SWAPS[0]) is (place == 0)
         assert place > 0 or chosen(frame, 1)
+        if place == 0:
+            survivor = frame.copy()
+            draw_life(survivor, 1)
+            assert read_cards(survivor)[1] is CardState.READY
         # Under an open window nothing is read as a card in the hand.
         dim = (frame * 0.5).astype(np.uint8)
         assert read_cards(dim)[1] not in (CardState.READY, CardState.PLACED)
