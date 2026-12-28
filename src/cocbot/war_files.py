@@ -48,7 +48,8 @@ class ListPhase(StrEnum):
 
 
 class TargetCode(StrEnum):
-    """How a ``--target`` job ended. Nothing was attacked in any of these."""
+    """How a ``--target`` job ended. Something was attacked in ``ATTACKED`` and perhaps in
+    ``ATTACK_UNSURE``, in no other."""
 
     # The base was found again and its panel is the chosen one. The job stops there.
     FOUND = "found"
@@ -70,6 +71,13 @@ class TargetCode(StrEnum):
     # The user asked for a stop or a pause.
     STOPPED = "stopped"
     FAILED = "failed"
+    # With ``--attack`` only. The battle was played and its end was seen.
+    ATTACKED = "attacked"
+    # "Attack!" was tapped and no end was seen: the user looks at the game.
+    ATTACK_UNSURE = "attack_unsure"
+    # The base is found, but something of what an attack needs was not certain.
+    NOT_ATTACKED = "not_attacked"
+    ARMY_NOT_FULL = "army_not_full"
 
 
 def _need(ok: bool, what: str) -> None:
@@ -138,8 +146,13 @@ class TargetResult:
     code: TargetCode
     at: float
     number: int | None = None
+    # What the result window of an attack said; None: no attack, or not read.
+    stars: int | None = None
+    percent: int | None = None
 
     def __post_init__(self) -> None:
+        _need(self.stars is None or _is_int(self.stars, 0, MAX_STARS), "stars")
+        _need(self.percent is None or _is_int(self.percent, 0, 100), "percent")
         _need(is_pick_id(self.pick_id), "pick_id")
         _need(isinstance(self.code, TargetCode), "code")
         _need(_is_time(self.at), "at")
@@ -229,7 +242,8 @@ def _list_from(data: dict[str, object]) -> WarList:
     for base in bases:  # type: ignore[attr-defined]
         _need(set(base) == {"number", "stars", "name"}, "base")
     if result is not None:
-        _need(set(result) == {"pick_id", "code", "at", "number"}, "result")  # type: ignore[call-overload]
+        # One from before the attacks has neither stars nor percent.
+        _need({"pick_id", "code", "at", "number"} <= set(result), "result")  # type: ignore[call-overload]
         result = TargetResult(**{**result, "code": TargetCode(result["code"])})  # type: ignore
     return WarList(
         phase=ListPhase(phase),  # type: ignore[arg-type]

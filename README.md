@@ -874,13 +874,14 @@ Noch nie live gesehen: der Bildschirm des Gegners und das Ergebnis eines gewerte
 Karte mit allen Angriffen gemacht und die nach dem Turnier. Der Bot erkennt den Gegner am roten
 Knopf eines Kampfs; von jedem dieser Bildschirme legt er ein Bild in `captures/unknown`.
 
-## Clan war (`cocbot war`, no attack yet)
+## Clan war (`cocbot war`)
 
 `cocbot war --look` opens the war from the village, reads the own and the enemy map (the
 phase, whether we are only a "War Spectator", the first five enemy bases with their stars)
 and returns to the village. `--dry-run` only looks and logs the first tap, `--read IMAGE...`
-reads saved frames. `cocbot run` does not use it. **There is no war attack**: the battle day was
-seen as "War Spectator" only. A map without these words is kept in `captures/unknown`.
+reads saved frames. `cocbot run` does not use it. The battle day was seen as "War Spectator"
+only. A map without these words is kept in `captures/unknown`. There is an attack, off by
+default: see [the attack](#the-attack-of-the-battle-day).
 
 Every visit writes what it saw to `logs/war_status.json`: no war, preparation or battle day,
 the time left, and whether we only watch. "In the war" is never claimed: no picture shows what
@@ -911,10 +912,42 @@ all of them end in the village:
   `--hall H` (a field of the window) states the town hall of that member. On the Preparation Day
   the panel of one of our own bases was never seen, so the job may end there without a plan.
 
-The list is marked "PREVIEW": being in the line-up cannot be proven yet. A stop from the
+The list is marked "PREVIEW" while `[war] attack` is off: being in the line-up cannot be proven
+yet. A stop from the
 terminal is obeyed between two taps, then the job goes home. No kind of tap can reach "Start
-War!", "Attack!", "Replay", "War Results", "War Log", the chat or the buttons of a clan, and
+War!", "Attack!" (without `--attack`), "Replay", "War Results", "War Log", the chat or the buttons of a clan, and
 only the job for a friend knows "Scout" (`war_tap`).
+
+### The attack of the Battle Day
+
+Off by default. In `config/local.toml`:
+
+```toml
+[war]
+attack = "on"    # or "dry": everything up to "Attack!", which is only logged
+```
+
+Then start `cocbot panel` again, press `3`, choose the enemy and confirm. On the Battle Day (and
+in no other phase) the panel then starts `cocbot war --target ID --attack`; both the key and
+the flag are needed. The panel uses up the choice at once, so there is no way to attack by hand
+with the command alone. The job (`war_attack.py`)
+
+1. opens the army editor from the village: only a full army goes on (troops, spells and all
+   heroes; a hero that is being upgraded makes it "not full"),
+2. finds the base as `--target` does; only `found` is attacked, never `name_unsure`,
+3. proves the open panel again (number, name, both clans, Battle Day, not a spectator, a lit
+   "Attack!") and writes `logs/war_attack.<ID>.json` **before** the tap: a choice is attacked at
+   most once, also after a crash,
+4. taps "Attack!" and goes through what follows, as in a ranked battle: the army window (the
+   army is read again), "Confirm Attack", the clouds,
+5. fights with `[battle]` like every attack, to the end of the battle, and goes home. Stars and
+   percent stand in the note, in `logs/war_list.json` and on the page.
+
+**The lit "Attack!" of a war and everything behind it were never seen.** What is not recognised is
+not tapped; it is saved in `captures/unknown` and waited out. The results: `attacked`,
+`attack_unsure` ("Attack!" was tapped but no end of a battle was seen: look at the game),
+`not_attacked` (nothing has begun, the log says why) and `army_not_full`. If the enemy village
+of a war is not recognised, the bot places nothing, and the attack may be lost.
 
 `cocbot war --base IMAGE...` judges enemy bases on saved scout pictures (zoomed out as far as
 it goes) and sends nothing: the town hall, how many air defenses, infernos, air sweepers and
@@ -986,7 +1019,7 @@ cocbot research [--dry-run] [--read IMAGE...]  # one lab research call (see conf
 cocbot obstacles [--dry-run] [--limit N] [--read IMAGE...]  # remove bushes and mushrooms by [obstacles]
 cocbot rewards [--dry-run | --look | --read IMAGE...]  # loot cart, pass, achievements by [rewards]
 cocbot night [--look | --dry-run | --collect | --upgrade | --attack N | --read IMAGE...]  # one trip to the night village by [night]
-cocbot war (--look | --dry-run | --list | --target ID | --read IMAGE... | --base IMAGE...)  # look at the clan war, judge bases; never attacks
+cocbot war (--look | --dry-run | --list | --target ID [--attack] | --read IMAGE... | --base IMAGE...)  # look at the clan war, judge bases; attacks only a picked base with --attack and [war] attack
 python -m cocbot.enemy_cli IMAGE...        # buildings of an enemy village on saved PNGs, by tile
 cocbot capture --interval S --count N [--label L] [--out DIR]   # save N frames, S seconds apart
 ```
@@ -1049,7 +1082,7 @@ of the paths; game pictures and logs can show player names. The bot can go on me
 |-----|--------------|
 | `1` Betreuen (Village Care) | `cocbot run --upgrade --items --research`: everything but attacks |
 | `2` Farmen (Home Farm) | the same with `--attack`, and `--army` when `config/army.toml` has `enabled = true`: attacks by `[farm]`, one after the other until gold, elixir and dark elixir are all full, then one per `full_interval_s`. The bot sees by itself when they are full. The limits of `[farm]` hold too (by default 40 an hour and 1000 per run) |
-| `3` Clankrieg (Clan War) | stops the bot cleanly, reads all enemies and lets the user choose one; no attack yet |
+| `3` Clankrieg (Clan War) | stops the bot cleanly, reads all enemies and lets the user choose one; with `[war] attack = "on"` it is attacked once on the Battle Day |
 | `W` | after `3`: start the same kind of run again that was stopped for it (never by itself) |
 | `4` Nachtwelt (Night Farm) | the same as `1` with `--night --night-farm`; like every card of the night village only when `[night]` has `enabled = true` |
 | `5` Farmen + Nachtwelt (Home + Night Farm) | `2` and `4` in one run, which takes the boat in the breaks |

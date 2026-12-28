@@ -1,6 +1,13 @@
 // The enemies of the clan war. The user chooses; nothing here ever chooses for him.
 import { $, list, make, show, stars, text } from "./dom.js";
 
+// What the bot does with the chosen enemy (war.attack).
+const DOES = {
+  off: "The bot only finds it, it does not attack.",
+  dry: "This is a test: the bot does everything but the tap on Attack!.",
+  on: "The bot attacks it once, with a full army.",
+};
+
 function drawBases({ bases, busy, wanted, closed }, pick) {
   return bases.map((base) => {
     const node = make("button", "base");
@@ -26,9 +33,8 @@ export function drawWar(war, doing, pick) {
   }
   text("war-facts", facts.join("  ·  "));
   text("war-status", war.beside ? `${war.status} Another account now? Click Read again.` : war.status);
-  text("war-safety", war.no_target ? war.no_target : war.list_id
-    ? "Click the enemy you want. The bot only finds it, it does not attack yet."
-    : "You pick the enemy. The bot only finds it, it does not attack yet.");
+  text("war-safety", war.no_target ? war.no_target : `${war.list_id
+    ? "Click the enemy you want." : "You pick the enemy."} ${DOES[war.attack]}`);
   text("war-note", war.message);
   show("war-note", Boolean(war.message));
   const busy = doing || war.busy;

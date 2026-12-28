@@ -88,7 +88,9 @@ def test_the_largest_list_fits(tmp_path):
         {"bases": [{"number": 1, "stars": 0, "name": None}] * 2},
         {"bases": []},
         {"result": {}},
-        {"result": {"pick_id": "a" * 32, "code": "attacked", "at": NOW, "number": 1}},
+        {"result": {"pick_id": "a" * 32, "code": "won", "at": NOW, "number": 1}},
+        {"result": {"pick_id": "a" * 32, "code": "attacked", "at": NOW, "number": 1, "stars": 4}},
+        {"result": {"pick_id": "a" * 32, "code": "found", "at": NOW, "number": 1, "x": 1}},
         {"result": {"pick_id": "a" * 32, "code": "found", "at": NOW, "number": 51}},
     ],
 )
@@ -258,3 +260,16 @@ def test_a_pick_can_be_taken_back(tmp_path):
     drop_pick(tmp_path, pick.id)
     drop_pick(tmp_path, pick.id)
     assert take_pick(tmp_path, pick.id, war, NOW) is TargetCode.NO_PICK
+
+
+def test_the_stars_of_an_attack_are_kept_and_a_result_of_before_is_still_read(tmp_path):
+    war = enemies()
+    write_list(tmp_path, war)
+    result = TargetResult("a" * 32, TargetCode.ATTACKED, NOW, 1, 2, 71)
+    assert write_result(tmp_path, war.list_id, result)
+    assert read_list(tmp_path).result == result
+    path = tmp_path / LIST_FILE
+    data = json.loads(path.read_text())
+    data["result"] = {"pick_id": "a" * 32, "code": "found", "at": NOW, "number": 1}
+    path.write_text(json.dumps(data))
+    assert read_list(tmp_path).result == TargetResult("a" * 32, TargetCode.FOUND, NOW, 1)

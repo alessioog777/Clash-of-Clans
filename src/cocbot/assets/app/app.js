@@ -213,9 +213,12 @@ function choose(mode) {
 
 function pick(base) {
   const who = base.name ? `No. ${base.number}, ${base.name}` : `No. ${base.number}`;
-  ask(`Look at ${who}?`,
-    "The bot finds exactly this village in the game, opens it and waits there. "
-    + "Nothing is attacked.", "Yes, this village", "No, another one",
+  const attacks = state.war.attack === "on";
+  ask(attacks ? `Attack ${who}?` : `Look at ${who}?`,
+    attacks ? "The bot finds exactly this village and attacks it with one real war attack, only "
+      + "with a full army. It cannot be taken back."
+      : "The bot finds exactly this village in the game and opens it. Nothing is attacked.",
+    attacks ? "Yes, attack it" : "Yes, this village", "No, another one",
     { do: "war_pick", number: base.number, list_id: state.war.list_id });
 }
 

@@ -1,4 +1,4 @@
-"""``cocbot war``: look at the clan war and find a chosen enemy. There is no attack.
+"""``cocbot war``: look at the clan war, find a chosen enemy and, only when asked, attack it.
 
 ``--look`` opens the war from the village, reads both maps, goes back to the village and
 prints the finding. ``--dry-run`` says what is on the screen and logs the first tap instead
@@ -11,8 +11,10 @@ ID`` (``war_target``). While one goes on the panel can stop it like a run (``con
 
 Every visit that read a map leaves what it saw for the panel (``war_status``).
 
-The attack is missing because the Battle Day was seen as "War Spectator" only: neither what the
-map says to somebody in the war nor a lit attack button. They have to be captured first.
+``--target ID --attack`` goes on from the found base with one attack (``war_attack``), when
+``[war] attack`` in the configuration says so too ("dry": the tap on "Attack!" is only logged).
+No other way of this command attacks. A Battle Day was seen as "War Spectator" only, so the lit
+button and all behind it are not from pictures of a war.
 """
 
 import argparse
@@ -29,9 +31,11 @@ from cocbot.geometry import Frame
 from cocbot.items_cli import dump_saver
 from cocbot.screencap import decode_frame
 from cocbot.vision import ScreenClassifier
+from cocbot.war_attack import AttackHand, attack_parts
 from cocbot.war_base import AIR_DEFENSE, CLAN_CASTLE, INFERNO, SWEEPER, WarBase, load_war_reader
+from cocbot.war_config import WarAttack, war_config
 from cocbot.war_estimate import estimate
-from cocbot.war_files import TargetCode, is_pick_id, read_list, take_pick
+from cocbot.war_files import TargetCode, WarPick, is_pick_id, read_list, take_pick
 from cocbot.war_friend import run_plan
 from cocbot.war_hand import STOPS, WarHand, WarResult, WarStatus, make_war_hand
 from cocbot.war_list import ListHand, save_team, saved_clans, saved_name
@@ -44,10 +48,10 @@ from cocbot.war_target import TargetHand, report
 def add_war_parser(commands: argparse._SubParsersAction) -> None:
     war = commands.add_parser(
         "war",
-        help="look at the clan war and go back to the village (never attacks)",
+        help="look at the clan war and go back to the village",
         description="Reads the clan war: the phase, whether we only watch, the enemy bases and "
-        "their stars; finds the base chosen in the panel. It never attacks, never starts a war "
-        "and never chooses a base.",
+        "their stars; finds the base chosen in the panel. It attacks only that base and only "
+        "with --attack and [war] attack; it never starts a war and never chooses a base.",
     )
     how = war.add_mutually_exclusive_group(required=True)
     how.add_argument(
@@ -63,6 +67,12 @@ def add_war_parser(commands: argparse._SubParsersAction) -> None:
         "--target",
         metavar="ID",
         help="open the panel of the base picked in cocbot panel (ID of the pick) and stop there",
+    )
+    war.add_argument(
+        "--attack",
+        action="store_true",
+        help="with --target ID, on the Battle Day: attack that base once, with a full army. "
+        'Needs [war] attack = "on" (or "dry": "Attack!" is only logged) in the configuration',
     )
     war.add_argument(
         "--friend",
@@ -192,8 +202,13 @@ def _no_names(crops: Sequence[Frame]) -> list[NameText]:
 
 
 def _target(
-    make: Callable[..., TargetHand], directory: Path, control: RunControl, pick_id: str
+    make: Callable[..., TargetHand],
+    directory: Path,
+    control: RunControl,
+    pick_id: str,
+    attack: Callable[[WarPick], dict[str, object]] | None = None,
 ) -> int:
+    """``attack``: what the hand needs to attack the base it has found; None: it stops there."""
     war_list = read_list(directory)
     # Used up before anything is done, so no crash can make it count twice.
     pick = take_pick(directory, pick_id, war_list, time.time())
@@ -203,23 +218,32 @@ def _target(
         print(f"target: {pick.value}")
         return 1
     assert war_list is not None
-    code = TargetCode.FAILED
+    code, hand = TargetCode.FAILED, None
     try:
+        more = {} if attack is None else attack(pick)
         hand = make(
-            kind=TargetHand,
+            kind=TargetHand if attack is None else AttackHand,
             number=pick.number,
             clans=saved_clans(directory, war_list),
             name=saved_name(directory, war_list, pick.number),
             enemies=len(war_list.bases),
+            **more,
         )
         result = _run(hand, directory)
         code = hand.outcome
     finally:
         # Also after an error of the device: the panel must not wait for an answer.
-        report(directory, war_list, pick_id, code, time.time(), pick.number)
+        note = getattr(hand, "note", None)
+        if code is TargetCode.FAILED and note is not None and note.begun:
+            code = hand.outcome  # cut off, but the attack was made
+        said = (None, None) if note is None else (note.stars, note.percent)
+        report(directory, war_list, pick_id, code, time.time(), pick.number, said)
     _end(result, control, hand.clock())
     print(f"target: {code.value} number={pick.number}")
-    return 0 if code is TargetCode.FOUND and result.status not in STOPS else 1
+    if note is not None:
+        print(f"attack: begun={note.begun} stars={note.stars} percent={note.percent}")
+    good = (TargetCode.FOUND, TargetCode.ATTACKED)
+    return 0 if code in good and result.status not in STOPS else 1
 
 
 def _job(
@@ -229,22 +253,39 @@ def _job(
     connect: Callable[[], object],
     sleep: Callable[[float], None],
     clock: Callable[[], float],
+    attack: WarAttack = WarAttack.OFF,
 ) -> int:
     directory = config.logging.dir
+    save = dump_saver(config.capture.dir)
     with RunControl(directory, war=True) as control:
         # Says "running", so that the panel can send a request.
         control.step(clock())
 
+        device: list[object] = []
+
+        def connected() -> object:
+            if not device:
+                device.append(connect())
+            return device[0]
+
         def make(**more: object) -> WarHand:
             return make_war_hand(
-                config, classifier, connect(), dry_run=False,  # type: ignore[arg-type]
-                save=dump_saver(config.capture.dir), sleep=sleep, clock=clock,
+                config, classifier, connected(), dry_run=False,  # type: ignore[arg-type]
+                save=save, sleep=sleep, clock=clock,
                 halt=control.asked_to_halt, **more,  # type: ignore[arg-type]
+            )  # fmt: skip
+
+        def parts(pick: WarPick) -> dict[str, object]:
+            return attack_parts(
+                config, classifier, connected(), pick,  # type: ignore[arg-type]
+                dry=attack is not WarAttack.ON, save=save, sleep=sleep, clock=clock,
+                wall=time.time, halt=control.asked_to_halt,
             )  # fmt: skip
 
         if args.list:
             return _list(make, directory, control)  # type: ignore[arg-type]
-        return _target(make, directory, control, args.target)  # type: ignore[arg-type]
+        attacks = None if attack is WarAttack.OFF else parts
+        return _target(make, directory, control, args.target, attacks)  # type: ignore[arg-type]
 
 
 def cmd_war(
@@ -256,6 +297,8 @@ def cmd_war(
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
 ) -> int:
+    if args.attack and (args.target is None or args.friend is not None):
+        raise InputError("--attack needs --target ID: the base picked in cocbot panel")
     if args.friend is not None:
         return run_plan(args, config, classifier, connect, locked, sleep, clock)
     if args.hall is not None:
@@ -271,8 +314,12 @@ def cmd_war(
     if args.target is not None and not is_pick_id(args.target):
         raise InputError("--target needs the id of a pick (32 hex digits)")
     if args.list or args.target is not None:
-        with locked("reading the clan war" if args.list else "looking for the chosen enemy"):
-            return _job(args, config, classifier, connect, sleep, clock)
+        attack = war_config(args.config).attack if args.attack else WarAttack.OFF
+        if args.attack and attack is WarAttack.OFF:
+            raise InputError('--attack needs [war] attack = "on" in config/local.toml')
+        what = "attacking the chosen enemy" if args.attack else "looking for the chosen enemy"
+        with locked("reading the clan war" if args.list else what):
+            return _job(args, config, classifier, connect, sleep, clock, attack)
     with locked("looking at the clan war"):
         device = connect()
         if args.dry_run:

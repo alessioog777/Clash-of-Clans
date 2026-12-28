@@ -27,11 +27,13 @@ from cocbot.config import Config
 from cocbot.device import Device
 from cocbot.errors import SessionLocked
 from cocbot.events import error_text, format_event
+from cocbot.geometry import Frame
 from cocbot.handlers import Handler, TickContext
 from cocbot.night_hand import Saver
 from cocbot.ranked_look import CardState
 from cocbot.ranked_search import RankedSearch
 from cocbot.ranked_status import StatusFile
+from cocbot.scout_layout import ScoutLayout
 from cocbot.scout_tap import no_effect
 from cocbot.state import Screen
 from cocbot.vision import ScreenClassifier
@@ -57,11 +59,12 @@ Fight = Callable[[Device, RankedSearch], AttackResult]
 
 
 class Pictures:
-    """Saves what nobody has seen yet on the way through a ranked battle: every screen that
+    """Saves what nobody has seen yet on the way through a battle that counts: every screen that
     stays unknown, and the result."""
 
-    def __init__(self, save: Saver) -> None:
+    def __init__(self, save: Saver, label: str = "ranked") -> None:
         self._save = save
+        self._label = label
         self._left = PICTURES
         self._unknown_at: float | None = None
         self._result = False
@@ -69,7 +72,7 @@ class Pictures:
     def see(self, sight: Sight) -> None:
         if sight.screen is Screen.BATTLE_RESULT and not self._result:
             self._result = True
-            self._save(sight.frame, "ranked_result")
+            self._save(sight.frame, f"{self._label}_result")
         if sight.screen is not Screen.UNKNOWN:
             self._unknown_at = None
         elif self._unknown_at is None:
@@ -77,7 +80,7 @@ class Pictures:
         elif self._left > 0 and sight.at - self._unknown_at >= UNKNOWN_S:
             self._left -= 1
             self._unknown_at = sight.at + 30.0  # the same screen again only after a while
-            self._save(sight.frame, "ranked_unknown")
+            self._save(sight.frame, f"{self._label}_unknown")
 
 
 class RankedRoutine:
@@ -321,25 +324,20 @@ class RankedRoutine:
         )  # fmt: skip
 
 
-def make_ranked(
+def make_fight(
     config: Config,
     classifier: ScreenClassifier,
     *,
-    run_id: str,
-    halt: Callable[[], bool],
     save: Saver,
-    once: bool = False,
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
-    wall_clock: Callable[[], float] = time.time,
     templates_dir: Path | None = None,
-    made: Callable[[RankedRoutine], None] = lambda _routine: None,
-    not_ready: Callable[[], str] = lambda: "",
-    castle: CastleWait | None = None,
-) -> Callable[[Handler], Handler]:
-    """For ``build_registry``, like ``farm.make_farm``: every file is loaded and checked here.
-    The troops are laid down by the same plan as at the farm, but without its rules about
-    loot, spared troops and speed."""
+    label: str = "ranked",
+    also_home: Callable[[Frame], bool] | None = None,
+) -> tuple[ScoutLayout, Fight]:
+    """How one battle that counts is played: by the same plan as at the farm, but without its
+    rules about loot, spared troops and speed. Every file is loaded and checked here. ``label``
+    begins the names of the pictures it saves; ``also_home``: see ``attack_home.WayHome``."""
     from cocbot.attack_layout import load_attack_layout
     from cocbot.enemy_aim import aim_for
     from cocbot.enemy_edge import edge_finder
@@ -357,14 +355,6 @@ def make_ranked(
     aim = aim_for(config.zap, config.capture.dir)
     edges = edge_finder(config.edge_points, layout.battle)
 
-    def make_search(
-        device: Device, *, expected: int | None, look_only: bool, began: Callable[[], None]
-    ) -> RankedSearch:
-        return RankedSearch(
-            config.scout, scout, classifier, device, save=save, sleep=sleep, clock=clock,
-            halt=halt, expected=expected, look_only=look_only, began=began,
-        )  # fmt: skip
-
     def fight(device: Device, search: RankedSearch) -> AttackResult:
         attack = Attack(
             config.scout,
@@ -381,9 +371,42 @@ def make_ranked(
             step_out=config.edge_points.step_out,
             search=search,
             counted=True,
-            on_look=Pictures(save).see,
+            on_look=Pictures(save, label).see,
+            also_home=also_home,
         )
         return attack.run()
+
+    return scout, fight
+
+
+def make_ranked(
+    config: Config,
+    classifier: ScreenClassifier,
+    *,
+    run_id: str,
+    halt: Callable[[], bool],
+    save: Saver,
+    once: bool = False,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+    wall_clock: Callable[[], float] = time.time,
+    templates_dir: Path | None = None,
+    made: Callable[[RankedRoutine], None] = lambda _routine: None,
+    not_ready: Callable[[], str] = lambda: "",
+    castle: CastleWait | None = None,
+) -> Callable[[Handler], Handler]:
+    """For ``build_registry``, like ``farm.make_farm``: every file is loaded and checked here."""
+    scout, fight = make_fight(
+        config, classifier, save=save, sleep=sleep, clock=clock, templates_dir=templates_dir
+    )
+
+    def make_search(
+        device: Device, *, expected: int | None, look_only: bool, began: Callable[[], None]
+    ) -> RankedSearch:
+        return RankedSearch(
+            config.scout, scout, classifier, device, save=save, sleep=sleep, clock=clock,
+            halt=halt, expected=expected, look_only=look_only, began=began,
+        )  # fmt: skip
 
     def wrap(village: Handler) -> Handler:
         routine = RankedRoutine(

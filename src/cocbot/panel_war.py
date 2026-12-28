@@ -16,7 +16,7 @@ from cocbot.panel_input import CTRL_C, ESC, Click, Event, Nav, Wheel
 from cocbot.panel_view import WIDTH, Line, Style
 from cocbot.panel_war_text import (
     CHOOSE,
-    NOT_BUILT,
+    DOES,
     PREVIEW,
     WHY_NOT,
     busy_lines,
@@ -29,7 +29,8 @@ from cocbot.panel_war_text import (
     refusal,
     stars_text,
 )
-from cocbot.war_files import MAX_BASES, MAX_STARS, WarBase, WarList
+from cocbot.war_config import WarAttack
+from cocbot.war_files import MAX_BASES, MAX_STARS, ListPhase, WarBase, WarList
 from cocbot.war_status import WarNow, span
 
 # A second click of the hand that chose the row must not answer the question.
@@ -117,6 +118,8 @@ class WarPage:
         # A bot was stopped for this page: [W] starts it again.
         self.can_go_on = False
         self.war_list: WarList | None = None
+        # ``[war] attack``; what it means for the list that is shown: ``attack``.
+        self.allowed = WarAttack.OFF
         # The last thing known about the war, also from before this page was opened. Its part
         # counts as said now: whoever sets it has dropped what is over (``WarNow.settled``).
         self.status: WarNow | None = None
@@ -163,6 +166,12 @@ class WarPage:
     @property
     def message(self) -> str:
         return self._message
+
+    @property
+    def attack(self) -> WarAttack:
+        """What the bot does with a base that is picked now: only the Battle Day has attacks."""
+        war = self.war_list
+        return self.allowed if war and war.phase is ListPhase.BATTLE else WarAttack.OFF
 
     @property
     def no_target(self) -> str:
@@ -404,9 +413,9 @@ class WarPage:
         if why:
             safety = [Line(why, Style.WARN), Line(WHY_NOT[why], Style.WARN)]
         else:
-            armed = war is not None and war.armed
+            armed = self.attack is not WarAttack.OFF or (war is not None and war.armed)
             first = Line(CHOOSE, Style.GOOD) if armed else Line(PREVIEW, Style.WARN)
-            safety = [first, Line(NOT_BUILT, Style.WARN)]
+            safety = [first, Line(DOES[self.attack], Style.WARN)]
         lines = [
             Line(f"{title}{now.strftime('%H:%M:%S'):>{width - len(title)}}", Style.TITLE),
             Line("-" * width, Style.DIM),
@@ -479,7 +488,7 @@ class WarPage:
     def _question(self, number: int, hits: dict[int, tuple[Spot, ...]], row: int) -> list[Line]:
         base = None if self.war_list is None else self.war_list.base(number)
         assert base is not None or number == _READ_AGAIN
-        lines, yes, no = question(base, self.drops)
+        lines, yes, no = question(base, self.drops, self.attack)
         if self._clicks:
             start = len(yes) + 4
             hits[row + 3] = (

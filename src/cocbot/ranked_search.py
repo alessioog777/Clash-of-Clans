@@ -408,7 +408,7 @@ class RankedSearch:
             try:
                 frame, seen = self._look()
                 last = seen.screen
-                if last is Screen.VILLAGE:
+                if self._is_out(frame, seen):
                     return True, None
                 if self._asked(frame, seen) and self._tapper.left(CANCEL) > 0:
                     self._tapper.press(CANCEL)
@@ -427,6 +427,10 @@ class RankedSearch:
             if self._clock() >= deadline:
                 return False, last
             self._sleep(self._cfg.poll_interval_s)
+
+    def _is_out(self, _frame: Frame, seen: Classification) -> bool:
+        """Whether everything this way in has opened is closed again."""
+        return seen.screen is Screen.VILLAGE
 
     def _leave_quietly(self) -> None:
         try:

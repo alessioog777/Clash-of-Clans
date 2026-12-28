@@ -168,9 +168,9 @@ class Config:
         return Size(self.emulator.width, self.emulator.height)
 
 
-# Sections that a loader of their own reads (items, obstacles, research and night _config
+# Sections that a loader of their own reads (items, obstacles, research, night and war _config
 # modules): parse_config leaves them to it.
-OWN_LOADER_SECTIONS = frozenset({"items", "research", "obstacles", "night"})
+OWN_LOADER_SECTIONS = frozenset({"items", "research", "obstacles", "night", "war"})
 
 _SECTIONS: dict[str, type] = {
     "bot": BotConfig,

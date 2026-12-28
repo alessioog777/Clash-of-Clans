@@ -155,7 +155,13 @@ def confirm_shown(frame: Frame) -> bool:
 
 def ranked_army(frame: Frame) -> RankedArmy | None:
     """The army of the ranked window; None when that window is not shown."""
-    if not ranked_window(frame):
+    return army_counts(frame) if ranked_window(frame) else None
+
+
+def army_counts(frame: Frame) -> RankedArmy | None:
+    """The same numbers of any army window and of the army editor, which have them at the same
+    places. That one of them is shown is the caller's look. None: another size of frame."""
+    if not _fits(frame):
         return None
     return RankedArmy(
         _ratio(_number(HEROES.crop(frame)), WHITE, WINDOW_SCALES, MOST_HEROES),

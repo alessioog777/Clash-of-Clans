@@ -42,6 +42,7 @@ from cocbot.panel_war import Act, PageOrder
 from cocbot.panel_war_text import dropped
 from cocbot.proc import Runner
 from cocbot.updates import EXIT_UPDATE, Updater, make_updater, take_resume
+from cocbot.war_config import war_config
 from cocbot.window_game import minimize_lost_window
 
 log = logging.getLogger("cocbot.panel")
@@ -456,7 +457,13 @@ def build_panel(
         return {name: getattr(account, name) for name, size in capacity.items() if not size}
 
     updater = make_updater(runs, directory, config.root)
-    desk = None if args.dry_run else ClanDesk(runs, directory, mouse=mouse)
+    desk = (
+        None
+        if args.dry_run
+        else ClanDesk(
+            runs, directory, mouse=mouse, attack=war_config(args.config, root=config.root).attack
+        )
+    )
     panel = Panel(
         runs, tail, painter, capacity=capacity, night=NightSwitch(args.config),
         desk=desk, updater=updater, learned=learned, status=status,

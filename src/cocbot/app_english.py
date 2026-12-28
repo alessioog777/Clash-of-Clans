@@ -188,6 +188,8 @@ _PATTERNS: tuple[tuple[re.Pattern[str], Callable[[re.Match[str]], str]], ...] = 
      lambda _m: "The bot finishes up, then it makes the plan ..."),
     (re.compile(r"Nr\. (\d+) wird im Spiel gesucht, es wird nicht angegriffen \.\.\."),
      lambda m: f"Looking for no. {m[1]} in the game. Nothing is attacked ..."),
+    (re.compile(r"Nr\. (\d+) wird im Spiel gesucht und angegriffen \.\.\."),
+     lambda m: f"Looking for no. {m[1]} in the game, then attacking it once ..."),
     (re.compile(r"Kein Ergebnis\. (.+)", re.DOTALL), lambda m: f"No result. {english(m[1])}"),
     # What follows is the English line of an error.
     (re.compile(r"(mit einem Fehler beendet|Start fehlgeschlagen): .*", re.DOTALL),
