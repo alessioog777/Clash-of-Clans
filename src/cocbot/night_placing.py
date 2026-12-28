@@ -1,9 +1,9 @@
 """How the troops of one stage of a night battle go down (``night_battle`` has the rest).
 
-The hero, the boxer giants and the P.E.K.K.As go first: the witches live only as long as
-those take the fire, and a witch that is alive at the end of the first stage fights on in the second. So nobody
-is left alone in front of the base: when the game refused the front ones and takes another
-troop, they are tried again there at once.
+The hero, the boxer giants and the P.E.K.K.As go first: the witches live only as long as those
+take the fire, and a witch that is alive at the end of the first stage fights on in the second.
+So nobody is left alone in front of the base: when the game refused the front ones and takes
+another troop, they are tried again there at once.
 """
 
 import logging
