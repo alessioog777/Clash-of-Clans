@@ -214,6 +214,15 @@ RESULT = Layout(
 )
 # The result of an attack on the own village: nothing at the edges but "Return Home".
 ATTACKED = Layout("attacked", RESULT.base, _many("L", 0.15, (0, 610, 146, 140)))
+# "Welcome Back Chief!" is larger than at 16:10, its title not quite as much: measured on a
+# picture of a player (28.12., 1587x893).
+WELCOME = Layout(
+    "welcome",
+    Part(ALL, "C", 1.04, "M"),
+    (Part(Region(370, 70, 460, 62), "C", 1.026, "M"),),
+    keep_out=WINDOW.keep_out,
+    ask_strip=True,
+)
 # The season pass: its price hangs on the left edge, the tabs and the X on the right one. The
 # lower row of cards runs from edge to edge; its right end, for which the frame has no room, is
 # shown below, where the reader of the cards looks too (``rewards_layout.PASS_CLAIM_MORE``). It
@@ -317,6 +326,7 @@ LAYOUTS: Mapping[str, Layout] = {
         BACKPACK,
         RESULT,
         ATTACKED,
+        WELCOME,
         SEASON_PASS,
         WAR_RESULTS,
         WAR_MAP,

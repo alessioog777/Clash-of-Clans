@@ -103,6 +103,7 @@ def reference(frame):
     battle = SimpleNamespace(
         _clock=clock, _sleep=clock.sleep, _sight=lambda: SimpleNamespace(bar=odd),
         _timing=SimpleNamespace(poll_interval_s=0.5),
+        _dump_bar=lambda _unit: None,
     )  # fmt: skip
     return Battle._reference(battle)
 

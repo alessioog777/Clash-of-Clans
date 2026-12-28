@@ -170,7 +170,8 @@ def test_a_view_that_swings_back_counts_as_zoomed_out(cfg, sim, clock):
     assert result.report.deployed == FULL
 
 
-def test_an_unreadable_troop_bar_ends_the_battle_for_free(cfg, sim, clock):
+def test_an_unreadable_troop_bar_ends_the_battle_for_free(cfg, sim, clock, logs):
+    kept = []
     attack = Attack(
         cfg,
         shipped_attack_layout(),
@@ -180,10 +181,13 @@ def test_an_unreadable_troop_bar_ends_the_battle_for_free(cfg, sim, clock):
         sleep=sim.sleep,
         clock=clock,
         read_bar=lambda frame: None,
+        bar_dump=lambda unit, bar: kept.append((unit, bar.shape)),
     )
     result = attack.run(0, accept)
     assert_free_end(sim, result)
     assert result.reason == "the troop bar could not be read"
+    assert kept == [("unread", (150, 1200, 3))]
+    assert "attack_bar_unread" in logs.text
     assert sim.wheels == [] and sim.map_taps == []
 
 

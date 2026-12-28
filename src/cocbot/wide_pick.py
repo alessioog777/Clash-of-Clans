@@ -117,6 +117,9 @@ ATTACKED_HOME = _mark(
     _LEFT,
     0.87,
 )
+# Its font may be drawn a little larger or smaller: 0.62 when 2.4 % off, 0.26 on other screens.
+WELCOME_TITLE = _mark("dialog/welcome_title_en.png", (380, 72, 440, 56), at.WELCOME.parts[0], 0.6)
+WELCOME_OKAY = _mark("dialog/welcome_okay_en.png", (572, 588, 84, 54), at.WELCOME.base, 0.85)
 NIGHT_DAMAGE = _mark("night/result_damage.png", (502, 266, 196, 44), at.NIGHT_RESULT.base, 0.6)
 DEFENDER = _mark("night/defender.png", (50, 9, 78, 26), _LEFT, 0.75)
 ENEMY_ARROW = _mark("war/to_enemy.png", (1084, 330, 76, 94), _RIGHT, 0.6)
@@ -245,4 +248,6 @@ def _decide(lit: Callable[[Mark], bool]) -> Layout:
         return at.WAR_RESULTS
     if lit(PASS_X) and lit(PASS_WORDS):
         return at.SEASON_PASS
+    if lit(WELCOME_OKAY) and lit(WELCOME_TITLE):
+        return at.WELCOME
     return at.ATTACKED if lit(ATTACKED_HOME) else at.WINDOW

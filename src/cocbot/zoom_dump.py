@@ -29,6 +29,7 @@ from cocbot.battle_speed import SpeedDump
 from cocbot.geometry import Frame
 from cocbot.screencap import save_png
 from cocbot.supervisor import format_event
+from cocbot.unknown_dump import BAR_SUBDIR
 
 log = logging.getLogger("cocbot.attack")
 
@@ -37,7 +38,6 @@ SCALE = 0.5
 MAX_PER_RUN = 10
 SPEED_SUBDIR = "speed"
 SPEED_MAX_PER_RUN = 6
-BAR_SUBDIR = "battle"
 BAR_MAX_PER_RUN = 20
 ENEMY_SUBDIR = "enemy"
 ENEMY_MAX_PER_RUN = 20
