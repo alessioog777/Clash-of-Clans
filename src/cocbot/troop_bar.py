@@ -43,6 +43,7 @@ from cocbot.troop_cards import (
     rim_runs,
     unit_of,
 )
+from cocbot.troop_event import find_event_cards, on_event_card
 
 __all__ = [
     "COUNTED_KINDS",
@@ -184,8 +185,14 @@ def read_troop_bar(frame: Frame, layout: TroopBarLayout) -> TroopBar | None:
     cards: list[FoundCard] = []
     clean = True
     strays: list[tuple[int, int]] = []
+    selected = find_selected(frame, layout)
+    event = [
+        card
+        for card in find_event_cards(frame, layout)
+        if not any(abs(card.rect.x - other.rect.x) < layout.card_width for other in selected)
+    ]
     for start, length in rim_runs(frame, layout):
-        if length < STRAY_MIN:
+        if length < STRAY_MIN or on_event_card(event, start, length):
             continue
         left = start - layout.rim_inset
         if (
@@ -200,7 +207,8 @@ def read_troop_bar(frame: Frame, layout: TroopBarLayout) -> TroopBar | None:
                 clean = False
             continue
         cards.append(_read_ready(frame, start, layout))
-    selected, used = find_selected(frame, layout), find_used(frame, layout)
+    cards.extend(event)
+    used = find_used(frame, layout)
     if scaled.active():
         grown = [card for card in used if card.state in (CardState.DEPLOYED, CardState.SPENT)]
         used = [card for card in used if card not in grown]
