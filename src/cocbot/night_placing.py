@@ -160,13 +160,17 @@ class NightPlacing:
             """The button "Boost Heroes" is there until a troop landed or the battle began."""
             return bool(stage.good) or stage.began or not on_button(p)
 
-        room = [p for p in (*points, *spare) if p not in stage.refused and usable(p)]
-        if len(room) < FEW and not stage.good:
-            more = [p for p in elsewhere(frame) if p not in stage.refused]
-            points, spare = (room or more[:1]) + more, []
+        def left(among: list[Point]) -> list[Point]:
+            return [p for p in among if p not in stage.refused and usable(p)]
+
+        if not stage.good and len(left([*points, *spare])) < FEW:
+            more = left(elsewhere(frame))
             log.info(format_event("night_elsewhere", places=len(more)))
-        if not points:
-            points = [*first_places(frame, outline, len(order))[0]]
+            # The troops stay together: ``points`` are all in one part of the floor.
+            if left(points) or not more:
+                spare = [*spare, *more]
+            else:
+                points, spare = more, [*spare, *points]
         if all(p in stage.refused or not usable(p) for p in (*points, *spare)):
             stage.refused.clear()
         log.info(

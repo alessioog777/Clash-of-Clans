@@ -39,3 +39,13 @@ def test_the_place_under_the_button_serves_once_the_battle_began(monkeypatch):
     NightBattle(battle_hand(game)).fight()
     ground = [at for at, kind, _ in game.log if kind == "ground"]
     assert ground and ground[0] - game.log[0][0] >= 0 and game.stage == 2
+
+
+def test_the_army_is_not_split_when_only_one_usual_place_is_left(monkeypatch):
+    """Battle 1284 of 27.12.2026: one place at the left and one at the right."""
+    usual = [Point(200, 480)], [Point(960, 440)]
+    monkeypatch.setattr(night_placing, "first_places", lambda *_: usual)
+    monkeypatch.setattr(night_placing, "elsewhere", lambda _: [Point(940, 460), Point(916, 470)])
+    game = BattleGame()
+    NightBattle(battle_hand(game)).fight()
+    assert [point.x for _, point in game.kinds("ground")][:6] == [200] * 6
