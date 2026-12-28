@@ -11,11 +11,10 @@ import re
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from functools import partial
 from pathlib import Path
 
 from cocbot.config import Config, GameConfig
-from cocbot.emulator_hang import EmulatorHang, past_a_hang
+from cocbot.emulator_hang import EmulatorHang, past_a_hang, service_log
 from cocbot.errors import (
     BotError,
     GameError,
@@ -219,13 +218,17 @@ class WindowGame:
 
     def _start_shaped(self, hwnd: int | None) -> None:
         """``hwnd``: the window of the game that has to be closed first."""
+
+        def again() -> None:
+            self._closed = True  # the bot has just ended it
+            self._launch_shaped(self._plan(None), close=False)
+
+        def start() -> None:
+            self._launch_shaped(self._plan(hwnd), close=hwnd is not None)
+
         try:
             with self._lock_only_pauses():
-                past_a_hang(
-                    self._hang,
-                    lambda: self._launch_shaped(self._plan(hwnd), close=hwnd is not None),
-                    lambda: self._launch_shaped(self._plan(None), close=False),
-                )
+                past_a_hang(self._hang, start, again)
         except ScreenFixError:
             if self._closed:
                 self._open_anyway()
@@ -433,6 +436,7 @@ def build_window_session(
     *,
     fix_screen: bool = False,
     must_be_right: bool = False,
+    end_hung: bool = True,
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
 ) -> WindowSession:
@@ -467,8 +471,10 @@ def build_window_session(
     hang = None
     if api is None:
         win32 = Win32Api()
-        shown = partial(win32.windows_of, CLASS_PREFIX)
-        hang = EmulatorHang(runner, config.timeouts.command_s, shown)
+        if end_hung:
+            seconds = config.timeouts.command_s
+            shown = lambda: win32.windows_of(CLASS_PREFIX)  # noqa: E731
+            hang = EmulatorHang(runner, seconds, shown, sleep, service_log())
     game = WindowGame(
         window,
         config.game,

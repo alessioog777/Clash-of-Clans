@@ -3,9 +3,12 @@
 Seen live on 28.12.: its graphics process stopped in the middle of a battle and the window
 was gone. A new start only said "already running". Ending the emulator helped; the start
 after that brought the window back within a minute.
+
+An emulator that boots, updates or waits for a sign-in shows no window either. So it is ended
+only when the launcher itself said in its log that the game "is already running", and when
+all of its processes are far older than any start.
 """
 
-import csv
 import logging
 import os
 from collections.abc import Callable
@@ -17,67 +20,121 @@ from cocbot.proc import Runner
 
 log = logging.getLogger(__name__)
 
-EMULATOR = "crosvm.exe"
+EMULATOR = "crosvm"
+SERVICE_LOG = Path("Google", "Play Games", "Logs", "Service.log")
+ALREADY = b"is already running. Only bringing emulator window to foreground"
+LOG_TAIL = 2_000_000
+# Older than several starts that ran into their timeout one after the other.
+HUNG_AGE_S = 600
+QUERY_S = 30.0
+# After taskkill: until the processes are gone, and until the launcher has noticed it.
+GONE_LOOKS, GONE_LOOK_S, SETTLE_S = 10, 2.0, 5.0
+AGES = (
+    f"Get-Process -Name {EMULATOR} -ErrorAction SilentlyContinue | ForEach-Object "
+    '{ "$($_.Id);$([int]((Get-Date) - $_.StartTime).TotalSeconds)" }'
+)
 
 
-def _tool(name: str) -> str:
-    return str(Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "System32" / name)
+def _system(*parts: str) -> str:
+    root = os.environ.get("SYSTEMROOT", r"C:\Windows")
+    return str(Path(root, "System32", *parts))
+
+
+def service_log() -> Path | None:
+    local = os.environ.get("LOCALAPPDATA")
+    return Path(local) / SERVICE_LOG if local else None
 
 
 class EmulatorHang:
-    """Ends an emulator that was there before a start of the game and showed no window."""
+    """Ends an emulator that runs for long and does not show the game any more."""
 
-    def __init__(self, runner: Runner, timeout_s: float, windows: Callable[[], list[int]]) -> None:
+    def __init__(
+        self,
+        runner: Runner,
+        timeout_s: float,
+        windows: Callable[[], list[int]],
+        sleep: Callable[[float], None],
+        log_path: Path | None,
+    ) -> None:
         """``windows``: those the emulator shows, of whatever game."""
         self._runner = runner
         self._timeout_s = timeout_s
         self._windows = windows
+        self._sleep = sleep
+        self._log_path = log_path
+        self._log_from = 0
 
-    def running(self) -> frozenset[int]:
-        """The processes of the emulator; none when they cannot be read."""
-        argv = [_tool("tasklist.exe"), "/FI", f"IMAGENAME eq {EMULATOR}", "/FO", "CSV", "/NH"]
+    def before_start(self) -> None:
+        """Only what the launcher writes from here on counts."""
+        self._log_from = self._log_size()
+
+    def _log_size(self) -> int:
         try:
-            result = self._runner(argv, self._timeout_s)
+            return self._log_path.stat().st_size if self._log_path is not None else 0
+        except OSError:
+            return 0
+
+    def _launcher_says_it_runs(self) -> bool:
+        size = self._log_size()
+        start = self._log_from if self._log_from <= size else 0  # a new log was begun
+        if self._log_path is None or not size:
+            return False
+        try:
+            with self._log_path.open("rb") as file:
+                file.seek(max(start, size - LOG_TAIL))
+                return ALREADY in file.read(LOG_TAIL)
+        except OSError:
+            return False
+
+    def ages(self) -> dict[int, int] | None:
+        """Per process of the emulator how many seconds it runs; None: not readable."""
+        shell = _system("WindowsPowerShell", "v1.0", "powershell.exe")
+        argv = [shell, "-NoProfile", "-NonInteractive", "-Command", AGES]
+        try:
+            result = self._runner(argv, max(QUERY_S, self._timeout_s))
         except BotError as exc:
             log.warning(format_event("emulator_unread", error=error_text(exc)))
-            return frozenset()
-        rows = csv.reader(result.stdout.decode("utf-8", errors="replace").splitlines())
-        return frozenset(
-            int(row[1])
-            for row in rows
-            if len(row) > 1 and row[0].lower() == EMULATOR and row[1].isdigit()
-        )
+            return None
+        rows = [row.split(";") for row in result.stdout.decode("ascii", "replace").split()]
+        if any(len(row) != 2 or not all(part.isdigit() for part in row) for row in rows):
+            return None
+        return {int(pid): int(age) for pid, age in rows}
 
-    def end(self, before: frozenset[int]) -> bool:
-        """After a start without a window. ``before``: what ran ahead of it. An emulator that
-        has only just come up is slow, not hung, and one with a window is in use: both stay.
-        Returns whether another start is worth it."""
-        hung = before & self.running()
-        if not hung or self._windows():
+    def end(self) -> bool:
+        """After a start without a window. Returns whether another start is worth it."""
+        if self._windows() or not self._launcher_says_it_runs():
             return False
-        log.warning(format_event("emulator_hangs", processes=len(hung)))
-        argv = [_tool("taskkill.exe"), "/F"]
-        for pid in sorted(hung):
+        ages = self.ages()
+        if not ages or min(ages.values()) < HUNG_AGE_S:
+            return False
+        log.warning(format_event("emulator_hangs", processes=len(ages)))
+        argv = [_system("taskkill.exe"), "/F"]
+        for pid in sorted(ages):
             argv += ["/PID", str(pid)]
         try:
             self._runner(argv, self._timeout_s)
         except BotError as exc:
             log.warning(format_event("emulator_not_ended", error=error_text(exc)))
             return False
-        left = hung & self.running()
-        if left:
-            log.warning(format_event("emulator_not_ended", processes=len(left)))
-        return not left
+        for _ in range(GONE_LOOKS):
+            left = self.ages()
+            if left is not None and not ages.keys() & left.keys():
+                self._sleep(SETTLE_S)
+                return True
+            self._sleep(GONE_LOOK_S)
+        log.warning(format_event("emulator_not_ended", processes=len(ages)))
+        return False
 
 
 def past_a_hang(
     hang: EmulatorHang | None, start: Callable[[], None], again: Callable[[], None]
 ) -> None:
     """``start``; when no window comes from an emulator that hangs, end it and ``again``."""
-    before = hang.running() if hang is not None else frozenset()
+    if hang is not None:
+        hang.before_start()
     try:
         start()
     except GameLaunchTimeout:
-        if hang is None or not hang.end(before):
+        if hang is None or not hang.end():
             raise
         again()
