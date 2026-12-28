@@ -160,6 +160,21 @@ class MenuHome:
             self._sleep(REST_S)
         return False
 
+    def swipe_opened(self, menu: MenuTapper) -> bool:
+        """Whether an upgrade dialog lay over the list and its X took it away. A busy game takes
+        a swipe for a tap on the row where it began (live 28.12.); nothing is confirmed. One X
+        is kept for ``leave``."""
+        if menu.remaining("dialog_x") <= 1 or not menu.close_dialog().sent:
+            return False
+        log.warning(format_event("menu_swipe_opened_dialog"))
+        start = self._clock()
+        while self._clock() - start < ANSWER_S:
+            self._sleep(REST_S)
+            frame = menu.shot()
+            if menu.screen(frame) is Screen.BUILDER_MENU and is_builder_menu(frame):
+                return True
+        return False
+
     def plain(self) -> str:
         """ "" when the lit village shows with nothing selected; else why not."""
         return self.tapper.home(self.tapper.shot(), selected=NOTHING, view=False)
