@@ -807,7 +807,8 @@ Spiel sie sicher nicht selbst ausgelöst: dann `hero_hold_s` wieder auf `0` stel
 bereit aus, und zwischen zwei Bildern kann sie ausgelöst worden sein. `army` sind die Truppen,
 mit denen die erste Runde wirklich begann (Karten 1 bis 6, `null`: nicht erkannt oder leer),
 `army_plan` die gewollte Armee (`troops`, `usual` oder leer), `army_failed` die Karten, die
-nicht getauscht werden konnten, mit dem Grund.
+nicht getauscht werden konnten, mit dem Grund. Geht das Tauschfenster einer Karte nicht auf,
+wird in diesem Kampf keine weitere getauscht: es könnte noch verspätet kommen.
 
 ## Gewertete Kämpfe: `cocbot run --ranked`
 

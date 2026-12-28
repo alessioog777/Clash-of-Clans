@@ -1,6 +1,7 @@
 """Other troops in the first stage of a night battle, against the offline game."""
 
 import json
+from collections import Counter
 
 import numpy as np
 import pytest
@@ -15,6 +16,8 @@ from cocbot.night_layout import TROOP_SWAPS
 from cocbot.night_state import BATTLES_NAME, FILE_NAME, NightLog
 from cocbot.night_swap import swap_button
 from cocbot.night_tap import KINDS, NightError, allowed, check_point
+
+MIXED = ("cannon_cart", "power_pekka", "boxer_giant", "bomber", "baby_dragon", "hog_glider")
 
 
 def play(game: TroopsGame, path=None, **config):
@@ -60,7 +63,6 @@ def test_the_wanted_army_is_there_already():
 @pytest.mark.parametrize(
     ("fault", "why"),
     [
-        ({"fault": "no_window"}, "did not open"),
         ({"fault": "stays"}, "stayed open"),
         ({"fault": "wrong"}, "shows bomber"),
         ({"missing": "cannon_cart"}, "not in the window"),
@@ -77,11 +79,81 @@ def test_a_change_that_fails_does_not_stop_the_battle(fault, why):
     assert game.swaps() == [1, 2, 4, 5] and hand.army_unsure
 
 
-def test_a_window_that_closes_late_is_waited_for():
-    game = TroopsGame(closes_after=1.5)
+@pytest.mark.parametrize("closes_after", [1.5, 3.0, 3.5, 3.8])
+def test_a_window_that_closes_late_is_waited_for(closes_after):
+    """The last ones close after the limit for a card: the troop was changed all the same."""
+    game = TroopsGame(closes_after=closes_after)
     line, hand = play(game, troops=CARTS)
-    assert len(game.taken) == 4 and game.kinds("closed") == []
-    assert line["army_failed"] == {} and not hand.army_unsure
+    assert len(game.taken) == 4 and bool(game.kinds("closed")) is (closes_after > 3.4)
+    assert (line["army"], line["army_failed"]) == (list(CARTS), {}) and not hand.army_unsure
+
+
+@pytest.mark.parametrize(
+    "fault", [{"fault": "no_window"}, {"opens_after": 4.3}, {"opens_after": 6}]
+)
+def test_after_a_window_that_did_not_open_no_other_card_is_changed(fault):
+    """It may still come, and would give this card the troop of the next one."""
+    game = TroopsGame(**fault)
+    line, hand = play(game, troops=MIXED)
+    assert game.swaps() == [1] and game.taken == [] and line["army"] == list(USUAL)
+    failed = line["army_failed"]
+    assert failed.pop("1") == night_troops.NOT_OPEN and hand.army_unsure
+    assert set(failed) == {"2", "4", "5", "6"}
+    assert set(failed.values()) == {"the window of another card may still come"}
+
+
+def test_a_window_that_opens_in_time_is_used():
+    game = TroopsGame(opens_after=3.0)
+    line, _ = play(game, troops=MIXED)
+    assert line["army"] == list(MIXED) and line["army_failed"] == {}
+
+
+@pytest.mark.parametrize("fault", ["flash", "moves"])
+def test_a_troop_is_only_taken_in_a_window_that_stands_still(fault):
+    game = TroopsGame(fault=fault)
+    line, hand = play(game, troops=CARTS)
+    assert game.taken == [] and "take_troop" not in hand.tapper.sent
+    assert set(line["army_failed"].values()) == {"the window did not stand still"}
+
+
+def test_all_changes_together_have_a_limit():
+    game = TroopsGame(fault="stays")
+    line, _ = play(game, troops=("drop_ship",) * 6)
+    begun = [at for at, kind, _ in game.log if kind == "card"][: len(game.swaps())]
+    assert game.swaps() == [1, 2, 3, 4, 5] and line["army_failed"]["6"] == "no time left"
+    assert begun[-1] - begun[0] <= night_troops.ALL_S - night_troops.CARD_S
+    # Not the other limit, the start of the battle.
+    down = next(at for at, kind, _ in game.log if kind == "ground")
+    assert down - game.log[0][0] < night_troops.STARTS_S - night_troops.LEFT_S
+
+
+def test_slow_changes_and_refusals_do_not_end_a_running_battle():
+    """The header cannot be read right after a deployment that lasted nearly a minute."""
+
+    class Blank(TroopsGame):
+        blank = 0
+
+        def screenshot(self):
+            frame = super().screenshot()
+            if self.stage == 1 and self.complete_at and self.clock() - self.complete_at < 4:
+                self.blank += 1
+                frame[5:62, 520:680] = 60
+            return frame
+
+    tries = Counter()
+
+    def refuses(stage, slot, point):
+        tries[stage, slot] += 1
+        return stage == 1 and tries[stage, slot] <= 4
+
+    game = Blank(closes_after=3.9, refuses=refuses)
+    opened = game.opened
+    hand = battle_hand(game, troops=MIXED)
+    battle = NightBattle(hand)
+    outcome = battle.fight()
+    assert (outcome.stars, outcome.stages) == (6, 2) and game.blank
+    down = [at for at, kind, _ in game.log if kind == "ground"][6]
+    assert down - opened > 50
 
 
 def test_no_change_begins_when_the_time_runs_out():
@@ -145,6 +217,31 @@ def test_without_a_usual_army_the_cards_stay():
 
 
 # -- the fight with other troops ------------------------------------------------------
+def carts_tapped(line):
+    return sorted((a["slot"], a["stage"]) for a in line["abilities"] if a["slot"] in (1, 2, 4, 5))
+
+
+ONCE = [(1, 1), (1, 2), (2, 1), (4, 1), (4, 2), (5, 1), (5, 2)]
+
+
+def test_a_cart_that_was_chosen_is_known_without_a_second_look(monkeypatch):
+    monkeypatch.setattr("cocbot.night_placing.read_troops", lambda frame, slots: {})
+    monkeypatch.setattr("cocbot.night_battle.read_troops", lambda frame, slots: {})
+    line, _ = play(TroopsGame(), troops=CARTS)
+    assert carts_tapped(line) == ONCE and line["army"] == list(CARTS)
+
+
+@pytest.mark.parametrize("read_later", [True, False])
+def test_a_cart_that_is_not_read_in_the_hand_is_tapped_once(monkeypatch, read_later):
+    monkeypatch.setattr("cocbot.night_placing.read_troops", lambda frame, slots: {})
+    if not read_later:
+        monkeypatch.setattr("cocbot.night_battle.read_troops", lambda frame, slots: {})
+    # Not due and no usual army: nobody looks at the cards before the battle.
+    game = TroopsGame(army=dict(enumerate(CARTS, 1)))
+    line, _ = play(game, troops=CARTS, troops_every=3)
+    assert line["army_plan"] == "usual" and carts_tapped(line) == ONCE
+
+
 @pytest.mark.parametrize("by_life", [False, True])
 def test_a_cannon_cart_changes_its_mode_once_per_stage(by_life):
     game = TroopsGame(army=dict(enumerate(CARTS, 1)))
@@ -155,10 +252,9 @@ def test_a_cannon_cart_changes_its_mode_once_per_stage(by_life):
             down[what[0]] = at
         elif kind == "ability" and what in (1, 2, 4, 5):
             assert at - down[what] >= 2.0
-    carts = [(a["slot"], a["stage"]) for a in line["abilities"] if a["slot"] in (1, 2, 4, 5)]
     # Squad 2 falls between the stages.
-    assert sorted(carts) == [(1, 1), (1, 2), (2, 1), (4, 1), (4, 2), (5, 1), (5, 2)]
-    assert [s for s in game.kinds("ability") if s in (1, 2, 4, 5)] == [s for s, _ in carts]
+    assert carts_tapped(line) == ONCE
+    assert sorted(s for s in game.kinds("ability") if s in (1, 2, 4, 5)) == [s for s, _ in ONCE]
 
 
 @pytest.mark.parametrize("name", TROOP_NAMES)

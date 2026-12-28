@@ -50,17 +50,30 @@ def draw_troop(frame: Frame, slot: int, name: str, state: str) -> None:
 class TroopsGame(BattleGame):
     squads: int = 6
     army: dict[int, str] = field(default_factory=lambda: dict(enumerate(USUAL, 1)))
-    # "no_window", "stays", "wrong" (takes another troop), "slow" (each picture takes 3 s).
+    # "no_window", "stays", "wrong" (takes another troop), "slow" (each picture takes 3 s),
+    # "flash" (the window is there on one picture only), "moves" (it never stands still).
     fault: str = ""
     # Seconds until the window closes after a troop was taken, and one that is not in it.
     closes_after: float = 0.0
     missing: str = ""
     closing: float | None = None
+    # Seconds from the tap on the green button to the window, and the card it then comes for.
+    opens_after: float = 0.0
+    opening: tuple[float, int] | None = None
+    pictures: int = 0
     # (slot, troop) of every change, and every tap.
     taken: list[tuple[int, str]] = field(default_factory=list)
     taps: list[Point] = field(default_factory=list)
 
+    def _open_late(self) -> None:
+        if self.opening is not None and self.clock() >= self.opening[0]:
+            if self.began is None:
+                self.changing = self.opening[1]
+            self.opening = None
+
     def screenshot(self) -> Frame:
+        self._open_late()
+        self.pictures += 1
         if self.fault == "slow" and self.began is None:
             self.clock.sleep(3.0)
         if self.closing is not None and self.clock() >= self.closing:
@@ -83,16 +96,24 @@ class TroopsGame(BattleGame):
             if self.missing:
                 x = FIRST_CARD + CARD_STEP * TROOP_NAMES.index(self.missing)
                 window[FACE_AT : FACE_AT + FACE_H, x : x + 76] = (220, 165, 110)
+            if self.fault == "moves":
+                window = np.roll(window, 12 * (self.pictures % 2), axis=1)
             frame[CHANGE_AT : CHANGE_AT + 180, 165:] = window[:180, 165:]
+            if self.fault == "flash":
+                self.changing = None
         return frame
 
     def tap(self, point: Point) -> None:
+        self._open_late()
         self.taps.append(point)
         waits = self.began is None and self.stage == 1
         assert not (waits and any(inside(point, never) for never in BOOSTS)), point
         slot = self.changing
         super().tap(point)
         if slot is None and self.changing is not None and self.fault == "no_window":
+            self.changing = None
+        if slot is None and self.changing is not None and self.opens_after:
+            self.opening = self.clock() + self.opens_after, self.changing
             self.changing = None
         # A cannon cart may change its mode again and again.
         used = self.log[-1]
@@ -102,6 +123,7 @@ class TroopsGame(BattleGame):
     def _change(self, point: Point) -> None:
         if not inside(point, WINDOW):
             super()._change(point)
+            self.closing = None
             return
         index, beside = divmod(point.x - FIRST_CARD, CARD_STEP)
         assert self.closing is None, "a second tap while the window closes"

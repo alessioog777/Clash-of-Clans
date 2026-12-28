@@ -34,7 +34,7 @@ from cocbot.night_placing import LOOK_S, NightPlacing, Stage
 from cocbot.night_result import NightEnd, NightStatus
 from cocbot.night_search import find_base
 from cocbot.night_swap import swap_hero
-from cocbot.night_troops import change_troops
+from cocbot.night_troops import change_troops, read_troops
 from cocbot.night_vision import battle_phase, result_screen
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
@@ -76,7 +76,6 @@ class NightBattle(NightPlacing):
         super().__init__(hand)
         self._looks = load_speed_looks(TEMPLATES_DIR)
         self._results = 0
-        self._known_at = 0.0
 
     def fight(self) -> BattleOutcome | None:
         """After "Find Now!" was tapped; ends in the night village or its bonus window. None:
@@ -93,7 +92,8 @@ class NightBattle(NightPlacing):
             return None
         until = hand.clock() + BATTLE_S
         self._known_at = hand.clock()
-        change_troops(hand, self._settled, self._frame, self.record)
+        self.kinds.update(change_troops(hand, self._settled, self._frame, self.record))
+        self._known_at = hand.clock()  # the changes may have taken half a minute
         self._deploy()
         while not self._watch(self._frame()):
             if hand.clock() >= until:
@@ -194,6 +194,8 @@ class NightBattle(NightPlacing):
         for slot, state in cards.items():
             if state is not CardState.PLACED:
                 continue
+            if slot != HERO and slot not in self.kinds:
+                self.kinds.update(read_troops(frame, [slot]))
             taps, last = stage.abilities.get(slot, (0, now - ABILITY_EVERY_S))
             once = ONCE_AFTER_S.get(self.kinds.get(slot, ""))
             if once is not None:
@@ -223,7 +225,9 @@ class NightBattle(NightPlacing):
                 continue
             if slot == HERO and not self.record.hero_may(now):
                 continue
-            if slot != HERO and taps >= MAX_ABILITY_TAPS:
+            # With other troops a card that is not read may be a cannon cart: never twice.
+            unread = bool(self.hand.config.troops) and slot not in self.kinds
+            if slot != HERO and taps >= (1 if unread else MAX_ABILITY_TAPS):
                 continue
             if not self._ability(slot, now):
                 return

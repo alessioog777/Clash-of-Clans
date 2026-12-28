@@ -90,6 +90,8 @@ class NightPlacing:
         self._stage = Stage(1)
         self.record = BattleRecord(hand.config.hero_hold_s, by_life=hand.config.ability_by_life)
         self._closed = 0
+        # When the header of the battle was read last.
+        self._known_at = 0.0
         # Per slot the name of its troop, where it could be read.
         self.kinds: dict[int, str] = {}
 
@@ -270,6 +272,8 @@ class NightPlacing:
             frame = self._frame()
             cards, phase = read_cards(frame), battle_phase(frame)
             state = cards[slot]
+            if phase is not None:
+                self._known_at = self.hand.clock()
             if phase is Screen.NIGHT_BATTLE:
                 self.record.look(cards, self.hand.clock())  # the hero may be out already
             if state is not CardState.UNKNOWN and phase is not None:

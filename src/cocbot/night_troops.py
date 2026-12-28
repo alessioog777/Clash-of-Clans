@@ -9,7 +9,8 @@ only what differs. With ``night.troops_every`` that army fights in every n-th ba
 Under the window lie "Boost Army" and "Boost Heroes", which cost gems or potions: a troop is
 taken above them, and only right after the window was seen on two frames. Whatever goes wrong
 is logged, and the battle is fought with the troops that are there. A window that stays open is
-closed by ``NightPlacing``.
+closed by ``NightPlacing``. After one that did not open no other card is changed: it may still
+come, and would then be taken for the window of the next card.
 """
 
 import logging
@@ -38,6 +39,7 @@ STARTS_S = 57.0
 LEFT_S = 15.0
 # Frames of the open window without the wanted troop.
 MAX_MISSING = 3
+NOT_OPEN = "the window did not open"
 # 0.94 and more on the pictures of two windows, the next troop 0.43; difference 15 at most.
 SCORE, DIFF = 0.85, 25.0
 
@@ -74,33 +76,46 @@ def change_troops(
     settled: Callable[[], Frame],
     look: Callable[[], Frame],
     record: BattleRecord,
-) -> None:
+) -> dict[int, str]:
     """Bring the cards of the first stage to the wanted army. ``settled`` and ``look`` give a
-    frame of the bar without a window over it."""
+    frame of the bar without a window over it. Returns the troops seen on the cards; empty
+    when it did not look at them."""
     start = hand.clock()
     if scaled.wide() or not hand.config.troops:
-        return
+        return {}
     record.army_plan, army = _plan(hand)
     log.info(format_event("night_troops", plan=record.army_plan, change=bool(army)))
     if not army:
-        return
+        return {}
     frame = settled()
+    kinds = read_troops(frame, range(1, len(army) + 1))
+    late = False
     until = min(hand.clock() + ALL_S - CARD_S, start + STARTS_S - LEFT_S)
     for slot, name in enumerate(army, 1):
         state = read_cards(frame)[slot]
         before = slot_troop(frame, slot)
         if state is CardState.EMPTY or before == name:
             continue
-        begun = hand.clock()
+        begun, unsure = hand.clock(), hand.army_unsure
         if battle_phase(frame) is not Screen.NIGHT_SCOUT:
             why = "not scouting"
         elif begun > until:
             why = "no time left"
+        elif late:
+            why = "the window of another card may still come"
         elif state is not CardState.READY or not swap_button(frame, TROOP_SWAPS[slot - 1]):
             why = "no button"
         else:
             why = _change(hand, slot, name)
+            late = why == NOT_OPEN
             frame = look()
+            shown = slot_troop(frame, slot)
+            if why and shown == name:
+                # Changed after all: only its window closed late, or ``look`` closed it.
+                why, hand.army_unsure = "", unsure
+            kinds.pop(slot, None)
+            if not why or shown is not None:
+                kinds[slot] = shown or name
         event = "night_troop_not_changed" if why else "night_troop_changed"
         text = format_event(
             event, slot=slot, before=before, troop=name, s=round(hand.clock() - begun, 1)
@@ -110,6 +125,7 @@ def change_troops(
             log.warning(f"{text} - {why}")
         else:
             log.info(text)
+    return kinds
 
 
 def _change(hand: NightHand, slot: int, name: str) -> str:
@@ -122,7 +138,7 @@ def _change(hand: NightHand, slot: int, name: str) -> str:
         frame = hand.frame()
         # Only a look that was taken in time is followed by a tap.
         if hand.clock() >= until:
-            return "the window did not stand still" if opened else "the window did not open"
+            return "the window did not stand still" if opened else NOT_OPEN
         at = None
         if change_window(frame):
             opened += 1
