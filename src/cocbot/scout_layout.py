@@ -151,9 +151,12 @@ def _parse_loot(value: object, templates_dir: Path, size: Size, where: str) -> L
     )
     for row in rows if boost is not None else ():
         band = boost_band(row)
-        height, width = boost.template.image.shape[:2]
-        if width > band.w or height > band.h:
-            raise VisionError(f"{where} boost template: larger than the band of row {row.name!r}")
+        for template in boost.templates:
+            height, width = template.image.shape[:2]
+            if width > band.w or height > band.h:
+                raise VisionError(
+                    f"{where} boost template: larger than the band of row {row.name!r}"
+                )
         try:
             band.require_inside(size)
         except ValueError as exc:
@@ -173,16 +176,21 @@ def _parse_loot(value: object, templates_dir: Path, size: Size, where: str) -> L
 
 def _parse_boost(value: object, templates_dir: Path, where: str) -> LootBoost:
     table = _table(value, where)
-    _keys(table, {"template", "min_score", "tint"}, where)
+    _keys(table, {"templates", "min_score", "tint"}, where)
     tint = parse_color(table["tint"], f"{where} tint")
     if min(tint) < MIN_TINT:
         raise VisionError(f"{where} tint: every channel must be at least {MIN_TINT}")
-    path = resolve_template_path(templates_dir, table["template"], f"{where} template")
-    template = load_template(path)
+    names = table["templates"]
+    if type(names) is not list or not names:
+        raise VisionError(f"{where} templates: must be a list of at least one picture")
+    templates = tuple(
+        load_template(resolve_template_path(templates_dir, name, f"{where} templates"))
+        for name in names
+    )
     min_score = _fraction(table["min_score"], f"{where} min_score")
     if min_score < 0.5:
         raise VisionError(f"{where} min_score: must be at least 0.5")
-    return LootBoost(template, min_score, tint)
+    return LootBoost(templates, min_score, tint)
 
 
 def load_scout_layout(path: Path, templates_dir: Path, size: Size) -> ScoutLayout | None:

@@ -1,9 +1,11 @@
 """The loot reader during a loot boost event: yellow digits and a cake icon after each number.
 
 tests/data/loot_boost holds the loot corner (x 0..270, y 70..180, below the enemy's name)
-of four enemy villages of the event; the file name is the loot shown: gold_elixir_dark.
+of enemy villages of two events; the file name is the loot shown: gold_elixir_dark.
 boost_282674_* and boost_854990_* are from the English game ("Loot Available 2x:"), where
-"2x" follows the cake inside the row's strip; the other two are from the German one.
+"2x" follows the cake inside the row's strip; boost_2866758_* and boost_5426562_* are from
+the German one. The others are from the event of 28.12.2026 ("Loot Available
+3x:") with another cake.
 """
 
 import dataclasses
@@ -40,9 +42,12 @@ def layout():
 
 def test_the_test_data_is_complete():
     assert [values_of(path) for path in CORNERS] == [
+        Loot(1496355, 918666, 12408),
         Loot(282674, 813326, 16452),
         Loot(2866758, 3370816, 22754),
+        Loot(500727, 867921, 8520),
         Loot(5426562, 4374398, 45634),
+        Loot(784575, 427371, 17883),
         Loot(854990, 1187464, 23508),
     ]
 
@@ -62,6 +67,7 @@ def test_a_boosted_village_reads_its_loot(layout, path):
 
 
 ENGLISH = [path for path in CORNERS if path.stem.split("_")[1] in ("282674", "854990")]
+CAKES = range(len(frames.shipped_scout_layout().loot.boost.templates))
 
 
 @pytest.mark.parametrize("path", ENGLISH, ids=lambda path: path.stem)
@@ -99,11 +105,12 @@ def test_a_covered_marker_leaves_the_row_unread(layout, path):
     assert (loot.elixir, loot.dark_elixir) == (values_of(path).elixir, values_of(path).dark_elixir)
 
 
+@pytest.mark.parametrize("cake_of", CAKES)
 @pytest.mark.parametrize("path", CORNERS, ids=lambda path: path.stem)
-def test_a_marker_right_at_the_icon_reads_none(layout, path):
+def test_a_marker_right_at_the_icon_reads_none(layout, path, cake_of):
     frame = boost_frame(path)
     gold = layout.rows[0]
-    cake = layout.boost.template.image
+    cake = layout.boost.templates[cake_of].image
     # Digits wiped and the marker put where the number starts.
     frame[gold.region.y : gold.region.y + gold.region.h, gold.region.x : band_end(gold)] = (
         40,
@@ -187,6 +194,21 @@ def test_a_short_number_is_still_read_before_its_marker(layout, monkeypatch):
 
         monkeypatch.setattr(loot_module, "match_in_region", at_width)
         assert read_loot(short_number_frame(kind), layout).dark_elixir == value
+
+
+def test_something_like_a_digit_behind_the_marker_leaves_the_row_unread(layout):
+    # A yellow thing of the scenery behind the cake of the elixir row.
+    path = frames.DATA_DIR / "loot_boost" / "doubtful_2155641_2151237_25965.png"
+    assert read_loot(boost_frame(path), layout) == Loot(2155641, None, 25965)
+
+
+def test_each_event_needs_the_picture_of_its_own_cake(layout):
+    for index, corner in ((0, "boost_282674"), (1, "boost_784575")):
+        path = next(path for path in CORNERS if path.stem.startswith(corner))
+        others = tuple(t for i, t in enumerate(layout.boost.templates) if i != index)
+        boost = dataclasses.replace(layout.boost, templates=others)
+        assert read_loot(boost_frame(path), layout) == values_of(path)
+        assert read_loot(boost_frame(path), dataclasses.replace(layout, boost=boost)) == Loot()
 
 
 def band_end(row) -> int:

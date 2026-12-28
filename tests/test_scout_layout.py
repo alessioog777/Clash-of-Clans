@@ -130,6 +130,7 @@ def test_check_button_rejects_a_tap_outside_the_button():
         ("min_score = 0.65\n", "min_score = 0.65\nwidth = 3\n", "unknown key 'width'"),
         ('"loot/boost_cake.png"', '"../loot/boost_cake.png"', "leaves the templates directory"),
         ('"loot/boost_cake.png"', '"loot/none.png"', "cannot read template"),
+        ('templates = ["loot/boost_cake.png", ', 'templates = "a" #', "templates: must be a list"),
         ('"loot/boost_cake.png"', '"village/build_hammer.png"', "larger than the band"),
     ],
 )
