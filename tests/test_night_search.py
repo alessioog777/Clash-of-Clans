@@ -1,6 +1,7 @@
 """The search for an opponent that does not end (live 27.12.2026, 16:27)."""
 
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 
 import cv2
 import numpy as np
@@ -18,7 +19,7 @@ from cocbot.night_attack import MAX_EMPTY, NightAttacker
 from cocbot.night_battle import NightBattle
 from cocbot.night_config import NightConfig
 from cocbot.night_flow import NightFlow, Part
-from cocbot.night_pace import NightFarm, NightOnce
+from cocbot.night_pace import FULL_S, HOME_S, NightFarm, NightOnce
 from cocbot.night_result import BattleSummary, NightEnd, NightResult, NightStatus
 from cocbot.night_run import NightReturn
 from cocbot.night_search import CANCEL_S, FIND_S, MAX_CANCELS, find_base
@@ -267,3 +268,32 @@ def test_a_game_that_stands_there_comes_home():
     assert Screen.NIGHT_SEARCH in home.handlers()
     home.handle(Rig().context(10, Screen.NIGHT_SEARCH))
     assert home.failed == 0 and game.place == "home"
+
+
+FULL = {"gold": 6_000_000, "elixir": 6_000_000}
+
+
+def test_with_full_storages_the_next_trip_leaves_the_time_to_the_home_village():
+    """Live 28.12.: 94 trips in a row came home with the 6,000,000 they had found."""
+    cfg = NightConfig(enabled=True, dry_run=False)
+    won = NightResult(NightStatus.DONE, battles=3, stars=9, amounts={"start": FULL, "end": FULL})
+    farm = SimpleNamespace(started=[])
+    assert NightFarm(cfg, lambda: farm).after(won) == FULL_S < cfg.interval_s
+    # Without a farm at home there is nothing better to do.
+    assert NightFarm(cfg).after(won) == HOME_S
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "stars"),
+    [
+        (FULL, FULL, 0),  # nothing won: that says nothing about the room
+        (FULL, {**FULL, "gold": 5_000_000}, 9),  # something was bought
+        ({**FULL, "elixir": 5_000_000}, FULL, 9),
+        ({"gold": 6_000_000}, {"gold": 6_000_000}, 9),  # the elixir was not read
+        ({}, {}, 9),
+    ],
+)
+def test_storages_that_may_have_room_are_not_full(start, end, stars):
+    result = NightResult(NightStatus.DONE, battles=3, stars=stars)
+    result.amounts = {"start": start, "end": end}
+    assert not result.storages_full

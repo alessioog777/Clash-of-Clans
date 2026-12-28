@@ -289,7 +289,7 @@ def _dispatch(
         if window_backend:
             return build_window_session(
                 config, runner, window_api, fix_screen=fix, must_be_right=command == "start",
-                sleep=sleep, clock=clock,
+                end_hung=not getattr(args, "dry_run", False), sleep=sleep, clock=clock,
             )  # fmt: skip
         return build_session(config, runner, sleep=sleep, clock=clock)
 
