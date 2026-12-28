@@ -88,6 +88,12 @@ def _in_words(point: Point) -> bool:
     return inside_x and BOOSTED.y <= point.y < BOOSTED.y + BOOSTED.h
 
 
+def on_button(point: Point) -> bool:
+    """Under "Boost Heroes", which is there until the first troop is on the field and takes the
+    tap (refused in 16 of 20 battles that began there, 28.12.2026)."""
+    return _in_words(point)
+
+
 def first_places(
     frame: Frame, outline: Outline | None, count: int
 ) -> tuple[list[Point], list[Point]]:

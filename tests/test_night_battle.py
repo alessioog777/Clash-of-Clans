@@ -3,13 +3,14 @@
 import pytest
 from night_battle_game import RED_LEFT, BattleGame, battle_hand, fight
 
-from cocbot import night_battle
+from cocbot import night_placing
 from cocbot.geometry import Point
 from cocbot.night_battle import NightBattle
-from cocbot.night_cards import HERO
+from cocbot.night_cards import HERO, CardState
 from cocbot.night_ground import further_out, inset
 from cocbot.night_result import NightEnd, NightStatus
 from cocbot.night_second import clearance
+from cocbot.night_swap import hero_life
 
 
 def play(game: BattleGame, **config):
@@ -28,6 +29,36 @@ def test_both_stages_are_won():
     # The giant and the hero first, then the witches; what is left and card 6 after that.
     assert order(game) == [3, HERO, 1, 2, 4, 5, 3, HERO, 1, 4, 5, 6]
     assert game.kinds("refused") == []
+
+
+def test_no_witch_stays_alone_when_the_front_is_refused():
+    """Battle 1283 of 27.12.2026: the giants and the hero were refused, the witches stood alone
+    for 14 s and two of them fell."""
+    out = []
+
+    def refuses(stage, slot, point):
+        return stage == 1 and slot in (3, HERO) and not out
+
+    game = BattleGame()
+
+    def refuse(stage, slot, point):
+        if refuses(stage, slot, point):
+            return True
+        out.append(slot)
+        return False
+
+    game.refuses = refuse
+    outcome, _ = play(game)
+    assert outcome.stages == 2 and order(game)[:4] == [1, 3, HERO, 2]
+    assert game.kinds("ground")[1][1] == game.kinds("ground")[0][1]
+
+
+def test_the_giant_does_not_wait_with_his_ability():
+    game = BattleGame()
+    battle = NightBattle(battle_hand(game))
+    cards = dict.fromkeys((1, 2, 3, 4, 5, 6), CardState.PLACED)
+    battle._stage.front = {HERO, 3, 6}
+    assert battle._late(cards) == {4, 5}
 
 
 def test_both_stages_with_six_squads():
@@ -341,7 +372,7 @@ def test_the_wanted_army_is_not_checked_again():
 def test_the_second_stage_stays_on_one_side_when_it_has_few_places(monkeypatch):
     """Battle 1004 of 27.12.2026: five places at the left for seven troops."""
     left, right = [Point(420, 500), Point(456, 517)], [Point(800, 480), Point(840, 460)]
-    monkeypatch.setattr(night_battle, "second_places", lambda _: (left, right))
+    monkeypatch.setattr(night_placing, "second_places", lambda _: (left, right))
     game = BattleGame()
     play(game)
     used = {point for _, point in game.kinds("ground")[6:]}
@@ -350,8 +381,32 @@ def test_the_second_stage_stays_on_one_side_when_it_has_few_places(monkeypatch):
 
 def test_the_second_stage_goes_to_the_other_side_when_one_is_refused(monkeypatch):
     left, right = [Point(420, 500), Point(456, 517)], [Point(800, 480), Point(840, 460)]
-    monkeypatch.setattr(night_battle, "second_places", lambda _: (left, right))
+    monkeypatch.setattr(night_placing, "second_places", lambda _: (left, right))
     game = BattleGame(refuses=lambda stage, _, point: stage == 2 and point.x < 600)
     outcome, _ = play(game)
     assert outcome.stages == 2 and game.in_hand() == []
     assert {point for _, point in game.kinds("refused")} == set(left)
+
+
+@pytest.mark.parametrize(
+    ("card", "on", "swapped"),
+    [("hero_low", True, [2]), ("hero_hurt", True, []), ("", True, []), ("hero_low", False, [])],
+)
+def test_a_machine_with_little_life_is_changed_for_the_copter(card, on, swapped):
+    game = BattleGame(hero_card=card)
+    outcome, hand = play(game, swap_hero=on)
+    assert (outcome.stars, outcome.stages, game.in_hand()) == (6, 2, [])
+    assert game.kinds("copter") == swapped and game.kinds("closed") == []
+    assert not hand.army_unsure
+
+
+def test_the_life_of_the_hero_is_read():
+    seen = {}
+    for name in ("hero_low", "hero_hurt", "bar_hand"):
+        frame = fight("second_a.jpg").copy()
+        picture = fight(f"{name}.png")
+        x = 110 if name == "bar_hand" else 118
+        frame[606:750, x : x + picture.shape[1]] = picture
+        seen[name] = hero_life(frame)
+    assert seen["bar_hand"] is None
+    assert 0.2 < seen["hero_low"] < 0.4 and 0.7 < seen["hero_hurt"] < 0.9

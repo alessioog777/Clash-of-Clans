@@ -79,6 +79,8 @@ class NightConfig:
     speed_up: bool = True
     ability_spread_s: float = 0.0
     hero_hold_s: float = 0.0
+    swap_hero: bool = False
+    ability_by_life: bool = False
     gold_capacity: int = 0
     elixir_capacity: int = 0
     full_fraction: float = 0.98
@@ -126,6 +128,8 @@ def parse_night(raw: Mapping[str, object]) -> NightConfig:
         speed_up=section.boolean("speed_up"),
         ability_spread_s=section.number("ability_spread_s", 0, 60),
         hero_hold_s=section.number("hero_hold_s", 0, MAX_HERO_HOLD_S),
+        swap_hero=section.boolean("swap_hero"),
+        ability_by_life=section.boolean("ability_by_life"),
         gold_capacity=section.integer("gold_capacity", 0, MAX_AMOUNT),
         elixir_capacity=section.integer("elixir_capacity", 0, MAX_AMOUNT),
         full_fraction=section.number("full_fraction", 0.5, 1),

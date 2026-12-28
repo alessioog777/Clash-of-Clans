@@ -27,6 +27,9 @@ GREY_SPREAD = 14.0
 VEIL_MIN = 45.0
 # 0.94 on the giant, 0.41 at most on the witch.
 GIANT_SCORE = 0.8
+# A survivor of the first stage has a life bar over the top of its portrait. Without these rows:
+# 0.91 and more on the giant in both stages, 0.31 at most on the others (133 cards, 28.12.2026).
+GIANT_TOP = 14
 # The frame of the chosen card is white: 215 and more on its left side, 133 at most on a card
 # in the hand that is not chosen (battles 954 to 979 of 27.12.2026).
 CHOSEN_MIN = 180.0
@@ -106,7 +109,7 @@ def read_cards(frame: Frame) -> dict[int, CardState]:
 
 def front_slots(frame: Frame) -> set[int]:
     """Who goes first: the hero and every boxer giant."""
-    giant = template("troop_giant").image
+    giant = template("troop_giant").image[GIANT_TOP:]
     slots = {HERO}
     for slot in SLOTS:
         portrait = Region(_left(slot) + 2, 645, 72, 80).crop(require(frame))
