@@ -20,6 +20,7 @@ from cocbot.attack_battle import Battle
 from cocbot.attack_layout import SIEGE_CLOSES
 from cocbot.attack_siege import with_blimp
 from cocbot.attack_tap import untouched
+from cocbot.dimming import COUNTER_AREA
 from cocbot.geometry import Point, Region
 from cocbot.siege_look import BANNER, BLIMP, find_arrows, find_choices, load_siege_looks
 from cocbot.troop_bar import CardState, SlotKind, name_doubles, read_troop_bar, with_known_units
@@ -153,6 +154,18 @@ def test_the_green_button_is_tapped_only_when_two_frames_show_it():
     for shots in ([siege_frame(False), enemy()], [enemy()], [siege_frame(True)]):
         tapper, device = swap_tapper(*shots)
         assert not tapper.siege_swap().sent and device.sent == []
+
+
+def test_the_window_is_not_opened_in_a_war_without_counters():
+    """It is known by them, so it could not be closed again."""
+    for counters in (True, False):
+        frame = siege_frame(False).copy()
+        if not counters:
+            COUNTER_AREA.crop(frame)[:] = 60
+        tapper, device = swap_tapper(frame)
+        tapper.by_button = True
+        assert tapper.siege_swap().sent is counters and len(device.sent) == counters
+        assert tapper.look().clear
 
 
 def test_the_green_button_is_not_tapped_once_a_troop_may_be_out():

@@ -334,10 +334,12 @@ def make_fight(
     templates_dir: Path | None = None,
     label: str = "ranked",
     also_home: Callable[[Frame], bool] | None = None,
+    by_button: bool = False,
 ) -> tuple[ScoutLayout, Fight]:
     """How one battle that counts is played: by the same plan as at the farm, but without its
     rules about loot, spared troops and speed. Every file is loaded and checked here. ``label``
-    begins the names of the pictures it saves; ``also_home``: see ``attack_home.WayHome``."""
+    begins the names of the pictures it saves; ``also_home``: see ``attack_home.WayHome``,
+    ``by_button``: ``attack_look``."""
     from cocbot.attack_layout import load_attack_layout
     from cocbot.enemy_aim import aim_for
     from cocbot.enemy_edge import edge_finder
@@ -373,6 +375,7 @@ def make_fight(
             counted=True,
             on_look=Pictures(save, label).see,
             also_home=also_home,
+            by_button=by_button,
         )
         return attack.run()
 

@@ -357,13 +357,19 @@ class WarHand:
                 return False
         return True
 
+    def called_away(self, _frame: Frame) -> bool:
+        """Whether something shows that matters more than the way home, which then ends."""
+        return False
+
     def _way_home(self) -> str:
         """ "" once the village is proven on two looks, else why not."""
         village = lambda shot: self._screen(shot) is Screen.VILLAGE  # noqa: E731
-        settled = lambda shot: village(shot) or _way_out(shot) is not None  # noqa: E731
+        settled = lambda shot: (  # noqa: E731
+            village(shot) or _way_out(shot) is not None or self.called_away(shot)
+        )
         for _ in range(MAX_STEPS):
             frame, known = self.wait(settled, HOME_S)
-            if not known:
+            if not known or self.called_away(frame):
                 break
             if village(frame):
                 if not self._late() or self._stays(village, STAY_S):

@@ -216,7 +216,8 @@ function pick(base) {
   const attacks = state.war.attack === "on";
   ask(attacks ? `Attack ${who}?` : `Look at ${who}?`,
     attacks ? "The bot finds exactly this village and attacks it with one real war attack, only "
-      + "with a full army. It cannot be taken back."
+      + "with full troops, spells and heroes. The clan castle is not checked and may be empty. "
+      + "It cannot be taken back."
       : "The bot finds exactly this village in the game and opens it. Nothing is attacked.",
     attacks ? "Yes, attack it" : "Yes, this village", "No, another one",
     { do: "war_pick", number: base.number, list_id: state.war.list_id });

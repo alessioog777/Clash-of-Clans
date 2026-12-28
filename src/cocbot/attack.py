@@ -151,6 +151,7 @@ class Attack:
         counted: bool = False,
         on_look: Callable[[Sight], None] | None = None,
         also_home: Callable[[Frame], bool] | None = None,
+        by_button: bool = False,
     ) -> None:
         if type(min_troops) is not int or min_troops < 0:
             raise ValueError("min_troops must be a non-negative integer")
@@ -173,6 +174,8 @@ class Attack:
         self._on_look = on_look
         # Where a battle may lead to instead of the village (``WayHome``).
         self._also_home = also_home
+        # The battle may show no resource counters (``attack_look``).
+        self._by_button = by_button
         # A ``begun`` search has started a battle, however it ended: that is waited out.
         self._scout: Search = search or Scout(
             scout_cfg,
@@ -197,6 +200,7 @@ class Attack:
             self._clock,
             timing.tap_min_interval_s,
             counted=self._counted,
+            by_button=self._by_button,
         )
         rules = self._layout.reward
         reward = None if rules is None else RewardChoice(tapper, rules)

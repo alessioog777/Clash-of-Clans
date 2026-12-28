@@ -9,18 +9,24 @@ end, never surrendered.
 **Nothing behind that "Attack!" was ever seen**, nor the lit button. What may follow is taken
 from the ranked battles: the army window (its own army must be full again), the question
 "Confirm Attack", clouds, the enemy village. There is no other opponent, so nothing here knows
-"Next". Whatever is none of these is saved and not tapped. While the war map stays, or the army
-window or the question can be closed, nothing has begun, and the way home is that of any visit.
+"Next". Whatever is none of these is saved and not tapped.
+
+A slow server may begin the battle long after the tap, and a tap that is repeated too early then
+lands in it. So everything gets ``WAIT_S`` before it is tapped again or given up. Only the army
+window or the question that was closed proves that nothing has begun; a panel or a map that just
+stays does not ("attack_unsure"). A battle that shows on the way home is played (``called_away``).
 
 The note on the disk (``war_attack_file``) is made right before the first tap on "Attack!".
 """
 
 import logging
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from cocbot.attack import AttackResult, AttackStatus
-from cocbot.castle_request import CastleRequest, CastleStatus
+from cocbot.battle_layout import MAP_SCREENS
+from cocbot.castle_look import Fill, castle_fill
+from cocbot.castle_request import ASK, FIELD, SEND, CastleRequest, CastleStatus
 from cocbot.castle_request import _Stop as ArmyStop
 from cocbot.config import Config, ScoutConfig
 from cocbot.device import Device, sends_input
@@ -30,7 +36,7 @@ from cocbot.geometry import Frame, Point
 from cocbot.handlers import DryRunDevice
 from cocbot.loot import Loot
 from cocbot.night_hand import Saver, near
-from cocbot.ranked_look import RankedArmy, army_counts
+from cocbot.ranked_look import RankedArmy, army_counts, confirm_shown
 from cocbot.ranked_run import make_fight
 from cocbot.ranked_search import RankedSearch, _Stop
 from cocbot.ranked_tap import CONFIRM, START, RankedButton, RankedTapper, ranked_buttons
@@ -42,7 +48,7 @@ from cocbot.vision import Classification, ScreenClassifier
 from cocbot.war_attack_file import AttackNote, begin_note, end_note
 from cocbot.war_attack_look import SEARCH, attack_button
 from cocbot.war_files import TargetCode, WarPick
-from cocbot.war_hand import OPEN_S, SAME_PX, WarEnd, WarStatus
+from cocbot.war_hand import HOME_S, OPEN_S, SAME_PX, WarEnd, WarStatus
 from cocbot.war_look import WarPhase, war_look
 from cocbot.war_names import same_title, same_war
 from cocbot.war_target import TargetHand
@@ -53,8 +59,8 @@ log = logging.getLogger("cocbot.war")
 Proof = Callable[[Frame], bool]
 # "Attack!" of the army window, if one opens behind the panel.
 WINDOW = "war_window"
-# The war map must be gone so long after "Attack!"; else the game has begun nothing.
-MAP_S = 10.0
+# So long the panel, the war map, the army window or the question may stay after "Attack!".
+WAIT_S = 60.0
 # So long two equal looks at the army are waited for, and a button that is not certain.
 ARMY_S, AIM_S = 4.0, 3.0
 
@@ -63,16 +69,24 @@ def on_war_screen(frame: Frame) -> bool:
     return war_look(frame) is not None
 
 
+def back_on_war(frame: Frame) -> bool:
+    """A war screen without the question, which may leave the header of the map to be seen."""
+    return on_war_screen(frame) and not confirm_shown(frame)
+
+
 def army_is_full(frame: Frame) -> bool:
     army = army_counts(frame)
     return army is not None and army.full
 
 
 class ArmyLook(CastleRequest):
-    """The army of the editor. Its way there and back is the one of the clan castle; it asks
-    for nothing."""
+    """The army of the editor. Its way there and back is the one of the clan castle; it has no
+    button to ask for troops."""
 
+    without = frozenset({ASK, FIELD, SEND})
     halted = False
+    # Only told: an attack does not wait for the troops of the clan.
+    castle = Fill.UNKNOWN
     why = ""
 
     def read(self) -> tuple[RankedArmy | None, bool]:
@@ -98,6 +112,7 @@ class ArmyLook(CastleRequest):
             now = army_counts(frame) if self._is(frame, Screen.ARMY_EDITOR) else None
             late = self._clock() >= until
             if now is not None and now == last and (now.full or late):
+                self.castle = castle_fill(frame)
                 return now
             if late and self._clock() >= until + ARMY_S:
                 return None
@@ -113,13 +128,15 @@ def war_buttons(scout: ScoutLayout, at: Point, ready: Proof) -> Mapping[str, Ran
     return {
         START: RankedButton(Screen.UNKNOWN, at, SEARCH, 2, ready),
         WINDOW: RankedButton(window.screen, window.tap, window.rect, 2, army_is_full),
-        **{name: known[name] for name in (CONFIRM, "ranked_cancel", "close_window", "close_menu")},
+        CONFIRM: replace(known[CONFIRM], most=2),
+        **{name: known[name] for name in ("ranked_cancel", "close_window", "close_menu")},
     }
 
 
 class WarSearch(RankedSearch):
     """From the open panel to the enemy village. ``begun`` is what it is for the ranked battles:
-    an attack of the war may be used up."""
+    an attack of the war may be used up. ``late``: "Attack!" was tapped by another one, and a
+    battle was seen after that: it is only waited for."""
 
     def __init__(
         self,
@@ -135,6 +152,7 @@ class WarSearch(RankedSearch):
         clock: Callable[[], float],
         halt: Callable[[], bool],
         began: Callable[[], None],
+        late: bool = False,
     ) -> None:
         super().__init__(
             cfg, layout, classifier, device, sleep=sleep, clock=clock, halt=halt, began=began,
@@ -144,12 +162,17 @@ class WarSearch(RankedSearch):
         self._tapper = RankedTapper(
             device, classifier, self._buttons, clock, cfg.tap_min_interval_s
         )
-        self._window_done = False
+        self._late = self.begun = late
+        self._window_done = self._question_kept = False
         self._map_since: float | None = None
 
     def _walk(self, result: ScoutResult) -> None:
-        self._obey()
-        seen = self._strike(START)
+        if self._late:
+            self.begun_at = self._clock()
+            seen = Classification(Screen.UNKNOWN, 0.0, ())
+        else:
+            self._obey()
+            seen = self._strike(START)
         self._await_enemy(seen)
         result.enemies.append(ScoutedEnemy(1, Loot(), True))
         raise _Stop("the base was picked by the user", ScoutStatus.ACCEPTED)
@@ -165,7 +188,7 @@ class WarSearch(RankedSearch):
         for _ in range(button.most):
             if not self._sent(name):
                 return Classification(Screen.UNKNOWN, 0.0, ())
-            deadline = self._clock() + self._cfg.react_timeout_s
+            deadline = self._clock() + WAIT_S
             gone = 0
             while self._clock() < deadline or gone:
                 self._sleep(self._cfg.poll_interval_s)
@@ -175,7 +198,8 @@ class WarSearch(RankedSearch):
                 if gone >= 2:
                     return seen
             log.warning(format_event("war_tap_ignored", button=name))
-        self._ignored = True  # it stands there, lit: ``run`` closes what can be closed
+        # ``run`` closes the window: then nothing has begun. The panel says nothing about that.
+        self._ignored = name == WINDOW
         raise _Stop(no_effect(name))
 
     def _sent(self, name: str) -> bool:
@@ -210,15 +234,24 @@ class WarSearch(RankedSearch):
             self._window_done = True
             self._through_window()
             return super()._look_on(frame)
-        if seen.screen is not Screen.UNKNOWN or not on_war_screen(frame):
+        if self._asked(frame, seen) and not self._question_kept:
+            self._question_kept = True  # what it says in a war was never seen
+            self._save(frame, "ranked_question")
+        if seen.screen is not Screen.UNKNOWN or not back_on_war(frame):
             self._map_since = None
         elif self._map_since is None:
             self._map_since = self._clock()
-        elif self._clock() - self._map_since >= MAP_S:
-            self._ignored = True
+        elif self._clock() - self._map_since >= WAIT_S:
             self._save(frame, "ranked_map")
-            raise _Stop("the war map stays: no battle has begun")
+            raise _Stop("the war map stays: no battle was seen")
         return frame, seen
+
+    def _confirm(self) -> bool:
+        """The question gets its time, too, before it is answered again or cancelled."""
+        sent = [tap.at for tap in self._tapper.taps if tap.button == CONFIRM]
+        if sent and self._clock() - sent[-1] < WAIT_S:
+            return False
+        return super()._confirm()
 
     def _through_window(self) -> None:
         """The army window stands there, so nothing has begun yet. Only a full army goes on."""
@@ -241,7 +274,9 @@ class WarSearch(RankedSearch):
 
     def _is_out(self, frame: Frame, seen: Classification) -> bool:
         """On the war map too: from there ``WarHand`` goes home."""
-        return super()._is_out(frame, seen) or on_war_screen(frame)
+        return super()._is_out(frame, seen) or (
+            seen.screen is Screen.UNKNOWN and back_on_war(frame)
+        )
 
 
 @dataclass
@@ -257,12 +292,17 @@ class AttackHand(TargetHand):
     # The panel as it was found; "Attack!" must stand on the same.
     found: WarPanel | None = None
     note: AttackNote | None = None
+    # Where "Attack!" was.
+    at: Point | None = None
+    # A battle on the way home was played, or waited for in vain.
+    late: bool = False
 
     def _open(self) -> None:
         look = self.look_army()
         army, home = look.read()
         said = None if army is None else (army.heroes, army.camps, army.spells)
-        log.info(format_event("war_army", at="editor", counts=said, home=home))
+        log.info(format_event("war_army", at="editor", counts=said,
+                              castle=look.castle.value, home=home))  # fmt: skip
         if not home:
             self.save(self.device.screenshot(), "war_stuck")
             raise WarEnd(WarStatus.STUCK, "the way back from the army was not found")
@@ -329,13 +369,8 @@ class AttackHand(TargetHand):
         self.note = self.begin()
 
     def _attack(self, at: Point) -> None:
-        search = self.make_search(at=at, ready=self._ready_at(at), began=self._begin)
-        result: AttackResult | None = None
-        self.code = None
-        try:
-            result = self.fight(search)
-        finally:
-            self._settle(search, result)
+        self.at, self.code = at, None
+        search, result = self._play(began=self._begin)
         if result.status is AttackStatus.DRY_RUN:
             raise self.ended(TargetCode.FOUND, result.reason)
         if search.halted and not search.begun:
@@ -345,6 +380,37 @@ class AttackHand(TargetHand):
             raise self.ended(code, result.reason)
         assert self.code is not None
         raise self.ended(self.code, result.reason)
+
+    def _play(self, **more: object) -> tuple[WarSearch, AttackResult]:
+        assert self.at is not None
+        search = self.make_search(at=self.at, ready=self._ready_at(self.at), **more)
+        result: AttackResult | None = None
+        try:
+            result = self.fight(search)
+        finally:
+            self._settle(search, result)
+        return search, result
+
+    # -- the way home ----------------------------------------------------------------------
+    def _over(self) -> bool:
+        """Nothing of an attack can still come: there was none, or its end was seen."""
+        return self.note is None or self.note.finished or self.late
+
+    def called_away(self, frame: Frame) -> bool:
+        return not self._over() and self._screen(frame) in MAP_SCREENS
+
+    def _late(self) -> bool:
+        return super()._late() or not self._over()
+
+    def _way_home(self) -> str:
+        why = super()._way_home()
+        if not why or self._over() or not self.wait(self.called_away, HOME_S)[1]:
+            return why
+        log.warning(format_event("war_attack_late"))
+        self.late = True
+        _, result = self._play(began=lambda: None, late=True)
+        self.result.reason = result.reason
+        return super()._way_home()
 
     def _settle(self, search: WarSearch, result: AttackResult | None) -> None:
         """What is known of the attack goes into its note, whatever ended it."""
@@ -363,6 +429,9 @@ class AttackHand(TargetHand):
                 note.stars, note.percent = result.battle.stars, result.battle.percent
         if note.begun:
             self.code = TargetCode.ATTACKED if note.finished else TargetCode.ATTACK_UNSURE
+            if note.finished and result is not None and not _placed(result):
+                self.code = TargetCode.NO_TROOPS
+                note.reason = note.reason or "no troop was placed"
         log.info(
             format_event(
                 "war_attack_end", number=note.number, begun=note.begun, finished=note.finished,
@@ -373,6 +442,12 @@ class AttackHand(TargetHand):
             self.end(note)
         except OSError as exc:
             log.warning(format_event("war_attack_note", error=error_text(exc)))
+
+
+def _placed(result: AttackResult) -> bool:
+    """Whether a troop went out: seen in the troop bar, or in what the battle has won."""
+    won = result.battle is not None and bool(result.battle.stars or result.battle.percent)
+    return result.committed and (won or any(result.report.deployed.values()))
 
 
 def attack_parts(
@@ -392,7 +467,7 @@ def attack_parts(
     ``dry``: everything goes on as usual up to "Attack!", which is only logged."""
     scout, fight = make_fight(
         config, classifier, save=save, sleep=sleep, clock=clock, label="war_battle",
-        also_home=on_war_screen,
+        also_home=back_on_war, by_button=True,
     )  # fmt: skip
     hands = DryRunDevice(device) if dry else device
     directory = config.logging.dir

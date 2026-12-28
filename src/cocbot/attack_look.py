@@ -10,6 +10,11 @@ neither takes away a check of the frames right before an input (``_again``):
   FULL_LOOK_S, gets the full classification;
 * a look that is at most RECENT_S old, with no input sent since, is the first of the two
   looks of the next card or map tap (``first_look``), once: a tap that was refused looks anew.
+
+Whether the village is lit is told by the resource counters (``dimming``). The scout view of a
+clan war has none, so its battle may have none either: there (``by_button``) the red button
+tells, without which no frame is an enemy village. Its picture fits only at 0.95 of its
+brightness and more.
 """
 
 from collections.abc import Callable
@@ -70,11 +75,14 @@ class Looks:
         classifier: ScreenClassifier,
         read_bar: BarReader,
         clock: Callable[[], float],
+        *,
+        by_button: bool = False,
     ) -> None:
         self._device = device
         self._classifier = classifier
         self._read_bar = read_bar
         self._clock = clock
+        self.by_button = by_button
         # The troop bar before the first tap, confirmed: the names of the cards.
         self.reference: TroopBar | None = None
         self._last: Sight | None = None
@@ -82,6 +90,10 @@ class Looks:
         # The frame of the last ``_again`` whose bar was read.
         self._second: Frame | None = None
         self._classified_at = 0.0
+
+    def _dimmed(self, frame: Frame, button: bool) -> bool | None:
+        """``button``: the lit red button of an enemy village was just found on ``frame``."""
+        return False if button and self.by_button else is_dimmed(frame)
 
     def _bar(self, frame: Frame) -> TroopBar | None:
         bar = self._read_bar(frame)
@@ -95,7 +107,7 @@ class Looks:
         seen = self._still(frame, at)
         if seen is None:
             seen, self._classified_at = self._classifier.classify(frame), at
-        dimmed = is_dimmed(frame)
+        dimmed = self._dimmed(frame, seen.screen in MAP_SCREENS)
         bar = self._bar(frame) if seen.screen in MAP_SCREENS and dimmed is False else None
         self._last, self._sent_since = Sight(frame, at, seen, dimmed, bar), False
         return self._last
@@ -134,7 +146,7 @@ class Looks:
             return False
         if self._classifier.shows(frame, OVERLAYS - screens):
             return False
-        return not lit or is_dimmed(frame) is False
+        return not lit or self._dimmed(frame, screens <= MAP_SCREENS) is False
 
     def _again(self, screens: frozenset[Screen], *, lit: bool) -> tuple[bool, TroopBar | None]:
         """The second look right before a tap: (still the same kind of frame, its bar).

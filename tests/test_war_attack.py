@@ -13,9 +13,15 @@ from war_team_frames import panel_frame
 
 import cocbot
 from cocbot import war_attack, war_cli
+from cocbot.attack_look import Looks
+from cocbot.battle_layout import MAP_SCREENS
+from cocbot.battle_result import BattleResult
 from cocbot.control_files import ControlAction, new_id, write_json
+from cocbot.dimming import is_dimmed
 from cocbot.errors import ConfigError, InputError
 from cocbot.geometry import Point, Region
+from cocbot.panel_input import ESC
+from cocbot.panel_war_text import result_text
 from cocbot.war_attack_file import NoteError, begin_note, note_path, read_note
 from cocbot.war_attack_look import attack_button
 from cocbot.war_config import WarAttack, WarConfig, parse_war, war_config
@@ -33,13 +39,18 @@ from cocbot.war_files import (
 )
 
 ON, DRY = WarAttack.ON, WarAttack.DRY
+WAIT_S = 20.0
 
 
 class AttackDesk(Desk):
     def __init__(self, directory: Path, monkeypatch) -> None:
         super().__init__(directory, monkeypatch)
         self.monkeypatch = monkeypatch
-        self.mode = ON
+        # A third of the real time: every second of it is some looks of the drawn game.
+        assert war_attack.WAIT_S == 60
+        monkeypatch.setattr(war_attack, "WAIT_S", WAIT_S)
+        # What the configuration says, and what the user has confirmed.
+        self.mode, self.flag = ON, "on"
         monkeypatch.setattr(war_cli, "war_config", lambda _path: WarConfig(self.mode))
         monkeypatch.setattr("test_war_jobs.shipped_classifier", quick_classifier)
         self.id = ""
@@ -52,7 +63,7 @@ class AttackDesk(Desk):
             "cocbot.attack.read_troop_bar", lambda frame, _layout: game.battle.read_bar(frame)
         )
         self.id = self.pick(number)
-        self.exit = self.run(game, "--target", self.id, "--attack")
+        self.exit = self.run(game, "--target", self.id, "--attack", self.flag)
         self.result = read_list(self.directory).result
         assert self.result.pick_id == self.id and self.result.number == number
         assert game.battle.bad == []
@@ -111,11 +122,72 @@ def test_an_ignored_tap_is_sent_again_and_noted_once(desk):
     assert game.struck == 2 and len(list(desk.directory.glob("war_attack.*.json"))) == 1
 
 
-def test_a_button_that_does_nothing_is_left(desk):
+def test_a_button_that_does_nothing_is_left_and_proves_nothing(desk):
     game = WarAttackGame(ignored=99)
-    assert desk.attack(game) is TargetCode.NOT_ATTACKED and desk.exit == 1
+    assert desk.attack(game) is TargetCode.ATTACK_UNSURE and desk.exit == 1
     assert game.struck == 2 and game.place == "village" and not game.fought
-    assert desk.note.begun is False and desk.note.finished is False
+    assert desk.note.begun is True and desk.note.finished is False
+
+
+# -- a slow server ---------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    ("slow", "way", "bare", "lag"),
+    [("enemy", (), False, 16), ("enemy", (), True, 16), ("window", ("window",), False, 16),
+     ("confirm", ("confirm",), False, 16)],
+)  # fmt: skip
+def test_a_battle_that_begins_late_is_played(desk, slow, way, bare, lag):
+    game = WarAttackGame(slow=slow, way=way, bare=bare, lag=lag)
+    assert desk.attack(game) is TargetCode.ATTACKED
+    assert (game.struck, game.pressed, game.place) == (1, 1, "village")
+    assert len(game.battle.deployed) > 20 and desk.note.finished is True
+
+
+def test_a_battle_that_begins_on_the_way_home_is_played(desk):
+    # The map is given up after ``WAIT_S``, and looked at for 6 s more before it is left.
+    game = WarAttackGame(slow="enemy", bare=True, lag=WAIT_S + 8)
+    assert desk.attack(game) is TargetCode.ATTACKED and desk.exit == 0
+    assert (game.struck, game.place) == (1, "village")
+    assert len(game.battle.deployed) > 20 and desk.note.finished is True
+
+
+def test_a_question_that_does_nothing_is_cancelled(desk):
+    game = WarAttackGame(slow="confirm", way=("confirm",), lag=9999)
+    assert desk.attack(game) is TargetCode.NOT_ATTACKED
+    assert (game.pressed, game.place) == (2, "village") and desk.note.begun is False
+    assert "war_battle_question" in desk.saved
+
+
+# -- a battle without the resource counters ----------------------------------------------------
+def test_a_battle_without_counters_is_played(desk):
+    game = WarAttackGame(counters=False)
+    game.battle.popups = [10.0]
+    assert desk.attack(game) is TargetCode.ATTACKED
+    assert len(game.battle.deployed) > 20
+
+
+def test_only_a_war_battle_is_told_by_its_button():
+    game = WarAttackGame(place="fight", counters=False)
+    game.battle.begin()
+    while game.battle.state != "battle":
+        game.clock.advance(1)
+        frame = game.screenshot()
+    for by_button in (False, True):
+        looks = Looks(game, quick_classifier(), lambda _f: None, game.clock, by_button=by_button)
+        assert is_dimmed(frame) is None
+        assert looks.look().clear is by_button
+        assert looks._holds(frame, MAP_SCREENS, True) is by_button
+        # Something lies over it: the button is no longer the lit one.
+        assert not looks._holds((frame * 0.9).astype(frame.dtype), MAP_SCREENS, True)
+
+
+def test_a_battle_in_which_nothing_went_out_is_not_called_attacked(desk):
+    game = WarAttackGame()
+    game.battle.read_bar = lambda _frame: None
+    battle = BattleResult(0, 0, 0, 0, 0)
+    desk.monkeypatch.setattr("cocbot.attack_home.read_battle_result", lambda *_a: battle)
+    assert desk.attack(game) is TargetCode.NO_TROOPS and desk.exit == 1
+    assert game.battle.deployed == [] and desk.note.begun is True
+    assert "no troop placed" in " ".join(result_text(desk.result))
 
 
 # -- what forbids the attack -----------------------------------------------------------------
@@ -175,15 +247,15 @@ def test_an_unknown_screen_behind_the_button_is_saved_and_never_tapped(desk):
 
 def test_the_bare_map_behind_the_button_is_no_battle(desk):
     game = WarAttackGame(leads="own")
-    assert desk.attack(game) is TargetCode.NOT_ATTACKED
-    assert (game.struck, game.place) == (1, "village") and desk.note.begun is False
+    assert desk.attack(game) is TargetCode.ATTACK_UNSURE
+    assert (game.struck, game.place) == (1, "village") and desk.note.begun is True
 
 
 # -- once per pick ----------------------------------------------------------------------------
 def test_a_used_pick_is_never_attacked_again(desk):
     assert desk.attack(WarAttackGame()) is TargetCode.ATTACKED
     game = WarAttackGame()
-    assert desk.run(game, "--target", desk.id, "--attack") == 1
+    assert desk.run(game, "--target", desk.id, "--attack", "on") == 1
     assert game.taps == [] and read_list(desk.directory).result.code is TargetCode.ATTACKED
 
 
@@ -231,12 +303,20 @@ def test_dry_goes_up_to_the_button_and_does_not_tap_it(desk):
     assert (game.struck, game.place) == (0, "village") and desk.note is None
 
 
+@pytest.mark.parametrize(("mode", "flag"), [(ON, "dry"), (DRY, "on")])
+def test_the_weaker_of_the_key_and_the_confirmed_flag_counts(desk, mode, flag):
+    desk.mode, desk.flag = mode, flag
+    game = WarAttackGame()
+    assert desk.attack(game) is TargetCode.FOUND
+    assert (game.struck, game.place) == (0, "village") and desk.note is None
+
+
 def test_without_the_key_nothing_is_done_and_the_pick_stays(desk):
     desk.mode = WarAttack.OFF
     desk.seed(header=BATTLE)
     game, pick = WarAttackGame(), desk.pick(6)
     with pytest.raises(InputError, match="needs"):
-        desk.run(game, "--target", pick, "--attack")
+        desk.run(game, "--target", pick, "--attack", "on")
     assert game.taps == [] and desk.connected == 0
     # And without the flag the key alone attacks nothing.
     desk.mode = ON
@@ -247,7 +327,7 @@ def test_without_the_key_nothing_is_done_and_the_pick_stays(desk):
 @pytest.mark.parametrize("argv", [["--list"], ["--look"], ["--friend", "3", "--target", "4"]])
 def test_the_flag_belongs_to_a_pick(desk, argv):
     with pytest.raises(InputError, match="--target ID"):
-        desk.run(WarAttackGame(), *argv, "--attack")
+        desk.run(WarAttackGame(), *argv, "--attack", "on")
 
 
 def test_a_stop_is_obeyed_up_to_the_button_and_not_in_the_battle(desk):
@@ -315,6 +395,15 @@ def test_a_note_is_made_once(tmp_path):
     assert read_note(tmp_path, pick.id) is None
 
 
+def test_the_look_at_the_army_cannot_ask_the_clan():
+    look = war_attack.ArmyLook(
+        WarAttackGame(), quick_classifier(), frames.shipped_scout_layout(), 1.0
+    )
+    assert set(look._tapper._buttons) == {
+        "attack", "edit_army", "castle_cancel", "close_x", "close_menu",
+    }  # fmt: skip
+
+
 def test_the_buttons_of_the_way_are_known_and_harmless():
     scout = frames.shipped_scout_layout()
     buttons = war_attack.war_buttons(scout, Point(672, 605), lambda _f: True)
@@ -327,12 +416,27 @@ def test_the_buttons_of_the_way_are_known_and_harmless():
         assert not (chat.x <= button.tap.x < chat.x + chat.w and button.tap.y < 422)
 
 
+def test_the_key_is_read_with_every_list_and_a_broken_one_is_off(tmp_path):
+    rig = Rig(tmp_path)
+
+    def broken() -> WarAttack:
+        raise ConfigError("war.attack: must be one of off, dry, on")
+
+    for read, allowed in ((lambda: ON, ON), (lambda: DRY, DRY), (broken, WarAttack.OFF)):
+        rig.desk._read_attack = read
+        rig.key("3")
+        rig.job_runs()
+        rig.job_ends()
+        assert rig.desk.page.allowed is allowed
+        rig.key(ESC)
+
+
 # -- the panel ---------------------------------------------------------------------------------
 @pytest.mark.parametrize(
     ("allowed", "phase", "flags", "asks"),
     [
-        (ON, ListPhase.BATTLE, ["--attack"], "ATTACK no. 4"),
-        (DRY, ListPhase.BATTLE, ["--attack"], "Look at no. 4"),
+        (ON, ListPhase.BATTLE, ["--attack", "on"], "ATTACK no. 4"),
+        (DRY, ListPhase.BATTLE, ["--attack", "dry"], "Look at no. 4"),
         (WarAttack.OFF, ListPhase.BATTLE, [], "Look at no. 4"),
         (ON, ListPhase.PREPARATION, [], "Look at no. 4"),
         (ON, ListPhase.UNKNOWN, [], "Look at no. 4"),
@@ -342,7 +446,7 @@ def test_the_panel_attacks_only_when_allowed_and_on_the_battle_day(
     tmp_path, allowed, phase, flags, asks
 ):
     rig = Rig(tmp_path)
-    rig.desk._attack = allowed
+    rig.desk._read_attack = lambda: allowed
     rig.key("3")
     rig.job_runs()
     bases = tuple(WarBase(n, 2, f"Gegner{n}") for n in range(1, 11))
@@ -353,6 +457,7 @@ def test_the_panel_attacks_only_when_allowed_and_on_the_battle_day(
     does = "ATTACKS the one you pick" in rig.screen.text
     assert does == (asks == "ATTACK no. 4")
     asked = rig.key("4", "\r")
+    rig.desk._read_attack = lambda: ON  # changed under the question: what it said counts
     assert asks in asked and ("Nothing is attacked." in asked) == (not does)
     assert read_pick(tmp_path) is None and len(rig.started) == 1
     text = rig.key("j")

@@ -11,8 +11,9 @@ ID`` (``war_target``). While one goes on the panel can stop it like a run (``con
 
 Every visit that read a map leaves what it saw for the panel (``war_status``).
 
-``--target ID --attack`` goes on from the found base with one attack (``war_attack``), when
+``--target ID --attack on`` goes on from the found base with one attack (``war_attack``), when
 ``[war] attack`` in the configuration says so too ("dry": the tap on "Attack!" is only logged).
+The flag is what the user has confirmed: of the two the weaker one counts.
 No other way of this command attacks. A Battle Day was seen as "War Spectator" only, so the lit
 button and all behind it are not from pictures of a war.
 """
@@ -70,9 +71,9 @@ def add_war_parser(commands: argparse._SubParsersAction) -> None:
     )
     war.add_argument(
         "--attack",
-        action="store_true",
-        help="with --target ID, on the Battle Day: attack that base once, with a full army. "
-        'Needs [war] attack = "on" (or "dry": "Attack!" is only logged) in the configuration',
+        choices=[WarAttack.DRY.value, WarAttack.ON.value],
+        help="with --target ID, on the Battle Day: attack that base once, with a full army "
+        '("dry": "Attack!" is only logged). Needs [war] attack in the configuration, too',
     )
     war.add_argument(
         "--friend",
@@ -314,7 +315,9 @@ def cmd_war(
     if args.target is not None and not is_pick_id(args.target):
         raise InputError("--target needs the id of a pick (32 hex digits)")
     if args.list or args.target is not None:
-        attack = war_config(args.config).attack if args.attack else WarAttack.OFF
+        attack = WarAttack.OFF
+        if args.attack:
+            attack = war_config(args.config).attack.at_most(WarAttack(args.attack))
         if args.attack and attack is WarAttack.OFF:
             raise InputError('--attack needs [war] attack = "on" in config/local.toml')
         what = "attacking the chosen enemy" if args.attack else "looking for the chosen enemy"

@@ -457,13 +457,10 @@ def build_panel(
         return {name: getattr(account, name) for name, size in capacity.items() if not size}
 
     updater = make_updater(runs, directory, config.root)
-    desk = (
-        None
-        if args.dry_run
-        else ClanDesk(
-            runs, directory, mouse=mouse, attack=war_config(args.config, root=config.root).attack
-        )
-    )
+    desk = None if args.dry_run else ClanDesk(
+        runs, directory, mouse=mouse,
+        attack=lambda: war_config(args.config, root=config.root).attack,
+    )  # fmt: skip
     panel = Panel(
         runs, tail, painter, capacity=capacity, night=NightSwitch(args.config),
         desk=desk, updater=updater, learned=learned, status=status,

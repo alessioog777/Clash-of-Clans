@@ -65,7 +65,8 @@ _RESULTS = {
     TargetCode.STOPPED: ("cancelled: you stopped it.", ""),
     TargetCode.FAILED: ("cancelled: an error.", "More is in the log."),
     TargetCode.ATTACKED: ("was attacked.", "The battle is over."),
-    TargetCode.ATTACK_UNSURE: ("was attacked, end not seen.", "Please look at the game."),
+    TargetCode.ATTACK_UNSURE: ("perhaps attacked, not sure.", "Look at the game before you pick."),
+    TargetCode.NO_TROOPS: ("attack used, no troop placed.", "Please look at the game."),
     TargetCode.NOT_ATTACKED: ("not attacked, though found.", "Not all was certain: see the log."),
     TargetCode.ARMY_NOT_FULL: ("not attacked: army not full.", "Troops, spells, heroes?"),
 }
@@ -171,7 +172,7 @@ def question(
         return (
             [
                 Line(f"ATTACK no. {base.number}{name} ({stars_text(base)})?", Style.WARN),
-                Line("One real war attack, full army only."),
+                Line("Full army, but the castle may be empty."),
                 Line("It cannot be taken back.", Style.WARN),
             ],
             "[Y] yes, attack",
@@ -227,7 +228,7 @@ def result_text(result: TargetResult) -> tuple[str, str]:
     what, then = _RESULTS[result.code]
     if result.number is None:  # a pick that was refused before it was read
         return what[0].upper() + what[1:], then
-    if result.stars is not None:
+    if result.stars is not None and result.code is TargetCode.ATTACKED:
         percent = "" if result.percent is None else f", {result.percent}%"
         what = f"attacked: {result.stars} of {MAX_STARS} stars{percent}."
     return f"No. {result.number} {what}", then

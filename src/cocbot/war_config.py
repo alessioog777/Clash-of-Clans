@@ -2,7 +2,8 @@
 attacked at all.
 
 A ``[war]`` table in the override file (``config/local.toml``, or the ``--config`` file) is
-merged over it. Off by default, and never enough alone: ``cocbot war`` needs ``--attack`` too.
+merged over it. Off by default, and never enough alone: ``cocbot war`` needs ``--attack`` too, which
+says what the user has confirmed. The weaker of the two counts.
 """
 
 from collections.abc import Mapping
@@ -21,6 +22,11 @@ class WarAttack(StrEnum):
     # Everything up to the tap on "Attack!", which is only logged.
     DRY = "dry"
     ON = "on"
+
+    def at_most(self, other: "WarAttack") -> "WarAttack":
+        """The one of the two that does less."""
+        order = list(WarAttack)
+        return min(self, other, key=order.index)
 
 
 @dataclass(frozen=True)

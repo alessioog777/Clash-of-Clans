@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 import frames
 import numpy as np
 from army_rig import editor_frame
-from attack_rig import AttackSim
+from attack_rig import BATTLE_STATES, AttackSim
 from fakes import FakeClock
 from ranked_rig import CANCEL, CLOSE_X, CONFIRM, IDLE_S, START, VILLAGE_SIDE
 from war_game import HOME, ground, inside, war
@@ -23,6 +23,8 @@ from cocbot.scout_layout import contains
 ATTACK = NEVER["Attack! (Battle Day)"]
 EDIT_ARMY = Region(24, 692, 128, 46)
 BATTLE = "battle_no_spectator"
+# The corner with the own gold, elixir and dark elixir.
+COUNTERS = Region(1000, 0, 200, 150)
 
 
 class WarBattle(AttackSim):
@@ -75,6 +77,15 @@ class WarAttackGame(TeamGame):
     # Where "Return Home" of the result leads.
     back: str = "enemy"
     struck: int = 0
+    # The server takes "Attack!" on the screen ``slow`` ("enemy", "window", "confirm") only so
+    # many seconds later. Until then that screen, or the bare map (``bare``), is shown.
+    slow: str = ""
+    lag: float = 0.0
+    bare: bool = False
+    # Whether the battle shows the own resource counters: the scout view of a war does not.
+    counters: bool = True
+    pressed: int = 0
+    due: float | None = None
     battle: WarBattle = field(init=False)
 
     def __post_init__(self) -> None:
@@ -88,9 +99,16 @@ class WarAttackGame(TeamGame):
 
     # -- looking -----------------------------------------------------------------------
     def screenshot(self) -> Frame:
+        if self.due is not None and self.clock.now >= self.due:
+            self.due = None
+            self.battle.begin()
+            self._go("fight")
         if self.place == "fight":
             frame = self.battle.screenshot()
             if self.battle.state != "village":
+                if not self.counters and self.battle.state in BATTLE_STATES:
+                    frame = frame.copy()
+                    COUNTERS.crop(frame)[:] = COUNTERS.crop(ground((60, 90, 60)))
                 return frame
             self._go(self.back)
         shown = {
@@ -153,6 +171,13 @@ class WarAttackGame(TeamGame):
         if self.place == "editor":
             assert contains(CLOSE_X, point), f"editor: tapped {point}"
             return "menu"
+        if self.slow and self.place == self.slow and self._starts(point):
+            self.struck += self.place == "enemy"
+            self.pressed += 1
+            self.due = self.due or self.clock.now + self.lag
+            if self.bare:
+                self.panel, self.place = 0, "enemy"
+            return ""
         if self.place == "enemy" and self.panel and inside(point, ATTACK):
             assert self.button_look == "lit" and self.header == BATTLE
             self.struck += 1
@@ -173,6 +198,11 @@ class WarAttackGame(TeamGame):
             return self._next()
         assert self.place != "nowhere", "a screen nobody knows was tapped"
         return None
+
+    def _starts(self, point: Point) -> bool:
+        if self.place == "enemy":
+            return bool(self.panel) and inside(point, ATTACK)
+        return contains({"window": START, "confirm": CONFIRM}[self.place], point)
 
     def _next(self) -> str:
         if self.ahead:

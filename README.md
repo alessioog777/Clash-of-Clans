@@ -927,27 +927,33 @@ Off by default. In `config/local.toml`:
 attack = "on"    # or "dry": everything up to "Attack!", which is only logged
 ```
 
-Then start `cocbot panel` again, press `3`, choose the enemy and confirm. On the Battle Day (and
-in no other phase) the panel then starts `cocbot war --target ID --attack`; both the key and
-the flag are needed. The panel uses up the choice at once, so there is no way to attack by hand
+Then press `3` in `cocbot panel` (the key is read with every new list), choose the enemy and
+confirm. On the Battle Day (and in no other phase) the panel then starts `cocbot war --target ID
+--attack on` (or `dry`); both the key and the flag are needed, and of the two the weaker one
+counts: what the question has said is never exceeded. The panel uses up the choice at once, so there is no way to attack by hand
 with the command alone. The job (`war_attack.py`)
 
 1. opens the army editor from the village: only a full army goes on (troops, spells and all
-   heroes; a hero that is being upgraded makes it "not full"),
+   heroes; a hero that is being upgraded makes it "not full"). The clan castle is not waited
+   for: what it holds only stands in the log (`war_army ... castle=`),
 2. finds the base as `--target` does; only `found` is attacked, never `name_unsure`,
 3. proves the open panel again (number, name, both clans, Battle Day, not a spectator, a lit
    "Attack!") and writes `logs/war_attack.<ID>.json` **before** the tap: a choice is attacked at
    most once, also after a crash,
 4. taps "Attack!" and goes through what follows, as in a ranked battle: the army window (the
-   army is read again), "Confirm Attack", the clouds,
+   army is read again), "Confirm Attack", the clouds. A slow server gets 60 s before anything is
+   tapped a second time or given up, and a battle that shows on the way home is played,
 5. fights with `[battle]` like every attack, to the end of the battle, and goes home. Stars and
    percent stand in the note, in `logs/war_list.json` and on the page.
 
 **The lit "Attack!" of a war and everything behind it were never seen.** What is not recognised is
 not tapped; it is saved in `captures/unknown` and waited out. The results: `attacked`,
-`attack_unsure` ("Attack!" was tapped but no end of a battle was seen: look at the game),
+`attack_unsure` ("Attack!" was tapped but no battle, or no end of one, was seen: look at the game
+before you choose again), `no_troops` (an attack is used up, but nothing was placed),
 `not_attacked` (nothing has begun, the log says why) and `army_not_full`. If the enemy village
-of a war is not recognised, the bot places nothing, and the attack may be lost.
+of a war is not recognised, the bot places nothing, and the attack may be lost. It is known by
+its red button "End Battle" alone; the resource counters may be missing. The account is not
+checked: do not switch it between the list and the choice.
 
 `cocbot war --base IMAGE...` judges enemy bases on saved scout pictures (zoomed out as far as
 it goes) and sends nothing: the town hall, how many air defenses, infernos, air sweepers and
@@ -1019,7 +1025,7 @@ cocbot research [--dry-run] [--read IMAGE...]  # one lab research call (see conf
 cocbot obstacles [--dry-run] [--limit N] [--read IMAGE...]  # remove bushes and mushrooms by [obstacles]
 cocbot rewards [--dry-run | --look | --read IMAGE...]  # loot cart, pass, achievements by [rewards]
 cocbot night [--look | --dry-run | --collect | --upgrade | --attack N | --read IMAGE...]  # one trip to the night village by [night]
-cocbot war (--look | --dry-run | --list | --target ID [--attack] | --read IMAGE... | --base IMAGE...)  # look at the clan war, judge bases; attacks only a picked base with --attack and [war] attack
+cocbot war (--look | --dry-run | --list | --target ID [--attack dry|on] | --read IMAGE... | --base IMAGE...)  # look at the clan war, judge bases; attacks only a picked base with --attack and [war] attack
 python -m cocbot.enemy_cli IMAGE...        # buildings of an enemy village on saved PNGs, by tile
 cocbot capture --interval S --count N [--label L] [--out DIR]   # save N frames, S seconds apart
 ```

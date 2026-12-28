@@ -54,6 +54,7 @@ from cocbot.battle_layout import (
 )
 from cocbot.battle_speed import SPEED_SCREENS, UNKNOWN, SpeedSeen, find_speed, green_button
 from cocbot.device import Device, sends_input
+from cocbot.dimming import is_dimmed
 from cocbot.errors import AttackError, InputError, ScoutError
 from cocbot.geometry import Frame, MapPoint, Point, Region, Size
 from cocbot.handlers import TapLimiter
@@ -125,8 +126,9 @@ class AttackTapper(Drags):
         tap_min_interval_s: float,
         *,
         counted: bool = False,
+        by_button: bool = False,
     ) -> None:
-        super().__init__(device, classifier, read_bar, clock)
+        super().__init__(device, classifier, read_bar, clock, by_button=by_button)
         self._layout = layout
         # A battle of a tournament: leaving it is never free.
         self._counted = counted
@@ -419,6 +421,9 @@ class AttackTapper(Drags):
         slot = self._slot(sight.bar, BANNER)
         if looks is None or not sight.clear or slot is None or self.committed:
             return Outcome(False, sight, "no banner on the siege card before the first deployment")
+        if self.by_button and is_dimmed(sight.frame) is None:
+            # The window behind it is known by the dimmed counters: it could not be closed.
+            return Outcome(False, sight, "no counters to know the window by")
         point = find_arrows(sight.frame, slot.rect, looks)
         if slot.state not in (CardState.READY, CardState.SELECTED) or point is None:
             return Outcome(False, sight, "the siege card has no green button")

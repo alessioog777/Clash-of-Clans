@@ -48,8 +48,8 @@ class ListPhase(StrEnum):
 
 
 class TargetCode(StrEnum):
-    """How a ``--target`` job ended. Something was attacked in ``ATTACKED`` and perhaps in
-    ``ATTACK_UNSURE``, in no other."""
+    """How a ``--target`` job ended. An attack was used in ``ATTACKED`` and ``NO_TROOPS`` and
+    perhaps in ``ATTACK_UNSURE``, in no other."""
 
     # The base was found again and its panel is the chosen one. The job stops there.
     FOUND = "found"
@@ -73,7 +73,9 @@ class TargetCode(StrEnum):
     FAILED = "failed"
     # With ``--attack`` only. The battle was played and its end was seen.
     ATTACKED = "attacked"
-    # "Attack!" was tapped and no end was seen: the user looks at the game.
+    # The battle is over, and no troop was put down in it.
+    NO_TROOPS = "no_troops"
+    # "Attack!" was tapped and no end was seen, or not even a beginning: the user looks.
     ATTACK_UNSURE = "attack_unsure"
     # The base is found, but something of what an attack needs was not certain.
     NOT_ATTACKED = "not_attacked"
