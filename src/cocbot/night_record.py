@@ -29,6 +29,14 @@ SURE_READY_S = 3.0
 SURE_GAP_S = 1.5
 
 
+def _short(life: float | None) -> float | None:
+    return None if life is None else round(life, 2)
+
+
+def _named(lives: dict[int, float]) -> dict[str, float]:
+    return {"hero" if s == HERO else str(s): round(lives[s], 2) for s in sorted(lives)}
+
+
 @dataclass
 class BattleRecord:
     """One instance per battle."""
@@ -48,6 +56,13 @@ class BattleRecord:
     # He fell with the ability ready: (stage, when, since when it was, the look before).
     ready_to_dead: tuple[int, float, float, float] | None = None
     cleared_at: float | None = None
+    # Whether the abilities follow the life of the squads, to compare the two kinds later.
+    by_life: bool = False
+    # Per slot: the life last read (0 to 1), and all of them when the first base was cleared.
+    lives: dict[int, float] = field(default_factory=dict)
+    cleared_lives: dict[int, float] | None = None
+    # (slot, stage, when, life) of every ability of a squad that the bot used.
+    abilities: list[tuple[int, int, float, float | None]] = field(default_factory=list)
     stars: int | None = None
     # The hero: since when he waits, whether the bot tapped since the last look, and that look.
     hero_since: float | None = None
@@ -66,6 +81,7 @@ class BattleRecord:
 
     def next_stage(self, now: float) -> None:
         self.stage, self.cleared_at = 2, now
+        self.cleared_lives = {s: life for s, life in self.lives.items() if s not in self.dead}
         self.hero_since, self.hero_tapped, self._hero = now, False, None
 
     def look(self, cards: Cards, now: float) -> None:
@@ -81,6 +97,10 @@ class BattleRecord:
             self.ready_to_dead = None
         if cards[HERO] in HERO_SEEN:
             self._look_hero(cards[HERO], now)
+
+    def life(self, slot: int, life: float | None) -> None:
+        if life is not None:
+            self.lives[slot] = life
 
     def _look_hero(self, state: CardState, now: float) -> None:
         before = self._hero
@@ -151,5 +171,11 @@ class BattleRecord:
             "hero_ready_to_dead": self._fell_ready(),
             "speed_s": {str(stage): self._at(when) for stage, when in self.fast.items()},
             "stage1_clear_s": self._at(self.cleared_at),
+            "stage1_lives": None if self.cleared_lives is None else _named(self.cleared_lives),
+            "ability_by_life": self.by_life,
+            "abilities": [
+                {"slot": slot, "stage": stage, "s": self._at(when), "life": _short(life)}
+                for slot, stage, when, life in self.abilities
+            ],
             "stars": self.stars,
         }
