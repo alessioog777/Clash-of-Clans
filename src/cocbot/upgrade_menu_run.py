@@ -65,6 +65,7 @@ from cocbot.upgrade_menu_flow import MenuUpgrade
 from cocbot.upgrade_menu_home import MenuHome
 from cocbot.upgrade_menu_screens import read_builders, read_hud
 from cocbot.upgrade_menu_tap import MenuTapper
+from cocbot.upgrade_menu_verify import BuilderReader
 from cocbot.upgrade_menu_walls_only import NO_WALL_LEFT
 from cocbot.upgrade_priority import (
     KEPT_FOR_WALLS,
@@ -93,6 +94,9 @@ INCOMPLETE_RETRY_S = 900
 # over, so the list is read again like this.
 NO_BUILDER = "no free builder"
 PASSING = (NO_BUILDER, KEPT_FOR_WALLS)
+# How long a list read with every builder busy holds while the village shows none free: a
+# FREE row that needs no builder may come meanwhile.
+BUSY_LIST_S = 7200
 # Waits after the first and the second call in a row aborted for free; the third stops.
 FREE_ABORT_WAITS_S = (600.0, 1800.0)
 MAX_FREE_ABORTS = len(FREE_ABORT_WAITS_S) + 1
@@ -125,8 +129,10 @@ class MenuScheduler:
         *,
         min_interval_s: float,
         walls_due: WallsDue | None = None,
+        builders: BuilderReader = read_builders,
     ) -> None:
         self._cfg = cfg
+        self._builders = builders
         self._start = start
         self._min_interval_s = min_interval_s
         self._walls_due = walls_due or (lambda ctx: False)
@@ -145,8 +151,8 @@ class MenuScheduler:
         # Past the purchase limits: when the list is read again for a FREE row.
         self._free_at = 0.0
         self._reopen: dict[str, int] = {}
-        # The whole list was read with every builder busy: until then a call looks at the
-        # builders in the village first and opens the list only when one is free.
+        # The whole list was read with every builder busy: until then it is opened only when
+        # the counter in the village shows a free one.
         self._busy_until = 0.0
         # Calls in a row aborted for free, and until when the next one waits for that.
         self.free_aborts = 0
@@ -169,6 +175,10 @@ class MenuScheduler:
             return "menu_interval"
         if self.resume_at is not None and ctx.now < self.resume_at:
             return "menu_backoff"
+        if ctx.now < self._busy_until:
+            count = self._builders(ctx.frame, Screen.VILLAGE)
+            if count is not None:
+                return None if count[0] else "no_builder"
         newly_due = due and not self._due_at_call
         if self._retry_at is not None and ctx.now < self._retry_at and not self._reopened(ctx):
             return None if newly_due else "menu_retry"
@@ -216,8 +226,6 @@ class MenuScheduler:
     def step(self, ctx: TickContext) -> MenuResult:
         self.started.append(ctx.now)
         budget, buildings = self.wall_budget(ctx.now), self._limit(ctx.now) is None
-        if ctx.now < self._busy_until:
-            budget = 0  # without a wall to buy a call ends in the village: no free builder
         buildings = buildings and not self._cfg.walls_only
         self._due_at_call = budget > 0 and self._walls_due(ctx)
         log.info(
@@ -244,7 +252,7 @@ class MenuScheduler:
         self._retry_at, self._reopen = None, {}
         if result.taps:
             busy = result.complete and result.reason == NO_BUILDER
-            self._busy_until = ctx.now + self._cfg.menu_retry_s if busy else 0.0
+            self._busy_until = ctx.now + BUSY_LIST_S if busy else 0.0
         if result.status in GOES_ON:
             self.resume_at = None
             # Nothing left to buy because the rows were given up is no sign that dialogs
