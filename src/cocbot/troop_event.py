@@ -11,7 +11,7 @@ Seen since 28.12.2026: 30 cardboard P.E.K.K.As. Until then every attack was brok
 import numpy as np
 
 from cocbot import scaled
-from cocbot.event_header import dark_header
+from cocbot.event_header import dark_header, dark_headers
 from cocbot.geometry import Frame, Region
 from cocbot.troop_bar_layout import EVENT_UNITS, CardState, TroopBarLayout
 from cocbot.troop_cards import FoundCard, count_of
@@ -38,9 +38,21 @@ def find_event_cards(frame: Frame, layout: TroopBarLayout) -> list[FoundCard]:
         if difference.max() > layout.max_icon_diff or not inside:
             continue
         card = Region(left, band.y, layout.card_width, band.h)
-        count = count_of(dark_header(card.crop(frame)), layout)
+        count = _count(card.crop(frame), layout)
+        if count is None and scaled.wide():
+            # Without a name no step plays it, and the attack goes on (``TroopBar.countable``).
+            found.append(FoundCard(card, CardState.READY, None, None, None))
+            continue
         found.append(FoundCard(card, CardState.READY, icon.kind, icon.unit, count))
     return found
+
+
+def _count(card: Frame, layout: TroopBarLayout) -> int | None:
+    count = count_of(dark_header(card), layout)
+    if count is not None or not scaled.wide():
+        return count
+    read = {count_of(dark, layout) for dark in dark_headers(card)} - {None}
+    return read.pop() if len(read) == 1 else None
 
 
 def on_event_card(cards: list[FoundCard], start: int, length: int) -> bool:

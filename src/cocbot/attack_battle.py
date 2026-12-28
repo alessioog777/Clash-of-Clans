@@ -41,6 +41,7 @@ from cocbot.attack_cards import used as _used
 from cocbot.attack_cards import went_out as _went_out
 from cocbot.attack_early import EarlyAbility
 from cocbot.attack_edge import EdgeFinder, EdgeOut
+from cocbot.attack_event import own_troops, with_event_steps
 from cocbot.attack_layout import AttackLayout
 from cocbot.attack_plan import Step
 from cocbot.attack_report import Report, cards_of
@@ -258,9 +259,7 @@ class Battle(StepsOut, RestOut, ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroo
         self._tapper.reference = None
         self._tapper.reference = self._reference()
         log.info(format_event("attack_bar", cards=len(self._tapper.reference.slots)))
-        troops = sum(
-            slot.count or 0 for slot in self._tapper.reference.slots if slot.kind is SlotKind.TROOP
-        )
+        troops = own_troops(self._tapper.reference)
         if troops < self._min_troops:
             raise TooFewTroops(
                 f"too few troops: the troop bar shows {troops}, at least "
@@ -273,11 +272,12 @@ class Battle(StepsOut, RestOut, ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroo
         self.report.cards = cards_of(self._tapper.reference)
         self._aim_spells = plan.aim_spells
         plan = self._choose_side(plan, lambda: self._sight().frame)
-        self._all_steps, self._first_edges = plan.steps, tuple(self._edges)
+        self._all_steps = with_event_steps(plan.steps, self._tapper.reference)
+        self._first_edges = tuple(self._edges)
         if self._aim is not None:
             self._zap(self._aim)
         self._watch_heroes(plan.steps)
-        self._steps = list(plan.steps)
+        self._steps = list(self._all_steps)
 
     def _reference(self) -> TroopBar:
         """The untouched troop bar, as two reads in a row show it; a second card of a spell

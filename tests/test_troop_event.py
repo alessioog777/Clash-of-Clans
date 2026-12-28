@@ -5,8 +5,11 @@ import frames
 import numpy as np
 import pytest
 
+from cocbot import scaled
+from cocbot.attack_event import own_troops, with_event_steps
+from cocbot.attack_plan import Action, Step
 from cocbot.geometry import Point, Region
-from cocbot.troop_bar import CardState, SlotKind, confirm_bar, read_troop_bar
+from cocbot.troop_bar import CardState, Slot, SlotKind, TroopBar, confirm_bar, read_troop_bar
 
 UNITS = [
     ("balloon", 2),
@@ -72,3 +75,46 @@ def test_the_selected_card_is_read_by_its_picture(frame, layout):
 def test_no_other_bar_has_such_a_card(layout):
     bar = read_troop_bar(frames.bar_frame(), layout)
     assert bar is not None and bar.slot("cardboard_pekka") is None
+
+
+@pytest.mark.parametrize("height", [907, 864, 768, 720, 645])
+def test_the_bar_can_be_used_on_a_wide_screen(frame, layout, height):
+    """The picture as a window of another size shows it."""
+    small = cv2.resize(frame, (round(height * 1.6), height), interpolation=cv2.INTER_AREA)
+    image = cv2.resize(small, (1200, 750), interpolation=cv2.INTER_CUBIC)
+    with scaled.reading_scaled(), scaled.reading_wide():
+        bar = read_troop_bar(image, layout)
+    assert bar is not None and bar.countable
+    event = bar.slot("cardboard_pekka")
+    assert event is not None and event.count == 30
+
+
+def test_a_count_no_one_can_read_does_not_stop_a_wide_attack(frame, layout):
+    frame[CARD.y + 2 : CARD.y + 22, CARD.x + 26 : CARD.x + 75] = 209
+    with scaled.reading_scaled(), scaled.reading_wide():
+        bar = read_troop_bar(frame, layout)
+    assert bar is not None and bar.countable and bar.slot("cardboard_pekka") is None
+
+
+def bar_of(*cards):
+    slots = [Slot(n, CARD, kind, unit, count) for n, (kind, unit, count) in enumerate(cards, 1)]
+    return TroopBar(tuple(slots))
+
+
+EVENT = (SlotKind.TROOP, "cardboard_pekka", 30)
+
+
+def test_event_troops_are_no_army():
+    assert own_troops(bar_of((SlotKind.TROOP, "pekka", 3), EVENT)) == 3
+
+
+def test_event_troops_go_out_in_the_pause_after_the_army():
+    army = Step("pekka", Action.DEPLOY, (1, 2))
+    rage = Step("rage_spell", Action.SPELL, (1,), at_s=4.0)
+    late = Step("rage_spell", Action.SPELL, (2,), at_s=22.0)
+    steps = with_event_steps((army, rage, late), bar_of(EVENT))
+    assert [step.unit for step in steps] == ["pekka", "rage_spell", "cardboard_pekka", "rage_spell"]
+    assert steps[2].at_s == 4.0 and len(steps[2].points) == 30 and set(steps[2].points) == {1, 6, 7}
+    # Without a pause they are the last.
+    assert with_event_steps((army, rage), bar_of(EVENT))[-1].unit == "cardboard_pekka"
+    assert with_event_steps((army, rage), bar_of()) == (army, rage)

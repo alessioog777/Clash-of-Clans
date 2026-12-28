@@ -12,10 +12,20 @@ _DARKER = 0.65
 _TOP_ROWS = 4
 
 
-def dark_header(card: Frame) -> Frame:
+# On a 16:9 screen the digits are blurred, by every window size in another way: with one of
+# these they are read, and none of them ever read a wrong number.
+_WIDE = ((215, 0.5), (215, 0.65), (215, 0.8), (225, 0.8))
+
+
+def dark_headers(card: Frame) -> list[Frame]:
+    """``dark_header`` for a 16:9 screen, in several strengths."""
+    return [dark_header(card, white, darker) for white, darker in _WIDE]
+
+
+def dark_header(card: Frame, white: int = _WHITE, darker: float = _DARKER) -> Frame:
     """``card`` with everything darkened that is not nearly as white as the digits."""
     result = card.copy()
-    grey = card.min(axis=2) < _WHITE
-    result[grey] = (card[grey] * _DARKER).astype(np.uint8)
-    result[:_TOP_ROWS] = (card[:_TOP_ROWS] * _DARKER).astype(np.uint8)
+    grey = card.min(axis=2) < white
+    result[grey] = (card[grey] * darker).astype(np.uint8)
+    result[:_TOP_ROWS] = (card[:_TOP_ROWS] * darker).astype(np.uint8)
     return result
