@@ -3,8 +3,8 @@
 tests/data/loot_boost holds the loot corner (x 0..270, y 70..180, below the enemy's name)
 of enemy villages of two events; the file name is the loot shown: gold_elixir_dark.
 boost_282674_* and boost_854990_* are from the English game ("Loot Available 2x:"), where
-"2x" follows the cake inside the row's strip; boost_2866758_* and boost_5426562_* are from the German one. The other
-four are from the event of 28.12.2026 ("Loot Available 3x:") with another cake.
+"2x" follows the cake inside the row's strip; boost_2866758_* and boost_5426562_* are from
+the German one. The others are from the event of 28.12.2026 ("Loot Available 3x:") with another cake.
 """
 
 import dataclasses
