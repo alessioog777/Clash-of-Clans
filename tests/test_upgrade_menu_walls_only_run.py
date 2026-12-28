@@ -126,3 +126,17 @@ def test_what_is_missing_is_said_at_the_start(window_config, logs, hall, size, w
     files = load_upgrade_files(config)
     assert make_menu_scheduler(config, frames.shipped_classifier(), files) is not None
     assert sum("menu_walls_only_off" in r.getMessage() for r in logs.records) == warned
+
+
+@pytest.mark.parametrize(("walls", "old"), [(True, 0), (False, 1)])
+def test_a_menu_that_buys_walls_and_buildings_leaves_the_old_points_alone(
+    window_config, walls, old
+):
+    rig = Rig(window_config, replace(NOTHING, taps=(), reason="no free builder"))
+    menu = replace(rig.config.upgrade.menu, walls_only=False, walls_first_when_full=walls)
+    config = replace(rig.config, upgrade=replace(rig.config.upgrade, menu=menu))
+    rig.upgrader = Upgrader(
+        config, rig.wall_path, Screens(), cost_cap=10_000_000, menu=rig.scheduler
+    )
+    rig.tick(100.0, gold=SIZE, elixir=SIZE)
+    assert len(rig.wall_path.devices) == old

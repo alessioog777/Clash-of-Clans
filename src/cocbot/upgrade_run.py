@@ -127,8 +127,8 @@ class Upgrader(WallBackoff):
     def handle(self, ctx: TickContext) -> None:
         if self.menu is not None and self._menu_step(ctx):
             return
-        if self._cfg.menu.walls_only:
-            return  # Every wall comes from the menu: the points of the wall path stay untouched.
+        if self._cfg.menu.walls_only or (self.menu is not None and self._cfg.menu.walls):
+            return  # Every wall comes from the menu: the wall path's points are of one village.
         why = self.not_now(ctx)
         if why is not None:
             if why != self._waiting:
