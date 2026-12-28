@@ -58,7 +58,7 @@ def test_the_light_that_runs_over_it_changes_nothing(frame, layout, light):
     assert [(slot.unit, slot.count) for slot in bar.slots] == UNITS
 
 
-def test_the_selected_card_is_read_by_its_picture(frame, layout):
+def select(frame):
     """Composed: larger, higher and with a white line around it, as every selected card."""
     card = CARD.crop(frame).copy()
     large = cv2.resize(card, (82, 110), interpolation=cv2.INTER_CUBIC)
@@ -66,9 +66,24 @@ def test_the_selected_card_is_read_by_its_picture(frame, layout):
     large[:2, 5:-5] = large[-2:, 5:-5] = 255
     large[5:-5, :2] = large[5:-5, -2:] = 255
     frames.put(frame, large, Point(CARD.x - 2, CARD.y - 5))
+
+
+def test_the_selected_card_is_read_by_its_picture(frame, layout):
+    select(frame)
     bar = read_troop_bar(frame, layout)
     assert bar is not None and bar.clean and len(bar.slots) == len(UNITS)
     event = bar.slot("cardboard_pekka")
+    assert event is not None and event.state is CardState.SELECTED and event.count == 30
+
+
+@pytest.mark.parametrize("height", [907, 864, 768, 720, 645])
+def test_the_selected_card_is_counted_on_a_wide_screen(frame, layout, height):
+    select(frame)
+    small = cv2.resize(frame, (round(height * 1.6), height), interpolation=cv2.INTER_AREA)
+    image = cv2.resize(small, (1200, 750), interpolation=cv2.INTER_CUBIC)
+    with scaled.reading_scaled(), scaled.reading_wide():
+        bar = read_troop_bar(image, layout)
+    event = None if bar is None else bar.slot("cardboard_pekka")
     assert event is not None and event.state is CardState.SELECTED and event.count == 30
 
 
@@ -108,13 +123,12 @@ def test_event_troops_are_no_army():
     assert own_troops(bar_of((SlotKind.TROOP, "pekka", 3), EVENT)) == 3
 
 
-def test_event_troops_go_out_in_the_pause_after_the_army():
+def test_event_troops_go_out_after_everything_else():
     army = Step("pekka", Action.DEPLOY, (1, 2))
     rage = Step("rage_spell", Action.SPELL, (1,), at_s=4.0)
     late = Step("rage_spell", Action.SPELL, (2,), at_s=22.0)
     steps = with_event_steps((army, rage, late), bar_of(EVENT))
-    assert [step.unit for step in steps] == ["pekka", "rage_spell", "cardboard_pekka", "rage_spell"]
-    assert steps[2].at_s == 4.0 and len(steps[2].points) == 30 and set(steps[2].points) == {1, 6, 7}
-    # Without a pause they are the last.
-    assert with_event_steps((army, rage), bar_of(EVENT))[-1].unit == "cardboard_pekka"
+    assert [step.unit for step in steps] == ["pekka", "rage_spell", "rage_spell", "cardboard_pekka"]
+    assert steps[3].at_s == 22.0 and len(steps[3].points) == 30
+    assert set(steps[3].points) == {1, 6, 7}
     assert with_event_steps((army, rage), bar_of()) == (army, rage)

@@ -38,7 +38,7 @@ import numpy as np
 from cocbot import scaled
 from cocbot.answers import Answers, Same
 from cocbot.counters import read_count
-from cocbot.event_header import dark_header
+from cocbot.event_header import event_count
 from cocbot.geometry import Frame, Point, Region, Size
 from cocbot.icon_search import may_match, unit_of
 from cocbot.scaled_rims import best_kind, find_grown, rim_matches
@@ -337,11 +337,12 @@ def _read_selected(frame: Frame, layout: TroopBarLayout, left: int, right: int) 
         # digit. Cubic scaling keeps the edges (7 of 9) and read every count of the
         # selected cards of three battles that the area scaling read, and more.
         large = cv2.resize(box, size, interpolation=cv2.INTER_CUBIC)
-        if icon is not None and icon.unit in EVENT_UNITS:
-            large = dark_header(large)
-        count = count_of(large, layout)
+        event = icon is not None and icon.unit in EVENT_UNITS
+        read = partial(count_of, layout=layout)
+        count = event_count(large, read) if event else read(large)
         if count is None and scaled.active():
-            count = _count_lower(large, layout)
+            lower = partial(_count_lower, layout=layout)
+            count = event_count(large, lower) if event else lower(large)
     return FoundCard(rect, CardState.SELECTED, kind, unit, count)
 
 
