@@ -245,7 +245,7 @@ def test_a_battle_leaves_one_line(tmp_path):
     line = lines[0]
     assert set(line) == {
         "time", "hero_hold_s", "drop_places", "dead_s", "hero_loads", "hero_ready_to_dead",
-        "speed_s", "stage1_clear_s", "stars",
+        "speed_s", "stage1_clear_s", "stage1_lives", "ability_by_life", "abilities", "stars",
     }  # fmt: skip
     places = {1: set(), 2: set()}
     for index, (_, point) in enumerate(game.kinds("ground")):
@@ -257,6 +257,20 @@ def test_a_battle_leaves_one_line(tmp_path):
     assert set(line["dead_s"]) == {"2"} and line["dead_s"]["2"] > line["stage1_clear_s"]
     assert all(load["tapped"] for load in line["hero_loads"])
     assert {load["stage"] for load in line["hero_loads"]} == {1, 2}
+    assert line["ability_by_life"] is False and {a["stage"] for a in line["abilities"]} == {1, 2}
+    assert {a["slot"] for a in line["abilities"]} <= set(range(1, 9))
+
+
+def test_the_lives_at_the_end_of_the_first_base():
+    record = BattleRecord(by_life=True)
+    record.placed(1, Point(200, 480), 0.0)
+    for slot, life in ((1, 0.8), (2, 0.4), (3, None), (1, 0.61)):
+        record.life(slot, life)
+    record.look({slot: D if slot == 2 else P for slot in range(9)}, 20.0)
+    assert record.line()["stage1_lives"] is None
+    record.next_stage(30.0)
+    record.life(1, 0.1)
+    assert record.line()["stage1_lives"] == {"1": 0.61} and record.line()["ability_by_life"]
 
 
 def test_a_lost_battle_says_when_the_hero_fell_with_a_ready_ability(tmp_path):

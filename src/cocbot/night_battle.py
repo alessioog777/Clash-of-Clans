@@ -127,6 +127,9 @@ class NightBattle(NightPlacing):
         cards = read_cards(frame)
         if phase is Screen.NIGHT_BATTLE:
             self.record.look(cards, now)
+            for slot, state in cards.items():
+                if slot != HERO and state in (CardState.PLACED, CardState.USED):
+                    self.record.life(slot, card_life(frame, slot))
         waiting = in_hand(cards)
         if phase is not None and waiting:
             stage.complete = 0
@@ -223,8 +226,9 @@ class NightBattle(NightPlacing):
                 return
             self.hand.tapper.tap("card", card_point(slot))
             stage.abilities[slot] = taps + 1, now
-            if by_life:
+            if slot != HERO:
                 left = card_life(fresh, slot)
+                self.record.abilities.append((slot, stage.number, now, left))
                 shown = None if left is None else round(left, 2)
                 log.info(format_event("night_ability", slot=slot, life=shown))
             if slot == HERO:

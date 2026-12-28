@@ -84,7 +84,7 @@ class NightPlacing:
     def __init__(self, hand: NightHand) -> None:
         self.hand = hand
         self._stage = Stage(1)
-        self.record = BattleRecord(hand.config.hero_hold_s)
+        self.record = BattleRecord(hand.config.hero_hold_s, by_life=hand.config.ability_by_life)
         self._closed = 0
 
     # -- placing -----------------------------------------------------------------------
