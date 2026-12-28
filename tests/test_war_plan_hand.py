@@ -5,7 +5,7 @@ from contextlib import nullcontext
 from dataclasses import dataclass, field
 
 import pytest
-from frames import shipped_classifier
+from frames import data, put, shipped_classifier
 from plan_frames import button, profile_frame, scout_frame
 from war_game import HOME, WarGame, inside, map_frame
 
@@ -238,3 +238,22 @@ def test_the_numbers_of_the_scout_view(number):
     assert wl.profile_icon(frame) == Point(130 + 15 * number, 40)
     assert wl.scout_view(scout_frame(None)) == wl.ScoutView(None, None)
     assert wl.scout_view(profile_frame("m08")) is None
+
+
+def test_a_first_digit_that_melts_into_a_wall_is_still_read():
+    """One ink of five loses the "1" of this 13 in a light wall behind it and says 3."""
+    frame = scout_frame(None)
+    put(frame, data("war_plan/number_13_wall.png"), Point(wl.NUMBER.x, wl.NUMBER.y))
+    assert wl.read_number(frame) == (13, 15)
+
+
+@pytest.mark.parametrize(
+    ("said", "number"),
+    [("13 13 13 13 3", 13), ("13 13 13 3 3", 13), ("13 13 3 3 3", None), ("13 13 13 13 15", None),
+     ("3 3 3 3 13", None), ("3 3 3 3 3", 3)],
+)  # fmt: skip
+def test_only_a_lost_first_digit_is_outvoted(monkeypatch, said, number):
+    of_ink = dict(zip(wl.INKS, said.split(), strict=True))
+    monkeypatch.setattr(wl, "glyphs", lambda _f, ink: [*map(int, of_ink[ink]), wl.SLASH, 1, 5])
+    monkeypatch.setattr(wl, "_glyph", lambda patch: patch)
+    assert wl.read_number(scout_frame(None)) == (None if number is None else (number, 15))

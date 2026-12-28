@@ -47,6 +47,8 @@ ALONE_AT = Point(-42, -6)
 NUMBER = Region(552, 620, 92, 28)
 BIG = 2
 INKS = (150, 160, 170, 180, 190)
+# So many of them outvote one that lost the first digit.
+MOST_INKS = 3
 DIGIT_SIZE = (16, 24)
 SLASH = 10
 # At twice the size every glyph begins at 14 to 17 and is 20 to 25 high.
@@ -167,8 +169,17 @@ def _glyph(patch: npt.NDArray[np.uint8]) -> int | None:
     return best if sure else None
 
 
+def _lost_first(short: tuple[int, int], whole: tuple[int, int]) -> bool:
+    """Whether ``short`` is ``whole`` without its first digit: 3/15 for 13/15."""
+    return short[1] == whole[1] and whole[0] >= 10 and short[0] == whole[0] % 10
+
+
 def read_number(frame: Frame) -> tuple[int, int] | None:
-    """(number, bases of the war) as two inks read it alike; None when they do not."""
+    """(number, bases of the war) as two inks read it alike; None when they do not.
+
+    A light wall behind a digit grows together with it in the darkest ink, and the digit is
+    lost: "13/15" was read as 3/15 once and as 13/15 four times (28.12.). So a number without
+    its first digit is no contradiction to one that ``MOST_INKS`` inks read."""
     said: list[tuple[int, int]] = []
     for ink in INKS:
         read = [_glyph(patch) for patch in glyphs(frame, ink)]
@@ -181,7 +192,14 @@ def read_number(frame: Frame) -> tuple[int, int] | None:
         number, total = (int("".join(map(str, part))) for part in parts)
         if number <= total <= MOST_BASES:
             said.append((number, total))
-    return said[0] if len(said) >= 2 and len(set(said)) == 1 else None
+    if not said:
+        return None
+    whole = max(set(said), key=said.count)
+    others = [read for read in said if read != whole]
+    if others and said.count(whole) < MOST_INKS:
+        return None
+    sure = said.count(whole) >= 2 and all(_lost_first(read, whole) for read in others)
+    return whole if sure else None
 
 
 def scout_view(frame: Frame) -> ScoutView | None:
