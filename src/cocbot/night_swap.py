@@ -36,8 +36,8 @@ TAKE_Y = 517
 
 
 def hero_life(frame: Frame) -> float | None:
-    """How much of his life the hero in the hand has left (0 to 1); None: no bar is shown,
-    he is fresh."""
+    """How much of his life the hero in the hand has left (0 to 1); None: nothing
+    of a bar is lit, he is fresh or nearly dead."""
     row = LIFE.crop(require(frame)).astype(np.int16).mean(axis=0)
     strong = row[:, 1:].max(axis=1)
     lit = (strong >= 120) & (row[:, 0] <= 0.6 * strong)
@@ -58,8 +58,10 @@ def _worth_it(frame: Frame) -> float | None:
         return None
     if read_cards(frame)[HERO] is not CardState.READY or not _button(frame):
         return None
-    life = hero_life(frame)
-    return life if life is not None and life < SWAP_BELOW else None
+    # The button is only there on one who survived, and he always has a bar: when nothing of
+    # it is lit he is nearly dead (battle 1265 of 27.12.2026).
+    life = hero_life(frame) or 0.0
+    return life if life < SWAP_BELOW else None
 
 
 def swap_hero(hand: NightHand) -> bool:

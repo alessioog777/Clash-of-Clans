@@ -92,7 +92,8 @@ def _hero(frame: Frame) -> CardState:
     body = _mean(frame, Region(124, 700, 60, 14))
     if float(np.ptp(body)) <= 6:
         return CardState.DEAD
-    if 80 <= body[0] <= 125 and body[2] >= 80:
+    # 81 on the Battle Copter, the machine is brighter.
+    if 70 <= body[0] <= 125 and body[2] >= 80:
         return CardState.READY
     if body[0] < 160:
         return CardState.UNKNOWN

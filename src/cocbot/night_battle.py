@@ -197,9 +197,8 @@ class NightBattle(NightPlacing):
             # Not from ``placed_at``: every new try of a refused troop would start it again.
             first_at = stage.placed_at if stage.first_at is None else stage.first_at
             if by_life:
-                life = card_life(frame, slot)
                 if not ability_due(
-                    life,
+                    card_life(frame, slot),
                     now - first_at,
                     stage=stage.number,
                     giant=slot in stage.front,
@@ -207,8 +206,6 @@ class NightBattle(NightPlacing):
                     fast=stage.number in self.record.fast,
                 ):
                     continue
-                shown = None if life is None else round(life, 2)
-                log.info(format_event("night_ability", slot=slot, life=shown))
             elif slot in late and now - first_at < wait + self.hand.config.ability_spread_s:
                 continue
             if slot == HERO and not self.record.hero_may(now):
@@ -224,6 +221,10 @@ class NightBattle(NightPlacing):
                 return
             self.hand.tapper.tap("card", card_point(slot))
             stage.abilities[slot] = taps + 1, now
+            if by_life:
+                left = card_life(fresh, slot)
+                shown = None if left is None else round(left, 2)
+                log.info(format_event("night_ability", slot=slot, life=shown))
             if slot == HERO:
                 self.record.hero_tapped = True
 

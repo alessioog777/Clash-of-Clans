@@ -155,7 +155,12 @@ class NightPlacing:
         if stage.good:
             # Later rounds stay on the side that worked: the own troops look like buildings.
             points, spare = list(stage.good), [*points, *spare]
-        if all(p in stage.refused for p in (*points, *spare)):
+
+        def usable(p: Point) -> bool:
+            """The button "Boost Heroes" is there until a troop landed or the battle began."""
+            return bool(stage.good) or stage.began or not on_button(p)
+
+        if all(p in stage.refused or not usable(p) for p in (*points, *spare)):
             stage.refused.clear()
         log.info(
             format_event(
@@ -170,19 +175,18 @@ class NightPlacing:
         def following(at: Point, tried: list[Point]) -> Point | None:
             used = [*stage.refused, *tried]
             out = next_out(at)
-            if out is not None and out not in used and (stage.good or not on_button(out)):
+            if out is not None and out not in used and usable(out):
                 return out
-            return next((p for p in (*stage.good, *spare) if p not in used), None)
+            left = (*stage.good, *spare)
+            return next((p for p in left if p not in used and usable(p)), None)
 
         def place(index: int, slot: int) -> Point | None:
             turn = 0 if index == PROVEN else index % len(points)
             wanted = (*points[turn:], *points[:turn], *stage.good, *spare)
             if index == PROVEN:
                 wanted = (*stage.good, *wanted)
-            free = [p for p in wanted if p not in stage.refused]
-            if stage.first_at is None and not stage.good:
-                free.sort(key=on_button)  # it is there until the first troop is
-            point = next(iter(free), None)
+            free = (p for p in wanted if p not in stage.refused and usable(p))
+            point = next(free, None)
             done = None if point is None else self._place(slot, point, following)
             if done is not None and done not in stage.good:
                 stage.good.insert(0, done)

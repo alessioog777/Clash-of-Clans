@@ -390,7 +390,12 @@ def test_the_second_stage_goes_to_the_other_side_when_one_is_refused(monkeypatch
 
 @pytest.mark.parametrize(
     ("card", "on", "swapped"),
-    [("hero_low", True, [2]), ("hero_hurt", True, []), ("", True, []), ("hero_low", False, [])],
+    [
+        ("hero_low", True, [2]),
+        ("hero_nearly_dead", True, [2]),
+        ("hero_hurt", True, []),
+        ("hero_low", False, []),
+    ],
 )
 def test_a_machine_with_little_life_is_changed_for_the_copter(card, on, swapped):
     game = BattleGame(hero_card=card)
@@ -410,3 +415,16 @@ def test_the_life_of_the_hero_is_read():
         seen[name] = hero_life(frame)
     assert seen["bar_hand"] is None
     assert 0.2 < seen["hero_low"] < 0.4 and 0.7 < seen["hero_hurt"] < 0.9
+
+
+@pytest.mark.parametrize("name", ["scout_a.jpg", "scout_b.jpg", "scout_c.jpg"])
+def test_boost_heroes_is_never_tapped_when_everything_is_refused(name):
+    """Battles 1031, 1401 and 1464: some 30 troops were not placed. The game fails the test
+    at a tap on the button."""
+    tries = []
+    game = BattleGame(maps=(name, "second_a.jpg"))
+    game.refuses = lambda stage, slot, point: (
+        stage == 1 and (tries.append(point) or len(tries) < 60)
+    )
+    play(game)
+    assert len(tries) >= 60
