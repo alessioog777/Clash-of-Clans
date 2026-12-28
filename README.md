@@ -783,7 +783,8 @@ er dort noch nicht.
 | `speed_up` | den Knopf `1x` benutzen |
 | `hero_hold_s` | so lange (Spielzeit, 0 bis 45 s) spart der Held seine Fähigkeit nach dem Setzen und nach jedem Laden auf; `0` = sofort, wenn sie geladen ist |
 | `ability_by_life` | `true`: jede Truppe nutzt ihre Fähigkeit nach dem Leben auf ihrer eigenen Karte statt nach fester Zeit (`ability_spread_s` zählt dann nicht) |
-| `swap_hero` | `true`: eine Battle Machine mit weniger als halbem Leben wird vor der zweiten Stufe gegen den Battle Copter getauscht |
+| `swap_hero` | `true`: eine Battle Machine mit weniger Leben als `swap_below` wird vor der zweiten Stufe gegen den Battle Copter getauscht |
+| `swap_below` | Anteil des Lebens für `swap_hero`, 0 bis 1: `0.5` heisst weniger als die Hälfte, `1` immer |
 | `troops` | sechs Truppen für die Karten 1 bis 6: vor der ersten Truppe tauscht der Bot jede Karte, die etwas anderes zeigt (nur 16:10, nie mit Juwelen); `[]` = die Armee bleibt, wie sie ist |
 | `troops_every`, `troops_usual` | zum Vergleichen: `troops` kämpft nur in jedem n-ten Kampf, sonst `troops_usual` (`[]` = die Karten bleiben dann, wie sie sind) |
 | `gold_capacity`, `elixir_capacity`, `full_fraction` | wann ein Lager als voll gilt |

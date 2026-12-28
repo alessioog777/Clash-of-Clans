@@ -406,6 +406,16 @@ def test_a_machine_with_little_life_is_changed_for_the_copter(card, on, swapped)
     assert not hand.army_unsure
 
 
+@pytest.mark.parametrize("card", ["hero_low", "hero_hurt", "hero_full_chosen"])
+def test_every_machine_is_changed_when_it_is_wanted(card):
+    game = BattleGame(hero_card=card)
+    cfg = {"swap_hero": True, "swap_below": 1.0}
+    outcome, hand = play(game, **cfg)
+    assert (outcome.stars, outcome.stages, game.in_hand()) == (6, 2, [])
+    assert game.kinds("copter") == [2] and game.kinds("closed") == []
+    assert not hand.army_unsure
+
+
 def test_the_life_of_the_hero_is_read():
     seen = {}
     for name in ("hero_low", "hero_hurt", "bar_hand"):

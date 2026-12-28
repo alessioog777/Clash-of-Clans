@@ -61,6 +61,10 @@ class BattleRecord:
     # Per slot: the life last read (0 to 1), and all of them when the first base was cleared.
     lives: dict[int, float] = field(default_factory=dict)
     cleared_lives: dict[int, float] | None = None
+    # ``dead`` of the first base: a hero who fell there comes back for the second one.
+    cleared_dead: dict[int, float] | None = None
+    # The second base: the life of a machine that could be changed, and whether he was.
+    second_hero: tuple[float | None, bool] | None = None
     # (slot, stage, when, life) of every ability of a squad that the bot used.
     abilities: list[tuple[int, int, float, float | None]] = field(default_factory=list)
     stars: int | None = None
@@ -87,6 +91,7 @@ class BattleRecord:
     def next_stage(self, now: float) -> None:
         self.stage, self.cleared_at = 2, now
         self.cleared_lives = {s: life for s, life in self.lives.items() if s not in self.dead}
+        self.cleared_dead = dict(self.dead)
         self.hero_since, self.hero_tapped, self._hero = now, False, None
 
     def look(self, cards: Cards, now: float) -> None:
@@ -161,14 +166,23 @@ class BattleRecord:
             "sure": ready >= SURE_READY_S and gap <= SURE_GAP_S,
         }
 
+    def _deaths(self, dead: dict[int, float]) -> dict[str, float | None]:
+        return {
+            "hero" if slot == HERO else str(slot): self._at(when)
+            for slot, when in sorted(dead.items())
+        }
+
     def line(self) -> dict[str, object]:
         return {
             "hero_hold_s": self.hero_hold_s,
             "drop_places": {str(stage): len(points) for stage, points in self.places.items()},
-            "dead_s": {
-                "hero" if slot == HERO else str(slot): self._at(when)
-                for slot, when in sorted(self.dead.items())
-            },
+            "dead_s": self._deaths(self.dead),
+            "stage1_dead_s": self._deaths(
+                self.dead if self.cleared_dead is None else self.cleared_dead
+            ),
+            "second_hero": None
+            if self.second_hero is None
+            else {"life": _short(self.second_hero[0]), "swapped": self.second_hero[1]},
             "hero_loads": [
                 {"stage": stage, "s": self._at(when), "tapped": tapped}
                 for stage, when, tapped in self.loads
