@@ -31,6 +31,7 @@ from cocbot.night_layout import (
     FREE_BOOST_WORDS,
     FREE_BOOST_WORDS_WIDE,
     HEADER,
+    HERO_TITLE,
     ICON_TOLERANCE,
     LAB,
     LAB_TAB,
@@ -242,8 +243,13 @@ def search_page(frame: Frame) -> Point | None:
 
 
 def change_window(frame: Frame) -> bool:
-    """The window "Change Troops" lies over the troop bar of a battle."""
-    return found(require(frame), "change_title", CHANGE_TITLE) is not None
+    """The window "Change Troops" or "Change Heroes" lies over the troop bar of a battle."""
+    troops = found(require(frame), "change_title", CHANGE_TITLE) is not None
+    return troops or hero_window(frame)
+
+
+def hero_window(frame: Frame) -> bool:
+    return found(require(frame), "change_hero_title", HERO_TITLE) is not None
 
 
 def upgrade_window(frame: Frame) -> Point | None:

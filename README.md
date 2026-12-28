@@ -782,6 +782,8 @@ er dort noch nicht.
 | `until_star_bonus` | nach dem verdienten Sternebonus nicht mehr kämpfen |
 | `speed_up` | den Knopf `1x` benutzen |
 | `hero_hold_s` | so lange (Spielzeit, 0 bis 45 s) spart der Held seine Fähigkeit nach dem Setzen und nach jedem Laden auf; `0` = sofort, wenn sie geladen ist |
+| `ability_by_life` | `true`: jede Truppe nutzt ihre Fähigkeit nach dem Leben auf ihrer eigenen Karte statt nach fester Zeit (`ability_spread_s` zählt dann nicht) |
+| `swap_hero` | `true`: eine Battle Machine mit weniger als halbem Leben wird vor der zweiten Stufe gegen den Battle Copter getauscht |
 | `gold_capacity`, `elixir_capacity`, `full_fraction` | wann ein Lager als voll gilt |
 | `gold_reserve`, `elixir_reserve` | so viel bleibt immer übrig |
 | `upgrade_order`, `lab_order` | Reihenfolge der Ausbauten; was fehlt, wird nie ausgebaut |

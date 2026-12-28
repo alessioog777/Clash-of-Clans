@@ -95,6 +95,12 @@ CARD_POINTS = (Point(158, CARD_Y), *(Point(left + 38, CARD_Y) for left in CARD_L
 # in it changes the army.
 CHANGE_TITLE = Region(120, 450, 900, 36)
 CHANGE_CLOSE = Point(191, 417)
+# "Change Heroes" (live 28.12.): the green button on the hero's card, its title and its cards.
+HERO_SWAP = Region(153, 713, 40, 20)
+HERO_TITLE = Region(112, 466, 180, 34)
+HERO_WINDOW_CARDS = Region(120, 500, 176, 110)
+# Where a hero is taken: above the button "Boost Army" that lies under the window.
+HERO_TAKE = Region(120, 505, 176, 25)
 HEADER = Region(520, 5, 160, 35)
 DEFENDER = Region(45, 6, 90, 32)
 SPEED = Region(1060, 400, 140, 140)

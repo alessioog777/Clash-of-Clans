@@ -22,6 +22,8 @@ from cocbot.night_layout import (
     CARD_POINTS,
     CHANGE_CLOSE,
     COUNTER_BARS,
+    HERO_SWAP,
+    HERO_TAKE,
     SEARCH_CANCEL,
     SPEED,
     X_ARMY,
@@ -137,6 +139,9 @@ KINDS: Mapping[str, NightKind] = {
     "change_close": NightKind(
         Region(CHANGE_CLOSE.x - 10, CHANGE_CLOSE.y - 10, 20, 20), 40, after=0.35
     ),
+    # The green button on the hero's card, and a hero in the window it opens.
+    "swap_hero": NightKind(HERO_SWAP, 12, after=0.3),
+    "take_hero": NightKind(HERO_TAKE, 12, after=0.3),
     "ground": NightKind(Region(150, 95, 860, 517), 300, BATTLE_FORBIDDEN, after=0.35),
     "speed": NightKind(SPEED, 24, after=0.3),
     "return_home": NightKind(Region(520, 612, 160, 43), 8),

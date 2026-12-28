@@ -18,7 +18,7 @@ from cocbot.geometry import Frame, Point, Region
 from cocbot.night_cards import CARD_POINTS, HERO
 from cocbot.night_config import NightConfig
 from cocbot.night_hand import NightHand
-from cocbot.night_layout import RETURN_HOME, SPEED
+from cocbot.night_layout import HERO_WINDOW_CARDS, RETURN_HOME, SPEED
 from cocbot.night_tap import KINDS
 from cocbot.vision import TEMPLATES_DIR
 
@@ -53,7 +53,9 @@ FAST = 4
 SPEED_RECT = Region(1127, 451, 57, 61)
 SPEED_4X = cv2.imread(str(TEMPLATES_DIR / "battle" / "speed_4x.png"))
 END_BATTLE = Region(0, 535, 160, 55)
-BOOST_HEROES = Region(150, 533, 185, 57)
+BOOST_ARMY = Region(150, 533, 185, 57)
+# Only in the first stage, until the battle begins.
+BOOST_HEROES = Region(345, 538, 174, 46)
 
 
 def fight(name: str) -> Frame:
@@ -87,8 +89,11 @@ def draw_card(frame: Frame, slot: int, state: str) -> None:
     if slot == HERO and state == "left":
         state = "hand"
     name = SIX[state] if slot >= 6 else BARS[state]
-    if name == "left" and slot == 3:
-        name = "hand"  # the giant had fallen in that picture
+    if name == "left" and slot == 3:  # the giant had fallen in that picture
+        frame[region.y : region.y + region.h, region.x : region.x + region.w] = fight(
+            "giant_left.png"  # from battle 1265 of 27.12.2026
+        )
+        return
     bar = fight(f"bar_{name}.png")
     source = 6 if slot >= 6 else slot
     x = _slot_region(source).x - BAR_AT.x
@@ -130,6 +135,8 @@ class BattleGame:
     selected: int | None = None
     # Squads of several troops: how many of each are still in the hand.
     counts: dict[int, int] = field(default_factory=dict)
+    # The picture of the machine in the second stage: "hero_low", "hero_hurt" or none.
+    hero_card: str = ""
     # The window "Change Troops": open for this card.
     changing: int | None = None
     began: float | None = None
@@ -217,16 +224,25 @@ class BattleGame:
                 frame[606:, x : x + 84] = card
                 continue
             draw_card(frame, slot, state)
+            if slot == HERO and state == "left" and self.hero_card:
+                frame[606:750, 118:202] = fight(f"{self.hero_card}.png")
             if slot == self.selected and state in ("hand", "left"):
                 draw_chosen(frame, slot)
         if self.changing is not None:
             frame = (frame * 0.4).astype(np.uint8)
-            frame[CHANGE_AT:] = fight("change_troops.jpg")
+            if self.changing == HERO:
+                frame[440:750, :420] = fight("change_heroes.jpg")
+            else:
+                frame[CHANGE_AT:] = fight("change_troops.jpg")
         return frame
 
     def _change(self, point: Point) -> None:
         """A tap while "Change Troops" is open."""
-        if inside(point, CHANGE_CARDS):
+        if self.changing == HERO and inside(point, HERO_WINDOW_CARDS):
+            assert point.x > 208, "the machine was taken again"
+            self.log.append((self.clock(), "copter", self.stage))
+            self.hero_card = ""
+        elif inside(point, CHANGE_CARDS):
             self.log.append((self.clock(), "changed", self.changing))
             self.counts[self.changing] = 4
         elif inside(point, CHANGE_WINDOW):
@@ -249,7 +265,7 @@ class BattleGame:
     def tap(self, point: Point) -> None:
         self._advance()
         now = self.clock()
-        for never in (END_BATTLE, BOOST_HEROES):
+        for never in (END_BATTLE, BOOST_ARMY):
             assert not inside(point, never), f"tapped {point}"
         if self.place == "result":
             assert inside(point, KINDS["return_home"].band)
@@ -278,6 +294,9 @@ class BattleGame:
         else:
             slot = self.selected
             assert slot in self.in_hand(), f"the ground was tapped with card {slot}"
+            waits = self.began is None and self.stage == 1
+            on_button = waits and inside(point, BOOST_HEROES)
+            assert not on_button, f"tapped {point} on Boost Heroes"
             if self.refused(slot, point):
                 self.log.append((now, "refused", (slot, point)))
                 return
