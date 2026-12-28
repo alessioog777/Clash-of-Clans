@@ -485,3 +485,27 @@ def test_past_the_limit_a_look_that_failed_is_made_again_soon(window_config):
         assert len(rig.menu_calls.devices) == 2
         rig.tick(100.0 + 21600 + INCOMPLETE_RETRY_S)
         assert rig.menu_calls.buildings == [True, False, False]
+
+
+def test_with_every_builder_busy_the_list_is_not_opened_again_for_nothing(window_config):
+    """Live 28.12.: all six builders busy for days, the list of 17 pages every 15 minutes."""
+    busy = replace(NOTHING, reason="no free builder")
+    skipped = MenuResult(UpgradeStatus.SKIPPED, reason="no free builder")
+    rig = Rig(
+        window_config, busy, skipped, skipped, DONE, NOTHING,
+        walls_first_when_full=True, menu_retry_s=21600, menu_max_total=9, menu_max_per_hour=9,
+    )  # fmt: skip
+    start = 100.0 + INCOMPLETE_RETRY_S
+    for now in (100.0, start, start + 61, start + 122, start + 183):
+        rig.tick(now)
+    # The first call may buy walls (it opens the list); then only the village is looked at,
+    # until a builder is free: the call that bought something ends it.
+    assert [walls > 0 for walls in rig.menu_calls.walls] == [True, False, False, False, True]
+
+
+def test_an_unread_list_does_not_count_as_every_builder_busy(window_config):
+    unread = replace(NOTHING, reason="no free builder", complete=False)
+    rig = Rig(window_config, unread, unread, walls_first_when_full=True)
+    rig.tick(100.0)
+    rig.tick(100.0 + INCOMPLETE_RETRY_S)
+    assert all(walls > 0 for walls in rig.menu_calls.walls)

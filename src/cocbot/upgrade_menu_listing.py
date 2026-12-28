@@ -62,8 +62,9 @@ STRIP_SLACK = 1
 # live on 18.12.); a cut busy row taken for the strip leaves a busy gap (9 and more).
 STRIP_GAP = 2
 STRIP_GAP_BUSY = (1, 2)
-# The most rows of upgrades in progress above the header (one per builder).
-MAX_BUSY = 5
+# The most rows of upgrades in progress above the header: one per builder, six of them (live
+# 28.12.: with all six busy the top was not known as the top), and two of an event.
+MAX_BUSY = 8
 # A busy row is 34 px high (65..98, 110..143 on p1_busy2).
 BUSY_HEIGHT = (32, 36)
 # The dark rows between two busy rows: 11 on p1_busy2.

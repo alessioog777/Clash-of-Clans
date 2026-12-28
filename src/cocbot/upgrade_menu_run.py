@@ -91,7 +91,8 @@ INCOMPLETE_RETRY_S = 900
 # The chooser's reasons when every builder is busy, or the last free one is kept for the
 # walls: passing states too. One more may be free long before menu_retry_s (six hours) is
 # over, so the list is read again like this.
-PASSING = ("no free builder", KEPT_FOR_WALLS)
+NO_BUILDER = "no free builder"
+PASSING = (NO_BUILDER, KEPT_FOR_WALLS)
 # Waits after the first and the second call in a row aborted for free; the third stops.
 FREE_ABORT_WAITS_S = (600.0, 1800.0)
 MAX_FREE_ABORTS = len(FREE_ABORT_WAITS_S) + 1
@@ -144,6 +145,9 @@ class MenuScheduler:
         # Past the purchase limits: when the list is read again for a FREE row.
         self._free_at = 0.0
         self._reopen: dict[str, int] = {}
+        # The whole list was read with every builder busy: until then a call looks at the
+        # builders in the village first and opens the list only when one is free.
+        self._busy_until = 0.0
         # Calls in a row aborted for free, and until when the next one waits for that.
         self.free_aborts = 0
         self.resume_at: float | None = None
@@ -212,6 +216,8 @@ class MenuScheduler:
     def step(self, ctx: TickContext) -> MenuResult:
         self.started.append(ctx.now)
         budget, buildings = self.wall_budget(ctx.now), self._limit(ctx.now) is None
+        if ctx.now < self._busy_until:
+            budget = 0  # without a wall to buy a call ends in the village: no free builder
         buildings = buildings and not self._cfg.walls_only
         self._due_at_call = budget > 0 and self._walls_due(ctx)
         log.info(
@@ -236,6 +242,9 @@ class MenuScheduler:
         if result.status is UpgradeStatus.DONE:
             self.verified.append(ctx.now)
         self._retry_at, self._reopen = None, {}
+        if result.taps:
+            busy = result.complete and result.reason == NO_BUILDER
+            self._busy_until = ctx.now + self._cfg.menu_retry_s if busy else 0.0
         if result.status in GOES_ON:
             self.resume_at = None
             # Nothing left to buy because the rows were given up is no sign that dialogs
