@@ -54,7 +54,7 @@ class NightResult:
     stars: int = 0
     taps: tuple[str, ...] = ()
     # Gold and elixir there on arrival ("start") and before the way home ("end"), as read.
-    amounts: dict[str, dict[str, int]] = field(default_factory=dict)
+    amounts: dict[str, dict[str, int]] = field(default_factory=dict, compare=False)
 
     @property
     def useful(self) -> bool:
