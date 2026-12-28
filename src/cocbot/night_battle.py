@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from cocbot.battle_speed import FAST_LOOK, KNOWN_LOOK, find_speed, load_speed_looks
 from cocbot.battle_speed import green_button as speed_button
 from cocbot.geometry import Frame
-from cocbot.night_ability import ability_due, card_life
+from cocbot.night_ability import ONCE_AFTER_S, ability_due, card_life
 from cocbot.night_cards import (
     HERO,
     Cards,
@@ -34,6 +34,7 @@ from cocbot.night_placing import LOOK_S, NightPlacing, Stage
 from cocbot.night_result import NightEnd, NightStatus
 from cocbot.night_search import find_base
 from cocbot.night_swap import swap_hero
+from cocbot.night_troops import change_troops
 from cocbot.night_vision import battle_phase, result_screen
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
@@ -92,6 +93,7 @@ class NightBattle(NightPlacing):
             return None
         until = hand.clock() + BATTLE_S
         self._known_at = hand.clock()
+        change_troops(hand, self._settled, self._frame, self.record)
         self._deploy()
         while not self._watch(self._frame()):
             if hand.clock() >= until:
@@ -193,6 +195,12 @@ class NightBattle(NightPlacing):
             if state is not CardState.PLACED:
                 continue
             taps, last = stage.abilities.get(slot, (0, now - ABILITY_EVERY_S))
+            once = ONCE_AFTER_S.get(self.kinds.get(slot, ""))
+            if once is not None:
+                down = stage.down.get(slot, stage.placed_at)
+                if taps == 0 and now - down >= once and not self._ability(slot, now):
+                    return
+                continue
             by_life = self.hand.config.ability_by_life and slot != HERO
             if now - last < ABILITY_EVERY_S:
                 continue
@@ -217,22 +225,30 @@ class NightBattle(NightPlacing):
                 continue
             if slot != HERO and taps >= MAX_ABILITY_TAPS:
                 continue
-            # A squad may have fallen or a new stage begun since the look before.
-            fresh = self._frame()
-            if (
-                battle_phase(fresh) is not Screen.NIGHT_BATTLE
-                or read_cards(fresh)[slot] is not CardState.PLACED
-            ):
+            if not self._ability(slot, now):
                 return
-            self.hand.tapper.tap("card", card_point(slot))
-            stage.abilities[slot] = taps + 1, now
-            if slot != HERO:
-                left = card_life(fresh, slot)
-                self.record.abilities.append((slot, stage.number, now, left))
-                shown = None if left is None else round(left, 2)
-                log.info(format_event("night_ability", slot=slot, life=shown))
-            if slot == HERO:
-                self.record.hero_tapped = True
+
+    def _ability(self, slot: int, now: float) -> bool:
+        """Tap the card. False: the squad has fallen or a new stage begun since the look
+        before."""
+        stage = self._stage
+        fresh = self._frame()
+        if (
+            battle_phase(fresh) is not Screen.NIGHT_BATTLE
+            or read_cards(fresh)[slot] is not CardState.PLACED
+        ):
+            return False
+        # Counted before the tap: that of a cannon cart must never come twice.
+        stage.abilities[slot] = stage.abilities.get(slot, (0, now))[0] + 1, now
+        self.hand.tapper.tap("card", card_point(slot))
+        if slot == HERO:
+            self.record.hero_tapped = True
+            return True
+        left = card_life(fresh, slot)
+        self.record.abilities.append((slot, stage.number, now, left))
+        shown = None if left is None else round(left, 2)
+        log.info(format_event("night_ability", slot=slot, life=shown))
+        return True
 
     def _late(self, cards: Cards) -> set[int]:
         """The squads whose abilities wait for the second half of the base: the later half

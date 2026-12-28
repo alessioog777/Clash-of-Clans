@@ -1,6 +1,8 @@
 """The army of the night battles: the battle machine, four night witches and a boxer giant,
 with a night witch as the reinforcement of the second stage (23.12.2026: 200 % twice).
 A sixth army camp (``night.army_camps``, or seen in the window) holds a second giant.
+The armies of ``night.troops`` and ``night.troops_usual`` may start as well: a change of the
+last battle (``night_troops``) may still be there.
 
 Read in the window "Choose Army", which shows the reinforcement too. A card that does not
 fit is taken out by its red minus and the wanted troop is put in from the row below; every
@@ -8,12 +10,14 @@ step is proven on fresh frames. An army that is not exactly the wanted one never
 """
 
 import logging
-from dataclasses import dataclass
+from collections.abc import Collection
+from dataclasses import dataclass, field
 
 import cv2
 import numpy as np
 
 from cocbot.geometry import Frame, Point, Region
+from cocbot.night_cards import troop_name
 from cocbot.night_hand import NightHand
 from cocbot.night_layout import (
     ARMY_CARDS,
@@ -59,12 +63,19 @@ class ArmySeen:
     # Per army camp a name of ``TROOPS``, "other" or None (nothing in it).
     start: tuple[str | None, ...]
     reserve: str | None
+    # The starting ones by their names in ``night.troops`` (None: not read).
+    names: tuple[str | None, ...] = field(default=(), compare=False)
 
     @property
     def fits(self) -> bool:
         want = wanted(len(self.start))
         counts = {name: self.start.count(name) for name in want}
         return self.hero and counts == want and self.reserve == WITCH
+
+    def is_one_of(self, armies: Collection[tuple[str, ...]]) -> bool:
+        size = len(self.names)
+        known = size > 0 and any(self.names == army[:size] for army in armies)
+        return known and self.hero and self.reserve == WITCH
 
 
 def _score(area: Frame, image: Frame) -> float:
@@ -94,7 +105,9 @@ def read_army(frame: Frame, camps: int) -> ArmySeen | None:
     start = tuple(_troop(frame, at) for at in ARMY_CARDS)
     if start[-1] is EMPTY and not (EMPTY not in start[:-1] and _camp_empty(frame)):
         start = start[:camps]
-    return ArmySeen(hero, start, _troop(frame, ARMY_RESERVE))
+    faces = (Region(at.x - 42, at.y - 37, 84, 80) for at in ARMY_CARDS[: len(start)])
+    names = tuple(troop_name(face.crop(frame)) for face in faces)
+    return ArmySeen(hero, start, _troop(frame, ARMY_RESERVE), names)
 
 
 def pool_card(frame: Frame, name: str) -> Point | None:
@@ -181,7 +194,7 @@ class NightArmy:
         for _ in range(2 * (len(ARMY_CARDS) + 1) + 1):
             if army is None:
                 return "the army could not be read"
-            if army.fits:
+            if army.fits or army.is_one_of((hand.config.troops, hand.config.troops_usual)):
                 return ""
             if not army.hero:
                 return "the battle machine is not in the army"

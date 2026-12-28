@@ -533,6 +533,16 @@ swap_hero = false
 # The ability of a squad waits for the life on its own card (it works once per battle) instead
 # of a fixed time; ability_spread_s then means nothing. true or false.
 ability_by_life = false
+# The troops of the first stage, six names for the cards 1 to 6. In the scouting time, before
+# the first troop goes down, the bot changes every card that shows another one. [] = the army
+# stays as it is. Names: raged_barbarian, sneaky_archer, boxer_giant, beta_minion, bomber,
+# baby_dragon, cannon_cart, night_witch, drop_ship, power_pekka, hog_glider, electrofire_wizard.
+troops = []
+# To compare two armies: "troops" fights only in every n-th battle (counted in
+# logs/night.json), "troops_usual" in the others. 1 = always "troops". 1 to 20.
+troops_every = 1
+# The six troops of the other battles. [] = the cards stay as they are then.
+troops_usual = []
 # What the storages there hold: a kind whose storage is full is left. 0 = always collect.
 gold_capacity = 0
 # The same for elixir.

@@ -16,6 +16,7 @@ import numpy as np
 from cocbot import scaled
 from cocbot.counters import _candidates, _digits_of
 from cocbot.geometry import Frame, Point, Region
+from cocbot.night_config import TROOP_NAMES
 from cocbot.night_layout import CARD_LEFTS, CARD_POINTS
 from cocbot.night_vision import digits, require, template
 
@@ -30,6 +31,9 @@ GIANT_SCORE = 0.8
 # A survivor of the first stage has a life bar over the top of its portrait. Without these rows:
 # 0.91 and more on the giant in both stages, 0.31 at most on the others (133 cards, 28.12.2026).
 GIANT_TOP = 14
+# The face of any troop (``card_<name>.png``, cut from "Change Troops"): 0.79 and more on its own
+# card in the hand, 0.54 at most on another (51 cards, 28.12.2026).
+TROOP_SCORE = 0.7
 # The frame of the chosen card is white: 215 and more on its left side, 133 at most on a card
 # in the hand that is not chosen (battles 954 to 979 of 27.12.2026).
 CHOSEN_MIN = 180.0
@@ -67,14 +71,60 @@ def _mean(frame: Frame, region: Region) -> np.ndarray:
     return region.crop(frame).reshape(-1, 3).astype(np.float32).mean(axis=0)
 
 
+def troop_name(area: Frame) -> str | None:
+    """The troop whose face is in ``area``; None: none of the twelve."""
+    scores = {
+        name: cv2.matchTemplate(area, template(f"card_{name}").image, cv2.TM_CCOEFF_NORMED).max()
+        for name in TROOP_NAMES
+    }
+    best = max(scores, key=lambda name: scores[name])
+    return best if scores[best] >= TROOP_SCORE else None
+
+
+def slot_troop(frame: Frame, slot: int) -> str | None:
+    """The troop on the card of ``slot``, chosen or not."""
+    return troop_name(Region(_left(slot) - 4, 635, 84, 80).crop(require(frame)))
+
+
+def _rim(frame: Frame, slot: int) -> CardState | None:
+    """The state by the lower edge of the card, which no portrait covers: blue in the hand,
+    green on the field, grey once the ability was used or the squad fell."""
+    blue, green, red = (float(v) for v in _mean(frame, Region(_left(slot) + 12, 737, 28, 3)))
+    if blue >= 150 and blue >= red + 90 and blue >= green + 60:
+        return CardState.READY
+    if green >= 100 and green >= blue + 25 and green >= red + 20:
+        return CardState.PLACED
+    if max(blue, green, red) - min(blue, green, red) <= GREY_SPREAD and 75 <= green <= 120:
+        return CardState.USED
+    return None
+
+
 def _squad(frame: Frame, slot: int) -> CardState:
+    """Beside most portraits the background is free. A dragon or a wing covers it: then the
+    edge of the card tells, if a troop is on it at all."""
+    state = _background(frame, slot)
+    if state not in (CardState.EMPTY, CardState.UNKNOWN):
+        return state
+    rim = _rim(frame, slot)
+    if rim is None or slot_troop(frame, slot) is None:
+        return state
+    if rim is CardState.USED and not _lifted(frame, slot):
+        return CardState.DEAD
+    return rim
+
+
+def _lifted(frame: Frame, slot: int) -> bool:
+    badge = _mean(frame, Region(_left(slot) + 4, 623, 18, 10))
+    return float(badge.max()) >= 120 and float(np.ptp(badge)) >= 40
+
+
+def _background(frame: Frame, slot: int) -> CardState:
     left = _left(slot)
     # Right of every portrait the background of the card is free (the giant fills the left).
     blue, green, red = (float(v) for v in _mean(frame, Region(left + 70, 666, 4, 24)))
     if max(blue, green, red) <= EMPTY_MAX:
         return CardState.EMPTY
-    badge = _mean(frame, Region(left + 4, 623, 18, 10))
-    lifted = float(badge.max()) >= 120 and float(np.ptp(badge)) >= 40
+    lifted = _lifted(frame, slot)
     if blue >= 200 and blue >= red + 90 and blue >= green + 60:
         return CardState.READY
     if lifted and green >= 150 and green >= blue + 70 and green >= red + 25:

@@ -49,8 +49,9 @@ def hero_life(frame: Frame) -> float | None:
     return float(lengths.max()) / LIFE.w
 
 
-def _button(frame: Frame) -> bool:
-    blue, green, red = np.moveaxis(HERO_SWAP.crop(frame).astype(np.int16), 2, 0)
+def swap_button(frame: Frame, region: Region = HERO_SWAP) -> bool:
+    """The green button that opens the window is on this card."""
+    blue, green, red = np.moveaxis(region.crop(frame).astype(np.int16), 2, 0)
     lit = (green >= 120) & (green >= red + 25) & (green >= blue + 50)
     return float(lit.mean()) >= BUTTON_SHARE
 
@@ -59,7 +60,7 @@ def _worth_it(frame: Frame) -> float | None:
     """The life of a machine that is better changed."""
     if scaled.wide() or battle_phase(frame) is not Screen.NIGHT_SCOUT:
         return None
-    if read_cards(frame)[HERO] is not CardState.READY or not _button(frame):
+    if read_cards(frame)[HERO] is not CardState.READY or not swap_button(frame):
         return None
     # The button is only there on one who survived, and he always has a bar: when nothing of
     # it is lit he is nearly dead (battle 1265 of 27.12.2026).

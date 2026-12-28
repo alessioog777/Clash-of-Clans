@@ -784,6 +784,8 @@ er dort noch nicht.
 | `hero_hold_s` | so lange (Spielzeit, 0 bis 45 s) spart der Held seine Fähigkeit nach dem Setzen und nach jedem Laden auf; `0` = sofort, wenn sie geladen ist |
 | `ability_by_life` | `true`: jede Truppe nutzt ihre Fähigkeit nach dem Leben auf ihrer eigenen Karte statt nach fester Zeit (`ability_spread_s` zählt dann nicht) |
 | `swap_hero` | `true`: eine Battle Machine mit weniger als halbem Leben wird vor der zweiten Stufe gegen den Battle Copter getauscht |
+| `troops` | sechs Truppen für die Karten 1 bis 6: vor der ersten Truppe tauscht der Bot jede Karte, die etwas anderes zeigt (nur 16:10, nie mit Juwelen); `[]` = die Armee bleibt, wie sie ist |
+| `troops_every`, `troops_usual` | zum Vergleichen: `troops` kämpft nur in jedem n-ten Kampf, sonst `troops_usual` (`[]` = die Karten bleiben dann, wie sie sind) |
 | `gold_capacity`, `elixir_capacity`, `full_fraction` | wann ein Lager als voll gilt |
 | `gold_reserve`, `elixir_reserve` | so viel bleibt immer übrig |
 | `upgrade_order`, `lab_order` | Reihenfolge der Ausbauten; was fehlt, wird nie ausgebaut |
@@ -802,7 +804,10 @@ Fähigkeit bereit. `ready_s` ist, wie lange sie da schon bereit aussah, `gap_s` 
 beiden Bilder (beides Spielzeit, bei `4x` viermal so schnell). Nur bei `"sure": true` hat das
 Spiel sie sicher nicht selbst ausgelöst: dann `hero_hold_s` wieder auf `0` stellen. `false`
 (`ready_s` unter 3 oder `gap_s` über 1,5) beweist nichts: die Karte sieht etwa 1 s zu früh
-bereit aus, und zwischen zwei Bildern kann sie ausgelöst worden sein.
+bereit aus, und zwischen zwei Bildern kann sie ausgelöst worden sein. `army` sind die Truppen,
+mit denen die erste Runde wirklich begann (Karten 1 bis 6, `null`: nicht erkannt oder leer),
+`army_plan` die gewollte Armee (`troops`, `usual` oder leer), `army_failed` die Karten, die
+nicht getauscht werden konnten, mit dem Grund.
 
 ## Gewertete Kämpfe: `cocbot run --ranked`
 

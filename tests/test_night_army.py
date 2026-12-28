@@ -1,4 +1,4 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import pytest
 from fakes import FakeClock
@@ -32,6 +32,17 @@ def test_the_two_armies_of_the_pictures():
     ships = read_army(fight("army_ships.png"), 5)
     assert ships == ArmySeen(True, (O, O, G, O, O), O) and not ships.fits
     assert read_army(data("night/start.png"), 5) is None
+
+
+def test_an_army_of_the_settings_may_start_as_well():
+    ships = ("drop_ship", "drop_ship", "boxer_giant", "drop_ship", "drop_ship", "night_witch")
+    army = read_army(fight("army_ships.png"), 5)
+    assert army.names == ships[:5]
+    # The reinforcement is not a night witch.
+    assert not army.is_one_of([ships])
+    army = replace(army, reserve=W)
+    assert army.is_one_of([(), ships]) and not army.is_one_of([()])
+    assert not replace(army, hero=False).is_one_of([ships])
 
 
 def test_the_place_of_the_sixth_camp():

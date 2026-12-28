@@ -101,6 +101,12 @@ HERO_TITLE = Region(112, 466, 180, 34)
 HERO_WINDOW_CARDS = Region(120, 500, 176, 110)
 # Where a hero is taken: above the button "Boost Army" that lies under the window.
 HERO_TAKE = Region(120, 505, 176, 25)
+# The same button on the cards 1 to 6, and the twelve cards of "Change Troops". Their upper edge
+# stood at 492 and at 499; the picture of the troop is searched in the whole row.
+TROOP_SWAPS = tuple(Region(left + 32, 709, 36, 20) for left in CARD_LEFTS[:6])
+TROOP_WINDOW_CARDS = Region(180, 500, 1020, 90)
+# Where a troop is taken: above the buttons "Boost Army" and "Boost Heroes" (from 533 on).
+TROOP_TAKE = Region(186, 505, 1000, 25)
 HEADER = Region(520, 5, 160, 35)
 DEFENDER = Region(45, 6, 90, 32)
 SPEED = Region(1060, 400, 140, 140)

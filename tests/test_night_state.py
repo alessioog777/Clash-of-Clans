@@ -38,6 +38,17 @@ def test_the_boost_is_due_once_in_22_hours(tmp_path):
     assert memory.boost_due()
 
 
+def test_the_turn_of_the_other_army_survives_a_restart(tmp_path):
+    turns = [NightLog(tmp_path / FILE_NAME).troops_turn(3) for _ in range(6)]
+    assert turns == [False, False, True] * 2
+    # A file of an older version has no such count.
+    raw = json.loads((tmp_path / FILE_NAME).read_text(encoding="utf-8"))
+    del raw["troop_battles"]
+    (tmp_path / FILE_NAME).write_text(json.dumps(raw), encoding="utf-8")
+    memory = NightLog(tmp_path / FILE_NAME)
+    assert memory.battles_today() == 0 and not memory.troops_turn(2) and memory.troops_turn(2)
+
+
 @pytest.mark.parametrize("text", ["{", "[]", json.dumps({"battles": 1})])
 def test_an_unreadable_file_allows_nothing_today(tmp_path, text):
     (tmp_path / FILE_NAME).write_text(text, encoding="utf-8")

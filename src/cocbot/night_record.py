@@ -64,6 +64,11 @@ class BattleRecord:
     # (slot, stage, when, life) of every ability of a squad that the bot used.
     abilities: list[tuple[int, int, float, float | None]] = field(default_factory=list)
     stars: int | None = None
+    # The troops of the first stage by slot (None: not read), which army was wanted ("troops",
+    # "usual" or ""), and per slot why its troop was not changed.
+    army: tuple[str | None, ...] = ()
+    army_plan: str = ""
+    army_failed: dict[int, str] = field(default_factory=dict)
     # The hero: since when he waits, whether the bot tapped since the last look, and that look.
     hero_since: float | None = None
     hero_tapped: bool = False
@@ -177,5 +182,8 @@ class BattleRecord:
                 {"slot": slot, "stage": stage, "s": self._at(when), "life": _short(life)}
                 for slot, stage, when, life in self.abilities
             ],
+            "army": list(self.army),
+            "army_plan": self.army_plan,
+            "army_failed": {str(slot): why for slot, why in self.army_failed.items()},
             "stars": self.stars,
         }
