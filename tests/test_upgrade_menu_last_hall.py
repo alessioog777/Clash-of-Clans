@@ -1,16 +1,18 @@
 """The list of the last town hall has no town hall row (live 28.12.: 55 rows on 14 pages, "no
 town hall at the end"), so no building was ever chosen there. Its end is proven otherwise."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import menu_long_game as long
+import menu_rig as rig
 import pytest
 from test_upgrade_menu_long import live_call
 from test_upgrade_menu_walls_only import each_frame_read_once  # noqa: F401 - a fixture
 
 from cocbot.upgrade_menu_flow import PAGE_BUDGET
 from cocbot.upgrade_menu_kinds import RETURN_STILLS
-from cocbot.upgrade_menu_listing import NO_TOWN_HALL
+from cocbot.upgrade_menu_listing import NO_TOWN_HALL, _nothing_below, at_top
+from cocbot.upgrade_menu_vision import read_page
 from cocbot.upgrade_result import UpgradeStatus
 
 # Nothing lies below the last row of the second page: here the list ends with it.
@@ -100,3 +102,13 @@ def test_a_list_with_a_town_hall_row_ends_as_before(window_config):
     game = Game(pages=long.LONG, deaf=2)
     result = call(window_config, game, 19).run()
     assert result.complete and result.taps.count("menu_page") >= PAGE_BUDGET
+
+
+def test_the_real_first_and_last_page_of_28_12():
+    """All six builders busy on top; a locked row, 3 px lower than the others, at the end."""
+    top, end = (read_page(rig.panel(f"menu_th19_{name}")) for name in ("busy6", "end"))
+    assert at_top(top.rows) and sum(row.in_progress for row in top.rows) == 6
+    assert _nothing_below(end.rows)
+    # Below a row of the usual height that much room may hide a cut one.
+    rows = [*end.rows[:-2], replace(end.rows[-2], top=592), end.rows[-1]]
+    assert not _nothing_below(rows)
