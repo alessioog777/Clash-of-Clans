@@ -259,6 +259,16 @@ def test_a_cannon_cart_changes_its_mode_once_per_stage(by_life):
     assert sorted(s for s in game.kinds("ability") if s in (1, 2, 4, 5)) == [s for s, _ in ONCE]
 
 
+def test_a_mortar_without_a_target_becomes_a_cart_again():
+    """Four of them stood idle for a minute on 28.12.2026: no star."""
+    game = TroopsGame(army=dict(enumerate(CARTS, 1)), idle_after=5.0)
+    line, _ = play(game)
+    first = [slot for slot, stage in carts_tapped(line) if stage == 1]
+    # Mortar, cart: not a third tap, for a cart always finds its way.
+    assert first == [1, 1, 2, 2, 4, 4, 5, 5]
+    assert set(game.kinds("ability")) >= {1, 2, 4, 5}
+
+
 @pytest.mark.parametrize("name", TROOP_NAMES)
 @pytest.mark.parametrize(
     ("state", "expected"),

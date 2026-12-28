@@ -27,6 +27,21 @@ SECOND_AFTER_S = 6.0
 # Troops with a rule of their own: once in each stage, so long after they went down. The cannon
 # cart changes between cart and mortar, and a second tap would change it back.
 ONCE_AFTER_S = {"cannon_cart": 2.0}
+# A mortar does not move. Once everything in its reach is destroyed, a red question mark lies
+# on its card and it stands idle until the end (28.12.2026: four of them, nearly unhurt, no
+# star). The second tap makes it a cart again, and it drives on. The mark covers 0.23 to 0.24
+# of this part of the card; without it 0.06 at most (the giant's hair).
+IDLE_ROWS, IDLE_LEFT, IDLE_WIDTH = slice(668, 726), 20, 38
+IDLE_SHARE = 0.15
+IDLE_EVERY_S, MAX_IDLE_TAPS = 2.5, 6
+
+
+def idle(frame: Frame, slot: int) -> bool:
+    """Whether the squad in ``slot`` finds nothing in its reach."""
+    left = CARD_LEFTS[slot - 1] + IDLE_LEFT
+    part = require(frame)[IDLE_ROWS, left : left + IDLE_WIDTH]
+    red = (part[:, :, 2] > 200) & (part[:, :, 1] < 115) & (part[:, :, 0] < 115)
+    return float(red.mean()) >= IDLE_SHARE
 
 
 def card_life(frame: Frame, slot: int) -> float | None:

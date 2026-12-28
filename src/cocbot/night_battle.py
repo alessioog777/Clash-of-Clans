@@ -18,7 +18,14 @@ from dataclasses import dataclass
 from cocbot.battle_speed import FAST_LOOK, KNOWN_LOOK, find_speed, load_speed_looks
 from cocbot.battle_speed import green_button as speed_button
 from cocbot.geometry import Frame
-from cocbot.night_ability import ONCE_AFTER_S, ability_due, card_life
+from cocbot.night_ability import (
+    IDLE_EVERY_S,
+    MAX_IDLE_TAPS,
+    ONCE_AFTER_S,
+    ability_due,
+    card_life,
+    idle,
+)
 from cocbot.night_cards import (
     HERO,
     Cards,
@@ -197,6 +204,12 @@ class NightBattle(NightPlacing):
             if slot != HERO and slot not in self.kinds:
                 self.kinds.update(read_troops(frame, [slot]))
             taps, last = stage.abilities.get(slot, (0, now - ABILITY_EVERY_S))
+            if slot != HERO and idle(frame, slot):
+                # A mortar with nothing in its reach, read or not: back to a cart.
+                again = taps == 0 or now - last >= IDLE_EVERY_S
+                if again and taps < MAX_IDLE_TAPS and not self._ability(slot, now, stuck=True):
+                    return
+                continue
             once = ONCE_AFTER_S.get(self.kinds.get(slot, ""))
             if once is not None:
                 down = stage.down.get(slot, stage.placed_at)
@@ -232,17 +245,18 @@ class NightBattle(NightPlacing):
             if not self._ability(slot, now):
                 return
 
-    def _ability(self, slot: int, now: float) -> bool:
-        """Tap the card. False: the squad has fallen or a new stage begun since the look
-        before."""
+    def _ability(self, slot: int, now: float, stuck: bool = False) -> bool:
+        """Tap the card. False: the squad has fallen, has a target again (``stuck``) or a new
+        stage begun since the look before."""
         stage = self._stage
         fresh = self._frame()
         if (
             battle_phase(fresh) is not Screen.NIGHT_BATTLE
             or read_cards(fresh)[slot] is not CardState.PLACED
+            or (stuck and not idle(fresh, slot))
         ):
             return False
-        # Counted before the tap: that of a cannon cart must never come twice.
+        # Counted before the tap: that of a cannon cart must not come twice by mistake.
         stage.abilities[slot] = stage.abilities.get(slot, (0, now))[0] + 1, now
         self.hand.tapper.tap("card", card_point(slot))
         if slot == HERO:
@@ -251,7 +265,7 @@ class NightBattle(NightPlacing):
         left = card_life(fresh, slot)
         self.record.abilities.append((slot, stage.number, now, left))
         shown = None if left is None else round(left, 2)
-        log.info(format_event("night_ability", slot=slot, life=shown))
+        log.info(format_event("night_ability", slot=slot, life=shown, idle=stuck))
         return True
 
     def _late(self, cards: Cards) -> set[int]:
