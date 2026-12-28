@@ -51,6 +51,13 @@ def test_the_profile_of_27_12_is_unknown_and_its_x_is_found(profile):
     assert window_x(profile) == ("profile", X)
 
 
+def test_the_league_window_of_28_12_hangs_lower_and_is_closed_too():
+    """ "You've been promoted!" at the end of a tournament; it covers a part of "Battle"."""
+    league = read_image(frames.DATA_DIR / "window" / "league.webp")
+    assert frames.shipped_classifier().classify(league).screen is Screen.UNKNOWN
+    assert window_x(league) == ("army", Point(1106, 131))
+
+
 def test_it_is_found_in_a_scaled_picture_too(profile):
     larger = cv2.resize(profile, (1280, 800), interpolation=cv2.INTER_LINEAR)
     again = cv2.resize(larger, (1200, 750), interpolation=cv2.INTER_AREA)

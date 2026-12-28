@@ -76,6 +76,10 @@ _HAMMER = "popup/build_hammer_dim.png"
 _SWORD_AREA, _HAMMER_AREA = Region(26, 628, 79, 90), Region(1099, 626, 80, 92)
 _SWORD_WIDTH, _HAMMER_WIDTH = 66, 66
 _DIM_SCORE, _DIM_DIFF = 0.85, 10.0
+# The window of a league at the end of a tournament hangs lower and covers the upper edge of
+# both buttons (28.12.2026: 0.80, the bot stood there for four minutes). So the part below
+# this share of their height counts as well.
+_BELOW = 0.4
 
 
 @cache
@@ -84,10 +88,10 @@ def _template(name: str) -> Template:
 
 
 @cache
-def _part(name: str, left: bool) -> Template:
+def _part(name: str, left: bool, below: float = 0.0) -> Template:
     image = _template(name).image
     part = image[:, :_SWORD_WIDTH] if left else image[:, -_HAMMER_WIDTH:]
-    return Template(name, np.ascontiguousarray(part))
+    return Template(name, np.ascontiguousarray(part[round(len(part) * below) :]))
 
 
 def _dim(frame: Frame, template: Template, region: Region) -> bool:
@@ -113,8 +117,10 @@ def village_behind(frame: Frame) -> bool:
         return told[1]
     if scaled.wide() or frame.shape != (FRAME.height, FRAME.width, 3):
         return False
-    return _dim(frame, _part(_HAMMER, False), _HAMMER_AREA) and any(
-        _dim(frame, _part(name, True), _SWORD_AREA) for name in _SWORDS
+    return any(
+        _dim(frame, _part(_HAMMER, False, below), _HAMMER_AREA)
+        and any(_dim(frame, _part(name, True, below), _SWORD_AREA) for name in _SWORDS)
+        for below in (0.0, _BELOW)
     )
 
 
