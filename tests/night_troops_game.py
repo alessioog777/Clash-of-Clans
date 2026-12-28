@@ -61,6 +61,9 @@ class TroopsGame(BattleGame):
     opens_after: float = 0.0
     opening: tuple[float, int] | None = None
     pictures: int = 0
+    # A mortar has nothing in its reach any more after so many seconds; 0: never.
+    idle_after: float = 0.0
+    mortars: dict[int, float] = field(default_factory=dict)
     # (slot, troop) of every change, and every tap.
     taken: list[tuple[int, str]] = field(default_factory=list)
     taps: list[Point] = field(default_factory=list)
@@ -86,6 +89,10 @@ class TroopsGame(BattleGame):
         for slot, state in self.cards.items():
             if slot in self.army and state:
                 draw_troop(frame, slot, self.army[slot], state)
+                since = self.mortars.get(slot)
+                if state == "field" and since is not None and self.clock() >= since:
+                    x = CARD_POINTS[slot].x - 40
+                    frame[660:732, x : x + 72] = fight("cards_idle.png")[54:126, 108:180]
                 if self.began is None and self.stage == 1:
                     button = fight("swap_button.png")
                     x = CARD_POINTS[slot].x - 7
@@ -119,6 +126,8 @@ class TroopsGame(BattleGame):
         used = self.log[-1]
         if used[1] == "ability" and self.army.get(used[2]) == "cannon_cart":
             self.cards[used[2]] = "field"
+            if self.idle_after and self.mortars.pop(used[2], None) is None:
+                self.mortars[used[2]] = self.clock() + self.idle_after
 
     def _change(self, point: Point) -> None:
         if not inside(point, WINDOW):

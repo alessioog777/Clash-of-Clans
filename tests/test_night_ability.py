@@ -1,7 +1,7 @@
 import pytest
 from night_battle_game import BattleGame, battle_hand, fight
 
-from cocbot.night_ability import ability_due, card_life
+from cocbot.night_ability import ability_due, card_life, idle
 from cocbot.night_battle import NightBattle
 
 
@@ -12,6 +12,21 @@ def test_the_life_on_every_card():
     lives = [card_life(frame, slot) for slot in range(1, 7)]
     assert lives[0] < 0.6 < lives[1] and lives[4] < 0.6 < lives[3]
     assert 0.3 < lives[2] < 0.75
+
+
+def test_the_question_mark_on_a_mortar_without_a_target():
+    """Battle 1514 of 28.12.2026: squads 1, 2 and 4 have nothing in their reach, 5 has."""
+    frame = fight("second_a.jpg").copy()
+    frame[606:750, 110:830] = fight("cards_idle.png")
+    assert [slot for slot in range(1, 7) if idle(frame, slot)] == [1, 2, 4]
+
+
+@pytest.mark.parametrize("name", ["bar_life.png"])
+def test_no_other_card_has_the_question_mark(name):
+    frame = fight("second_a.jpg").copy()
+    assert not any(idle(frame, slot) for slot in range(1, 9))
+    frame[606:750, 110:830] = fight(name)
+    assert not any(idle(frame, slot) for slot in range(1, 9))
 
 
 @pytest.mark.parametrize(
