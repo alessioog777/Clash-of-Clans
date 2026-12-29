@@ -71,6 +71,9 @@ def no_real_window_api(monkeypatch, tmp_path_factory):
     monkeypatch.setattr("cocbot.doctor.Win32Api", refuse)
     for module in ("window_game", "screen_guard", "cli"):
         monkeypatch.setattr(f"cocbot.{module}.Win32Screens", refuse)
+    # The tests must not slow down the bot that plays on this PC.
+    for module in ("cli", "run_cli"):
+        monkeypatch.setattr(f"cocbot.{module}.go_first", lambda: None)
 
 
 @pytest.fixture(autouse=True)
