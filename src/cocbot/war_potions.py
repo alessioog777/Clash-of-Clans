@@ -115,7 +115,8 @@ def _close(
     clock: Callable[[], float],
 ) -> bool:
     """Close the windows of the backpack, each seen twice in a row, until the village is shown
-    twice. ``just``: the tap sent right before. False: not within ``CLOSE_S``. A stop does not end it: nothing may stay open."""
+    twice. ``just``: the tap sent right before. False: not within ``CLOSE_S``. A stop does not end
+    it: nothing may stay open."""
     since, last = clock(), ""
     tapped = dict.fromkeys(just, since)
     while clock() - since < CLOSE_S:
