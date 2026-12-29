@@ -212,6 +212,8 @@ class PlanHand(WarHand):
     def _scout(self, own: bool, number: int) -> Frame:
         """Open a base of the shown map with "Scout" and go to ``number``."""
         prefix, scouts = "own_base" if own else "base", _scouts(own)
+        if not own:
+            self.map_to_top()
         for near in sorted(OWN_TAPS if own else BASE_TAPS, key=lambda n: abs(n - number)):
             self.check_halt()
             if not self.press(f"{prefix}_{near}", _base(prefix, near)):

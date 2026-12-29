@@ -73,6 +73,8 @@ LAST_ROW_TOP = (602, 616)
 # One swipe up the list, from and to: nothing that can be tapped lies between them. It moves
 # the list by 363, so every row is in full view at least once.
 TEAM_SWIPE = (Point(950, 640), Point(950, 300))
+# One drag of the enemy map towards its top, from and to: left of all bases, off every button.
+MAP_SWIPE = (Point(270, 230), Point(270, 640))
 # Inside a row, from its top.
 ROW_NUMBER = Region(129, 8, 58, 50)
 ROW_NAME = Region(242, 6, 272, 32)

@@ -103,6 +103,7 @@ class TargetHand(TeamHand):
     # -- the panel -----------------------------------------------------------------------
     def _open_panel(self) -> int:
         """Tap the certain base nearest to the number; any will do. Returns its number."""
+        self.map_to_top()
         for near in sorted(BASE_TAPS, key=lambda n: abs(n - self.number)):
             self.check_halt()
             if not self.press(f"base_{near}", _base(near)):

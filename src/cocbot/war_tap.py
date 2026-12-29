@@ -22,6 +22,7 @@ from cocbot.war_layout import (
     BASE_TAPS,
     DETAILS_FORBIDDEN,
     FORBIDDEN,
+    MAP_SWIPE,
     PANEL_FORBIDDEN,
     TEAM_SWIPE,
 )
@@ -32,6 +33,9 @@ AFTER_TAP_S = 0.8
 # A list of 50 enemies takes 13 swipes.
 SWIPES = 20
 SWIPE = "team_swipe"
+# From the last of 50 bases to the first; one drag passes four to five of them.
+MAP_SWIPES = 14
+TO_TOP = "map_swipe"
 NO_TAP: Mapping[str, Region] = {**FORBIDDEN, **DETAILS_FORBIDDEN, **PANEL_FORBIDDEN}
 
 
@@ -97,7 +101,8 @@ class WarTapper:
     def __init__(self, device: Device, sleep: Callable[[float], None]) -> None:
         self._device = device
         self._sleep = sleep
-        self._budgets = {SWIPE: SWIPES, **{name: kind.budget for name, kind in KINDS.items()}}
+        self._budgets = {SWIPE: SWIPES, TO_TOP: MAP_SWIPES}
+        self._budgets |= {name: kind.budget for name, kind in KINDS.items()}
         self.sent: list[str] = []
 
     def left(self, kind: str) -> int:
@@ -126,6 +131,14 @@ class WarTapper:
         log.info(format_event("war_swipe", x=start.x, y=start.y, to=end.y))
         self._device.swipe(start, end)
         self._after(SWIPE)
+
+    def swipe_map(self) -> None:
+        """One drag of the enemy map towards its top. That it is shown is the caller's look."""
+        self._spend(TO_TOP)
+        start, end = MAP_SWIPE
+        log.info(format_event("war_swipe", x=start.x, y=start.y, to=end.y))
+        self._device.swipe(start, end)
+        self._after(TO_TOP)
 
     def _after(self, kind: str) -> None:
         if not sends_input(self._device):

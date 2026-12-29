@@ -33,7 +33,7 @@ from cocbot.supervisor import format_event
 from cocbot.upgrade_run import load_upgrade_files
 from cocbot.upgrade_tap import NOTHING, OVERLAYS, UpgradeTapper
 from cocbot.vision import ScreenClassifier
-from cocbot.war_layout import FRAME
+from cocbot.war_layout import BASE_TAPS, FRAME
 from cocbot.war_look import (
     WarLook,
     WarPhase,
@@ -45,8 +45,9 @@ from cocbot.war_look import (
     view_map,
     war_button,
     war_look,
+    war_screen,
 )
-from cocbot.war_tap import DryStop, WarError, WarTapper
+from cocbot.war_tap import TO_TOP, DryStop, WarError, WarTapper
 
 log = logging.getLogger("cocbot.war")
 
@@ -188,6 +189,23 @@ class WarHand:
             return False
         self.tapper.tap(kind, point)
         return True
+
+    def map_to_top(self) -> None:
+        """On the Battle Day the enemy map opens at the "Recommended target". Drag it until a
+        base is read whose place is known; that is so at its top only."""
+
+        def at_top(shot: Frame) -> bool:
+            look = war_look(shot)
+            return look is not None and any(base.number in BASE_TAPS for base in look.bases)
+
+        while True:
+            frame, there = self.wait(at_top, AIM_S)
+            if there or war_screen(frame) is not WarScreen.MAP_ENEMY:
+                return
+            if self.tapper.left(TO_TOP) <= 0:
+                return
+            self.check_halt()
+            self.tapper.swipe_map()
 
     def lost(self, frame: Frame, why: str) -> WarEnd:
         """What to raise when the screen is not what it should be; the frame is saved."""
