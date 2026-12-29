@@ -74,7 +74,7 @@ def _ordinal(ink: np.ndarray, scale: float, alone: bool) -> int | None:
     glyphs = [
         glyph
         for glyph in _glyphs(cv2.merge([grey, grey, grey]))
-        if glyph.w >= 2 and glyph.area >= 4
+        if glyph.w >= 2 and glyph.area >= 3
     ]
     for count in (1, 2):
         if len(glyphs) <= count or not _is_dot(glyphs[count], glyphs[count - 1]):
