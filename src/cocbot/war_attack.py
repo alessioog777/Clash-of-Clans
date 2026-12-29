@@ -27,12 +27,9 @@ from dataclasses import dataclass, field, replace
 
 from cocbot.attack import AttackResult, AttackStatus
 from cocbot.battle_layout import MAP_SCREENS
-from cocbot.castle_look import Fill, castle_fill
-from cocbot.castle_request import ASK, FIELD, SEND, CastleRequest, CastleStatus
-from cocbot.castle_request import _Stop as ArmyStop
 from cocbot.config import Config, ScoutConfig
 from cocbot.device import Device, sends_input
-from cocbot.errors import BotError, SessionLocked, WindowMinimized
+from cocbot.errors import BotError, SessionLocked
 from cocbot.events import error_text, format_event
 from cocbot.geometry import Frame, Point
 from cocbot.handlers import DryRunDevice
@@ -47,6 +44,7 @@ from cocbot.scout_layout import ScoutLayout
 from cocbot.scout_tap import no_effect
 from cocbot.state import Screen
 from cocbot.vision import Classification, ScreenClassifier
+from cocbot.war_army import ArmyLook
 from cocbot.war_attack_file import AttackNote, begin_note, end_note
 from cocbot.war_attack_look import SEARCH, attack_button
 from cocbot.war_files import TargetCode, WarPick
@@ -64,8 +62,8 @@ Proof = Callable[[Frame], bool]
 WINDOW = "war_window"
 # So long the panel, the war map, the army window or the question may stay after "Attack!".
 WAIT_S = 60.0
-# So long two equal looks at the army are waited for, and a button that is not certain.
-ARMY_S, AIM_S = 4.0, 3.0
+# So long a button that is not certain is looked at.
+AIM_S = 3.0
 
 
 def on_war_screen(frame: Frame) -> bool:
@@ -80,47 +78,6 @@ def back_on_war(frame: Frame) -> bool:
 def army_is_full(frame: Frame) -> bool:
     army = army_counts(frame)
     return army is not None and army.full
-
-
-class ArmyLook(CastleRequest):
-    """The army of the editor. Its way there and back is the one of the clan castle; it has no
-    button to ask for troops."""
-
-    without = frozenset({ASK, FIELD, SEND})
-    halted = False
-    # Only told: an attack does not wait for the troops of the clan.
-    castle = Fill.UNKNOWN
-    why = ""
-
-    def read(self) -> tuple[RankedArmy | None, bool]:
-        """(the army, None when it was not read; whether the village is shown again)."""
-        army = None
-        try:
-            self._open()
-            army = self._counts()
-        except ArmyStop as stop:
-            self.halted, self.why = stop.status is CastleStatus.HALTED, stop.reason
-        except (SessionLocked, WindowMinimized):
-            raise
-        except BotError as exc:
-            self.why = error_text(exc)
-        return army, self._leave()
-
-    def _counts(self) -> RankedArmy | None:
-        until = self._clock() + ARMY_S
-        last: RankedArmy | None = None
-        while True:
-            self._obey()
-            frame = self._device.screenshot()
-            now = army_counts(frame) if self._is(frame, Screen.ARMY_EDITOR) else None
-            late = self._clock() >= until
-            if now is not None and now == last and (now.full or late):
-                self.castle = castle_fill(frame)
-                return now
-            if late and self._clock() >= until + ARMY_S:
-                return None
-            last = now
-            self._sleep(0.3)
 
 
 def war_buttons(scout: ScoutLayout, at: Point, ready: Proof) -> dict[str, RankedButton]:
