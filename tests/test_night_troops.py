@@ -291,6 +291,16 @@ def test_the_witches_wait_longer_in_every_second_battle(tmp_path):
     assert waits == [WITCHES_AFTER_S, 6.0] * 2
 
 
+def test_no_long_wait_behind_a_front_that_did_not_land(tmp_path):
+    game = TroopsGame()
+    landed = lambda: any(kind == "ground" for _, kind, _ in game.log)  # noqa: E731
+    game.refuses = lambda stage, slot, point: slot in (3, 6, HERO) and not landed()
+    line, hand = play(game, tmp_path, witches_after_s=6.0, witches_every=1)
+    assert next(what[0] for _, kind, what in game.log if kind == "ground") not in (3, 6, HERO)
+    # Nothing to compare, and it does not count as a battle of either kind.
+    assert line["witches_wait_s"] is None and line["witches_gap_s"] is None
+
+
 @pytest.mark.parametrize(("life", "stages"), [(0.45, [1, 2]), (0.95, []), (None, [])])
 def test_a_pekka_overcharges_once_per_stage_and_only_when_hurt(monkeypatch, life, stages):
     monkeypatch.setattr("cocbot.night_battle.card_life", lambda frame, slot: life)

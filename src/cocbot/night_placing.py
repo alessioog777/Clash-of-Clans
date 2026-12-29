@@ -137,20 +137,21 @@ class NightPlacing:
         queue, left, before = list(enumerate(order)), [], None
         again: set[int] = set()
         opening = stage.number == 1 and stage.rounds == 1
-        wait = self._witches_wait() if opening else WITCHES_AFTER_S
         while queue:
             index, slot = queue.pop(0)
             if before in first and slot not in first:
-                hand.sleep(wait)
-                wait = min(wait, WITCHES_AFTER_S)  # the long one comes once
+                # Only once, and only behind a front that is there with no witch beside it.
+                alone = bool(stage.down) and stage.down.keys() <= first
+                hand.sleep(self._witches_wait() if opening and alone else WITCHES_AFTER_S)
             before = slot
             point = place(index, slot)
             if point is not None:
                 stage.down[slot] = hand.clock()
                 self.record.placed(slot, point, stage.down[slot])
-                if opening and slot not in first and self.record.witches_gap_s is None:
-                    front = [at for s, at in stage.down.items() if s in first]
-                    self.record.witches_gap_s = stage.down[slot] - max(front) if front else None
+                if slot not in first and self.record.witches_wait_s is not None:
+                    if self.record.witches_gap_s is None:
+                        front = max(at for s, at in stage.down.items() if s in first)
+                        self.record.witches_gap_s = stage.down[slot] - front
                 # The front ones follow at once to where the game takes a troop.
                 queue[:0], left = left, []
                 continue
@@ -163,7 +164,9 @@ class NightPlacing:
             stage.first_at = stage.placed_at
 
     def _witches_wait(self) -> float:
-        """The seconds between the front ones and the witches of this battle. Counts it."""
+        """The seconds between the front ones and the witches of this battle. Counts it, once."""
+        if self.record.witches_wait_s is not None:
+            return WITCHES_AFTER_S
         config, due = self.hand.config, True
         if config.witches_every > 1:
             try:

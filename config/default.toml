@@ -549,7 +549,8 @@ troops_usual = []
 # with more of them the fire is on the giants by then. 0 to 15.
 witches_after_s = 1.2
 # To compare two waits: "witches_after_s" counts only in every n-th battle (counted in
-# logs/night.json), in the others it is 1.2. 1 = always. 1 to 20.
+# logs/night.json), in the others it is 1.2. 1 = always. 1 to 20. Not together with
+# troops_every: the two would change in step.
 witches_every = 1
 # What the storages there hold: a kind whose storage is full is left. 0 = always collect.
 gold_capacity = 0
