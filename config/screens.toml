@@ -531,13 +531,14 @@ priority = 2
 # show the same button) is recognised as well. While the screen fades in the label differs
 # by 77 and is not accepted.
 # When the battle found a chest of the event "Treasure Hunt" the same button says "Claim
-# Reward" and leads to the chest ("bonus_chest").
+# Reward" and leads to the chest ("bonus_chest"). After a battle of the clan war it says
+# "War Map" and leads to the enemy map (seen on 29.12.2026).
 [[screen]]
 id = "battle_result"
 
   [[screen.anchor]]
   name = "return_home"
-  template = ["battle/return_home_en.png", "battle/claim_reward_en.png"]
+  template = ["battle/return_home_en.png", "battle/claim_reward_en.png", "battle/war_map_en.png"]
   region = [515, 605, 175, 70]
   threshold = 0.9
   max_diff = 12

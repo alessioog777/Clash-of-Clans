@@ -6,10 +6,12 @@ attacked, never one whose name is not sure. ``WarSearch`` taps its "Attack!" and
 enemy village, and ``ranked_run.make_fight`` plays the battle: one that counts, played to its
 end, never surrendered.
 
-**Nothing behind that "Attack!" was ever seen**, nor the lit button. What may follow is taken
-from the ranked battles: the army window (its own army must be full again), the question
-"Confirm Attack", clouds, the enemy village. There is no other opponent, so nothing here knows
-"Next". Whatever is none of these is saved and not tapped.
+Until 29.12.2026 nothing behind that "Attack!" had been seen. The first attack went as the ranked
+battles do: the army window (its own army must be full again), the question "Confirm Attack",
+clouds, the enemy village. There is no other opponent, so nothing here knows "Next". Whatever is
+none of these is saved and not tapped. The result has "War Map" where the others have "Return
+Home" (``battle_result``): it leads to the enemy map with the panel still open, which ends the
+battle (``back_on_war``), and ``WarHand`` goes home from there.
 
 A slow server may begin the battle long after the tap, and a tap that is repeated too early then
 lands in it. So everything gets ``WAIT_S`` before it is tapped again or given up. Only the army

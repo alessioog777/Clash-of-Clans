@@ -7,7 +7,8 @@ One loop that looks and, per screen, does the one thing that leads home:
 * a running battle, a reward popup, clouds, anything unknown: wait. On a reward popup
   ``reward_choice`` may tap one card, else it closes by itself; v1 never surrenders.
   Every look at a running battle goes to ``battle_speed.SpeedUp``, which taps the speed button;
-* the result screen: read it (``battle_result.ResultWatch``), then "go home";
+* the result screen: read it (``battle_result.ResultWatch``), then "go home" (after a battle of the
+  clan war the same button leads to the war map, see ``also_home``);
 * the notification question and a news popup: their close button;
 * the wish for a rating: "NEVER"; a lost connection: "TRY AGAIN";
 * "star bonus earned": its one button, which claims the bonus;
@@ -44,6 +45,10 @@ log = logging.getLogger("cocbot.attack")
 
 # The village must stay on screen this long before the run counts as home, in seconds.
 HOME_SETTLE_S = 6.0
+# The stars of a result fly in one after the other: after a battle that counts they are read only
+# once the screen was shown so long. In the war (29.12.2026) the loot stands still from the start,
+# and the first star lay there alone for about half a second; all was still after two.
+STARS_S = 4.0
 # A screen the routine only waits on is reported this often, in seconds.
 WAIT_LOG_S = 15.0
 BATTLE_SCREENS = MAP_SCREENS | {Screen.REWARD_POPUP}
@@ -195,7 +200,7 @@ class WayHome:
     def _read_result(self, sight: Sight) -> bool:
         """Read the result screen; True once it is read or was shown long enough."""
         if self._watch is None:
-            self._watch = ResultWatch(sight.at)
+            self._watch = ResultWatch(sight.at, STARS_S if self._patient else 0.0)
         if self.battle_result is None:
             read = read_battle_result(sight.frame, self._templates)
             result = self._watch.add(sight.at, read)
