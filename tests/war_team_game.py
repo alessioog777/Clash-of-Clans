@@ -47,6 +47,8 @@ class TeamGame(WarGame):
     first_top: int = FIRST_TOP
     panel: int = 0
     swipes: list[tuple[Point, Point]] = field(default_factory=list)
+    # So many drags below its top the enemy map opens, as on the Battle Day.
+    below_top: int = 0
     # Called after every input with their number so far.
     after: Callable[[int], None] = lambda _count: None
 
@@ -64,6 +66,8 @@ class TeamGame(WarGame):
             name = self.titles.get(self.panel, self.names[self.panel - 1])
             frame = panel_frame(self.panel, name, header=self.header, left=self.panel > 1,
                                 right=self.panel < len(self.names))  # fmt: skip
+        if self.place == "enemy" and self.below_top:
+            frame[180:610, 200:1060] = frame[300, 200]
         frame[30:72, 340:865] = (30, 34, 40)
         for clan, x in zip(self.clans, (380, 690), strict=True):
             write(frame, clan, Point(x, 55), CREAM)
@@ -104,7 +108,7 @@ class TeamGame(WarGame):
                 self.panel += 2 * step if self.fault == "jump" else step
                 assert 1 <= self.panel <= len(self.names)
             return "enemy" if step else ""
-        for number, body in BODIES.items():
+        for number, body in ({} if self.below_top else BODIES).items():
             if inside(point, body):
                 if self.fault == "strange_panel":
                     return "strange"
@@ -113,6 +117,14 @@ class TeamGame(WarGame):
         return ""
 
     def swipe(self, start: Point, end: Point, duration_ms: int = 300) -> None:
+        if self.place == "enemy":
+            assert not self.panel and start.x == end.x and start.y < end.y
+            for name, region in NEVER.items():
+                assert not inside(start, region) and not inside(end, region), name
+            self.swipes.append((start, end))
+            self.below_top = max(self.below_top - (self.fault != "stuck_map"), 0)
+            self.after(len(self.taps) + len(self.swipes))
+            return
         assert self.place == "details" and self.tab == "defenses", f"swiped on {self.place}"
         assert start.x == end.x and start.y > end.y
         # A swipe that is taken for a tap must not have met anything on its way.

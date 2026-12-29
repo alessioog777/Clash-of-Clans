@@ -58,6 +58,13 @@ def test_both_sub_tabs_lit_is_no_tab():
 
 
 # --- the rows ----------------------------------------------------------------------------------
+def test_a_number_whose_dot_is_hardly_there_is_read():
+    # Enemy 6 on the Battle Day of 29.12.2026: at this height of the list only three pixels of
+    # the dot are left.
+    crop = war("row_number_6")
+    assert team._ordinal(team.white_ink(crop), team.LIST_SCALE, alone=True) == 6
+
+
 def test_the_rows_in_full_view():
     page = team_page(team_frame(MIDDLE, stars={2: 0, 3: 2, 4: 1}))
     # The sixth row is cut by the window: it is neither read nor counted as unread.
