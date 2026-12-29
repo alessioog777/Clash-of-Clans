@@ -44,19 +44,24 @@ class ArmyLook(CastleRequest):
 
     def _counts(self) -> RankedArmy | None:
         """What two looks in a row say alike. Less than a full army gets ``ARMY_S``, a number
-        that cannot be read ``UNREAD_S``: the sign "no connection" lay on the spells."""
-        since = self._clock()
+        that cannot be read ``UNREAD_S``: the sign "no connection" lay on the spells. Looks
+        that never agree end it, too, and so does an editor that is not shown any more."""
+        since = shown = self._clock()
         last: RankedArmy | None = None
         while True:
             self._obey()
             frame = self._device.screenshot()
             now = army_counts(frame) if self._is(frame, Screen.ARMY_EDITOR) else None
             unread = now is not None and not now.full and not now.missing
-            late = self._clock() - since >= (UNREAD_S if unread else ARMY_S)
+            clock = self._clock()
+            waited = clock - since
+            late = waited >= (UNREAD_S if unread else ARMY_S)
             if now is not None and now == last and (now.full or late):
                 self.castle = castle_fill(frame)
                 return now
-            if now is None and self._clock() - since >= 2 * ARMY_S:
+            if now is not None:
+                shown = clock
+            if waited >= UNREAD_S + ARMY_S or clock - shown >= 2 * ARMY_S:
                 return None
             last = now
             self._sleep(0.3)
