@@ -146,7 +146,7 @@ def test_a_war_result_that_still_fades_in_is_not_read(templates, share):
     assert read_battle_result(frame, templates) == BattleResult()
 
 
-@pytest.mark.parametrize("stars", [0, 1, 3])
+@pytest.mark.parametrize("stars", [1, 3])
 def test_other_stars_of_a_war_battle_are_counted(templates, stars):
     """SYNTHETIC: won places in plain gold, the others dark."""
     frame = war_result_frame()
@@ -154,6 +154,32 @@ def test_other_stars_of_a_war_battle_are_counted(templates, stars):
         mask = np.roll(star_mask(place), 42, axis=0)
         frame[mask] = (65, 193, 245) if place < stars else (15, 45, 50)
     assert read_battle_result(frame, templates).stars == stars
+
+
+@pytest.mark.parametrize(
+    ("stars", "read"),
+    [
+        (0, BattleResult(0, 28, 32200, 0, None)),
+        (3, BattleResult(3, 100, 160000, 160000, 850)),
+    ],
+)
+def test_a_star_the_clan_had_before_is_not_an_own_one(templates, stars, read):
+    assert read_battle_result(war_result_frame(stars=stars), templates) == read
+
+
+def test_a_victory_whose_stars_are_still_on_their_way_has_no_number(templates):
+    """SYNTHETIC: as at the start of the real one, where 0 was read."""
+    frame = war_result_frame()
+    for place in range(3):
+        frame[np.roll(star_mask(place), 42, axis=0)] = (15, 45, 50)
+    assert read_battle_result(frame, templates).stars is None
+
+
+def test_a_victory_with_a_pale_star_is_not_guessed(templates):
+    """SYNTHETIC: the first star of two is pale, so nobody knows whose it is."""
+    frame = war_result_frame()
+    frame[130:300, 400:535] = war_result_frame(stars=3)[130:300, 400:535]
+    assert read_battle_result(frame, templates).stars is None
 
 
 def test_the_watch_waits_until_the_stars_have_landed():

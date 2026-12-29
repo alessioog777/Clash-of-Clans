@@ -82,6 +82,8 @@ _WAR_ROWS: _Rows = {
 }
 # Its stars and its damage are the usual ones, so many pixels further down.
 _WAR_DOWN = 42
+# "Defeat" is red, "Victory" gold: 0.198 of the pixels twice, 0.0001 of a victory.
+_WAR_WORD_AT, _DEFEAT_SHARE = Region(500, 235, 200, 50), 0.1
 # The label of its button and where it is.
 WAR_MAP = "battle/war_map_en.png"
 _WAR_MAP_AT = Region(531, 633, 138, 48)
@@ -292,6 +294,21 @@ def _after_war_battle(frame: Frame, templates: ResultTemplates) -> bool:
     )
 
 
+def _war_stars(
+    frame: Frame, higher: Frame, templates: ResultTemplates, percent: int | None
+) -> int | None:
+    """The own stars. A star that the clan had already is pale gold and says nothing about this
+    battle; "Defeat" and 100 % do (seen on 29.12.2026: 0 stars twice, 3 once)."""
+    if percent == 100:
+        return 3
+    word = _WAR_WORD_AT.crop(frame).astype(np.int16)
+    red = (word[:, :, 2] >= 200) & (word[:, :, 1] <= 130) & (word[:, :, 0] <= 90)
+    if float(np.mean(red)) >= _DEFEAT_SHARE:
+        return 0 if percent is None or percent < 50 else None
+    # A victory has a star: none is only seen while they are still on their way.
+    return _read_stars(higher, templates, gold=True) or None
+
+
 def _read_loot(frame: Frame, rows: _Rows, scale: float, digits: Mapping[str, np.ndarray]) -> _Loot:
     loot: _Loot = {}
     for name, (region, probe, color) in rows.items():
@@ -318,9 +335,10 @@ def read_battle_result(frame: Frame, templates: ResultTemplates) -> BattleResult
         return BattleResult()
     if _after_war_battle(frame, templates):
         higher = frame[_WAR_DOWN:]
+        percent = _read_percent(higher, templates)
         return BattleResult(
-            stars=_read_stars(higher, templates, gold=True),
-            percent=_read_percent(higher, templates),
+            stars=_war_stars(frame, higher, templates, percent),
+            percent=percent,
             **_read_loot(frame, _WAR_ROWS, _LOOT_SCALE, templates.digits),
         )
     looks = (

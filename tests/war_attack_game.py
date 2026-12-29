@@ -56,10 +56,14 @@ def army_counters(frame: Frame, full: bool, window: bool = False) -> Frame:
     return frame
 
 
-def war_result_frame(seed: int = 0, *, share: float = 1.0) -> Frame:
-    """The result of the first real attack of a war: two stars, 62 %. ``share``: fading in."""
+def war_result_frame(seed: int = 0, *, share: float = 1.0, stars: int = 2) -> Frame:
+    """The result of a real attack of a war: two stars, 62 %; 0 and 3 stars where the clan had
+    one before, which is pale. ``share``: fading in.
+
+    The picture of 3 stars is a JPEG, whose "100%" is not sharp enough to be read: it has the one
+    of ``battle/result_won.png``. In the game it was read (event=attack_result percent=100)."""
     frame = battle_frames.dimmed(frames.texture(seed + 350))
-    frames.put(frame, war("battle_result_2_stars"), Point(400, 60))
+    frames.put(frame, war(f"battle_result_{stars}_stars"), Point(400, 60))
     frames.put(frame, frames.template("battle/war_map_en.png"), Point(541, 641))
     return battle_frames.dimmed(frame, share)
 
