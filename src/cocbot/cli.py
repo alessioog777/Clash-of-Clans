@@ -61,13 +61,16 @@ from cocbot.village import VillageLayout, format_resources, load_village_layout,
 from cocbot.vision import TEMPLATES_DIR
 from cocbot.war_cli import add_war_parser, cmd_war
 from cocbot.war_plan_cli import add_war_plan_parser, cmd_war_plan
-from cocbot.win32 import WindowApi
+from cocbot.win32 import WindowApi, go_first
 from cocbot.win32_place import Win32Screens
 from cocbot.window_game import build_window_session
 
 log = logging.getLogger("cocbot.cli")
 
 EXIT_DOCTOR_FAILED = 4
+
+# Besides `run`: the commands that can fight. They go before other programs of the PC.
+FIGHTS = frozenset({"attack", "night", "war"})
 
 
 def _add_fix_flag(parser: argparse.ArgumentParser) -> None:
@@ -356,6 +359,8 @@ def _dispatch(
     if command == "bubbles":
         return _cmd_bubbles(args, config, session_factory)
     connect = lambda: session_factory().connect()  # noqa: E731
+    if command in FIGHTS:
+        go_first()  # as `run` does: a battle must not wait for other programs
     if command == "capture":
         return cmd_capture(args, config, connect, sleep, clock)
     if command == "loot":
