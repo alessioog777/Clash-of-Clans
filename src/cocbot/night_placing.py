@@ -26,7 +26,7 @@ from cocbot.night_cards import (
     in_hand,
     read_cards,
 )
-from cocbot.night_config import TROOP_SLOTS
+from cocbot.night_config import TROOP_SLOTS, WITCHES_AFTER_S
 from cocbot.night_first import FEW, elsewhere, first_places, next_out, on_button
 from cocbot.night_ground import MIDDLE, find_outline
 from cocbot.night_hand import NightHand
@@ -42,8 +42,6 @@ log = logging.getLogger("cocbot.night")
 
 SETTLE_S = 6.0
 MAP_DIFF = 2.0
-# Between the giant with the hero and the witches behind them.
-WITCHES_AFTER_S = 1.2
 MAX_TRIES = 6
 # Taps on the ground for one card: a squad with a count needs one for each troop.
 MAX_GROUND = 16
@@ -138,15 +136,22 @@ class NightPlacing:
         place = self._second(frame, order) if stage.number == 2 else self._first(frame, order)
         queue, left, before = list(enumerate(order)), [], None
         again: set[int] = set()
+        opening = stage.number == 1 and stage.rounds == 1
         while queue:
             index, slot = queue.pop(0)
             if before in first and slot not in first:
-                hand.sleep(WITCHES_AFTER_S)
+                # Only once, and only behind a front that is there with no witch beside it.
+                alone = bool(stage.down) and stage.down.keys() <= first
+                hand.sleep(self._witches_wait() if opening and alone else WITCHES_AFTER_S)
             before = slot
             point = place(index, slot)
             if point is not None:
                 stage.down[slot] = hand.clock()
                 self.record.placed(slot, point, stage.down[slot])
+                if slot not in first and self.record.witches_wait_s is not None:
+                    if self.record.witches_gap_s is None:
+                        front = max(at for s, at in stage.down.items() if s in first)
+                        self.record.witches_gap_s = stage.down[slot] - front
                 # The front ones follow at once to where the game takes a troop.
                 queue[:0], left = left, []
                 continue
@@ -157,6 +162,20 @@ class NightPlacing:
         stage.placed_at = hand.clock()
         if stage.first_at is None:
             stage.first_at = stage.placed_at
+
+    def _witches_wait(self) -> float:
+        """The seconds between the front ones and the witches of this battle. Counts it, once."""
+        if self.record.witches_wait_s is not None:
+            return WITCHES_AFTER_S
+        config, due = self.hand.config, True
+        if config.witches_every > 1:
+            try:
+                due = self.hand.memory.witches_turn(config.witches_every)
+            except OSError as exc:
+                log.warning(format_event("night_witches_not_counted") + f" - {exc}")
+                due = False
+        self.record.witches_wait_s = config.witches_after_s if due else WITCHES_AFTER_S
+        return self.record.witches_wait_s
 
     def _first(self, frame: Frame, order: list[int]) -> Callable[[int, int], Point | None]:
         """How the troops of the first stage are placed: outside the red line, further out

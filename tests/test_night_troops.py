@@ -11,9 +11,8 @@ from night_troops_game import BOOSTS, CARTS, USUAL, TroopsGame, draw_life, draw_
 from cocbot import night_troops, scaled
 from cocbot.night_battle import NightBattle
 from cocbot.night_cards import HERO, CardState, chosen, read_cards, slot_troop
-from cocbot.night_config import TROOP_NAMES
+from cocbot.night_config import TROOP_NAMES, WITCHES_AFTER_S
 from cocbot.night_layout import TROOP_SWAPS
-from cocbot.night_placing import WITCHES_AFTER_S
 from cocbot.night_state import BATTLES_NAME, FILE_NAME, NightLog
 from cocbot.night_swap import swap_button
 from cocbot.night_tap import KINDS, NightError, allowed, check_point
@@ -273,6 +272,33 @@ def test_the_pekkas_go_first_and_the_witches_behind_them():
     # In the second stage too, as many of them as are left.
     second = [slot for _, slot in down[7:]]
     assert set(second[: second.index(1)]) == {HERO, 3, 6} & set(second)
+
+
+def test_the_witches_wait_longer_in_every_second_battle(tmp_path):
+    waits = []
+    for _ in range(4):
+        game = TroopsGame()
+        line, _ = play(game, tmp_path, witches_after_s=6.0, witches_every=2)
+        down = [(at, what[0]) for at, kind, what in game.log if kind == "ground"]
+        gaps = [b[0] - a[0] for a, b in zip(down, down[1:], strict=False)]
+        front = [slot for _, slot in down[:3]]
+        assert HERO in front and not {1, 2, 4, 5} & set(front)
+        assert (gaps[2] >= 6.0) is (line["witches_wait_s"] == 6.0)
+        assert line["witches_gap_s"] >= line["witches_wait_s"]
+        # Once: not between the witches, and not in the second stage.
+        assert all(gap < 6.0 for gap in gaps[3:6])
+        waits.append(line["witches_wait_s"])
+    assert waits == [WITCHES_AFTER_S, 6.0] * 2
+
+
+def test_no_long_wait_behind_a_front_that_did_not_land(tmp_path):
+    game = TroopsGame()
+    landed = lambda: any(kind == "ground" for _, kind, _ in game.log)  # noqa: E731
+    game.refuses = lambda stage, slot, point: slot in (3, 6, HERO) and not landed()
+    line, hand = play(game, tmp_path, witches_after_s=6.0, witches_every=1)
+    assert next(what[0] for _, kind, what in game.log if kind == "ground") not in (3, 6, HERO)
+    # Nothing to compare, and it does not count as a battle of either kind.
+    assert line["witches_wait_s"] is None and line["witches_gap_s"] is None
 
 
 @pytest.mark.parametrize(("life", "stages"), [(0.45, [1, 2]), (0.95, []), (None, [])])
