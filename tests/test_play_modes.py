@@ -316,6 +316,28 @@ def test_switches_that_do_not_go_together_are_refused_before_the_game(argv, wind
         cli._cmd_run(arguments(*argv), window_config, go_first, lambda s: None, lambda: 0.0)
 
 
+@pytest.mark.parametrize(
+    ("argv", "first"),
+    [
+        (["attack"], True),
+        (["night"], True),
+        (["ranked", "--look"], False),
+        (["war", "--target", "a" * 32, "--attack", "on"], True),
+        (["scout"], False),
+        (["obstacles"], False),
+    ],
+)
+def test_every_battle_goes_before_the_other_programs(argv, first, monkeypatch, window_config):
+    # The first real war attack did not: it was 14 s late and won only two stars (29.12.).
+    done = []
+    monkeypatch.setattr(cli, "go_first", lambda: done.append("first"))
+    for name in ("cmd_attack", "cmd_scout", "cmd_night", "cmd_ranked", "cmd_war", "cmd_obstacles"):
+        monkeypatch.setattr(cli, name, lambda *_: done.append("command") or 0)
+    args = cli.build_parser().parse_args(argv)
+    assert cli._dispatch(args, window_config, None, None, None, None) == 0
+    assert done == (["first", "command"] if first else ["command"])
+
+
 @pytest.mark.parametrize("mode", [mode for mode in Mode if mode is not Mode.WAR])
 def test_the_run_knows_every_switch_of_the_panel(mode):
     args = arguments(*mode.flags(army=True))
