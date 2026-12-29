@@ -52,7 +52,8 @@ class AttackDesk(Desk):
         monkeypatch.setattr(war_attack, "WAIT_S", WAIT_S)
         # What the configuration says, and what the user has confirmed.
         self.mode, self.flag = ON, "on"
-        monkeypatch.setattr(war_cli, "war_config", lambda _path: WarConfig(self.mode))
+        self.potions = False
+        monkeypatch.setattr(war_cli, "war_config", lambda _path: WarConfig(self.mode, self.potions))
         monkeypatch.setattr("test_war_jobs.shipped_classifier", quick_classifier)
         self.id = ""
 
@@ -358,10 +359,10 @@ def test_a_stop_is_obeyed_up_to_the_button_and_not_in_the_battle(desk):
 
 def test_the_key_is_off_by_default_and_read_strictly(tmp_path):
     assert war_config(root=Path(cocbot.__file__).parents[2]).attack in WarAttack
-    assert parse_war({"attack": "dry"}).attack is DRY
-    for raw in ({"attack": True}, {"attack": "yes"}, {}, {"attack": "on", "gems": 1}):
+    assert parse_war({"attack": "dry", "potions": True}).attack is DRY
+    for raw in ({"attack": True}, {"attack": "yes"}, {}, {"gems": 1}):
         with pytest.raises(ConfigError):
-            parse_war(raw)
+            parse_war({"attack": "on", "potions": True} | raw if raw else raw)
     (tmp_path / "config").mkdir()
     default = Path(cocbot.__file__).parents[2] / "config" / "default.toml"
     (tmp_path / "config" / "default.toml").write_bytes(default.read_bytes())

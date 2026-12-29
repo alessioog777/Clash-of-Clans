@@ -33,6 +33,7 @@ from cocbot.errors import BotError, SessionLocked
 from cocbot.events import error_text, format_event
 from cocbot.geometry import Frame, Point
 from cocbot.handlers import DryRunDevice
+from cocbot.items_state import potion_log
 from cocbot.loot import Loot
 from cocbot.night_hand import Saver, near
 from cocbot.ranked_look import RankedArmy, army_counts, confirm_shown
@@ -51,6 +52,7 @@ from cocbot.war_files import TargetCode, WarPick
 from cocbot.war_hand import HOME_S, OPEN_S, SAME_PX, WarEnd, WarStatus
 from cocbot.war_look import WarPhase, war_look
 from cocbot.war_names import same_title, same_war
+from cocbot.war_potions import take_potions
 from cocbot.war_question import WarQuestions
 from cocbot.war_target import TargetHand
 from cocbot.war_team import WarPanel, clan_names, war_panel
@@ -254,6 +256,8 @@ class AttackHand(TargetHand):
     fight: Callable[[RankedSearch], AttackResult] = field(kw_only=True)
     begin: Callable[[], AttackNote] = field(kw_only=True)
     end: Callable[[AttackNote], None] = field(kw_only=True)
+    # Takes the potions, in the village, once the army is known to be full.
+    boost: Callable[[], None] = field(kw_only=True)
     army_full: bool = False
     # The panel as it was found; "Attack!" must stand on the same.
     found: WarPanel | None = None
@@ -281,6 +285,11 @@ class AttackHand(TargetHand):
             missing = army.missing or "it could not be read whether it is"
             raise self.ended(code, f"the army is not full: {missing}")
         self.army_full = True
+        # The potions need the village, so they are taken before the base is looked for. When it is
+        # not found in the end, they still help another try within the hour.
+        self.wait(lambda shot: not self.home_problem(shot), OPEN_S)
+        self.boost()
+        self.check_halt()
         self.wait(lambda shot: not self.home_problem(shot), OPEN_S)
         super()._open()
 
@@ -423,6 +432,7 @@ def attack_parts(
     pick: WarPick,
     *,
     dry: bool,
+    potions: bool,
     save: Saver,
     sleep: Callable[[float], None],
     clock: Callable[[], float],
@@ -430,7 +440,8 @@ def attack_parts(
     halt: Callable[[], bool],
 ) -> dict[str, object]:
     """The fields ``AttackHand`` has besides those of ``TargetHand``, for ``make_war_hand``.
-    ``dry``: everything goes on as usual up to "Attack!", which is only logged."""
+    ``dry``: everything goes on as usual up to "Attack!", which is only logged, and no potion is
+    taken."""
     scout, fight = make_fight(
         config, classifier, save=save, sleep=sleep, clock=clock, label="war_battle",
         also_home=back_on_war, by_button=True,
@@ -453,4 +464,8 @@ def attack_parts(
         "fight": lambda search: fight(hands, search),
         "begin": lambda: begin_note(directory, pick, wall()),
         "end": lambda note: end_note(directory, note),
+        "boost": lambda: take_potions(
+            device, classifier, potion_log(directory) if potions and not dry else None,
+            save=save, sleep=sleep, clock=clock, halt=halt,
+        ),
     }  # fmt: skip

@@ -32,13 +32,16 @@ class WarAttack(StrEnum):
 @dataclass(frozen=True)
 class WarConfig:
     attack: WarAttack
+    # Whether a Hero Potion and a Power Potion are taken right before a real attack.
+    potions: bool
 
 
 def parse_war(raw: Mapping[str, object]) -> WarConfig:
-    said = _Section("war", raw, WarConfig, Path()).string("attack")
+    section = _Section("war", raw, WarConfig, Path())
+    said = section.string("attack")
     if said not in list(WarAttack):
         raise ConfigError(f"war.attack: must be one of {', '.join(WarAttack)}, got {said!r}")
-    return WarConfig(WarAttack(said))
+    return WarConfig(WarAttack(said), section.boolean("potions"))
 
 
 def war_config(path: str | Path | None = None, *, root: Path | None = None) -> WarConfig:

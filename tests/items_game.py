@@ -46,6 +46,7 @@ PLACES = {
     "confirm_builder_potion": Point(330, 212),
     "after_builder_potion": Point(380, 240),
     "after_power_potion": Point(80, 240),
+    "after_hero_potion": Point(675, 240),
 }
 # The items of the two rows of the backpack crop, row by row.
 GRID_ITEMS = (

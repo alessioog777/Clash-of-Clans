@@ -255,6 +255,7 @@ def _job(
     sleep: Callable[[float], None],
     clock: Callable[[], float],
     attack: WarAttack = WarAttack.OFF,
+    potions: bool = False,
 ) -> int:
     directory = config.logging.dir
     save = dump_saver(config.capture.dir)
@@ -279,8 +280,8 @@ def _job(
         def parts(pick: WarPick) -> dict[str, object]:
             return attack_parts(
                 config, classifier, connected(), pick,  # type: ignore[arg-type]
-                dry=attack is not WarAttack.ON, save=save, sleep=sleep, clock=clock,
-                wall=time.time, halt=control.asked_to_halt,
+                dry=attack is not WarAttack.ON, potions=potions, save=save, sleep=sleep,
+                clock=clock, wall=time.time, halt=control.asked_to_halt,
             )  # fmt: skip
 
         if args.list:
@@ -315,14 +316,16 @@ def cmd_war(
     if args.target is not None and not is_pick_id(args.target):
         raise InputError("--target needs the id of a pick (32 hex digits)")
     if args.list or args.target is not None:
-        attack = WarAttack.OFF
+        attack, potions = WarAttack.OFF, False
         if args.attack:
-            attack = war_config(args.config).attack.at_most(WarAttack(args.attack))
+            allowed = war_config(args.config)
+            attack = allowed.attack.at_most(WarAttack(args.attack))
+            potions = allowed.potions
         if args.attack and attack is WarAttack.OFF:
             raise InputError('--attack needs [war] attack = "on" in config/local.toml')
         what = "attacking the chosen enemy" if args.attack else "looking for the chosen enemy"
         with locked("reading the clan war" if args.list else what):
-            return _job(args, config, classifier, connect, sleep, clock, attack)
+            return _job(args, config, classifier, connect, sleep, clock, attack, potions)
     with locked("looking at the clan war"):
         device = connect()
         if args.dry_run:
