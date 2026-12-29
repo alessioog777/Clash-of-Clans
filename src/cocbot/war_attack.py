@@ -285,7 +285,11 @@ class AttackHand(TargetHand):
             missing = army.missing or "it could not be read whether it is"
             raise self.ended(code, f"the army is not full: {missing}")
         self.army_full = True
+        # The potions need the village, so they are taken before the base is looked for. When it is
+        # not found in the end, they still help another try within the hour.
+        self.wait(lambda shot: not self.home_problem(shot), OPEN_S)
         self.boost()
+        self.check_halt()
         self.wait(lambda shot: not self.home_problem(shot), OPEN_S)
         super()._open()
 
