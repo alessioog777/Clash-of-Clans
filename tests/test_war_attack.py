@@ -9,6 +9,7 @@ from attack_rig import quick_classifier
 from test_panel_clan import Rig
 from test_war_jobs import Desk
 from war_attack_game import BATTLE, WarAttackGame
+from war_game import war
 from war_team_frames import panel_frame
 
 import cocbot
@@ -97,6 +98,21 @@ def test_the_picked_base_is_attacked_once_and_the_result_recorded(desk, way, bac
         desk.result.stars, desk.result.percent,
     )  # fmt: skip
     assert {"war_panel", "war_battle_result"} <= set(desk.saved)
+
+
+def test_the_result_of_a_war_leads_over_the_war_map_to_the_village(desk):
+    game = WarAttackGame(war_end=True)
+    assert desk.attack(game) is TargetCode.ATTACKED and desk.exit == 0
+    assert (desk.result.stars, desk.result.percent) == (2, 62)
+    note = desk.note
+    assert (note.finished, note.stars, note.percent) == (True, 2, 62)
+    assert game.battle.pressed.count("go_home") == 1 and game.struck == 1
+    # On the war map: "Return Home" and nothing else.
+    assert game.place == "village" and game.taps[-1] == Point(74, 684)
+    assert attack_button(war("map_after_battle")) is None
+    before = game.taps[:-1]
+    assert before[-1].x > 500 and before.count(Point(74, 684)) == 0
+    assert "war_battle_result" in desk.saved
 
 
 def test_the_first_troop_is_down_fast(desk):

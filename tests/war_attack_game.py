@@ -1,12 +1,16 @@
 """``war_team_game.TeamGame`` on a Battle Day we take part in, with the attack behind it.
 
-**Nobody has seen these screens in a war.** The lit button is the grey one of the real game in
-colour, and what follows "Attack!" is that of a ranked battle: army window, question, clouds,
-enemy village (``attack_rig.AttackSim``, on the same clock). ``way`` says which of them come.
+**Nobody had seen these screens in a war when this was drawn.** The lit button is the grey one
+of the real game in colour, and what follows "Attack!" is that of a ranked battle: army window,
+question, clouds, enemy village (``attack_rig.AttackSim``, on the same clock). ``way`` says which
+of them come.
+``war_end``: the battle ends as the first real one did (29.12.2026), with the pictures of it: its
+result, "War Map", and the enemy map with the panel open.
 """
 
 from dataclasses import dataclass, field
 
+import battle_frames
 import frames
 import numpy as np
 from army_rig import editor_frame
@@ -52,6 +56,14 @@ def army_counters(frame: Frame, full: bool, window: bool = False) -> Frame:
     return frame
 
 
+def war_result_frame(seed: int = 0, *, share: float = 1.0) -> Frame:
+    """The result of the first real attack of a war: two stars, 62 %. ``share``: fading in."""
+    frame = battle_frames.dimmed(frames.texture(seed + 350))
+    frames.put(frame, war("battle_result_2_stars"), Point(400, 60))
+    frames.put(frame, frames.template("battle/war_map_en.png"), Point(541, 641))
+    return battle_frames.dimmed(frame, share)
+
+
 def light(frame: Frame, color: tuple[float, float, float]) -> None:
     """The button of the Battle Day in ``color``, its letters white."""
     crop = war("panel_buttons_day")[:50]
@@ -76,6 +88,7 @@ class WarAttackGame(TeamGame):
     leads: str = ""
     # Where "Return Home" of the result leads.
     back: str = "enemy"
+    war_end: bool = False
     struck: int = 0
     # The server takes "Attack!" on the screen ``slow`` ("enemy", "window", "confirm") only so
     # many seconds later. Until then that screen, or the bare map (``bare``), is shown.
@@ -105,6 +118,8 @@ class WarAttackGame(TeamGame):
             self._go("fight")
         if self.place == "fight":
             frame = self.battle.screenshot()
+            if self.war_end and self.battle.state == "result":
+                return war_result_frame()
             if self.battle.state != "village":
                 if not self.counters and self.battle.state in BATTLE_STATES:
                     frame = frame.copy()
@@ -124,6 +139,8 @@ class WarAttackGame(TeamGame):
         frame = super().screenshot()
         if self.place == "enemy" and self.panel and self.header == BATTLE:
             frame = self._day_panel()
+            if self.war_end and self.battle.deployed:
+                return war("map_after_battle").copy()
         return frame
 
     def _question(self) -> Frame:

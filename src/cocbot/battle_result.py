@@ -20,6 +20,10 @@ fixed to that look in a 1200x750 frame, and whatever looks different is ``None``
   fills them in that order. One and two stars were never seen; the tests paste the stars
   of the two seen screens into each other.
 
+After a battle of the clan war (seen once, 29.12.2026: two stars, 62 %) the green button says
+"War Map", the won stars are gold, and all of it lies elsewhere. That button, fully drawn, tells
+that screen, not the gold icon: stars and damage are read there without any loot, too.
+
 One read is therefore not a result: on a fully drawn screen it returned 74 334 gold while
 the number was on its way to 1 305 102. Never use a single read. ``confirm_result`` keeps
 only what two reads agree on; ``ResultWatch`` takes the reads of the looks at one result
@@ -43,6 +47,7 @@ from cocbot.counters import load_digit_templates, read_number
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Region, Size
 from cocbot.images import read_image
+from cocbot.vision import Template, difference, load_template, match_in_region
 
 FRAME_SIZE = Size(1200, 750)
 # A result that is not read in full is given after this many seconds of reads.
@@ -51,6 +56,7 @@ LOOT_NAMES = ("gold", "elixir", "dark_elixir")
 # Per loot row: the strip its right-aligned number ends in, a probe on its icon and the
 # colour of that icon ([b, g, r]).
 _Rows = dict[str, tuple[Region, Region, tuple[int, int, int]]]
+_Loot = dict[str, int | None]
 _ROWS: _Rows = {
     "gold": (Region(470, 326, 162, 40), Region(652, 338, 14, 14), (19, 214, 255)),
     "elixir": (Region(470, 375, 162, 40), Region(652, 388, 12, 12), (255, 44, 228)),
@@ -68,6 +74,18 @@ _RANKED_ROWS: _Rows = {
     name: (Region(at.x, at.y - up, at.w, at.h), Region(on.x, on.y - up, on.w, on.h), color)
     for (name, (at, on, color)), up in zip(_ROWS.items(), (24, 27, 31), strict=True)
 }
+# After a battle of the clan war: smaller icons, so each probe has the colour seen there.
+_WAR_ROWS: _Rows = {
+    "gold": (Region(450, 321, 162, 40), Region(631, 341, 12, 12), (4, 188, 245)),
+    "elixir": (Region(450, 370, 162, 40), Region(632, 387, 12, 12), (213, 88, 228)),
+    "dark_elixir": (Region(450, 417, 162, 40), Region(639, 431, 12, 12), (113, 81, 102)),
+}
+# Its stars and its damage are the usual ones, so many pixels further down.
+_WAR_DOWN = 42
+# The label of its button and where it is.
+WAR_MAP = "battle/war_map_en.png"
+_WAR_MAP_AT = Region(531, 633, 138, 48)
+_WAR_MAP_SCORE, _WAR_MAP_DIFF = 0.9, 12.0
 # A frame that still fades in was 17 and more away from the icon colours; a finished one 1.
 _ICON_TOLERANCE = 8
 # The digits are 21 pixels high, those of the counter templates 13.
@@ -94,7 +112,9 @@ _BACKGROUND_OFF = (3, 10)
 _BACKGROUND_BOTTOM = 160
 # Silver: every channel at least this, and the channels this close to each other.
 _SILVER_LOW, _SILVER_SPREAD = 150, 45
-# A won star was 100 % silver, an empty one 0 %; a star counts as one of both from these.
+# The gold of a won star of the clan war: red at least this, and blue this far below it.
+_GOLD_LOW, _GOLD_OVER_BLUE = 200, 70
+# A won star was 100 % silver (or gold), an empty one 0 %; a star counts as one of both from these.
 _WON_SHARE, _EMPTY_SHARE = 0.85, 0.05
 # An empty star had 0.51 to 0.63 of the brightness beside it.
 _EMPTY_DARKER = 0.8
@@ -123,6 +143,8 @@ class ResultTemplates:
     # Within ``_STARS_AT``: per star, the pixels that are read, and those beside the stars.
     star_cores: tuple[np.ndarray, ...]
     star_background: np.ndarray
+    # The label of the button after a battle of the clan war.
+    war_map: Template
 
 
 @dataclass(frozen=True)
@@ -152,7 +174,11 @@ def load_result_templates(templates_dir: Path) -> ResultTemplates:
         raise VisionError(f"star shapes not found: {templates_dir / STAR_SHAPES}")
     cores, background = _star_areas(shapes)
     return ResultTemplates(
-        load_digit_templates(templates_dir / "digits"), tuple(signs), cores, background
+        load_digit_templates(templates_dir / "digits"),
+        tuple(signs),
+        cores,
+        background,
+        load_template(templates_dir / WAR_MAP),
     )
 
 
@@ -210,15 +236,19 @@ def green_mask(area: Frame) -> np.ndarray:
     return np.clip(green * (255.0 / _GREEN_FULL), 0, 255).astype(np.uint8)
 
 
-def _read_stars(frame: Frame, templates: ResultTemplates) -> int | None:
-    """0 to 3, or None when a star is neither silver nor dark or the order is wrong."""
+def _read_stars(frame: Frame, templates: ResultTemplates, gold: bool = False) -> int | None:
+    """0 to 3, or None when a star is neither silver (``gold``: gold) nor dark or the order is
+    wrong."""
     wide = _STARS_AT.crop(frame).astype(np.int16)
     low, high = wide.min(axis=2), wide.max(axis=2)
-    silver = (low >= _SILVER_LOW) & (high - low <= _SILVER_SPREAD)
+    if gold:
+        shines = (wide[:, :, 2] >= _GOLD_LOW) & (wide[:, :, 2] - wide[:, :, 0] >= _GOLD_OVER_BLUE)
+    else:
+        shines = (low >= _SILVER_LOW) & (high - low <= _SILVER_SPREAD)
     beside = float(np.mean(high[templates.star_background]))
     won = []
     for core in templates.star_cores:
-        share = float(np.mean(silver[core]))
+        share = float(np.mean(shines[core]))
         if share >= _WON_SHARE:
             won.append(True)
         elif share <= _EMPTY_SHARE and float(np.mean(high[core])) <= _EMPTY_DARKER * beside:
@@ -254,6 +284,24 @@ def _read_percent(frame: Frame, templates: ResultTemplates) -> int | None:
     return value if value is not None and 0 <= value <= 100 else None
 
 
+def _after_war_battle(frame: Frame, templates: ResultTemplates) -> bool:
+    match = match_in_region(frame, templates.war_map, _WAR_MAP_AT)
+    return (
+        match.score >= _WAR_MAP_SCORE
+        and difference(frame, templates.war_map, match) <= _WAR_MAP_DIFF
+    )
+
+
+def _read_loot(frame: Frame, rows: _Rows, scale: float, digits: Mapping[str, np.ndarray]) -> _Loot:
+    loot: _Loot = {}
+    for name, (region, probe, color) in rows.items():
+        loot[name] = None
+        if _is_color(frame, probe, color, _ICON_TOLERANCE):
+            strip = region.crop(frame)
+            loot[name] = read_number(_scaled(strip, scale), digits, tint=_digit_tint(strip))
+    return loot
+
+
 def read_battle_result(frame: Frame, templates: ResultTemplates) -> BattleResult:
     """One read of ``frame``. A frame of another size or another screen gives no values.
 
@@ -268,6 +316,13 @@ def read_battle_result(frame: Frame, templates: ResultTemplates) -> BattleResult
         raise VisionError("frame must be a uint8 BGR image of shape (height, width, 3)")
     if frame.shape[:2] != (FRAME_SIZE.height, FRAME_SIZE.width):
         return BattleResult()
+    if _after_war_battle(frame, templates):
+        higher = frame[_WAR_DOWN:]
+        return BattleResult(
+            stars=_read_stars(higher, templates, gold=True),
+            percent=_read_percent(higher, templates),
+            **_read_loot(frame, _WAR_ROWS, _LOOT_SCALE, templates.digits),
+        )
     looks = (
         (_ROWS, _LOOT_SCALE),
         (_RANKED_ROWS, _RANKED_SCALE),
@@ -277,14 +332,7 @@ def read_battle_result(frame: Frame, templates: ResultTemplates) -> BattleResult
     if not lit:
         return BattleResult()
     rows, scale = lit[0]
-    loot: dict[str, int | None] = {}
-    for name, (region, probe, color) in rows.items():
-        loot[name] = None
-        if _is_color(frame, probe, color, _ICON_TOLERANCE):
-            strip = region.crop(frame)
-            loot[name] = read_number(
-                _scaled(strip, scale), templates.digits, tint=_digit_tint(strip)
-            )
+    loot = _read_loot(frame, rows, scale, templates.digits)
     if rows is _TWO_ROWS and loot["elixir"] is not None:
         loot["dark_elixir"] = 0  # the row is missing when there was none to get
     return BattleResult(
@@ -326,8 +374,10 @@ def merge_results(earlier: BattleResult, later: BattleResult) -> BattleResult:
 class ResultWatch:
     """The reads of one result screen, in the order of the looks, until it is read."""
 
-    def __init__(self, since: float) -> None:
+    def __init__(self, since: float, least_s: float = 0.0) -> None:
+        """``least_s``: no result before the screen was shown so long."""
         self._since = since
+        self._least_s = least_s
         self._read: BattleResult | None = None
         self._pair: BattleResult | None = None
         self._agreed = BattleResult()
@@ -340,6 +390,7 @@ class ResultWatch:
         pair, earlier = confirm_result(last, read), self._pair
         self._pair = pair
         self._agreed = merge_results(self._agreed, pair)
-        if pair.complete and pair == earlier:
+        shown_s = at - self._since
+        if pair.complete and pair == earlier and shown_s >= self._least_s:
             return pair
-        return self._agreed if at - self._since >= RESULT_READ_S else None
+        return self._agreed if shown_s >= RESULT_READ_S else None

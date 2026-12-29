@@ -6,13 +6,18 @@ Two English result screens were seen: a defeat without a star (captures/en/resul
 SYNTHETIC, made by pasting the stars of one screen into the places of the other.
 """
 
+from dataclasses import replace
+
 import battle_frames
 import cv2
 import frames
 import numpy as np
 import pytest
+from attack_rig import quick_classifier
 from frames import Point
+from war_attack_game import war_result_frame
 
+from cocbot.attack_home import STARS_S
 from cocbot.battle_result import (
     RESULT_READ_S,
     STAR_SHAPES,
@@ -22,6 +27,7 @@ from cocbot.battle_result import (
     merge_results,
     read_battle_result,
 )
+from cocbot.state import Screen
 from cocbot.vision import TEMPLATES_DIR
 
 DEFEAT_EN = "en/result_defeat_res.png"
@@ -114,6 +120,48 @@ def test_a_star_place_that_is_as_bright_as_the_village_is_unknown(templates):
     # Neither silver nor darker than beside the stars (village there is 105 to 135).
     frame[mask] = (80, 150, 110)
     assert read_battle_result(frame, templates).stars is None
+
+
+# -- after a battle of the clan war -----------------------------------------------------------
+WAR = BattleResult(stars=2, percent=62, gold=63249, elixir=106800, dark_elixir=1130)
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_the_result_of_a_war_battle_is_read(templates, seed):
+    frame = war_result_frame(seed)
+    assert quick_classifier().classify(frame).screen is Screen.BATTLE_RESULT
+    assert read_battle_result(frame, templates) == WAR
+
+
+def test_the_stars_of_a_war_battle_are_read_without_any_loot(templates):
+    frame = war_result_frame()
+    frame[320:460, 440:680] = (60, 90, 60)
+    assert read_battle_result(frame, templates) == BattleResult(stars=2, percent=62)
+
+
+@pytest.mark.parametrize("share", [0.5, 0.8])
+def test_a_war_result_that_still_fades_in_is_not_read(templates, share):
+    frame = war_result_frame(share=share)
+    assert quick_classifier().classify(frame).screen is Screen.UNKNOWN
+    assert read_battle_result(frame, templates) == BattleResult()
+
+
+@pytest.mark.parametrize("stars", [0, 1, 3])
+def test_other_stars_of_a_war_battle_are_counted(templates, stars):
+    """SYNTHETIC: won places in plain gold, the others dark."""
+    frame = war_result_frame()
+    for place in range(3):
+        mask = np.roll(star_mask(place), 42, axis=0)
+        frame[mask] = (65, 193, 245) if place < stars else (15, 45, 50)
+    assert read_battle_result(frame, templates).stars == stars
+
+
+def test_the_watch_waits_until_the_stars_have_landed():
+    watch = ResultWatch(0.0, STARS_S)
+    first = replace(WAR, stars=1)
+    assert [watch.add(at / 5, first) for at in range(5)] == [None] * 5
+    looks = [(at / 5, watch.add(at / 5, WAR)) for at in range(5, 25)]
+    assert next((at, read) for at, read in looks if read is not None) == (STARS_S, WAR)
 
 
 def test_merge_takes_the_later_value():
