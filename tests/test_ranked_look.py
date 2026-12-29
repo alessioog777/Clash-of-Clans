@@ -16,6 +16,7 @@ from cocbot.ranked_look import (
     ranked_army,
     ranked_card,
     ranked_window,
+    stars_question,
 )
 from cocbot.state import Screen
 
@@ -68,6 +69,19 @@ def test_the_question_before_the_battle():
     assert not confirm_shown(grey)
     dim = (frame * 0.5).astype(np.uint8)
     assert not confirm_shown(dim)
+    assert not stars_question(frame)
+
+
+def test_the_question_of_a_war_about_the_stars():
+    frame = (window() * 0.4).astype(np.uint8)
+    put(frame, data("ranked/stars_question.png"), Point(331, 206))
+    assert stars_question(frame) and confirm_shown(frame)
+    assert frames.shipped_classifier().classify(frame).screen is Screen.UNKNOWN
+    # "Anyone there?" over it, as the game showed it: nothing is to be tapped then.
+    covered = frame.copy()
+    covered[290:460, 346:854] = (32, 26, 23)
+    assert not confirm_shown(covered)
+    assert not confirm_shown((frame * 0.5).astype(np.uint8))
 
 
 def test_the_card_with_attacks_left():
