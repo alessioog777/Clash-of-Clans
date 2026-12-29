@@ -10,7 +10,7 @@ Whatever goes wrong here does not give the attack up: what stands open is closed
 """
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from cocbot.device import Device
 from cocbot.errors import BotError, SessionLocked, WindowMinimized
@@ -21,7 +21,7 @@ from cocbot.items_flow import GOES_ON, POLL_S, ItemsFlow
 from cocbot.items_layout import BAG_X_POINT, CONFIRM_X_POINT, DIALOG_X_POINT
 from cocbot.items_state import PotionLog
 from cocbot.items_tap import ItemsTapper
-from cocbot.items_vision import bag_shown, dialog_shown, home_buttons
+from cocbot.items_vision import bag_shown, dialog_shown
 from cocbot.night_hand import Saver
 from cocbot.state import Screen
 from cocbot.vision import ScreenClassifier
@@ -33,6 +33,8 @@ POTIONS = ("hero_potion", "power_potion")
 GOOD_S = 50 * 60.0
 # So long the way back to the village may take: the game waits for a slow server.
 CLOSE_S = 60.0
+# The same X is tapped again only after so long: taps pile up while the game hangs.
+AGAIN_S = 10.0
 
 
 class _Halted(Exception):
@@ -90,7 +92,7 @@ def take_potions(
             status, reason = "failed", error_text(exc)
         log.info(format_event("war_potion", item=item, status=status, reason=reason or "-"))
         if not good:
-            home = _close(device, is_village, sleep=sleep, clock=clock)
+            home = _close(device, is_village, flow.tapper.taps[-1:], sleep=sleep, clock=clock)
             log.info(format_event("war_potion_closed", home=home))
             return
 
@@ -107,13 +109,15 @@ def _x_of(frame: Frame) -> tuple[str, Point] | None:
 def _close(
     device: Device,
     is_village: Callable[[Frame], bool],
+    just: Sequence[str],
     *,
     sleep: Callable[[float], None],
     clock: Callable[[], float],
 ) -> bool:
     """Close the windows of the backpack, each seen twice in a row, until the village is shown
-    twice. False: not within ``CLOSE_S``. A stop does not end it: nothing may stay open."""
+    twice. ``just``: the tap sent right before. False: not within ``CLOSE_S``. A stop does not end it: nothing may stay open."""
     since, last = clock(), ""
+    tapped = dict.fromkeys(just, since)
     while clock() - since < CLOSE_S:
         now = ""
         try:
@@ -121,10 +125,11 @@ def _close(
             top = _x_of(frame)
             if top is not None:
                 now = top[0]
-                if now == last:
+                if now == last and clock() - tapped.get(now, since - AGAIN_S) >= AGAIN_S:
+                    tapped[now] = clock()
                     ItemsTapper(device, sleep).tap(*top)
                     now = ""
-            elif is_village(frame) and home_buttons(frame):
+            elif is_village(frame):
                 now = "village"
                 if now == last:
                     return True

@@ -1,5 +1,6 @@
 """The potions before a real attack of the war."""
 
+from itertools import pairwise
 from types import SimpleNamespace
 
 import pytest
@@ -10,7 +11,7 @@ from war_attack_game import WarAttackGame
 from cocbot import war_attack
 from cocbot.control_files import ControlAction
 from cocbot.errors import CommandTimeout, ConfigError, SessionLocked
-from cocbot.items_layout import CONFIRM_POINT
+from cocbot.items_layout import CONFIRM_POINT, USE_POINT
 from cocbot.items_state import PotionLog
 from cocbot.state import Screen
 from cocbot.war_config import WarAttack, WarConfig, parse_war
@@ -91,6 +92,22 @@ def test_a_slow_answer_after_use_is_waited_for():
     assert rig.now < 10_040
 
 
+def test_a_game_that_hangs_gets_no_pile_of_taps():
+    rig = Rig(FakeItemsGame(after_use="same"))
+    tap, late = rig.game.tap, []
+
+    def tapped(point):
+        if rig.game.taps and rig.game.taps[-1] == USE_POINT and rig.now < 10_040:
+            late.append(rig.now)
+        else:
+            tap(point)
+
+    rig.game.tap = tapped
+    assert rig.take() == ["hero_potion"]
+    assert 2 <= len(late) <= 4
+    assert all(b - a >= 10 for a, b in pairwise(late))
+
+
 @pytest.mark.parametrize("shot", [1, 3, 8, 14])
 def test_an_error_of_the_device_leaves_nothing_open(shot):
     rig = Rig(FakeItemsGame())
@@ -162,10 +179,17 @@ def test_only_a_real_attack_with_a_full_army_takes_them(
 
 def test_a_stop_during_the_potions_ends_it_in_the_village(desk, monkeypatch):
     game = WarAttackGame()
-    monkeypatch.setattr(war_attack, "take_potions", lambda *_a, **_k: desk.ask(ControlAction.STOP))
+    before: list[int] = []
+
+    def stop(*_args, **_more):
+        before.append(len(game.taps))
+        desk.ask(ControlAction.STOP)
+
+    monkeypatch.setattr(war_attack, "take_potions", stop)
     desk.potions = True
     assert desk.attack(game) is TargetCode.STOPPED
     assert (game.struck, game.place) == (0, "village")
+    assert before == [len(game.taps)]  # not even the war was opened
 
 
 def test_the_key_is_read():
