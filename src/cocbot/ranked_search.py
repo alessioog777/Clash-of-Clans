@@ -36,7 +36,7 @@ from cocbot.ranked_look import (
     ranked_army,
     ranked_card,
 )
-from cocbot.ranked_tap import CANCEL, CONFIRM, START, RankedTapper, ranked_buttons
+from cocbot.ranked_tap import CANCEL, CONFIRM, START, RankedTapper, TapRecord, ranked_buttons
 from cocbot.scout import Decision, ScoutedEnemy, ScoutResult, ScoutStatus, always_skip
 from cocbot.scout_layout import ScoutLayout
 from cocbot.scout_tap import no_effect
@@ -375,16 +375,18 @@ class RankedSearch:
 
     def _unanswered(self) -> bool:
         """The question stands there and was never answered: no attack is used up."""
-        if any(tap.button == CONFIRM for tap in self._tapper.taps):
-            return False
         try:
-            return self._asked(*self._look())
+            return self._asked(*self._look()) and not self._answers()
         except Exception:
             return False
 
+    def _answers(self) -> list[TapRecord]:
+        """The taps on "Attack!" of the question that stands there."""
+        return [tap for tap in self._tapper.taps if tap.button == CONFIRM]
+
     def _confirm(self) -> bool:
         """Answer the question with "Attack!"; one that stays all the same is closed."""
-        if self._halt() and not any(tap.button == CONFIRM for tap in self._tapper.taps):
+        if self._halt() and not self._answers():
             self.halted = self._ignored = True
             raise _Stop("asked to stop")
         if self._tapper.left(CONFIRM) <= 0:

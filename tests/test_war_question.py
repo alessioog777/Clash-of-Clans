@@ -4,6 +4,8 @@ import pytest
 from test_war_attack import AttackDesk
 from war_attack_game import WarAttackGame
 
+from cocbot.errors import SessionLocked
+from cocbot.war_attack import WarSearch
 from cocbot.war_files import TargetCode
 
 
@@ -31,3 +33,39 @@ def test_a_question_about_the_stars_that_does_nothing_is_cancelled(desk):
     game = WarAttackGame(slow="stars", way=("stars",), lag=9999)
     assert desk.attack(game) is TargetCode.NOT_ATTACKED
     assert (game.pressed, game.place) == (2, "village") and desk.note.begun is False
+
+
+WAYS = [("confirm",), ("stars", "confirm")]
+
+
+@pytest.mark.parametrize("way", WAYS)
+def test_a_stop_at_the_last_question_is_obeyed(desk, monkeypatch, way):
+    game = WarAttackGame(way=way)
+    begin = WarSearch.__init__
+
+    def init(self, *args, halt, **kwargs):
+        begin(self, *args, halt=lambda: halt() or game.place == "confirm", **kwargs)
+
+    monkeypatch.setattr(WarSearch, "__init__", init)
+    assert desk.attack(game) is not TargetCode.ATTACKED
+    assert not game.fought and desk.note.begun is False and game.place == "village"
+
+
+@pytest.mark.parametrize("way", WAYS)
+def test_a_session_locked_at_the_last_question_uses_up_no_attack(desk, way):
+    game = WarAttackGame(way=way)
+    look, locked = game.screenshot, []
+
+    def screenshot():
+        frame = look()
+        if game.place == "confirm" and not locked:
+            locked.append(True)
+            raise SessionLocked("locked")
+        return frame
+
+    game.screenshot = screenshot
+    try:
+        desk.attack(game)
+    except SessionLocked:
+        pass
+    assert locked and not game.fought and desk.note.begun is False

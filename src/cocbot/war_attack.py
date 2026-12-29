@@ -41,7 +41,7 @@ from cocbot.night_hand import Saver, near
 from cocbot.ranked_look import RankedArmy, army_counts, confirm_shown
 from cocbot.ranked_run import make_fight
 from cocbot.ranked_search import RankedSearch, _Stop
-from cocbot.ranked_tap import CONFIRM, START, RankedButton, RankedTapper, ranked_buttons
+from cocbot.ranked_tap import CONFIRM, START, RankedButton, RankedTapper, TapRecord, ranked_buttons
 from cocbot.scout import ScoutedEnemy, ScoutResult, ScoutStatus
 from cocbot.scout_layout import ScoutLayout
 from cocbot.scout_tap import no_effect
@@ -238,11 +238,9 @@ class WarSearch(RankedSearch):
             self._window_done = True
             self._through_window()
             return super()._look_on(frame)
-        if self._asked(frame, seen):
-            self._questions.look(frame)
-            if not self._question_kept:
-                self._question_kept = True
-                self._save(frame, "ranked_question")
+        if self._asked(frame, seen) and not self._question_kept:
+            self._question_kept = True
+            self._save(frame, "ranked_question")
         if seen.screen is not Screen.UNKNOWN or not back_on_war(frame):
             self._map_since = None
         elif self._map_since is None:
@@ -252,13 +250,17 @@ class WarSearch(RankedSearch):
             raise _Stop("the war map stays: no battle was seen")
         return frame, seen
 
+    def _asked(self, frame: Frame | None, seen: Classification) -> bool:
+        return super()._asked(frame, seen) and self._questions.look(frame)
+
+    def _answers(self) -> list[TapRecord]:
+        return self._questions.answers(self._tapper.taps)
+
     def _confirm(self) -> bool:
         """A question gets its time, too, before it is answered again or cancelled."""
-        sent = self._questions.answers(self._tapper.taps)
-        if (sent and self._clock() - sent[-1].at < WAIT_S) or not super()._confirm():
-            return False
-        self._questions.answered()
-        return True
+        sent = self._answers()
+        waits = bool(sent) and self._clock() - sent[-1].at < WAIT_S
+        return not waits and super()._confirm()
 
     def _through_window(self) -> None:
         """The army window stands there, so nothing has begun yet. Only a full army goes on."""

@@ -20,13 +20,17 @@ class WarQuestions:
     def __init__(self, buttons: dict[str, RankedButton]) -> None:
         self._buttons = buttons
         self._stars = False
-        # Whether the first question that was answered is ``stars_question``; False from the
-        # moment the other one stood there. None: nothing was answered yet.
+        # Whether the first question that stood there is ``stars_question``; False from the
+        # moment the other one did. None: there was none yet.
         self._first: bool | None = None
         self._before = 0
 
-    def look(self, frame: Frame) -> None:
-        self._stars = stars_question(frame)
+    def look(self, frame: Frame | None) -> bool:
+        """``frame`` shows one of them. Always True."""
+        self._stars = frame is not None and stars_question(frame)
+        if self._first is None:
+            self._first = self._stars
+        return True
 
     def answers(self, taps: Sequence[TapRecord]) -> list[TapRecord]:
         """The taps on the question that stands there."""
@@ -36,7 +40,3 @@ class WarQuestions:
             known = self._buttons[CONFIRM]
             self._buttons[CONFIRM] = replace(known, most=len(sent) + known.most)
         return sent[self._before :]
-
-    def answered(self) -> None:
-        if self._first is None:
-            self._first = self._stars
