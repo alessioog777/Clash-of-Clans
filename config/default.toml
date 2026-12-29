@@ -545,6 +545,12 @@ troops = []
 troops_every = 1
 # The six troops of the other battles. [] = the cards stay as they are then.
 troops_usual = []
+# So many seconds after the giants and the hero of the first stage the night witches go down:
+# with more of them the fire is on the giants by then. 0 to 15.
+witches_after_s = 1.2
+# To compare two waits: "witches_after_s" counts only in every n-th battle (counted in
+# logs/night.json), in the others it is 1.2. 1 = always. 1 to 20.
+witches_every = 1
 # What the storages there hold: a kind whose storage is full is left. 0 = always collect.
 gold_capacity = 0
 # The same for elixir.

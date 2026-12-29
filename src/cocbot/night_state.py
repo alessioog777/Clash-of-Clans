@@ -37,6 +37,8 @@ class _Data:
     purchases: list[list] = field(default_factory=list)
     # Battles since ``night.troops_every`` is in use.
     troop_battles: int = 0
+    # The same for ``night.witches_every``.
+    witch_battles: int = 0
 
 
 def _day(at: float) -> str:
@@ -66,6 +68,7 @@ class NightLog:
                 battles=int(raw["battles"]),
                 purchases=[[float(at), str(what)] for at, what in raw["purchases"]],
                 troop_battles=int(raw.get("troop_battles", 0)),
+                witch_battles=int(raw.get("witch_battles", 0)),
             )
         except (OSError, ValueError, TypeError, KeyError) as exc:
             log.warning(
@@ -118,6 +121,12 @@ class NightLog:
         """Count one more battle; whether it is an ``every``-th one."""
         count = self._data.troop_battles + 1
         self._changed(troop_battles=count)
+        return count % every == 0
+
+    def witches_turn(self, every: int) -> bool:
+        """The same for the wait before the witches, with a count of its own."""
+        count = self._data.witch_battles + 1
+        self._changed(witch_battles=count)
         return count % every == 0
 
     def bought(self, what: str) -> None:

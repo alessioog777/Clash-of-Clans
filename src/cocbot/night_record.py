@@ -73,6 +73,10 @@ class BattleRecord:
     army: tuple[str | None, ...] = ()
     army_plan: str = ""
     army_failed: dict[int, str] = field(default_factory=dict)
+    # The first stage: the wait wanted before the witches, and the time from the last one of the
+    # front to the first witch as it was.
+    witches_wait_s: float | None = None
+    witches_gap_s: float | None = None
     # The hero: since when he waits, whether the bot tapped since the last look, and that look.
     hero_since: float | None = None
     hero_tapped: bool = False
@@ -199,5 +203,7 @@ class BattleRecord:
             "army": list(self.army),
             "army_plan": self.army_plan,
             "army_failed": {str(slot): why for slot, why in self.army_failed.items()},
+            "witches_wait_s": self.witches_wait_s,
+            "witches_gap_s": _short(self.witches_gap_s),
             "stars": self.stars,
         }

@@ -52,6 +52,8 @@ def test_an_override_is_merged_and_left_alone_by_load_config(tmp_path):
         ("troops", ["archer"] * 6),
         ("troops_usual", ["night_witch"] * 7),
         ("troops_every", 0),
+        ("witches_after_s", 15.5),
+        ("witches_every", 0),
         ("gems", True),
     ],
 )

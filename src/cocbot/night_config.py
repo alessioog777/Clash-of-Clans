@@ -75,6 +75,9 @@ TROOP_NAMES = (
 # The squads of the first stage: ``night.troops`` names all of them or none.
 TROOP_SLOTS = 6
 MAX_TROOPS_EVERY = 20
+# Between the giant with the hero and the witches behind them.
+WITCHES_AFTER_S = 1.2
+MAX_WITCHES_AFTER_S = 15
 
 
 @dataclass(frozen=True)
@@ -103,6 +106,8 @@ class NightConfig:
     troops: tuple[str, ...] = ()
     troops_usual: tuple[str, ...] = ()
     troops_every: int = 1
+    witches_after_s: float = WITCHES_AFTER_S
+    witches_every: int = 1
     gold_capacity: int = 0
     elixir_capacity: int = 0
     full_fraction: float = 0.98
@@ -167,6 +172,8 @@ def parse_night(raw: Mapping[str, object]) -> NightConfig:
         troops=_troops(section, "troops"),
         troops_usual=_troops(section, "troops_usual"),
         troops_every=section.integer("troops_every", 1, MAX_TROOPS_EVERY),
+        witches_after_s=section.number("witches_after_s", 0, MAX_WITCHES_AFTER_S),
+        witches_every=section.integer("witches_every", 1, MAX_TROOPS_EVERY),
         gold_capacity=section.integer("gold_capacity", 0, MAX_AMOUNT),
         elixir_capacity=section.integer("elixir_capacity", 0, MAX_AMOUNT),
         full_fraction=section.number("full_fraction", 0.5, 1),

@@ -49,6 +49,13 @@ def test_the_turn_of_the_other_army_survives_a_restart(tmp_path):
     assert memory.battles_today() == 0 and not memory.troops_turn(2) and memory.troops_turn(2)
 
 
+def test_the_wait_of_the_witches_has_a_count_of_its_own(tmp_path):
+    memory = NightLog(tmp_path / FILE_NAME)
+    assert not memory.witches_turn(2) and not memory.troops_turn(2)
+    memory = NightLog(tmp_path / FILE_NAME)
+    assert memory.witches_turn(2) and memory.troops_turn(2)
+
+
 @pytest.mark.parametrize("text", ["{", "[]", json.dumps({"battles": 1})])
 def test_an_unreadable_file_allows_nothing_today(tmp_path, text):
     (tmp_path / FILE_NAME).write_text(text, encoding="utf-8")
