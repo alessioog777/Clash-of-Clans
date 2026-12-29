@@ -82,6 +82,14 @@ def test_the_live_power_potion_confirm_is_recognised(name):
     assert confirm_titles(speedup()) == ["builder_potion"]
 
 
+def test_the_live_hero_potion_confirm_is_recognised():
+    frame = speedup("confirm_hero_potion")
+    assert confirm_titles(frame) == ["hero_potion"]
+    assert confirm_button(frame, "hero_potion") == CONFIRM_POINT
+    assert gem_on_button(frame) < 0.3
+    assert confirm_button(frame, "power_potion") is None
+
+
 def mixed(title_of: str, button_of: str) -> np.ndarray:
     """One live confirm crop with the title band of one and the button of another."""
     image = crop(f"confirm_{title_of}").copy()
@@ -92,7 +100,12 @@ def mixed(title_of: str, button_of: str) -> np.ndarray:
 
 @pytest.mark.parametrize(
     ("title_of", "button_of"),
-    [("builder_potion", "power_potion"), ("power_potion", "builder_potion")],
+    [
+        ("builder_potion", "power_potion"),
+        ("power_potion", "builder_potion"),
+        ("hero_potion", "power_potion"),
+        ("power_potion", "hero_potion"),
+    ],
 )
 def test_one_items_title_with_another_items_icon_is_refused(title_of, button_of):
     frame = frame_of("speedup", speedup=mixed(title_of, button_of))

@@ -581,6 +581,9 @@ lab_order = [
 # "off" = the bot only finds the base, "dry" = it also looks at the army and at everything
 # else up to "Attack!", which it logs and does not tap, "on" = one real attack per pick.
 attack = "off"
+# With attack = "on": take a Hero Potion and a Power Potion right before the attack when the bag
+# has them (heroes, troops and spells at their highest level for an hour), never for gems.
+potions = true
 
 [logging]
 # Log level for the log file and the console: DEBUG, INFO, WARNING or ERROR.

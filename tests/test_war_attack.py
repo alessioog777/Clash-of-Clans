@@ -52,7 +52,8 @@ class AttackDesk(Desk):
         monkeypatch.setattr(war_attack, "WAIT_S", WAIT_S)
         # What the configuration says, and what the user has confirmed.
         self.mode, self.flag = ON, "on"
-        monkeypatch.setattr(war_cli, "war_config", lambda _path: WarConfig(self.mode))
+        self.potions = False
+        monkeypatch.setattr(war_cli, "war_config", lambda _path: WarConfig(self.mode, self.potions))
         monkeypatch.setattr("test_war_jobs.shipped_classifier", quick_classifier)
         self.id = ""
 

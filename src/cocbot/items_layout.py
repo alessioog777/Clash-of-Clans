@@ -132,12 +132,14 @@ TREATS = ("cake", "cupcake", "lollipop")
 # Measured on the live capture of 21.12. 13:13 (Builder Potion): "Speed Up Builders?" over
 # the dimmed backpack, a red X, and one blue button with the item count ("1") and the
 # item's own icon. Its title is centred: "Speed Up" starts further right for a longer one.
-# The Power Potion's (21.12. 16:12) is the same dialog titled "Boost Troops and Spells?".
+# The Power Potion's (21.12. 16:12) is the same dialog titled "Boost Troops and Spells?", the
+# Hero Potion's (29.12. 20:58) "Boost Heroes?".
 CONFIRM_TITLE_SEARCH = Region(340, 222, 456, 54)
 # The title template each item's confirm must show: another item's title is refused.
 CONFIRM_TITLES = {
     "builder_potion": "confirm_speed_up",
     "power_potion": "confirm_boost_troops",
+    "hero_potion": "confirm_boost_heroes",
 }
 CONFIRM_X = Region(796, 222, 64, 60)
 CONFIRM_X_POINT = Point(826, 252)
