@@ -75,7 +75,7 @@ def light(frame: Frame, color: tuple[float, float, float]) -> None:
 @dataclass
 class WarAttackGame(TeamGame):
     header: str = BATTLE
-    # What comes between "Attack!" and the battle: "window", "confirm" or both.
+    # What comes between "Attack!" and the battle: "stars", "window", "confirm" or some of them.
     way: tuple[str, ...] = ()
     # Of the button: "lit", "grey" or "none".
     button_look: str = "lit"
@@ -98,6 +98,8 @@ class WarAttackGame(TeamGame):
     # Whether the battle shows the own resource counters: the scout view of a war does not.
     counters: bool = True
     pressed: int = 0
+    # When a question was answered.
+    answered: list[float] = field(default_factory=list)
     due: float | None = None
     battle: WarBattle = field(init=False)
 
@@ -131,6 +133,7 @@ class WarAttackGame(TeamGame):
             "editor": lambda: army_counters(editor_frame("my_army"), self.army_full),
             "window": lambda: army_counters(frames.army_window_frame(1), self.window_full, True),
             "confirm": self._question,
+            "stars": self._stars_question,
             "nowhere": lambda: ground((60, 60, 60)),
         }.get(self.place)
         if shown is not None:
@@ -146,6 +149,11 @@ class WarAttackGame(TeamGame):
     def _question(self) -> Frame:
         frame = (army_counters(frames.army_window_frame(1), True, True) * 0.4).astype(np.uint8)
         frames.put(frame, frames.data("ranked/confirm.png"), Point(330, 196))
+        return frame
+
+    def _stars_question(self) -> Frame:
+        frame = ground((40, 50, 60)).copy()
+        frames.put(frame, frames.data("ranked/stars_question.png"), Point(331, 206))
         return frame
 
     def _day_panel(self) -> Frame:
@@ -208,10 +216,11 @@ class WarAttackGame(TeamGame):
                 return "enemy"
             assert contains(START, point) and self.window_full, f"window: tapped {point}"
             return self._next()
-        if self.place == "confirm":
+        if self.place in ("confirm", "stars"):
             if contains(CANCEL, point):
                 return "enemy"
             assert contains(CONFIRM, point), f"question: tapped {point}"
+            self.answered.append(self.clock.now)
             return self._next()
         assert self.place != "nowhere", "a screen nobody knows was tapped"
         return None
@@ -219,7 +228,7 @@ class WarAttackGame(TeamGame):
     def _starts(self, point: Point) -> bool:
         if self.place == "enemy":
             return bool(self.panel) and inside(point, ATTACK)
-        return contains({"window": START, "confirm": CONFIRM}[self.place], point)
+        return contains(START if self.place == "window" else CONFIRM, point)
 
     def _next(self) -> str:
         if self.ahead:

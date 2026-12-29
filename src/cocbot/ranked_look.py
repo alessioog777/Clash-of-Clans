@@ -33,6 +33,9 @@ ARMY_TITLE = Region(74, 168, 184, 30)
 # "Confirm Attack" and the green "Attack!" of the question behind the army window (live 26.12.).
 CONFIRM_TITLE = Region(456, 199, 290, 50)
 CONFIRM_ATTACK = Region(642, 452, 128, 48)
+# "Confirm Attack" and the green "Okay" of the question a war asks first (live 29.12.).
+STARS_TITLE = Region(456, 225, 290, 48)
+STARS_OKAY = Region(666, 436, 108, 56)
 # "0/12" in pale yellow, right of a little sword; both move to the left as the number grows,
 # so the region holds the sword, too: its blade has more blue than any digit.
 # "4/4", "340/340" and "11/11" in white.
@@ -144,12 +147,23 @@ def ranked_window(frame: Frame) -> bool:
 
 
 def confirm_shown(frame: Frame) -> bool:
-    """The question "Confirm Attack": "Proceeding will use one of your remaining attacks."
-    While it stands there nothing has begun."""
+    """The question "Confirm Attack": "Proceeding will use one of your remaining attacks.", or
+    the one of ``stars_question``. While one of them stands there nothing has begun."""
     return (
         _fits(frame)
         and _shows(frame, "confirm_title", CONFIRM_TITLE)
         and _shows(frame, "confirm_attack", CONFIRM_ATTACK)
+    ) or stars_question(frame)
+
+
+def stars_question(frame: Frame) -> bool:
+    """ "Your Clan has already won 1 star from this Village. Do you want to try for a better
+    score?": a war asks it right behind "Attack!" of the base. Its buttons stand where those of
+    the other question do."""
+    return (
+        _fits(frame)
+        and _shows(frame, "stars_title", STARS_TITLE)
+        and _shows(frame, "stars_okay", STARS_OKAY)
     )
 
 

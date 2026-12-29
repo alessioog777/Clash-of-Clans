@@ -22,7 +22,7 @@ The note on the disk (``war_attack_file``) is made right before the first tap on
 """
 
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 
 from cocbot.attack import AttackResult, AttackStatus
@@ -41,7 +41,7 @@ from cocbot.night_hand import Saver, near
 from cocbot.ranked_look import RankedArmy, army_counts, confirm_shown
 from cocbot.ranked_run import make_fight
 from cocbot.ranked_search import RankedSearch, _Stop
-from cocbot.ranked_tap import CONFIRM, START, RankedButton, RankedTapper, ranked_buttons
+from cocbot.ranked_tap import CONFIRM, START, RankedButton, RankedTapper, TapRecord, ranked_buttons
 from cocbot.scout import ScoutedEnemy, ScoutResult, ScoutStatus
 from cocbot.scout_layout import ScoutLayout
 from cocbot.scout_tap import no_effect
@@ -53,6 +53,7 @@ from cocbot.war_files import TargetCode, WarPick
 from cocbot.war_hand import HOME_S, OPEN_S, SAME_PX, WarEnd, WarStatus
 from cocbot.war_look import WarPhase, war_look
 from cocbot.war_names import same_title, same_war
+from cocbot.war_question import WarQuestions
 from cocbot.war_target import TargetHand
 from cocbot.war_team import WarPanel, clan_names, war_panel
 
@@ -122,7 +123,7 @@ class ArmyLook(CastleRequest):
             self._sleep(0.3)
 
 
-def war_buttons(scout: ScoutLayout, at: Point, ready: Proof) -> Mapping[str, RankedButton]:
+def war_buttons(scout: ScoutLayout, at: Point, ready: Proof) -> dict[str, RankedButton]:
     """``START`` is "Attack!" of the panel at ``at``. No screen of the classifier is a panel, so
     ``ready`` alone proves it. The others are those of the ranked battles."""
     known = ranked_buttons(scout)
@@ -165,6 +166,7 @@ class WarSearch(RankedSearch):
             device, classifier, self._buttons, clock, cfg.tap_min_interval_s
         )
         self._late = self.begun = late
+        self._questions = WarQuestions(self._buttons)
         self._window_done = self._question_kept = False
         self._map_since: float | None = None
 
@@ -237,7 +239,7 @@ class WarSearch(RankedSearch):
             self._through_window()
             return super()._look_on(frame)
         if self._asked(frame, seen) and not self._question_kept:
-            self._question_kept = True  # what it says in a war was never seen
+            self._question_kept = True
             self._save(frame, "ranked_question")
         if seen.screen is not Screen.UNKNOWN or not back_on_war(frame):
             self._map_since = None
@@ -248,12 +250,17 @@ class WarSearch(RankedSearch):
             raise _Stop("the war map stays: no battle was seen")
         return frame, seen
 
+    def _asked(self, frame: Frame | None, seen: Classification) -> bool:
+        return super()._asked(frame, seen) and self._questions.look(frame)
+
+    def _answers(self) -> list[TapRecord]:
+        return self._questions.answers(self._tapper.taps)
+
     def _confirm(self) -> bool:
-        """The question gets its time, too, before it is answered again or cancelled."""
-        sent = [tap.at for tap in self._tapper.taps if tap.button == CONFIRM]
-        if sent and self._clock() - sent[-1] < WAIT_S:
-            return False
-        return super()._confirm()
+        """A question gets its time, too, before it is answered again or cancelled."""
+        sent = self._answers()
+        waits = bool(sent) and self._clock() - sent[-1].at < WAIT_S
+        return not waits and super()._confirm()
 
     def _through_window(self) -> None:
         """The army window stands there, so nothing has begun yet. Only a full army goes on."""
