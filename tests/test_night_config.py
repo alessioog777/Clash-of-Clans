@@ -41,6 +41,8 @@ def test_an_override_is_merged_and_left_alone_by_load_config(tmp_path):
         ("hero_hold_s", -1),
         ("hero_hold_s", 46),
         ("hero_hold_s", True),
+        ("hero_hold_every", 0),
+        ("hero_hold_usual_s", 46),
         ("full_fraction", 1.1),
         ("gold_reserve", -1),
         ("elixir_capacity", "much"),

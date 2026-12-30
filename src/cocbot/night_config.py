@@ -100,6 +100,8 @@ class NightConfig:
     speed_up: bool = True
     ability_spread_s: float = 0.0
     hero_hold_s: float = 0.0
+    hero_hold_every: int = 1
+    hero_hold_usual_s: float = 0.0
     swap_hero: bool = False
     swap_below: float = 0.5
     ability_by_life: bool = False
@@ -166,6 +168,8 @@ def parse_night(raw: Mapping[str, object]) -> NightConfig:
         speed_up=section.boolean("speed_up"),
         ability_spread_s=section.number("ability_spread_s", 0, 60),
         hero_hold_s=section.number("hero_hold_s", 0, MAX_HERO_HOLD_S),
+        hero_hold_every=section.integer("hero_hold_every", 1, MAX_TROOPS_EVERY),
+        hero_hold_usual_s=section.number("hero_hold_usual_s", 0, MAX_HERO_HOLD_S),
         swap_hero=section.boolean("swap_hero"),
         swap_below=section.number("swap_below", 0, 1),
         ability_by_life=section.boolean("ability_by_life"),
