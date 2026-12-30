@@ -75,6 +75,15 @@ def test_the_reward_popup_wins_over_the_battle_behind_it(classifier):
     assert classifier.classify(frame).screen is Screen.REWARD_POPUP
 
 
+def test_the_notice_of_an_empty_siege_machine_does_not_hide_the_battle(classifier):
+    # Live 30.12.: 17 Dragons, the siege card is the second; its notice covers "Surrender".
+    frame = frames.texture(3)
+    frames.put(frame, frames.data(battle_frames.SIEGE_NOTICE), battle_frames.SIEGE_NOTICE_AT)
+    assert classifier.classify(frame).screen is Screen.BATTLE_ACTIVE
+    # Under a window the same picture is darker: no battle.
+    assert classifier.classify(battle_frames.dimmed(frame)).screen is Screen.UNKNOWN
+
+
 def test_with_the_first_star_the_battle_is_the_screen_known_before(classifier):
     # The red button says "end battle" again: the same template as before any deployment.
     frame = frames.enemy_frame(battle=True)
