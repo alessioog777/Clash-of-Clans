@@ -10,8 +10,8 @@ with a stricter limit. One in the upper corner has the clock of the battle in fr
 roof: when nothing else is found, the lower part of every picture is looked for below the clock.
 
 On 185 pictures of battles (25.12.) an uncovered hall scored 0.53 or more and everything else
-0.49 or less; the tops 0.71 or more against 0.53. Below the clock (30.12.) five halls scored
-0.54 to 0.69, and the best place in 860 pictures with the hall elsewhere 0.52.
+0.49 or less; the tops 0.71 or more against 0.53. Below the clock (30.12.) the halls found
+scored 0.54 to 0.69, and the best place in 860 pictures with the hall elsewhere 0.52.
 
 The side at the upper right is taken only when it is clearly nearer than the one at the upper
 left (``NE_OVER_NW``): in 35 battles from there without that lead there were no three stars and
@@ -49,6 +49,8 @@ CLOCK_LEFT, CLOCK_RIGHT, CLOCK_TOP, CLOCK_BOTTOM = 515, 690, 52, 150
 CLOCK_ROWS = 30
 MIN_CLOCK_SCORE = 0.53
 MIN_REST_ROWS = 24
+# The rest of number 11 looks like many things: the five best wrong places were all its.
+NOT_BELOW_CLOCK = ("th11",)
 # From the upper edge of a picture to the middle of the town hall.
 MIDDLE_ROWS = 33
 # The same for a picture that starts further down.
@@ -159,7 +161,7 @@ def _lower_parts() -> tuple[tuple[str, tuple[Frame, ...]], ...]:
     return tuple(
         (name, tuple(_scaled(picture[CLOCK_ROWS:], scale) for scale in SCALES))
         for name, picture in whole.items()
-        if picture is not None and picture.shape[0] - CLOCK_ROWS >= MIN_REST_ROWS
+        if name not in NOT_BELOW_CLOCK and picture.shape[0] - CLOCK_ROWS >= MIN_REST_ROWS
     )
 
 

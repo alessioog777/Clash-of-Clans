@@ -29,7 +29,7 @@ EdgeFinder = Callable[[Frame], Moves]
 # one point can go all the way out (``MAX_STEPS``) before that.
 MAX_LOST = 4
 # A hero who walks by covers the town hall for a moment: so many looks for it, this far apart,
-# and no further one after so long (a slow PC; the battle starts by itself after 30 s).
+# and none is begun after so long (a slow PC; the battle starts by itself after 30 s).
 HALL_LOOKS = 3
 HALL_AGAIN_S = 0.6
 HALL_TIME_S = 3.0

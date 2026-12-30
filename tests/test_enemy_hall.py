@@ -159,6 +159,21 @@ def test_a_hall_covered_for_a_moment_is_looked_for_again(
     assert ("ne" if point.x > middle.x and point.y < middle.y else "sw") == first
 
 
+def test_a_slow_pc_does_not_look_for_the_hall_again_and_again(config, clock, monkeypatch):
+    looks = []
+
+    def find(_frame):
+        looks.append(clock())
+        clock.sleep(3.0)
+
+    monkeypatch.setattr("cocbot.enemy_hall.find_hall", find)
+    layout = shipped_attack_layout()
+    dragons = replace(layout.plan.others[0], aim_spells=True, edge_chosen=False)
+    layout = replace(layout, plan=replace(layout.plan, others=(dragons,)))
+    attack(config, SiegeSim(clock), clock, layout)
+    assert len(looks) == 1
+
+
 @pytest.mark.parametrize(
     ("aim", "chosen", "first"), [(True, False, "ne"), (True, True, "sw"), (False, False, "sw")]
 )
