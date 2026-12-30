@@ -11,17 +11,19 @@ import cv2
 import frames
 import pytest
 from attack_rig import put_counters
-from attack_tap_rig import Recorder, enemy, tapper_for
+from attack_tap_rig import SIZE, Recorder, enemy, tapper_for
 from siege_rig import FIVE, OTHER, window_of
 from test_attack_siege import live_bar as banner_bar
 
-from cocbot import scaled
-from cocbot.geometry import Point, Region
+from cocbot import scaled, wide_layouts
+from cocbot.attack_layout import SIEGE_OUTSIDE
+from cocbot.geometry import Point, Region, Size
 from cocbot.siege_look import (
     BANNER,
     BLIMP,
     CHOICE_MAX_DIFF,
     CHOICES,
+    OUTSIDE,
     SLAMMER,
     find_arrows,
     find_choices,
@@ -30,6 +32,7 @@ from cocbot.siege_look import (
 )
 from cocbot.troop_bar import CardState, SlotKind, read_troop_bar
 from cocbot.vision import TEMPLATES_DIR, difference, match_in_region
+from cocbot.wide_view import View
 
 READY, SELECTED = CardState.READY, CardState.SELECTED
 SIEGE_X = 223
@@ -151,7 +154,7 @@ def test_of_twins_the_first_is_taken(layout, looks, unit):
     assert set(choices) == {unit} and choices[unit].x in (354, 353)
 
 
-@pytest.mark.parametrize("unit", [BLIMP, SLAMMER])
+@pytest.mark.parametrize("unit", [BLIMP, SLAMMER, OUTSIDE])
 def test_a_machine_of_the_window_is_tapped_only_while_the_window_is_open(unit):
     window, closed = open_window(), live_bar("blimp_selected")
     device = Recorder(window)
@@ -159,6 +162,22 @@ def test_a_machine_of_the_window_is_tapped_only_while_the_window_is_open(unit):
     for shots in ([closed], [window, closed], [battle_frames.dimmed(closed)]):
         device = Recorder(*shots)
         assert not tapper_for(device, None).siege_pick(unit).sent and device.sent == []
+
+
+def test_a_window_without_a_known_machine_can_still_be_closed():
+    device = Recorder(open_window((OTHER, OTHER)))
+    tapper = tapper_for(device, None)
+    assert not tapper.siege_pick(SLAMMER).sent
+    assert tapper.siege_pick(OUTSIDE).sent and tapper.taps[-1].point == SIEGE_OUTSIDE[SIZE]
+
+
+@pytest.mark.parametrize("surface", [Size(1280, 720), Size(1613, 907), Size(1920, 1080)])
+def test_at_16_9_the_tap_beside_the_window_is_on_the_counters_too(surface):
+    """The window is drawn as the middle of the picture, the counters lie at its right edge."""
+    battle = View(wide_layouts.BATTLE, surface)
+    first, last = battle.target(Point(955, 18)), battle.target(Point(1155, 50))
+    point = View(wide_layouts.WINDOW, surface).target(SIEGE_OUTSIDE[SIZE])
+    assert first.x < point.x < last.x and first.y < point.y < last.y
 
 
 # --- scaled pictures ----------------------------------------------------------------------

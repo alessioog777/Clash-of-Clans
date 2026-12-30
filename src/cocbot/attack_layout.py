@@ -58,10 +58,14 @@ CARD_WIDTH = 77
 # and where the cards of the window it opens are tapped (``siege_look``).
 SIEGE_SWAP_ZONES: Mapping[Size, CardZone] = {Size(1200, 750): CardZone(36, 74, 712, 736)}
 SIEGE_PICK_AREAS: Mapping[Size, Region] = {Size(1200, 750): Region(100, 495, 1000, 110)}
+# Where the open window is closed without a change: on the own gold counter, far from the
+# window. If the window closed just before the tap, nothing is there that takes one: no button,
+# no map (also at 16:9, where the middle of the picture is shown and this is the counter too).
+SIEGE_OUTSIDE: Mapping[Size, Point] = {Size(1200, 750): Point(1080, 35)}
 # How often the change is tried in one battle, at most.
 SIEGE_TRIES = 2
-# How often a card is tapped to close the window, at most: a tap can get lost.
-SIEGE_CLOSES = 3
+# How many taps may close the window, at most: a tap can get lost or do nothing.
+SIEGE_CLOSES = 4
 # The wheel is turned over the middle of the map. One notch towards the map first: the
 # view has to move, which shows that the game takes the wheel at all (a village can
 # arrive zoomed out already, and then nothing else would move). Six notches zoom an
@@ -117,7 +121,7 @@ BUDGETS: Mapping[str, int] = {
     "speed": MAX_SPEED_TAPS,
     # A card of the reward popup: the one during a battle and the one after it.
     "reward": 2,
-    # Per try the green button and the machine once; the first card closes the window at the end.
+    # Per try the green button and the machine once, then the taps that close the window.
     "siege_swap": SIEGE_TRIES,
     "siege_pick": SIEGE_TRIES + SIEGE_CLOSES,
 }
@@ -206,6 +210,8 @@ def check_siege_swap(point: Point, card: Region, size: Size) -> None:
 
 
 def check_siege_pick(point: Point, size: Size) -> None:
+    if point == SIEGE_OUTSIDE.get(size):
+        return
     area = SIEGE_PICK_AREAS.get(size)
     if area is None or not contains(area, point):
         raise AttackError(f"siege tap ({point.x}, {point.y}) is not on a card of its window")

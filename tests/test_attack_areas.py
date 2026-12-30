@@ -84,7 +84,10 @@ def allowed(kind: str, target: str, point: Point, bar: TroopBar) -> bool:
             for slot in bar.slots
         )
     if kind == "siege_pick":
-        # The two cards of the window "Change Troops", over the siege card.
+        if target == "outside":
+            # On the own counters, where no map and no button is.
+            return point == Point(1080, 35) and contains(RULE.hud[1], point)
+        # The cards of the window "Change Troops", over the siege card.
         return contains(Region(100, 500, 1000, 100), point)
     return contains(RULE.buttons[kind], point)
 

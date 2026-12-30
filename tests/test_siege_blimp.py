@@ -13,7 +13,6 @@ from test_attack_siege import ARMY, attack, kinds_of, logs, messages, slow_chang
 from cocbot import attack_siege
 from cocbot.attack import AttackStatus
 from cocbot.attack_battle import Battle
-from cocbot.attack_layout import SIEGE_CLOSES
 from cocbot.geometry import Point
 from cocbot.siege_look import BANNER, BLIMP, SLAMMER
 from cocbot.siege_trial import LINES_NAME, TURNS_NAME, SiegeTrial
@@ -204,8 +203,81 @@ def test_a_window_that_does_not_close_deploys_nothing_and_uses_no_turn(
     result = attack(config, sim, clock, siege_trial=trial)
     assert sim.bad == [] and sim.map_taps == [] and sim.deployed == []
     assert not result.committed and "no lit enemy village" in result.reason
-    assert kinds_of(sim) == ["swap", "blimp", "blimp", *["slammer"] * SIEGE_CLOSES]
+    assert kinds_of(sim) == ["swap", "blimp", "blimp", "slammer", "outside", "outside", "blimp"]
     assert lines(tmp_path) == [] and turns(tmp_path) == {"dragons": [BLIMP, SLAMMER]}
+
+
+@pytest.mark.parametrize("look_s", [0.0, 0.15, 0.3])
+@pytest.mark.parametrize(
+    ("start", "offer"),
+    [(SLAMMER, BOTH), (BLIMP, BOTH), (SLAMMER, (OTHER, SLAMMER)), (BLIMP, (BLIMP, OTHER))],
+)
+def test_a_machine_that_is_chosen_already_need_not_close_the_window(
+    config, clock, tmp_path, trial, monkeypatch, logs, start, offer, look_s  # noqa: F811
+):  # fmt: skip
+    """Nobody saw yet what a tap on it does: a tap beside the window closes it as well."""
+    turn(tmp_path, start)
+    sim = SiegeSim(clock, {"same_dead"}, siege=start, offer=offer)
+    slow_change(monkeypatch, sim, look_s)
+    assert_whole(sim, attack(config, sim, clock, siege_trial=trial), start)
+    assert kinds_of(sim) == ["swap", NAMES[start], "outside"]
+    (event,) = messages(logs, "attack_siege")
+    assert "changed=True" in event and float(event.rsplit("=", 1)[1]) <= 6.0
+    assert lines(tmp_path)[0]["card"] == start
+
+
+@pytest.mark.parametrize("card_s", [0.0, 0.3, 1.0])
+@pytest.mark.parametrize("start", [SLAMMER, BLIMP])
+def test_the_last_way_to_close_the_window_is_another_machine(
+    config, clock, tmp_path, trial, logs, start, card_s  # noqa: F811
+):  # fmt: skip
+    """Better than no battle. The card shows the old machine a little longer: that is no
+    proof, and the new one goes out under its own name."""
+    other = BLIMP if start == SLAMMER else SLAMMER
+    turn(tmp_path, start)
+    sim = SiegeSim(clock, {"same_dead", "outside_dead"}, siege=start, offer=BOTH)
+    sim.card_s = card_s
+    assert_whole(sim, attack(config, sim, clock, siege_trial=trial), other)
+    assert kinds_of(sim) == ["swap", NAMES[start], "outside", "outside", NAMES[other]]
+    assert "changed=False" in messages(logs, "attack_siege")[0]
+    (line,) = lines(tmp_path)
+    assert (line["assigned"], line["card"], line["deployed"]) == (start, other, other)
+
+
+@pytest.mark.parametrize("card_s", [0.0, 0.3, 1.0])
+def test_a_start_card_that_the_window_does_not_show_is_no_proof_either(
+    config, clock, tmp_path, trial, card_s
+):
+    sim = SiegeSim(clock, {"outside_dead"}, siege=SLAMMER, offer=(BLIMP, OTHER))
+    sim.card_s = card_s
+    assert_whole(sim, attack(config, sim, clock, siege_trial=trial), BLIMP)
+    assert kinds_of(sim) == ["swap", "outside", "outside", "blimp"]
+    (line,) = lines(tmp_path)
+    assert (line["why"], line["card"], line["deployed"]) == ("not_offered", BLIMP, BLIMP)
+
+
+def test_a_start_card_that_the_window_does_not_show_stays(config, clock, tmp_path, trial):
+    sim = SiegeSim(clock, siege=SLAMMER, offer=(BLIMP, OTHER))
+    assert_whole(sim, attack(config, sim, clock, siege_trial=trial), SLAMMER)
+    assert kinds_of(sim) == ["swap", "outside"]
+
+
+@pytest.mark.parametrize(
+    ("faults", "taps", "siege"),
+    [
+        ({"same_dead"}, ["blimp", "outside"], BLIMP),
+        ({"same_dead", "outside_dead"}, ["blimp", "outside", "outside", "slammer"], SLAMMER),
+    ],
+)
+def test_a_window_that_opens_late_is_closed_in_every_way_with_time_between(
+    config, clock, tmp_path, trial, faults, taps, siege
+):
+    sim = SiegeSim(clock, faults, siege=BLIMP, offer=BOTH)
+    sim.open_s, sim.card_s = 6.0, 0.3
+    assert_whole(sim, attack(config, sim, clock, siege_trial=trial), siege)
+    assert kinds_of(sim) == ["swap", *taps]
+    times = [at for _, at in sim.siege_taps[1:]]
+    assert all(b - a >= attack_siege.TAP_S for a, b in zip(times, times[1:], strict=False))
 
 
 def test_a_battle_that_is_ended_for_free_uses_no_turn(config, clock, tmp_path, trial):
@@ -275,6 +347,15 @@ def test_a_blimp_without_a_slammer_on_offer_goes_out_itself(config, clock):
     sim = SiegeSim(clock, siege=BLIMP, offer=(BLIMP, OTHER))
     assert_whole(sim, attack(config, sim, clock), BLIMP)
     assert kinds_of(sim) == ["swap", "blimp"]
+
+
+@pytest.mark.parametrize("counted", [False, True])
+def test_a_blimp_without_a_slammer_on_offer_goes_out_when_its_tap_does_nothing(
+    config, clock, counted
+):
+    sim = SiegeSim(clock, {"same_dead"}, siege=BLIMP, offer=(BLIMP, OTHER))
+    assert_whole(sim, attack(config, sim, clock, counted=counted), BLIMP)
+    assert kinds_of(sim) == ["swap", "blimp", "outside"]
 
 
 def test_a_blimp_goes_out_itself_when_it_is_too_late_for_a_change(config, clock, monkeypatch):

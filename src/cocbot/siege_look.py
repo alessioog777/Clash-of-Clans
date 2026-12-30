@@ -25,8 +25,10 @@ from cocbot.vision import MatchResult, Template, difference, load_template, matc
 BANNER = "clan_banner"
 SLAMMER = "stone_slammer"
 BLIMP = "battle_blimp"
-# What the bot finds in the window; the first of them there also closes it.
+# What the bot finds in the window.
 CHOICES = (SLAMMER, BLIMP, BANNER)
+# No choice, but a place beside the window: a tap there closes it and changes nothing.
+OUTSIDE = "outside"
 
 # The left part of the green button (the key hint may cover its lower right corner), where
 # it is searched, relative to the place of the card (the button is the same distance from

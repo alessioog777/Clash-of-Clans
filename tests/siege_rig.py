@@ -13,7 +13,7 @@ from scout_rig import shown
 
 from cocbot.battle_layout import contains
 from cocbot.geometry import Frame, Point, Region
-from cocbot.siege_look import BANNER, BLIMP, SLAMMER
+from cocbot.siege_look import BANNER, BLIMP, OUTSIDE, SLAMMER
 from cocbot.troop_bar import CardState, SlotKind, TroopBar
 
 RAGE = "rage_spell"
@@ -38,6 +38,8 @@ FIVE_AT = Point(SIEGE_X - 8, 455)
 FIVE_CARDS = [Region(17 + 84 * number, 45, 77, 99) for number in range(5)]
 OTHER = "siege_barracks"
 NOTES = {BANNER: "banner", SLAMMER: "slammer", BLIMP: "blimp", OTHER: "other"}
+# The own gold counter, far beside the window.
+OUTSIDE_AT = Point(1080, 35)
 ARROWS_AT = Point(SIEGE_X + 33, 712)
 BUTTON = Region(SIEGE_X + 32, 710, 43, 27)
 
@@ -68,6 +70,8 @@ def clan_army(siege: str = BANNER) -> list[Card]:
 class SiegeSim(AttackSim):
     """``faults``: "no_open" (the green button does nothing), "no_slammer" (the window has
     none), "slammer_dead" (a tap on it does nothing), "stuck" (no tap closes the window),
+    "same_dead" (a tap on the machine that is chosen already does nothing), "outside_dead" (nor
+    does one beside the window),
     "popup" (a reward popup opens instead of the window). ``swallow``: so many taps on the
     green button are lost, ``swallow_banner``: so many on the banner in the window.
     ``slammer_s``: how long the tap on the slammer takes to show, ``card_s``: how long the card
@@ -176,12 +180,21 @@ class SiegeSim(AttackSim):
         self._note(NOTES[unit])
         if self.faults & {"stuck", f"{NOTES[unit]}_dead"}:
             return
+        if unit == self.siege.unit and "same_dead" in self.faults:
+            return
         if self.slammer_s and unit != self.siege.unit:
             self._later.append((self._clock.now + self.slammer_s, lambda: self._choose(unit)))
         else:
             self._choose(unit)
 
     def _window_tap(self, point: Point) -> None:
+        if point == OUTSIDE_AT:
+            # As in the game: the window closes, and nothing is changed.
+            self._note(OUTSIDE)
+            if not self.faults & {"stuck", "outside_dead"}:
+                self.window = False
+                self._changed()
+            return
         if self.offer:
             self._five_tap(point)
             return
@@ -193,7 +206,7 @@ class SiegeSim(AttackSim):
             if self.swallow_banner:
                 self.swallow_banner -= 1
                 return
-            unit = None if "stuck" in self.faults else BANNER
+            unit = None if self.faults & {"stuck", "same_dead"} else BANNER
         else:
             self.bad.append(("beside_the_window", self.state, point))
             return

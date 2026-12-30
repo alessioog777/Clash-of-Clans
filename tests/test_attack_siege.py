@@ -17,12 +17,11 @@ from siege_rig import SiegeSim
 
 from cocbot.attack import Attack, AttackStatus
 from cocbot.attack_battle import Battle
-from cocbot.attack_layout import SIEGE_CLOSES
 from cocbot.attack_siege import with_siege
 from cocbot.attack_tap import untouched
 from cocbot.dimming import COUNTER_AREA
 from cocbot.geometry import Point, Region
-from cocbot.siege_look import BANNER, SLAMMER, find_arrows, find_choices, load_siege_looks
+from cocbot.siege_look import BANNER, OUTSIDE, SLAMMER, find_arrows, find_choices, load_siege_looks
 from cocbot.troop_bar import CardState, SlotKind, name_doubles, read_troop_bar, with_known_units
 from cocbot.vision import TEMPLATES_DIR
 
@@ -174,7 +173,7 @@ def test_the_green_button_is_not_tapped_once_a_troop_may_be_out():
     assert not tapper.siege_swap().sent and device.sent == []
 
 
-@pytest.mark.parametrize("unit", [BANNER, SLAMMER])
+@pytest.mark.parametrize("unit", [BANNER, SLAMMER, OUTSIDE])
 def test_a_card_of_the_window_is_tapped_only_when_two_frames_show_it(unit):
     tapper, device = swap_tapper(siege_frame(True))
     assert tapper.siege_pick(unit).sent and len(device.sent) == 1
@@ -299,13 +298,15 @@ def test_a_swallowed_tap_is_made_up_for_by_the_second_try(config, clock):
 
 @pytest.mark.parametrize("look_s", [0.0, 0.1, 0.15])
 @pytest.mark.parametrize("fault", ["no_slammer", "slammer_dead"])
-def test_a_lost_tap_on_the_banner_is_repeated(config, clock, logs, monkeypatch, fault, look_s):
+def test_after_a_lost_tap_on_the_banner_the_window_is_closed_beside_it(
+    config, clock, logs, monkeypatch, fault, look_s
+):
     sim = SiegeSim(clock, {fault})
     sim.swallow_banner = 1
     slow_change(monkeypatch, sim, look_s)
     result = attack(config, sim, clock)
     assert_whole(sim, result, BANNER)
-    assert not sim.window and kinds_of(sim)[-2:] == ["banner", "banner"]
+    assert not sim.window and kinds_of(sim)[-2:] == ["banner", "outside"]
     (line,) = messages(logs, "attack_siege")
     assert float(line.rsplit("=", 1)[1]) <= 6.0
 
@@ -335,7 +336,7 @@ def test_a_window_that_does_not_close_deploys_nothing_and_taps_nothing_else(conf
     result = attack(config, sim, clock)
     assert sim.bad == [] and sim.map_taps == [] and sim.deployed == []
     assert not result.committed and "no lit enemy village" in result.reason
-    assert kinds_of(sim) == ["swap", "slammer", "slammer", *["banner"] * SIEGE_CLOSES]
+    assert kinds_of(sim) == ["swap", *["slammer"] * 2, "banner", *["outside"] * 2, "slammer"]
     (line,) = messages(logs, "attack_siege")
     assert float(line.rsplit("=", 1)[1]) <= 6.0
 

@@ -34,6 +34,7 @@ from cocbot.attack_drag import Drags
 from cocbot.attack_event import without_locked_event
 from cocbot.attack_layout import (
     BUDGETS,
+    SIEGE_OUTSIDE,
     ZOOM_NOTCHES,
     AttackLayout,
     card_point,
@@ -61,7 +62,7 @@ from cocbot.geometry import Frame, MapPoint, Point, Region, Size
 from cocbot.handlers import TapLimiter
 from cocbot.reward_cards import Card, check_reward_point
 from cocbot.scout_layout import check_button as check_scout_button
-from cocbot.siege_look import BANNER, find_arrows, find_choices
+from cocbot.siege_look import BANNER, OUTSIDE, find_arrows, find_choices
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
 from cocbot.troop_bar import (
@@ -440,17 +441,22 @@ class AttackTapper(Drags):
             return self._withheld("siege_swap", unit, sight)
         return self._send("siege_swap", unit, point, sight, self._limiter)
 
+    def _siege_point(self, frame: Frame, unit: str) -> Point | None:
+        choices = self.siege_choices(frame)
+        if choices is not None and unit == OUTSIDE:
+            return SIEGE_OUTSIDE.get(self._layout.size)
+        return (choices or {}).get(unit)
+
     def siege_pick(self, unit: str) -> Outcome:
-        """Tap the card of ``unit`` in the open window: two frames in a row show the window,
-        dimmed all around, with that card at one place and nothing else over it."""
+        """Tap the card of ``unit`` in the open window (or ``OUTSIDE`` it): two frames in a row
+        show it, dimmed all around, with that card at one place and nothing else over it."""
         sight = self.look()
-        point = (self.siege_choices(sight.frame) or {}).get(unit)
+        point = self._siege_point(sight.frame, unit)
         if point is None or sight.screen not in MAP_SCREENS | {Screen.UNKNOWN}:
             return Outcome(False, sight, f"no window with {unit} to choose")
         check_siege_pick(point, self._layout.size)
         frame = self._device.screenshot()
-        again = (self.siege_choices(frame) or {}).get(unit)
-        if again != point or self._classifier.shows(frame, OVERLAYS):
+        if self._siege_point(frame, unit) != point or self._classifier.shows(frame, OVERLAYS):
             return self._withheld("siege_pick", unit, sight)
         return self._send("siege_pick", unit, point, sight, self._limiter)
 

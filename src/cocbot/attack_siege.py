@@ -9,8 +9,8 @@ is opened in each of its battles, and it says which of the two machines goes.
 
 The change is made before the first spell or troop. Whatever goes wrong is harmless: no tap of
 this module can fall on the map (``AttackTapper.siege_swap``, ``siege_pick``), it ends within
-``SIEGE_S``, the window is closed with the card that was there before (also when a slow game
-opens it only later: ``_close_late_window``), and the plan then puts down what the card shows:
+``SIEGE_S``, the window is closed without a change if possible (``_closing_tap``; also when a slow
+game opens it only later: ``_close_late_window``), and the plan then puts down what the card shows:
 banner, Slammer and Blimp have a step each.
 """
 
@@ -23,7 +23,7 @@ from cocbot.attack_cards import units_of
 from cocbot.attack_layout import SIEGE_CLOSES, SIEGE_TRIES
 from cocbot.attack_plan import AttackPlan, Timing
 from cocbot.attack_tap import AttackTapper, Outcome, Sight
-from cocbot.siege_look import BANNER, BLIMP, CHOICES, SLAMMER, siege_card
+from cocbot.siege_look import BANNER, BLIMP, CHOICES, OUTSIDE, SLAMMER, siege_card
 from cocbot.siege_trial import LATE, NO_WINDOW, SIDES, SiegeTrial
 from cocbot.supervisor import format_event
 from cocbot.troop_bar import TroopBar
@@ -68,9 +68,14 @@ class SiegeOut:
     enemy_at: float | None = None
     # The change was tried, and the card was not seen to show the machine.
     _siege_failed = False
-    # The green button was tapped, and how often the window was closed without a change.
+    # The green button was tapped, how many taps were to close the window, and when the last was.
     _siege_asked = False
     _siege_closings = 0
+    _siege_closed_at = 0.0
+    # A tap on the machine that is chosen already did not close the window.
+    _siege_dull = False
+    # The window was closed with another machine than the one that was there before.
+    _siege_other = False
 
     def _change_siege(self, plan: AttackPlan) -> None:
         reference = self._tapper.reference
@@ -143,9 +148,14 @@ class SiegeOut:
             if not self._siege_tap(partial(tapper.siege_pick, wanted), choosing):
                 # No such machine to choose: another try would not find one either.
                 break
-            picked, pending = True, end
+            pending = end
             if self._siege_shows(partial(self._is_card, wanted), choosing):
                 return wanted
+            if wanted == start:
+                # Nothing is to be changed: only the window has to go, in another way.
+                self._siege_dull = True
+                break
+            picked = True
         # The tap on the machine may only be slow: the closing waits for it as long as it can.
         if picked and wanted is not None:
             wait = choosing - self._clock()
@@ -171,12 +181,14 @@ class SiegeOut:
     def _close_siege(
         self, start: str, wanted: str | None, end: float, pending: float
     ) -> str | None:
-        """Close the window with the card that was there before while it is open; what the card
-        shows if that is ``wanted`` after all. Until ``pending`` it may still open or change."""
+        """Close the window while it is open; what the card shows if that is ``wanted`` after
+        all. Until ``pending`` it may still open or change."""
         tapper = self._tapper
         while True:
             sight = tapper.look()
-            if wanted is not None and self._is_card(wanted, sight):
+            # After a tap on another machine the card may show the old one a little longer.
+            old = self._siege_other and wanted == start
+            if wanted is not None and not old and self._is_card(wanted, sight):
                 return wanted
             choices = tapper.siege_choices(sight.frame)
             closing = self._siege_closings
@@ -185,23 +197,44 @@ class SiegeOut:
             if choices is not None and closing and self._clock() >= end:
                 return None
             if choices is not None and closing < SIEGE_CLOSES:
+                unit = self._closing_tap(start, choices)
                 self._siege_closings += 1
-                unit = next((one for one in (start, *CHOICES) if one in choices), start)
                 if self._siege_tap(partial(tapper.siege_pick, unit), end):
+                    self._closed_with(unit, start)
                     self._siege_shows(lambda now: now.clear, end)
             else:
                 self._sleep(self._timing.poll_interval_s)
+
+    def _closing_tap(self, shown: str, choices: Collection[str]) -> str:
+        """Where the next tap goes that is to close the window: on the machine ``shown`` on the
+        card, then beside the window (seen live on 30.12. to close it), and at last, before the
+        whole battle is lost, on another machine."""
+        same = [shown] if shown in choices else []
+        other = [unit for unit in CHOICES if unit in choices and unit != shown]
+        first = [] if self._siege_dull else same
+        ways = [*first, OUTSIDE, OUTSIDE, *other[:1], *same, OUTSIDE]
+        return ways[min(self._siege_closings, len(ways) - 1)]
+
+    def _closed_with(self, unit: str, shown: str) -> None:
+        self._siege_closed_at = self._clock()
+        self._siege_other = self._siege_other or unit not in (shown, OUTSIDE)
 
     def _close_late_window(self, sight: Sight) -> None:
         """Close the window when it stands open while the battle waits for the village."""
         shown = siege_card(self._tapper.reference)
         if not self._siege_asked or shown is None or self._siege_closings >= SIEGE_CLOSES:
             return
-        choices = self._tapper.siege_choices(sight.frame) or {}
-        unit = next((one for one in (shown, *CHOICES) if one in choices), None)
-        if unit is not None and self._tapper.siege_pick(unit).sent:
+        if self._siege_closings and self._clock() - self._siege_closed_at < TAP_S:
+            # The last tap may still work, and the next one may choose another machine.
+            return
+        choices = self._tapper.siege_choices(sight.frame)
+        if choices is None:
+            return
+        unit = self._closing_tap(shown, choices)
+        if self._tapper.siege_pick(unit).sent:
             self._siege_closings += 1
-            self._siege_failed = self._siege_failed or unit != shown
+            self._closed_with(unit, shown)
+            self._siege_failed = self._siege_failed or self._siege_other
             log.info(format_event("attack_siege_closed", unit=unit))
 
     def _late_siege(self) -> None:
