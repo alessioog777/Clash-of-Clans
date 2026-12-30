@@ -248,7 +248,8 @@ def _count_lower(card: Frame, layout: TroopBarLayout) -> int | None:
     """``count_of`` a selected card moved down by parts of a row. The "6" is one row higher
     than the other digits: live 27.12.2026 on a 16:9 screen it touched the top of the strip
     and counted as cut off (a "2" and a "5" too, less often). One whole row lower the
-    white rim gets into the strip."""
+    white rim gets into the strip. Live 30.12.2026 at 16:10: the "1" of the last Rage Spell
+    between two columns kept its outline under too few of them; two spells stayed at home."""
     size = (card.shape[1], card.shape[0])
     found = set()
     for down in (0.35, 0.5, 0.65):
@@ -340,7 +341,7 @@ def _read_selected(frame: Frame, layout: TroopBarLayout, left: int, right: int) 
         event = icon is not None and icon.unit in EVENT_UNITS
         read = partial(count_of, layout=layout)
         count = event_count(large, read) if event else read(large)
-        if count is None and scaled.active():
+        if count is None:
             lower = partial(_count_lower, layout=layout)
             count = event_count(large, lower) if event else lower(large)
     return FoundCard(rect, CardState.SELECTED, kind, unit, count)
