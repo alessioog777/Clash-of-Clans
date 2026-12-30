@@ -111,3 +111,14 @@ def test_a_selected_card_whose_white_side_falls_between_two_columns(layout):
     first, second = bar.slots[:2]
     assert (first.unit, first.count, first.state) == ("dragon", 7, CardState.SELECTED)
     assert (second.unit, second.count, second.state) == ("dragon_rider", 8, CardState.READY)
+
+
+def test_the_last_spell_of_a_selected_card_is_counted(layout):
+    """Live 30.12.: with 17 Dragons alone in the bar the "x1" of the selected Rage Spell was
+    not read, and two spells stayed at home."""
+    frame = np.zeros((750, 1200, 3), np.uint8)
+    frame[600:] = frames.data("troop_bar/live/dragons_last_rage.png")
+    bar = read_troop_bar(frame, layout)
+    assert bar is not None and bar.clean
+    rage = [(s.count, s.state) for s in bar.slots if s.unit == "rage_spell"]
+    assert rage == [(1, CardState.SELECTED), (2, CardState.READY)]
