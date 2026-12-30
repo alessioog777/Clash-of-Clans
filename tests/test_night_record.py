@@ -236,6 +236,25 @@ def test_the_fade_before_the_result_is_no_fall_of_the_hero(tmp_path):
     assert line["hero_ready_to_dead"] is None and "hero" not in line["dead_s"]
 
 
+def test_two_waits_take_turns(tmp_path):
+    for _ in range(4):
+        game = BattleGame(**LONG)
+        config = {"hero_hold_s": 28, "hero_hold_usual_s": 40, "hero_hold_every": 2}
+        _, lines = play(game, tmp_path, **config)
+        assert 0 <= hero(game)[0] - lines[-1]["hero_hold_s"] < 6
+    assert [line["hero_hold_s"] for line in lines] == [40, 28, 40, 28]
+
+
+def test_a_battle_that_could_not_be_counted_has_the_usual_wait(tmp_path, monkeypatch):
+    def refuse(*_args):
+        raise OSError("no space")
+
+    monkeypatch.setattr(NightLog, "hold_turn", refuse)
+    config = {"hero_hold_s": 28, "hero_hold_usual_s": 40, "hero_hold_every": 2}
+    _, (line,) = play(BattleGame(speed_from=30.0), tmp_path, **config)
+    assert line["hero_hold_s"] == 40
+
+
 # -- the file -------------------------------------------------------------------------
 def test_a_battle_leaves_one_line(tmp_path):
     game = BattleGame(speed_from=30.0)

@@ -88,12 +88,24 @@ class NightPlacing:
     def __init__(self, hand: NightHand) -> None:
         self.hand = hand
         self._stage = Stage(1)
-        self.record = BattleRecord(hand.config.hero_hold_s, by_life=hand.config.ability_by_life)
+        self.record = BattleRecord(self._hero_hold(), by_life=hand.config.ability_by_life)
         self._closed = 0
         # When the header of the battle was read last.
         self._known_at = 0.0
         # Per slot the name of its troop, where it could be read.
         self.kinds: dict[int, str] = {}
+
+    def _hero_hold(self) -> float:
+        """How long the ability of the hero waits in this battle. Counts the battle."""
+        config = self.hand.config
+        if config.hero_hold_every <= 1:
+            return config.hero_hold_s
+        try:
+            due = self.hand.memory.hold_turn(config.hero_hold_every)
+        except OSError as exc:
+            log.warning(format_event("night_hold_not_counted") + f" - {exc}")
+            due = False
+        return config.hero_hold_s if due else config.hero_hold_usual_s
 
     # -- placing -----------------------------------------------------------------------
     def _settled(self) -> Frame:

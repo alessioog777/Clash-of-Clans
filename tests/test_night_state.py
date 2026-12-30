@@ -49,6 +49,12 @@ def test_the_turn_of_the_other_army_survives_a_restart(tmp_path):
     assert memory.battles_today() == 0 and not memory.troops_turn(2) and memory.troops_turn(2)
 
 
+def test_the_wait_of_the_hero_is_counted_across_runs(tmp_path):
+    path = tmp_path / "night.json"
+    turns = [NightLog(path).hold_turn(3) for _ in range(6)]
+    assert turns == [False, False, True] * 2
+
+
 def test_the_wait_of_the_witches_has_a_count_of_its_own(tmp_path):
     memory = NightLog(tmp_path / FILE_NAME)
     assert not memory.witches_turn(2) and not memory.troops_turn(2)

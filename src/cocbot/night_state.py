@@ -39,6 +39,8 @@ class _Data:
     troop_battles: int = 0
     # The same for ``night.witches_every``.
     witch_battles: int = 0
+    # The same for ``night.hero_hold_every``.
+    hold_battles: int = 0
 
 
 def _day(at: float) -> str:
@@ -69,6 +71,7 @@ class NightLog:
                 purchases=[[float(at), str(what)] for at, what in raw["purchases"]],
                 troop_battles=int(raw.get("troop_battles", 0)),
                 witch_battles=int(raw.get("witch_battles", 0)),
+                hold_battles=int(raw.get("hold_battles", 0)),
             )
         except (OSError, ValueError, TypeError, KeyError) as exc:
             log.warning(
@@ -127,6 +130,12 @@ class NightLog:
         """The same for the wait before the witches, with a count of its own."""
         count = self._data.witch_battles + 1
         self._changed(witch_battles=count)
+        return count % every == 0
+
+    def hold_turn(self, every: int) -> bool:
+        """The same for the wait of the hero's ability, with a count of its own."""
+        count = self._data.hold_battles + 1
+        self._changed(hold_battles=count)
         return count % every == 0
 
     def bought(self, what: str) -> None:
