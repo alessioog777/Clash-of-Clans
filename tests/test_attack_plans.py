@@ -133,7 +133,12 @@ def test_the_shipped_file_has_a_pekka_plan_and_a_dragon_plan():
     # One stray Dragon (a clan castle card) in a P.E.K.K.A army: still the P.E.K.K.A plan.
     assert choose_plan(plan, [*PEKKA_UNITS, "dragon"]) is plan
     assert choose_plan(plan, ["pekka", "dragon"]) is plan
-    assert plan.others[0].unless == ("pekka", "dragon_rider", "dragon_duke")
+    assert plan.others[0].unless == (
+        "pekka",
+        "dragon_rider",
+        "royal_champion",
+        "dragon_duke",
+    )
 
 
 def test_the_electro_plan_leaves_no_common_card_at_home():
@@ -183,8 +188,12 @@ def test_the_plan_of_the_many_dragons_is_the_electro_plan_with_other_troops():
     assert choose_plan(plan, army) is high and high.aim_spells
     assert choose_plan(plan, [*army, "electro_dragon"]) is high
     assert choose_plan(plan, [*army, "dragon_rider"]).name == "riders"
-    # Without the Duke (below town hall 15, or while he is upgraded) the old plan.
-    assert choose_plan(plan, [u for u in army if u != "dragon_duke"]).name == "dragons"
+    assert choose_plan(plan, [*army, "pekka"]) is plan
+    # One of the two is enough: the other may be away for an upgrade. With neither: the old plan.
+    late = ("dragon_duke", "royal_champion")
+    for away in late:
+        assert choose_plan(plan, [u for u in army if u != away]) is high
+    assert choose_plan(plan, [u for u in army if u not in late]).name == "dragons"
     assert sum(len(s.points) * s.each for s in high.steps if s.unit == "dragon") == 17
 
     def others(one):

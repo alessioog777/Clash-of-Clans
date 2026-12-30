@@ -171,9 +171,9 @@ at_s = 88
 name = "dragons"
 when = ["dragon"]
 # A P.E.K.K.A army with one Dragon (say, donated into the clan castle) keeps the P.E.K.K.A
-# plan: this plan has no step for P.E.K.K.A, Archers or the Queen. With the Dragon Duke (town
-# hall 15 and up) the plan "dragons_high" at the end of the file is played.
-unless = ["pekka", "dragon_rider", "dragon_duke"]
+# plan: this plan has no step for P.E.K.K.A, Archers or the Queen. With the Royal
+# Champion or the Dragon Duke (town hall 13 and up) "dragons_high" at the end of the file is played.
+unless = ["pekka", "dragon_rider", "royal_champion", "dragon_duke"]
 
   # Four of the eleven Dragons make the funnel, two on either side.
   [[plan.step]]
@@ -690,11 +690,11 @@ aim_spells = true
   at_s = 56
 
 # The large account (town hall 19), from 30.12.: 17 Dragons instead of the 11 Electro Dragons and
-# 2 Balloons. All other steps are those of "electro" to the second, so that the two armies can be
-# compared. Human players win three stars more often with it (trophycoach.com, 26.12.).
+# 2 Balloons. All other steps are those of "electro", so that the two armies can be compared (six
+# more taps make the later ones a few seconds late). Human players win three stars more often with it (trophycoach.com, 26.12.).
 [[plan]]
 name = "dragons_high"
-when = ["dragon", "dragon_duke"]
+when = ["dragon"]
 unless = ["pekka", "dragon_rider"]
 aim_spells = true
 
