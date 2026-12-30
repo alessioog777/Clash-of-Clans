@@ -277,7 +277,8 @@ def test_the_spells_before_the_first_troop_fall_on_their_targets(config, clock):
 def test_the_other_plans_do_not_look_for_troops(config, clock, monkeypatch):
     monkeypatch.setattr("cocbot.attack_spells.spell_point", lambda *_: pytest.fail("looked"))
     plan = shipped_attack_layout().plan
-    assert [p.name for p in (plan, *plan.others) if p.aim_spells] == ["electro", "riders"]
+    aimed = [p.name for p in (plan, *plan.others) if p.aim_spells]
+    assert aimed == ["electro", "riders", "dragons_high"]
     sim = SiegeSim(clock)
     attack(config, sim, clock)
     assert len(rages(sim)) == 2
