@@ -4,12 +4,12 @@ Every spell was cast, but the Balloon step put one Balloon on the map and ended:
 "attack_no_effect tap=deploy_balloon_sw3", then "attack_step_ended unit=balloon
 why=not_readable", and seven Balloons stayed in the bar. The Balloon card stays selected
 after a deploy, and the count "x7" of the selected card was not read (see
-``troop_cards._read_selected``). The siege card of that battle was a Battle Blimp: the clan
+``troop_cards._read_selected``). The siege card of that battle was a Stone Slammer: the clan
 castle was empty, so there was no Wall Wrecker.
 
-tests/data/troop_bar/live: the whole bar at the start of that battle (dragons_blimp_bar.png)
+tests/data/troop_bar/live: the whole bar at the start of that battle (dragons_slammer_bar.png)
 and with the Balloons selected at "x7" (balloon_selected_x7_bar.png), both the frame from
-x 100, y 630; the Battle Blimp card alone (battle_blimp.png, from x 391, y 641).
+x 100, y 630; the Stone Slammer card alone (stone_slammer.png, from x 391, y 641).
 """
 
 import logging
@@ -29,12 +29,12 @@ T, P, S, H = SlotKind.TROOP, SlotKind.SPELL, SlotKind.SIEGE, SlotKind.HERO
 READY, SELECTED, EMPTY = CardState.READY, CardState.SELECTED, CardState.EMPTY
 DEPLOYED = CardState.DEPLOYED
 BAR_AT = Point(100, 630)
-BLIMP = "troop_bar/live/battle_blimp.png"
-# The dragon army of that battle: the Battle Blimp in the place of the Wall Wrecker.
-BLIMP_ARMY = tuple(
-    ("battle_blimp" if unit == "wall_wrecker" else unit, x) for unit, x in frames.DRAGON_ARMY
+SLAMMER = "troop_bar/live/stone_slammer.png"
+# The dragon army of that battle: the Stone Slammer in the place of the Wall Wrecker.
+SLAMMER_ARMY = tuple(
+    ("stone_slammer" if unit == "wall_wrecker" else unit, x) for unit, x in frames.DRAGON_ARMY
 )
-KINDS_WITH_BLIMP = {**KINDS, "battle_blimp": (S, None)}
+KINDS_WITH_SLAMMER = {**KINDS, "stone_slammer": (S, None)}
 
 
 @pytest.fixture(scope="module")
@@ -56,13 +56,13 @@ def facts(bar) -> list[tuple]:
 # --- the reader on the real bars ---------------------------------------------------------
 
 
-def test_the_bar_of_the_battle_is_read_with_the_battle_blimp(layout):
-    bar = read_troop_bar(live_bar("dragons_blimp_bar"), layout)
+def test_the_bar_of_the_battle_is_read_with_the_stone_slammer(layout):
+    bar = read_troop_bar(live_bar("dragons_slammer_bar"), layout)
     assert facts(bar) == [
         (T, "balloon", 8, READY, 123),
         (T, "dragon", 11, READY, 207),
         (T, "baby_dragon", 2, READY, 291),
-        (S, "battle_blimp", None, READY, 391),
+        (S, "stone_slammer", None, READY, 391),
         (H, "barbarian_king", None, READY, 479),
         (H, "minion_prince", None, READY, 562),
         (H, "grand_warden", None, READY, 647),
@@ -79,24 +79,24 @@ def test_the_selected_balloons_at_x7_are_read_as_seven(layout):
         (T, "balloon", 7, SELECTED, 124),
         (T, "dragon", 0, EMPTY, 207),
         (T, "baby_dragon", 0, EMPTY, 291),
-        (S, "battle_blimp", None, READY, 391),
+        (S, "stone_slammer", None, READY, 391),
     ]
     assert bar.slot("balloon").selected
     assert bar.complete
 
 
 @pytest.mark.parametrize("x", [123, 391, 650])
-def test_the_battle_blimp_card_is_named_anywhere_in_the_bar(layout, x):
-    frame = frames.bar_frame(4, [(frames.data(BLIMP), x)])
+def test_the_stone_slammer_card_is_named_anywhere_in_the_bar(layout, x):
+    frame = frames.bar_frame(4, [(frames.data(SLAMMER), x)])
     bar = read_troop_bar(frame, layout)
-    assert facts(bar) == [(S, "battle_blimp", None, READY, x)]
+    assert facts(bar) == [(S, "stone_slammer", None, READY, x)]
 
 
 @pytest.mark.parametrize(("unit", "x"), frames.ARMY)
-def test_the_battle_blimp_matches_no_card_of_the_pekka_army(layout, unit, x):
+def test_the_stone_slammer_matches_no_card_of_the_pekka_army(layout, unit, x):
     # The dragon army is checked against every picture in test_troop_bar_dragons.
     frame = frames.bar_frame(1)
-    icon = next(icon for icon in layout.icons if icon.unit == "battle_blimp")
+    icon = next(icon for icon in layout.icons if icon.unit == "stone_slammer")
     height, width = icon.template.image.shape[:2]
     slack = layout.icon_slack
     region = Region(
@@ -122,20 +122,20 @@ def _real_count(name: str) -> int | None:
 
 
 class SelectedBalloonSim(AttackSim):
-    """The dragon army with the Battle Blimp. The Balloon card stays selected after each
+    """The dragon army with the Stone Slammer. The Balloon card stays selected after each
     deploy (the model does that for every card); while it is selected at "x8" or "x7" its
     count is what the real reader reads on the real crop of the battle. ``old``: the
     reader before the fix, which read a selected Balloon card at "x7" or less as nothing."""
 
     def __init__(self, clock, old: bool = False):
         super().__init__(clock)
-        self.cards = [Card(unit, x, *KINDS_WITH_BLIMP[unit]) for unit, x in BLIMP_ARMY]
+        self.cards = [Card(unit, x, *KINDS_WITH_SLAMMER[unit]) for unit, x in SLAMMER_ARMY]
         self.real = {8: _real_count("balloon_selected"), 7: _real_count("balloon_selected_x7")}
         self.old = old
         self.selected_reads: list[int | None] = []
 
     def _arrive(self) -> None:
-        self.cards = [Card(c.unit, c.x, c.kind, KINDS_WITH_BLIMP[c.unit][1]) for c in self.cards]
+        self.cards = [Card(c.unit, c.x, c.kind, KINDS_WITH_SLAMMER[c.unit][1]) for c in self.cards]
         self._zoom, self._moved_at, self._bounced_at = 0, None, None
         self._bars.append(self._bar_now())
         self._shown = [(self._clock.now, len(self._bars) - 1)]
@@ -191,19 +191,19 @@ def test_all_eight_balloons_go_while_the_card_stays_selected(config, clock, logs
         "barbarian_king": 1,
         "grand_warden": 1,
         "minion_prince": 1,
-        "battle_blimp": 1,
+        "stone_slammer": 1,
         "balloon": 8,
         "rage_spell": 1,
         "earthquake_spell": 3,
         "lightning_spell": 6,
     }
     assert sim.card("balloon").state is EMPTY and sim.card("balloon").count == 0
-    assert sim.card("battle_blimp").state is DEPLOYED
+    assert sim.card("stone_slammer").state is DEPLOYED
     # The selected card was read at "x7" from the real crop, and the step went on.
     assert 7 in sim.selected_reads
     assert not any("unit=balloon" in m for m in messages(logs, "attack_no_effect"))
     assert not any("not_readable" in m for m in messages(logs, "attack_step_ended"))
-    # The siege step of the absent Wall Wrecker is skipped, the Battle Blimp goes instead.
+    # The siege step of the absent Wall Wrecker is skipped, the Stone Slammer goes instead.
     assert "event=attack_step_skipped unit=wall_wrecker why=not_in_bar" in messages(
         logs, "attack_step_skipped"
     )

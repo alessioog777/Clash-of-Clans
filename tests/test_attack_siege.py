@@ -1,7 +1,7 @@
-"""The siege card of a filled clan castle is changed to the Battle Blimp (``attack_siege``).
+"""The siege card of a filled clan castle is changed to the Stone Slammer (``attack_siege``).
 
 tests/data/troop_bar/live, all of 2026-12-24: the bar with the banner (clan_banner_bar.png,
-the frame from x 100, y 630), the selected siege card as banner and as blimp (86x140, like
+the frame from x 100, y 630), the selected siege card as banner and as slammer (86x140, like
 the cards in ../states) and the window "Change Troops" (from x 375, y 460).
 """
 
@@ -18,11 +18,11 @@ from siege_rig import SiegeSim
 from cocbot.attack import Attack, AttackStatus
 from cocbot.attack_battle import Battle
 from cocbot.attack_layout import SIEGE_CLOSES
-from cocbot.attack_siege import with_blimp
+from cocbot.attack_siege import with_slammer
 from cocbot.attack_tap import untouched
 from cocbot.dimming import COUNTER_AREA
 from cocbot.geometry import Point, Region
-from cocbot.siege_look import BANNER, BLIMP, find_arrows, find_choices, load_siege_looks
+from cocbot.siege_look import BANNER, SLAMMER, find_arrows, find_choices, load_siege_looks
 from cocbot.troop_bar import CardState, SlotKind, name_doubles, read_troop_bar, with_known_units
 from cocbot.vision import TEMPLATES_DIR
 
@@ -99,7 +99,7 @@ def test_the_live_bar_is_read_with_the_banner_and_both_rages(layout):
 
 
 @pytest.mark.parametrize(
-    ("card", "unit"), [("clan_banner_selected", BANNER), ("battle_blimp_swap_selected", BLIMP)]
+    ("card", "unit"), [("clan_banner_selected", BANNER), ("stone_slammer_swap_selected", SLAMMER)]
 )
 def test_the_selected_siege_card_is_named_and_has_the_green_button(layout, looks, card, unit):
     frame = live_bar(card)
@@ -112,7 +112,7 @@ def test_only_the_banners_card_has_the_green_button(layout, looks):
     frame = live_bar()
     points = [find_arrows(frame, s.rect, looks) for s in read_troop_bar(frame, layout).slots]
     assert points == [None] * 3 + [Point(433, 723)] + [None] * 7
-    plain = frames.bar_frame(0, [(frames.data("troop_bar/live/battle_blimp.png"), SIEGE_X)])
+    plain = frames.bar_frame(0, [(frames.data("troop_bar/live/stone_slammer.png"), SIEGE_X)])
     assert find_arrows(plain, Region(SIEGE_X, 641, 77, 103), looks) is None
 
 
@@ -126,14 +126,14 @@ def test_the_window_is_found_over_any_village_only_when_the_frame_is_dimmed(layo
         frames.put(frame, frames.data(WINDOW), Point(375, 460))
     assert find_choices(lit, layout.icons, looks) is None
     choices = find_choices(dark, layout.icons, looks)
-    assert choices == {BLIMP: Point(512, 542), BANNER: Point(427, 529)}
+    assert choices == {SLAMMER: Point(512, 542), BANNER: Point(427, 529)}
 
 
 def test_the_changed_card_counts_as_untouched(layout):
-    # The free "end battle" asks for the bar of the start: the siege card is the blimp now.
+    # The free "end battle" asks for the bar of the start: the siege card is the slammer now.
     before = name_doubles(read_troop_bar(live_bar(), layout))
-    after = read_troop_bar(live_bar("battle_blimp_swap_selected"), layout)
-    reference = with_blimp(before)
+    after = read_troop_bar(live_bar("stone_slammer_swap_selected"), layout)
+    reference = with_slammer(before)
     assert untouched(with_known_units(after, reference), reference)
     assert not untouched(with_known_units(after, before), before)
 
@@ -174,7 +174,7 @@ def test_the_green_button_is_not_tapped_once_a_troop_may_be_out():
     assert not tapper.siege_swap().sent and device.sent == []
 
 
-@pytest.mark.parametrize("unit", [BANNER, BLIMP])
+@pytest.mark.parametrize("unit", [BANNER, SLAMMER])
 def test_a_card_of_the_window_is_tapped_only_when_two_frames_show_it(unit):
     tapper, device = swap_tapper(siege_frame(True))
     assert tapper.siege_pick(unit).sent and len(device.sent) == 1
@@ -232,11 +232,11 @@ def assert_whole(sim, result, siege: str) -> None:
     assert [point for unit, point in sim.deployed if unit == siege] == [Point(271, 464)]
 
 
-def test_the_banner_is_changed_to_the_blimp_before_the_first_troop(config, clock, logs):
+def test_the_banner_is_changed_to_the_slammer_before_the_first_troop(config, clock, logs):
     sim = SiegeSim(clock)
     result = attack(config, sim, clock)
-    assert_whole(sim, result, BLIMP)
-    assert kinds_of(sim) == ["swap", "blimp"] and result.report.wasted == []
+    assert_whole(sim, result, SLAMMER)
+    assert kinds_of(sim) == ["swap", "slammer"] and result.report.wasted == []
     assert sim.siege.state is CardState.DEPLOYED
     assert messages(logs, "attack_siege")[0].startswith("event=attack_siege changed=True")
     kinds = [tap.kind for tap in result.taps]
@@ -252,7 +252,7 @@ def test_without_the_change_the_clan_troops_go_in_from_the_edge(config, clock, m
     assert sim.siege_taps == []
 
 
-@pytest.mark.parametrize("unit", [BLIMP, "wall_wrecker"])
+@pytest.mark.parametrize("unit", [SLAMMER, "wall_wrecker"])
 def test_a_siege_machine_on_the_card_costs_no_tap_and_no_time(config, clock, monkeypatch, unit):
     def run(run_clock):
         sim = SiegeSim(run_clock, siege=unit)
@@ -270,8 +270,8 @@ def test_a_siege_machine_on_the_card_costs_no_tap_and_no_time(config, clock, mon
     ("fault", "taps"),
     [
         ("no_open", ["swap", "swap"]),
-        ("no_blimp", ["swap", "banner"]),
-        ("blimp_dead", ["swap", "blimp", "blimp", "banner"]),
+        ("no_slammer", ["swap", "banner"]),
+        ("slammer_dead", ["swap", "slammer", "slammer", "banner"]),
     ],
 )
 def test_when_the_change_fails_the_banner_is_put_down(
@@ -293,12 +293,12 @@ def test_a_swallowed_tap_is_made_up_for_by_the_second_try(config, clock):
     sim = SiegeSim(clock)
     sim.swallow = 1
     result = attack(config, sim, clock)
-    assert_whole(sim, result, BLIMP)
-    assert kinds_of(sim) == ["swap", "swap", "blimp"]
+    assert_whole(sim, result, SLAMMER)
+    assert kinds_of(sim) == ["swap", "swap", "slammer"]
 
 
 @pytest.mark.parametrize("look_s", [0.0, 0.1, 0.15])
-@pytest.mark.parametrize("fault", ["no_blimp", "blimp_dead"])
+@pytest.mark.parametrize("fault", ["no_slammer", "slammer_dead"])
 def test_a_lost_tap_on_the_banner_is_repeated(config, clock, logs, monkeypatch, fault, look_s):
     sim = SiegeSim(clock, {fault})
     sim.swallow_banner = 1
@@ -310,22 +310,22 @@ def test_a_lost_tap_on_the_banner_is_repeated(config, clock, logs, monkeypatch, 
     assert float(line.rsplit("=", 1)[1]) <= 6.0
 
 
-@pytest.mark.parametrize(("look_s", "blimp_s"), [(0.0, 1.3), (0.15, 0.9), (0.15, 1.3), (0.3, 1.3)])
-def test_a_slow_tap_on_the_blimp_is_waited_for(config, clock, logs, monkeypatch, look_s, blimp_s):
+@pytest.mark.parametrize(("look_s", "tap_s"), [(0.0, 1.3), (0.15, 0.9), (0.15, 1.3), (0.3, 1.3)])
+def test_a_slow_tap_on_the_slammer_is_waited_for(config, clock, logs, monkeypatch, look_s, tap_s):
     sim = SiegeSim(clock)
-    sim.blimp_s = blimp_s
+    sim.slammer_s = tap_s
     slow_change(monkeypatch, sim, look_s)
     result = attack(config, sim, clock)
-    assert_whole(sim, result, BLIMP)
+    assert_whole(sim, result, SLAMMER)
     (line,) = messages(logs, "attack_siege")
     assert "changed=True" in line and "banner" not in kinds_of(sim)
 
 
-def test_a_card_that_shows_the_blimp_only_after_the_change_goes_out(config, clock, logs):
+def test_a_card_that_shows_the_slammer_only_after_the_change_goes_out(config, clock, logs):
     sim = SiegeSim(clock)
     sim.card_s = 6.0
     result = attack(config, sim, clock)
-    assert_whole(sim, result, BLIMP)
+    assert_whole(sim, result, SLAMMER)
     assert "changed=False" in messages(logs, "attack_siege")[0]
     assert len(messages(logs, "attack_siege_late")) == 1
 
@@ -335,7 +335,7 @@ def test_a_window_that_does_not_close_deploys_nothing_and_taps_nothing_else(conf
     result = attack(config, sim, clock)
     assert sim.bad == [] and sim.map_taps == [] and sim.deployed == []
     assert not result.committed and "no lit enemy village" in result.reason
-    assert kinds_of(sim) == ["swap", "blimp", "blimp", *["banner"] * SIEGE_CLOSES]
+    assert kinds_of(sim) == ["swap", "slammer", "slammer", *["banner"] * SIEGE_CLOSES]
     (line,) = messages(logs, "attack_siege")
     assert float(line.rsplit("=", 1)[1]) <= 6.0
 
@@ -351,8 +351,8 @@ def test_the_battle_may_start_while_the_window_is_open(config, clock):
 
     sim.tap = tap
     result = attack(config, sim, clock)
-    assert_whole(sim, result, BLIMP)
-    assert kinds_of(sim) == ["swap", "blimp"]
+    assert_whole(sim, result, SLAMMER)
+    assert kinds_of(sim) == ["swap", "slammer"]
 
 
 def test_a_popup_instead_of_the_window_gets_no_tap(config, clock):
@@ -363,15 +363,15 @@ def test_a_popup_instead_of_the_window_gets_no_tap(config, clock):
     assert kinds_of(sim) == ["swap"]
 
 
-def test_the_blimp_goes_out_when_its_card_is_still_the_selected_one(config, clock):
-    # A plan of the blimp alone: no other card is selected between the change and its step.
+def test_the_slammer_goes_out_when_its_card_is_still_the_selected_one(config, clock):
+    # A plan of the slammer alone: no other card is selected between the change and its step.
     layout = shipped_attack_layout()
-    step = next(s for s in layout.plan.others[0].steps if s.unit == BLIMP)
+    step = next(s for s in layout.plan.others[0].steps if s.unit == SLAMMER)
     short = replace(layout.plan.others[0], steps=(replace(step, at_s=0.0),))
     layout = replace(layout, plan=replace(layout.plan, others=(short,)))
     sim = SiegeSim(clock)
     result = attack(config, sim, clock, layout)
-    assert sim.bad == [] and result.report.deployed == {BLIMP: 1}
+    assert sim.bad == [] and result.report.deployed == {SLAMMER: 1}
     assert [tap.kind for tap in result.taps].count("card") == 0
 
 
@@ -380,5 +380,5 @@ def test_the_free_end_still_works_with_the_changed_card(config, clock):
     sim = SiegeSim(clock)
     sim.red = {"sw", "se", "nw", "ne"}
     result = attack(config, sim, clock)
-    assert sim.bad == [] and sim.siege.unit == BLIMP
+    assert sim.bad == [] and sim.siege.unit == SLAMMER
     assert sim.deployed == [] and sim.pressed[-1] == "end_battle" and result.home

@@ -71,7 +71,7 @@ points = [1]
 at_s = 14
 
 [[step]]
-unit = "battle_blimp"
+unit = "stone_slammer"
 action = "deploy"
 points = [1]
 at_s = 15

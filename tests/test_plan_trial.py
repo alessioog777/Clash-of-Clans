@@ -104,7 +104,7 @@ def test_the_funnel_trial_is_the_funnel_and_changes_nothing_else():
         ("minion_prince", Action.DEPLOY): [(12, (7,), 1)],
         ("dragon_duke", Action.DEPLOY): [(13, (1,), 1)],
         ("royal_champion", Action.DEPLOY): [(14, (1,), 1)],
-        ("battle_blimp", Action.DEPLOY): [(15, (1,), 1)],
+        ("stone_slammer", Action.DEPLOY): [(15, (1,), 1)],
         ("balloon", Action.DEPLOY): [(20, (6, 7), 4)],
         # As many Rages as in the plan, each on its point.
         ("rage_spell", Action.SPELL): [

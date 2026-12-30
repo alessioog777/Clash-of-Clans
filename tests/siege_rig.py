@@ -12,7 +12,7 @@ from scout_rig import shown
 
 from cocbot.battle_layout import contains
 from cocbot.geometry import Frame, Point, Region
-from cocbot.siege_look import BANNER, BLIMP
+from cocbot.siege_look import BANNER, SLAMMER
 from cocbot.troop_bar import CardState, SlotKind, TroopBar
 
 RAGE = "rage_spell"
@@ -20,7 +20,7 @@ CLAN_RAGE = "rage_spell_clan"
 SIEGE_KINDS = {
     **KINDS,
     BANNER: (SlotKind.SIEGE, None),
-    BLIMP: (SlotKind.SIEGE, None),
+    SLAMMER: (SlotKind.SIEGE, None),
     CLAN_RAGE: (SlotKind.SPELL, 1),
 }
 SIEGE_X = dict(frames.DRAGON_ARMY)["wall_wrecker"]
@@ -29,7 +29,7 @@ WINDOW = "troop_bar/live/change_troops.png"
 WINDOW_AT = Point(SIEGE_X - 5, 460)
 # The cards of the window and the green button of the siege card, as measured.
 BANNER_CARD = Region(SIEGE_X + 11, 501, 76, 98)
-BLIMP_CARD = Region(SIEGE_X + 95, 501, 76, 98)
+SLAMMER_CARD = Region(SIEGE_X + 95, 501, 76, 98)
 ARROWS_AT = Point(SIEGE_X + 33, 712)
 BUTTON = Region(SIEGE_X + 32, 710, 43, 27)
 
@@ -42,11 +42,11 @@ def clan_army(siege: str = BANNER) -> list[Card]:
 
 
 class SiegeSim(AttackSim):
-    """``faults``: "no_open" (the green button does nothing), "no_blimp" (the window has
-    none), "blimp_dead" (a tap on it does nothing), "stuck" (no tap closes the window),
+    """``faults``: "no_open" (the green button does nothing), "no_slammer" (the window has
+    none), "slammer_dead" (a tap on it does nothing), "stuck" (no tap closes the window),
     "popup" (a reward popup opens instead of the window). ``swallow``: so many taps on the
     green button are lost, ``swallow_banner``: so many on the banner in the window.
-    ``blimp_s``: how long the tap on the blimp takes to show, ``card_s``: how long the card
+    ``slammer_s``: how long the tap on the slammer takes to show, ``card_s``: how long the card
     then still shows the banner. ``look_s``: how long a screenshot takes."""
 
     def __init__(self, clock, faults=(), siege: str = BANNER):
@@ -55,7 +55,7 @@ class SiegeSim(AttackSim):
         self.faults = set(faults)
         self.swallow = 0
         self.swallow_banner = 0
-        self.blimp_s = self.card_s = 0.0
+        self.slammer_s = self.card_s = 0.0
         self.look_s = 0.0
         self._later: list[tuple[float, Callable[[], None]]] = []
         self.window = False
@@ -95,10 +95,10 @@ class SiegeSim(AttackSim):
         if self.window:
             frame = battle_frames.dimmed(frame)
             window = frames.data(WINDOW).copy()
-            if "no_blimp" in self.faults:
+            if "no_slammer" in self.faults:
                 window[41:139, 100:176] = (30, 40, 30)
             frames.put(frame, window, WINDOW_AT)
-        elif self.siege.unit in (BANNER, BLIMP):
+        elif self.siege.unit in (BANNER, SLAMMER):
             frames.put(frame, frames.template("siege/swap_arrows.png"), ARROWS_AT)
         return shown(frame)
 
@@ -129,9 +129,9 @@ class SiegeSim(AttackSim):
             self.window = True
 
     def _window_tap(self, point: Point) -> None:
-        if contains(BLIMP_CARD, point) and "no_blimp" not in self.faults:
-            self._note("blimp")
-            unit = None if self.faults & {"blimp_dead", "stuck"} else BLIMP
+        if contains(SLAMMER_CARD, point) and "no_slammer" not in self.faults:
+            self._note("slammer")
+            unit = None if self.faults & {"slammer_dead", "stuck"} else SLAMMER
         elif contains(BANNER_CARD, point):
             self._note("banner")
             if self.swallow_banner:
@@ -141,8 +141,8 @@ class SiegeSim(AttackSim):
         else:
             self.bad.append(("beside_the_window", self.state, point))
             return
-        if unit == BLIMP and self.blimp_s:
-            self._later.append((self._clock.now + self.blimp_s, lambda: self._choose(BLIMP)))
+        if unit == SLAMMER and self.slammer_s:
+            self._later.append((self._clock.now + self.slammer_s, lambda: self._choose(SLAMMER)))
         elif unit is not None:
             self._choose(unit)
 
@@ -151,8 +151,8 @@ class SiegeSim(AttackSim):
             return
         self.window = False
         self.siege.state = CardState.SELECTED
-        if unit == BLIMP and self.card_s:
-            self._later.append((self._clock.now + self.card_s, lambda: self._show(BLIMP)))
+        if unit == SLAMMER and self.card_s:
+            self._later.append((self._clock.now + self.card_s, lambda: self._show(SLAMMER)))
         else:
             self.siege.unit = unit
         self._changed()

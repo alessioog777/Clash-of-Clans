@@ -155,9 +155,9 @@ icon_slack = 2
   # at level 3 with the key hint "Z"). The picture is the right side of the balloon, like
   # that of the Wall Wrecker: the "!" of a siege card bobs over the middle.
   [[troop_bar.unit]]
-  name = "battle_blimp"
+  name = "stone_slammer"
   kind = "siege"
-  template = "troop_bar/battle_blimp.png"
+  template = "troop_bar/stone_slammer.png"
   offset = [48, 23]
 
   # The siege card while the clan castle holds troops: the banner of the clan castle, until

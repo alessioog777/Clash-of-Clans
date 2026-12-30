@@ -409,7 +409,7 @@ def troop_card(unit: str) -> Frame:
 # The dragon army of the cookbook recipe "TH12 - Fire in the Sky 3", as one scouted village
 # showed it (captures/en/army/scout, 1200x750): tests/data/troop_bar/dragon/<unit>.png
 # (77x103) with the x of their left edges. The siege card is the Wall Wrecker of the clan
-# castle (its swap badge leads to the army's own Battle Blimp).
+# castle (its swap badge leads to the army's own Stone Slammer).
 DRAGON_ARMY = (
     ("balloon", 123),
     ("dragon", 207),
