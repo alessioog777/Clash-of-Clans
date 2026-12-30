@@ -13,8 +13,8 @@ and takes the first row that may be bought now:
 * a candidate is an idle row (busy and locked proven False) whose name the game data
   knows, of a group of the table (walls: only with menu_walls, after every group;
   heroes: only with heroes and fewer busy-or-unknown hero rows than heroes_max_busy (a
-  busy row whose name is not read counts as a hero: the upgrades in progress at the top
-  of the list may be a hero's);
+  busy row whose name is not read counts as a hero, unless every hero has a row of its
+  own: the upgrades in progress at the top of the list may be a hero's);
   "New": only with new_buildings), with a price that is exactly the game data's price
   of its level (``upgrade_menu_caps``) and fits in its storage above the reserve; a
   building or hero only when its dialog's title can be checked (``dialog_known``, else
@@ -56,7 +56,7 @@ from cocbot.upgrade_config import wall_cost_cap
 from cocbot.upgrade_dialog_refused import DialogMisses
 from cocbot.upgrade_menu_caps import FREE, PAID, CapTable, price_problem
 from cocbot.upgrade_menu_config import MenuConfig
-from cocbot.upgrade_menu_snapshot import MenuRow, MenuSnapshot, maybe_busy_hero
+from cocbot.upgrade_menu_snapshot import MenuRow, MenuSnapshot, busy_heroes
 from cocbot.upgrade_priority_th import town_hall_problem
 
 NEW, HEROES = "new", "heroes"
@@ -224,7 +224,7 @@ class PriorityChooser(DialogMisses):
                 )
         idle = snapshot.free_builders is not None and snapshot.free_builders >= 1
         kept = self._kept(snapshot)
-        hero_busy = sum(1 for row in snapshot.rows if maybe_busy_hero(row))
+        hero_busy = busy_heroes(snapshot.rows, self._caps.count("hero"))
         ranked: list[tuple[tuple[float, ...], int, str, str | None]] = []
         rejected: list[tuple[int, str]] = []
         for index, row in enumerate(snapshot.rows):
