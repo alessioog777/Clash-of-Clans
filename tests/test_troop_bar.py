@@ -365,6 +365,7 @@ def test_a_frame_of_the_wrong_type_or_size_is_a_vision_error(layout, frame):
 def test_the_shipped_pictures_avoid_everything_that_moves(layout):
     dragons = [("balloon", T), ("dragon", T), ("baby_dragon", T), ("minion_prince", H)]
     dragons += [("lightning_spell", P), ("earthquake_spell", P), ("stone_slammer", S)]
+    dragons += [("battle_blimp", S)]
     dragons += [("clan_banner", S), ("electro_dragon", T), ("dragon_duke", H)]
     dragons += [("royal_champion", H), ("freeze_spell", P), ("invisibility_spell", P)]
     dragons += [("dragon_rider", T), ("totem_spell", P), ("cardboard_pekka", T)]
@@ -379,7 +380,7 @@ def test_the_shipped_pictures_avoid_everything_that_moves(layout):
         assert icon.offset.x >= 6 and icon.offset.x + width <= 72
     # The "!" of a siege card bobs over the middle of its picture.
     sieges = [icon for icon in layout.icons if icon.kind is S]
-    assert len(sieges) == 3 and all(icon.offset.x >= 48 for icon in sieges)
+    assert len(sieges) == 4 and all(icon.offset.x >= 48 for icon in sieges)
 
 
 def test_the_bar_of_the_dragon_riders(layout):

@@ -18,7 +18,7 @@ from siege_rig import SiegeSim
 from cocbot.attack import Attack, AttackStatus
 from cocbot.attack_battle import Battle
 from cocbot.attack_layout import SIEGE_CLOSES
-from cocbot.attack_siege import with_slammer
+from cocbot.attack_siege import with_siege
 from cocbot.attack_tap import untouched
 from cocbot.dimming import COUNTER_AREA
 from cocbot.geometry import Point, Region
@@ -133,7 +133,7 @@ def test_the_changed_card_counts_as_untouched(layout):
     # The free "end battle" asks for the bar of the start: the siege card is the slammer now.
     before = name_doubles(read_troop_bar(live_bar(), layout))
     after = read_troop_bar(live_bar("stone_slammer_swap_selected"), layout)
-    reference = with_slammer(before)
+    reference = with_siege(before, BANNER, SLAMMER)
     assert untouched(with_known_units(after, reference), reference)
     assert not untouched(with_known_units(after, before), before)
 

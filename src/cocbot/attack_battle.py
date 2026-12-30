@@ -3,7 +3,7 @@
 ``Battle.fight`` starts on the enemy village the scout routine accepted:
 
 1. read the troop bar until two reads agree: the cards, by unit, of this battle;
-   With troops in the clan castle the siege card is changed first (``attack_siege``);
+   The siege card is changed first when it should show another machine (``attack_siege``);
 2. zoom out as far as it goes (the edge of the map is not on screen before) and prove it:
    a notch in and the turn out must each move the view (the game takes the wheel), then
    test turns of two notches out follow until one does not move the view (it is at its
@@ -184,6 +184,7 @@ class Battle(StepsOut, RestOut, ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroo
                 return sight
             if sight.screen is Screen.REWARD_POPUP and popup_at is None:
                 popup_at = sight.at
+            self._close_late_window(sight)
             self._waited(sight, deadline)
             other = other + 1 if sight.screen not in _BATTLE else 0
             if other >= 2:
@@ -268,7 +269,7 @@ class Battle(StepsOut, RestOut, ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroo
         plan = self._turns.choose(self._layout.plan, units_of(self._tapper.reference))
         self._change_siege(plan)
         self._zoom_out()
-        self._late_slammer()
+        self._late_siege()
         self.report.cards = cards_of(without_locked_event(self._tapper.reference))
         self._aim_spells = plan.aim_spells
         plan = self._choose_side(plan, lambda: self._sight().frame)

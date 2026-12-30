@@ -418,13 +418,13 @@ class AttackTapper(Drags):
         looks = self._layout.siege
         return None if looks is None else find_choices(frame, self._layout.bar.icons, looks)
 
-    def siege_swap(self) -> Outcome:
-        """Tap the green button on the banner's card, which opens that window."""
+    def siege_swap(self, unit: str = BANNER) -> Outcome:
+        """Tap the green button on the siege card, which shows ``unit``: it opens that window."""
         looks = self._layout.siege
         sight = self.first_look()
-        slot = self._slot(sight.bar, BANNER)
+        slot = self._slot(sight.bar, unit)
         if looks is None or not sight.clear or slot is None or self.committed:
-            return Outcome(False, sight, "no banner on the siege card before the first deployment")
+            return Outcome(False, sight, f"no {unit} on the siege card before a deployment")
         if self.by_button and is_dimmed(sight.frame) is None:
             # The window behind it is known by the dimmed counters: it could not be closed.
             return Outcome(False, sight, "no counters to know the window by")
@@ -433,12 +433,12 @@ class AttackTapper(Drags):
             return Outcome(False, sight, "the siege card has no green button")
         check_siege_swap(point, slot.rect, self._layout.size)
         same, bar = self._again(MAP_SCREENS, lit=True)
-        second = self._slot(bar, BANNER)
+        second = self._slot(bar, unit)
         if not same or second is None or not self._same(slot, second):
-            return self._withheld("siege_swap", BANNER, sight)
+            return self._withheld("siege_swap", unit, sight)
         if self._second is None or find_arrows(self._second, second.rect, looks) != point:
-            return self._withheld("siege_swap", BANNER, sight)
-        return self._send("siege_swap", BANNER, point, sight, self._limiter)
+            return self._withheld("siege_swap", unit, sight)
+        return self._send("siege_swap", unit, point, sight, self._limiter)
 
     def siege_pick(self, unit: str) -> Outcome:
         """Tap the card of ``unit`` in the open window: two frames in a row show the window,

@@ -160,6 +160,15 @@ icon_slack = 2
   template = "troop_bar/stone_slammer.png"
   offset = [48, 23]
 
+  # The other balloon, wide and armoured: the Battle Blimp (seen on 2026-12-30 at level 6,
+  # donated: the badge of the clan covers the lower left of its card). The same part of the
+  # card as above, so the "!" of an empty clan castle does not touch it.
+  [[troop_bar.unit]]
+  name = "battle_blimp"
+  kind = "siege"
+  template = "troop_bar/battle_blimp.png"
+  offset = [48, 23]
+
   # The siege card while the clan castle holds troops: the banner of the clan castle, until
   # the green button at its lower right changes it to a siege machine (siege_look). The
   # picture is the right side of the banner, above that button, like the two above.

@@ -60,7 +60,7 @@ SIEGE_SWAP_ZONES: Mapping[Size, CardZone] = {Size(1200, 750): CardZone(36, 74, 7
 SIEGE_PICK_AREAS: Mapping[Size, Region] = {Size(1200, 750): Region(100, 495, 1000, 110)}
 # How often the change is tried in one battle, at most.
 SIEGE_TRIES = 2
-# How often the banner is tapped to close the window, at most: a tap can get lost.
+# How often a card is tapped to close the window, at most: a tap can get lost.
 SIEGE_CLOSES = 3
 # The wheel is turned over the middle of the map. One notch towards the map first: the
 # view has to move, which shows that the game takes the wheel at all (a village can
@@ -117,7 +117,7 @@ BUDGETS: Mapping[str, int] = {
     "speed": MAX_SPEED_TAPS,
     # A card of the reward popup: the one during a battle and the one after it.
     "reward": 2,
-    # Per try the green button and the slammer once; the banner closes the window at the end.
+    # Per try the green button and the machine once; the first card closes the window at the end.
     "siege_swap": SIEGE_TRIES,
     "siege_pick": SIEGE_TRIES + SIEGE_CLOSES,
 }

@@ -82,6 +82,8 @@ class ScoutResult:
     # unknown was on screen, perhaps an enemy village.
     no_enemy: bool = False
     enemies: list[ScoutedEnemy] = field(default_factory=list)
+    # The countdown of the last village cannot have started before this; None: not known.
+    enemy_at: float | None = None
     taps: list[TapRecord] = field(default_factory=list)
 
     @property
@@ -262,7 +264,7 @@ class Scout:
         # the tap that started the search, then every look that still showed the clouds.
         since = self._tapper.taps[-1].at
         while True:
-            since = self._await_enemy(seen, since)
+            since = result.enemy_at = self._await_enemy(seen, since)
             loot = self._confirmed_loot()
             try:
                 accepted = bool(decide(loot))

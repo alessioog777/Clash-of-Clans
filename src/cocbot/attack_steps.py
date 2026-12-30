@@ -23,6 +23,7 @@ from cocbot.attack_zap import Zap
 from cocbot.battle_layout import check_map_point
 from cocbot.errors import InputError, VisionError
 from cocbot.geometry import Frame
+from cocbot.siege_look import CHOICES
 from cocbot.supervisor import format_event
 from cocbot.troop_bar import Slot
 
@@ -48,6 +49,8 @@ class StepsOut:
     _more_steps: Callable[[], bool]
     _later: Callable[[], None]
     _zap_again: Callable[[], bool]
+    _late_siege: Callable[[], None]
+    _siege_failed: bool
     _edges: list[str]
     _blocked: set[str]
     _strikes: dict[str, int]
@@ -90,6 +93,10 @@ class StepsOut:
             self._wait_for(step)
             self._spells_left(step)
             return
+        if self._siege_failed and step.unit in CHOICES:
+            # Which of these steps is the one is said by the card, as late as possible.
+            self._wait_for(step)
+            self._late_siege()
         if step.unit not in units_of(self._tapper.reference):
             log.info(format_event("attack_step_skipped", unit=step.unit, why="not_in_bar"))
             return
