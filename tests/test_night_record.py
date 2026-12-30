@@ -245,6 +245,24 @@ def test_two_waits_take_turns(tmp_path):
     assert [line["hero_hold_s"] for line in lines] == [40, 28, 40, 28]
 
 
+def test_a_search_without_an_opponent_takes_no_turn(tmp_path, monkeypatch):
+    config = {"hero_hold_s": 28, "hero_hold_usual_s": 40, "hero_hold_every": 2}
+    for _ in range(2):
+        with monkeypatch.context() as patch:
+            patch.setattr("cocbot.night_battle.find_base", lambda hand: False)
+            cfg = NightConfig(enabled=True, dry_run=False, **config)
+            hand = make_hand(BattleGame(), cfg, memory=NightLog(tmp_path / "night.json"))
+            assert NightBattle(hand).fight() is None
+        _, lines = play(BattleGame(speed_from=30.0), tmp_path, **config)
+    assert [line["hero_hold_s"] for line in lines] == [40, 28]
+
+
+def test_one_wait_for_all_battles_is_not_counted(tmp_path, monkeypatch):
+    monkeypatch.setattr(NightLog, "hold_turn", lambda *_args: pytest.fail("counted"))
+    _, (line,) = play(BattleGame(speed_from=30.0), tmp_path, hero_hold_s=28)
+    assert line["hero_hold_s"] == 28
+
+
 def test_a_battle_that_could_not_be_counted_has_the_usual_wait(tmp_path, monkeypatch):
     def refuse(*_args):
         raise OSError("no space")

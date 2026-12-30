@@ -528,7 +528,8 @@ ability_spread_s = 0
 # in game time, so four times as fast at "4x". 0 = whenever it is loaded. 0 to 45.
 hero_hold_s = 0
 # To compare two waits: "hero_hold_s" counts only in every n-th battle (counted in
-# logs/night.json), in the others it is "hero_hold_usual_s". 1 = always. 1 to 20.
+# logs/night.json), in the others it is "hero_hold_usual_s". 1 = always. 1 to 20. Not together
+# with troops_every or witches_every: they would change in step.
 hero_hold_every = 1
 # The wait of the other battles. 0 to 45.
 hero_hold_usual_s = 0

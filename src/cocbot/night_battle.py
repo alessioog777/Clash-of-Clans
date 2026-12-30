@@ -99,6 +99,7 @@ class NightBattle(NightPlacing):
         hand = self.hand
         if not find_base(hand):
             return None
+        self.record.hero_hold_s = self._hero_hold()
         until = hand.clock() + BATTLE_S
         self._known_at = hand.clock()
         self.kinds.update(change_troops(hand, self._settled, self._frame, self.record))

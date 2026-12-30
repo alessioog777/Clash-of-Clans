@@ -782,6 +782,7 @@ er dort noch nicht.
 | `until_star_bonus` | nach dem verdienten Sternebonus nicht mehr kämpfen |
 | `speed_up` | den Knopf `1x` benutzen |
 | `hero_hold_s` | so lange (Spielzeit, 0 bis 45 s) spart der Held seine Fähigkeit nach dem Setzen und nach jedem Laden auf; `0` = sofort, wenn sie geladen ist |
+| `hero_hold_every`, `hero_hold_usual_s` | zum Vergleichen: `hero_hold_s` gilt nur in jedem n-ten Kampf, sonst `hero_hold_usual_s` |
 | `ability_by_life` | `true`: jede Truppe nutzt ihre Fähigkeit nach dem Leben auf ihrer eigenen Karte statt nach fester Zeit (`ability_spread_s` zählt dann nicht); ein Power P.E.K.K.A nur einmal je Stufe, unter halbem Leben |
 | `swap_hero` | `true`: eine Battle Machine mit weniger Leben als `swap_below` wird vor der zweiten Stufe gegen den Battle Copter getauscht |
 | `swap_below` | Anteil des Lebens für `swap_hero`, 0 bis 1: `0.5` heisst weniger als die Hälfte, `1` immer |

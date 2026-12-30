@@ -88,7 +88,7 @@ class NightPlacing:
     def __init__(self, hand: NightHand) -> None:
         self.hand = hand
         self._stage = Stage(1)
-        self.record = BattleRecord(self._hero_hold(), by_life=hand.config.ability_by_life)
+        self.record = BattleRecord(hand.config.hero_hold_s, by_life=hand.config.ability_by_life)
         self._closed = 0
         # When the header of the battle was read last.
         self._known_at = 0.0
