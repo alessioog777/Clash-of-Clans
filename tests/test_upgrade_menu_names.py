@@ -54,6 +54,9 @@ def test_every_name_has_an_idle_mask_and_the_busy_ones_are_known():
         "barbarian_king",
         "squad_barracks",
         "grand_warden",
+        "army_camp",
+        "scattershot",
+        "monolith",
     }
     assert [len(name_masks(name_id)) for name_id in MASKED].count(1) == len(MASKED) - 5
     for name_id in ("crafting_station", "spiky_tower", "spell_factory", "longshot"):

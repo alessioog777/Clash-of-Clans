@@ -7,7 +7,7 @@ is 200 or more, from the first column of the name to its last; cut from
 upgrade in progress (the low rows at the top of the list) shows its name in a smaller
 font: ``menu/busy_<id>.png`` (the queen's from e01, the cannon's from p1_busy2, the archer
 tower's, the king's, the Squad Barracks' and the warden's from live 22.12., the
-Scattershot's and the Army Camp's from live 30.12.). The queen's
+Scattershot's and the Army Camp's from live 30.12., the Monolith's from th19_busy6). The queen's
 idle row was cut on live 22.12. (``captures/en/more/20261222-080731-591_newrow``). A name
 may have further cuts of the same letters, ``<prefix>_<id>@2.png`` and up: the plain
 "Crafting Station" with a subtitle line (live 22.12., "Hero Hunter Hitpoints" below it)

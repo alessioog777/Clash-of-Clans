@@ -41,6 +41,12 @@ def test_the_upgrades_in_progress_of_the_live_list_are_read():
     assert all(r.busy for r in rows)
 
 
+def test_the_monolith_in_progress_is_read():
+    names = [r.name_id for r in read_page(rig.panel("menu_walls19_top")).rows if r.in_progress]
+    camp = ["scattershot", "army_camp"]
+    assert names == ["archer_queen", "barbarian_king", "monolith", *camp]
+
+
 def test_the_game_has_six_heroes():
     assert game_caps().count("hero") == len(HEROES)
 
