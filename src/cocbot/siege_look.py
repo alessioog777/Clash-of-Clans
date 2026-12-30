@@ -3,7 +3,7 @@
 With troops in the clan castle the siege card starts as the clan castle's banner and shows
 a green button with two arrows at its lower right. That button opens the window "Change
 Troops" above the card: one card per choice (the banner, the siege machines of the army),
-lit, over a frame that is dimmed. Seen on 2026-12-24 with the Battle Blimp as the only
+lit, over a frame that is dimmed. Seen on 2026-12-24 with the Stone Slammer as the only
 siege machine. Everything here is found by its picture, or it is not there.
 """
 
@@ -20,7 +20,7 @@ from cocbot.troop_bar_layout import SlotKind, UnitIcon
 from cocbot.vision import Template, difference, load_template, match_in_region
 
 BANNER = "clan_banner"
-BLIMP = "battle_blimp"
+SLAMMER = "stone_slammer"
 
 # The left part of the green button (the key hint may cover its lower right corner), where
 # it is searched, relative to the place of the card (the button is the same distance from

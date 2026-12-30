@@ -48,7 +48,7 @@ def cards(frame):
 def test_every_card_before_an_attack_is_known(look, size, way):
     bar, seen = cards(look("scout1", size, way))
     assert bar.complete and seen == cards(look("scout1"))[1]
-    assert ("battle_blimp", SlotKind.SIEGE) in [card[:2] for card in seen]
+    assert ("stone_slammer", SlotKind.SIEGE) in [card[:2] for card in seen]
 
 
 @small
@@ -94,7 +94,7 @@ def reference(frame):
     """The bar the battle starts with, when the siege machine has no name and no kind."""
     bar = read_troop_bar(frame, shipped_troop_bar_layout())
     slots = tuple(
-        replace(slot, unit=None, kind=None) if slot.unit == "battle_blimp" else slot
+        replace(slot, unit=None, kind=None) if slot.unit == "stone_slammer" else slot
         for slot in bar.slots
     )
     odd = replace(bar, slots=slots)

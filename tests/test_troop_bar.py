@@ -364,7 +364,7 @@ def test_a_frame_of_the_wrong_type_or_size_is_a_vision_error(layout, frame):
 
 def test_the_shipped_pictures_avoid_everything_that_moves(layout):
     dragons = [("balloon", T), ("dragon", T), ("baby_dragon", T), ("minion_prince", H)]
-    dragons += [("lightning_spell", P), ("earthquake_spell", P), ("battle_blimp", S)]
+    dragons += [("lightning_spell", P), ("earthquake_spell", P), ("stone_slammer", S)]
     dragons += [("clan_banner", S), ("electro_dragon", T), ("dragon_duke", H)]
     dragons += [("royal_champion", H), ("freeze_spell", P), ("invisibility_spell", P)]
     dragons += [("dragon_rider", T), ("totem_spell", P), ("cardboard_pekka", T)]
@@ -391,7 +391,7 @@ def test_the_bar_of_the_dragon_riders(layout):
     assert bar.clean and [(slot.unit, slot.count) for slot in bar.slots] == [
         ("dragon", 7),
         ("dragon_rider", 8),
-        ("battle_blimp", None),
+        ("stone_slammer", None),
         *[(hero, None) for hero in heroes],
         ("totem_spell", 5),
         ("rage_spell", 2),

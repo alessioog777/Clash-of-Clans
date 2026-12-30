@@ -18,7 +18,7 @@ UNITS = [
     ("balloon", 2),
     ("electro_dragon", 11),
     ("cardboard_pekka", 30),
-    ("battle_blimp", None),
+    ("stone_slammer", None),
     ("minion_prince", None),
     ("dragon_duke", None),
     ("grand_warden", None),

@@ -268,7 +268,7 @@ class Battle(StepsOut, RestOut, ZoomOut, RowOut, EdgeOut, SiegeOut, SpellsOnTroo
         plan = self._turns.choose(self._layout.plan, units_of(self._tapper.reference))
         self._change_siege(plan)
         self._zoom_out()
-        self._late_blimp()
+        self._late_slammer()
         self.report.cards = cards_of(without_locked_event(self._tapper.reference))
         self._aim_spells = plan.aim_spells
         plan = self._choose_side(plan, lambda: self._sight().frame)

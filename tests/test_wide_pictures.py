@@ -177,7 +177,7 @@ def test_the_enemy_and_the_troops(look, size):
     assert (loot.gold, loot.elixir, loot.dark_elixir) == (1041003, 587797, 2237)
     bar = read_troop_bar(frame, shipped_troop_bar_layout())
     assert [(slot.unit, slot.count) for slot in bar.slots] == [
-        ("balloon", 2), ("electro_dragon", 11), ("battle_blimp", None), ("minion_prince", None),
+        ("balloon", 2), ("electro_dragon", 11), ("stone_slammer", None), ("minion_prince", None),
         ("dragon_duke", None), ("grand_warden", None), ("royal_champion", None),
         ("rage_spell", 5), ("freeze_spell", 1),
     ]  # fmt: skip

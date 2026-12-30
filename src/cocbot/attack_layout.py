@@ -117,7 +117,7 @@ BUDGETS: Mapping[str, int] = {
     "speed": MAX_SPEED_TAPS,
     # A card of the reward popup: the one during a battle and the one after it.
     "reward": 2,
-    # Per try the green button and the blimp once; the banner closes the window at the end.
+    # Per try the green button and the slammer once; the banner closes the window at the end.
     "siege_swap": SIEGE_TRIES,
     "siege_pick": SIEGE_TRIES + SIEGE_CLOSES,
 }

@@ -155,7 +155,7 @@ at_s = 88
 # ---------------------------------------------------------------------------------------
 # Dragons: the army of the cookbook recipe "TH12 - Fire in the Sky 3" (11 Dragons, 2 Baby
 # Dragons, 8 Balloons, King, Minion Prince, Warden, 6 Lightning, 1 Rage, 3 Earthquake;
-# the siege card is the Wall Wrecker of the clan castle, else the Battle Blimp). The bot
+# the siege card is the Wall Wrecker of the clan castle, else the Stone Slammer). The bot
 # cannot find the air defenses, so it plays a funnel along the edge: two Dragons and a
 # Baby Dragon on either side clear the outer buildings, then the other seven go in close
 # together through the middle, towards the town hall. (Until 23.12. all eleven went down
@@ -230,7 +230,7 @@ unless = ["pekka", "dragon_rider", "royal_champion", "dragon_duke"]
   points = [7]
   at_s = 17
 
-  # The siege card: the Wall Wrecker of the clan castle, or the Battle Blimp when the
+  # The siege card: the Wall Wrecker of the clan castle, or the Stone Slammer when the
   # clan castle is empty. A battle has one of them; the step of the other is skipped
   # (attack_step_skipped why=not_in_bar).
   [[plan.step]]
@@ -240,14 +240,14 @@ unless = ["pekka", "dragon_rider", "royal_champion", "dragon_duke"]
   at_s = 20
 
   [[plan.step]]
-  unit = "battle_blimp"
+  unit = "stone_slammer"
   action = "deploy"
   points = [1]
   at_s = 20
 
   # With troops in the clan castle the siege card shows its banner; it is changed to the
-  # Battle Blimp before the first troop (src/cocbot/attack_siege.py). Only when that failed
-  # is it still in the bar: its troops then go in from the edge. Keep it like the blimp's.
+  # Stone Slammer before the first troop (src/cocbot/attack_siege.py). Only when that failed
+  # is it still in the bar: its troops then go in from the edge. Keep it like the slammer's.
   [[plan.step]]
   unit = "clan_banner"
   action = "deploy"
@@ -307,8 +307,9 @@ unless = ["pekka", "dragon_rider", "royal_champion", "dragon_duke"]
   at_s = 42
 
   # The Rage of the clan castle, beside the one of the army: on the town hall in the middle
-  # of the map, for the clan troops. Live (24.12.) the blimp stood there about 27 s after
-  # it was put down (at 20 s): move the two steps together.
+  # of the map, for the clan troops. Live (24.12.) the Stone Slammer stood there about 27 s
+  # after it was put down (at 20 s): move the two steps together. It flies to defenses, so it
+  # need not be there in every battle; the clan troops come out where it falls or lands.
   [[plan.step]]
   unit = "rage_spell_clan"
   action = "spell"
@@ -383,7 +384,7 @@ aim_spells = true
   at_s = 9
 
   [[plan.step]]
-  unit = "battle_blimp"
+  unit = "stone_slammer"
   action = "deploy"
   points = [1]
   at_s = 10
@@ -544,7 +545,7 @@ aim_spells = true
   at_s = 13
 
   [[plan.step]]
-  unit = "battle_blimp"
+  unit = "stone_slammer"
   action = "deploy"
   points = [1]
   at_s = 14
@@ -760,7 +761,7 @@ aim_spells = true
   at_s = 9
 
   [[plan.step]]
-  unit = "battle_blimp"
+  unit = "stone_slammer"
   action = "deploy"
   points = [1]
   at_s = 10

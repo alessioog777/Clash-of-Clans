@@ -151,7 +151,7 @@ def test_the_electro_plan_leaves_no_common_card_at_home():
     deployed = {s.unit for s in electro.steps if s.action is Action.DEPLOY}
     heroes = {"barbarian_king", "archer_queen", "grand_warden", "minion_prince"}
     heroes |= {"royal_champion", "dragon_duke"}
-    assert deployed >= heroes | {"wall_wrecker", "battle_blimp", "clan_banner", "balloon"}
+    assert deployed >= heroes | {"wall_wrecker", "stone_slammer", "clan_banner", "balloon"}
     assert {s.unit for s in electro.steps if s.action is Action.ABILITY} == heroes
     assert electro.steps[-1].action is Action.SPELLS_LEFT
 
@@ -170,7 +170,7 @@ def test_the_plan_of_the_dragon_riders_uses_the_whole_army():
     }
     assert placed == army
     deployed = {s.unit for s in riders.steps if s.action is Action.DEPLOY}
-    assert deployed >= heroes | {"wall_wrecker", "battle_blimp", "clan_banner"}
+    assert deployed >= heroes | {"wall_wrecker", "stone_slammer", "clan_banner"}
     assert {s.unit for s in riders.steps if s.action is Action.ABILITY} >= heroes
     assert riders.steps[-1].action is Action.SPELLS_LEFT
     # The Duke is stronger alone: nobody else on his point or the one beside it.
@@ -222,20 +222,21 @@ def test_unless_rules_a_plan_out(tmp_path):
 def test_the_dragon_plan_uses_every_card_of_the_dragon_army():
     dragons = load_attack_plan(PLAN_TOML).others[0]
     named = {step.unit for step in dragons.steps} - {ANY_SPELL}
-    # The siege card is the Wall Wrecker of the clan castle or else the Battle Blimp (or the
+    # The siege card is the Wall Wrecker of the clan castle or else the Stone Slammer (or the
     # banner of a filled clan castle, whose Rage is a card of its own); the Archer
     # Queen takes the King's slot while he is upgrading.
     assert named == {
         *DRAGON_UNITS,
-        "battle_blimp",
+        "stone_slammer",
         "clan_banner",
         "archer_queen",
         "rage_spell_clan",
     }
-    sieges = [s for s in dragons.steps if s.unit in ("wall_wrecker", "battle_blimp", "clan_banner")]
+    siege_units = ("wall_wrecker", "stone_slammer", "clan_banner")
+    sieges = [s for s in dragons.steps if s.unit in siege_units]
     assert [(s.unit, s.points, s.at_s) for s in sieges] == [
         ("wall_wrecker", (1,), 20.0),
-        ("battle_blimp", (1,), 20.0),
+        ("stone_slammer", (1,), 20.0),
         ("clan_banner", (1,), 20.0),
     ]
     deploys = [s for s in dragons.steps if s.unit == "dragon"]
