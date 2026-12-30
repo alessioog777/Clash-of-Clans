@@ -171,8 +171,9 @@ at_s = 88
 name = "dragons"
 when = ["dragon"]
 # A P.E.K.K.A army with one Dragon (say, donated into the clan castle) keeps the P.E.K.K.A
-# plan: this plan has no step for P.E.K.K.A, Archers or the Queen.
-unless = ["pekka", "dragon_rider"]
+# plan: this plan has no step for P.E.K.K.A, Archers or the Queen. With the Dragon Duke (town
+# hall 15 and up) the plan "dragons_high" at the end of the file is played.
+unless = ["pekka", "dragon_rider", "dragon_duke"]
 
   # Four of the eleven Dragons make the funnel, two on either side.
   [[plan.step]]
@@ -687,3 +688,186 @@ aim_spells = true
   action = "spells_left"
   points = [1, 2]
   at_s = 56
+
+# The large account (town hall 19), from 30.12.: 17 Dragons instead of the 11 Electro Dragons and
+# 2 Balloons. All other steps are those of "electro" to the second, so that the two armies can be
+# compared. Human players win three stars more often with it (trophycoach.com, 26.12.).
+[[plan]]
+name = "dragons_high"
+when = ["dragon", "dragon_duke"]
+unless = ["pekka", "dragon_rider"]
+aim_spells = true
+
+  [[plan.step]]
+  unit = "dragon"
+  action = "deploy"
+  points = [2, 3, 4, 5]
+
+  [[plan.step]]
+  unit = "dragon"
+  action = "deploy"
+  points = [6, 1, 7]
+  each = 2
+  at_s = 3
+
+  [[plan.step]]
+  unit = "grand_warden"
+  action = "deploy"
+  points = [1]
+  at_s = 3
+
+  [[plan.step]]
+  unit = "dragon"
+  action = "deploy"
+  points = [6, 1, 7]
+  each = 2
+  at_s = 5
+
+  [[plan.step]]
+  unit = "dragon"
+  action = "deploy"
+  points = [1]
+  at_s = 5
+
+  [[plan.step]]
+  unit = "minion_prince"
+  action = "deploy"
+  points = [7]
+  at_s = 7
+
+  [[plan.step]]
+  unit = "dragon_duke"
+  action = "deploy"
+  points = [1]
+  at_s = 8
+
+  [[plan.step]]
+  unit = "royal_champion"
+  action = "deploy"
+  points = [1]
+  at_s = 9
+
+  [[plan.step]]
+  unit = "barbarian_king"
+  action = "deploy"
+  points = [2]
+  at_s = 9
+
+  [[plan.step]]
+  unit = "archer_queen"
+  action = "deploy"
+  points = [7]
+  at_s = 9
+
+  [[plan.step]]
+  unit = "battle_blimp"
+  action = "deploy"
+  points = [1]
+  at_s = 10
+
+  [[plan.step]]
+  unit = "wall_wrecker"
+  action = "deploy"
+  points = [1]
+  at_s = 10
+
+  [[plan.step]]
+  unit = "clan_banner"
+  action = "deploy"
+  points = [1]
+  at_s = 10
+
+  [[plan.step]]
+  unit = "baby_dragon"
+  action = "deploy"
+  points = [2, 5]
+  each = 2
+  at_s = 11
+
+  [[plan.step]]
+  unit = "rage_spell"
+  action = "spell"
+  points = [3]
+  at_s = 12
+
+  [[plan.step]]
+  unit = "balloon"
+  action = "deploy"
+  points = [6, 7]
+  each = 4
+  at_s = 15
+
+  [[plan.step]]
+  unit = "royal_champion"
+  action = "ability"
+  at_s = 18
+
+  [[plan.step]]
+  unit = "dragon_duke"
+  action = "ability"
+  at_s = 20
+
+  [[plan.step]]
+  unit = "rage_spell"
+  action = "spell"
+  points = [4]
+  at_s = 22
+
+  # On the defenses the army is fighting just then, not on what is left at the end.
+  [[plan.step]]
+  unit = "freeze_spell"
+  action = "spell"
+  points = [4]
+  at_s = 25
+
+  [[plan.step]]
+  unit = "minion_prince"
+  action = "ability"
+  at_s = 28
+
+  [[plan.step]]
+  unit = "rage_spell"
+  action = "spell"
+  points = [5]
+  at_s = 30
+
+  [[plan.step]]
+  unit = "barbarian_king"
+  action = "ability"
+  at_s = 30
+
+  [[plan.step]]
+  unit = "archer_queen"
+  action = "ability"
+  at_s = 34
+
+  [[plan.step]]
+  unit = "grand_warden"
+  action = "ability"
+  at_s = 36
+  early = "shadow"
+  early_from_s = 18
+  early_below = { dragon_duke = 60, grand_warden = 50 }
+
+  [[plan.step]]
+  unit = "rage_spell"
+  action = "spell"
+  points = [2]
+  at_s = 38
+
+  [[plan.step]]
+  unit = "rage_spell"
+  action = "spell"
+  points = [1]
+  at_s = 44
+
+  [[plan.step]]
+  unit = "rage_spell_clan"
+  action = "spell"
+  points = [1]
+  at_s = 50
+
+  [[plan.step]]
+  action = "spells_left"
+  points = [1, 2]
+  at_s = 54

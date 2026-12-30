@@ -342,11 +342,12 @@ def test_a_hero_the_troop_bar_does_not_know_is_refused():
         rebuilt(plan)
 
 
-def test_only_the_electro_plan_watches_and_only_to_log():
+def test_only_the_plans_of_the_large_account_watch_and_only_to_log():
     plan = shipped_attack_layout().plan
     found = [(one.name, step) for one in (plan, *plan.others) for step in one.steps]
     assert [(name, step) for name, step in found if step.early is not Early.OFF] == [
-        ("electro", ability(Early.SHADOW))
+        ("electro", ability(Early.SHADOW)),
+        ("dragons_high", ability(Early.SHADOW)),
     ]
 
 

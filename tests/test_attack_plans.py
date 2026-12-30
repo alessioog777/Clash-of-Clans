@@ -123,6 +123,7 @@ def test_the_shipped_file_has_a_pekka_plan_and_a_dragon_plan():
         "dragons",
         "electro",
         "riders",
+        "dragons_high",
     ]
     assert choose_plan(plan, DRAGON_UNITS).name == "dragons"
     assert choose_plan(plan, PEKKA_UNITS) is plan
@@ -132,7 +133,7 @@ def test_the_shipped_file_has_a_pekka_plan_and_a_dragon_plan():
     # One stray Dragon (a clan castle card) in a P.E.K.K.A army: still the P.E.K.K.A plan.
     assert choose_plan(plan, [*PEKKA_UNITS, "dragon"]) is plan
     assert choose_plan(plan, ["pekka", "dragon"]) is plan
-    assert plan.others[0].unless == ("pekka", "dragon_rider")
+    assert plan.others[0].unless == ("pekka", "dragon_rider", "dragon_duke")
 
 
 def test_the_electro_plan_leaves_no_common_card_at_home():
@@ -171,6 +172,25 @@ def test_the_plan_of_the_dragon_riders_uses_the_whole_army():
     duke = next(s for s in riders.steps if s.unit == "dragon_duke")
     beside = [s for s in riders.steps if s.action is Action.DEPLOY and {2, 3} & set(s.points)]
     assert duke.points == (2,) and beside == [duke]
+
+
+def test_the_plan_of_the_many_dragons_is_the_electro_plan_with_other_troops():
+    """17 Dragons, 5 Rage, 1 Freeze (30.12.): nothing else differs from the Electro Dragons."""
+    plan = load_attack_plan(PLAN_TOML)
+    electro, high = plan.others[1], plan.others[3]
+    heroes = ["minion_prince", "dragon_duke", "grand_warden", "royal_champion"]
+    army = ["dragon", "rage_spell", "freeze_spell", *heroes]
+    assert choose_plan(plan, army) is high and high.aim_spells
+    assert choose_plan(plan, [*army, "electro_dragon"]) is high
+    assert choose_plan(plan, [*army, "dragon_rider"]).name == "riders"
+    # Without the Duke (below town hall 15, or while he is upgraded) the old plan.
+    assert choose_plan(plan, [u for u in army if u != "dragon_duke"]).name == "dragons"
+    assert sum(len(s.points) * s.each for s in high.steps if s.unit == "dragon") == 17
+
+    def others(one):
+        return [s for s in one.steps if s.unit not in ("dragon", "electro_dragon")]
+
+    assert others(high) == others(electro)
 
 
 def test_aim_spells_is_true_or_false(tmp_path):
