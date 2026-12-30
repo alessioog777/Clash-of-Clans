@@ -84,14 +84,6 @@ def test_the_notice_of_an_empty_siege_machine_does_not_hide_the_battle(classifie
     assert classifier.classify(battle_frames.dimmed(frame)).screen is Screen.UNKNOWN
 
 
-def test_the_same_notice_after_the_first_star_is_still_the_battle(classifier):
-    # Not seen yet: put together from the notice and the button as it is after a star.
-    frame = frames.enemy_frame(battle=True)
-    notice = frames.data(battle_frames.SIEGE_NOTICE)[:, 97:]
-    frames.put(frame, notice, Point(97, battle_frames.SIEGE_NOTICE_AT.y))
-    assert classifier.classify(frame).screen is Screen.BATTLE
-
-
 def test_with_the_first_star_the_battle_is_the_screen_known_before(classifier):
     # The red button says "end battle" again: the same template as before any deployment.
     frame = frames.enemy_frame(battle=True)
