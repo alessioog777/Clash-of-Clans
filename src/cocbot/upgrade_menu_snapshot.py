@@ -12,7 +12,7 @@ Words: kind "building", "hero", "new", "wall", "town_hall", "unknown"; resource 
 of an upgrade in progress is busy (``busy`` True) whatever its name.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from cocbot.upgrade_menu_layout import Resource, RowKind
@@ -79,11 +79,18 @@ class MenuSnapshot:
     buildings_allowed: bool = True
 
 
-def maybe_busy_hero(row: MenuRow) -> bool:
-    """A hero row not proven idle, or a busy row that may be a hero's (name unread)."""
-    if row.kind == "hero":
-        return row.busy is not False
-    return row.kind == "unknown" and row.busy is True
+def busy_heroes(rows: Iterable[MenuRow], heroes: int) -> int:
+    """How many of the game's ``heroes`` may be upgrading: every hero row not proven idle,
+    and the busy rows whose name is not read, but no more of those than there are heroes
+    without a row of their own. A hero stands in the list once: one offered as idle is not
+    in progress (live 30.12.: four Army Camps and a Scattershot, their names unread, held
+    back six idle heroes)."""
+    rows = tuple(rows)
+    own = [row for row in rows if row.kind == "hero"]
+    named = {row.name for row in own if row.name}
+    unread = sum(1 for row in rows if row.kind == "unknown" and row.busy is True)
+    maybe = sum(1 for row in own if row.busy is not False)
+    return maybe + min(unread, max(0, heroes - len(named)))
 
 
 def list_name(row: ReadRow) -> str:

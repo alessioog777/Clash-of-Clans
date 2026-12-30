@@ -42,6 +42,10 @@ class CapTable:
         item = self.items.get(item_id)
         return item.collection if item else None
 
+    def count(self, collection: str) -> int:
+        """How many things of ``collection`` ("building", "trap", "hero") the game has."""
+        return sum(1 for item in self.items.values() if item.collection == collection)
+
     def cost(self, item_id: str, level: int | None) -> tuple[int, str] | None:
         """(full cost, resource) of upgrading ``item_id`` to ``level``; None: unknown."""
         item = self.items.get(item_id)
