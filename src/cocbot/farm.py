@@ -22,8 +22,7 @@ The attack keeps its own tapper, budgets and screen checks; this module never ta
 follows an attack that was not made (the waits are in ``farm_results``):
 
 - no village accepted (``no_target``): the next interval; from ``MAX_NO_TARGETS`` in a row on
-  ``NO_TARGET_WAIT_S`` (every search costs gold, and a loot reader that reads nothing would
-  search on and on);
+  ``NO_TARGET_WAIT_S`` (searches cost gold, and a loot reader may read nothing for ever);
 - given up before anything was deployed, home again (the zoom-out could not be proven, say):
   ``FREE_ABORT_WAITS_S``, longer each time in a row;
 - nobody found (``no_opponent``: clouds to the end): ``NO_OPPONENT_WAITS_S``;
@@ -451,6 +450,7 @@ def make_farm(
     from cocbot.opponent import choice_for
     from cocbot.plan_trial import plan_turns
     from cocbot.scout_layout import load_scout_layout
+    from cocbot.siege_trial import siege_trial_for
     from cocbot.vision import TEMPLATES_DIR
     from cocbot.zoom_dump import bar_dump_for, speed_dump_for, zoom_dump_for
 
@@ -465,6 +465,7 @@ def make_farm(
     bar_dump = bar_dump_for(config.capture.dir)
     aim = aim_for(config.zap, config.capture.dir)
     edges = edge_finder(config.edge_points, layout.battle)
+    siege = siege_trial_for(config, layout.plan)
 
     def start_attack(device: Device) -> AttackResult:
         attack = Attack(
@@ -483,6 +484,7 @@ def make_farm(
             edge_finder=edges,
             step_out=config.edge_points.step_out,
             turns=plan_turns(config.logging.dir),
+            siege_trial=siege,
         )
         return attack.run(None, choice(device))
 

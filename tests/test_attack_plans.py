@@ -228,15 +228,17 @@ def test_the_dragon_plan_uses_every_card_of_the_dragon_army():
     assert named == {
         *DRAGON_UNITS,
         "stone_slammer",
+        "battle_blimp",
         "clan_banner",
         "archer_queen",
         "rage_spell_clan",
     }
-    siege_units = ("wall_wrecker", "stone_slammer", "clan_banner")
+    siege_units = ("wall_wrecker", "stone_slammer", "battle_blimp", "clan_banner")
     sieges = [s for s in dragons.steps if s.unit in siege_units]
     assert [(s.unit, s.points, s.at_s) for s in sieges] == [
         ("wall_wrecker", (1,), 20.0),
         ("stone_slammer", (1,), 20.0),
+        ("battle_blimp", (1,), 20.0),
         ("clan_banner", (1,), 20.0),
     ]
     deploys = [s for s in dragons.steps if s.unit == "dragon"]

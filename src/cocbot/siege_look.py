@@ -4,7 +4,9 @@ With troops in the clan castle the siege card starts as the clan castle's banner
 a green button with two arrows at its lower right. That button opens the window "Change
 Troops" above the card: one card per choice (the banner, the siege machines of the army),
 lit, over a frame that is dimmed. Seen on 2026-12-24 with the Stone Slammer as the only
-siege machine. Everything here is found by its picture, or it is not there.
+siege machine, and on 2026-12-30 with five: a donated Battle Blimp and Flame Flinger (the
+badge of the clan at their upper left) and three of the army, the chosen one among them.
+There no banner is offered. Everything here is found by its picture, or it is not there.
 """
 
 from collections.abc import Mapping, Sequence
@@ -16,11 +18,17 @@ import numpy as np
 
 from cocbot.dimming import FRAME_SIZE, is_dimmed
 from cocbot.geometry import Frame, Point, Region
+from cocbot.troop_bar import TroopBar
 from cocbot.troop_bar_layout import SlotKind, UnitIcon
-from cocbot.vision import Template, difference, load_template, match_in_region
+from cocbot.vision import MatchResult, Template, difference, load_template, match_in_region
 
 BANNER = "clan_banner"
 SLAMMER = "stone_slammer"
+BLIMP = "battle_blimp"
+# What the bot finds in the window.
+CHOICES = (SLAMMER, BLIMP, BANNER)
+# No choice, but a place beside the window: a tap there closes it and changes nothing.
+OUTSIDE = "outside"
 
 # The left part of the green button (the key hint may cover its lower right corner), where
 # it is searched, relative to the place of the card (the button is the same distance from
@@ -42,7 +50,8 @@ TITLE_MIN_SCORE = 0.85
 # Where the cards of the choices lie, relative to the title: at most six side by side.
 CHOICES_AREA = Region(-10, 25, 520, 115)
 # The picture of a siege machine is that of its card in the bar, a little lighter here
-# (difference 14.7 measured; a dimmed copy of it has far more).
+# (difference 14.7 to 17.1 measured, any other machine 36 and more; a dimmed copy of it has
+# far more).
 CHOICE_MIN_SCORE = 0.90
 CHOICE_MAX_DIFF = 25.0
 # Where a choice is tapped, relative to its card (77 pixels wide).
@@ -84,6 +93,29 @@ def find_arrows(frame: Frame, card: Region, looks: SiegeLooks) -> Point | None:
     return None
 
 
+def siege_card(bar: TroopBar | None) -> str | None:
+    """What the one siege card of ``bar`` shows, of ``CHOICES``; None for anything else."""
+    found = [slot.unit for slot in bar.slots if slot.kind is SlotKind.SIEGE] if bar else []
+    return found[0] if len(found) == 1 and found[0] in CHOICES else None
+
+
+def _first(frame: Frame, icon: UnitIcon, area: Region) -> MatchResult | None:
+    """The leftmost place of ``icon`` in ``area``: a machine that was donated and that the army
+    has too is there twice, the donated one first."""
+    found = None
+    while area.w >= icon.template.image.shape[1]:
+        match = match_in_region(frame, icon.template, area)
+        if (
+            match.score < CHOICE_MIN_SCORE
+            or difference(frame, icon.template, match) > CHOICE_MAX_DIFF
+        ):
+            break
+        found = match
+        # What is left of that card.
+        area = Region(area.x, area.y, match.location.x - icon.offset.x - area.x, area.h)
+    return found
+
+
 def find_choices(
     frame: Frame, icons: Sequence[UnitIcon], looks: SiegeLooks
 ) -> Mapping[str, Point] | None:
@@ -104,11 +136,8 @@ def find_choices(
     for icon in icons:
         if icon.kind is not SlotKind.SIEGE:
             continue
-        match = match_in_region(frame, icon.template, area)
-        if (
-            match.score >= CHOICE_MIN_SCORE
-            and difference(frame, icon.template, match) <= CHOICE_MAX_DIFF
-        ):
+        match = _first(frame, icon, area)
+        if match is not None:
             found[icon.unit] = Point(
                 match.location.x - icon.offset.x + CHOICE_TAP.x,
                 match.location.y - icon.offset.y + CHOICE_TAP.y,

@@ -39,6 +39,7 @@ from cocbot.plan_trial import PlanTurns
 from cocbot.reward_choice import RewardChoice
 from cocbot.scout import Decision, Scout, ScoutedEnemy, ScoutResult, ScoutStatus, always_skip
 from cocbot.scout_layout import ScoutLayout
+from cocbot.siege_trial import SiegeTrial
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
 from cocbot.troop_bar import read_troop_bar
@@ -152,6 +153,7 @@ class Attack:
         on_look: Callable[[Sight], None] | None = None,
         also_home: Callable[[Frame], bool] | None = None,
         by_button: bool = False,
+        siege_trial: SiegeTrial | None = None,
     ) -> None:
         if type(min_troops) is not int or min_troops < 0:
             raise ValueError("min_troops must be a non-negative integer")
@@ -176,6 +178,8 @@ class Attack:
         self._also_home = also_home
         # The battle may show no resource counters (``attack_look``).
         self._by_button = by_button
+        # Which siege machine is used, while two are compared; never in a battle that counts.
+        self._siege_trial = None if counted else siege_trial
         # A ``begun`` search has started a battle, however it ended: that is waited out.
         self._scout: Search = search or Scout(
             scout_cfg,
@@ -244,6 +248,7 @@ class Attack:
                 return self._end(result, tapper, home)
         too_few = False
         battle = self._battle(tapper, reward)
+        battle.siege_trial, battle.enemy_at = self._siege_trial, scouted.enemy_at
         # A search that waited in the clouds: that time is not given a second time.
         home.clouds_from = getattr(self._scout, "begun_at", None)
         try:
@@ -260,6 +265,8 @@ class Attack:
             # Not even the way home can be sent while the session is locked: the
             # supervisor waits for the unlock and then looks at the screen afresh.
             log.warning(format_event("attack_interrupted", error="SessionLocked"))
+            if self._siege_trial is not None:
+                self._siege_trial.finish(result.report, None)
             raise
         except BaseException as exc:
             # Ctrl+C or a bug, in the battle or on the way home: the game is not left in
@@ -322,13 +329,14 @@ class Attack:
             log.warning(format_event("attack_plan_stopped") + f" - {result.reason}")
         return too_few
 
-    @staticmethod
-    def _end(result: AttackResult, tapper: AttackTapper, home: WayHome) -> AttackResult:
+    def _end(self, result: AttackResult, tapper: AttackTapper, home: WayHome) -> AttackResult:
         result.committed = tapper.committed
         result.battle = home.battle_result
         result.reconnected = home.reconnected
         if result.committed:
             log.info(format_report(result.report, result.battle))
+        if self._siege_trial is not None:
+            self._siege_trial.finish(result.report, result.battle)
         log.info(
             format_event(
                 "attack_end",

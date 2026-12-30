@@ -16,7 +16,7 @@ from cocbot.reward_cards import Card, choose, read_cards
 from cocbot.troop_bar import CardState, Slot, TroopBar, read_troop_bar
 
 SIZE = frames.SIZE
-SIEGES = ("clan_banner", "stone_slammer")
+SIEGES = ("clan_banner", "stone_slammer", "battle_blimp", "outside")
 SCENES = {
     "go_home": battle_frames.result_frame(),
     "notification_close": battle_frames.notification_frame(),

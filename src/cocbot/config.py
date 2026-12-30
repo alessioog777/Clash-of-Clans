@@ -7,6 +7,7 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 
 from cocbot.apprentice_config import ApprenticeConfig, parse_apprentice
+from cocbot.attack_config import AttackConfig, parse_attack
 from cocbot.castle_config import CastleConfig, parse_castle
 from cocbot.equipment_config import EquipmentConfig, parse_equipment
 from cocbot.errors import ConfigError
@@ -113,16 +114,6 @@ class ScoutConfig:
     loot_timeout_s: float
     next_deadline_s: float
     home_timeout_s: float
-
-
-@dataclass(frozen=True)
-class AttackConfig:
-    layout_file: Path
-    battle_file: Path
-    plan_file: Path
-    trial_file: Path | None
-    min_loot: int
-    reward_file: Path
 
 
 @dataclass(frozen=True)
@@ -389,17 +380,6 @@ def _parse_scout(section: _Section) -> ScoutConfig:
     )
 
 
-def _parse_attack(section: _Section) -> AttackConfig:
-    return AttackConfig(
-        layout_file=section.path("layout_file"),
-        battle_file=section.path("battle_file"),
-        plan_file=section.path("plan_file"),
-        trial_file=section.path("trial_file") if section._table["trial_file"] != "" else None,
-        min_loot=section.integer("min_loot", 0, 100_000_000),
-        reward_file=section.path("reward_file"),
-    )
-
-
 def _parse_logging(section: _Section) -> LoggingConfig:
     level = section.string("level")
     if level not in _LEVELS:
@@ -438,7 +418,7 @@ def parse_config(data: Mapping[str, object], root: Path) -> Config:
         vision=_parse_vision(section("vision")),
         village=_parse_village(section("village")),
         scout=_parse_scout(section("scout")),
-        attack=_parse_attack(section("attack")),
+        attack=parse_attack(section("attack")),
         farm=parse_farm(section("farm")),
         upgrade=parse_upgrade(section("upgrade")),
         apprentice=parse_apprentice(section("apprentice")),

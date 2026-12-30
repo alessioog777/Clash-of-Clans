@@ -1,6 +1,7 @@
 """``AttackSim`` with a filled clan castle (seen live on 2026-12-24): the banner on the
 siege card with the green button, the window "Change Troops" and its faults, and the Rage
-of the clan castle right of the army's spells."""
+of the clan castle right of the army's spells. With ``offer`` the window of 2026-12-30: up to
+five machines, the Battle Blimp among them."""
 
 from collections.abc import Callable
 from dataclasses import replace
@@ -12,7 +13,7 @@ from scout_rig import shown
 
 from cocbot.battle_layout import contains
 from cocbot.geometry import Frame, Point, Region
-from cocbot.siege_look import BANNER, SLAMMER
+from cocbot.siege_look import BANNER, BLIMP, OUTSIDE, SLAMMER
 from cocbot.troop_bar import CardState, SlotKind, TroopBar
 
 RAGE = "rage_spell"
@@ -21,6 +22,7 @@ SIEGE_KINDS = {
     **KINDS,
     BANNER: (SlotKind.SIEGE, None),
     SLAMMER: (SlotKind.SIEGE, None),
+    BLIMP: (SlotKind.SIEGE, None),
     CLAN_RAGE: (SlotKind.SPELL, 1),
 }
 SIEGE_X = dict(frames.DRAGON_ARMY)["wall_wrecker"]
@@ -30,8 +32,32 @@ WINDOW_AT = Point(SIEGE_X - 5, 460)
 # The cards of the window and the green button of the siege card, as measured.
 BANNER_CARD = Region(SIEGE_X + 11, 501, 76, 98)
 SLAMMER_CARD = Region(SIEGE_X + 95, 501, 76, 98)
+# The window with five cards, from x 215, y 455 of the live frame, whose siege card is at x 223.
+FIVE = "troop_bar/live/change_troops_five.png"
+FIVE_AT = Point(SIEGE_X - 8, 455)
+FIVE_CARDS = [Region(17 + 84 * number, 45, 77, 99) for number in range(5)]
+OTHER = "siege_barracks"
+NOTES = {BANNER: "banner", SLAMMER: "slammer", BLIMP: "blimp", OTHER: "other"}
+# The own gold counter, far beside the window.
+OUTSIDE_AT = Point(1080, 35)
 ARROWS_AT = Point(SIEGE_X + 33, 712)
 BUTTON = Region(SIEGE_X + 32, 710, 43, 27)
+
+
+def window_of(offer: tuple[str, ...]) -> Frame:
+    """The live window with the machines ``offer`` on its cards, the rest of it empty."""
+    live = frames.data(FIVE)
+    cards = {BLIMP: 0, OTHER: 3, SLAMMER: 4}
+    picture = live.copy()
+    for number, place in enumerate(FIVE_CARDS):
+        if number >= len(offer):
+            place.crop(picture)[:] = (30, 40, 30)
+        elif offer[number] == BANNER:
+            old = Region(11, 41, 76, 98).crop(frames.data(WINDOW))
+            place.crop(picture)[:98, :76] = old
+        else:
+            place.crop(picture)[:] = FIVE_CARDS[cards[offer[number]]].crop(live)
+    return picture
 
 
 def clan_army(siege: str = BANNER) -> list[Card]:
@@ -44,19 +70,25 @@ def clan_army(siege: str = BANNER) -> list[Card]:
 class SiegeSim(AttackSim):
     """``faults``: "no_open" (the green button does nothing), "no_slammer" (the window has
     none), "slammer_dead" (a tap on it does nothing), "stuck" (no tap closes the window),
+    "same_dead" (a tap on the machine that is chosen already does nothing), "outside_dead" (nor
+    does one beside the window),
     "popup" (a reward popup opens instead of the window). ``swallow``: so many taps on the
     green button are lost, ``swallow_banner``: so many on the banner in the window.
     ``slammer_s``: how long the tap on the slammer takes to show, ``card_s``: how long the card
-    then still shows the banner. ``look_s``: how long a screenshot takes."""
+    then still shows the banner. ``look_s``: how long a screenshot takes. With ``offer``:
+    "blimp_dead", ``open_s``: how long the window takes to open, and ``cards_s``: how long then
+    its first card is missing."""
 
-    def __init__(self, clock, faults=(), siege: str = BANNER):
+    def __init__(self, clock, faults=(), siege: str = BANNER, offer: tuple[str, ...] = ()):
         super().__init__(clock)
         self.cards = clan_army(siege)
         self.faults = set(faults)
         self.swallow = 0
         self.swallow_banner = 0
         self.slammer_s = self.card_s = 0.0
-        self.look_s = 0.0
+        self.look_s = self.open_s = self.cards_s = 0.0
+        self.offer = offer
+        self._opened_at = 0.0
         self._later: list[tuple[float, Callable[[], None]]] = []
         self.window = False
         self.siege_taps: list[tuple[str, float]] = []
@@ -94,11 +126,17 @@ class SiegeSim(AttackSim):
         frame = frame.copy()
         if self.window:
             frame = battle_frames.dimmed(frame)
+            if self.offer:
+                window = window_of(self.offer)
+                if self._clock.now - self._opened_at < self.cards_s:
+                    FIVE_CARDS[0].crop(window)[:] = (30, 40, 30)
+                frames.put(frame, window, FIVE_AT)
+                return shown(frame)
             window = frames.data(WINDOW).copy()
             if "no_slammer" in self.faults:
                 window[41:139, 100:176] = (30, 40, 30)
             frames.put(frame, window, WINDOW_AT)
-        elif self.siege.unit in (BANNER, SLAMMER):
+        elif self.siege.unit in (BANNER, SLAMMER, BLIMP):
             frames.put(frame, frames.template("siege/swap_arrows.png"), ARROWS_AT)
         return shown(frame)
 
@@ -126,9 +164,40 @@ class SiegeSim(AttackSim):
             self.popup_s = 5.0
             self._enter("popup")
         elif "no_open" not in self.faults:
-            self.window = True
+            self._later.append((self._clock.now + self.open_s, self._open))
+            self._settle()
+
+    def _open(self) -> None:
+        self.window, self._opened_at = True, self._clock.now
+
+    def _five_tap(self, point: Point) -> None:
+        inside = Point(point.x - FIVE_AT.x, point.y - FIVE_AT.y)
+        cards = zip(self.offer, FIVE_CARDS, strict=False)
+        unit = next((unit for unit, card in cards if contains(card, inside)), None)
+        if unit is None:
+            self.bad.append(("beside_the_window", self.state, point))
+            return
+        self._note(NOTES[unit])
+        if self.faults & {"stuck", f"{NOTES[unit]}_dead"}:
+            return
+        if unit == self.siege.unit and "same_dead" in self.faults:
+            return
+        if self.slammer_s and unit != self.siege.unit:
+            self._later.append((self._clock.now + self.slammer_s, lambda: self._choose(unit)))
+        else:
+            self._choose(unit)
 
     def _window_tap(self, point: Point) -> None:
+        if point == OUTSIDE_AT:
+            # As in the game: the window closes, and nothing is changed.
+            self._note(OUTSIDE)
+            if not self.faults & {"stuck", "outside_dead"}:
+                self.window = False
+                self._changed()
+            return
+        if self.offer:
+            self._five_tap(point)
+            return
         if contains(SLAMMER_CARD, point) and "no_slammer" not in self.faults:
             self._note("slammer")
             unit = None if self.faults & {"slammer_dead", "stuck"} else SLAMMER
@@ -137,7 +206,7 @@ class SiegeSim(AttackSim):
             if self.swallow_banner:
                 self.swallow_banner -= 1
                 return
-            unit = None if "stuck" in self.faults else BANNER
+            unit = None if self.faults & {"stuck", "same_dead"} else BANNER
         else:
             self.bad.append(("beside_the_window", self.state, point))
             return
@@ -151,8 +220,8 @@ class SiegeSim(AttackSim):
             return
         self.window = False
         self.siege.state = CardState.SELECTED
-        if unit == SLAMMER and self.card_s:
-            self._later.append((self._clock.now + self.card_s, lambda: self._show(SLAMMER)))
+        if unit != BANNER and self.card_s:
+            self._later.append((self._clock.now + self.card_s, lambda: self._show(unit)))
         else:
             self.siege.unit = unit
         self._changed()

@@ -34,6 +34,7 @@ from cocbot.attack_drag import Drags
 from cocbot.attack_event import without_locked_event
 from cocbot.attack_layout import (
     BUDGETS,
+    SIEGE_OUTSIDE,
     ZOOM_NOTCHES,
     AttackLayout,
     card_point,
@@ -61,7 +62,7 @@ from cocbot.geometry import Frame, MapPoint, Point, Region, Size
 from cocbot.handlers import TapLimiter
 from cocbot.reward_cards import Card, check_reward_point
 from cocbot.scout_layout import check_button as check_scout_button
-from cocbot.siege_look import BANNER, find_arrows, find_choices
+from cocbot.siege_look import BANNER, OUTSIDE, find_arrows, find_choices
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
 from cocbot.troop_bar import (
@@ -418,13 +419,13 @@ class AttackTapper(Drags):
         looks = self._layout.siege
         return None if looks is None else find_choices(frame, self._layout.bar.icons, looks)
 
-    def siege_swap(self) -> Outcome:
-        """Tap the green button on the banner's card, which opens that window."""
+    def siege_swap(self, unit: str = BANNER) -> Outcome:
+        """Tap the green button on the siege card, which shows ``unit``: it opens that window."""
         looks = self._layout.siege
         sight = self.first_look()
-        slot = self._slot(sight.bar, BANNER)
+        slot = self._slot(sight.bar, unit)
         if looks is None or not sight.clear or slot is None or self.committed:
-            return Outcome(False, sight, "no banner on the siege card before the first deployment")
+            return Outcome(False, sight, f"no {unit} on the siege card before a deployment")
         if self.by_button and is_dimmed(sight.frame) is None:
             # The window behind it is known by the dimmed counters: it could not be closed.
             return Outcome(False, sight, "no counters to know the window by")
@@ -433,24 +434,29 @@ class AttackTapper(Drags):
             return Outcome(False, sight, "the siege card has no green button")
         check_siege_swap(point, slot.rect, self._layout.size)
         same, bar = self._again(MAP_SCREENS, lit=True)
-        second = self._slot(bar, BANNER)
+        second = self._slot(bar, unit)
         if not same or second is None or not self._same(slot, second):
-            return self._withheld("siege_swap", BANNER, sight)
+            return self._withheld("siege_swap", unit, sight)
         if self._second is None or find_arrows(self._second, second.rect, looks) != point:
-            return self._withheld("siege_swap", BANNER, sight)
-        return self._send("siege_swap", BANNER, point, sight, self._limiter)
+            return self._withheld("siege_swap", unit, sight)
+        return self._send("siege_swap", unit, point, sight, self._limiter)
+
+    def _siege_point(self, frame: Frame, unit: str) -> Point | None:
+        choices = self.siege_choices(frame)
+        if choices is not None and unit == OUTSIDE:
+            return SIEGE_OUTSIDE.get(self._layout.size)
+        return (choices or {}).get(unit)
 
     def siege_pick(self, unit: str) -> Outcome:
-        """Tap the card of ``unit`` in the open window: two frames in a row show the window,
-        dimmed all around, with that card at one place and nothing else over it."""
+        """Tap the card of ``unit`` in the open window (or ``OUTSIDE`` it): two frames in a row
+        show it, dimmed all around, with that card at one place and nothing else over it."""
         sight = self.look()
-        point = (self.siege_choices(sight.frame) or {}).get(unit)
+        point = self._siege_point(sight.frame, unit)
         if point is None or sight.screen not in MAP_SCREENS | {Screen.UNKNOWN}:
             return Outcome(False, sight, f"no window with {unit} to choose")
         check_siege_pick(point, self._layout.size)
         frame = self._device.screenshot()
-        again = (self.siege_choices(frame) or {}).get(unit)
-        if again != point or self._classifier.shows(frame, OVERLAYS):
+        if self._siege_point(frame, unit) != point or self._classifier.shows(frame, OVERLAYS):
             return self._withheld("siege_pick", unit, sight)
         return self._send("siege_pick", unit, point, sight, self._limiter)
 

@@ -332,6 +332,18 @@ starts the same routine between its village chores.
   `electro` and no turn is used up. The log says so for both plans
   (`attack_plan_chosen name=... trial_eligible=true|false`). Leave `[edge_points]` off during a
   trial: it would correct refused points of `electro` only.
+- The Battle Blimp can be compared with the Stone Slammer: `[attack] siege_trial = true` in
+  `config/local.toml` (off by default; only `cocbot run --attack`, never ranked or war battles).
+  In every battle of `siege_trial_plan` with a filled clan castle (its Rage is in the troop bar)
+  the bot opens "Change Troops" on the siege card, which takes up to 6 s of the scouting time; it
+  does not when the village was found more than 10 s ago. When both machines are offered, chance
+  decides which one goes, each once in every two such battles, also after a restart
+  (`logs/siege_trial_turns.json`). Both go out at the same time and place. Every battle of the
+  plan gets a line in `logs/siege_trial.jsonl`: start card, what was offered, `assigned` (null
+  without a turn, `why` says why), the card in the end, what went out, stars, percent, and
+  whether the town hall fell. `python scripts/siege_trial_report.py` compares the two against
+  town hall 19 (`--level` for another one). Leave army and plan alone while it runs, and no
+  `trial_file` for the same plan: its battles do not count here.
 - Every battle ends with a line `battle_report`: plan, `trial_eligible`, side, place and level of
   the town hall, cards left over, stars, percent. `python scripts/compare_plans.py
   logs/cocbot.log*` compares the plans against town hall 19 (`--level` for another one;
@@ -349,7 +361,10 @@ starts the same routine between its village chores.
   for the Stone Slammer, the card is changed to it before the first troop: the green button
   on the card, then the slammer in the window "Change Troops", both found by picture and at
   most two tries in 6 s (`attack_siege.py`). If that fails the banner itself is put down
-  (`clan_banner`). A second card of a spell, from the clan castle, is `<spell>_clan`.
+  (`clan_banner`). The game remembers the machine that was chosen last: a Battle Blimp on the
+  card is changed back to the Slammer the same way, and goes out by its own step
+  (`battle_blimp`) when that fails or no Slammer is offered. A second card of a spell, from
+  the clan castle, is `<spell>_clan`.
 - Before anything is put down the view is zoomed out and proven with the mouse wheel:
   one notch in and six out must each move the picture (the game takes the wheel; a
   village can arrive zoomed out already), two more out must not (it is at its limit). If
