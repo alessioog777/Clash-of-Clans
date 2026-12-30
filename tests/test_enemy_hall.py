@@ -67,6 +67,21 @@ def test_what_looks_most_like_a_hall_is_none(name, corner):
     assert find_hall(village(name, *corner, folder=CROPS)) is None
 
 
+@pytest.mark.parametrize(
+    ("name", "x", "level"),
+    [("th19_gold", 604, 19), ("dark_blue", 624, None), ("th19_cyan", 617, 19), ("th17", 604, 17)],
+)
+def test_hall_in_the_upper_corner_is_found_below_the_clock(name, x, level):
+    found = find_hall(village(f"clock_{name}.png", x - 46, 34, folder=CROPS))
+    assert (found.picture, found.level) == (name, level)
+    assert abs(found.at.x - x) < 8 and 55 < found.at.y < 95
+    assert nearest_first(EDGES, found.at)[0] == "nw"
+
+
+def test_what_looks_most_like_a_hall_below_the_clock_is_none():
+    assert find_hall(village("none_clock.png", 571, 34, folder=CROPS)) is None
+
+
 def test_no_hall_outside_the_village():
     """Trees and rocks around the village are never taken for one."""
     assert find_hall(village("th12.png", 130, 60)) is None
@@ -119,6 +134,29 @@ def test_no_hall_or_one_side_keeps_the_order():
     empty = np.full((750, 1200, 3), 90, np.uint8)
     assert side_by_hall(EDGES, look_for_hall(empty)) == EDGES
     assert side_by_hall(["se"], Hall(Point(450, 200), 0.9)) == ["se"]
+
+
+@pytest.mark.parametrize(("shown_at", "first"), [(1, "ne"), (3, "ne"), (4, "sw")])
+def test_a_hall_covered_for_a_moment_is_looked_for_again(
+    config, clock, monkeypatch, shown_at, first
+):
+    looks = []
+
+    def find(_frame):
+        looks.append(clock())
+        return Hall(Point(750, 200), 0.9) if len(looks) >= shown_at else None
+
+    monkeypatch.setattr("cocbot.enemy_hall.find_hall", find)
+    layout = shipped_attack_layout()
+    dragons = replace(layout.plan.others[0], aim_spells=True, edge_chosen=False)
+    layout = replace(layout, plan=replace(layout.plan, others=(dragons,)))
+    sim = SiegeSim(clock)
+    attack(config, sim, clock, layout)
+    assert len(looks) == min(shown_at, 3)
+    assert all(b - a > 0.59 for a, b in zip(looks, looks[1:], strict=False))
+    point = next(point for unit, point in sim.deployed if unit == "dragon")
+    middle = layout.battle.spells[0]
+    assert ("ne" if point.x > middle.x and point.y < middle.y else "sw") == first
 
 
 @pytest.mark.parametrize(

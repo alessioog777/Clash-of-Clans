@@ -6,10 +6,12 @@ templates come from villages of town hall 10 to 13 and 17 to 19; the last one al
 colours it can have, and its roof alone finds one behind heroes. ``th18_guarded`` is what a
 guard on the roof leaves of number 18, ``dark_blue`` a hall whose level is not known.
 A hall behind the troop bar shows only its top, so the top of every picture is looked for there
-with a stricter limit.
+with a stricter limit. One in the upper corner has the clock of the battle in front of its
+roof: when nothing else is found, the lower part of every picture is looked for below the clock.
 
 On 185 pictures of battles (25.12.) an uncovered hall scored 0.53 or more and everything else
-0.49 or less; the tops 0.71 or more against 0.53.
+0.49 or less; the tops 0.71 or more against 0.53. Below the clock (30.12.) five halls scored
+0.54 to 0.69, and the best place in 860 pictures with the hall elsewhere 0.52.
 
 The side at the upper right is taken only when it is clearly nearer than the one at the upper
 left (``NE_OVER_NW``): in 35 battles from there without that lead there were no three stars and
@@ -41,6 +43,12 @@ LEFT, RIGHT, TOP, BOTTOM = 120, 1080, 40, 630
 # The rows of a picture that make its top, and those of the map where a hall can be cut off.
 TOP_ROWS = 34
 CUT_ROWS = 80
+# Below the clock: the part of the map, and the rows of a picture the clock may cover. What is
+# left of a picture must have some rows, or it fits anywhere.
+CLOCK_LEFT, CLOCK_RIGHT, CLOCK_TOP, CLOCK_BOTTOM = 515, 690, 52, 150
+CLOCK_ROWS = 30
+MIN_CLOCK_SCORE = 0.53
+MIN_REST_ROWS = 24
 # From the upper edge of a picture to the middle of the town hall.
 MIDDLE_ROWS = 33
 # The same for a picture that starts further down.
@@ -145,12 +153,37 @@ def _search(frame: Frame, top: int, pictures: tuple[_Picture, ...], limit: float
     return best
 
 
+@cache
+def _lower_parts() -> tuple[tuple[str, tuple[Frame, ...]], ...]:
+    whole = {path.stem: read_image(path) for path in sorted(HALL_DIR.glob("*.png"))}
+    return tuple(
+        (name, tuple(_scaled(picture[CLOCK_ROWS:], scale) for scale in SCALES))
+        for name, picture in whole.items()
+        if picture is not None and picture.shape[0] - CLOCK_ROWS >= MIN_REST_ROWS
+    )
+
+
+def _below_clock(frame: Frame) -> Hall | None:
+    """A town hall in the upper corner, by what the clock leaves of it."""
+    area = np.ascontiguousarray(frame[CLOCK_TOP:CLOCK_BOTTOM, CLOCK_LEFT:CLOCK_RIGHT])
+    best: Hall | None = None
+    for name, sizes in _lower_parts():
+        for size in sizes:
+            _, score, _, (x, y) = cv2.minMaxLoc(cv2.matchTemplate(area, size, cv2.TM_CCOEFF_NORMED))
+            if score >= MIN_CLOCK_SCORE and (best is None or score > best.score):
+                down = CLOCK_TOP + y + MIDDLE_ROWS - CLOCK_ROWS
+                middle = Point(CLOCK_LEFT + x + size.shape[1] // 2, down)
+                best = Hall(middle, float(score), name)
+    return best
+
+
 def find_hall(frame: Frame) -> Hall | None:
     """The town hall, by the middle of it; None when none is clear."""
     whole, tops = _pictures()
     found = _search(frame, TOP, whole, MIN_SCORE)
     cut = _search(frame, BOTTOM - CUT_ROWS, tops, MIN_TOP_SCORE)
-    return max((hall for hall in (found, cut) if hall), key=lambda hall: hall.score, default=None)
+    best = max((hall for hall in (found, cut) if hall), key=lambda hall: hall.score, default=None)
+    return best or _below_clock(frame)
 
 
 def out(edge: str, hall: Point) -> float:
