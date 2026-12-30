@@ -9,7 +9,7 @@ from cocbot.attack_plan import AttackPlan
 from cocbot.attack_report import Report
 from cocbot.attack_tap import AttackTapper
 from cocbot.battle_layout import MAX_STEPS, BattleLayout, step_place
-from cocbot.enemy_hall import look_for_hall, side_by_hall
+from cocbot.enemy_hall import Hall, look_for_hall, side_by_hall
 from cocbot.errors import InputError, SessionLocked, VisionError
 from cocbot.geometry import Frame, Point
 from cocbot.plan_trial import PlanTurns
@@ -28,6 +28,11 @@ EdgeFinder = Callable[[Frame], Moves]
 # counted in one look is none), the points refused alone are used only when no other is left:
 # one point can go all the way out (``MAX_STEPS``) before that.
 MAX_LOST = 4
+# A hero who walks by covers the town hall for a moment: so many looks for it, this far apart,
+# and none is begun after so long (a slow PC; the battle starts by itself after 30 s).
+HALL_LOOKS = 3
+HALL_AGAIN_S = 0.6
+HALL_TIME_S = 3.0
 
 
 def places(moves: Moves) -> str:
@@ -46,6 +51,8 @@ class EdgeOut:
     _edges: list[str]
     _turns: PlanTurns
     _started: float | None
+    _sleep: Callable[[float], None]
+    _clock: Callable[[], float]
     report: Report
 
     def _init_step_out(self, mode: str) -> None:
@@ -177,6 +184,18 @@ class EdgeOut:
             self._blocked.discard(f"{edge}{number}")
             self._strikes[f"{edge}{number}"] = 0
 
+    def _look_for_hall(self, look: Callable[[], Frame]) -> Hall | None:
+        start = self._clock()
+        for again in range(HALL_LOOKS):
+            if again:
+                if self._clock() - start >= HALL_TIME_S:
+                    break
+                self._sleep(HALL_AGAIN_S)
+            hall = look_for_hall(look())
+            if hall is not None:
+                return hall
+        return None
+
     def _choose_side(self, plan: AttackPlan, look: Callable[[], Frame]) -> AttackPlan:
         """The order of the sides, and the deploy points that are not those of the layout. A
         plan with points of its own (``plan_trial``) goes first to the sides they are on.
@@ -184,7 +203,7 @@ class EdgeOut:
         # Fixed spell points belong to one side.
         by_hall = plan.aim_spells and not plan.edge_chosen
         needed = self._turns.open or (by_hall and len(self._edges) > 1)
-        hall = look_for_hall(look()) if needed else None
+        hall = self._look_for_hall(look) if needed else None
         plan = self._turns.settle(plan, None if hall is None else hall.at)
         edges = list(dict.fromkeys(edge for edge, _ in plan.deploy)) or self._edges
         if by_hall:
