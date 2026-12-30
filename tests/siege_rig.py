@@ -77,7 +77,7 @@ class SiegeSim(AttackSim):
     ``slammer_s``: how long the tap on the slammer takes to show, ``card_s``: how long the card
     then still shows the banner. ``look_s``: how long a screenshot takes. With ``offer``:
     "blimp_dead", ``open_s``: how long the window takes to open, and ``cards_s``: how long then
-    its first card is missing."""
+    its first card is missing. "no_title": the title of the window cannot be read."""
 
     def __init__(self, clock, faults=(), siege: str = BANNER, offer: tuple[str, ...] = ()):
         super().__init__(clock)
@@ -130,6 +130,8 @@ class SiegeSim(AttackSim):
                 window = window_of(self.offer)
                 if self._clock.now - self._opened_at < self.cards_s:
                     FIVE_CARDS[0].crop(window)[:] = (30, 40, 30)
+                if "no_title" in self.faults:
+                    window[:40] = (30, 40, 30)
                 frames.put(frame, window, FIVE_AT)
                 return shown(frame)
             window = frames.data(WINDOW).copy()

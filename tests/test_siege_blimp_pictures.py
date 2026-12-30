@@ -4,6 +4,8 @@ tests/data/troop_bar/live, all of 2026-12-30, the donated Blimp of level 6 with 
 castle ("!" on the card): the bar of a battle that starts with it (blimp_bar.png, the frame from
 x 100, y 630), the selected siege card as Blimp and as Stone Slammer (86x140, like the cards in
 ../states) and the window with five machines (change_troops_five.png, from x 215, y 455).
+Of 2026-12-31 the window with the castle's banner and five machines, which opened a part of a
+pixel lower (change_troops_six.png, from x 205, y 455).
 """
 
 import battle_frames
@@ -137,6 +139,16 @@ def test_the_window_offers_the_blimp_and_the_slammer(layout, looks):
     assert find_choices(live_bar(), layout.icons, looks) is None
 
 
+def test_the_window_that_opens_a_little_lower_is_known_too(layout, looks):
+    """31.12.: it was not, stayed open, and the battle ended with every troop at home."""
+    frame = battle_frames.dimmed(put_counters(enemy().copy()))
+    frames.put(frame, frames.data("troop_bar/live/change_troops_six.png"), Point(205, 455))
+    choices = find_choices(frame, layout.icons, looks)
+    assert set(choices) == {BLIMP, SLAMMER}
+    assert abs(choices[BLIMP].x - 260) <= 3 and abs(choices[SLAMMER].x - 680) <= 3
+    assert all(530 <= point.y <= 560 for point in choices.values())
+
+
 def test_no_machine_of_the_window_is_taken_for_another(layout):
     frame = open_window()
     for number, unit in enumerate([BLIMP, "", "", "", SLAMMER]):
@@ -159,9 +171,17 @@ def test_a_machine_of_the_window_is_tapped_only_while_the_window_is_open(unit):
     window, closed = open_window(), live_bar("blimp_selected")
     device = Recorder(window)
     assert tapper_for(device, None).siege_pick(unit).sent and len(device.sent) == 1
-    for shots in ([closed], [window, closed], [battle_frames.dimmed(closed)]):
+    dark = battle_frames.dimmed(closed)
+    for shots in ([closed], [window, closed], [dark] if unit != OUTSIDE else [dark, closed]):
         device = Recorder(*shots)
         assert not tapper_for(device, None).siege_pick(unit).sent and device.sent == []
+
+
+def test_beside_the_window_is_tapped_on_any_dimmed_village():
+    """So a window that is not known by its title can be closed, too."""
+    device = Recorder(battle_frames.dimmed(live_bar("blimp_selected")))
+    tapper = tapper_for(device, None)
+    assert tapper.siege_pick(OUTSIDE).sent and tapper.taps[-1].point == SIEGE_OUTSIDE[SIZE]
 
 
 def test_a_window_without_a_known_machine_can_still_be_closed():

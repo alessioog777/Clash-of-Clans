@@ -195,6 +195,15 @@ def test_a_card_that_changes_only_later_goes_out_under_its_name(
     assert (line["card"], line["deployed"]) == (BLIMP, BLIMP)
 
 
+@pytest.mark.parametrize("start", [SLAMMER, BLIMP])
+def test_a_window_that_is_not_known_is_closed_beside_it(config, clock, tmp_path, trial, start):
+    """31.12.: it stayed open until the battle was over."""
+    sim = SiegeSim(clock, {"no_title"}, siege=start, offer=BOTH)
+    assert_whole(sim, attack(config, sim, clock, siege_trial=trial), start)
+    assert kinds_of(sim) == ["swap", "outside"]
+    assert lines(tmp_path)[0]["why"] == "no_window" and turns(tmp_path) is None
+
+
 def test_a_window_that_does_not_close_deploys_nothing_and_uses_no_turn(
     config, clock, tmp_path, trial
 ):

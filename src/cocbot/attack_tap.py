@@ -442,14 +442,14 @@ class AttackTapper(Drags):
         return self._send("siege_swap", unit, point, sight, self._limiter)
 
     def _siege_point(self, frame: Frame, unit: str) -> Point | None:
-        choices = self.siege_choices(frame)
-        if choices is not None and unit == OUTSIDE:
-            return SIEGE_OUTSIDE.get(self._layout.size)
-        return (choices or {}).get(unit)
+        if unit == OUTSIDE:
+            return SIEGE_OUTSIDE.get(self._layout.size) if is_dimmed(frame) is True else None
+        return (self.siege_choices(frame) or {}).get(unit)
 
     def siege_pick(self, unit: str) -> Outcome:
-        """Tap the card of ``unit`` in the open window (or ``OUTSIDE`` it): two frames in a row
-        show it, dimmed all around, with that card at one place and nothing else over it."""
+        """Tap the card of ``unit`` in the open window: two frames in a row show it, dimmed all
+        around, with that card at one place and nothing else over it. ``OUTSIDE`` needs only the
+        two dimmed frames."""
         sight = self.look()
         point = self._siege_point(sight.frame, unit)
         if point is None or sight.screen not in MAP_SCREENS | {Screen.UNKNOWN}:

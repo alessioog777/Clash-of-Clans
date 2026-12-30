@@ -41,12 +41,14 @@ ARROWS_MIN_SCORE = 0.85
 ARROWS_MAX_DIFF = 30.0
 # A selected card is drawn this much larger.
 SELECTED_SCALE = 1.065
-# The title of the window. The map shines through around its letters, so only what is
-# almost white is compared: nothing else of a dimmed frame is.
+# The title of the window. The map shines through around its letters, so only what is lighter
+# than anything else of a dimmed frame is compared. In steps and a little blurred: the window
+# opens a part of a pixel higher or lower, and the edges of the letters change with it (seen
+# live on 31.12.: 0.79 in plain black and white, so that a battle was lost).
 TITLE = "siege/change_troops.png"
 TITLE_AREA = Region(100, 455, 1000, 45)
-TITLE_WHITE = 200
-TITLE_MIN_SCORE = 0.85
+TITLE_DARK = 150
+TITLE_MIN_SCORE = 0.75
 # Where the cards of the choices lie, relative to the title: at most six side by side.
 CHOICES_AREA = Region(-10, 25, 520, 115)
 # The picture of a siege machine is that of its card in the bar, a little lighter here
@@ -62,13 +64,14 @@ CHOICE_TAP = Point(38, 38)
 class SiegeLooks:
     # The green button, on an untouched and on a selected card.
     arrows: tuple[Template, Template]
-    # Black and white (``_white``).
+    # Its light parts alone (``_light``).
     title: Template
 
 
-def _white(image: Frame) -> Frame:
-    light = (image.min(axis=2) >= TITLE_WHITE).astype(np.uint8) * 255
-    return cv2.cvtColor(light, cv2.COLOR_GRAY2BGR)
+def _light(image: Frame) -> Frame:
+    over = np.clip(image.min(axis=2).astype(np.float32) - TITLE_DARK, 0, None)
+    light = (over * (255 / (255 - TITLE_DARK))).astype(np.uint8)
+    return cv2.cvtColor(cv2.GaussianBlur(light, (5, 5), 0), cv2.COLOR_GRAY2BGR)
 
 
 def load_siege_looks(templates_dir: Path) -> SiegeLooks:
@@ -79,7 +82,7 @@ def load_siege_looks(templates_dir: Path) -> SiegeLooks:
     )
     title = load_template(templates_dir / TITLE)
     return SiegeLooks(
-        (arrows, Template(arrows.name, larger)), Template(title.name, _white(title.image))
+        (arrows, Template(arrows.name, larger)), Template(title.name, _light(title.image))
     )
 
 
@@ -123,7 +126,7 @@ def find_choices(
     is not open: no title, or a frame that is not dimmed."""
     if is_dimmed(frame) is not True:
         return None
-    strip = _white(TITLE_AREA.crop(frame))
+    strip = _light(TITLE_AREA.crop(frame))
     whole = Region(0, 0, TITLE_AREA.w, TITLE_AREA.h)
     title = match_in_region(strip, looks.title, whole)
     if title.score < TITLE_MIN_SCORE:
