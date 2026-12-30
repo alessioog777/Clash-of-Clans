@@ -19,6 +19,9 @@ CHEST_CONTINUE = "en/chest_continue_f08.png"
 STAR_TITLE = "en/star_bonus_title_star.png"
 STAR_CLAIM = "en/star_bonus_claim_star.png"
 SURRENDER_AT = Point(10, 565)
+# The red button and "Your Stone Slammer is empty!" over it (live 30.12., no names).
+SIEGE_NOTICE = "en/siege_empty_notice.png"
+SIEGE_NOTICE_AT = Point(0, 552)
 BANNER_AT = Point(440, 105)
 BANNER_END_AT = Point(450, 185)
 GO_HOME_AT = Point(515, 608)

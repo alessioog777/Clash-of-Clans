@@ -464,12 +464,13 @@ id = "attack_search"
 
 # Enemy village with the battle timer running and nothing deployed: the red button that
 # ends the battle ("End Battle") is the only button.
+# The second picture: see "battle_active".
 [[screen]]
 id = "battle"
 
   [[screen.anchor]]
   name = "end_battle"
-  template = "attack/end_battle_en.png"
+  template = ["attack/end_battle_en.png", "attack/end_battle_covered_en.png"]
   region = [14, 568, 132, 46]
   threshold = 0.9
   max_diff = 12
@@ -501,12 +502,16 @@ priority = 1
 # A battle in which something is deployed and no star is won yet: the red button now says
 # "Surrender". With the first star it says "End Battle" again (screen "battle"). Under the
 # reward popup the button is dimmed (difference 70): that frame is "reward_popup".
+# "Your Stone Slammer is empty!" stands over the chosen siege card until the machine is put
+# down. With only one kind of troop that is the second card, and the notice hides the right
+# third of the red button (live 30.12.: the battle was "unknown" and no spell was cast): the
+# second picture of the button is the part left of the notice.
 [[screen]]
 id = "battle_active"
 
   [[screen.anchor]]
   name = "surrender"
-  template = "battle/surrender_en.png"
+  template = ["battle/surrender_en.png", "battle/surrender_covered_en.png"]
   region = [14, 568, 132, 46]
   threshold = 0.9
   max_diff = 12
