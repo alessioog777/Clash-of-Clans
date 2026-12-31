@@ -192,3 +192,27 @@ def test_the_new_row_reads_alike_on_every_frame_of_the_menu_call(index):
     top, bottom = CALL_BOXES[index]
     row = read_row(call_frame(index), RowBox(top, bottom))
     assert rig.as_expected(row) == CRAFTING
+
+
+# Live 30.12. 22:46 (town hall 19): the list ended on "gap" ten times until 31.12. The name
+# "Squad Barracks" was read at some places of the scroll only (0.82..0.87, the limit 0.85),
+# the red price of "Spiky Tower x 2" on one of the two pages. Checked by eye: no player name.
+SQUAD = ("menu_gap_squad_0", "menu_gap_squad_1")
+SQUAD_LIST = [
+    "revenge_tower", "barbarian_king", "royal_champion", "spiky_tower", "pet_house",
+    "grand_warden", "spell_factory", "squad_barracks", "dark_elixir_drill",
+    "dark_elixir_storage", "gold_mine",
+]  # fmt: skip
+
+
+def test_the_live_pages_with_the_squad_barracks_join():
+    pages = [rows_of(name) for name in SQUAD]
+    listing = union_pages(pages)
+    assert [row.name_id for row in listing.rows] == SQUAD_LIST
+    assert (listing.moved, listing.reason) == (True, NO_END_PROOF)
+    # Without the name on one page, beside a price read on one page only: a gap, as before.
+    nameless = {"kind": RowKind.UNKNOWN, "name_id": None, "count": None}
+    first = tuple(
+        replace(row, **nameless) if row.name_id == "squad_barracks" else row for row in pages[0]
+    )
+    assert union_pages([first, pages[1]]).reason == GAP

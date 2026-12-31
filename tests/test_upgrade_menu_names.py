@@ -58,7 +58,7 @@ def test_every_name_has_an_idle_mask_and_the_busy_ones_are_known():
         "scattershot",
         "monolith",
     }
-    assert [len(name_masks(name_id)) for name_id in MASKED].count(1) == len(MASKED) - 5
+    assert [len(name_masks(name_id)) for name_id in MASKED].count(1) == len(MASKED) - 6
     for name_id in ("crafting_station", "spiky_tower", "spell_factory", "longshot"):
         assert len(name_masks(name_id)) == 2
     assert name_masks("archer_queen", busy=True)[0] is name_mask("archer_queen", busy=True)
