@@ -13,7 +13,7 @@ from scout_rig import shown
 
 from cocbot.battle_layout import contains
 from cocbot.geometry import Frame, Point, Region
-from cocbot.siege_look import BANNER, BARRACKS, BLIMP, FLINGER, OUTSIDE, SLAMMER
+from cocbot.siege_look import BANNER, BARRACKS, BLIMP, CHOICES, FLINGER, OUTSIDE, SLAMMER
 from cocbot.troop_bar import CardState, SlotKind, TroopBar
 
 RAGE = "rage_spell"
@@ -140,7 +140,7 @@ class SiegeSim(AttackSim):
             if "no_slammer" in self.faults:
                 window[41:139, 100:176] = (30, 40, 30)
             frames.put(frame, window, WINDOW_AT)
-        elif self.siege.unit in (BANNER, SLAMMER, BLIMP):
+        elif self.siege.unit in CHOICES:
             frames.put(frame, frames.template("siege/swap_arrows.png"), ARROWS_AT)
         return shown(frame)
 
