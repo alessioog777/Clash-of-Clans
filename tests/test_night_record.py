@@ -3,6 +3,7 @@
 import json
 import logging
 
+import numpy as np
 import pytest
 from night_battle_game import BattleGame, fight
 from night_game import make_hand
@@ -284,12 +285,18 @@ def test_a_battle_leaves_one_line(tmp_path):
         "time", "hero_hold_s", "drop_places", "dead_s", "hero_loads", "hero_ready_to_dead",
         "speed_s", "stage1_clear_s", "stage1_lives", "ability_by_life", "abilities", "stars",
         "army", "army_plan", "army_failed", "witches_wait_s", "witches_gap_s",
-        "stage1_dead_s", "second_hero",
+        "stage1_dead_s", "second_hero", "drops",
     }  # fmt: skip
     places = {1: set(), 2: set()}
     for index, (_, point) in enumerate(game.kinds("ground")):
         places[1 if index < 6 else 2].add(point)
     assert line["drop_places"] == {str(stage): len(at) for stage, at in places.items()}
+    # Every tap that placed a troop, in its order and with its place and time.
+    down = [(slot, (at.x, at.y)) for slot, at in game.kinds("ground")]
+    assert [(drop["slot"], (drop["x"], drop["y"])) for drop in line["drops"]] == down
+    assert [drop["stage"] for drop in line["drops"]] == [1] * 6 + [2] * (len(down) - 6)
+    times = [drop["s"] for drop in line["drops"]]
+    assert times[0] == 0 and times == sorted(times)
     assert (line["stars"], line["hero_ready_to_dead"]) == (6, None)
     assert 40 < line["stage1_clear_s"] < 60 and set(line["speed_s"]) == {"1", "2"}
     # Squad 2 fell between the stages.
@@ -298,6 +305,13 @@ def test_a_battle_leaves_one_line(tmp_path):
     assert {load["stage"] for load in line["hero_loads"]} == {1, 2}
     assert line["ability_by_life"] is False and {a["stage"] for a in line["abilities"]} == {1, 2}
     assert {a["slot"] for a in line["abilities"]} <= set(range(1, 9))
+
+
+def test_a_place_found_on_the_picture_can_be_written():
+    record = BattleRecord()
+    record.placed(1, Point(np.int64(200), np.int32(480)), 0.0)
+    (drop,) = json.loads(json.dumps(record.line()))["drops"]
+    assert drop == {"stage": 1, "slot": 1, "x": 200, "y": 480, "s": 0.0}
 
 
 def test_the_lives_at_the_end_of_the_first_base():
