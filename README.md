@@ -362,8 +362,9 @@ starts the same routine between its village chores.
   on the card, then the slammer in the window "Change Troops", both found by picture and at
   most two tries in 6 s (`attack_siege.py`). If that fails the banner itself is put down
   (`clan_banner`). The game remembers the machine that was chosen last: a Battle Blimp on the
-  card is changed back to the Slammer the same way, and goes out by its own step
-  (`battle_blimp`) when that fails or no Slammer is offered. A second card of a spell, from
+  card, or the Flame Flinger the game puts there when a donated machine is used up, is
+  changed back to the Slammer the same way, and goes out by its own step (`battle_blimp`,
+  `flame_flinger`, `siege_barracks`) when that fails or no Slammer is offered. A second card of a spell, from
   the clan castle, is `<spell>_clan`.
 - Before anything is put down the view is zoomed out and proven with the mouse wheel:
   one notch in and six out must each move the picture (the game takes the wheel; a

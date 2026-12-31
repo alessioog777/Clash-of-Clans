@@ -14,7 +14,7 @@ from cocbot import attack_siege
 from cocbot.attack import AttackStatus
 from cocbot.attack_battle import Battle
 from cocbot.geometry import Point
-from cocbot.siege_look import BANNER, BLIMP, SLAMMER
+from cocbot.siege_look import BANNER, BLIMP, FLINGER, SLAMMER
 from cocbot.siege_trial import LINES_NAME, TURNS_NAME, SiegeTrial
 
 BOTH = (BLIMP, OTHER, OTHER, OTHER, SLAMMER)
@@ -302,8 +302,8 @@ def test_a_battle_that_is_ended_for_free_uses_no_turn(config, clock, tmp_path, t
 # --- no turn, and no tap ------------------------------------------------------------------
 
 
-def run(config, clock, *, siege=SLAMMER, trial=None, rage=True, **kwargs):
-    sim = SiegeSim(clock, siege=siege, offer=BOTH)
+def run(config, clock, *, siege=SLAMMER, trial=None, rage=True, offer=BOTH, **kwargs):
+    sim = SiegeSim(clock, siege=siege, offer=offer)
     if not rage:
         sim.cards = [card for card in sim.cards if card.unit != CLAN_RAGE]
     return sim, attack(config, sim, clock, siege_trial=trial, **kwargs)
@@ -365,6 +365,35 @@ def test_a_blimp_without_a_slammer_on_offer_goes_out_when_its_tap_does_nothing(
     sim = SiegeSim(clock, {"same_dead"}, siege=BLIMP, offer=(BLIMP, OTHER))
     assert_whole(sim, attack(config, sim, clock, counted=counted), BLIMP)
     assert kinds_of(sim) == ["swap", "blimp", "outside"]
+
+
+@pytest.mark.parametrize("start", [FLINGER, OTHER])
+@pytest.mark.parametrize("why", ["off", "castle_empty"])
+def test_the_machine_the_game_put_there_is_changed_for_the_slammer(
+    config, clock, trial, tmp_path, start, why
+):
+    """31.12.: after the donated Blimp the card showed the Flame Flinger, not known then, and
+    it stayed at home."""
+    on = why != "off"
+    sim, result = run(
+        config,
+        clock,
+        siege=start,
+        trial=trial if on else None,
+        rage=not on,
+        offer=(FLINGER, OTHER, SLAMMER),
+    )
+    assert_whole(sim, result, SLAMMER)
+    assert kinds_of(sim) == ["swap", "slammer"]
+    found = [(line["why"], line["start"], line["deployed"]) for line in lines(tmp_path)]
+    assert found == ([("castle_empty", start, SLAMMER)] if on else [])
+
+
+@pytest.mark.parametrize("start", [FLINGER, OTHER])
+def test_without_a_slammer_the_machine_on_the_card_goes_out(config, clock, start):
+    sim = SiegeSim(clock, siege=start, offer=(FLINGER, OTHER))
+    assert_whole(sim, attack(config, sim, clock), start)
+    assert kinds_of(sim) == ["swap", "flinger" if start == FLINGER else "other"]
 
 
 def test_a_blimp_goes_out_itself_when_it_is_too_late_for_a_change(config, clock, monkeypatch):

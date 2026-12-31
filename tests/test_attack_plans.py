@@ -20,6 +20,7 @@ from cocbot.attack_plan import (
     load_attack_plan,
 )
 from cocbot.errors import VisionError
+from cocbot.siege_look import CHOICES
 from cocbot.troop_bar import CardState
 
 PLAN_TOML = frames.REPO_ROOT / "config" / "attack_plan.toml"
@@ -229,16 +230,20 @@ def test_the_dragon_plan_uses_every_card_of_the_dragon_army():
         *DRAGON_UNITS,
         "stone_slammer",
         "battle_blimp",
+        "flame_flinger",
+        "siege_barracks",
         "clan_banner",
         "archer_queen",
         "rage_spell_clan",
     }
-    siege_units = ("wall_wrecker", "stone_slammer", "battle_blimp", "clan_banner")
+    siege_units = ("wall_wrecker", *CHOICES)
     sieges = [s for s in dragons.steps if s.unit in siege_units]
     assert [(s.unit, s.points, s.at_s) for s in sieges] == [
         ("wall_wrecker", (1,), 20.0),
         ("stone_slammer", (1,), 20.0),
         ("battle_blimp", (1,), 20.0),
+        ("flame_flinger", (1,), 20.0),
+        ("siege_barracks", (1,), 20.0),
         ("clan_banner", (1,), 20.0),
     ]
     deploys = [s for s in dragons.steps if s.unit == "dragon"]
