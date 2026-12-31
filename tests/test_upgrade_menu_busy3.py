@@ -120,3 +120,14 @@ def test_an_unknown_name_on_a_new_busy_row_stays_busy(monkeypatch):
         row = page_of(frame).rows[2]
         assert (row.kind, row.busy, row.in_progress) == (RowKind.UNKNOWN, True, True)
         assert row.price is None and not row.partial
+
+
+def test_the_feet_of_the_letters_do_not_cut_the_sixth_row():
+    """Live 31.12. (town hall 19, ``menu_busy6_feet``, no player name): y 310..312 of the
+    row 289..321 were not dark, the row ended at 308 and the list was never at its top."""
+    rows = page_of(rig.panel("menu_busy6_feet")).rows
+    busy = [row for row in rows if row.in_progress]
+    assert at_top(rows) and [row.name_id for row in busy] == [
+        "scattershot", "archer_queen", *["army_camp"] * 4,
+    ]  # fmt: skip
+    assert (busy[-1].top, busy[-1].bottom) == (289, 321)

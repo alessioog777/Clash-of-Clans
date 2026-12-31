@@ -48,6 +48,8 @@ SCALED_SEPARATOR_MAX = 68
 # that bar, but a narrow dark line: this much darker than a row at most VALLEY_ROWS above it and
 # one below it. The bar is even over many rows.
 VALLEY_MAX, VALLEY_DEPTH, VALLEY_ROWS = 90, 12, 2
+# So many rows of a dark bar in a row may be lit by the feet of the letters (three seen).
+FEET_ROWS = 4
 
 
 @dataclass(frozen=True)
@@ -157,8 +159,9 @@ def _join_busy(
     black row among them and together of busy height, are one row; the most of them that
     make one are taken. A low span whose dark rows below reach down to a border with no
     black row among them (a bar dark down to its lower edge) takes them in when that
-    makes it a busy row; a single row of the bar that is not dark (the feet of the
-    letters, live 22.12.: y 267 of the fifth row 243..277, just started) does not end it."""
+    makes it a busy row; up to FEET_ROWS rows of the bar that are not dark (the feet of the
+    letters, live 22.12.: y 267 of the fifth row 243..277, just started; live 31.12.:
+    y 310..312 of the sixth row 289..321) do not end it."""
     low = [top > LIST_TOP and bottom - top + 1 < BUSY_HEIGHT[0] for top, bottom in spans]
     out: list[tuple[int, int]] = []
     i = 0
@@ -177,9 +180,11 @@ def _join_busy(
         if low[i] and last == i and bottom < first_header:
             end = bottom
             while end + 2 < first_header and not black[end + 1]:
-                if not (dark[end + 1] or (dark[end + 2] and not black[end + 2])):
+                ahead = range(end + 1, min(end + 2 + FEET_ROWS, first_header))
+                step = next((y for y in ahead if dark[y] or black[y]), None)
+                if step is None or black[step]:
                     break
-                end += 1
+                end = step
             if black[end + 1] and BUSY_HEIGHT[0] <= end - top + 1 <= BUSY_HEIGHT[1]:
                 bottom = end
         out.append((top, bottom))
