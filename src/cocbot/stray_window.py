@@ -62,6 +62,8 @@ PLACES = (
     Place("army", "attack/army_close_x.png", Region(1084, 105, 44, 44)),
     Place("pass", "rewards/close_x.png", Region(1130, 17, 56, 56)),
     Place("notifications", "rewards/close_x.png", Region(838, 172, 60, 60)),
+    # "Crafted Defense Phase Ended!" (31.12.2026), a brown window with one green button.
+    Place("notice", "popup/notice_x.png", Region(898, 125, 80, 84)),
     # Offers and news: the places of the screen "popup" (config/screens.toml).
     Place("offer", "popup/close_x.png", Region(640, 40, 500, 320), 0.9, 12.0),
 )
