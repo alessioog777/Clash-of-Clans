@@ -5,7 +5,8 @@ castle ("!" on the card): the bar of a battle that starts with it (blimp_bar.png
 x 100, y 630), the selected siege card as Blimp and as Stone Slammer (86x140, like the cards in
 ../states) and the window with five machines (change_troops_five.png, from x 215, y 455).
 Of 2026-12-31 the window with the castle's banner and five machines, which opened a part of a
-pixel lower (change_troops_six.png, from x 205, y 455).
+pixel lower (change_troops_six.png, from x 205, y 455), and the bar of a battle that starts with
+the army's own Flame Flinger (flinger_bar.png, cut like blimp_bar.png).
 """
 
 import battle_frames
@@ -22,9 +23,11 @@ from cocbot.attack_layout import SIEGE_OUTSIDE
 from cocbot.geometry import Point, Region, Size
 from cocbot.siege_look import (
     BANNER,
+    BARRACKS,
     BLIMP,
     CHOICE_MAX_DIFF,
     CHOICES,
+    FLINGER,
     OUTSIDE,
     SLAMMER,
     find_arrows,
@@ -52,10 +55,10 @@ def looks():
     return load_siege_looks(TEMPLATES_DIR)
 
 
-def live_bar(card: str | None = None):
-    """The bar of 30.12.; ``card``: the selected siege card in its place."""
+def live_bar(card: str | None = None, name: str = "blimp"):
+    """The bar of 30.12. (or ``name``); ``card``: the selected siege card in its place."""
     frame = enemy().copy()
-    frames.put(frame, frames.data("troop_bar/live/blimp_bar.png"), Point(100, 630))
+    frames.put(frame, frames.data(f"troop_bar/live/{name}_bar.png"), Point(100, 630))
     if card is not None:
         frames.put_state_card(frame, frames.data(f"troop_bar/live/{card}.png"), SIEGE_X)
     return frame
@@ -68,13 +71,14 @@ def open_window(offer: tuple[str, ...] = ()):
     return frame
 
 
-def test_the_bar_that_starts_with_the_blimp_is_read_whole(layout, looks):
-    frame = live_bar()
+@pytest.mark.parametrize(("name", "unit"), [("blimp", BLIMP), ("flinger", FLINGER)])
+def test_the_bar_that_starts_with_another_machine_is_read_whole(layout, looks, name, unit):
+    frame = live_bar(name=name)
     bar = read_troop_bar(frame, layout)
-    assert bar is not None and bar.complete and siege_card(bar) == BLIMP
+    assert bar is not None and bar.complete and siege_card(bar) == unit
     assert [(s.unit, s.count) for s in bar.slots] == [
         ("dragon", 17),
-        (BLIMP, None),
+        (unit, None),
         ("minion_prince", None),
         ("dragon_duke", None),
         ("grand_warden", None),
@@ -104,10 +108,12 @@ def test_the_selected_card_is_named_and_has_the_green_button(layout, looks, card
     assert find_arrows(frame, slot.rect, looks) in (Point(275, 723), Point(276, 723))
 
 
-def test_no_other_card_looks_like_the_blimp_and_it_like_no_other(layout):
+@pytest.mark.parametrize("unit", [BLIMP, FLINGER, BARRACKS])
+def test_no_other_card_looks_like_the_machine_and_it_like_no_other(layout, unit):
     """By far: half of what is asked for at most, on the cards of four real bars."""
     whole = {
         "blimp": live_bar(),
+        "flinger": live_bar(name="flinger"),
         "blimp selected": live_bar("blimp_selected"),
         "slammer selected": live_bar("slammer_empty_selected"),
         "banner": banner_bar(),
@@ -122,7 +128,7 @@ def test_no_other_card_looks_like_the_blimp_and_it_like_no_other(layout):
         for slot in read_troop_bar(frame, layout).slots:
             seen.add(slot.unit)
             for icon in layout.icons:
-                if icon.unit == slot.unit or BLIMP not in (icon.unit, slot.unit):
+                if icon.unit == slot.unit or unit not in (icon.unit, slot.unit):
                     continue
                 height, width = icon.template.image.shape[:2]
                 x, y = slot.rect.x + icon.offset.x, slot.rect.y + icon.offset.y
@@ -130,12 +136,15 @@ def test_no_other_card_looks_like_the_blimp_and_it_like_no_other(layout):
                 match = match_in_region(frame, icon.template, area)
                 assert match.score < 0.75, (name, slot.unit, icon.unit)
                 assert difference(frame, icon.template, match) > 2 * layout.max_icon_diff
-    assert {BLIMP, SLAMMER, BANNER, "balloon", "dragon", "dragon_rider"} <= seen
+    assert {BLIMP, FLINGER, SLAMMER, BANNER, "balloon", "dragon", "dragon_rider"} <= seen
 
 
-def test_the_window_offers_the_blimp_and_the_slammer(layout, looks):
+def test_the_window_offers_every_machine_of_the_army(layout, looks):
     choices = find_choices(open_window(), layout.icons, looks)
-    assert choices == {BLIMP: Point(270, 542), SLAMMER: Point(606, 541)}
+    assert set(choices) == {BLIMP, FLINGER, BARRACKS, SLAMMER}
+    assert (choices[BLIMP], choices[SLAMMER]) == (Point(270, 542), Point(606, 541))
+    # The donated Flame Flinger stands left of the one of the army.
+    assert abs(choices[FLINGER].x - 354) <= 1 and abs(choices[BARRACKS].x - 522) <= 1
     assert find_choices(live_bar(), layout.icons, looks) is None
 
 
@@ -144,14 +153,14 @@ def test_the_window_that_opens_a_little_lower_is_known_too(layout, looks):
     frame = battle_frames.dimmed(put_counters(enemy().copy()))
     frames.put(frame, frames.data("troop_bar/live/change_troops_six.png"), Point(205, 455))
     choices = find_choices(frame, layout.icons, looks)
-    assert set(choices) == {BLIMP, SLAMMER}
+    assert set(choices) == {BLIMP, FLINGER, BARRACKS, SLAMMER}
     assert abs(choices[BLIMP].x - 260) <= 3 and abs(choices[SLAMMER].x - 680) <= 3
     assert all(530 <= point.y <= 560 for point in choices.values())
 
 
 def test_no_machine_of_the_window_is_taken_for_another(layout):
     frame = open_window()
-    for number, unit in enumerate([BLIMP, "", "", "", SLAMMER]):
+    for number, unit in enumerate([BLIMP, FLINGER, FLINGER, BARRACKS, SLAMMER]):
         card = Region(228 + 84 * number, 495, 86, 108)
         for icon in layout.icons:
             if icon.kind is SlotKind.SIEGE and icon.unit != unit:
@@ -163,7 +172,7 @@ def test_no_machine_of_the_window_is_taken_for_another(layout):
 @pytest.mark.parametrize("unit", [BLIMP, SLAMMER])
 def test_of_twins_the_first_is_taken(layout, looks, unit):
     choices = find_choices(open_window((OTHER, unit, OTHER, unit, unit)), layout.icons, looks)
-    assert set(choices) == {unit} and choices[unit].x in (354, 353)
+    assert set(choices) == {unit, OTHER} and choices[unit].x in (354, 353)
 
 
 @pytest.mark.parametrize("unit", [BLIMP, SLAMMER, OUTSIDE])
@@ -184,7 +193,7 @@ def test_beside_the_window_is_tapped_on_any_dimmed_village():
     assert tapper.siege_pick(OUTSIDE).sent and tapper.taps[-1].point == SIEGE_OUTSIDE[SIZE]
 
 
-def test_a_window_without_a_known_machine_can_still_be_closed():
+def test_a_window_without_the_wanted_machine_can_still_be_closed():
     device = Recorder(open_window((OTHER, OTHER)))
     tapper = tapper_for(device, None)
     assert not tapper.siege_pick(SLAMMER).sent
@@ -229,7 +238,7 @@ def test_scaled_pictures_of_the_blimp_are_read_like_those_of_the_slammer(
         bar = read_troop_bar(soft(live_bar(), height, way), layout)
         assert bar.slots[1].unit in ((BLIMP,) if wide else (BLIMP, None))
         choices = find_choices(soft(open_window(), height, way), layout.icons, looks)
-        assert choices is not None and set(choices) == {BLIMP, SLAMMER}
+        assert choices is not None and set(choices) == {BLIMP, FLINGER, BARRACKS, SLAMMER}
         for unit, x in ((BLIMP, 270), (SLAMMER, 606)):
             assert abs(choices[unit].x - x) <= 2 and abs(choices[unit].y - 541) <= 3
 

@@ -233,7 +233,8 @@ unless = ["pekka", "dragon_rider", "royal_champion", "dragon_duke"]
   # The siege card: the Wall Wrecker of the clan castle, or the Stone Slammer when the
   # clan castle is empty, or the Battle Blimp when it was chosen last ([attack] siege_trial).
   # A battle has one of them; the steps of the others are skipped (attack_step_skipped
-  # why=not_in_bar). In every plan the Blimp has the point and the time of the Slammer.
+  # why=not_in_bar). In every plan the Blimp, the Flame Flinger and the Siege Barracks
+  # have the point and the time of the Slammer: they go only when it cannot be chosen.
   [[plan.step]]
   unit = "wall_wrecker"
   action = "deploy"
@@ -248,6 +249,18 @@ unless = ["pekka", "dragon_rider", "royal_champion", "dragon_duke"]
 
   [[plan.step]]
   unit = "battle_blimp"
+  action = "deploy"
+  points = [1]
+  at_s = 20
+
+  [[plan.step]]
+  unit = "flame_flinger"
+  action = "deploy"
+  points = [1]
+  at_s = 20
+
+  [[plan.step]]
+  unit = "siege_barracks"
   action = "deploy"
   points = [1]
   at_s = 20
@@ -398,6 +411,18 @@ aim_spells = true
 
   [[plan.step]]
   unit = "battle_blimp"
+  action = "deploy"
+  points = [1]
+  at_s = 10
+
+  [[plan.step]]
+  unit = "flame_flinger"
+  action = "deploy"
+  points = [1]
+  at_s = 10
+
+  [[plan.step]]
+  unit = "siege_barracks"
   action = "deploy"
   points = [1]
   at_s = 10
@@ -565,6 +590,18 @@ aim_spells = true
 
   [[plan.step]]
   unit = "battle_blimp"
+  action = "deploy"
+  points = [1]
+  at_s = 14
+
+  [[plan.step]]
+  unit = "flame_flinger"
+  action = "deploy"
+  points = [1]
+  at_s = 14
+
+  [[plan.step]]
+  unit = "siege_barracks"
   action = "deploy"
   points = [1]
   at_s = 14
@@ -787,6 +824,18 @@ aim_spells = true
 
   [[plan.step]]
   unit = "battle_blimp"
+  action = "deploy"
+  points = [1]
+  at_s = 10
+
+  [[plan.step]]
+  unit = "flame_flinger"
+  action = "deploy"
+  points = [1]
+  at_s = 10
+
+  [[plan.step]]
+  unit = "siege_barracks"
   action = "deploy"
   points = [1]
   at_s = 10

@@ -6,7 +6,9 @@ Troops" above the card: one card per choice (the banner, the siege machines of t
 lit, over a frame that is dimmed. Seen on 2026-12-24 with the Stone Slammer as the only
 siege machine, and on 2026-12-30 with five: a donated Battle Blimp and Flame Flinger (the
 badge of the clan at their upper left) and three of the army, the chosen one among them.
-There no banner is offered. Everything here is found by its picture, or it is not there.
+There no banner is offered. When a donated machine that was chosen last is gone, the game puts
+the first one of the army on the card (seen on 2026-12-31: the Flame Flinger). Everything here
+is found by its picture, or it is not there.
 """
 
 from collections.abc import Mapping, Sequence
@@ -25,8 +27,10 @@ from cocbot.vision import MatchResult, Template, difference, load_template, matc
 BANNER = "clan_banner"
 SLAMMER = "stone_slammer"
 BLIMP = "battle_blimp"
+FLINGER = "flame_flinger"
+BARRACKS = "siege_barracks"
 # What the bot finds in the window.
-CHOICES = (SLAMMER, BLIMP, BANNER)
+CHOICES = (SLAMMER, BLIMP, FLINGER, BARRACKS, BANNER)
 # No choice, but a place beside the window: a tap there closes it and changes nothing.
 OUTSIDE = "outside"
 

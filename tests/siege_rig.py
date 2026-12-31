@@ -13,7 +13,7 @@ from scout_rig import shown
 
 from cocbot.battle_layout import contains
 from cocbot.geometry import Frame, Point, Region
-from cocbot.siege_look import BANNER, BLIMP, OUTSIDE, SLAMMER
+from cocbot.siege_look import BANNER, BARRACKS, BLIMP, FLINGER, OUTSIDE, SLAMMER
 from cocbot.troop_bar import CardState, SlotKind, TroopBar
 
 RAGE = "rage_spell"
@@ -23,6 +23,8 @@ SIEGE_KINDS = {
     BANNER: (SlotKind.SIEGE, None),
     SLAMMER: (SlotKind.SIEGE, None),
     BLIMP: (SlotKind.SIEGE, None),
+    FLINGER: (SlotKind.SIEGE, None),
+    BARRACKS: (SlotKind.SIEGE, None),
     CLAN_RAGE: (SlotKind.SPELL, 1),
 }
 SIEGE_X = dict(frames.DRAGON_ARMY)["wall_wrecker"]
@@ -36,8 +38,8 @@ SLAMMER_CARD = Region(SIEGE_X + 95, 501, 76, 98)
 FIVE = "troop_bar/live/change_troops_five.png"
 FIVE_AT = Point(SIEGE_X - 8, 455)
 FIVE_CARDS = [Region(17 + 84 * number, 45, 77, 99) for number in range(5)]
-OTHER = "siege_barracks"
-NOTES = {BANNER: "banner", SLAMMER: "slammer", BLIMP: "blimp", OTHER: "other"}
+OTHER = BARRACKS
+NOTES = {BANNER: "banner", SLAMMER: "slammer", BLIMP: "blimp", FLINGER: "flinger", OTHER: "other"}
 # The own gold counter, far beside the window.
 OUTSIDE_AT = Point(1080, 35)
 ARROWS_AT = Point(SIEGE_X + 33, 712)
@@ -47,7 +49,7 @@ BUTTON = Region(SIEGE_X + 32, 710, 43, 27)
 def window_of(offer: tuple[str, ...]) -> Frame:
     """The live window with the machines ``offer`` on its cards, the rest of it empty."""
     live = frames.data(FIVE)
-    cards = {BLIMP: 0, OTHER: 3, SLAMMER: 4}
+    cards = {BLIMP: 0, FLINGER: 2, OTHER: 3, SLAMMER: 4}
     picture = live.copy()
     for number, place in enumerate(FIVE_CARDS):
         if number >= len(offer):

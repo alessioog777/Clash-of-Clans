@@ -4,14 +4,15 @@
 A filled clan castle may put its banner on the siege card: deployed like that its troops walk
 in from the edge, the Stone Slammer flies to defenses and lets them out where it falls or
 lands. The game also remembers the machine that was chosen last: a Battle Blimp left there by
-the trial (``siege_trial``) or by the user is changed back. While that trial is on, the window
+the trial (``siege_trial``) or by the user is changed back, and so is the Flame Flinger, which
+the game puts there when a donated machine is used up. While that trial is on, the window
 is opened in each of its battles, and it says which of the two machines goes.
 
 The change is made before the first spell or troop. Whatever goes wrong is harmless: no tap of
 this module can fall on the map (``AttackTapper.siege_swap``, ``siege_pick``), it ends within
 ``SIEGE_S``, the window is closed without a change if possible (``_closing_tap``; also when a slow
 game opens it only later: ``_close_late_window``), and the plan then puts down what the card shows:
-banner, Slammer and Blimp have a step each.
+the banner and each machine of ``CHOICES`` have a step.
 """
 
 import logging
@@ -23,7 +24,7 @@ from cocbot.attack_cards import units_of
 from cocbot.attack_layout import SIEGE_CLOSES, SIEGE_TRIES
 from cocbot.attack_plan import AttackPlan, Timing
 from cocbot.attack_tap import AttackTapper, Outcome, Sight
-from cocbot.siege_look import BANNER, BLIMP, CHOICES, OUTSIDE, SLAMMER, siege_card
+from cocbot.siege_look import BANNER, CHOICES, OUTSIDE, SLAMMER, siege_card
 from cocbot.siege_trial import LATE, NO_WINDOW, SIDES, SiegeTrial
 from cocbot.supervisor import format_event
 from cocbot.troop_bar import TroopBar
@@ -91,7 +92,7 @@ class SiegeOut:
             trial = None
         planned = any(step.unit == SLAMMER for step in plan.steps)
         if start is None or (
-            trial is None and (start == SLAMMER or not planned or (start == BLIMP and late))
+            trial is None and (start == SLAMMER or not planned or (start != BANNER and late))
         ):
             return
         begun = self._clock()
