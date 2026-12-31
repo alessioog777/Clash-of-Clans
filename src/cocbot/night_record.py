@@ -49,6 +49,8 @@ class BattleRecord:
     # taken back if the button still says "1x" afterwards).
     places: dict[int, set[Point]] = field(default_factory=dict)
     fast: dict[int, float] = field(default_factory=dict)
+    # (stage, slot, where, when) of every troop in the order they went down.
+    drops: list[tuple[int, int, Point, float]] = field(default_factory=list)
     # Per slot: when it was first seen dead.
     dead: dict[int, float] = field(default_factory=dict)
     # (stage, when, whether the bot had tapped) of every load of the hero's ability.
@@ -89,6 +91,7 @@ class BattleRecord:
         if self.started_at is None:
             self.started_at = now
         self.places.setdefault(self.stage, set()).add(point)
+        self.drops.append((self.stage, slot, point, now))
         if slot == HERO:
             self.hero_since, self._hero = now, None
 
@@ -180,6 +183,10 @@ class BattleRecord:
         return {
             "hero_hold_s": self.hero_hold_s,
             "drop_places": {str(stage): len(points) for stage, points in self.places.items()},
+            "drops": [
+                {"stage": stage, "slot": slot, "x": int(at.x), "y": int(at.y), "s": self._at(when)}
+                for stage, slot, at, when in self.drops
+            ],
             "dead_s": self._deaths(self.dead),
             "stage1_dead_s": self._deaths(
                 self.dead if self.cleared_dead is None else self.cleared_dead
