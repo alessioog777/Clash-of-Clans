@@ -58,6 +58,13 @@ def test_the_league_window_of_28_12_hangs_lower_and_is_closed_too():
     assert window_x(league) == ("army", Point(1106, 131))
 
 
+def test_the_notice_of_31_12_is_closed_too():
+    """ "Crafted Defense Phase Ended!" after an attack: the farm stood still behind it."""
+    notice = read_image(frames.DATA_DIR / "window" / "crafting.webp")
+    assert frames.shipped_classifier().classify(notice).screen is Screen.UNKNOWN
+    assert window_x(notice) == ("notice", Point(938, 167))
+
+
 def test_it_is_found_in_a_scaled_picture_too(profile):
     larger = cv2.resize(profile, (1280, 800), interpolation=cv2.INTER_LINEAR)
     again = cv2.resize(larger, (1200, 750), interpolation=cv2.INTER_AREA)
