@@ -220,7 +220,8 @@ class SiegeOut:
         self._siege_other = self._siege_other or unit not in (shown, OUTSIDE)
 
     def _close_late_window(self, sight: Sight) -> None:
-        """Close the window when it stands open while the battle waits for the village."""
+        """Close the window when it stands open while the battle waits for the village: also one
+        that is not known by its title, as long as the frame stays dimmed."""
         shown = siege_card(self._tapper.reference)
         if not self._siege_asked or shown is None or self._siege_closings >= SIEGE_CLOSES:
             return
@@ -228,9 +229,9 @@ class SiegeOut:
             # The last tap may still work, and the next one may choose another machine.
             return
         choices = self._tapper.siege_choices(sight.frame)
-        if choices is None:
+        if choices is None and sight.dimmed is not True:
             return
-        unit = self._closing_tap(shown, choices)
+        unit = OUTSIDE if choices is None else self._closing_tap(shown, choices)
         if self._tapper.siege_pick(unit).sent:
             self._siege_closings += 1
             self._closed_with(unit, shown)
