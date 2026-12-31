@@ -205,34 +205,14 @@ SQUAD_LIST = [
 ]  # fmt: skip
 
 
-def squad_pages(warden=36, **barracks):
-    """Both pages; on the first the Warden's badge is ``warden`` (live unread) and the row
-    of the Squad Barracks is changed by ``barracks``."""
-    first, second = (rows_of(name) for name in SQUAD)
-    changed = {"grand_warden": {"badge": warden}, "squad_barracks": barracks}
-    return [tuple(replace(r, **changed.get(r.name_id, {})) for r in first), second]
-
-
-NAMELESS = {"kind": RowKind.UNKNOWN, "name_id": None, "count": None}
-
-
 def test_the_live_pages_with_the_squad_barracks_join():
-    listing = union_pages([rows_of(name) for name in SQUAD])
+    pages = [rows_of(name) for name in SQUAD]
+    listing = union_pages(pages)
     assert [row.name_id for row in listing.rows] == SQUAD_LIST
     assert (listing.moved, listing.reason) == (True, NO_END_PROOF)
-
-
-def test_a_nameless_row_joins_beside_a_row_with_an_open_price():
-    first, second = squad_pages(**NAMELESS)
-    prices = [[r.price for r in page if r.name_id == "spiky_tower"] for page in (first, second)]
-    assert sorted(prices, key=str) == [[500000], [None]]
-    listing = union_pages([first, second])
-    assert [row.name_id for row in listing.rows] == SQUAD_LIST
-
-
-@pytest.mark.parametrize(
-    ("warden", "other"),
-    [(None, {}), (35, {}), (36, {"price": 3900000}), (36, {"badge": 4}), (36, {"badge": None})],
-)
-def test_a_nameless_row_needs_three_equal_rows_and_no_field_that_differs(warden, other):
-    assert union_pages(squad_pages(warden, **NAMELESS, **other)).reason == GAP
+    # Without the name on one page, beside a price read on one page only: a gap, as before.
+    nameless = {"kind": RowKind.UNKNOWN, "name_id": None, "count": None}
+    first = tuple(
+        replace(row, **nameless) if row.name_id == "squad_barracks" else row for row in pages[0]
+    )
+    assert union_pages([first, pages[1]]).reason == GAP

@@ -16,10 +16,9 @@ keeps whichever read says more.
 One row of such a run may have its name unread on one of the two pages (``_same_place``;
 live 22.12.: "Wall x 89", its count not read at one place of the scroll). The list is
 rigid, so it is the same row when its badge, price and resource are read alike on both
-pages, it has the same height, at least MIN_ANCHORS other rows of the run are an ``_anchor``,
-the rest are ``_alike``, and all moved by one distance. (The rest: live 31.12. the red price
-of "Spiky Tower x 2" was read on one page only, beside "Squad Barracks" without its name.)
-The merged row is the one with the name; a name unread on both pages stays unread.
+pages, it has the same height, every other row of the run is an ``_anchor``, at least
+MIN_ANCHORS of them, and all moved by one distance. The merged row is the one with the
+name; a name unread on both pages stays unread.
 
 The listing is complete only when the end is proven: the list moved at least once, then
 a swipe did not move it (a page equal to the one before) and its last full row is the
@@ -191,12 +190,17 @@ def _same_place(a: MenuRow, b: MenuRow) -> bool:
 
 def _joins(pairs: list[tuple[MenuRow, MenuRow]]) -> bool:
     """Whether the rows of ``pairs`` are the same rows by what was read of them: all
-    ``_alike`` with one ``_anchor``, or one ``_same_place`` beside MIN_ANCHORS anchors."""
+    ``_alike`` with one ``_anchor``, or one ``_same_place`` among MIN_ANCHORS anchors."""
     strange = [(a, b) for a, b in pairs if not _alike(a, b)]
     anchors = sum(_anchor(a, b) for a, b in pairs)
     if not strange:
         return anchors >= 1
-    return len(strange) == 1 and _same_place(*strange[0]) and anchors >= MIN_ANCHORS
+    return (
+        len(strange) == 1
+        and _same_place(*strange[0])
+        and anchors == len(pairs) - 1
+        and anchors >= MIN_ANCHORS
+    )
 
 
 def same_row(a: MenuRow, b: MenuRow) -> bool:
