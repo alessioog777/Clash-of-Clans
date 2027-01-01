@@ -33,6 +33,9 @@ from cocbot.night_tap import allowed
 # The words "Heroes Boosted" lie over the map and are no building. ("Army Boosted" lies where
 # ``built`` does not look.) A 16:9 frame is black there, and the map beside it is seen.
 BOOSTED = Region(338, 533, 182, 56)
+# "Boost Army" left of it, there as long (seen 157..328 x 538..582). A tap in the gap between
+# the two, at 337, 540 and 335, 535, opened its window and cost the battle (1.1.2027).
+BOOST_ARMY = Region(150, 533, 188, 56)
 # The row of stones along both lower edges of the floor is no building either: small parts
 # whose middle is so close to the edge (battles 816, 887 and 918).
 RIM_AREA, RIM_PX = 2500, 25
@@ -85,17 +88,19 @@ def _distinct(outline: Outline) -> list[Point]:
     return list(dict.fromkeys(drop_points(outline, len(SPREAD))))
 
 
+def _inside(point: Point, area: Region) -> bool:
+    inside_x = area.x <= point.x < area.x + area.w
+    return inside_x and area.y <= point.y < area.y + area.h
+
+
 def _in_words(point: Point) -> bool:
-    if scaled.wide():
-        return False
-    inside_x = BOOSTED.x <= point.x < BOOSTED.x + BOOSTED.w
-    return inside_x and BOOSTED.y <= point.y < BOOSTED.y + BOOSTED.h
+    return not scaled.wide() and _inside(point, BOOSTED)
 
 
 def on_button(point: Point) -> bool:
-    """Under "Boost Heroes", which is there until the first troop is on the field and takes the
-    tap (refused in 16 of 20 battles that began there, 28.12.2026)."""
-    return _in_words(point)
+    """Under "Boost Army" or "Boost Heroes", which are there until the first troop is on the
+    field and take the tap (refused in 16 of 20 battles that began there, 28.12.2026)."""
+    return _in_words(point) or (not scaled.wide() and _inside(point, BOOST_ARMY))
 
 
 def first_places(

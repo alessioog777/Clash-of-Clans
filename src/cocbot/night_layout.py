@@ -95,6 +95,8 @@ CARD_POINTS = (Point(158, CARD_Y), *(Point(left + 38, CARD_Y) for left in CARD_L
 # in it changes the army.
 CHANGE_TITLE = Region(120, 450, 900, 36)
 CHANGE_CLOSE = Point(191, 417)
+# The X of "Boost Troops and Spells?". Its blue button far below uses up a potion.
+POTION_X = Point(827, 250)
 # "Change Heroes" (live 28.12.): the green button on the hero's card, its title and its cards.
 HERO_SWAP = Region(153, 713, 40, 20)
 HERO_TITLE = Region(112, 466, 180, 34)

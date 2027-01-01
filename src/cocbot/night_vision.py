@@ -36,6 +36,7 @@ from cocbot.night_layout import (
     LAB,
     LAB_TAB,
     PANEL_SHIFT,
+    POTION_X,
     RESULT_STARS,
     RETURN_HOME,
     SEARCH_CANCEL,
@@ -246,6 +247,11 @@ def change_window(frame: Frame) -> bool:
     """The window "Change Troops" or "Change Heroes" lies over the troop bar of a battle."""
     troops = found(require(frame), "change_title", CHANGE_TITLE) is not None
     return troops or hero_window(frame)
+
+
+def boost_window(frame: Frame) -> bool:
+    """ "Boost Troops and Spells?" lies over the battle: the X of that kind of question."""
+    return not scaled.wide() and found(require(frame), "potion_x", around(POTION_X, 30)) is not None
 
 
 def hero_window(frame: Frame) -> bool:

@@ -24,6 +24,7 @@ from cocbot.night_layout import (
     COUNTER_BARS,
     HERO_SWAP,
     HERO_TAKE,
+    POTION_X,
     SEARCH_CANCEL,
     SPEED,
     TROOP_SWAPS,
@@ -141,6 +142,8 @@ KINDS: Mapping[str, NightKind] = {
     "change_close": NightKind(
         Region(CHANGE_CLOSE.x - 10, CHANGE_CLOSE.y - 10, 20, 20), 40, after=0.35
     ),
+    # The X of "Boost Troops and Spells?", opened by a tap beside "Boost Army".
+    "boost_close": NightKind(Region(POTION_X.x - 10, POTION_X.y - 10, 20, 20), 6, after=0.35),
     # The green button on the hero's card, and a hero in the window it opens.
     "swap_hero": NightKind(HERO_SWAP, 12, after=0.3),
     "take_hero": NightKind(HERO_TAKE, 12, after=0.3),
