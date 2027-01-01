@@ -210,6 +210,7 @@ def test_every_button_belongs_to_one_screen_and_one_area(layout):
         "star_bonus_claim": Screen.STAR_BONUS,
         "chest": Screen.BONUS_CHEST,
         "chest_continue": Screen.CHEST_REWARD,
+        "card_pack": Screen.CARD_PACK,
     }
     for name, button in layout.buttons.items():
         assert button.screen is BUTTON_SCREENS[name]

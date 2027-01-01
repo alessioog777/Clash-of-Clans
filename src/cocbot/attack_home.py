@@ -60,6 +60,7 @@ _BUTTONS = {
     Screen.STAR_BONUS: "star_bonus_claim",
     Screen.BONUS_CHEST: "chest",
     Screen.CHEST_REWARD: "chest_continue",
+    Screen.CARD_PACK: "card_pack",
 }
 
 

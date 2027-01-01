@@ -94,7 +94,7 @@ def test_no_input_without_full_gold_or_a_readable_builder_counter(cfg, change, w
 
 
 def test_no_input_without_a_free_builder(cfg, monkeypatch):
-    monkeypatch.setattr("cocbot.upgrade.read_fraction", lambda frame, region: (0, 5))
+    monkeypatch.setattr("cocbot.upgrade.read_builder_strip", lambda frame: (0, 5))
     game = rig.Game()
     _, result = run(cfg, game)
     assert (result.status, result.reason) == (UpgradeStatus.SKIPPED, "no free builder")

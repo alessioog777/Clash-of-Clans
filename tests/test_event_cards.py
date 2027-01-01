@@ -5,11 +5,13 @@ tap. Names, numbers and the village are covered in the three pictures."""
 import frames
 import pytest
 
+from cocbot.builder_count import read_builder_strip
 from cocbot.geometry import Point
 from cocbot.handlers import CHEST_POINTS
 from cocbot.images import read_image
 from cocbot.state import Screen
 from cocbot.stray_window import village_behind, window_x
+from cocbot.upgrade_menu_screens import builder_face, read_builders
 
 WORD_AT = Point(38, 711)
 
@@ -63,28 +65,59 @@ def test_the_offer_of_the_season_is_closed_by_its_x_and_never_by_its_price(class
 
 
 def test_the_bank_of_the_season_and_the_trader_are_known(classifier):
-    assert classifier.classify(window("bank")).screen is Screen.BONUS_CHEST
+    assert classifier.classify(window("bank")).screen is Screen.SEASON_BANK
     assert classifier.classify(window("event_talk")).screen is Screen.EVENT_TALK
 
 
 @pytest.mark.parametrize(
     "name, at, screen",
     [
-        ("card_tap_en", Point(565, 113), Screen.BONUS_CHEST),
-        ("card_pack", Point(525, 190), Screen.BONUS_CHEST),
         ("card_continue_en", Point(564, 608), Screen.CHEST_REWARD),
         ("bank_continue_en", Point(560, 616), Screen.CHEST_REWARD),
     ],
 )
-def test_the_pack_and_both_rewards_are_known(classifier, name, at, screen):
+def test_both_rewards_are_known(classifier, name, at, screen):
     frame = frames.texture(3)
     frames.put(frame, frames.template(f"battle/{name}.png"), at)
     assert classifier.classify(frame).screen is screen
 
 
+def test_a_half_torn_pack_is_known(classifier):
+    """Live 1.1. after a battle: without "Tap!" the bot stood before it for a minute."""
+    assert classifier.classify(window("torn_pack")).screen is Screen.CARD_PACK
+
+
 def test_each_point_lies_on_what_it_opens():
     """The pack 505..735 x 190..550, the pig 515..710 x 305..475, "Continue" of the bank
     539..662 x 605..654 and of the card 536..710 x 597..654, "Open Pack!" 328..492 x 491..550."""
-    assert CHEST_POINTS[Screen.BONUS_CHEST] == Point(590, 400)
+    assert CHEST_POINTS[Screen.CARD_PACK] == Point(590, 400)
+    assert CHEST_POINTS[Screen.SEASON_BANK] == Point(590, 400)
     assert CHEST_POINTS[Screen.CHEST_REWARD] == Point(600, 628)
     assert CHEST_POINTS[Screen.EVENT_TALK] == Point(410, 520)
+
+
+# -- the goblin an event lends -----------------------------------------------------------------
+
+
+def goblin_frame(name: str, x: int, y: int):
+    frame = frames.texture(5)
+    frames.put(frame, read_image(frames.DATA_DIR / "menu" / f"{name}.png"), Point(x, y))
+    return frame
+
+
+def test_the_goblin_is_no_free_builder():
+    """ "1/7" with his face while all six own builders were at work."""
+    village, menu = goblin_frame("goblin_hud", 1070, 560), goblin_frame("goblin_tab", 806, 664)
+    assert read_builders(village, Screen.VILLAGE) == (0, 6)
+    assert read_builders(menu, Screen.BUILDER_MENU) == (0, 6)
+    assert read_builder_strip(village) == (0, 6)
+
+
+def test_the_menu_opens_by_his_face_too():
+    assert builder_face(goblin_frame("goblin_hud", 1070, 560)) is not None
+
+
+def test_seven_builders_without_his_face_stay_unread():
+    village = goblin_frame("goblin_hud", 1070, 560)
+    village[565:597, 1079:1121] = 90
+    assert read_builders(village, Screen.VILLAGE) is None and builder_face(village) is None

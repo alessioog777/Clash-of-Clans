@@ -103,7 +103,8 @@ tap_y = 668
 
 # Buttons of the screens after a battle, each tapped only while a frame shows its screen
 # (fixed in the code: go_home - battle_result, notification_close - notification_popup,
-# star_bonus_claim - star_bonus, chest - bonus_chest, chest_continue - chest_reward).
+# star_bonus_claim - star_bonus, chest - bonus_chest, chest_continue - chest_reward,
+# card_pack - card_pack).
 #   tap   [x, y]: the point that is tapped; must lie inside `rect`
 #   rect  [x, y, w, h]: the button itself
 
@@ -138,3 +139,9 @@ rect = [470, 220, 250, 270]
 name = "chest_continue"
 tap = [600, 628]
 rect = [490, 585, 197, 63]
+
+# A pack of the event "Clash of Cards": tapped until it is torn open.
+[[button]]
+name = "card_pack"
+tap = [590, 400]
+rect = [510, 240, 215, 250]

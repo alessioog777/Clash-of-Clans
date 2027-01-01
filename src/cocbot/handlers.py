@@ -33,6 +33,8 @@ SYSTEM_DIALOG_LOG_INTERVAL_S = 60.0
 CHEST_POINTS = {
     Screen.BONUS_CHEST: Point(590, 400),
     Screen.CHEST_REWARD: Point(600, 628),
+    Screen.CARD_PACK: Point(590, 400),
+    Screen.SEASON_BANK: Point(590, 400),
     Screen.EVENT_TALK: Point(410, 520),
 }
 CHEST_FRAME = Size(1200, 750)

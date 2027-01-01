@@ -8,14 +8,14 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from cocbot.builder_count import read_builder_strip
 from cocbot.config import Config
 from cocbot.errors import InputError, UpgradeConfigError, UpgradeError, VisionError
 from cocbot.geometry import Frame
-from cocbot.glyphs import read_fraction
 from cocbot.handlers import DryRunDevice
 from cocbot.screencap import decode_frame
 from cocbot.upgrade import GOES_ON, UpgradeStatus
-from cocbot.upgrade_layout import BUILDER_STRIP, SUPPORTED_RESOURCES
+from cocbot.upgrade_layout import SUPPORTED_RESOURCES
 from cocbot.upgrade_menu_cli import format_result, read_menu_files, run_menu_once
 from cocbot.upgrade_run import (
     UpgradeFiles,
@@ -92,7 +92,7 @@ def describe(
     of ``upgrade.resources``."""
     resources = config.upgrade.resources
     counters = read_resources(frame, files.village.counters)
-    builders = read_fraction(frame, BUILDER_STRIP)
+    builders = read_builder_strip(frame)
     view = view_fit(frame, files.layout.view_probes)
     banner = wall_banner(frame)
     where = (

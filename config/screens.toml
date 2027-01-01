@@ -570,21 +570,13 @@ id = "battle_result"
 # A chest on its table (star bonus, or in a brighter room the event "Treasure Hunt"; the
 # latter also waits at a start of the game): the word "Tap!" above it. The word pulses, so a poll can
 # miss it (f07_home_3, 6 s into the scene: difference 22, not accepted) and stay unknown.
-# The same point also opens a pack of the event "Clash of Cards" and, at the start of a
-# season, the "Hoggy Bank" (both 1.1.2027).
 [[screen]]
 id = "bonus_chest"
 
   [[screen.anchor]]
   name = "tap_hint"
-  template = [
-    "battle/chest_tap_en.png",
-    "battle/chest_tap_event_en.png",
-    "battle/card_tap_en.png",
-    "battle/card_pack.png",
-    "battle/bank_pig.png",
-  ]
-  region = [490, 95, 230, 385]
+  template = ["battle/chest_tap_en.png", "battle/chest_tap_event_en.png"]
+  region = [490, 130, 180, 90]
   threshold = 0.9
   max_diff = 12
 
@@ -604,6 +596,21 @@ id = "chest_reward"
   region = [495, 580, 185, 66]
   threshold = 0.9
   max_diff = 12
+
+# A pack of the event "Clash of Cards", after a battle too (1.1.2027): three taps tear it
+# open. "Tap!" is gone after the first one, so the pack's lower edge counts, which stays whole.
+[[screen]]
+id = "card_pack"
+anchor = [
+  { name = "pack_edge", template = "battle/card_pack.png", region = [548, 490, 144, 68], threshold = 0.9, max_diff = 12 },
+]
+
+# The "Hoggy Bank" at the first start of a season (1.1.2027): a silver pig on a stone.
+[[screen]]
+id = "season_bank"
+anchor = [
+  { name = "pig", template = "battle/bank_pig.png", region = [610, 376, 84, 76], threshold = 0.9, max_diff = 12 },
+]
 
 # The trader with a pack of cards in his hand tells of the event "Clash of Cards", first with
 # words alone, then with the free starter pack's button "Open Pack!" (1.1.2027).

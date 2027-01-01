@@ -16,14 +16,14 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from cocbot import scaled
+from cocbot.builder_count import read_builder_strip, read_builders_tab
 from cocbot.geometry import Frame, Point, Region
-from cocbot.glyphs import read_fraction
 from cocbot.state import Screen
-from cocbot.upgrade_layout import BUILDER_STRIP
 from cocbot.upgrade_menu_points import (
     FACE_AREA,
     FACE_BOX,
     FACE_TEMPLATE,
+    GOBLIN_TEMPLATE,
     LOCATE_MAX_DIFF,
     LOCATE_MIN_SCORE,
     MENU_COUNTER_DX,
@@ -43,7 +43,6 @@ from cocbot.upgrade_menu_points import (
     TH_BLOCKED_X_TEMPLATE,
     WIDE_FACE_MIN_SCORE,
 )
-from cocbot.upgrade_menu_vision import read_builders_tab
 from cocbot.upgrade_vision import template
 from cocbot.village import CounterLayout, read_resources
 from cocbot.vision import difference, match_in_region
@@ -126,7 +125,7 @@ def read_builders(frame: Frame, screen: Screen) -> tuple[int, int] | None:
     """The builders "F/T" in the layout of ``screen``: the strip above "Bauen" on VILLAGE
     and PLACEMENT, the builders tab on BUILDER_MENU; None elsewhere or when unsure."""
     if screen in (Screen.VILLAGE, Screen.PLACEMENT):
-        return read_fraction(frame, BUILDER_STRIP)
+        return read_builder_strip(frame)
     if screen is Screen.BUILDER_MENU:
         return read_builders_tab(frame)
     return None
@@ -139,6 +138,7 @@ def builder_face(frame: Frame) -> Point | None:
     """The centre of the builder face above "5/5" (the menu's open point), or None."""
     least = WIDE_FACE_MIN_SCORE if scaled.wide() else None
     found = locate(frame, FACE_TEMPLATE, FACE_AREA, min_score=least)
+    found = found or locate(frame, GOBLIN_TEMPLATE, FACE_AREA, min_score=least)
     if found is None or not _inside(found.centre, FACE_BOX):
         return None
     return found.centre

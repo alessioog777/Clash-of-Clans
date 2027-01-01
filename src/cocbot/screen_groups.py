@@ -37,6 +37,8 @@ UNATTENDED_SCREENS = (
     Screen.STAR_BONUS,
     Screen.BONUS_CHEST,
     Screen.CHEST_REWARD,
+    Screen.CARD_PACK,
+    Screen.SEASON_BANK,
     Screen.EVENT_TALK,
     Screen.BUILDER_MENU,
 )

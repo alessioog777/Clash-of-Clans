@@ -117,7 +117,9 @@ BUDGETS: Mapping[str, int] = {
     "rate_never": 3,
     "try_again": 5,
     "chest": 12,
-    "chest_continue": 3,
+    # The chest and after it the card of the event.
+    "chest_continue": 5,
+    "card_pack": 9,
     "speed": MAX_SPEED_TAPS,
     # A card of the reward popup: the one during a battle and the one after it.
     "reward": 2,

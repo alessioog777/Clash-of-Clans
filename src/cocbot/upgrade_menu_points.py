@@ -64,6 +64,8 @@ ROW_DIALOG_FORBIDDEN: Mapping[str, Mapping[str, Region]] = {
 # The builder face above "4/5". "Build" right below it is the shop and never the open point.
 OPEN_POINT = Point(1097, 584)
 FACE_TEMPLATE = "menu/builder_face.png"
+# The goblin of an event stands there instead while he is free (1.1.2027).
+GOBLIN_TEMPLATE = "menu/goblin_face.png"
 # Where the face template is searched, and the box its match must lie in.
 FACE_AREA = Region(1079, 565, 42, 40)
 FACE_BOX = Region(1084, 568, 28, 32)
