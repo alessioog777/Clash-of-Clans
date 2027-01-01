@@ -149,7 +149,7 @@ def test_the_builders_tab_needs_its_own_scale(monkeypatch):
     frame = rig.panel("menu_e01_p1")
     assert read_builders_tab(frame) == (4, 5)
     # At the scale of the village counter (0.9) the tab is not read at all.
-    monkeypatch.setattr(menu, "BUILDERS_TAB_SCALE", 0.9)
+    monkeypatch.setattr("cocbot.builder_count.BUILDERS_TAB_SCALE", 0.9)
     assert read_builders_tab(frame) is None
 
 
