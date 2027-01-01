@@ -23,6 +23,7 @@ def test_screen_values_are_the_lower_case_names():
         "star_bonus",
         "bonus_chest",
         "chest_reward",
+        "event_talk",
         "disconnected",
         "rate_dialog",
         "connection_lost",

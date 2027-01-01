@@ -84,7 +84,10 @@ _PANEL_FOOT = Part(at.ALL, "R", at.PANEL, "B", dx=0.45)
 HAMMER = _mark("village/build_hammer.png", (1084, 632, 90, 80), _RIGHT)
 # "Battle" of the home village, only looked for under a window (``village_behind``).
 BATTLE = _mark(
-    ("village/attack_sword.png", "village/attack_chest.png"), (26, 630, 100, 86), _LEFT, 0.75
+    ("village/attack_sword.png", "village/attack_chest.png", "village/attack_cards.png"),
+    (26, 630, 100, 86),
+    _LEFT,
+    0.75,
 )
 AXES = _mark("night/battle_axes.png", (26, 636, 96, 68), _LEFT)
 # Words over the map: what lies between the letters may be brighter than on the template.

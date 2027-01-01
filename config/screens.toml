@@ -32,10 +32,17 @@ id = "village"
   [[screen.anchor]]
   # While a star bonus waits a flame circles the sword (measured: score 0.84 to 0.92,
   # difference up to 16), hence the wider limits; a dimmed button differs by 60 and more.
-  # During the event "Treasure Hunt" a chest on a map stands there and the word is "Battle".
+  # During the event "Treasure Hunt" a chest on a map stands there, during "Clash of Cards"
+  # (1.1.2027) a pack of cards, and the word is "Battle". The word is enough by itself: the
+  # next event will show another picture above it.
   name = "attack_sword"
-  template = ["village/attack_sword.png", "village/attack_chest.png"]
-  region = [24, 628, 100, 90]
+  template = [
+    "village/attack_sword.png",
+    "village/attack_chest.png",
+    "village/attack_cards.png",
+    "village/battle_word_en.png",
+  ]
+  region = [24, 628, 100, 108]
   threshold = 0.8
   max_diff = 22
 
@@ -78,8 +85,13 @@ tap_anchor = "close_x"
 
   [[screen.anchor]]
   name = "attack_sword_dimmed"
-  template = ["popup/attack_sword_dim.png", "popup/attack_chest_dim.png"]
-  region = [24, 628, 100, 90]
+  template = [
+    "popup/attack_sword_dim.png",
+    "popup/attack_chest_dim.png",
+    "popup/attack_cards_dim.png",
+    "popup/battle_word_dim_en.png",
+  ]
+  region = [24, 628, 100, 108]
   threshold = 0.8
   max_diff = 11
 
@@ -180,8 +192,13 @@ priority = 2
 
   [[screen.anchor]]
   name = "attack_sword"
-  template = ["village/attack_sword.png", "village/attack_chest.png"]
-  region = [24, 628, 100, 90]
+  template = [
+    "village/attack_sword.png",
+    "village/attack_chest.png",
+    "village/attack_cards.png",
+    "village/battle_word_en.png",
+  ]
+  region = [24, 628, 100, 108]
   threshold = 0.8
   max_diff = 22
 
@@ -553,13 +570,21 @@ id = "battle_result"
 # A chest on its table (star bonus, or in a brighter room the event "Treasure Hunt"; the
 # latter also waits at a start of the game): the word "Tap!" above it. The word pulses, so a poll can
 # miss it (f07_home_3, 6 s into the scene: difference 22, not accepted) and stay unknown.
+# The same point also opens a pack of the event "Clash of Cards" and, at the start of a
+# season, the "Hoggy Bank" (both 1.1.2027).
 [[screen]]
 id = "bonus_chest"
 
   [[screen.anchor]]
   name = "tap_hint"
-  template = ["battle/chest_tap_en.png", "battle/chest_tap_event_en.png"]
-  region = [490, 130, 180, 90]
+  template = [
+    "battle/chest_tap_en.png",
+    "battle/chest_tap_event_en.png",
+    "battle/card_tap_en.png",
+    "battle/card_pack.png",
+    "battle/bank_pig.png",
+  ]
+  region = [490, 95, 230, 385]
   threshold = 0.9
   max_diff = 12
 
@@ -570,10 +595,23 @@ id = "chest_reward"
 
   [[screen.anchor]]
   name = "continue"
-  template = ["battle/chest_continue_en.png", "battle/chest_continue_event_en.png"]
+  template = [
+    "battle/chest_continue_en.png",
+    "battle/chest_continue_event_en.png",
+    "battle/card_continue_en.png",
+    "battle/bank_continue_en.png",
+  ]
   region = [495, 580, 185, 66]
   threshold = 0.9
   max_diff = 12
+
+# The trader with a pack of cards in his hand tells of the event "Clash of Cards", first with
+# words alone, then with the free starter pack's button "Open Pack!" (1.1.2027).
+[[screen]]
+id = "event_talk"
+anchor = [
+  { name = "pack_in_hand", template = "battle/event_pack_hand.png", region = [272, 578, 80, 82], threshold = 0.9, max_diff = 15 },
+]
 
 # --- Night village ("Builder Base"), cut on 23.12.2026. Only `cocbot night` (and
 # --- `cocbot run --night`) acts on these screens. No tap: a call without it waits.

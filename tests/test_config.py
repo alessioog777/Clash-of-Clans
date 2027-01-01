@@ -73,6 +73,7 @@ def test_committed_screens_file_is_for_the_window_backend_only(default_data):
         "battle_result",
         "bonus_chest",
         "chest_reward",
+        "event_talk",
         "night_village",
         "night_menu",
         "night_upgrade_dialog",
