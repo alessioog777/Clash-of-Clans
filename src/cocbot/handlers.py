@@ -30,7 +30,13 @@ log = logging.getLogger("cocbot.supervisor")
 SYSTEM_DIALOG_LOG_INTERVAL_S = 60.0
 # A chest that waits at the start of the game (live 26.12., event "Treasure Hunt"): the
 # point of each screen, free to tap, and the seconds between two taps.
-CHEST_POINTS = {Screen.BONUS_CHEST: Point(590, 400), Screen.CHEST_REWARD: Point(600, 628)}
+CHEST_POINTS = {
+    Screen.BONUS_CHEST: Point(590, 400),
+    Screen.CHEST_REWARD: Point(600, 628),
+    Screen.CARD_PACK: Point(590, 400),
+    Screen.SEASON_BANK: Point(590, 400),
+    Screen.EVENT_TALK: Point(410, 520),
+}
 CHEST_FRAME = Size(1200, 750)
 CHEST_INTERVAL_S = 3.0
 

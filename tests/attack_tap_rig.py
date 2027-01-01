@@ -30,6 +30,7 @@ SCENES = {
     "star_bonus_claim": battle_frames.star_bonus_frame(),
     "chest": battle_frames.chest_frame(),
     "chest_continue": battle_frames.chest_reward_frame(),
+    "card_pack": battle_frames.card_pack_frame(),
 }
 
 

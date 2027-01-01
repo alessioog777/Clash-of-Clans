@@ -32,6 +32,7 @@ BUTTON_SCREENS: Mapping[str, Screen] = {
     "star_bonus_claim": Screen.STAR_BONUS,
     "chest": Screen.BONUS_CHEST,
     "chest_continue": Screen.CHEST_REWARD,
+    "card_pack": Screen.CARD_PACK,
 }
 BUTTON_NAMES = tuple(BUTTON_SCREENS)
 EDGES = ("sw", "se", "nw", "ne")
@@ -120,6 +121,7 @@ RULES: Mapping[Size, FrameRules] = {
             "star_bonus_claim": Region(500, 555, 203, 73),
             "chest": Region(470, 220, 250, 270),
             "chest_continue": Region(490, 585, 197, 63),
+            "card_pack": Region(510, 240, 215, 250),
         },
         # The button itself was measured at x 1120-1189, y 394-469 (captures/en/atk2), and
         # 50 pixels lower on 2026-12-23: both places lie inside.

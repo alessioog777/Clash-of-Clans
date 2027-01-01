@@ -12,8 +12,9 @@ import numpy as np
 
 from cocbot.geometry import Point
 from cocbot.state import Screen
+from cocbot.upgrade_layout import BUILDER_STRIP
 from cocbot.upgrade_menu_layout import BUILDERS_TAB
-from cocbot.upgrade_menu_screens import BUILDER_STRIP, read_builders
+from cocbot.upgrade_menu_screens import read_builders
 from cocbot.upgrade_menu_wall import bar_problem, read_wall_bar, wall_button
 
 PRICE = 10_000_000

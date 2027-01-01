@@ -9,10 +9,9 @@ elixir and gem counters readable. Whatever is unread counts as no.
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from cocbot.builder_count import read_builder_strip
 from cocbot.geometry import Frame
-from cocbot.glyphs import read_fraction
 from cocbot.obstacles_bar import bar_shown
-from cocbot.upgrade_layout import BUILDER_STRIP
 from cocbot.upgrade_tap import EITHER, UpgradeTapper
 
 SELECTED = "something is selected"
@@ -20,10 +19,6 @@ PAYING = ("gold", "elixir")
 
 ReadHud = Callable[[Frame], dict[str, int | None]]
 ReadBuilders = Callable[[Frame], tuple[int, int] | None]
-
-
-def read_builder_strip(frame: Frame) -> tuple[int, int] | None:
-    return read_fraction(frame, BUILDER_STRIP)
 
 
 @dataclass(frozen=True)

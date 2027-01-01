@@ -20,10 +20,10 @@ from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
+from cocbot.builder_count import read_builder_strip
 from cocbot.config import Config, find_root
 from cocbot.errors import InputError
 from cocbot.geometry import Frame
-from cocbot.glyphs import read_fraction
 from cocbot.handlers import DryRunDevice
 from cocbot.items_config import ItemsConfig, load_items_config
 from cocbot.items_flow import GOES_ON, ItemsResult
@@ -44,7 +44,6 @@ from cocbot.items_vision import (
 from cocbot.screencap import decode_frame, save_png
 from cocbot.supervisor import Handler, format_event
 from cocbot.unknown_dump import SUBDIR
-from cocbot.upgrade_layout import BUILDER_STRIP
 from cocbot.vision import ScreenClassifier
 
 log = logging.getLogger("cocbot.items")
@@ -174,7 +173,7 @@ def cmd_items(
             frame = device.screenshot()  # type: ignore[attr-defined]
             facts = Facts(
                 now=clock(),
-                builders=read_fraction(frame, BUILDER_STRIP),
+                builders=read_builder_strip(frame),
                 about_to_attack=args.before_attack,
                 last_attack_done=args.before_attack,
             )

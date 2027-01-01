@@ -17,6 +17,19 @@ from cocbot.state import Screen
 from cocbot.supervisor import handle_unknown
 from cocbot.watchdog import Action
 
+
+def season_bank_frame(seed: int = 0):
+    frame = frames.texture(seed)
+    frames.put(frame, frames.template("battle/bank_pig.png"), Point(620, 386))
+    return frame
+
+
+def event_talk_frame(seed: int = 0):
+    frame = frames.texture(seed)
+    frames.put(frame, frames.template("battle/event_pack_hand.png"), Point(282, 588))
+    return frame
+
+
 BUILDERS = {
     Screen.BATTLE_ACTIVE: battle_frames.battle_active_frame,
     Screen.REWARD_POPUP: battle_frames.reward_popup_frame,
@@ -25,7 +38,11 @@ BUILDERS = {
     Screen.STAR_BONUS: battle_frames.star_bonus_frame,
     Screen.BONUS_CHEST: battle_frames.chest_frame,
     Screen.CHEST_REWARD: battle_frames.chest_reward_frame,
+    Screen.CARD_PACK: battle_frames.card_pack_frame,
+    Screen.SEASON_BANK: season_bank_frame,
+    Screen.EVENT_TALK: event_talk_frame,
 }
+ONLY_AT_THE_START = (Screen.SEASON_BANK, Screen.EVENT_TALK)
 # The question for notifications is answered (tests/test_handlers.py).
 WAITS = [screen for screen in BUILDERS if screen is not Screen.NOTIFICATION_POPUP]
 OLD_BUILDERS = {
@@ -186,8 +203,9 @@ def test_a_chest_that_waits_at_the_start_is_opened(window_config, clock, screen)
     # Live 26.12.: the chest of the event came back at every start of the game.
     classifier = shipped_classifier(window_config)
     layout = load_battle_layout(frames.REPO_ROOT / "config" / "battle.toml", frames.SIZE)
-    name = {shown: name for name, shown in BUTTON_SCREENS.items()}[screen]
-    assert layout.buttons[name].tap == CHEST_POINTS[screen]
+    name = {shown: name for name, shown in BUTTON_SCREENS.items()}.get(screen)
+    assert name or screen in ONLY_AT_THE_START
+    assert name is None or layout.buttons[name].tap == CHEST_POINTS[screen]
     rig = Rig(
         window_config,
         clock,

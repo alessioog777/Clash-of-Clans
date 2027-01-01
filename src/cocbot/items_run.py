@@ -28,12 +28,12 @@ import logging
 import time
 from collections.abc import Callable
 
+from cocbot.builder_count import read_builder_strip
 from cocbot.config import Config
 from cocbot.device import Device
 from cocbot.errors import BotError, SessionLocked, WindowMinimized
 from cocbot.farm import Outlook
 from cocbot.geometry import Frame
-from cocbot.glyphs import read_fraction
 from cocbot.items_config import ItemsConfig
 from cocbot.items_flow import GOES_ON, ItemsFlow, ItemsResult, ItemsStatus
 from cocbot.items_layout import ITEM_NAMES, TARGETED
@@ -42,7 +42,6 @@ from cocbot.items_state import PotionLog, potion_log
 from cocbot.items_vision import find_slot
 from cocbot.state import Screen
 from cocbot.supervisor import Handler, TickContext, format_event
-from cocbot.upgrade_layout import BUILDER_STRIP
 from cocbot.vision import ScreenClassifier
 
 log = logging.getLogger("cocbot.items")
@@ -122,7 +121,7 @@ class ItemsScheduler:
     def on_village(self, ctx: TickContext) -> None:
         if self._wait(self.not_now(ctx)):
             return
-        builders = read_fraction(ctx.frame, BUILDER_STRIP)
+        builders = read_builder_strip(ctx.frame)
         facts = Facts(now=ctx.now, builders=builders)
         self._ready = True
         if self.last_look is None or ctx.now - self.last_look >= self._cfg.interval_s:

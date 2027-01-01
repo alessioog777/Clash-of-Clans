@@ -128,6 +128,8 @@ SCALED_TAB_DOWN = 3
 
 # The anchors of the open, lit menu: (template, search region). All lie in the panel.
 # With a popup over the menu (c6) the panel is dimmed and differs by 60 and more.
+# While an event lends a free goblin, his face is on the builders tab.
+ANCHOR_ALTERNATIVES = {"menu/tab_builders.png": ("menu/goblin_tab.png",)}
 MENU_ANCHORS = (
     ("menu/close_x.png", Region(1150, 3, 50, 48)),
     ("menu/title_en.png", Region(893, 7, 218, 40)),

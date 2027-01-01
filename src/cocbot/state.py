@@ -44,6 +44,12 @@ class Screen(StrEnum):
     BONUS_CHEST = "bonus_chest"
     # What the chest held, with the button that continues.
     CHEST_REWARD = "chest_reward"
+    # A pack of cards of an event, whole or half torn, waits for a tap.
+    CARD_PACK = "card_pack"
+    # The pig with the savings of the last season waits for a tap.
+    SEASON_BANK = "season_bank"
+    # The trader tells of an event; a tap goes on, or opens the free starter pack.
+    EVENT_TALK = "event_talk"
     DISCONNECTED = "disconnected"
     # "Rate Clash of Clans" with "LATER", "NEVER" and "REVIEW": "NEVER" is tapped.
     RATE_DIALOG = "rate_dialog"

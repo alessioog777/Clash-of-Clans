@@ -24,19 +24,18 @@ import cv2
 import numpy as np
 
 from cocbot import scaled
+from cocbot.builder_count import read_builders_tab
 from cocbot.counters import load_digit_templates, read_number
 from cocbot.errors import VisionError
 from cocbot.geometry import Frame, Region, Size
-from cocbot.glyphs import read_fraction
 from cocbot.upgrade_menu_glyphs import read_badge, read_town_hall_level
 from cocbot.upgrade_menu_layout import (
     ACTIVE_TAB_MIN_RATIO,
+    ANCHOR_ALTERNATIVES,
     ANCHOR_MAX_DIFF,
     ANCHOR_MIN_SCORE,
     BLUE_BODY,
     BLUE_MIN_SHARE,
-    BUILDERS_TAB,
-    BUILDERS_TAB_SCALE,
     BUSY_HEIGHT,
     BUSY_NAME_ANCHOR,
     CLOCK_AREA,
@@ -155,15 +154,21 @@ def _found(
     return difference(frame, tpl, match) <= max_diff
 
 
+def _anchor(frame: Frame, name: str, region: Region) -> bool:
+    tpl = template(name)
+    match = match_in_region(frame, tpl, region)
+    diff = difference(frame, tpl, match, lit=True)
+    return match.score >= ANCHOR_MIN_SCORE and diff <= ANCHOR_MAX_DIFF
+
+
 def menu_anchors(frame: Frame) -> dict[str, bool]:
     """Each anchor of the open menu: found at full brightness or not."""
     frame = _require(frame)
     found = {}
     for name, region in MENU_ANCHORS:
-        tpl = template(name)
-        match = match_in_region(frame, tpl, region)
-        diff = difference(frame, tpl, match, lit=True)
-        found[name] = match.score >= ANCHOR_MIN_SCORE and diff <= ANCHOR_MAX_DIFF
+        found[name] = any(
+            _anchor(frame, file, region) for file in (name, *ANCHOR_ALTERNATIVES.get(name, ()))
+        )
     return found
 
 
@@ -422,14 +427,9 @@ def read_row(frame: Frame, box: RowBox) -> MenuRow:
     return replace(row, busy=idle, locked=idle)
 
 
-def read_builders_tab(frame: Frame) -> tuple[int, int] | None:
-    """ "F/T" on the builders tab of the open menu; None when unsure."""
-    return read_fraction(_require(frame), BUILDERS_TAB, scale=BUILDERS_TAB_SCALE)
-
-
 def read_page(frame: Frame) -> MenuPage | None:
     """Every row of the open menu, top to bottom; None when the menu is not open and lit."""
     if not is_builder_menu(frame):
         return None
     rows = tuple(read_row(frame, box) for box in segment_rows(frame))
-    return MenuPage(rows, read_builders_tab(frame))
+    return MenuPage(rows, read_builders_tab(_require(frame)))

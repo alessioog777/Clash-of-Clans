@@ -35,16 +35,16 @@ import time
 from collections.abc import Callable
 from typing import NoReturn
 
+from cocbot.builder_count import read_builder_strip
 from cocbot.collect import CollectLayout
 from cocbot.device import Device, sends_input
 from cocbot.farm_config import FarmConfig
 from cocbot.geometry import Frame
-from cocbot.glyphs import read_fraction
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
 from cocbot.upgrade_config import UpgradeConfig, max_wall_level
 from cocbot.upgrade_cursor import WallCursor
-from cocbot.upgrade_layout import BANNER_BAND, BUILDER_STRIP, UpgradeLayout
+from cocbot.upgrade_layout import BANNER_BAND, UpgradeLayout
 from cocbot.upgrade_menu_wall import banner_level
 from cocbot.upgrade_result import GOES_ON, UpgradeResult, UpgradeStatus
 from cocbot.upgrade_storage import StorageChoice, choose_storage
@@ -246,7 +246,7 @@ class Upgrade:
             if why:
                 return none, why
             values = {name: self._read_storage(frame, name) for name in self._resources}
-            reads.append((read_fraction(frame, BUILDER_STRIP), values))
+            reads.append((read_builder_strip(frame), values))
         (builders, values), (builders_b, values_b) = reads
         if builders is None or builders != builders_b:
             return none, "the builder counter was not read twice alike"

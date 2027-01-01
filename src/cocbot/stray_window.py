@@ -64,6 +64,8 @@ PLACES = (
     Place("notifications", "rewards/close_x.png", Region(838, 172, 60, 60)),
     # "Crafted Defense Phase Ended!" (31.12.2026), a brown window with one green button.
     Place("notice", "popup/notice_x.png", Region(898, 125, 80, 84)),
+    # "January Season is HERE!", the offer of the Gold Pass at the first start of a month.
+    Place("season", "popup/season_x.png", Region(1066, 58, 62, 58)),
     # Offers and news: the places of the screen "popup" (config/screens.toml).
     Place("offer", "popup/close_x.png", Region(640, 40, 500, 320), 0.9, 12.0),
 )
@@ -71,9 +73,15 @@ PLACES = (
 # with one that no picture shows is not known: each size measured so far is tried.
 WIDE_SIZES = (1.0, 1.051, 1.1075)
 
-# The buttons at the lower corners as a window dims them: "Battle" (a sword, or a chest during
-# an event) and "Build". Of each only the part beside the widest window.
-_SWORDS = ("popup/attack_sword_dim.png", "popup/attack_chest_dim.png")
+# The buttons at the lower corners as a window dims them: "Battle" (a sword, or a chest or
+# cards during an event) and "Build". Of each only the part beside the widest window.
+_SWORDS = (
+    "popup/attack_sword_dim.png",
+    "popup/attack_chest_dim.png",
+    "popup/attack_cards_dim.png",
+)
+# The word under the picture, the same for every event.
+_WORD, _WORD_AREA = "popup/battle_word_dim_en.png", Region(30, 704, 90, 36)
 _HAMMER = "popup/build_hammer_dim.png"
 _SWORD_AREA, _HAMMER_AREA = Region(26, 628, 79, 90), Region(1099, 626, 80, 92)
 _SWORD_WIDTH, _HAMMER_WIDTH = 66, 66
@@ -119,9 +127,10 @@ def village_behind(frame: Frame) -> bool:
         return told[1]
     if scaled.wide() or frame.shape != (FRAME.height, FRAME.width, 3):
         return False
+    word = _dim(frame, _template(_WORD), _WORD_AREA)
     return any(
         _dim(frame, _part(_HAMMER, False, below), _HAMMER_AREA)
-        and any(_dim(frame, _part(name, True, below), _SWORD_AREA) for name in _SWORDS)
+        and (word or any(_dim(frame, _part(name, True, below), _SWORD_AREA) for name in _SWORDS))
         for below in (0.0, _BELOW)
     )
 
