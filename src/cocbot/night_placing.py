@@ -30,11 +30,11 @@ from cocbot.night_config import TROOP_SLOTS, WITCHES_AFTER_S
 from cocbot.night_first import FEW, elsewhere, first_places, next_out, on_button
 from cocbot.night_ground import MIDDLE, find_outline
 from cocbot.night_hand import NightHand
-from cocbot.night_layout import CHANGE_CLOSE
+from cocbot.night_layout import CHANGE_CLOSE, POTION_X
 from cocbot.night_record import BattleRecord
 from cocbot.night_second import next_place, second_places
 from cocbot.night_troops import read_troops, same_army
-from cocbot.night_vision import battle_phase, change_window
+from cocbot.night_vision import battle_phase, boost_window, change_window
 from cocbot.state import Screen
 from cocbot.supervisor import format_event
 
@@ -47,6 +47,7 @@ MAX_TRIES = 6
 MAX_GROUND = 16
 # The window "Change Troops" is closed so often in one battle at most.
 MAX_CLOSES = 12
+MAX_BOOST_CLOSES = 2
 LOOK_S = 0.3
 # Troops that go first besides the giants, who are known by their picture.
 FRONT_TROOPS = frozenset({"power_pekka"})
@@ -287,7 +288,8 @@ class NightPlacing:
 
     def _frame(self) -> Frame:
         """A fresh frame without the window "Change Troops": nothing else is tapped while it
-        is open, and the army is checked before the next battle."""
+        is open, and the army is checked before the next battle. Nor with "Boost Troops and
+        Spells?" (1.1.2027: it stayed open for the whole battle)."""
         hand = self.hand
         frame = hand.frame()
         while change_window(frame) and self._closed < MAX_CLOSES:
@@ -295,6 +297,14 @@ class NightPlacing:
             hand.army_unsure = True
             log.warning(format_event("night_change_troops"))
             hand.tapper.tap("change_close", CHANGE_CLOSE)
+            hand.sleep(LOOK_S)
+            frame = hand.frame()
+        # Not counted in ``_closed``: the place beside the button is not tried again.
+        for _ in range(MAX_BOOST_CLOSES):
+            if not boost_window(frame):
+                break
+            log.warning(format_event("night_boost_window"))
+            hand.tapper.tap("boost_close", POTION_X)
             hand.sleep(LOOK_S)
             frame = hand.frame()
         return frame
