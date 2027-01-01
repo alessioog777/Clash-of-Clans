@@ -177,7 +177,8 @@ priority = 3
 
   [[screen.anchor]]
   name = "builders_tab"
-  template = "menu/tab_builders.png"
+  # While an event lends a free goblin, his face is on the tab (1.1.2027).
+  template = ["menu/tab_builders.png", "menu/goblin_tab.png"]
   region = [830, 660, 47, 50]
   threshold = 0.9
   max_diff = 15

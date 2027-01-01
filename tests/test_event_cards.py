@@ -3,15 +3,18 @@
 tap. Names, numbers and the village are covered in the three pictures."""
 
 import frames
+import menu_rig
 import pytest
 
 from cocbot.builder_count import read_builder_strip
 from cocbot.geometry import Point
 from cocbot.handlers import CHEST_POINTS
 from cocbot.images import read_image
+from cocbot.research_vision import active_tab, panel_open
 from cocbot.state import Screen
 from cocbot.stray_window import village_behind, window_x
 from cocbot.upgrade_menu_screens import builder_face, read_builders
+from cocbot.upgrade_menu_vision import read_page
 
 WORD_AT = Point(38, 711)
 
@@ -121,3 +124,12 @@ def test_seven_builders_without_his_face_stay_unread():
     village = goblin_frame("goblin_hud", 1070, 560)
     village[565:597, 1079:1121] = 90
     assert read_builders(village, Screen.VILLAGE) is None and builder_face(village) is None
+
+
+def test_the_menu_with_him_on_its_tab_is_known_and_read(classifier):
+    """Opened by his face, it must be recognised, or nothing would close it again."""
+    menu = menu_rig.panel("goblin_menu")
+    assert classifier.classify(menu).screen is Screen.BUILDER_MENU
+    page = read_page(menu)
+    assert page.builders == (0, 6) and sum(row.in_progress for row in page.rows) == 6
+    assert panel_open(menu) and active_tab(menu) == 0

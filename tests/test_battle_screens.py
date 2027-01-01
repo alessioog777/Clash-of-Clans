@@ -18,12 +18,6 @@ from cocbot.supervisor import handle_unknown
 from cocbot.watchdog import Action
 
 
-def card_pack_frame(seed: int = 0):
-    frame = frames.texture(seed)
-    frames.put(frame, frames.template("battle/card_pack.png"), Point(560, 500))
-    return frame
-
-
 def season_bank_frame(seed: int = 0):
     frame = frames.texture(seed)
     frames.put(frame, frames.template("battle/bank_pig.png"), Point(620, 386))
@@ -44,7 +38,7 @@ BUILDERS = {
     Screen.STAR_BONUS: battle_frames.star_bonus_frame,
     Screen.BONUS_CHEST: battle_frames.chest_frame,
     Screen.CHEST_REWARD: battle_frames.chest_reward_frame,
-    Screen.CARD_PACK: card_pack_frame,
+    Screen.CARD_PACK: battle_frames.card_pack_frame,
     Screen.SEASON_BANK: season_bank_frame,
     Screen.EVENT_TALK: event_talk_frame,
 }

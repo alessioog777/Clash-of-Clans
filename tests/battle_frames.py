@@ -91,6 +91,13 @@ def chest_frame(seed: int = 0) -> Frame:
     return frame
 
 
+def card_pack_frame(seed: int = 0) -> Frame:
+    """A pack of cards after a battle: only its lower edge (live 1.1.2027)."""
+    frame = frames.texture(seed)
+    frames.put(frame, frames.template("battle/card_pack.png"), Point(560, 500))
+    return frame
+
+
 def chest_reward_frame(seed: int = 0) -> Frame:
     frame = dimmed(frames.texture(seed + 330), 0.5)
     frames.put(frame, frames.data(CHEST_CONTINUE), CHEST_CONTINUE_AT)
