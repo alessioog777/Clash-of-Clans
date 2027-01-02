@@ -16,6 +16,11 @@ scored 0.54 to 0.69, and the best place in 860 pictures with the hall elsewhere 
 The side at the upper right is taken only when it is clearly nearer than the one at the upper
 left (``NE_OVER_NW``): in 35 battles from there without that lead there were no three stars and
 12 with none or one, in 32 battles from the left with as small a lead 7 and 5 (24. to 26.12.).
+
+Whether a side that is only a little nearer is better than the first of the plan is not known
+(2.1.2027: 38 battles of 158 against town hall 19, all from the lower left; from the right side
+the numbers say yes, from the upper left nothing). So both are played: an
+even x of the hall takes the nearer side. ``attack_side`` logs the lead and the x.
 """
 
 import logging
@@ -63,9 +68,11 @@ NEAR = 8
 MIDDLE = Point(600, 355)
 HALF_WIDTH, HALF_HEIGHT = 435, 326
 # How far out from the middle a side lies, and how much nearer (of the way from the middle
-# to the side) another one must be than the first of the plan to be taken instead.
+# to the side) another one must be than the first of the plan to be taken instead: the upper
+# right one without its lead over the upper left one, and every other. Between the two limits
+# the x of the hall decides (``_by_turns``).
 OUT = {"sw": (-1, 1), "se": (1, 1), "nw": (-1, -1), "ne": (1, -1)}
-MUCH_NEARER = 0.3
+MUCH_NEARER, NEARER = 0.3, 0.05
 # How much nearer the upper right side must be than the upper left one to be taken before it.
 NE_OVER_NW = 0.3
 # A town hall stands on the village's diamond; a little more for the uncertain middle.
@@ -194,15 +201,21 @@ def out(edge: str, hall: Point) -> float:
     return dx * (hall.x - MIDDLE.x) / HALF_WIDTH + dy * (hall.y - MIDDLE.y) / HALF_HEIGHT
 
 
+def _by_turns(hall: Point) -> bool:
+    """Half of all halls, without anything that has to be remembered between two battles."""
+    return hall.x % 2 == 0
+
+
 def nearest_first(edges: list[str], hall: Point) -> list[str]:
-    """``edges`` with the side nearest to ``hall`` first, if it is much nearer. The upper left
-    side goes before the upper right one unless that is clearly nearer (``NE_OVER_NW``)."""
+    """``edges`` with the side nearest to ``hall`` first, if it is much nearer, or a little
+    nearer and its turn. The upper left side goes before the upper right one unless that is
+    clearly nearer (``NE_OVER_NW``)."""
     best = max(edges, key=lambda edge: out(edge, hall))
-    if out(best, hall) < out(edges[0], hall) + MUCH_NEARER:
+    doubtful = best == "ne" and "nw" in edges and out("ne", hall) - out("nw", hall) < NE_OVER_NW
+    needed = NEARER if _by_turns(hall) and not doubtful else MUCH_NEARER
+    if out(best, hall) < out(edges[0], hall) + needed:
         return edges
-    first = [best]
-    if best == "ne" and "nw" in edges and out("ne", hall) - out("nw", hall) < NE_OVER_NW:
-        first = ["nw", "ne"]
+    first = ["nw", "ne"] if doubtful else [best]
     return [*first, *(edge for edge in edges if edge not in first)]
 
 

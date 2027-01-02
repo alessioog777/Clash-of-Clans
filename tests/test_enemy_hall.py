@@ -102,6 +102,15 @@ def test_no_hall_outside_the_village():
         (Point(670, 200), "ne"),
         (Point(800, 450), "se"),
         (Point(400, 450), "sw"),
+        # A little nearer: by turns (2.1.2027), but never for a few pixels.
+        (Point(560, 330), "nw"),
+        (Point(561, 330), "sw"),
+        (Point(640, 380), "se"),
+        (Point(641, 380), "sw"),
+        # Much nearer: always.
+        (Point(701, 330), "ne"),
+        (Point(801, 450), "se"),
+        (Point(598, 350), "sw"),
     ],
 )
 def test_nearest_first(hall, edge):
