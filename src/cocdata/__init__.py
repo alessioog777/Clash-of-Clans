@@ -1,5 +1,36 @@
-"""Validated Clash of Clans Home Village game data tables and loader."""
+"""Validated Clash of Clans Home Village and Builder Base game data tables and loaders."""
 
+from cocdata.builder_base_loader import (
+    DEFAULT_BUILDER_BASE_DATA_DIR,
+    load_builder_base_data,
+    load_builder_buildings,
+    load_builder_hall_limits,
+    load_builder_heroes,
+    load_builder_traps,
+    load_builder_troops,
+)
+from cocdata.builder_base_models import (
+    BuilderBaseData,
+    BuilderBuildingCategory,
+    BuilderBuildingLevel,
+    BuilderBuildingType,
+    BuilderHallLimits,
+    BuilderHeroLevel,
+    BuilderHeroType,
+    BuilderResourceType,
+    BuilderTrapLevel,
+    BuilderTrapType,
+    BuilderTroopLevel,
+    BuilderTroopType,
+)
+from cocdata.builder_base_validation import (
+    validate_builder_building,
+    validate_builder_hall_limits,
+    validate_builder_hero,
+    validate_builder_trap,
+    validate_builder_troop,
+    validate_unique_builder_german_names,
+)
 from cocdata.loader import (
     DEFAULT_DATA_DIR,
     load_buildings,
@@ -39,7 +70,20 @@ from cocdata.validation import (
 )
 
 __all__ = [
+    "DEFAULT_BUILDER_BASE_DATA_DIR",
     "DEFAULT_DATA_DIR",
+    "BuilderBaseData",
+    "BuilderBuildingCategory",
+    "BuilderBuildingLevel",
+    "BuilderBuildingType",
+    "BuilderHallLimits",
+    "BuilderHeroLevel",
+    "BuilderHeroType",
+    "BuilderResourceType",
+    "BuilderTrapLevel",
+    "BuilderTrapType",
+    "BuilderTroopLevel",
+    "BuilderTroopType",
     "BuildingCategory",
     "BuildingLevel",
     "BuildingLimit",
@@ -58,16 +102,28 @@ __all__ = [
     "TrapType",
     "TroopLevel",
     "TroopType",
+    "load_builder_base_data",
+    "load_builder_buildings",
+    "load_builder_hall_limits",
+    "load_builder_heroes",
+    "load_builder_traps",
+    "load_builder_troops",
     "load_buildings",
     "load_game_data",
     "load_heroes",
     "load_town_hall_limits",
     "load_traps",
     "load_troops",
+    "validate_builder_building",
+    "validate_builder_hall_limits",
+    "validate_builder_hero",
+    "validate_builder_trap",
+    "validate_builder_troop",
     "validate_building",
     "validate_hero",
     "validate_town_hall_limits",
     "validate_trap",
     "validate_troop",
+    "validate_unique_builder_german_names",
     "validate_unique_german_names",
 ]

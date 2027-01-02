@@ -1,0 +1,56 @@
+{
+  "id": "spring_trap",
+  "name": "Spring Trap",
+  "name_de": "Sprungfalle",
+  "name_de_verified": true,
+  "footprint": [
+    1,
+    1
+  ],
+  "target_type": "ground",
+  "source": "https://clashofclans.fandom.com/wiki/Spring_Trap/Builder_Base",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 10000,
+      "resource": "builder_gold",
+      "build_time_seconds": 0,
+      "builder_hall_required": 3,
+      "damage": 100
+    },
+    {
+      "level": 2,
+      "cost": 30000,
+      "resource": "builder_gold",
+      "build_time_seconds": 3600,
+      "builder_hall_required": 4,
+      "damage": 175
+    },
+    {
+      "level": 3,
+      "cost": 100000,
+      "resource": "builder_gold",
+      "build_time_seconds": 86400,
+      "builder_hall_required": 6,
+      "damage": 250
+    },
+    {
+      "level": 4,
+      "cost": 300000,
+      "resource": "builder_gold",
+      "build_time_seconds": 172800,
+      "builder_hall_required": 8,
+      "damage": 325
+    },
+    {
+      "level": 5,
+      "cost": 500000,
+      "resource": "builder_gold",
+      "build_time_seconds": 259200,
+      "builder_hall_required": 10,
+      "damage": 400
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Sprungfalle"
+}

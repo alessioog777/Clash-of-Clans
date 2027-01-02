@@ -1,0 +1,95 @@
+{
+  "id": "ottos_outpost",
+  "name": "O.T.T.O's Outpost",
+  "name_de": "O.T.T.O-Außenposten",
+  "name_de_verified": false,
+  "category": "defense",
+  "footprint": [
+    4,
+    4
+  ],
+  "source": "https://clashofclans.fandom.com/wiki/O.T.T.O%27s_Outpost",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 0,
+      "resource": "builder_gold",
+      "build_time_seconds": 0,
+      "hitpoints": 650,
+      "builder_hall_required": 6
+    },
+    {
+      "level": 2,
+      "cost": 1000000,
+      "resource": "builder_gold",
+      "build_time_seconds": 86400,
+      "hitpoints": 800,
+      "builder_hall_required": 6
+    },
+    {
+      "level": 3,
+      "cost": 1250000,
+      "resource": "builder_gold",
+      "build_time_seconds": 172800,
+      "hitpoints": 975,
+      "builder_hall_required": 6
+    },
+    {
+      "level": 4,
+      "cost": 1500000,
+      "resource": "builder_gold",
+      "build_time_seconds": 259200,
+      "hitpoints": 1150,
+      "builder_hall_required": 6
+    },
+    {
+      "level": 5,
+      "cost": 1750000,
+      "resource": "builder_gold",
+      "build_time_seconds": 345600,
+      "hitpoints": 1350,
+      "builder_hall_required": 6
+    },
+    {
+      "level": 6,
+      "cost": 2000000,
+      "resource": "builder_gold",
+      "build_time_seconds": 432000,
+      "hitpoints": 1600,
+      "builder_hall_required": 6
+    },
+    {
+      "level": 7,
+      "cost": 3000000,
+      "resource": "builder_gold",
+      "build_time_seconds": 604800,
+      "hitpoints": 1850,
+      "builder_hall_required": 7
+    },
+    {
+      "level": 8,
+      "cost": 4000000,
+      "resource": "builder_gold",
+      "build_time_seconds": 777600,
+      "hitpoints": 2150,
+      "builder_hall_required": 8
+    },
+    {
+      "level": 9,
+      "cost": 5000000,
+      "resource": "builder_gold",
+      "build_time_seconds": 864000,
+      "hitpoints": 2450,
+      "builder_hall_required": 9
+    },
+    {
+      "level": 10,
+      "cost": 6000000,
+      "resource": "builder_gold",
+      "build_time_seconds": 950400,
+      "hitpoints": 2750,
+      "builder_hall_required": 10
+    }
+  ]
+}

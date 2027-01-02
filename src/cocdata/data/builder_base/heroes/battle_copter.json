@@ -1,0 +1,206 @@
+{
+  "id": "battle_copter",
+  "name": "Battle Copter",
+  "name_de": "Kampfschrauber",
+  "name_de_verified": true,
+  "resource": "builder_elixir",
+  "target_type": "ground_and_air",
+  "range_tiles": 7.0,
+  "movement_speed": 14,
+  "attack_speed_seconds": 0.65,
+  "unlock_level": 15,
+  "source": "https://clashofclans.fandom.com/wiki/Battle_Copter",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 15,
+      "cost": 2500000,
+      "resource": "builder_elixir",
+      "upgrade_time_seconds": 0,
+      "hitpoints": 2857,
+      "dps": 112.0,
+      "builder_hall_required": 8
+    },
+    {
+      "level": 16,
+      "cost": 2600000,
+      "resource": "builder_elixir",
+      "upgrade_time_seconds": 432000,
+      "hitpoints": 2885,
+      "dps": 116.0,
+      "builder_hall_required": 8
+    },
+    {
+      "level": 17,
+      "cost": 2700000,
+      "resource": "builder_elixir",
+      "upgrade_time_seconds": 432000,
+      "hitpoints": 2915,
+      "dps": 119.0,
+      "builder_hall_required": 8
+    },
+    {
+      "level": 18,
+      "cost": 2800000,
+      "resource": "builder_elixir",
+      "upgrade_time_seconds": 432000,
+      "hitpoints": 2943,
+      "dps": 123.0,
+      "builder_hall_required": 8
+    },
+    {
+      "level": 19,
+      "cost": 2900000,
+      "resource": "builder_elixir",
+      "upgrade_time_seconds": 432000,
+      "hitpoints": 2972,
+      "dps": 126.0,
+      "builder_hall_required": 8
+    },
+    {
+      "level": 20,
+      "cost": 3000000,
+      "resource": "builder_elixir",
+      "upgrade_time_seconds": 432000,
+      "hitpoints": 3003,
+      "dps": 130.0,
+      "builder_hall_required": 8
+    },
+    {
+      "level": 21,
+      "cost": 3100000,
+      "resource": "builder_elixir",
+      "upgrade_time_seconds": 432000,
+      "hitpoints": 3032,
+      "dps": 134.0,
+      "builder_hall_required": 8
+    },
+    {
+      "level": 22,
+      "cost": 3200000,
+      "resource": "builder_elixir",
+      "upgrade_time_seconds": 432000,
+      "hitpoints": 3062,
+      "dps": 137.0,
+      "builder_hall_required": 8
+    },
+    {
+      "level": 23,
+      "cost": 3300000,
+      "resource": "builder_elixir",
+      "upgrade_time_seconds": 432000,
+      "hitpoints": 3094,
+      "dps": 141.0,
+      "builder_hall_required": 8
+    },
+    {
+      "level": 24,
+      "cost": 3400000,
+      "resource": "builder_elixir",
+      "upgrade_time_seconds": 432000,
+      "hitpoints": 3124,
+      "dps": 144.0,
+      "builder_hall_required": 8
+    },
+    {
+      "level": 25,
+      "cost": 3500000,
+      "resource": "builder_elixir",
+      "upgrade_time_seconds": 432000,
+      "hitpoints": 3155,
+      "dps": 148.0,
+      "builder_hall_required": 8
+    },
+    {
+      "level": 26,
+      "cost": 3600000,
+      "resource": "builder_elixir",
+      "upgrade_time_seconds": 518400,
+      "hitpoints": 3187,
+      "dps": 153.0,
+      "builder_hall_required": 9
+    },
+    {
+      "level": 27,
+      "cost": 3700000,
+      "resource": "builder_elixir",
+      "upgrade_time_seconds": 518400,
+      "hitpoints": 3220,
+      "dps": 157.0,
+      "builder_hall_required": 9
+    },
+    {
+      "level": 28,
+      "cost": 3800000,
+      "resource": "builder_elixir",
+      "upgrade_time_seconds": 518400,
+      "hitpoints": 3252,
+      "dps": 162.0,
+      "builder_hall_required": 9
+    },
+    {
+      "level": 29,
+      "cost": 3900000,
+      "resource": "builder_elixir",
+      "upgrade_time_seconds": 518400,
+      "hitpoints": 3285,
+      "dps": 166.0,
+      "builder_hall_required": 9
+    },
+    {
+      "level": 30,
+      "cost": 4000000,
+      "resource": "builder_elixir",
+      "upgrade_time_seconds": 518400,
+      "hitpoints": 3318,
+      "dps": 171.0,
+      "builder_hall_required": 9
+    },
+    {
+      "level": 31,
+      "cost": 4100000,
+      "resource": "builder_elixir",
+      "upgrade_time_seconds": 604800,
+      "hitpoints": 3348,
+      "dps": 175.0,
+      "builder_hall_required": 10
+    },
+    {
+      "level": 32,
+      "cost": 4200000,
+      "resource": "builder_elixir",
+      "upgrade_time_seconds": 604800,
+      "hitpoints": 3375,
+      "dps": 180.0,
+      "builder_hall_required": 10
+    },
+    {
+      "level": 33,
+      "cost": 4300000,
+      "resource": "builder_elixir",
+      "upgrade_time_seconds": 604800,
+      "hitpoints": 3402,
+      "dps": 184.0,
+      "builder_hall_required": 10
+    },
+    {
+      "level": 34,
+      "cost": 4400000,
+      "resource": "builder_elixir",
+      "upgrade_time_seconds": 604800,
+      "hitpoints": 3429,
+      "dps": 189.0,
+      "builder_hall_required": 10
+    },
+    {
+      "level": 35,
+      "cost": 4500000,
+      "resource": "builder_elixir",
+      "upgrade_time_seconds": 604800,
+      "hitpoints": 3456,
+      "dps": 193.0,
+      "builder_hall_required": 10
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Kampfschrauber"
+}

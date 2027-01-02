@@ -1,0 +1,106 @@
+{
+  "id": "builder_hall",
+  "name": "Builder Hall",
+  "name_de": "Meisterhütte",
+  "name_de_verified": true,
+  "category": "builder_hall",
+  "footprint": [
+    4,
+    4
+  ],
+  "source": "https://clashofclans.fandom.com/wiki/Builder_Hall",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 0,
+      "resource": "builder_gold",
+      "build_time_seconds": 0,
+      "hitpoints": 650,
+      "builder_hall_required": 0,
+      "storage_capacity": 50000
+    },
+    {
+      "level": 2,
+      "cost": 3500,
+      "resource": "builder_gold",
+      "build_time_seconds": 5,
+      "hitpoints": 800,
+      "builder_hall_required": 1,
+      "storage_capacity": 75000
+    },
+    {
+      "level": 3,
+      "cost": 30000,
+      "resource": "builder_gold",
+      "build_time_seconds": 3600,
+      "hitpoints": 975,
+      "builder_hall_required": 2,
+      "storage_capacity": 100000
+    },
+    {
+      "level": 4,
+      "cost": 200000,
+      "resource": "builder_gold",
+      "build_time_seconds": 86400,
+      "hitpoints": 1150,
+      "builder_hall_required": 3,
+      "storage_capacity": 150000
+    },
+    {
+      "level": 5,
+      "cost": 400000,
+      "resource": "builder_gold",
+      "build_time_seconds": 172800,
+      "hitpoints": 1350,
+      "builder_hall_required": 4,
+      "storage_capacity": 900000
+    },
+    {
+      "level": 6,
+      "cost": 1200000,
+      "resource": "builder_gold",
+      "build_time_seconds": 259200,
+      "hitpoints": 1600,
+      "builder_hall_required": 5,
+      "storage_capacity": 900000
+    },
+    {
+      "level": 7,
+      "cost": 1800000,
+      "resource": "builder_gold",
+      "build_time_seconds": 345600,
+      "hitpoints": 1850,
+      "builder_hall_required": 6,
+      "storage_capacity": 1100000
+    },
+    {
+      "level": 8,
+      "cost": 2800000,
+      "resource": "builder_gold",
+      "build_time_seconds": 432000,
+      "hitpoints": 2150,
+      "builder_hall_required": 7,
+      "storage_capacity": 1300000
+    },
+    {
+      "level": 9,
+      "cost": 3800000,
+      "resource": "builder_gold",
+      "build_time_seconds": 518400,
+      "hitpoints": 2450,
+      "builder_hall_required": 8,
+      "storage_capacity": 1500000
+    },
+    {
+      "level": 10,
+      "cost": 4800000,
+      "resource": "builder_gold",
+      "build_time_seconds": 604800,
+      "hitpoints": 2750,
+      "builder_hall_required": 9,
+      "storage_capacity": 1500000
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Meisterhütte"
+}

@@ -1,0 +1,96 @@
+{
+  "id": "mine",
+  "name": "Mine",
+  "name_de": "Mine",
+  "name_de_verified": true,
+  "footprint": [
+    1,
+    1
+  ],
+  "target_type": "ground_and_air",
+  "source": "https://clashofclans.fandom.com/wiki/Mine/Builder_Base",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "cost": 5000,
+      "resource": "builder_gold",
+      "build_time_seconds": 0,
+      "builder_hall_required": 3,
+      "damage": 80
+    },
+    {
+      "level": 2,
+      "cost": 10000,
+      "resource": "builder_gold",
+      "build_time_seconds": 1800,
+      "builder_hall_required": 3,
+      "damage": 90
+    },
+    {
+      "level": 3,
+      "cost": 15000,
+      "resource": "builder_gold",
+      "build_time_seconds": 3600,
+      "builder_hall_required": 3,
+      "damage": 100
+    },
+    {
+      "level": 4,
+      "cost": 25000,
+      "resource": "builder_gold",
+      "build_time_seconds": 7200,
+      "builder_hall_required": 4,
+      "damage": 110
+    },
+    {
+      "level": 5,
+      "cost": 50000,
+      "resource": "builder_gold",
+      "build_time_seconds": 21600,
+      "builder_hall_required": 5,
+      "damage": 120
+    },
+    {
+      "level": 6,
+      "cost": 80000,
+      "resource": "builder_gold",
+      "build_time_seconds": 43200,
+      "builder_hall_required": 6,
+      "damage": 130
+    },
+    {
+      "level": 7,
+      "cost": 120000,
+      "resource": "builder_gold",
+      "build_time_seconds": 86400,
+      "builder_hall_required": 7,
+      "damage": 140
+    },
+    {
+      "level": 8,
+      "cost": 250000,
+      "resource": "builder_gold",
+      "build_time_seconds": 129600,
+      "builder_hall_required": 8,
+      "damage": 150
+    },
+    {
+      "level": 9,
+      "cost": 500000,
+      "resource": "builder_gold",
+      "build_time_seconds": 172800,
+      "builder_hall_required": 9,
+      "damage": 165
+    },
+    {
+      "level": 10,
+      "cost": 1500000,
+      "resource": "builder_gold",
+      "build_time_seconds": 216000,
+      "builder_hall_required": 10,
+      "damage": 180
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Mine"
+}
