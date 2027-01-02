@@ -85,17 +85,19 @@ icon_slack = 2
   template = "troop_bar/wall_wrecker.png"
   offset = [48, 23]
 
+  # The pet of a hero sits on the upper left of his card: only the part beside it counts
+  # (2.1.2027: the King with a pet was "unknown" and stayed in the bar).
   [[troop_bar.unit]]
   name = "barbarian_king"
   kind = "hero"
   template = "troop_bar/barbarian_king.png"
-  offset = [8, 23]
+  offset = [32, 23]
 
   [[troop_bar.unit]]
   name = "archer_queen"
   kind = "hero"
   template = "troop_bar/archer_queen.png"
-  offset = [8, 23]
+  offset = [32, 23]
 
   [[troop_bar.unit]]
   name = "grand_warden"
