@@ -1,0 +1,120 @@
+{
+  "id": "healing_spell",
+  "name": "Healing Spell",
+  "name_de": "Heilungszauber",
+  "name_de_verified": true,
+  "spell_kind": "elixir",
+  "housing_space": 2,
+  "radius_tiles": 5.0,
+  "spell_factory_required": 2,
+  "unlock_town_hall": 6,
+  "source": "https://clashofclans.fandom.com/wiki/Healing_Spell/Home_Village",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "research_cost": 0,
+      "research_resource": "elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0,
+      "total_healing": 615.0
+    },
+    {
+      "level": 2,
+      "research_cost": 75000,
+      "research_resource": "elixir",
+      "research_time_seconds": 10800,
+      "laboratory_required": 2,
+      "total_healing": 820.0
+    },
+    {
+      "level": 3,
+      "research_cost": 150000,
+      "research_resource": "elixir",
+      "research_time_seconds": 21600,
+      "laboratory_required": 4,
+      "total_healing": 1025.0
+    },
+    {
+      "level": 4,
+      "research_cost": 300000,
+      "research_resource": "elixir",
+      "research_time_seconds": 43200,
+      "laboratory_required": 5,
+      "total_healing": 1230.0
+    },
+    {
+      "level": 5,
+      "research_cost": 900000,
+      "research_resource": "elixir",
+      "research_time_seconds": 86400,
+      "laboratory_required": 6,
+      "total_healing": 1435.0
+    },
+    {
+      "level": 6,
+      "research_cost": 1800000,
+      "research_resource": "elixir",
+      "research_time_seconds": 129600,
+      "laboratory_required": 7,
+      "total_healing": 1640.0
+    },
+    {
+      "level": 7,
+      "research_cost": 3000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 259200,
+      "laboratory_required": 8,
+      "total_healing": 1845.0
+    },
+    {
+      "level": 8,
+      "research_cost": 6000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 432000,
+      "laboratory_required": 11,
+      "total_healing": 2050.0
+    },
+    {
+      "level": 9,
+      "research_cost": 10500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 496800,
+      "laboratory_required": 13,
+      "total_healing": 2255.0
+    },
+    {
+      "level": 10,
+      "research_cost": 14000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 604800,
+      "laboratory_required": 14,
+      "total_healing": 2460.0
+    },
+    {
+      "level": 11,
+      "research_cost": 16000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 756000,
+      "laboratory_required": 15,
+      "total_healing": 2747.0
+    },
+    {
+      "level": 12,
+      "research_cost": 19500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 907200,
+      "laboratory_required": 16,
+      "total_healing": 3075.0
+    },
+    {
+      "level": 13,
+      "research_cost": 29500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 1252800,
+      "laboratory_required": 17,
+      "total_healing": 3485.0
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Heilungszauber"
+}

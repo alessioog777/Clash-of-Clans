@@ -1,12 +1,24 @@
 """Typed models for Clash of Clans Home Village game data."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
+
+if TYPE_CHECKING:
+    from cocdata.army_models import (
+        ArmyMetaCatalog,
+        HeroEquipmentType,
+        PetType,
+        SiegeMachineType,
+        SpellType,
+    )
 
 ResourceType = Literal["gold", "elixir", "dark_elixir", "gems"]
 BuildingCategory = Literal["town_hall", "resource", "defense", "army", "wall", "other"]
 TargetType = Literal["ground", "air", "ground_and_air"]
-FavoriteTarget = Literal["any", "defenses", "resources", "walls"]
+FavoriteTarget = Literal["any", "defenses", "resources", "walls", "heroes"]
+TroopKind = Literal["elixir", "dark_elixir", "super"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -165,7 +177,11 @@ class HeroType:
 
 @dataclass(frozen=True, slots=True)
 class TroopLevel:
-    """Stats and Laboratory research requirements for a single troop level."""
+    """Stats and Laboratory research requirements for a single troop level.
+
+    Training is instant and free since the March 2025 "Clash Anytime" update,
+    so training cost and time fields are intentionally omitted.
+    """
 
     level: int
     hitpoints: int
@@ -174,11 +190,12 @@ class TroopLevel:
     research_resource: ResourceType
     research_time_seconds: int
     laboratory_required: int
+    healing_per_second: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class TroopType:
-    """Complete definition of a Home Village troop type."""
+    """Complete definition of a Home Village troop (Elixir, Dark Elixir, or Super)."""
 
     id: str
     name: str
@@ -194,12 +211,24 @@ class TroopType:
     levels: tuple[TroopLevel, ...]
     source: str
     fetched_at: str
+    name_de: str = ""
+    name_de_verified: bool = False
+    name_de_source: str | None = None
+    troop_kind: TroopKind = "elixir"
+    is_super: bool = False
+    base_troop: str | None = None
+    min_base_level: int | None = None
+    boost_cost: int | None = None
+    boost_resource: ResourceType | None = None
+    unlock_town_hall: int = 1
+    dark_barracks_required: int | None = None
 
     def get_level(self, level: int) -> TroopLevel:
-        """Return stats for a 1-based troop level."""
-        if level < 1 or level > len(self.levels):
-            raise KeyError(f"Troop '{self.id}' has no level {level}")
-        return self.levels[level - 1]
+        """Return stats for the requested troop level."""
+        for entry in self.levels:
+            if entry.level == level:
+                return entry
+        raise KeyError(f"Troop '{self.id}' has no level {level}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -231,3 +260,8 @@ class GameData:
     town_hall_limits: dict[int, TownHallLimits]
     traps: dict[str, TrapType] = field(default_factory=dict)
     heroes: dict[str, HeroType] = field(default_factory=dict)
+    siege_machines: dict[str, SiegeMachineType] = field(default_factory=dict)
+    spells: dict[str, SpellType] = field(default_factory=dict)
+    pets: dict[str, PetType] = field(default_factory=dict)
+    hero_equipment: dict[str, HeroEquipmentType] = field(default_factory=dict)
+    army_meta: ArmyMetaCatalog | None = None

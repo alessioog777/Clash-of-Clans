@@ -1,0 +1,120 @@
+{
+  "id": "poison_spell",
+  "name": "Poison Spell",
+  "name_de": "Giftzauber",
+  "name_de_verified": true,
+  "spell_kind": "dark_elixir",
+  "housing_space": 1,
+  "radius_tiles": 4.0,
+  "spell_factory_required": 1,
+  "unlock_town_hall": 8,
+  "source": "https://clashofclans.fandom.com/wiki/Poison_Spell",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0,
+      "damage": 90.0
+    },
+    {
+      "level": 2,
+      "research_cost": 5000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 21600,
+      "laboratory_required": 6,
+      "damage": 115.0
+    },
+    {
+      "level": 3,
+      "research_cost": 10000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 64800,
+      "laboratory_required": 7,
+      "damage": 145.0
+    },
+    {
+      "level": 4,
+      "research_cost": 21500,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 172800,
+      "laboratory_required": 8,
+      "damage": 180.0
+    },
+    {
+      "level": 5,
+      "research_cost": 35000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 259200,
+      "laboratory_required": 9,
+      "damage": 220.0
+    },
+    {
+      "level": 6,
+      "research_cost": 55000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 345600,
+      "laboratory_required": 10,
+      "damage": 260.0
+    },
+    {
+      "level": 7,
+      "research_cost": 77500,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 432000,
+      "laboratory_required": 11,
+      "damage": 280.0
+    },
+    {
+      "level": 8,
+      "research_cost": 100000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 496800,
+      "laboratory_required": 12,
+      "damage": 300.0
+    },
+    {
+      "level": 9,
+      "research_cost": 135000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 604800,
+      "laboratory_required": 13,
+      "damage": 320.0
+    },
+    {
+      "level": 10,
+      "research_cost": 175000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 626400,
+      "laboratory_required": 14,
+      "damage": 340.0
+    },
+    {
+      "level": 11,
+      "research_cost": 200000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 691200,
+      "laboratory_required": 15,
+      "damage": 360.0
+    },
+    {
+      "level": 12,
+      "research_cost": 280000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 864000,
+      "laboratory_required": 16,
+      "damage": 380.0
+    },
+    {
+      "level": 13,
+      "research_cost": 425000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 1166400,
+      "laboratory_required": 17,
+      "damage": 400.0
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Giftzauber"
+}

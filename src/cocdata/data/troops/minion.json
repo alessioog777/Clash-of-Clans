@@ -1,0 +1,159 @@
+{
+  "id": "minion",
+  "name": "Minion",
+  "name_de": "Lakai",
+  "name_de_verified": true,
+  "troop_kind": "dark_elixir",
+  "is_super": false,
+  "housing_space": 2,
+  "movement_speed": 32,
+  "favorite_target": "any",
+  "damage_multiplier_vs_favorite": 1.0,
+  "range_tiles": 2.75,
+  "target_type": "ground_and_air",
+  "splash_damage": false,
+  "attack_speed_seconds": 1.0,
+  "barracks_required": 0,
+  "unlock_town_hall": 7,
+  "source": "https://clashofclans.fandom.com/wiki/Minion",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "hitpoints": 58,
+      "dps": 38.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 2,
+      "hitpoints": 63,
+      "dps": 41.0,
+      "research_cost": 1000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 21600,
+      "laboratory_required": 5
+    },
+    {
+      "level": 3,
+      "hitpoints": 68,
+      "dps": 44.0,
+      "research_cost": 2500,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 28800,
+      "laboratory_required": 6
+    },
+    {
+      "level": 4,
+      "hitpoints": 73,
+      "dps": 47.0,
+      "research_cost": 5000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 43200,
+      "laboratory_required": 6
+    },
+    {
+      "level": 5,
+      "hitpoints": 78,
+      "dps": 50.0,
+      "research_cost": 10000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 86400,
+      "laboratory_required": 7
+    },
+    {
+      "level": 6,
+      "hitpoints": 84,
+      "dps": 54.0,
+      "research_cost": 15000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 129600,
+      "laboratory_required": 8
+    },
+    {
+      "level": 7,
+      "hitpoints": 90,
+      "dps": 58.0,
+      "research_cost": 31500,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 151200,
+      "laboratory_required": 9
+    },
+    {
+      "level": 8,
+      "hitpoints": 96,
+      "dps": 62.0,
+      "research_cost": 47500,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 172800,
+      "laboratory_required": 10
+    },
+    {
+      "level": 9,
+      "hitpoints": 102,
+      "dps": 66.0,
+      "research_cost": 60000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 216000,
+      "laboratory_required": 11
+    },
+    {
+      "level": 10,
+      "hitpoints": 108,
+      "dps": 70.0,
+      "research_cost": 80000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 302400,
+      "laboratory_required": 12
+    },
+    {
+      "level": 11,
+      "hitpoints": 114,
+      "dps": 74.0,
+      "research_cost": 100000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 345600,
+      "laboratory_required": 13
+    },
+    {
+      "level": 12,
+      "hitpoints": 120,
+      "dps": 78.0,
+      "research_cost": 120000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 388800,
+      "laboratory_required": 14
+    },
+    {
+      "level": 13,
+      "hitpoints": 130,
+      "dps": 84.0,
+      "research_cost": 150000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 518400,
+      "laboratory_required": 15
+    },
+    {
+      "level": 14,
+      "hitpoints": 140,
+      "dps": 92.0,
+      "research_cost": 280000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 734400,
+      "laboratory_required": 16
+    },
+    {
+      "level": 15,
+      "hitpoints": 150,
+      "dps": 100.0,
+      "research_cost": 430000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 1080000,
+      "laboratory_required": 17
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Lakai",
+  "dark_barracks_required": 1
+}

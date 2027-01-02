@@ -1,0 +1,126 @@
+{
+  "id": "super_wall_breaker",
+  "name": "Super Wall Breaker",
+  "name_de": "Super-Mauerbrecher",
+  "name_de_verified": true,
+  "troop_kind": "super",
+  "is_super": true,
+  "housing_space": 8,
+  "movement_speed": 28,
+  "favorite_target": "walls",
+  "damage_multiplier_vs_favorite": 40.0,
+  "range_tiles": 0.6,
+  "target_type": "ground",
+  "splash_damage": true,
+  "attack_speed_seconds": 1.0,
+  "barracks_required": 0,
+  "unlock_town_hall": 11,
+  "source": "https://clashofclans.fandom.com/wiki/Super_Wall_Breaker",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 5,
+      "hitpoints": 250,
+      "dps": 34.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 6,
+      "hitpoints": 300,
+      "dps": 56.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 7,
+      "hitpoints": 350,
+      "dps": 78.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 8,
+      "hitpoints": 400,
+      "dps": 100.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 9,
+      "hitpoints": 450,
+      "dps": 120.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 10,
+      "hitpoints": 475,
+      "dps": 130.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 11,
+      "hitpoints": 500,
+      "dps": 140.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 12,
+      "hitpoints": 525,
+      "dps": 150.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 13,
+      "hitpoints": 550,
+      "dps": 160.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 14,
+      "hitpoints": 575,
+      "dps": 170.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 15,
+      "hitpoints": 600,
+      "dps": 180.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Super-Mauerbrecher",
+  "base_troop": "wall_breaker",
+  "min_base_level": 7,
+  "boost_cost": 25000,
+  "boost_resource": "dark_elixir"
+}

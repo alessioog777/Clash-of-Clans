@@ -1,0 +1,51 @@
+{
+  "id": "heroic_spell",
+  "name": "Heroic Spell",
+  "name_de": "Heldenzauber",
+  "name_de_verified": false,
+  "spell_kind": "elixir",
+  "housing_space": 2,
+  "radius_tiles": 5.0,
+  "spell_factory_required": 10,
+  "unlock_town_hall": 17,
+  "source": "https://clashofclans.fandom.com/wiki/Heroic_Spell",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "research_cost": 0,
+      "research_resource": "elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0,
+      "damage": 34.0,
+      "duration_seconds": 9.75
+    },
+    {
+      "level": 2,
+      "research_cost": 21000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 1123200,
+      "laboratory_required": 15,
+      "damage": 36.0,
+      "duration_seconds": 10.75
+    },
+    {
+      "level": 3,
+      "research_cost": 25500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 1209600,
+      "laboratory_required": 16,
+      "damage": 38.0,
+      "duration_seconds": 11.75
+    },
+    {
+      "level": 4,
+      "research_cost": 32000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 1339200,
+      "laboratory_required": 17,
+      "damage": 40.0,
+      "duration_seconds": 12.75
+    }
+  ]
+}

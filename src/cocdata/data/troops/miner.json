@@ -1,0 +1,140 @@
+{
+  "id": "miner",
+  "name": "Miner",
+  "name_de": "Tunnelgräber",
+  "name_de_verified": true,
+  "troop_kind": "elixir",
+  "is_super": false,
+  "housing_space": 6,
+  "movement_speed": 32,
+  "favorite_target": "any",
+  "damage_multiplier_vs_favorite": 1.0,
+  "range_tiles": 0.5,
+  "target_type": "ground",
+  "splash_damage": false,
+  "attack_speed_seconds": 1.7,
+  "barracks_required": 12,
+  "unlock_town_hall": 10,
+  "source": "https://clashofclans.fandom.com/wiki/Miner",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "hitpoints": 550,
+      "dps": 80.0,
+      "research_cost": 0,
+      "research_resource": "elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 2,
+      "hitpoints": 610,
+      "dps": 88.0,
+      "research_cost": 1500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 86400,
+      "laboratory_required": 8
+    },
+    {
+      "level": 3,
+      "hitpoints": 670,
+      "dps": 96.0,
+      "research_cost": 2600000,
+      "research_resource": "elixir",
+      "research_time_seconds": 172800,
+      "laboratory_required": 8
+    },
+    {
+      "level": 4,
+      "hitpoints": 730,
+      "dps": 104.0,
+      "research_cost": 3000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 194400,
+      "laboratory_required": 9
+    },
+    {
+      "level": 5,
+      "hitpoints": 800,
+      "dps": 112.0,
+      "research_cost": 4000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 216000,
+      "laboratory_required": 9
+    },
+    {
+      "level": 6,
+      "hitpoints": 900,
+      "dps": 120.0,
+      "research_cost": 4800000,
+      "research_resource": "elixir",
+      "research_time_seconds": 259200,
+      "laboratory_required": 10
+    },
+    {
+      "level": 7,
+      "hitpoints": 1000,
+      "dps": 128.0,
+      "research_cost": 5500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 302400,
+      "laboratory_required": 11
+    },
+    {
+      "level": 8,
+      "hitpoints": 1150,
+      "dps": 136.0,
+      "research_cost": 7000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 432000,
+      "laboratory_required": 12
+    },
+    {
+      "level": 9,
+      "hitpoints": 1350,
+      "dps": 144.0,
+      "research_cost": 9000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 475200,
+      "laboratory_required": 13
+    },
+    {
+      "level": 10,
+      "hitpoints": 1550,
+      "dps": 160.0,
+      "research_cost": 10500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 518400,
+      "laboratory_required": 14
+    },
+    {
+      "level": 11,
+      "hitpoints": 1850,
+      "dps": 175.0,
+      "research_cost": 12000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 561600,
+      "laboratory_required": 15
+    },
+    {
+      "level": 12,
+      "hitpoints": 2150,
+      "dps": 195.0,
+      "research_cost": 19000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 691200,
+      "laboratory_required": 16
+    },
+    {
+      "level": 13,
+      "hitpoints": 2350,
+      "dps": 215.0,
+      "research_cost": 28000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 950400,
+      "laboratory_required": 17
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Tunnelgräber"
+}

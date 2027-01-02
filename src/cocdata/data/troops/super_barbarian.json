@@ -1,0 +1,90 @@
+{
+  "id": "super_barbarian",
+  "name": "Super Barbarian",
+  "name_de": "Superbarbar",
+  "name_de_verified": true,
+  "troop_kind": "super",
+  "is_super": true,
+  "housing_space": 5,
+  "movement_speed": 20,
+  "favorite_target": "any",
+  "damage_multiplier_vs_favorite": 1.0,
+  "range_tiles": 0.6,
+  "target_type": "ground",
+  "splash_damage": false,
+  "attack_speed_seconds": 0.8,
+  "barracks_required": 0,
+  "unlock_town_hall": 11,
+  "source": "https://clashofclans.fandom.com/wiki/Super_Barbarian/Home_Village",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 8,
+      "hitpoints": 1000,
+      "dps": 180.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 9,
+      "hitpoints": 1100,
+      "dps": 200.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 10,
+      "hitpoints": 1200,
+      "dps": 220.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 11,
+      "hitpoints": 1300,
+      "dps": 240.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 12,
+      "hitpoints": 1350,
+      "dps": 250.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 13,
+      "hitpoints": 1450,
+      "dps": 270.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 14,
+      "hitpoints": 1550,
+      "dps": 290.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Superbarbar",
+  "base_troop": "barbarian",
+  "min_base_level": 8,
+  "boost_cost": 25000,
+  "boost_resource": "dark_elixir"
+}

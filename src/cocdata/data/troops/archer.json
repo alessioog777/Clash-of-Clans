@@ -1,6 +1,10 @@
 {
   "id": "archer",
   "name": "Archer",
+  "name_de": "Bogenschütze",
+  "name_de_verified": true,
+  "troop_kind": "elixir",
+  "is_super": false,
   "housing_space": 1,
   "movement_speed": 24,
   "favorite_target": "any",
@@ -10,8 +14,9 @@
   "splash_damage": false,
   "attack_speed_seconds": 1.0,
   "barracks_required": 2,
+  "unlock_town_hall": 1,
   "source": "https://clashofclans.fandom.com/wiki/Archer",
-  "fetched_at": "2026-12-15",
+  "fetched_at": "2026-12-18",
   "levels": [
     {
       "level": 1,
@@ -57,6 +62,97 @@
       "research_resource": "elixir",
       "research_time_seconds": 28800,
       "laboratory_required": 6
+    },
+    {
+      "level": 6,
+      "hitpoints": 44,
+      "dps": 22.0,
+      "research_cost": 1000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 43200,
+      "laboratory_required": 7
+    },
+    {
+      "level": 7,
+      "hitpoints": 48,
+      "dps": 25.0,
+      "research_cost": 1500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 86400,
+      "laboratory_required": 8
+    },
+    {
+      "level": 8,
+      "hitpoints": 52,
+      "dps": 28.0,
+      "research_cost": 2300000,
+      "research_resource": "elixir",
+      "research_time_seconds": 129600,
+      "laboratory_required": 9
+    },
+    {
+      "level": 9,
+      "hitpoints": 56,
+      "dps": 31.0,
+      "research_cost": 3000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 172800,
+      "laboratory_required": 10
+    },
+    {
+      "level": 10,
+      "hitpoints": 60,
+      "dps": 34.0,
+      "research_cost": 3800000,
+      "research_resource": "elixir",
+      "research_time_seconds": 216000,
+      "laboratory_required": 12
+    },
+    {
+      "level": 11,
+      "hitpoints": 64,
+      "dps": 37.0,
+      "research_cost": 5500000,
+      "research_resource": "elixir",
+      "research_time_seconds": 302400,
+      "laboratory_required": 13
+    },
+    {
+      "level": 12,
+      "hitpoints": 68,
+      "dps": 40.0,
+      "research_cost": 8000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 345600,
+      "laboratory_required": 14
+    },
+    {
+      "level": 13,
+      "hitpoints": 72,
+      "dps": 43.0,
+      "research_cost": 11000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 604800,
+      "laboratory_required": 15
+    },
+    {
+      "level": 14,
+      "hitpoints": 76,
+      "dps": 46.0,
+      "research_cost": 19000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 777600,
+      "laboratory_required": 16
+    },
+    {
+      "level": 15,
+      "hitpoints": 80,
+      "dps": 49.0,
+      "research_cost": 31000000,
+      "research_resource": "elixir",
+      "research_time_seconds": 1209600,
+      "laboratory_required": 17
     }
-  ]
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Bogenschütze"
 }

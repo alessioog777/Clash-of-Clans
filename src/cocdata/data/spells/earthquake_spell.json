@@ -1,0 +1,80 @@
+{
+  "id": "earthquake_spell",
+  "name": "Earthquake Spell",
+  "name_de": "Erdbebenzauber",
+  "name_de_verified": true,
+  "spell_kind": "dark_elixir",
+  "housing_space": 1,
+  "radius_tiles": 0.0,
+  "spell_factory_required": 2,
+  "unlock_town_hall": 8,
+  "source": "https://clashofclans.fandom.com/wiki/Earthquake_Spell",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 1,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0,
+      "damage": 14.5
+    },
+    {
+      "level": 2,
+      "research_cost": 6000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 43200,
+      "laboratory_required": 6,
+      "damage": 17.0
+    },
+    {
+      "level": 3,
+      "research_cost": 12000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 86400,
+      "laboratory_required": 7,
+      "damage": 21.0
+    },
+    {
+      "level": 4,
+      "research_cost": 25500,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 259200,
+      "laboratory_required": 8,
+      "damage": 25.0
+    },
+    {
+      "level": 5,
+      "research_cost": 42000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 302400,
+      "laboratory_required": 9,
+      "damage": 29.0
+    },
+    {
+      "level": 6,
+      "research_cost": 110000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 604800,
+      "laboratory_required": 12,
+      "damage": 29.0
+    },
+    {
+      "level": 7,
+      "research_cost": 200000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 734400,
+      "laboratory_required": 14,
+      "damage": 29.0
+    },
+    {
+      "level": 8,
+      "research_cost": 305000,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 1036800,
+      "laboratory_required": 16,
+      "damage": 29.0
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Erdbebenzauber"
+}

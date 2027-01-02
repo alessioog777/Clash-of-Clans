@@ -1,0 +1,117 @@
+{
+  "id": "rocket_balloon",
+  "name": "Rocket Balloon",
+  "name_de": "Raketenballon",
+  "name_de_verified": true,
+  "troop_kind": "super",
+  "is_super": true,
+  "housing_space": 8,
+  "movement_speed": 12,
+  "favorite_target": "defenses",
+  "damage_multiplier_vs_favorite": 1.0,
+  "range_tiles": 0.5,
+  "target_type": "ground",
+  "splash_damage": true,
+  "attack_speed_seconds": 3.0,
+  "barracks_required": 0,
+  "unlock_town_hall": 11,
+  "source": "https://clashofclans.fandom.com/wiki/Rocket_Balloon/Home_Village",
+  "fetched_at": "2026-12-18",
+  "levels": [
+    {
+      "level": 5,
+      "hitpoints": 390,
+      "dps": 170.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 6,
+      "hitpoints": 545,
+      "dps": 220.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 7,
+      "hitpoints": 690,
+      "dps": 260.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 8,
+      "hitpoints": 840,
+      "dps": 270.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 9,
+      "hitpoints": 940,
+      "dps": 280.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 10,
+      "hitpoints": 1040,
+      "dps": 285.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 11,
+      "hitpoints": 1140,
+      "dps": 290.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 12,
+      "hitpoints": 1240,
+      "dps": 304.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 13,
+      "hitpoints": 1360,
+      "dps": 326.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    },
+    {
+      "level": 14,
+      "hitpoints": 1500,
+      "dps": 350.0,
+      "research_cost": 0,
+      "research_resource": "dark_elixir",
+      "research_time_seconds": 0,
+      "laboratory_required": 0
+    }
+  ],
+  "name_de_source": "https://clashofclans.fandom.com/de/wiki/Raketenballon",
+  "base_troop": "balloon",
+  "min_base_level": 8,
+  "boost_cost": 25000,
+  "boost_resource": "dark_elixir"
+}

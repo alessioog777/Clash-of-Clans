@@ -16,7 +16,10 @@ STANDARD_RESOURCES = frozenset({"gold", "elixir", "dark_elixir"})
 VALID_RESOURCES = STANDARD_RESOURCES | frozenset({"gems"})
 VALID_CATEGORIES = frozenset({"town_hall", "resource", "defense", "army", "wall", "other"})
 VALID_TARGET_TYPES = frozenset({"ground", "air", "ground_and_air"})
-VALID_FAVORITE_TARGETS = frozenset({"any", "defenses", "resources", "walls"})
+VALID_FAVORITE_TARGETS = frozenset({"any", "defenses", "resources", "walls", "heroes"})
+VALID_TROOP_KINDS = frozenset({"elixir", "dark_elixir", "super"})
+STATIONARY_TROOPS = frozenset({"furnace"})
+NON_DAMAGING_TROOPS = frozenset({"healer", "druid", "furnace"})
 
 # Upgrades that genuinely cost the same as the level before (entity id, level).
 # Every other equal cost is treated as a copy/paste error.
@@ -313,63 +316,86 @@ def validate_hero(hero: HeroType) -> None:
 
 
 def validate_troop(troop: TroopType) -> None:
-    """Validate a single TroopType definition."""
+    """Validate a single TroopType definition (Elixir, Dark Elixir, or Super)."""
     tid = troop.id
     if not tid or not troop.name:
         raise DataValidationError("Troop id and name must be non-empty")
     _validate_metadata(tid, troop.source, troop.fetched_at)
+    if troop.troop_kind not in VALID_TROOP_KINDS:
+        raise DataValidationError(f"{tid}: invalid troop_kind {troop.troop_kind!r}")
+    if troop.is_super != (troop.troop_kind == "super"):
+        raise DataValidationError(f"{tid}: is_super must match troop_kind == 'super'")
     if troop.housing_space <= 0:
         raise DataValidationError(f"{tid}: housing_space must be positive")
-    if troop.movement_speed <= 0:
+    if tid in STATIONARY_TROOPS:
+        if troop.movement_speed < 0:
+            raise DataValidationError(f"{tid}: movement_speed cannot be negative")
+    elif troop.movement_speed <= 0:
         raise DataValidationError(f"{tid}: movement_speed must be positive")
     if troop.favorite_target not in VALID_FAVORITE_TARGETS:
         raise DataValidationError(f"{tid}: invalid favorite_target {troop.favorite_target!r}")
     if troop.damage_multiplier_vs_favorite < 1.0:
         raise DataValidationError(f"{tid}: damage_multiplier_vs_favorite must be >= 1.0")
-    if troop.range_tiles <= 0:
-        raise DataValidationError(f"{tid}: range_tiles must be positive")
+    if troop.range_tiles <= 0 or troop.attack_speed_seconds <= 0:
+        raise DataValidationError(f"{tid}: range_tiles and attack_speed_seconds must be positive")
     if troop.target_type not in VALID_TARGET_TYPES:
         raise DataValidationError(f"{tid}: invalid target_type {troop.target_type!r}")
-    if troop.attack_speed_seconds <= 0:
-        raise DataValidationError(f"{tid}: attack_speed_seconds must be positive")
-    if troop.barracks_required < 1:
+    if troop.troop_kind == "elixir" and troop.barracks_required < 1:
         raise DataValidationError(f"{tid}: barracks_required must be >= 1")
+    if troop.troop_kind == "dark_elixir" and (
+        troop.dark_barracks_required is None or troop.dark_barracks_required < 1
+    ):
+        raise DataValidationError(f"{tid}: dark_barracks_required must be >= 1")
+    if troop.is_super:
+        if not troop.base_troop or troop.min_base_level is None or troop.min_base_level < 1:
+            raise DataValidationError(
+                f"{tid}: super troop must specify base_troop and min_base_level"
+            )
+        if troop.boost_cost is None or troop.boost_cost <= 0 or troop.boost_resource is None:
+            raise DataValidationError(
+                f"{tid}: super troop must specify boost_cost and boost_resource"
+            )
+        _validate_resource(tid, "boost_resource", troop.boost_resource)
+    elif troop.base_troop is not None:
+        raise DataValidationError(f"{tid}: non-super troop must not set base_troop")
     if not troop.levels:
         raise DataValidationError(f"{tid}: must have at least one level")
 
+    start_level = troop.levels[0].level if troop.is_super else 1
     prev_cost: int | None = None
     prev_hp: int | None = None
-    prev_dps: float | None = None
-    for expected_level, lvl in enumerate(troop.levels, start=1):
+    for expected_level, lvl in enumerate(troop.levels, start=start_level):
         ctx = f"{tid} L{lvl.level}"
         if lvl.level != expected_level:
             raise DataValidationError(
-                f"{tid}: levels must be contiguous starting at 1 "
+                f"{tid}: levels must be contiguous starting at {start_level} "
                 f"(expected {expected_level}, got {lvl.level})"
             )
         if lvl.hitpoints <= 0:
             raise DataValidationError(f"{ctx}: hitpoints must be positive")
-        if lvl.dps <= 0:
+        if tid in NON_DAMAGING_TROOPS:
+            if lvl.dps < 0:
+                raise DataValidationError(f"{ctx}: dps cannot be negative")
+        elif lvl.dps <= 0:
             raise DataValidationError(f"{ctx}: dps must be positive")
-        if lvl.research_cost < 0:
-            raise DataValidationError(f"{ctx}: research_cost cannot be negative")
+        for fname, fval in (
+            ("research_cost", lvl.research_cost),
+            ("research_time_seconds", lvl.research_time_seconds),
+            ("laboratory_required", lvl.laboratory_required),
+        ):
+            if fval < 0:
+                raise DataValidationError(f"{ctx}: {fname} cannot be negative")
         _validate_resource(ctx, "research_resource", lvl.research_resource)
-        if lvl.research_time_seconds < 0:
-            raise DataValidationError(f"{ctx}: research_time_seconds cannot be negative")
-        if lvl.laboratory_required < 0:
-            raise DataValidationError(f"{ctx}: laboratory_required cannot be negative")
-        if prev_cost is not None and lvl.research_cost <= prev_cost:
+        if not troop.is_super and prev_cost is not None and lvl.research_cost <= prev_cost:
             raise DataValidationError(
-                f"{ctx}: research_cost ({lvl.research_cost}) must increase "
-                f"over previous level ({prev_cost})"
+                f"{ctx}: research_cost ({lvl.research_cost}) must increase over "
+                f"previous level ({prev_cost})"
             )
         if prev_hp is not None and lvl.hitpoints < prev_hp:
             raise DataValidationError(
                 f"{ctx}: hitpoints ({lvl.hitpoints}) cannot decrease below {prev_hp}"
             )
-        if prev_dps is not None and lvl.dps < prev_dps:
-            raise DataValidationError(f"{ctx}: dps ({lvl.dps}) cannot decrease below {prev_dps}")
-        prev_cost, prev_hp, prev_dps = lvl.research_cost, lvl.hitpoints, lvl.dps
+        prev_cost, prev_hp = lvl.research_cost, lvl.hitpoints
 
 
 def _validate_limit_section(
