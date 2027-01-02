@@ -16,6 +16,10 @@ scored 0.54 to 0.69, and the best place in 860 pictures with the hall elsewhere 
 The side at the upper right is taken only when it is clearly nearer than the one at the upper
 left (``NE_OVER_NW``): in 35 battles from there without that lead there were no three stars and
 12 with none or one, in 32 battles from the left with as small a lead 7 and 5 (24. to 26.12.).
+
+Any other side is taken as soon as it is nearer at all. In 158 battles against town hall 19
+(28.12. to 2.1.) the hall fell in 87 of 100 from the nearest side and in 56 of 100 from another
+one, with 1.74 against 1.44 stars (difference 0.08 to 0.52); the same with both armies.
 """
 
 import logging
@@ -63,9 +67,11 @@ NEAR = 8
 MIDDLE = Point(600, 355)
 HALF_WIDTH, HALF_HEIGHT = 435, 326
 # How far out from the middle a side lies, and how much nearer (of the way from the middle
-# to the side) another one must be than the first of the plan to be taken instead.
+# to the side) another one must be than the first of the plan to be taken instead: the upper
+# right one without its lead over the upper left one, and every other (the hall is found to
+# a few pixels).
 OUT = {"sw": (-1, 1), "se": (1, 1), "nw": (-1, -1), "ne": (1, -1)}
-MUCH_NEARER = 0.3
+MUCH_NEARER, NEARER = 0.3, 0.05
 # How much nearer the upper right side must be than the upper left one to be taken before it.
 NE_OVER_NW = 0.3
 # A town hall stands on the village's diamond; a little more for the uncertain middle.
@@ -195,14 +201,14 @@ def out(edge: str, hall: Point) -> float:
 
 
 def nearest_first(edges: list[str], hall: Point) -> list[str]:
-    """``edges`` with the side nearest to ``hall`` first, if it is much nearer. The upper left
-    side goes before the upper right one unless that is clearly nearer (``NE_OVER_NW``)."""
+    """``edges`` with the side nearest to ``hall`` first, if it is nearer. The upper left side
+    goes before the upper right one unless that is clearly nearer (``NE_OVER_NW``), and then
+    only when the first of the plan is much further away."""
     best = max(edges, key=lambda edge: out(edge, hall))
-    if out(best, hall) < out(edges[0], hall) + MUCH_NEARER:
+    doubtful = best == "ne" and "nw" in edges and out("ne", hall) - out("nw", hall) < NE_OVER_NW
+    if out(best, hall) < out(edges[0], hall) + (MUCH_NEARER if doubtful else NEARER):
         return edges
-    first = [best]
-    if best == "ne" and "nw" in edges and out("ne", hall) - out("nw", hall) < NE_OVER_NW:
-        first = ["nw", "ne"]
+    first = ["nw", "ne"] if doubtful else [best]
     return [*first, *(edge for edge in edges if edge not in first)]
 
 
